@@ -464,8 +464,9 @@ def test_unknown_gender_still_delivers_hourly_facts_on_every_transport(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     response, code, protocol, outputs = invoke(
-        "bazi_hourly_timing",
+        "bazi_timing",
         dict(
+            scope="hourly",
             birth_year=1990,
             birth_month=5,
             birth_day=15,

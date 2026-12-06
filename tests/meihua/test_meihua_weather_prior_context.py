@@ -68,16 +68,17 @@ def test_all384_casts_confirmed_neither_only_disables_four_prior_clauses(
             ] == [r for r in before_weather["pending_rule_ids"] if r not in PRIOR_RULES]
 
 
-@pytest.mark.parametrize("tool", ["meihua_time_cast", "meihua_cast"])
+@pytest.mark.parametrize("mode", ["time", "explicit"])
 def test_confirmed_neither_and_pending_other_conditions_agree_on_all_surfaces(
-    tool: str, surface_calls
+    mode: str, surface_calls
 ) -> None:
-    spec = SPECS[tool]
+    spec = SPECS["meihua"]
     payload = {
+        "mode": mode,
         "analysis_mode": "weather",
         "weather_context": {"prior_condition": "neither_prolonged"},
     }
-    if tool == "meihua_cast":
+    if mode == "explicit":
         payload["casting"] = {
             "method": "existing",
             "hexagram_code": "001010",

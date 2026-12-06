@@ -229,7 +229,7 @@ def test_vedic_native_offset_failure_never_succeeds_with_linear_approximation(
 def test_correct_progression_frames_reach_rest_mcp_cli(
     tool: str, surface_calls
 ) -> None:
-    spec = SPECS[tool]
+    spec = SPECS["western_lifespan_technique"]
     fields = [
         "natal_reference",
         "progressed_datetime",
@@ -240,7 +240,7 @@ def test_correct_progression_frames_reach_rest_mcp_cli(
     query = [("fields", field) for field in fields]
     http, protocol, code, cli = surface_calls(
         spec,
-        BIRTH_INPUTS,
+        {**BIRTH_INPUTS, "technique": tool},
         params=query,
         options={
             "fields": fields,
@@ -281,8 +281,12 @@ def test_planetary_arc_uses_independent_secondary_clock_on_all_surfaces(
     arc_source: str, planet: int, surface_calls
 ) -> None:
     response, protocol, code, cli = surface_calls(
-        SPECS["planetary_arc_directions"],
-        {**BIRTH_INPUTS, "arc_source": arc_source},
+        SPECS["western_lifespan_technique"],
+        {
+            **BIRTH_INPUTS,
+            "technique": "planetary_arc_directions",
+            "arc_source": arc_source,
+        },
         projection={
             "fields": [
                 "natal_reference.sun",

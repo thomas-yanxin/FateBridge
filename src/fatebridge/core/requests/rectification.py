@@ -8,6 +8,7 @@ from pydantic import ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
+from fatebridge.core.requests.birth import BirthDateShorthandMixin
 from fatebridge.utils.birth_input import (
     MAX_PERSON_BIRTH_YEAR,
     MIN_PERSON_BIRTH_YEAR,
@@ -16,7 +17,7 @@ from fatebridge.utils.birth_input import (
 from fatebridge.utils.civil_time import parse_strict_date_text
 from fatebridge.utils.input_guards import StrictNumericBaseModel
 
-RectificationTradition = Literal["bazi", "ziwei", "western", "human_design"]
+RectificationTradition = Literal["bazi", "ziwei", "western", "vedic", "human_design"]
 
 
 def _default_traditions() -> list[RectificationTradition]:
@@ -56,13 +57,13 @@ class RectificationEvent(StrictNumericBaseModel):
         return self
 
 
-class BirthTimeRectificationRequest(FateBridgeBaseRequest):
+class BirthTimeRectificationRequest(BirthDateShorthandMixin, FateBridgeBaseRequest):
     """Request contract for deterministic cross-tradition birth-time candidate diff & rectification."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "0 <= start_hour <= end_hour <= 23",
         "requires birth_timezone or resolvable birth_place",
-        "western tradition requires birth_place or (birth_longitude and birth_latitude)",
+        "western/vedic traditions require birth_place or (birth_longitude and birth_latitude)",
         "life_events accepts at most 10 items",
     )
 
@@ -154,12 +155,12 @@ class BirthTimeRectificationRequest(FateBridgeBaseRequest):
                 f"提供了单轴坐标时必须成对提供经纬度，缺少 {missing}。",
                 {"path": missing},
             )
-        if "western" in self.traditions and (
+        if ("western" in self.traditions or "vedic" in self.traditions) and (
             self.birth_longitude is None or self.birth_latitude is None
         ):
             raise PydanticCustomError(
                 "missing_coordinates",
-                "traditions 包含 western 时需要 birth_longitude / birth_latitude，或提供支持的 birth_place",
+                "traditions 包含 western 或 vedic 时需要 birth_longitude / birth_latitude，或提供支持的 birth_place",
                 {"path": "birth_longitude"},
             )
         deduped: list[RectificationTradition] = []
@@ -168,3 +169,8 @@ class BirthTimeRectificationRequest(FateBridgeBaseRequest):
                 deduped.append(item)
         self.traditions = deduped
         return self
+
+    def service_inputs(self) -> dict[str, object]:
+        return self.model_dump(
+            exclude={"birth_date", "birth_calendar", "birth_is_leap_month"}
+        )

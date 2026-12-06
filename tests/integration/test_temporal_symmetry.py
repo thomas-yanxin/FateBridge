@@ -59,11 +59,16 @@ def _call_tool(
     ],
 )
 @pytest.mark.parametrize(
-    "tool_name",
-    ["bazi_timing", "bazi_yearly_timing", "bazi_monthly_timing"],
+    ("tool_name", "extra_args"),
+    [
+        ("bazi_timing", {"scope": "comprehensive"}),
+        ("bazi_timing", {"scope": "yearly"}),
+        ("bazi_timing", {"scope": "monthly"}),
+    ],
 )
 def test_2027_january_year_boundary_policy_is_consistent_across_tools(
     tool_name: str,
+    extra_args: dict[str, object],
     policy: str,
     expected_pillar: str,
     expected_year: int,
@@ -73,6 +78,7 @@ def test_2027_january_year_boundary_policy_is_consistent_across_tools(
         tool_name,
         {
             **BIRTH_ARGS,
+            **extra_args,
             "analysis_year": 2027,
             "analysis_month": 1,
             "year_boundary_policy": policy,
@@ -93,23 +99,33 @@ def test_2027_january_year_boundary_policy_is_consistent_across_tools(
 
 def test_bazi_yearly_timing_year_only_vs_clock_default_symmetry() -> None:
     year_only = _call_tool(
-        "bazi_yearly_timing",
-        {**BIRTH_ARGS, "analysis_year": 2027, "year_boundary_policy": "lichun"},
+        "bazi_timing",
+        {
+            **BIRTH_ARGS,
+            "scope": "yearly",
+            "analysis_year": 2027,
+            "year_boundary_policy": "lichun",
+        },
     )
     assert year_only["liunian"]["pillar"] == "丁未"
     assert year_only["liunian"]["year"] == 2027
     assert year_only["liunian"]["year_boundary_basis"] == "lichun_solar_year"
     assert "provided_fields" not in year_only["analysis_context"]
     year_only_audit = _call_tool(
-        "bazi_yearly_timing",
-        {**BIRTH_ARGS, "analysis_year": 2027, "year_boundary_policy": "lichun"},
+        "bazi_timing",
+        {
+            **BIRTH_ARGS,
+            "scope": "yearly",
+            "analysis_year": 2027,
+            "year_boundary_policy": "lichun",
+        },
         include=["audit"],
     )
     assert year_only_audit["analysis_context"]["provided_fields"] == ["analysis_year"]
 
     clock_defaulted = _call_tool(
-        "bazi_yearly_timing",
-        {**BIRTH_ARGS, "year_boundary_policy": "lichun"},
+        "bazi_timing",
+        {**BIRTH_ARGS, "scope": "yearly", "year_boundary_policy": "lichun"},
         as_of="2027-01-15T12:00:00+08:00",
     )
     assert clock_defaulted["liunian"]["pillar"] == "丙午"
@@ -118,8 +134,8 @@ def test_bazi_yearly_timing_year_only_vs_clock_default_symmetry() -> None:
     assert "defaulted_from_clock" not in clock_defaulted["analysis_context"]
     assert "current_time_frozen" in clock_defaulted["run_metadata"]["warnings"]
     clock_audit = _call_tool(
-        "bazi_yearly_timing",
-        {**BIRTH_ARGS, "year_boundary_policy": "lichun"},
+        "bazi_timing",
+        {**BIRTH_ARGS, "scope": "yearly", "year_boundary_policy": "lichun"},
         as_of="2027-01-15T12:00:00+08:00",
         include=["audit"],
     )
@@ -184,8 +200,13 @@ def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
     assert exc_too_wide.value.errors()[0]["type"] == "time_window_too_wide"
 
     yearly = _call_tool(
-        "bazi_yearly_timing",
-        {**BIRTH_ARGS, "window_start": "2026-03-01", "window_end": "2030-06-01"},
+        "bazi_timing",
+        {
+            **BIRTH_ARGS,
+            "scope": "yearly",
+            "window_start": "2026-03-01",
+            "window_end": "2030-06-01",
+        },
     )
     assert context_calls == 1
     assert [row["year"] for row in yearly["yearly_timeline"]] == [
@@ -197,8 +218,13 @@ def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
     ]
 
     monthly = _call_tool(
-        "bazi_monthly_timing",
-        {**BIRTH_ARGS, "window_start": "2026-02-05", "window_end": "2026-04-15"},
+        "bazi_timing",
+        {
+            **BIRTH_ARGS,
+            "scope": "monthly",
+            "window_start": "2026-02-05",
+            "window_end": "2026-04-15",
+        },
     )
     assert context_calls == 2
     assert [row["branch"] for row in monthly["monthly_timeline"]] == ["寅", "卯", "辰"]
@@ -222,9 +248,10 @@ def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
     )
 
     daily = _call_tool(
-        "bazi_daily_timing",
+        "bazi_timing",
         {
             **BIRTH_ARGS,
+            "scope": "daily",
             "window_start": "2026-10-12",
             "window_end": "2026-10-16",
         },
@@ -241,8 +268,8 @@ def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
     ]
 
     luck = _call_tool(
-        "bazi_luck_cycles",
-        {**BIRTH_ARGS, "analysis_year": 2026},
+        "bazi_timing",
+        {**BIRTH_ARGS, "scope": "luck_cycles", "analysis_year": 2026},
     )
     assert len(luck["dayun_timeline"]) == 12
     assert luck["dayun_timeline"][0]["period"] == 1
@@ -353,7 +380,7 @@ def test_minggua_and_subject_profile_accept_canonical_gender() -> None:
 
 def test_cross_tool_output_hygiene_contracts() -> None:
     for tool_name in (
-        "hellenistic_chart",
+        "western_specialized_chart",
         "guolao_chart",
         "vedic_chart",
         "vimshottari_dasha",
@@ -363,8 +390,9 @@ def test_cross_tool_output_hygiene_contracts() -> None:
         assert "person_info" in model.model_fields
 
     balbillus = _call_tool(
-        "balbillus_periods",
+        "western_lifespan_technique",
         {
+            "technique": "balbillus_periods",
             "birth_year": 1990,
             "birth_month": 5,
             "birth_day": 15,
@@ -379,8 +407,9 @@ def test_cross_tool_output_hygiene_contracts() -> None:
     assert "sub_periods" not in first_period
 
     chart13 = _call_tool(
-        "thirteen_sector_chart",
+        "western_specialized_chart",
         {
+            "chart_kind": "thirteen_sector",
             "birth_year": 1990,
             "birth_month": 5,
             "birth_day": 15,
@@ -395,8 +424,9 @@ def test_cross_tool_output_hygiene_contracts() -> None:
     assert "time_sensitivity" not in chart13
 
     hamburg = _call_tool(
-        "hamburg_midpoint_chart",
+        "western_specialized_chart",
         {
+            "chart_kind": "hamburg_midpoint",
             "birth_year": 1990,
             "birth_month": 5,
             "birth_day": 15,

@@ -496,9 +496,9 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
     if key not in BAZI_ANCHOR_TOOLS:
         return
     coverage = result.get("coverage") if isinstance(result, Mapping) else None
-    three_pillar = (
-        isinstance(coverage, Mapping)
-        and coverage.get("mode") == "three_pillars_hour_unknown"
+    cov_mode = coverage.get("mode") if isinstance(coverage, Mapping) else None
+    three_pillar = cov_mode == "three_pillars_hour_unknown" or (
+        cov_mode == "birth_time_window" and result.get("status") == "partial"
     )
     sensitive: set[str] = set()
     if isinstance(coverage, Mapping):
@@ -646,9 +646,13 @@ class _BaziUnifiedNatalBase(ProjectedOutput):
 
 
 class BaziBirthChartOutput(_BaziUnifiedNatalBase):
+    status: str | None = None
     engine: str | None = None
     time_algorithm: str | None = None
     analysis_date: str | None = None
+    birth_time_window: dict[str, OpenJsonValue] | None = None
+    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
+    unavailable_fields: list[str] | None = None
     three_origins: Annotated[dict[str, OpenJsonValue] | None, FULL_FACT] = None
     taixi: dict[str, OpenJsonValue] | None = None
     kongwang: dict[str, OpenJsonValue] | None = None
@@ -824,6 +828,9 @@ class BaziDailyTimingOutput(ProjectedOutput):
 
 class BaziHourlyTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: str | None = None
+    coverage: Object | None = None
+    unavailable_fields: list[str] | None = None
     analysis_calendar: Object | None = None
     analysis_context: AnalysisReference | None = None
     analysis_type: str | None = None
@@ -833,6 +840,48 @@ class BaziHourlyTimingOutput(ProjectedOutput):
     hourly_timeline: list[BaziHourlyTimelineItem] | None = None
     liushi: Annotated[Object | None, FULL_FACT] = None
     person_info: PersonInfo | None = None
+
+
+class BaziTimingUnifiedOutput(ProjectedOutput):
+    """Superset envelope across all bazi_timing scopes."""
+
+    run_metadata: RunMetadata | None = None
+    status: str | None = None
+    analysis_calendar: Object | None = None
+    analysis_context: Annotated[AnalysisReference | None, FULL_FACT] = None
+    analysis_type: str | None = None
+    birth_time_sensitivity: BirthTimeSensitivity | None = None
+    calendar_context: CalendarContext | None = None
+    combined_effects: Object | None = None
+    coverage: Object | None = None
+    unavailable_fields: list[str] | None = None
+    dayun: Object | list[JsonValue] | None = None
+    dayun_timeline: list[DayunTimelineItem] | None = None
+    timing_context: Object | None = None
+    element_distribution: Object | None = None
+    element_effects: Object | None = None
+    four_pillars: FourPillars | None = None
+    interaction_analysis: TimingInteractions | None = None
+    liunian: Object | None = None
+    yearly_timeline: list[BaziYearlyTimelineItem] | None = None
+    liuyue: Object | None = None
+    monthly_timeline: list[BaziMonthlyTimelineItem] | None = None
+    timeline_sampling: Object | None = None
+    liuri: Object | None = None
+    daily_timeline: list[BaziDailyTimelineItem] | None = None
+    liushi: Object | None = None
+    hourly_timeline: list[BaziHourlyTimelineItem] | None = None
+    person_info: PersonInfo | None = None
+
+
+BAZI_TIMING_SCOPE_OUTPUT_MODELS: dict[str, type[ProjectedOutput]] = {
+    "comprehensive": BaziTimingOutput,
+    "luck_cycles": BaziLuckCyclesOutput,
+    "yearly": BaziYearlyTimingOutput,
+    "monthly": BaziMonthlyTimingOutput,
+    "daily": BaziDailyTimingOutput,
+    "hourly": BaziHourlyTimingOutput,
+}
 
 
 class SolarTermTimelineOutput(ProjectedOutput):

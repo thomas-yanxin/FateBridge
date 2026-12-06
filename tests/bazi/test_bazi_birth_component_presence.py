@@ -36,7 +36,7 @@ def test_mcp_preserves_omitted_minute_on_every_actual_bazi_and_timing_entry(
     assert "minute" not in receipt["supplied_components"]
 
 
-@pytest.mark.parametrize("key", ["bazi_overview", "bazi_birth_chart", "bazi_timing"])
+@pytest.mark.parametrize("key", ["bazi_birth_chart", "bazi_timing"])
 @pytest.mark.parametrize(
     "components,expected",
     [
@@ -82,13 +82,18 @@ def test_component_presence_agrees_on_actual_rest_mcp_and_cli(
 
 
 @pytest.mark.parametrize(
-    "key", ["bazi_overview", "bazi_birth_chart", "bazi_luck_cycles"]
+    "key,extra",
+    [("bazi_birth_chart", {}), ("bazi_timing", {"scope": "luck_cycles"})],
 )
 def test_missing_minute_is_not_filled_before_second_validation(
-    key: str, rest, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    key: str,
+    extra: dict[str, object],
+    rest,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     spec = next(s for s in SPECS if s.name == key)
-    payload = {**omitted_payload(spec), "birth_second": 0}
+    payload = {**omitted_payload(spec), **extra, "birth_second": 0}
     result = asyncio.run(native(spec, payload))
     code, _ = call_cli(spec, payload, tmp_path, capsys)
     assert result.is_error and code != 0

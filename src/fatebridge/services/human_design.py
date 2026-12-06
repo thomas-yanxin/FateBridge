@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from typing import Any, Literal, TypedDict, cast
 
@@ -28,6 +29,7 @@ from fatebridge.core.human_design.time import (
     resolve_birth_clock,
 )
 from fatebridge.core.requests.human_design import HumanDesignPartner
+from fatebridge.utils.birth_time_window import parse_hhmm_minutes, sample_window_times
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import LocalClockError, ParameterError
 from fatebridge.utils.places import resolve_place_location
@@ -133,12 +135,18 @@ def _calculate_unknown_birth_time_human_design(
     node_mode: str,
     ephemeris_policy: Literal["auto", "require_data_files"],
     require_swiss_files: bool,
+    probe_times: Sequence[tuple[int, int, int]] | None = None,
+    birth_time_window: list[str] | None = None,
 ) -> dict[str, object]:
     zone = parse_timezone_name(resolved_timezone)
-    sample_clocks = [
-        *((hour, 0, 0) for hour in range(0, 24, 2)),
-        (23, 59, 59),
-    ]
+    sample_clocks = (
+        list(probe_times)
+        if probe_times is not None
+        else [
+            *((hour, 0, 0) for hour in range(0, 24, 2)),
+            (23, 59, 59),
+        ]
+    )
     sample_charts: list[_HDChartSample] = []
     seen_utc: set[datetime] = set()
     for hour, minute, second in sample_clocks:
@@ -290,8 +298,27 @@ def _calculate_unknown_birth_time_human_design(
         "engine": "human_design_swiss_ephemeris",
         "method_id": "human_design_public_mechanics_v2",
         "name": name,
-        "sampling_policy": "civil_day_2h_grid_plus_235959",
+        "sampling_policy": (
+            f"birth_time_window_{birth_time_window[0]}_{birth_time_window[1]}"
+            if birth_time_window is not None
+            else "civil_day_2h_grid_plus_235959"
+        ),
         "sample_count": len(sample_charts),
+        **(
+            {
+                "birth_time_window": {
+                    "window": list(birth_time_window),
+                    "sample_count": len(sample_charts),
+                },
+                "coverage": {
+                    "mode": "birth_time_window",
+                    "window": list(birth_time_window),
+                    "sample_count": len(sample_charts),
+                },
+            }
+            if birth_time_window is not None
+            else {}
+        ),
         "unavailable_fields": unavailable_fields,
         "invariant_gates": invariant_gates,
         "invariant_channels": invariant_channels,
@@ -328,10 +355,11 @@ def _calculate_unknown_birth_time_human_design(
         "calculation_policy": {
             "calendar": "proleptic_gregorian",
             "birth_local": (
-                f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} (birth_time_unknown)"
+                f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} "
+                f"({f'{birth_time_window[0]}-{birth_time_window[1]}' if birth_time_window is not None else 'birth_time_unknown'})"
             ),
             "birth_timezone": resolved_timezone,
-            "birth_time_unknown": True,
+            "birth_time_unknown": birth_time_window is None,
             "node_mode": node_mode,
             "ephemeris_model": "+".join(models),
             "ephemeris_version": runtime.swe.version if runtime.swe else None,
@@ -349,6 +377,7 @@ def calculate_human_design(
     birth_day: int,
     birth_hour: int | None = None,
     birth_time_unknown: bool = False,
+    birth_time_window: list[str] | None = None,
     birth_minute: int = 0,
     birth_timezone: str | None = None,
     birth_utc_offset: str | None = None,
@@ -359,7 +388,7 @@ def calculate_human_design(
     ephemeris_policy: Literal["auto", "require_data_files"] = "auto",
     birth_time_uncertainty_minutes: int | None = None,
     cycle_reference_datetime: str | None = None,
-    transit_datetime: str | None = None,
+    analysis_datetime: str | None = None,
     partner: HumanDesignPartner | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute a complete deterministic Human Design chart in-process (<10 ms)."""
@@ -376,6 +405,65 @@ def calculate_human_design(
         )
     require_swiss_files = ephemeris_policy == "require_data_files"
     resolved_timezone = _resolve_timezone(birth_timezone, birth_place)
+    exact_window_meta: dict[str, Any] | None = None
+    if birth_time_window is not None:
+        if birth_time_uncertainty_minutes is not None:
+            raise ParameterError(
+                "birth_time_window 不能同时指定 birth_time_uncertainty_minutes",
+                [
+                    {
+                        "path": "birth_time_window",
+                        "code": "conflicting_birth_time_window",
+                    }
+                ],
+            )
+        if (
+            cycle_reference_datetime is not None
+            or analysis_datetime is not None
+            or partner is not None
+        ):
+            raise ParameterError(
+                "birth_time_window 时不支持 cycle_reference_datetime / analysis_datetime / partner",
+                [
+                    {
+                        "path": "birth_time_window",
+                        "code": "unsupported_option_when_unknown",
+                    }
+                ],
+            )
+        span_min = parse_hhmm_minutes(birth_time_window[1]) - parse_hhmm_minutes(
+            birth_time_window[0]
+        )
+        step_minutes = 60 if span_min > 12 * 60 else 30
+        pts = tuple(
+            (h, m, 0)
+            for h, m in sample_window_times(
+                birth_time_window[0], birth_time_window[1], step_minutes=step_minutes
+            )
+        )
+        if len(pts) > 1:
+            return _calculate_unknown_birth_time_human_design(
+                birth_year=birth_year,
+                birth_month=birth_month,
+                birth_day=birth_day,
+                resolved_timezone=resolved_timezone,
+                birth_utc_offset=birth_utc_offset,
+                name=name,
+                node_mode=node_mode,
+                ephemeris_policy=ephemeris_policy,
+                require_swiss_files=require_swiss_files,
+                probe_times=pts,
+                birth_time_window=birth_time_window,
+            )
+        birth_hour, birth_minute, birth_second = pts[0]
+        exact_window_meta = {
+            "birth_time_window": {"window": list(birth_time_window), "sample_count": 1},
+            "coverage": {
+                "mode": "birth_time_window",
+                "window": list(birth_time_window),
+                "sample_count": 1,
+            },
+        }
     if birth_time_unknown:
         if birth_time_uncertainty_minutes is not None:
             raise ParameterError(
@@ -389,11 +477,11 @@ def calculate_human_design(
             )
         if (
             cycle_reference_datetime is not None
-            or transit_datetime is not None
+            or analysis_datetime is not None
             or partner is not None
         ):
             raise ParameterError(
-                "birth_time_unknown=True 时不支持 cycle_reference_datetime / transit_datetime / partner",
+                "birth_time_unknown=True 时不支持 cycle_reference_datetime / analysis_datetime / partner",
                 [
                     {
                         "path": "birth_time_unknown",
@@ -476,15 +564,15 @@ def calculate_human_design(
             "gate_41_start_degrees": GATE_41_START_DEGREES,
         },
     }
-    if transit_datetime is not None:
+    if analysis_datetime is not None:
         from fatebridge.core.human_design.cycles import reference_epoch
 
         try:
-            transit_utc_label, t_tt = reference_epoch(transit_datetime)
+            transit_utc_label, t_tt = reference_epoch(analysis_datetime)
         except ValueError as exc:
             raise ParameterError(
                 str(exc),
-                [{"path": "transit_datetime", "code": "invalid_datetime"}],
+                [{"path": "analysis_datetime", "code": "invalid_datetime"}],
             ) from exc
         t_pos = positions_at_tt(
             t_tt, node_mode, require_swiss_files=require_swiss_files
@@ -518,4 +606,6 @@ def calculate_human_design(
             require_swiss_files=require_swiss_files,
         )
         result["composite"] = composite_bodygraph(chart, partner_chart)
+    if exact_window_meta is not None:
+        result.update(exact_window_meta)
     return result

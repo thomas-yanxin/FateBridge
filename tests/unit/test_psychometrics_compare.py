@@ -29,8 +29,10 @@ def test_psychometrics_compare_ipip_big_five() -> None:
         person2_answers=p2,
     )
     res = calculate_psychometrics_compare(**req.model_dump())
-    validated = PsychometricsCompareOutput.model_validate(res, context={"full_result": True})
-    assert validated.status == "ok"
+    validated = PsychometricsCompareOutput.model_validate(
+        res, context={"full_result": True}
+    )
+    assert validated.status == "complete"
     assert len(res["dimensions"]) == 5
     for row in res["dimensions"].values():
         assert row["delta"] == round(row["person1"] - row["person2"], 4)
@@ -50,8 +52,10 @@ def test_psychometrics_compare_jungian_type_letters_and_functions() -> None:
         person2_answers=p2,
     )
     res = calculate_psychometrics_compare(**req.model_dump())
-    validated = PsychometricsCompareOutput.model_validate(res, context={"full_result": True})
-    assert validated.status == "ok"
+    validated = PsychometricsCompareOutput.model_validate(
+        res, context={"full_result": True}
+    )
+    assert validated.status == "complete"
     pairing = res["structural_pairing"]
     assert set(pairing.keys()) >= {
         "person1_type_code",
@@ -60,14 +64,19 @@ def test_psychometrics_compare_jungian_type_letters_and_functions() -> None:
         "differing_letters",
         "shared_ego_functions",
     }
-    assert len(pairing["shared_letters"]) + len(pairing["differing_letters"]) + len(
-        pairing["tied_or_incomplete_axes"]
-    ) == 4
+    assert (
+        len(pairing["shared_letters"])
+        + len(pairing["differing_letters"])
+        + len(pairing["tied_or_incomplete_axes"])
+        == 4
+    )
 
 
 def test_psychometrics_compare_romantic_competence_quadrants() -> None:
     # Secure-leaning vs uniform midpoint
-    p1 = {i: (5 if ((i - 1) // 5) % 2 == 0 else 1) for i in range(1, ROMANTIC_ITEMS + 1)}
+    p1 = {
+        i: (5 if ((i - 1) // 5) % 2 == 0 else 1) for i in range(1, ROMANTIC_ITEMS + 1)
+    }
     p2 = _uniform_answers(ROMANTIC_ITEMS, 3)
     req = PsychometricsCompareRequest(
         scale="romantic_competence",
@@ -75,8 +84,10 @@ def test_psychometrics_compare_romantic_competence_quadrants() -> None:
         person2_answers=p2,
     )
     res = calculate_psychometrics_compare(**req.model_dump())
-    validated = PsychometricsCompareOutput.model_validate(res, context={"full_result": True})
-    assert validated.status == "ok"
+    validated = PsychometricsCompareOutput.model_validate(
+        res, context={"full_result": True}
+    )
+    assert validated.status == "complete"
     pairing = res["structural_pairing"]
     assert pairing["person1_quadrant"] == "secure"
     assert pairing["person2_quadrant"] == "borderline"
@@ -93,8 +104,10 @@ def test_psychometrics_compare_enneagram_centers_and_partial() -> None:
         person2_answers=p2,
     )
     res = calculate_psychometrics_compare(**req.model_dump())
-    validated = PsychometricsCompareOutput.model_validate(res, context={"full_result": True})
-    assert validated.status == "ok"
+    validated = PsychometricsCompareOutput.model_validate(
+        res, context={"full_result": True}
+    )
+    assert validated.status == "complete"
     pairing = res["structural_pairing"]
     assert pairing["person1_primary_type"] == 1
     assert pairing["person2_primary_type"] == 4

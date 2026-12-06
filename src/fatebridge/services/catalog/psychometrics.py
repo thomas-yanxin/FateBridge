@@ -30,6 +30,9 @@ calculate_romantic_competence = service_ref(
 calculate_enneagram = service_ref(
     "fatebridge.services.psychometrics", "calculate_enneagram"
 )
+calculate_psychometrics_compare = service_ref(
+    "fatebridge.services.psychometrics", "calculate_psychometrics_compare"
+)
 
 
 def _load_psychometrics_model(attr_name: str) -> type[BaseModel]:
@@ -260,5 +263,32 @@ SPECS: list[ToolSpec] = [
                 purpose="展开 45 题逐项原始作答明细。",
             ),
         },
+    ),
+    ToolSpec(
+        name="psychometrics_compare",
+        bind=bind_kwargs(calculate_psychometrics_compare),
+        request_model_loader=request_model_ref(
+            "fatebridge.core.requests.psychometrics", "PsychometricsCompareRequest"
+        ),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.compatibility_extended",
+            "PsychometricsCompareOutput",
+        ),
+        summary="心理测量双人维度对比（IPIP大五/荣格类型/恋爱能力/九型人格）：逐维分差与结构配对事实。",
+        operation_label_zh="心理测量双人对比",
+        tradition="psychometrics",
+        intent=("compatibility",),
+        input_modes=("questionnaire",),
+        keywords=(
+            "心理对比",
+            "双人量表",
+            "性格差异",
+            "依恋对比",
+            "mbti",
+            "enneagram",
+            "ipip",
+            "compare",
+        ),
+        rest_path="/api/psychometrics/compare",
     ),
 ]

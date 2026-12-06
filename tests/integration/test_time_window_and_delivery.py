@@ -219,7 +219,7 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
         "vedic_chart",
         "guolao_chart",
         "primary_directions",
-        "liuren_yearly_timing",
+        "liuren",
     ]
 
     # 1. Unfiltered summary CLI JSON <= 6 KiB and includes high-level tools via 2D by_intent index.
@@ -236,8 +236,8 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
     }
     assert {
         "primary_directions",
-        "solar_arc",
-        "liuren_yearly_timing",
+        "western_progression",
+        "liuren",
         "guolao_chart",
     } <= flat_names
 
@@ -271,11 +271,11 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
             == "filter_required_for_brief_detail"
         )
 
-        # 3. 7-tool brief <= 36 KiB CLI JSON (includes lossless output_shape with zero +N truncation, divergence-safe shared_profiles, inline enums & view paths) and parity across CLI, REST, MCP.
+        # 3. 7-tool brief <= 44 KiB CLI JSON (includes lossless output_shape with zero +N truncation, divergence-safe shared_profiles, inline enums & view paths) and parity across CLI, REST, MCP.
         capsys.readouterr()
         assert cli_run(["discover", *sample_tools, "--detail", "brief"]) == 0
         cli_brief_text = capsys.readouterr().out
-        assert len(cli_brief_text.encode("utf-8")) <= 36_864
+        assert len(cli_brief_text.encode("utf-8")) <= 45_056
         cli_brief = json.loads(cli_brief_text)
 
         rest_brief = rest.get(

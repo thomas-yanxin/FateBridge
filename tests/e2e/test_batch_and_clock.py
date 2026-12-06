@@ -99,13 +99,18 @@ async def test_batch_four_level_precedence_across_surfaces(
         },
         "as_of": e2e_as_of,
         "calls": [
-            {"id": "ctx_beats_def", "tool": "bazi_yearly_timing", "subject": "alice"},
+            {
+                "id": "ctx_beats_def",
+                "tool": "bazi_timing",
+                "subject": "alice",
+                "arguments": {"scope": "yearly"},
+            },
             {"id": "subj_beats_ctx", "tool": "bazi_birth_chart", "subject": "alice"},
             {
                 "id": "args_beat_ctx",
-                "tool": "bazi_yearly_timing",
+                "tool": "bazi_timing",
                 "subject": "alice",
-                "arguments": {"analysis_year": 2028},
+                "arguments": {"scope": "yearly", "analysis_year": 2028},
             },
             {
                 "id": "args_beat_subj",
@@ -192,9 +197,9 @@ async def test_batch_multi_subject_compatibility_and_fengshui_occupants(
             },
             {
                 "id": "bazhai",
-                "tool": "fengshui_bazhai",
+                "tool": "fengshui_school_analysis",
                 "subjects": ["alice", "bob"],
-                "arguments": {"house": {"sitting_trigram": "kan"}},
+                "arguments": {"school": "bazhai", "house": {"sitting_trigram": "kan"}},
             },
             {
                 "id": "assess",
@@ -658,10 +663,11 @@ async def test_omitted_analysis_time_emits_current_time_frozen_warning(
     rest_client: TestClient,
     all_tool_specs: dict[str, dict[str, Any]],
 ) -> None:
-    tool_name = "bazi_yearly_timing"
+    tool_name = "bazi_timing"
     rest_path = rest_path_for(tool_name, all_tool_specs)
     frozen_jan = "2027-01-15T12:00:00+08:00"
     payload = {
+        "scope": "yearly",
         "gender": "male",
         "birth_year": 1990,
         "birth_month": 5,
@@ -844,7 +850,14 @@ def test_batch_subcall_clock_dedup_and_no_wall_clock_leak() -> None:
     }
 
     no_root_as_of = fatebridge.batch(
-        calls=[{"id": "lc", "tool": "bazi_luck_cycles", "subject": "p1"}],
+        calls=[
+            {
+                "id": "lc",
+                "tool": "bazi_timing",
+                "subject": "p1",
+                "arguments": {"scope": "luck_cycles"},
+            }
+        ],
         subjects=subjects,
         context=context,
     )
@@ -854,7 +867,14 @@ def test_batch_subcall_clock_dedup_and_no_wall_clock_leak() -> None:
     assert lc_meta["as_of"] == "2026-06-15T04:00:15Z"
 
     matching_root = fatebridge.batch(
-        calls=[{"id": "lc", "tool": "bazi_luck_cycles", "subject": "p1"}],
+        calls=[
+            {
+                "id": "lc",
+                "tool": "bazi_timing",
+                "subject": "p1",
+                "arguments": {"scope": "luck_cycles"},
+            }
+        ],
         subjects=subjects,
         context=context,
         as_of="2026-06-15T12:00:15+08:00",
@@ -864,7 +884,14 @@ def test_batch_subcall_clock_dedup_and_no_wall_clock_leak() -> None:
     assert "as_of" not in matching_root["results"][0]["result"]["run_metadata"]
 
     invalid_offset = fatebridge.batch(
-        calls=[{"id": "lc", "tool": "bazi_luck_cycles", "subject": "p1"}],
+        calls=[
+            {
+                "id": "lc",
+                "tool": "bazi_timing",
+                "subject": "p1",
+                "arguments": {"scope": "luck_cycles"},
+            }
+        ],
         subjects=subjects,
         context=context,
         as_of="2026-06-15T12:00:15+00:99",

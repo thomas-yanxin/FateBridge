@@ -232,15 +232,15 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
     import fatebridge
 
     # 1. Single-tool query returns unified tools[] envelope matching tools=[...] 100%.
-    py_single = fatebridge.discover(tool="bazi_overview")
+    py_single = fatebridge.discover(tool="bazi_birth_chart")
     assert py_single["matched_count"] == 1
     assert py_single["detail"] == "brief"
-    assert py_single["tools"][0]["tool"] == "bazi_overview"
+    assert py_single["tools"][0]["tool"] == "bazi_birth_chart"
     assert py_single["tools"][0]["input_modes"] == ["birth_timed", "birth_date_only"]
-    assert py_single == fatebridge.discover(tools=["bazi_overview"])
+    assert py_single == fatebridge.discover(tools=["bazi_birth_chart"])
 
     capsys.readouterr()
-    assert run(["discover", "bazi_overview"]) == 0
+    assert run(["discover", "bazi_birth_chart"]) == 0
     cli_single = json.loads(capsys.readouterr().out)
     assert cli_single == py_single
 
@@ -250,19 +250,21 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
         ["--input-mode", "spatial"],
     )
     with pytest.raises(ParameterError) as py_err:
-        fatebridge.discover(tool="bazi_overview", **extra_filter)
+        fatebridge.discover(tool="bazi_birth_chart", **extra_filter)
     assert py_err.value.status_code == 404
     assert py_err.value.error_code == "unknown_tool"
     assert py_err.value.issues[0]["code"] == "filtered_out"
 
-    rest_err = rest.get("/api/tools", params={"tool": "bazi_overview", **extra_filter})
+    rest_err = rest.get(
+        "/api/tools", params={"tool": "bazi_birth_chart", **extra_filter}
+    )
     assert rest_err.status_code == 404
     assert rest_err.json()["error_code"] == "unknown_tool"
     assert rest_err.json()["issues"][0]["code"] == "filtered_out"
 
     for argv in (
-        ["discover", "bazi_overview", *cli_flags],
-        ["discover", "--tool", "bazi_overview", *cli_flags],
+        ["discover", "bazi_birth_chart", *cli_flags],
+        ["discover", "--tool", "bazi_birth_chart", *cli_flags],
     ):
         capsys.readouterr()
         assert run(argv) == 2
@@ -275,7 +277,7 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
         async with Client(cached_mcp_app()) as client:
             return await client.call_tool(
                 "discover_tools",
-                {"tool": "bazi_overview", **extra_filter},
+                {"tool": "bazi_birth_chart", **extra_filter},
                 raise_on_error=False,
             )
 
@@ -286,20 +288,20 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
     assert mcp_err.structured_content["issues"][0]["code"] == "filtered_out"
 
     # 3. Compatible input_mode alongside exact tool returns unified tools[] envelope.
-    py_match = fatebridge.discover(tool="bazi_overview", input_mode="birth_timed")
+    py_match = fatebridge.discover(tool="bazi_birth_chart", input_mode="birth_timed")
     assert py_match["matched_count"] == 1
-    assert [row["tool"] for row in py_match["tools"]] == ["bazi_overview"]
+    assert [row["tool"] for row in py_match["tools"]] == ["bazi_birth_chart"]
     assert py_match == py_single
 
     capsys.readouterr()
-    assert run(["discover", "bazi_overview", "--input-mode", "birth_timed"]) == 0
+    assert run(["discover", "bazi_birth_chart", "--input-mode", "birth_timed"]) == 0
     cli_match = json.loads(capsys.readouterr().out)
     assert cli_match == py_match
 
     # 4. Multi-tool query also respects --input-mode filters and reports all filtered_out issues.
     with pytest.raises(ParameterError) as multi_err:
         fatebridge.discover(
-            tools=["bazi_overview", "bazi_birth_chart"], input_mode="spatial"
+            tools=["bazi_timing", "bazi_birth_chart"], input_mode="spatial"
         )
     assert multi_err.value.status_code == 404
     assert multi_err.value.error_code == "unknown_tool"
@@ -310,9 +312,7 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
 
     capsys.readouterr()
     assert (
-        run(
-            ["discover", "bazi_overview", "bazi_birth_chart", "--input-mode", "spatial"]
-        )
+        run(["discover", "bazi_timing", "bazi_birth_chart", "--input-mode", "spatial"])
         == 2
     )
     cli_multi_err = json.loads(capsys.readouterr().out)
@@ -331,7 +331,7 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
     """Partial matches return 200 with unknown_tools; batch works inside tools=[] and respects facets."""
     import fatebridge
 
-    requested = ["bazi_overview", "batch", "bazi_birth_chrat"]
+    requested = ["bazi_timing", "batch", "bazi_birth_chrat"]
     py_res = fatebridge.discover(tools=requested)
     rest_res = rest.get("/api/tools", params={"tools": ",".join(requested)})
     assert rest_res.status_code == 200
@@ -345,7 +345,7 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
             filtered = await client.call_tool(
                 "discover_tools",
                 {
-                    "tools": ["bazi_overview", "fengshui_assess"],
+                    "tools": ["bazi_timing", "fengshui_assess"],
                     "input_mode": "spatial",
                 },
             )
@@ -360,7 +360,7 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
     assert not mcp_res.is_error
     assert py_res == rest_res.json() == cli_res == mcp_res.structured_content
     assert py_res["matched_count"] == 2
-    assert [row["tool"] for row in py_res["tools"]] == ["bazi_overview", "batch"]
+    assert [row["tool"] for row in py_res["tools"]] == ["bazi_timing", "batch"]
     assert len(py_res["unknown_tools"]) == 1
     assert py_res["unknown_tools"][0]["tool"] == "bazi_birth_chrat"
     assert py_res["unknown_tools"][0]["code"] == "unknown_tool"
@@ -368,16 +368,16 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
 
     # Partial match with facet filter reports filtered_out alongside matched tools across all 4 surfaces.
     py_filtered = fatebridge.discover(
-        tools=["bazi_overview", "fengshui_assess"], input_mode="spatial"
+        tools=["bazi_timing", "fengshui_assess"], input_mode="spatial"
     )
     rest_filtered = rest.get(
         "/api/tools",
-        params={"tools": "bazi_overview,fengshui_assess", "input_mode": "spatial"},
+        params={"tools": "bazi_timing,fengshui_assess", "input_mode": "spatial"},
     )
     assert rest_filtered.status_code == 200
     capsys.readouterr()
     assert (
-        run(["discover", "bazi_overview", "fengshui_assess", "--input-mode", "spatial"])
+        run(["discover", "bazi_timing", "fengshui_assess", "--input-mode", "spatial"])
         == 0
     )
     cli_filtered = json.loads(capsys.readouterr().out)
@@ -390,7 +390,7 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
     )
     assert [row["tool"] for row in py_filtered["tools"]] == ["fengshui_assess"]
     assert py_filtered["unknown_tools"] == [
-        {"tool": "bazi_overview", "code": "filtered_out"}
+        {"tool": "bazi_timing", "code": "filtered_out"}
     ]
 
     # batch with incompatible facet filter yields 404 filtered_out.

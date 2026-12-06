@@ -10,7 +10,7 @@ from scripts import check_docs
 EXAMPLE_TOOL_MAP = {
     "docs/examples/demo-subject.json": "astrology_chart",
     "docs/examples/fengshui-home.json": "fengshui_assess",
-    "docs/examples/fengshui-xuankong.json": "fengshui_xuankong_house_chart",
+    "docs/examples/fengshui-xuankong.json": "fengshui_flying_stars",
     "docs/examples/liuyao-conditional-demo.json": "liuyao",
 }
 
@@ -122,3 +122,28 @@ def test_docs_readme_indexes_all_maintained_docs() -> None:
         for path in maintained - linked_targets
     )
     assert not orphans, f"docs/README.md is missing links to maintained docs: {orphans}"
+
+
+def test_skill_md_tool_names_match_live_catalog() -> None:
+    """Every tool name in skills/fatebridge/SKILL.md decision tree resolves in the live catalog."""
+    skill_path = (check_docs.ROOT / "skills" / "fatebridge" / "SKILL.md").resolve()
+    assert skill_path.is_file()
+    assert skill_path in {path.resolve() for path in check_docs.markdown_paths()}
+
+    text = skill_path.read_text(encoding="utf-8")
+    tree_section = text.split("## Tool Routing Decision Tree", 1)[1].split("\n## ", 1)[
+        0
+    ]
+    items_section = tree_section.split("\n2. ", 1)[1]
+    stripped = re.sub(r"\([^)]*\)", "", items_section)
+    tool_names = {
+        token
+        for token in re.findall(r"`([a-z][a-z0-9_]+)`", stripped)
+        if token != "run_batch"
+    }
+    assert len(tool_names) >= 30, sorted(tool_names)
+    live_catalog = {spec.name for spec in all_catalog()}
+    missing = sorted(tool_names - live_catalog)
+    assert (
+        not missing
+    ), f"skills/fatebridge/SKILL.md references unknown tools: {missing}"

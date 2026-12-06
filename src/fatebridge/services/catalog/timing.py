@@ -23,13 +23,11 @@ if TYPE_CHECKING:
 
 _TIMING_REQ = "fatebridge.core.requests.bazi_timing"
 _CAL_REQ = "fatebridge.core.requests.calendar"
+_CAL_OUT = "fatebridge.core.contracts.calendar"
 _BAZI_OUT = "fatebridge.core.contracts.bazi"
 
-calculate_comprehensive_timing = service_ref(
-    "fatebridge.services.bazi_timing", "calculate_comprehensive_timing"
-)
-calculate_dayun_analysis = service_ref(
-    "fatebridge.services.bazi_timing", "calculate_dayun_analysis"
+calculate_bazi_timing_unified = service_ref(
+    "fatebridge.services.bazi_timing", "calculate_bazi_timing_unified"
 )
 calculate_jieqi_timeline_analysis = service_ref(
     "fatebridge.services.bazi_timing", "calculate_jieqi_timeline_analysis"
@@ -37,20 +35,20 @@ calculate_jieqi_timeline_analysis = service_ref(
 calculate_jieqi_year = service_ref(
     "fatebridge.services.calendar_tools", "calculate_jieqi_year"
 )
-calculate_liunian_analysis = service_ref(
-    "fatebridge.services.bazi_timing", "calculate_liunian_analysis"
-)
-calculate_liuri_analysis = service_ref(
-    "fatebridge.services.bazi_timing", "calculate_liuri_analysis"
-)
-calculate_liushi_analysis = service_ref(
-    "fatebridge.services.bazi_timing", "calculate_liushi_analysis"
-)
-calculate_liuyue_analysis = service_ref(
-    "fatebridge.services.bazi_timing", "calculate_liuyue_analysis"
-)
 calculate_nongli_time = service_ref(
     "fatebridge.services.calendar_tools", "calculate_nongli_time"
+)
+calculate_lunar_to_solar = service_ref(
+    "fatebridge.services.calendar_tools", "calculate_lunar_to_solar"
+)
+calculate_almanac_window = service_ref(
+    "fatebridge.services.calendar_tools", "calculate_almanac_window"
+)
+calculate_birth_time_rectification = service_ref(
+    "fatebridge.services.rectification", "calculate_birth_time_rectification"
+)
+calculate_cross_tradition_timeline = service_ref(
+    "fatebridge.services.timeline_alignment", "calculate_cross_tradition_timeline"
 )
 
 
@@ -88,13 +86,41 @@ _ANALYSIS_CALENDAR_VIEW = OmitView(
     purpose="展开分析日历法与节气上下文。",
 )
 
+
+def _validate_bazi_timing_scope_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    if request is None:
+        return
+    scope = getattr(request, "scope", None)
+    if not isinstance(scope, str):
+        return
+    from pydantic import ValidationError
+
+    from fatebridge.core.contracts.bazi import BAZI_TIMING_SCOPE_OUTPUT_MODELS
+
+    model = BAZI_TIMING_SCOPE_OUTPUT_MODELS.get(scope)
+    if model is None:
+        return
+    try:
+        model.model_validate(result, context={"full_result": True})
+    except ValidationError as exc:
+        raise OutputContractError(
+            f"bazi_timing (scope={scope}) 输出未通过契约校验"
+        ) from exc
+
+
 SPECS: list[ToolSpec] = [
     ToolSpec(
         name="bazi_timing",
-        bind=bind_person(calculate_comprehensive_timing),
+        bind=bind_person(calculate_bazi_timing_unified),
         request_model_loader=request_model_ref(_TIMING_REQ, "TimingAnalysisRequest"),
-        output_model_loader=request_model_ref(_BAZI_OUT, "BaziTimingOutput"),
-        summary="时运综合：整合大运（含起运前小运/童限）/流年/流月/流日/流时及全量干支交互。",
+        output_model_loader=request_model_ref(_BAZI_OUT, "BaziTimingUnifiedOutput"),
+        output_validators=(_validate_bazi_timing_scope_output,),
+        summary="八字时运统一工具：scope=comprehensive|luck_cycles|yearly|monthly|daily|hourly，覆盖大运/流年/流月/流日/流时与时间窗口（支持未知时辰三柱）。",
         operation_label_zh="时运综合分析",
         tradition="bazi",
         intent=("timing",),
@@ -103,15 +129,25 @@ SPECS: list[ToolSpec] = [
             "八字",
             "流年",
             "大运",
+            "起运",
+            "交运",
+            "童限",
             "流月",
             "流日",
             "流时",
             "小运",
+            "太岁",
+            "十二节",
             "未知时辰",
             "三柱",
             "bazi",
             "timing",
             "luck cycles",
+            "dayun",
+            "liunian",
+            "liuyue",
+            "liuri",
+            "liushi",
         ),
         rest_path="/api/bazi/timing",
         cpu_bound=True,
@@ -125,11 +161,16 @@ SPECS: list[ToolSpec] = [
                     "combined_effects",
                     "dayun.element_effects",
                     "liunian.element_effects",
+                    "yearly_timeline.*.element_effects",
+                    "monthly_timeline.*.element_effects",
+                    "daily_timeline.*.element_effects",
+                    "hourly_timeline.*.element_effects",
                 ),
-                purpose="展开各时运层叠加后的五行占比变化细节。",
+                purpose="展开各时运层及时间轴的五行占比变化细节。",
             ),
             "layer_details": OmitView(
                 paths=(
+                    "timing_context",
                     "dayun.timing_context",
                     "dayun.natal_relations",
                     "dayun.shensha",
@@ -142,6 +183,7 @@ SPECS: list[ToolSpec] = [
                     "liushi.hidden_stems",
                     "liushi.natal_relations",
                     "liushi.shensha",
+                    "monthly_timeline.*.solar_term_window",
                 ),
                 purpose="展开大运及流月/流日/流时各层的藏干、原局关系与神煞详情。",
             ),
@@ -156,169 +198,6 @@ SPECS: list[ToolSpec] = [
             ),
             "calendar_basis": _CALENDAR_BASIS_VIEW,
             "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
-        },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
-    ),
-    ToolSpec(
-        name="bazi_luck_cycles",
-        bind=bind_person(calculate_dayun_analysis),
-        request_model_loader=request_model_ref(_TIMING_REQ, "DayunAnalysisRequest"),
-        output_model_loader=request_model_ref(_BAZI_OUT, "BaziLuckCyclesOutput"),
-        summary="大运时间轴、童限倒计时(X年Y月Z日)与起运前小运；省略日期按 as_of。",
-        operation_label_zh="大运分析",
-        tradition="bazi",
-        intent=("timing",),
-        input_modes=("birth_timed",),
-        keywords=(
-            "八字",
-            "大运",
-            "起运",
-            "交运",
-            "童限",
-            "小运",
-            "bazi",
-            "dayun",
-            "luck cycles",
-            "timing",
-        ),
-        rest_path="/api/bazi/timing/luck-cycles",
-        cpu_bound=True,
-        omit_views={
-            "timing_context": OmitView(
-                paths=("timing_context",),
-                purpose="展开完整大运起运交节、童限倒计时与时间轴边界。",
-            ),
-            "calendar_basis": _CALENDAR_BASIS_VIEW,
-        },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
-    ),
-    ToolSpec(
-        name="bazi_yearly_timing",
-        bind=bind_person(calculate_liunian_analysis),
-        request_model_loader=request_model_ref(_TIMING_REQ, "LiunianAnalysisRequest"),
-        output_model_loader=request_model_ref(_BAZI_OUT, "BaziYearlyTimingOutput"),
-        summary="流年分析（含十神、刑冲合害破暗合及流年神煞）。",
-        operation_label_zh="流年分析",
-        tradition="bazi",
-        intent=("timing",),
-        input_modes=("birth_timed",),
-        keywords=(
-            "八字",
-            "流年",
-            "太岁",
-            "年度",
-            "bazi",
-            "liunian",
-            "yearly",
-            "timing",
-        ),
-        rest_path="/api/bazi/timing/yearly",
-        cpu_bound=True,
-        omit_views={
-            "calendar_basis": _CALENDAR_BASIS_VIEW,
-            "element_effects": OmitView(
-                paths=("yearly_timeline.*.element_effects",),
-                purpose="展开流年时间轴各年份的五行占比变化细节。",
-            ),
-        },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
-    ),
-    ToolSpec(
-        name="bazi_monthly_timing",
-        bind=bind_person(calculate_liuyue_analysis),
-        request_model_loader=request_model_ref(_TIMING_REQ, "LiuyueAnalysisRequest"),
-        output_model_loader=request_model_ref(_BAZI_OUT, "BaziMonthlyTimingOutput"),
-        summary="十二节换月流月分析（支持未知时辰三柱、区间采样口径与月内运年切换提示及干支交互）；省略日期按 as_of。",
-        operation_label_zh="流月分析",
-        tradition="bazi",
-        intent=("timing",),
-        input_modes=("birth_timed", "birth_date_only"),
-        keywords=(
-            "八字",
-            "流月",
-            "十二节",
-            "未知时辰",
-            "三柱",
-            "bazi",
-            "liuyue",
-            "monthly",
-            "timing",
-        ),
-        rest_path="/api/bazi/timing/monthly",
-        cpu_bound=True,
-        omit_views={
-            "calendar_basis": _CALENDAR_BASIS_VIEW,
-            "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
-            "solar_term_window": OmitView(
-                paths=("monthly_timeline.*.solar_term_window",),
-                purpose="展开流月时间轴各月份的节气换月窗口明细。",
-            ),
-            "element_effects": OmitView(
-                paths=("monthly_timeline.*.element_effects",),
-                purpose="展开流月时间轴各月份的五行占比变化细节。",
-            ),
-        },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
-    ),
-    ToolSpec(
-        name="bazi_daily_timing",
-        bind=bind_person(calculate_liuri_analysis),
-        request_model_loader=request_model_ref(_TIMING_REQ, "LiuriAnalysisRequest"),
-        output_model_loader=request_model_ref(_BAZI_OUT, "BaziDailyTimingOutput"),
-        summary="流日分析（含早晚子时政策、完整干支交互与神煞）；省略日期按 as_of。",
-        operation_label_zh="流日分析",
-        tradition="bazi",
-        intent=("timing",),
-        input_modes=("birth_timed",),
-        keywords=(
-            "八字",
-            "流日",
-            "早晚子时",
-            "bazi",
-            "liuri",
-            "daily",
-            "timing",
-        ),
-        rest_path="/api/bazi/timing/daily",
-        cpu_bound=True,
-        omit_views={
-            "calendar_basis": _CALENDAR_BASIS_VIEW,
-            "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
-            "element_effects": OmitView(
-                paths=("daily_timeline.*.element_effects",),
-                purpose="展开流日时间轴各日的五行占比变化细节。",
-            ),
-        },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
-    ),
-    ToolSpec(
-        name="bazi_hourly_timing",
-        bind=bind_person(calculate_liushi_analysis),
-        request_model_loader=request_model_ref(_TIMING_REQ, "LiushiAnalysisRequest"),
-        output_model_loader=request_model_ref(_BAZI_OUT, "BaziHourlyTimingOutput"),
-        summary="流时（时辰）分析（含早晚子时政策与完整干支交互）；省略日期按 as_of。",
-        operation_label_zh="流时分析",
-        tradition="bazi",
-        intent=("timing",),
-        input_modes=("birth_timed",),
-        keywords=(
-            "八字",
-            "流时",
-            "时辰",
-            "bazi",
-            "liushi",
-            "hourly",
-            "timing",
-        ),
-        rest_path="/api/bazi/timing/hourly",
-        cpu_bound=True,
-        omit_views={
-            "calendar_basis": _CALENDAR_BASIS_VIEW,
-            "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
-            "element_effects": OmitView(
-                paths=("hourly_timeline.*.element_effects",),
-                purpose="展开流时时间轴各时辰的五行占比变化细节。",
-            ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
@@ -425,5 +304,117 @@ SPECS: list[ToolSpec] = [
                 purpose="展开同次农历时间关联的梅花数理信息。",
             ),
         },
+    ),
+    ToolSpec(
+        name="lunar_to_solar",
+        bind=bind_kwargs(calculate_lunar_to_solar),
+        request_model_loader=request_model_ref(_CAL_REQ, "LunarToSolarRequest"),
+        output_model_loader=request_model_ref(_CAL_OUT, "LunarToSolarOutput"),
+        summary="由农历年月日换算公历日期（1899–2100），闰月未指定且当年存在对应闰月时返回双候选。",
+        operation_label_zh="农历转公历",
+        tradition="reference",
+        intent=("reference",),
+        input_modes=("reference_lookup",),
+        keywords=(
+            "农历转公历",
+            "阴历转阳历",
+            "闰月",
+            "历法换算",
+            "lunar",
+            "solar",
+            "calendar",
+        ),
+        rest_path="/api/calendar/lunar-to-solar",
+    ),
+    ToolSpec(
+        name="almanac_window",
+        bind=bind_kwargs(calculate_almanac_window),
+        request_model_loader=request_model_ref(_CAL_REQ, "AlmanacWindowRequest"),
+        output_model_loader=request_model_ref(_CAL_OUT, "AlmanacWindowOutput"),
+        summary="传统黄历与择日区间扫描：逐日输出农历、四柱干支、节气交节、建除十二神、二十八宿、日紫白飞星及地支刑冲合害破。",
+        operation_label_zh="黄历择日区间",
+        tradition="reference",
+        intent=("reference", "timing"),
+        input_modes=("reference_lookup",),
+        keywords=(
+            "黄历",
+            "择日",
+            "建除十二神",
+            "二十八宿",
+            "日紫白",
+            "冲合",
+            "almanac",
+            "zeji",
+        ),
+        rest_path="/api/calendar/almanac-window",
+        cpu_bound=True,
+    ),
+    ToolSpec(
+        name="birth_time_rectification",
+        bind=bind_kwargs(calculate_birth_time_rectification),
+        request_model_loader=request_model_ref(
+            "fatebridge.core.requests.rectification", "BirthTimeRectificationRequest"
+        ),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.rectification", "BirthTimeRectificationOutput"
+        ),
+        summary="跨流派确定性生时校对与候选差分：按十二时辰槽位对比多体系结构差异，并计算人生大事确定性应期命中。",
+        operation_label_zh="生时校对差分",
+        tradition="reference",
+        intent=("natal", "timing"),
+        input_modes=("birth_date_only",),
+        keywords=(
+            "生时校对",
+            "定盘",
+            "未知时辰",
+            "时辰差分",
+            "rectification",
+            "birth time",
+        ),
+        rest_path="/api/timing/birth-time-rectification",
+        cpu_bound=True,
+        omit_views={
+            "candidates": OmitView(
+                paths=("candidates",),
+                purpose="展开各候选时辰槽位在所选流派下的完整结构指标。",
+            ),
+            "event_hits": OmitView(
+                paths=("event_hits",),
+                purpose="展开候选时辰 × 人生大事的逐事件命中矩阵。",
+                unomit_when=lambda req: bool(getattr(req, "life_events", None)),
+            ),
+        },
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+    ),
+    ToolSpec(
+        name="cross_tradition_timeline",
+        bind=bind_kwargs(calculate_cross_tradition_timeline),
+        request_model_loader=request_model_ref(
+            "fatebridge.core.requests.timeline_alignment",
+            "CrossTraditionTimelineRequest",
+        ),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.timeline_alignment",
+            "CrossTraditionTimelineOutput",
+        ),
+        summary="跨流派时间轴对齐（多体系最大10年窗）：按统一UTC事件流对齐各体系换运与精准交点，并分层标明缺失前提。",
+        operation_label_zh="跨流派时间轴对齐",
+        tradition="reference",
+        intent=("timing",),
+        input_modes=("birth_timed", "birth_date_only"),
+        keywords=(
+            "跨流派",
+            "时间轴",
+            "大运",
+            "流年",
+            "法达",
+            "达沙",
+            "洞微",
+            "timeline",
+            "cross_tradition",
+        ),
+        rest_path="/api/timing/cross-tradition-timeline",
+        cpu_bound=True,
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
 ]

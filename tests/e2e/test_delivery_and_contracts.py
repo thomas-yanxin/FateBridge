@@ -35,7 +35,7 @@ SUPPLEMENTAL_MODES: tuple[tuple[str, str, dict[str, Any]], ...] = (
     ("ipip_big_five_list", "ipip_big_five", EXTRA_DOMAIN_INPUTS["ipip_big_five_list"]),
     (
         "fengshui_monthly_stars_instant",
-        "fengshui_monthly_stars",
+        "fengshui_flying_stars",
         EXTRA_DOMAIN_INPUTS["fengshui_monthly_stars_instant"],
     ),
 )
@@ -199,11 +199,15 @@ def test_all_tools_evidence_views_and_wildcard_default_omit(
                         fp not in inc_omitted
                     ), f"{tool_name} include=[{view_name!r}] left {fp!r} in omitted_fields"
 
-    for tool_name, wildcard_path in (
-        ("ziwei_timing", "scopes.*.palace_map"),
-        ("hamburg_midpoint_chart", "midpoint_analysis.factors"),
+    for tool_name, extra, wildcard_path in (
+        ("ziwei_timing", {}, "scopes.*.palace_map"),
+        (
+            "western_specialized_chart",
+            {"chart_kind": "hamburg_midpoint"},
+            "midpoint_analysis.factors",
+        ),
     ):
-        payload = augmented_inputs_for(tool_name, all_tool_specs)
+        payload = {**augmented_inputs_for(tool_name, all_tool_specs), **extra}
         default_out = call_python_run(tool_name, payload, as_of=e2e_as_of)
         full_out = call_python_run(tool_name, payload, as_of=e2e_as_of, include=["*"])
         assert default_out.ok and full_out.ok
@@ -486,16 +490,21 @@ def test_astro_and_western_scope_limits_and_total_counts(
         )
         assert not err.ok and err.status_code == 422
 
-    # 3. election_chart search_window_hours (0 vs 24 valid, -1/169 -> 422)
-    el_base = augmented_inputs_for("election_chart", all_tool_specs)
+    # 3. western_event_chart(election) search_window_hours (0 vs 24 valid, -1/169 -> 422)
+    el_base = {
+        **augmented_inputs_for("western_event_chart", all_tool_specs),
+        "event_kind": "election",
+        "topic_id": "general",
+    }
+    el_base.pop("category", None)
     el_0 = call_python_run(
-        "election_chart",
+        "western_event_chart",
         {**el_base, "search_window_hours": 0},
         as_of=e2e_as_of,
         include=["*"],
     )
     el_24 = call_python_run(
-        "election_chart",
+        "western_event_chart",
         {**el_base, "search_window_hours": 24},
         as_of=e2e_as_of,
         include=["*"],
@@ -507,50 +516,79 @@ def test_astro_and_western_scope_limits_and_total_counts(
     )
     for invalid in (-1, 169):
         err = call_python_run(
-            "election_chart",
+            "western_event_chart",
             {**el_base, "search_window_hours": invalid},
             as_of=e2e_as_of,
         )
         assert not err.ok and err.status_code == 422
 
     # 4. orb_limit & max_age_years monotonic scope & boundaries
-    for tool_name in (
+    base = augmented_inputs_for("western_lifespan_technique", all_tool_specs)
+    for tech in (
         "planetary_arc_directions",
         "sidereal_progressions",
     ):
-        base = augmented_inputs_for(tool_name, all_tool_specs)
         c0 = len(
             call_python_run(
-                tool_name, {**base, "orb_limit": 0.0}, as_of=e2e_as_of, include=["*"]
+                "western_lifespan_technique",
+                {**base, "technique": tech, "orb_limit": 0.0},
+                as_of=e2e_as_of,
+                include=["*"],
             ).payload["aspects"]
         )
         c15 = len(
             call_python_run(
-                tool_name, {**base, "orb_limit": 15.0}, as_of=e2e_as_of, include=["*"]
+                "western_lifespan_technique",
+                {**base, "technique": tech, "orb_limit": 15.0},
+                as_of=e2e_as_of,
+                include=["*"],
             ).payload["aspects"]
         )
         assert c0 < c15
         for bad_orb in (-0.1, 15.1):
             err = call_python_run(
-                tool_name, {**base, "orb_limit": bad_orb}, as_of=e2e_as_of
+                "western_lifespan_technique",
+                {**base, "technique": tech, "orb_limit": bad_orb},
+                as_of=e2e_as_of,
             )
             assert not err.ok and err.status_code == 422
 
-    persian_base = augmented_inputs_for("persian_directions", all_tool_specs)
+    persian_base = {
+        k: v
+        for k, v in base.items()
+        if k
+        not in {
+            "analysis_year",
+            "analysis_month",
+            "analysis_day",
+            "window_start",
+            "window_end",
+            "division",
+            "time_key",
+            "start_planet",
+            "mode",
+            "release_mode",
+            "arc_source",
+            "orb_limit",
+            "max_hits",
+        }
+    }
     assert "max_age_years" not in {
         k
-        for k in all_tool_specs["persian_directions"]["input_schema"]["properties"]
+        for k in all_tool_specs["western_lifespan_technique"]["input_schema"][
+            "properties"
+        ]
         if k not in HORIZON_AND_ORB_PARAMS and k.startswith("max_")
     }
     p10 = call_python_run(
-        "persian_directions",
-        {**persian_base, "max_age_years": 10.0},
+        "western_lifespan_technique",
+        {**persian_base, "technique": "persian_directions", "max_age_years": 10.0},
         as_of=e2e_as_of,
         include=["*"],
     )
     p200 = call_python_run(
-        "persian_directions",
-        {**persian_base, "max_age_years": 200.0},
+        "western_lifespan_technique",
+        {**persian_base, "technique": "persian_directions", "max_age_years": 200.0},
         as_of=e2e_as_of,
         include=["*"],
     )
@@ -558,8 +596,12 @@ def test_astro_and_western_scope_limits_and_total_counts(
     assert len(p10.payload["aspects"]) < len(p200.payload["aspects"])
     for bad_age in (0.0, 200.1):
         err = call_python_run(
-            "persian_directions",
-            {**persian_base, "max_age_years": bad_age},
+            "western_lifespan_technique",
+            {
+                **persian_base,
+                "technique": "persian_directions",
+                "max_age_years": bad_age,
+            },
             as_of=e2e_as_of,
         )
         assert not err.ok and err.status_code == 422
@@ -569,27 +611,30 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,
 ) -> None:
-    # bazi_yearly_timing window span (<= 20 years)
-    yt_base = augmented_inputs_for("bazi_yearly_timing", all_tool_specs)
+    # bazi_timing(scope=yearly) window span (<= 20 years)
+    yt_base = {**augmented_inputs_for("bazi_timing", all_tool_specs), "scope": "yearly"}
     y0 = int(yt_base["analysis_year"])
     assert call_python_run(
-        "bazi_yearly_timing",
+        "bazi_timing",
         {**yt_base, "window_start": f"{y0}-03-01", "window_end": f"{y0 + 19}-06-01"},
         as_of=e2e_as_of,
     ).ok
     yt_err = call_python_run(
-        "bazi_yearly_timing",
+        "bazi_timing",
         {**yt_base, "window_start": f"{y0}-01-01", "window_end": f"{y0 + 21}-01-01"},
         as_of=e2e_as_of,
     )
     assert not yt_err.ok and yt_err.status_code == 422
 
-    # bazi_monthly_timing window span (<= 36 months)
-    mt_base = augmented_inputs_for("bazi_monthly_timing", all_tool_specs)
+    # bazi_timing(scope=monthly) window span (<= 36 months)
+    mt_base = {
+        **augmented_inputs_for("bazi_timing", all_tool_specs),
+        "scope": "monthly",
+    }
     assert (
         len(
             call_python_run(
-                "bazi_monthly_timing",
+                "bazi_timing",
                 {**mt_base, "window_start": "2026-10-12", "window_end": "2026-10-15"},
                 as_of=e2e_as_of,
             ).payload["monthly_timeline"]
@@ -599,7 +644,7 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     assert (
         len(
             call_python_run(
-                "bazi_monthly_timing",
+                "bazi_timing",
                 {**mt_base, "window_start": "2026-01-01", "window_end": "2028-11-30"},
                 as_of=e2e_as_of,
             ).payload["monthly_timeline"]
@@ -608,18 +653,18 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     )
     for bad_ws, bad_we in (("2026-01-01", "2029-01-31"),):
         err = call_python_run(
-            "bazi_monthly_timing",
+            "bazi_timing",
             {**mt_base, "window_start": bad_ws, "window_end": bad_we},
             as_of=e2e_as_of,
         )
         assert not err.ok and err.status_code == 422
 
-    # bazi_daily_timing window span (<= 31 days; under day_rollover_at_23 civil 23:00..23:59 overlaps next day)
-    dt_base = augmented_inputs_for("bazi_daily_timing", all_tool_specs)
+    # bazi_timing(scope=daily) window span (<= 31 days; under day_rollover_at_23 civil 23:00..23:59 overlaps next day)
+    dt_base = {**augmented_inputs_for("bazi_timing", all_tool_specs), "scope": "daily"}
     assert (
         len(
             call_python_run(
-                "bazi_daily_timing",
+                "bazi_timing",
                 {
                     **dt_base,
                     "window_start": "2026-10-12",
@@ -633,7 +678,7 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     assert (
         len(
             call_python_run(
-                "bazi_daily_timing",
+                "bazi_timing",
                 {
                     **dt_base,
                     "zi_hour_policy": "night_zi_same_day_next_hour_stem",
@@ -648,7 +693,7 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     assert (
         len(
             call_python_run(
-                "bazi_daily_timing",
+                "bazi_timing",
                 {
                     **dt_base,
                     "zi_hour_policy": "night_zi_same_day_next_hour_stem",
@@ -661,7 +706,7 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
         == 31
     )
     err = call_python_run(
-        "bazi_daily_timing",
+        "bazi_timing",
         {**dt_base, "window_start": "2026-10-12", "window_end": "2026-11-13"},
         as_of=e2e_as_of,
     )

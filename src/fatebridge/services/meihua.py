@@ -574,3 +574,62 @@ def calculate_meihua_analysis(
         "calendar_context": calendar_context,
         "interpretation": interpretation,
     }
+
+
+def calculate_meihua_unified(
+    *,
+    mode: str = "time",
+    analysis_year: int | None = None,
+    analysis_month: int | None = None,
+    analysis_day: int | None = None,
+    analysis_hour: int | None = None,
+    analysis_minute: int | None = None,
+    analysis_second: int | None = None,
+    analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
+    analysis_longitude: float | None = None,
+    use_true_solar_time: bool = False,
+    casting: dict[str, JsonValue] | None = None,
+    season_month_branch: str | None = None,
+    day_qi_context: dict[str, JsonValue] | None = None,
+    analysis_mode: str = "body_use",
+    weather_context: dict[str, JsonValue] | None = None,
+    external_observations: list[dict[str, JsonValue]] | None = None,
+    observer_activity: str | None = None,
+    observation_context: dict[str, JsonValue] | None = None,
+    response_context: dict[str, JsonValue] | None = None,
+) -> dict[str, JsonValue]:
+    """Dispatch unified meihua calls across time and explicit casting modes."""
+    if mode == "explicit":
+        assert casting is not None
+        return calculate_meihua_cast(
+            casting=casting,
+            season_month_branch=season_month_branch,
+            analysis_mode=analysis_mode,
+            weather_context=weather_context,
+            external_observations=external_observations,
+            observer_activity=observer_activity,
+            observation_context=observation_context,
+            day_qi_context=day_qi_context,
+            response_context=response_context,
+        )
+    assert analysis_year is not None and analysis_month is not None
+    assert analysis_day is not None and analysis_hour is not None
+    return calculate_meihua_analysis(
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        analysis_second=analysis_second,
+        analysis_timezone=analysis_timezone,
+        analysis_utc_offset=analysis_utc_offset,
+        analysis_longitude=analysis_longitude,
+        use_true_solar_time=use_true_solar_time,
+        analysis_mode=analysis_mode,
+        weather_context=weather_context,
+        external_observations=external_observations,
+        observer_activity=observer_activity,
+        observation_context=observation_context,
+        response_context=response_context,
+    )

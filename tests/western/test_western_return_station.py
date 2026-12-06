@@ -141,8 +141,9 @@ def test_local_station_refinement_rejects_changed_native_source(
 
 
 def test_station_cell_root_is_the_same_on_rest_mcp_cli(surface_calls) -> None:
-    spec = SPECS["planetary_returns"]
+    spec = SPECS["western_return"]
     inputs = dict(
+        return_type="planetary",
         birth_year=2001,
         birth_month=1,
         birth_day=25,

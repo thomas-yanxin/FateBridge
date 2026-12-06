@@ -24,6 +24,7 @@ from fatebridge.core.predictive._common import (
     extract_named_longitudes,
 )
 from fatebridge.core.requests.western_timing import (
+    WesternHellenisticTimingRequest,
     WesternTimingRequest,
     WesternTransitRequest,
     WesternZodiacalReleasingRequest,
@@ -67,7 +68,7 @@ def _walk_non_snake_case(obj: object, *, path: str = "$") -> list[tuple[str, str
 def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views() -> (
     None
 ):
-    spec = SPECS["zodiacal_releasing"]
+    spec = SPECS["hellenistic_timing"]
     brief = describe_brief_spec(spec)
     assert "evidence_views" in brief
     assert "_more_views" not in brief["evidence_views"]
@@ -75,7 +76,7 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
         assert view_name in brief["evidence_views"]
 
     discovered = discover_specs(
-        all_catalog(), tool="zodiacal_releasing", detail="brief"
+        all_catalog(), tool="hellenistic_timing", detail="brief"
     )
     discovered_views = discovered["tools"][0]["evidence_views"]
     assert "_more_views" not in discovered_views
@@ -84,6 +85,7 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
 
     # 1. 5-year window crossing L1 boundary for CapricornLot (spirit switches L1 in 2025/2027)
     cap_profile = {
+        "technique": "zodiacal_releasing",
         "name": "CapricornLot",
         "birth_year": 1990,
         "birth_month": 1,
@@ -143,8 +145,9 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
                 assert old_flag not in p
 
     # 2. lots & max_level filtering + summary without spirit
-    fortune_req = WesternZodiacalReleasingRequest(
+    fortune_req = WesternHellenisticTimingRequest(
         **DEMO,
+        technique="zodiacal_releasing",
         window_start="2026-01-01",
         window_end="2026-06-30",
         lots=["fortune"],
@@ -357,11 +360,16 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
 
 
 def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
-    # 1. PD & PD Chart recursive snake_case under include=["*"]
-    for tool_name in ("primary_directions", "primary_directions_chart"):
-        sp = SPECS[tool_name]
+    # 1. PD table & chart modes recursive snake_case under include=["*"]
+    for mode in ("table", "chart"):
+        sp = SPECS["primary_directions"]
         req = sp.request_model.model_validate(
-            {**DEMO, "window_start": "2025-01-01", "window_end": "2030-12-31"}
+            {
+                **DEMO,
+                "mode": mode,
+                "window_start": "2025-01-01",
+                "window_end": "2030-12-31",
+            }
         )
         raw = execute_with_receipt(sp, req, options=ExecutionOptions(as_of=AS_OF))
         full = deliver_response(raw, spec=sp, include=["*"])

@@ -44,9 +44,9 @@ from fatebridge.services.fengshui import (
         ("GeomagneticReference", "model_date"),
         ("GeomagneticReference", "decimal_year"),
         ("AnnualRequest", "effective_year"),
-        ("AnnualRequest", "query_at"),
+        ("AnnualRequest", "analysis_datetime"),
         ("AssessRequest", "effective_year"),
-        ("AssessRequest", "query_at"),
+        ("AssessRequest", "analysis_datetime"),
         ("AssessRequest", "built_year"),
         ("AssessRequest", "period_number"),
         ("DirectionsRequest", "bearing_degrees"),
@@ -56,8 +56,9 @@ from fatebridge.services.fengshui import (
         ("HousePeriod", "event_year"),
         ("MingguaRequest", "birth_date"),
         ("MingguaRequest", "effective_birth_year"),
-        ("MingguaRequest", "birth_at"),
-        ("MonthlyRequest", "query_at"),
+        ("MingguaRequest", "birth_year"),
+        ("MingguaRequest", "birth_hour"),
+        ("MonthlyRequest", "analysis_datetime"),
         ("MonthlyRequest", "effective_year"),
         ("MonthlyRequest", "solar_month_number"),
     ],
@@ -85,11 +86,11 @@ def test_exact_fractions_and_nonexistent_dst_handling() -> None:
     with pytest.raises(ValidationError):
         p_adapter.validate_python(8.5)
 
-    from zoneinfo import ZoneInfo
-
     with pytest.raises(ValidationError):
         MingguaRequest(
-            birth_at=datetime(2026, 3, 8, 2, 30, tzinfo=ZoneInfo("America/New_York")),
+            birth_date="2026-03-08",
+            birth_hour=2,
+            birth_minute=30,
             birth_timezone="America/New_York",
         )
 
@@ -126,7 +127,7 @@ def test_assess_allows_effective_year_and_query_at_together_and_4_layer_overlay(
         {
             "methods": ["xuankong_natal", "annual_stars", "monthly_stars", "bazhai"],
             "effective_year": 2026,
-            "query_at": "2026-02-04T12:00:00+08:00",
+            "analysis_datetime": "2026-02-04T12:00:00+08:00",
             "house": {"facing_degrees": 150.0, "north_reference": "magnetic"},
             "xuankong": {
                 "period": {
@@ -284,7 +285,7 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
         {
             "house": {"facing_degrees": 255},
             "built_year": 2004,
-            "query_at": "2026-04-06T12:00:00+08:00",
+            "analysis_datetime": "2026-04-06T12:00:00+08:00",
             "analysis_timezone": "Asia/Shanghai",
             "placements": [{"purpose": "desk", "location_direction": "north"}],
             "xuankong": {
@@ -357,20 +358,22 @@ def test_removed_switches_and_constant_ruleset_ids() -> None:
         with pytest.raises(ValidationError):
             cls.model_validate(bad_kwargs)
 
-    # MonthlyRequest with query_at always computes daily_stars & hourly_stars;
+    # MonthlyRequest with analysis_datetime always computes daily_stars & hourly_stars;
     # daily_hourly_palaces stays omitted by default via omit_views.
     monthly_raw = calculate_monthly_stars(
-        models.MonthlyRequest(query_at="2026-02-04T12:00:00+08:00")
+        models.MonthlyRequest(analysis_datetime="2026-02-04T12:00:00+08:00")
     )
     assert "palaces" in monthly_raw["layers"]["monthly_stars"]["daily_stars"]
     assert "palaces" in monthly_raw["layers"]["monthly_stars"]["hourly_stars"]
 
     specs = {s.name: s for s in all_catalog() if s.family == "fengshui"}
     options = ExecutionOptions(as_of="2026-10-12T12:00:00+08:00")
-    m_spec = specs["fengshui_monthly_stars"]
+    m_spec = specs["fengshui_flying_stars"]
     m_exec = execute_with_receipt(
         m_spec,
-        m_spec.request_model.model_validate({"query_at": "2026-02-04T12:00:00+08:00"}),
+        m_spec.request_model.model_validate(
+            {"scope": "monthly", "analysis_datetime": "2026-02-04T12:00:00+08:00"}
+        ),
         options=options,
     )
     m_default = deliver_response(m_exec, spec=m_spec)

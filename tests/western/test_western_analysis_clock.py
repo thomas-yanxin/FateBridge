@@ -43,6 +43,14 @@ BIRTH = {
 }
 DATE = {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 14}
 AS_OF = "2026-10-14T12:00:00+08:00"
+CLOCK_SPECS = [
+    spec for spec in SPECS if "analysis_hour" in spec.request_model.model_fields
+]
+_SPEC_SWITCH_EXTRAS: dict[str, dict[str, str]] = {
+    "western_return": {"return_type": "solar"},
+    "western_progression": {"technique": "solar_arc"},
+    "hellenistic_timing": {"technique": "profection"},
+}
 
 
 @pytest.mark.parametrize(
@@ -139,15 +147,19 @@ def test_target_clock_bounds(model, field: str, value, code: str) -> None:
     assert [(e["loc"], e["type"]) for e in exc.value.errors()] == [((field,), code)]
 
 
-@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.name)
+@pytest.mark.parametrize("spec", CLOCK_SPECS, ids=lambda spec: spec.name)
 def test_every_timing_surface_exposes_the_same_clock_contract(spec) -> None:
     from fatebridge.api import app
 
     rest_schema = app.openapi()["components"]["schemas"][spec.request_model.__name__]
     mcp_schema = mcp_parameters(spec.name)
+    cli_extras: list[str] = []
+    for k, v in _SPEC_SWITCH_EXTRAS.get(spec.name, {}).items():
+        cli_extras.extend(["--" + k.replace("_", "-"), v])
     args = build_parser().parse_args(
         [
             spec.name,
+            *cli_extras,
             "--birth-year",
             "1990",
             "--birth-month",
@@ -238,11 +250,17 @@ def _all_transports(monkeypatch, capsys, tool, path, payload):
     return response, protocol, exit_code, cli_payload, complete
 
 
-@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.name)
+@pytest.mark.parametrize("spec", CLOCK_SPECS, ids=lambda spec: spec.name)
 def test_exact_clock_reaches_every_timing_engine_through_all_transports(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], spec
 ) -> None:
-    payload = {**BIRTH, **DATE, "analysis_hour": 12, "analysis_minute": 7}
+    payload = {
+        **BIRTH,
+        **DATE,
+        **_SPEC_SWITCH_EXTRAS.get(spec.name, {}),
+        "analysis_hour": 12,
+        "analysis_minute": 7,
+    }
     response, protocol, code, cli_payload, complete = _all_transports(
         monkeypatch, capsys, spec.name, spec.rest_path, payload
     )
@@ -280,7 +298,12 @@ def test_invalid_clock_is_rejected_consistently(
     value,
     code: str,
 ) -> None:
-    payload = {**BIRTH, **DATE, **{field: value}}
+    payload = {
+        **BIRTH,
+        **DATE,
+        **_SPEC_SWITCH_EXTRAS.get(spec.name, {}),
+        field: value,
+    }
     response, protocol, exit_code, cli_payload, _ = _all_transports(
         monkeypatch, capsys, spec.name, spec.rest_path, payload
     )

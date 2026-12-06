@@ -456,3 +456,78 @@ def calculate_extrareturns(
         "analysis_context": context,
         **payload,
     }
+
+
+def calculate_western_event_chart(
+    *,
+    event_kind: str,
+    **kwargs: Any,
+) -> dict[str, object]:
+    """Dispatch horary, election, or mundane ingress event chart computation."""
+    if event_kind == "mundane_ingress":
+        allowed = {
+            "analysis_year",
+            "ingress_term",
+            "analysis_longitude",
+            "analysis_latitude",
+            "analysis_timezone",
+            "name",
+            "house_system",
+            "zodiac_type",
+            "high_latitude_fallback",
+        }
+        return calculate_mundane(**{k: v for k, v in kwargs.items() if k in allowed})
+    if event_kind == "horary":
+        from fatebridge.services.western_horary import calculate_horary
+
+        allowed = {
+            "analysis_year",
+            "analysis_month",
+            "analysis_day",
+            "analysis_hour",
+            "analysis_minute",
+            "analysis_second",
+            "analysis_timezone",
+            "analysis_utc_offset",
+            "analysis_longitude",
+            "analysis_latitude",
+            "category",
+            "quesited_house",
+            "name",
+            "house_system",
+            "zodiac_type",
+            "orb_profile",
+            "radicality_context",
+            "analysis_calendar",
+            "analysis_clock_basis",
+            "analysis_hour_origin",
+            "ut1_source",
+            "turned_from_house",
+            "turned_house",
+        }
+        return calculate_horary(**{k: v for k, v in kwargs.items() if k in allowed})
+    from fatebridge.services.western_election import calculate_election
+
+    allowed = {
+        "analysis_year",
+        "analysis_month",
+        "analysis_day",
+        "analysis_hour",
+        "analysis_minute",
+        "analysis_second",
+        "analysis_timezone",
+        "analysis_utc_offset",
+        "analysis_longitude",
+        "analysis_latitude",
+        "topic_id",
+        "name",
+        "house_system",
+        "zodiac_type",
+        "analysis_calendar",
+        "analysis_clock_basis",
+        "analysis_hour_origin",
+        "ut1_source",
+        "search_window_hours",
+        "max_candidate_windows",
+    }
+    return calculate_election(**{k: v for k, v in kwargs.items() if k in allowed})

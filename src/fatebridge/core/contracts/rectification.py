@@ -66,6 +66,15 @@ class RectificationWesternMarkers(PartialOutput):
     moon_sign_zh: str | None = None
 
 
+class RectificationVedicMarkers(PartialOutput):
+    lagna_sign: str | None = None
+    lagna_longitude: float | None = None
+    rising_nakshatra: str | None = None
+    moon_rashi: str | None = None
+    moon_nakshatra: str | None = None
+    moon_pada: int | None = None
+
+
 class RectificationHumanDesignMarkers(PartialOutput):
     type: str | None = None
     authority: str | None = None
@@ -83,14 +92,20 @@ class RectificationCandidate(PartialOutput):
     bazi: RectificationBaziMarkers | None = None
     ziwei: RectificationZiweiMarkers | None = None
     western: RectificationWesternMarkers | None = None
+    vedic: RectificationVedicMarkers | None = None
     human_design: RectificationHumanDesignMarkers | None = None
+
+
+class DiscriminatingSlotValue(PartialOutput):
+    slot_id: Annotated[str | None, FULL_FACT] = None
+    value: OpenJsonValue | None = None
 
 
 class DiscriminatingAxisOutput(PartialOutput):
     axis: str | None = None
     tradition: str | None = None
     distinct_values: list[OpenJsonValue] | None = None
-    by_slot: dict[str, OpenJsonValue] | None = None
+    slot_values: list[DiscriminatingSlotValue] | None = None
 
 
 class EventCandidateSlotHit(PartialOutput):
@@ -115,7 +130,7 @@ class BirthTimeRectificationOutput(ProjectedOutput):
     traditions: Annotated[list[str] | None, FULL_FACT] = None
     search_window: RectificationSearchWindow | None = None
     candidates: Annotated[list[RectificationCandidate] | None, FULL_FACT] = None
-    invariant_markers: dict[str, OpenJsonValue] | None = None
+    invariant_markers: dict[str, dict[str, OpenJsonValue]] | None = None
     discriminating_axes: list[DiscriminatingAxisOutput] | None = None
     event_hits: list[EventCandidateHits] | None = None
     unavailable_fields: list[str] | None = None

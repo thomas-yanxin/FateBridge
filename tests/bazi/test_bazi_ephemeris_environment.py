@@ -156,7 +156,7 @@ def test_real_file_to_bundled_source_switch_keeps_matching_pillars_and_windows(
 rest = _shared_rest
 
 
-@pytest.mark.parametrize("tool_name", ["bazi_overview", "bazi_birth_chart"])
+@pytest.mark.parametrize("tool_name", ["bazi_birth_chart"])
 def test_bazi_calendar_views_publish_actual_bundled_model_on_three_surfaces(
     tool_name: str,
     preserve_provider,

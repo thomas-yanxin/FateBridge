@@ -32,6 +32,7 @@ from fatebridge.core.jyotish.ephemeris import (
 from fatebridge.core.jyotish.jyotish import RULESET, build_india
 from fatebridge.core.jyotish.vargas import GRAHAS
 from fatebridge.core.solar_model_policy import is_downgraded_ephemeris_model
+from fatebridge.utils.birth_time_window import sample_window_times
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import LocalClockError, ParameterError
 from fatebridge.utils.house_systems import (
@@ -101,8 +102,15 @@ def _calculate_unknown_birth_time_vedic_chart(
     ayanamsa: str,
     node_mode: str,
     ephemeris_policy: str,
+    probe_times: tuple[tuple[int, int, int], ...] = (
+        (0, 0, 0),
+        (6, 0, 0),
+        (12, 0, 0),
+        (18, 0, 0),
+        (23, 59, 59),
+    ),
+    birth_time_window: list[str] | None = None,
 ) -> dict[str, object]:
-    probe_times = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
     anchor_birth = build_astro_birth_info(
         birth_year=birth_year,
         birth_month=birth_month,
@@ -271,9 +279,28 @@ def _calculate_unknown_birth_time_vedic_chart(
         "rising_nakshatra": None,
         "rising_nakshatra_status": "unavailable_birth_time_unknown",
         "ascendant_status": "unavailable_birth_time_unknown",
-        "sampling_policy": "civil_day_00_06_12_18_2359",
+        "sampling_policy": (
+            f"birth_time_window_{birth_time_window[0]}_{birth_time_window[1]}"
+            if birth_time_window is not None
+            else "civil_day_00_06_12_18_2359"
+        ),
         "evaluated_instants": [b.local_isoformat for b in sample_births],
         "unavailable_fields": unavailable_fields,
+        **(
+            {
+                "birth_time_window": {
+                    "window": list(birth_time_window),
+                    "sample_count": len(sample_births),
+                },
+                "coverage": {
+                    "mode": "birth_time_window",
+                    "window": list(birth_time_window),
+                    "sample_count": len(sample_births),
+                },
+            }
+            if birth_time_window is not None
+            else {}
+        ),
         "profile": {
             "engine": "swisseph_api",
             "zodiac": "sidereal",
@@ -311,7 +338,8 @@ def _calculate_unknown_birth_time_vedic_chart(
         "person_info": {
             "name": anchor_birth.name,
             "birth_datetime": (
-                f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} (birth_time_unknown)"
+                f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} "
+                f"({f'{birth_time_window[0]}-{birth_time_window[1]}' if birth_time_window is not None else 'birth_time_unknown'})"
             ),
             "utc_datetime": None,
             "birth_timezone": anchor_birth.timezone,
@@ -330,6 +358,7 @@ def calculate_vedic_chart(
     birth_day: int,
     birth_hour: int | None = None,
     birth_time_unknown: bool = False,
+    birth_time_window: list[str] | None = None,
     birth_minute: int = 0,
     birth_second: int = 0,
     name: str | None = None,
@@ -351,6 +380,52 @@ def calculate_vedic_chart(
     eff_lon, eff_lat, location_source = _default_delhi_if_no_place(
         birth_place, birth_longitude, birth_latitude
     )
+    exact_window_meta: dict[str, Any] | None = None
+    if birth_time_window is not None:
+        if birth_time_uncertainty_minutes is not None:
+            raise ParameterError(
+                "birth_time_window 不能同时指定 birth_time_uncertainty_minutes",
+                [
+                    {
+                        "path": "birth_time_window",
+                        "code": "conflicting_birth_time_window",
+                    }
+                ],
+            )
+        pts = tuple(
+            (h, m, 0)
+            for h, m in sample_window_times(
+                birth_time_window[0], birth_time_window[1], step_minutes=30
+            )
+        )
+        if len(pts) > 1:
+            return _calculate_unknown_birth_time_vedic_chart(
+                birth_year=birth_year,
+                birth_month=birth_month,
+                birth_day=birth_day,
+                name=name,
+                birth_place=birth_place,
+                birth_timezone=birth_timezone,
+                birth_utc_offset=birth_utc_offset,
+                eff_lon=eff_lon,
+                eff_lat=eff_lat,
+                location_source=location_source,
+                ayanamsa=ayanamsa,
+                node_mode=node_mode,
+                ephemeris_policy=ephemeris_policy,
+                probe_times=pts,
+                birth_time_window=birth_time_window,
+            )
+        birth_hour, birth_minute, birth_second = pts[0]
+        exact_window_meta = {
+            "status": "complete",
+            "birth_time_window": {"window": list(birth_time_window), "sample_count": 1},
+            "coverage": {
+                "mode": "birth_time_window",
+                "window": list(birth_time_window),
+                "sample_count": 1,
+            },
+        }
     if birth_time_unknown:
         if birth_time_uncertainty_minutes is not None:
             raise ParameterError(
@@ -422,6 +497,7 @@ def calculate_vedic_chart(
             "birth_place": birth.birth_place,
             "location_source": location_source,
         },
+        **(exact_window_meta or {}),
     }
 
 

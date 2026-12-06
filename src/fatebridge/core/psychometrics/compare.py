@@ -7,23 +7,15 @@ from typing import Literal, cast
 
 from pydantic import JsonValue
 
-from fatebridge.core.psychometrics.enneagram import (
-    TOTAL_ITEMS as ENNEAGRAM_TOTAL_ITEMS,
-)
-from fatebridge.core.psychometrics.enneagram import (
-    TYPE_ORDER as ENNEAGRAM_TYPE_ORDER,
-)
+from fatebridge.core.psychometrics.enneagram import TOTAL_ITEMS as ENNEAGRAM_TOTAL_ITEMS
+from fatebridge.core.psychometrics.enneagram import TYPE_ORDER as ENNEAGRAM_TYPE_ORDER
 from fatebridge.core.psychometrics.enneagram import score_enneagram
 from fatebridge.core.psychometrics.ipip_big_five import (
     DOMAIN_ORDER as IPIP_DOMAIN_ORDER,
 )
-from fatebridge.core.psychometrics.ipip_big_five import (
-    TOTAL_ITEMS as IPIP_TOTAL_ITEMS,
-)
+from fatebridge.core.psychometrics.ipip_big_five import TOTAL_ITEMS as IPIP_TOTAL_ITEMS
 from fatebridge.core.psychometrics.ipip_big_five import score_ipip_big_five
-from fatebridge.core.psychometrics.jungian_type import (
-    AXIS_ORDER as JUNGIAN_AXIS_ORDER,
-)
+from fatebridge.core.psychometrics.jungian_type import AXIS_ORDER as JUNGIAN_AXIS_ORDER
 from fatebridge.core.psychometrics.jungian_type import (
     TOTAL_ITEMS as JUNGIAN_TOTAL_ITEMS,
 )
@@ -34,9 +26,7 @@ from fatebridge.core.psychometrics.romantic_competence import (
 from fatebridge.core.psychometrics.romantic_competence import (
     TOTAL_ITEMS as ROMANTIC_TOTAL_ITEMS,
 )
-from fatebridge.core.psychometrics.romantic_competence import (
-    score_romantic_competence,
-)
+from fatebridge.core.psychometrics.romantic_competence import score_romantic_competence
 
 PsychometricScale = Literal[
     "ipip_big_five", "jungian_type", "romantic_competence", "enneagram"
@@ -50,8 +40,15 @@ SCALE_TOTAL_ITEMS: dict[PsychometricScale, int] = {
 }
 
 
-def _diff_pair(v1: object, v2: object, *, ndigits: int = 4) -> tuple[float | None, float | None]:
-    if isinstance(v1, (int, float)) and not isinstance(v1, bool) and isinstance(v2, (int, float)) and not isinstance(v2, bool):
+def _diff_pair(
+    v1: object, v2: object, *, ndigits: int = 4
+) -> tuple[float | None, float | None]:
+    if (
+        isinstance(v1, (int, float))
+        and not isinstance(v1, bool)
+        and isinstance(v2, (int, float))
+        and not isinstance(v2, bool)
+    ):
         delta = round(float(v1) - float(v2), ndigits)
         return delta, round(abs(delta), ndigits)
     return None, None
@@ -132,7 +129,12 @@ def _jungian_pairing(
     for axis in JUNGIAN_AXIS_ORDER:
         p1 = d1[axis].get("dominant_pole")
         p2 = d2[axis].get("dominant_pole")
-        if not isinstance(p1, str) or not isinstance(p2, str) or p1 == "tie" or p2 == "tie":
+        if (
+            not isinstance(p1, str)
+            or not isinstance(p2, str)
+            or p1 == "tie"
+            or p2 == "tie"
+        ):
             tied_or_incomplete.append(axis)
         elif p1 == p2:
             shared_letters.append({"axis": axis, "letter": p1})
@@ -191,8 +193,12 @@ def _romantic_pairing(
     same_q: bool | None = (
         (q1 == q2) if isinstance(q1, str) and isinstance(q2, str) else None
     )
-    anx_delta, anx_abs = _diff_pair(att1.get("anxiety_score"), att2.get("anxiety_score"))
-    avo_delta, avo_abs = _diff_pair(att1.get("avoidance_score"), att2.get("avoidance_score"))
+    anx_delta, anx_abs = _diff_pair(
+        att1.get("anxiety_score"), att2.get("anxiety_score")
+    )
+    avo_delta, avo_abs = _diff_pair(
+        att1.get("avoidance_score"), att2.get("avoidance_score")
+    )
     ov_delta, ov_abs = _diff_pair(eng1.get("overall_mean"), eng2.get("overall_mean"))
     return {
         "person1_quadrant": q1,
@@ -361,8 +367,8 @@ def compare_psychometrics(
     else:
         raise ValueError(f"Unsupported psychometric scale: {scale}")
 
-    status: Literal["ok", "partial"] = (
-        "ok"
+    status: Literal["complete", "partial"] = (
+        "complete"
         if s1.get("status") == "complete" and s2.get("status") == "complete"
         else "partial"
     )

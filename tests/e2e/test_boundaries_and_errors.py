@@ -52,7 +52,7 @@ def _assert_python_parameter_error(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "tool_name",
-    ("bazi_overview", "bazi_birth_chart", "bazi_timing", "liuren_yearly_timing"),
+    ("bazi_birth_chart", "bazi_timing", "liuren"),
 )
 async def test_three_pillar_mode_all_4_tools_across_surfaces(
     mcp_client: Client,
@@ -79,9 +79,10 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
             "analysis_hour": 9,
             "analysis_minute": 30,
         }
-    elif tool_name == "liuren_yearly_timing":
+    elif tool_name == "liuren":
         args = {
             **base_birth,
+            "mode": "yearly_timing",
             "analysis_year": 2026,
             "analysis_month": 4,
             "analysis_day": 6,
@@ -120,7 +121,18 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
                 "analysis_datetime": "2026-04-06T09:30:00+08:00",
                 "analysis_place": "杭州西湖区",
             },
-            "calls": [{"id": "c1", "tool": tool_name, "subject": "client"}],
+            "calls": [
+                {
+                    "id": "c1",
+                    "tool": tool_name,
+                    "subject": "client",
+                    **(
+                        {"arguments": {"mode": "yearly_timing"}}
+                        if tool_name == "liuren"
+                        else {}
+                    ),
+                }
+            ],
             "as_of": e2e_as_of,
         },
     )
@@ -133,7 +145,7 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
     for payload in (mcp_out.payload, rest_out.payload, cli_out.payload):
         assert strip_run_metadata(payload) == expected_biz
 
-    if tool_name in {"bazi_overview", "bazi_timing"}:
+    if tool_name == "bazi_timing":
         assert strip_run_metadata(batch_res) == expected_biz
     elif tool_name == "bazi_birth_chart":
         # Context analysis_datetime overrides as_of analysis_date; natal four_pillars match
@@ -178,7 +190,7 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
         if tool_name == "bazi_birth_chart":
             assert payload["four_pillars"]["hour"] is None
             assert payload["coverage"]["mode"] == "three_pillars_hour_unknown"
-        elif tool_name in {"bazi_overview", "bazi_timing"}:
+        elif tool_name == "bazi_timing":
             assert payload["four_pillars"]["hour"] is None
             assert payload["coverage"]["mode"] == "three_pillars_hour_unknown"
         else:
@@ -187,7 +199,7 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
 
 def test_three_pillar_lichun_boundary_warning(e2e_as_of: str) -> None:
     out = call_python_run(
-        "bazi_overview",
+        "bazi_birth_chart",
         {
             "gender": "male",
             "birth_year": 2003,
@@ -209,7 +221,7 @@ def test_three_pillar_lichun_boundary_warning(e2e_as_of: str) -> None:
     (
         (
             "missing_birth_hour",
-            "bazi_overview",
+            "bazi_birth_chart",
             {"birth_year": 2003, "birth_month": 2, "birth_day": 6, "gender": "male"},
             "missing_birth_hour",
         ),
@@ -289,7 +301,7 @@ async def test_composable_delivery_controls_across_surfaces(
     e2e_as_of: str,
 ) -> None:
     # 1. include=["audit"] + fields=["day_master"] keeps full receipt + strict business projection across all surfaces
-    tool_name = "bazi_overview"
+    tool_name = "bazi_birth_chart"
     payload = augmented_inputs_for(tool_name, all_tool_specs)
     rest_path = rest_path_for(tool_name, all_tool_specs)
 
@@ -398,7 +410,7 @@ async def test_invalid_projection_paths_diagnostics_across_surfaces(
     expected_code: str,
     expected_suggestion: str | None,
 ) -> None:
-    tool_name = "bazi_overview"
+    tool_name = "bazi_birth_chart"
     payload = augmented_inputs_for(tool_name, all_tool_specs)
     rest_path = rest_path_for(tool_name, all_tool_specs)
     inc_arg = [bad_path] if control == "include" else None
@@ -606,7 +618,7 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
         assert out.payload.get("error_code") == "usage_error"
 
     cli_partial_file = call_cli(
-        ["bazi_overview", "--request-file", "-"],
+        ["bazi_birth_chart", "--request-file", "-"],
         stdin_text="{}",
     )
     assert not cli_partial_file.ok and cli_partial_file.exit_code == 1
@@ -622,7 +634,7 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
     assert rest_not_found.payload.get("error_code") == "not_found"
 
     rest_method_not_allowed = call_rest(
-        rest_client, "GET", rest_path_for("bazi_overview", all_tool_specs)
+        rest_client, "GET", rest_path_for("bazi_birth_chart", all_tool_specs)
     )
     assert not rest_method_not_allowed.ok and rest_method_not_allowed.status_code == 405
     assert rest_method_not_allowed.payload.get("error_code") == "method_not_allowed"
@@ -648,25 +660,25 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
 
 
 @pytest.mark.parametrize(
-    "tool_name",
+    "tool_name,extra",
     (
-        "bazi_overview",
-        "bazi_birth_chart",
-        "bazi_timing",
-        "bazi_luck_cycles",
-        "bazi_yearly_timing",
-        "bazi_monthly_timing",
-        "bazi_daily_timing",
-        "bazi_hourly_timing",
-        "solar_term_timeline",
-        "ziwei_birth_chart",
-        "ziwei_timing",
-        "liuren_yearly_timing",
+        ("bazi_birth_chart", {}),
+        ("bazi_timing", {"scope": "comprehensive"}),
+        ("bazi_timing", {"scope": "luck_cycles"}),
+        ("bazi_timing", {"scope": "yearly"}),
+        ("bazi_timing", {"scope": "monthly"}),
+        ("bazi_timing", {"scope": "daily"}),
+        ("bazi_timing", {"scope": "hourly"}),
+        ("solar_term_timeline", {}),
+        ("ziwei_birth_chart", {}),
+        ("ziwei_timing", {}),
+        ("liuren", {"mode": "yearly_timing"}),
     ),
 )
 def test_unknown_birth_place_rejected_422_across_12_bazi_ziwei_tools(
     e2e_as_of: str,
     tool_name: str,
+    extra: dict[str, object],
 ) -> None:
     base: dict[str, Any] = {
         "birth_year": 1990,
@@ -675,8 +687,9 @@ def test_unknown_birth_place_rejected_422_across_12_bazi_ziwei_tools(
         "birth_hour": 10,
         "gender": "male",
         "birth_place": "火星基地",
+        **extra,
     }
-    if tool_name == "liuren_yearly_timing":
+    if tool_name == "liuren":
         base.update(
             {
                 "analysis_year": 2026,
@@ -701,13 +714,13 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
     import fatebridge
 
     # 1. Python SDK run() returns structured envelopes for unknown tool & non-mapping arguments
-    unk = fatebridge.run("bazi_overveiw")
+    unk = fatebridge.run("bazi_birth_chat")
     assert unk["error_code"] == "unknown_tool"
     assert unk["status_code"] == 404
     assert unk["retryable"] is False
-    assert "bazi_overview" in unk["issues"][0]["constraints"]["suggestions"]
+    assert "bazi_birth_chart" in unk["issues"][0]["constraints"]["suggestions"]
 
-    non_map = fatebridge.run("bazi_overview", "bad-arguments")  # type: ignore[arg-type]
+    non_map = fatebridge.run("bazi_birth_chart", "bad-arguments")  # type: ignore[arg-type]
     assert non_map["error_code"] == "validation_error"
     assert non_map["status_code"] == 422
     assert non_map["retryable"] is False
@@ -737,7 +750,7 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
 
     # 3. Unknown birth_place allowed when explicit coordinates or timezone or "未提供" is given
     ok_coord = fatebridge.run(
-        "bazi_overview",
+        "bazi_birth_chart",
         {
             "birth_year": 1990,
             "birth_month": 5,
@@ -751,7 +764,7 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
     )
     assert "error" not in ok_coord
     ok_tz = fatebridge.run(
-        "bazi_overview",
+        "bazi_birth_chart",
         {
             "birth_year": 1990,
             "birth_month": 5,
@@ -764,7 +777,7 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
     )
     assert "error" not in ok_tz
     ok_unprovided = fatebridge.run(
-        "bazi_overview",
+        "bazi_birth_chart",
         {
             "birth_year": 1990,
             "birth_month": 5,

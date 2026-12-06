@@ -19,7 +19,7 @@ from fatebridge.core.bazi.relations import (
     check_harmony_patterns,
 )
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
-from fatebridge.services.bazi import calculate_bazi_overview
+from fatebridge.services.bazi import calculate_bazi_birth
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.birth_input import create_person_info
 
@@ -180,7 +180,7 @@ def test_calculate_destiny_analysis_exposes_structure_profile() -> None:
         birth_timezone="Asia/Shanghai",
     )
 
-    result = calculate_bazi_overview(person)
+    result = calculate_bazi_birth(person)
 
     assert "structure_profile" in result
     assert (

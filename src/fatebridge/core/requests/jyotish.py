@@ -11,14 +11,21 @@ from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     apply_place_location,
 )
-from fatebridge.core.requests.birth import OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD
+from fatebridge.core.requests.birth import (
+    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
+    BirthTimeWindowMixin,
+    CanonicalBirthPersonMixin,
+)
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import LocalClockError, ParameterError
 
 
 def _validate_jyotish_leap_second(model: FateBridgeBaseRequest) -> None:
-    if getattr(model, "birth_time_unknown", False):
+    if (
+        getattr(model, "birth_time_unknown", False)
+        or getattr(model, "birth_time_window", None) is not None
+    ):
         return
     if getattr(model, "birth_second", 0) != 60:
         return
@@ -76,9 +83,11 @@ def _resolve_jyotish_birth_location(model: FateBridgeBaseRequest) -> None:
     _validate_jyotish_leap_second(model)
 
 
-class VedicChartRequest(FateBridgeBaseRequest):
+class VedicChartRequest(
+    BirthTimeWindowMixin, CanonicalBirthPersonMixin, FateBridgeBaseRequest
+):
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "birth_time_unknown=true requires omitting birth_hour, birth_minute, birth_second, and birth_time_uncertainty_minutes; otherwise birth_hour is required",
+        "birth_time_unknown=true requires omitting birth_hour, birth_minute, birth_second, and birth_time_uncertainty_minutes; otherwise birth_hour or birth_time_window is required",
     )
 
     name: str | None = Field(default=None, description="姓名或备注，不参与计算")
@@ -164,7 +173,7 @@ class VedicChartRequest(FateBridgeBaseRequest):
                     "birth_time_unknown=True 时不能同时指定 birth_time_uncertainty_minutes",
                     {"path": "birth_time_uncertainty_minutes"},
                 )
-        elif self.birth_hour is None:
+        elif self.birth_hour is None and self.birth_time_window is None:
             raise PydanticCustomError(
                 "missing_birth_hour",
                 "缺少出生时辰 birth_hour；如确实未知请显式设置 birth_time_unknown=True",
@@ -174,7 +183,9 @@ class VedicChartRequest(FateBridgeBaseRequest):
         return self
 
 
-class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
+class VimshottariDashaRequest(
+    TimeWindowMixin, CanonicalBirthPersonMixin, FateBridgeBaseRequest
+):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
     )

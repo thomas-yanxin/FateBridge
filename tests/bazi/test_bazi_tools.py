@@ -289,8 +289,9 @@ def test_bazi_birth_chart_and_monthly_timing_adversarial_budget_and_isomorphism(
         "omitted_fields", []
     )
 
-    monthly_spec = specs["bazi_monthly_timing"]
+    monthly_spec = specs["bazi_timing"]
     monthly_req = monthly_spec.request_model(
+        scope="monthly",
         name="测试超长名字边界测试",
         birth_year=1984,
         birth_month=2,
@@ -549,14 +550,14 @@ def test_resolve_analysis_date_rejects_explicit_invalid_day(
         ),
     ],
 )
-def test_bazi_overview_retains_structure_formation_and_ten_gods_across_transports(
+def test_bazi_birth_chart_retains_structure_formation_and_ten_gods_across_transports(
     case_input: dict[str, Any],
     expected_strength: str,
     expected_structure: str,
     expected_status: str,
     surface_calls,
 ) -> None:
-    spec = SPECS["bazi_overview"]
+    spec = SPECS["bazi_birth_chart"]
     fields = ["day_master", "structure_profile", "ten_gods"]
     params = dict(fields=fields)
     http, protocol, code, output = surface_calls(

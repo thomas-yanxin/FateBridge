@@ -13,7 +13,7 @@ from tests.support.transports import rest as _shared_rest
 rest = _shared_rest
 
 
-@pytest.mark.parametrize("tool_name", ["bazi_overview", "bazi_birth_chart"])
+@pytest.mark.parametrize("tool_name", ["bazi_birth_chart"])
 def test_bazi_year_schemas_match_internal_person_limits(tool_name: str) -> None:
     spec = SPECS[tool_name]
     internal = PersonInfo.model_json_schema()["properties"]["birth_year"]
@@ -84,7 +84,7 @@ def test_boundary_years_retain_bazi_and_explicit_lunar_sources(
     }
 
 
-@pytest.mark.parametrize("tool_name", ["bazi_overview", "bazi_birth_chart"])
+@pytest.mark.parametrize("tool_name", ["bazi_birth_chart"])
 @pytest.mark.parametrize("year", [1899, 2101])
 def test_invalid_year_is_rejected_before_computation_on_three_surfaces(
     tool_name: str,

@@ -10,6 +10,8 @@ from fatebridge.application.tool_spec import (
     InputMode,
     Intent,
     OmitView,
+    OutputContractError,
+    ServiceResult,
     ToolSpec,
     Tradition,
     has_time_window,
@@ -18,8 +20,47 @@ from fatebridge.services.catalog.astro_bindings import (
     bind_astro_natal_chart,
     bind_relationship_chart,
     calculate_core_chart_analysis,
-    calculate_germany_chart_analysis,
 )
+
+calculate_western_specialized_chart = service_ref(
+    "fatebridge.services.astrology", "calculate_western_specialized_chart"
+)
+
+
+def _validate_specialized_chart_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    if request is None:
+        return
+    chart_kind = getattr(request, "chart_kind", None)
+    from importlib import import_module
+
+    from pydantic import ValidationError
+
+    model_map: dict[str, tuple[str, str]] = {
+        "thirteen_sector": (_ASTRO_OUT, "ThirteenSectorChartOutput"),
+        "hellenistic": (_ASTRO_OUT, "HellenisticChartOutput"),
+        "hamburg_midpoint": (_ASTRO_OUT, "HamburgMidpointChartOutput"),
+        "harmonic": (
+            "fatebridge.core.contracts.western_lifespan",
+            "HarmonicChartOutput",
+        ),
+    }
+    entry = model_map.get(str(chart_kind))
+    if entry is None:
+        return
+    mod_name, cls_name = entry
+    model: type[BaseModel] = getattr(import_module(mod_name), cls_name)
+    try:
+        model.model_validate(result, context={"full_result": True})
+    except ValidationError as exc:
+        raise OutputContractError(
+            f"western_specialized_chart (chart_kind={chart_kind}) 输出未通过契约校验"
+        ) from exc
+
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
@@ -83,11 +124,11 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.human_design", "HumanDesignOutput"
         ),
-        summary="人类图：88°双时刻、26激活、通道与类型权威；区分已定义/未定义中心。",
+        summary="人类图：88°双时刻、26激活、通道与类型权威；支持未知生时全天不变性评估与双人合盘。",
         operation_label_zh="人类图",
         tradition="human_design",
         intent=("natal", "timing", "compatibility"),
-        input_modes=("birth_timed", "pair_birth"),
+        input_modes=("birth_timed", "birth_date_only", "pair_birth"),
         keywords=(
             "人类图",
             "human design",
@@ -136,7 +177,7 @@ SPECS: list[ToolSpec] = [
             "transit_activations": OmitView(
                 paths=("transit_overlay.transit_activations",),
                 purpose="展开流日星象叠加激活明细。",
-                unomit_when=lambda req: getattr(req, "transit_datetime", None)
+                unomit_when=lambda req: getattr(req, "analysis_datetime", None)
                 is not None,
             ),
             "composite_bodygraph": OmitView(
@@ -155,11 +196,11 @@ SPECS: list[ToolSpec] = [
         bind=bind_astro_natal_chart,
         request_model_loader=request_model_ref(_ASTRO_REQ, "AstroNatalChartRequest"),
         output_model_loader=request_model_ref(_ASTRO_OUT, "AstrologyChartOutput"),
-        summary="离线西占本命盘（高精度星历或近似回退）；可选 opaque_solar 偏折层。",
+        summary="离线西占本命盘（高精度星历或近似回退）；支持未知生时范围评估与可选 opaque_solar 偏折层。",
         operation_label_zh="星盘",
         tradition="western",
         intent=("natal",),
-        input_modes=("birth_timed",),
+        input_modes=("birth_timed", "birth_date_only"),
         keywords=(
             "星盘",
             "本命盘",
@@ -212,38 +253,82 @@ SPECS: list[ToolSpec] = [
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
-    _chart_spec(
-        "thirteen_sector_chart",
-        "/api/astrology/thirteen-sector-chart",
-        "chart13",
-        "ThirteenSectorChartOutput",
-        "13等分扇区盘",
+    ToolSpec(
+        name="western_specialized_chart",
+        bind=bind_kwargs(calculate_western_specialized_chart),
+        request_model_loader=request_model_ref(
+            _ASTRO_REQ, "WesternSpecializedChartRequest"
+        ),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.western_lifespan",
+            "WesternSpecializedChartOutput",
+        ),
+        summary="西占专题星盘统一入口：thirteen_sector（13等分扇区盘）、hellenistic（古典希腊盘）、hamburg_midpoint（汉堡22因素中点盘）或 harmonic（调波盘）。",
+        operation_label_zh="西占专题星盘",
+        tradition="western",
+        intent=("natal", "timing"),
         input_modes=("birth_timed",),
         keywords=(
             "星盘",
             "13等分扇区盘",
             "十三扇区",
+            "希腊盘",
+            "古典占星",
+            "希腊占星",
+            "昼夜盘",
+            "整宫制",
+            "希腊签",
+            "德国盘",
+            "德国中点盘",
+            "汉堡学派",
+            "中点盘",
+            "太阳弧",
+            "调波盘",
+            "调波",
+            "分频",
             "西占",
-            "占星",
-            "等分扇区",
-            "本命盘",
             "thirteen sector",
-            "western",
-            "astrology",
+            "hellenistic",
+            "hamburg school",
+            "uranian",
+            "midpoint",
+            "harmonic",
             "natal",
+            "timing",
         ),
+        cpu_bound=True,
+        rest_path="/api/astrology/specialized-chart",
+        output_validators=(_validate_specialized_chart_output,),
         omit_views={
             "houses_and_aspects": OmitView(
                 paths=("houses", "aspects", "aspect_evidence", "planets.*.dignity"),
-                purpose="展开十二宫、相位列表与行星尊贵明细。",
+                purpose="展开十三扇区盘的十二宫、相位列表与行星尊贵明细。",
+                omit_when=lambda req: getattr(req, "chart_kind", None)
+                == "thirteen_sector",
             ),
             "minor_aspects": OmitView(
                 paths=("minor_aspects",),
                 purpose="次要相位列表（30°/45°/72°/135°/144°/150°）",
             ),
+            "classical_summary": OmitView(
+                paths=("classical",),
+                purpose="展开十三扇区盘的古典尊贵与昼夜主星摘要。",
+                omit_when=lambda req: getattr(req, "chart_kind", None)
+                == "thirteen_sector",
+            ),
             "classical_details": OmitView(
-                paths=("classical", "classical_patterns"),
-                purpose="展开古典占星昼夜、定位星、希腊签与托勒密层。",
+                paths=(
+                    "classical.planets",
+                    "classical.ptolemy",
+                    "classical.almuten_figuris",
+                    "classical.lots",
+                    "classical.solar_condition_policy",
+                    "classical.orientality_policy",
+                    "classical.syzygy",
+                    "classical.temperament",
+                    "classical_patterns",
+                ),
+                purpose="展开古典占星昼夜盘、托勒密法盘、定位星链、希腊签与行星详情。",
             ),
             "fixed_stars": OmitView(
                 paths=("fixed_stars",),
@@ -252,6 +337,14 @@ SPECS: list[ToolSpec] = [
             "planetary_hours": OmitView(
                 paths=("planetary_hours",),
                 purpose="展开行星日与行星时明细。",
+            ),
+            "aspect_evidence": OmitView(
+                paths=(
+                    "aspect_evidence",
+                    "balance_basis",
+                    "chart_profile.aspect_policy",
+                ),
+                purpose="展开相位依据、元素统计与相位策略。",
             ),
             "balance_and_policy": OmitView(
                 paths=(
@@ -266,76 +359,70 @@ SPECS: list[ToolSpec] = [
                 paths=("planets.*.sector13_evidence",),
                 purpose="展开各星体 13 等分扇区边界与落位依据。",
             ),
+            "base_chart": OmitView(
+                paths=(
+                    "base_chart.chart_profile",
+                    "base_chart.angles",
+                    "base_chart.houses",
+                    "base_chart.planets",
+                ),
+                purpose="展开汉堡中点盘的本命基础星盘（四轴、十二宫与行星位置）。",
+            ),
+            "hamburg_planets": OmitView(
+                paths=("planets",),
+                purpose="展开汉堡中点盘顶层重复行星坐标。",
+                omit_when=lambda req: getattr(req, "chart_kind", None)
+                == "hamburg_midpoint",
+            ),
+            "midpoints": OmitView(
+                paths=("midpoints", "midpoint_aspects"),
+                purpose="展开七曜中点列表与中点相位。",
+            ),
+            "midpoint_axes": OmitView(
+                paths=(
+                    "midpoint_analysis.factors",
+                    "midpoint_analysis.midpoint_axes",
+                ),
+                purpose="展开 22 因素与 231 条完整中点轴明细。",
+            ),
+            "dials": OmitView(
+                paths=(
+                    "midpoint_analysis.dials",
+                    "midpoint_analysis.solar_arc_analysis.dials",
+                ),
+                purpose="展开 90°/45°/22.5° 谐波刻度盘明细。",
+            ),
+            "solar_arc_details": OmitView(
+                paths=(
+                    "midpoint_analysis.solar_arc_analysis.directed_factors",
+                    "midpoint_analysis.solar_arc_analysis.original_table_1925",
+                    "midpoint_analysis.solar_arc_analysis.profile.key_source_comparison",
+                    "midpoint_analysis.solar_arc_analysis.daily_meridian",
+                    "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry",
+                ),
+                purpose="展开真太阳弧推进因素、1925 原表对照、日天顶与混合对几何。",
+            ),
             "birth_time_sensitivity": OmitView(
                 paths=(
                     "birth_time_sensitivity.factor_spans",
                     "birth_time_sensitivity.sector_assignments",
                     "birth_time_sensitivity.clock_policy",
                     "birth_time_sensitivity.samples",
+                    "midpoint_analysis.birth_time_sensitivity.factor_spans",
+                    "midpoint_analysis.birth_time_sensitivity.source_pattern",
+                    "midpoint_analysis.birth_time_sensitivity.samples",
+                    "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.samples",
+                    "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.source_pattern",
+                    "midpoint_analysis.comparative_geometry",
                 ),
-                purpose="展开出生时间不确定窗口内的 13 扇区漂移与采样明细。",
+                purpose="展开出生时间不确定窗口内的因素漂移、采样与比较几何。",
+            ),
+            "natal_reference": OmitView(
+                paths=("natal_reference",),
+                purpose="查看调波盘本命参照盘与四轴/行星坐标。",
             ),
         },
-    ),
-    _chart_spec(
-        "hellenistic_chart",
-        "/api/astrology/hellenistic-chart",
-        "hellen_chart",
-        "HellenisticChartOutput",
-        "希腊盘",
-        input_modes=("birth_timed",),
-        keywords=(
-            "星盘",
-            "希腊盘",
-            "古典占星",
-            "希腊占星",
-            "昼夜盘",
-            "整宫制",
-            "希腊签",
-            "定位星",
-            "本命盘",
-            "hellenistic",
-            "classical astrology",
-            "natal",
-        ),
-        omit_views={
-            "classical_details": OmitView(
-                paths=(
-                    "classical_patterns",
-                    "classical.ptolemy",
-                    "classical.planets",
-                    "classical.dispositors",
-                    "classical.topic_almutens",
-                    "classical.lots",
-                    "classical.solar_condition_policy",
-                    "classical.orientality_policy",
-                    "classical.syzygy",
-                    "classical.almuten_figuris.method",
-                    "classical.almuten_figuris.points",
-                ),
-                purpose="展开古典希腊星体详表、定位星链、Almuten Figuris 计分明细、托勒密层与孕前朔望。",
-            ),
-            "aspect_evidence": OmitView(
-                paths=(
-                    "aspect_evidence",
-                    "balance_basis",
-                    "chart_profile.aspect_policy",
-                ),
-                purpose="展开相位依据、元素统计与相位策略。",
-            ),
-            "minor_aspects": OmitView(
-                paths=("minor_aspects",),
-                purpose="次要相位列表（30°/45°/72°/135°/144°/150°）",
-            ),
-            "fixed_stars": OmitView(
-                paths=("fixed_stars",),
-                purpose="展开恒星合相明细。",
-            ),
-            "planetary_hours": OmitView(
-                paths=("planetary_hours",),
-                purpose="展开行星日与行星时明细。",
-            ),
-        },
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
         name="guolao_chart",
@@ -448,11 +535,11 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.jyotish", "VedicChartOutput"
         ),
-        summary="印占整宫与十六分盘，含 Shadbala、Bhava Bala、Yoga、Arudha 与 Ashtakavarga。",
+        summary="印占整宫与十六分盘，支持未知生时月宿不变性评估，含 Shadbala、Bhava Bala、Yoga、Arudha 与 Ashtakavarga。",
         operation_label_zh="印度盘",
         tradition="vedic",
         intent=("natal",),
-        input_modes=("birth_timed",),
+        input_modes=("birth_timed", "birth_date_only"),
         keywords=(
             "印占",
             "印度占星",
@@ -611,88 +698,6 @@ SPECS: list[ToolSpec] = [
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
-        name="hamburg_midpoint_chart",
-        bind=bind_kwargs(calculate_germany_chart_analysis),
-        request_model_loader=request_model_ref(_ASTRO_REQ, "AstroGermanyRequest"),
-        output_model_loader=request_model_ref(_ASTRO_OUT, "HamburgMidpointChartOutput"),
-        summary="德国中点盘：22因素、231中点轴、90/45/22.5度盘及可选真太阳弧。",
-        operation_label_zh="德国盘",
-        tradition="western",
-        intent=("natal", "timing"),
-        input_modes=("birth_timed",),
-        keywords=(
-            "星盘",
-            "德国盘",
-            "德国中点盘",
-            "汉堡学派",
-            "中点盘",
-            "中点轴",
-            "太阳弧",
-            "90度盘",
-            "西占",
-            "hamburg school",
-            "uranian",
-            "midpoint",
-            "solar arc",
-            "natal",
-            "timing",
-        ),
-        cpu_bound=True,
-        rest_path="/api/astrology/hamburg-midpoint-chart",
-        omit_views={
-            "base_chart": OmitView(
-                paths=(
-                    "base_chart.chart_profile",
-                    "base_chart.angles",
-                    "base_chart.houses",
-                    "base_chart.planets",
-                    "planets",
-                ),
-                purpose="展开本命基础星盘（四轴、十二宫与行星位置）。",
-            ),
-            "midpoints": OmitView(
-                paths=("midpoints", "midpoint_aspects"),
-                purpose="展开七曜中点列表与中点相位。",
-            ),
-            "midpoint_axes": OmitView(
-                paths=(
-                    "midpoint_analysis.factors",
-                    "midpoint_analysis.midpoint_axes",
-                ),
-                purpose="展开 22 因素与 231 条完整中点轴明细。",
-            ),
-            "dials": OmitView(
-                paths=(
-                    "midpoint_analysis.dials",
-                    "midpoint_analysis.solar_arc_analysis.dials",
-                ),
-                purpose="展开 90°/45°/22.5° 谐波刻度盘明细。",
-            ),
-            "solar_arc_details": OmitView(
-                paths=(
-                    "midpoint_analysis.solar_arc_analysis.directed_factors",
-                    "midpoint_analysis.solar_arc_analysis.original_table_1925",
-                    "midpoint_analysis.solar_arc_analysis.profile.key_source_comparison",
-                    "midpoint_analysis.solar_arc_analysis.daily_meridian",
-                    "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry",
-                ),
-                purpose="展开真太阳弧推进因素、1925 原表对照、日天顶与混合对几何。",
-            ),
-            "birth_time_sensitivity": OmitView(
-                paths=(
-                    "midpoint_analysis.birth_time_sensitivity.factor_spans",
-                    "midpoint_analysis.birth_time_sensitivity.source_pattern",
-                    "midpoint_analysis.birth_time_sensitivity.samples",
-                    "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.samples",
-                    "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.source_pattern",
-                    "midpoint_analysis.comparative_geometry",
-                ),
-                purpose="展开出生时间不确定窗口内的因素漂移、采样与比较几何。",
-            ),
-        },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
-    ),
-    ToolSpec(
         name="relationship_chart",
         bind=bind_relationship_chart,
         request_model_loader=request_model_ref(_ASTRO_REQ, "AstroRelativeFlatRequest"),
@@ -701,7 +706,7 @@ SPECS: list[ToolSpec] = [
         operation_label_zh="关系星盘分析",
         tradition="western",
         intent=("compatibility",),
-        input_modes=("pair_birth",),
+        input_modes=("pair_birth", "birth_date_only"),
         keywords=(
             "合盘",
             "关系星盘",

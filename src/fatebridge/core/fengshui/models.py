@@ -38,6 +38,8 @@ from fatebridge.core.fengshui.directions import (
 )
 from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
+from fatebridge.utils.civil_clock import resolve_civil_clock
+from fatebridge.utils.places import apply_place_location
 from fatebridge.utils.timezones import parse_timezone_name
 
 Direction = Literal[
@@ -246,7 +248,7 @@ class FengshuiInput(BaseModel):
 
 
 class _AwareClockInput(FengshuiInput):
-    @field_validator("birth_at", "query_at", "event_at", check_fields=False)
+    @field_validator("analysis_datetime", "event_at", check_fields=False)
     @classmethod
     def existing_aware_clock(cls, value: datetime | None) -> datetime | None:
         if value is not None and value.utcoffset() is not None:
@@ -378,18 +380,29 @@ class DirectionsRequest(FengshuiInput):
 
 class MingguaRequest(_AwareClockInput):
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "effective_birth_year, birth_at, and birth_date are mutually exclusive (at most one)",
+        "effective_birth_year and (birth_date / birth_year+month+day) are mutually exclusive",
     )
     birth_timezone: str = Field(
         default="Asia/Shanghai", description="IANA 时区或 UTC 偏移；用于对应历法边界"
     )
-    birth_date: date | None = Field(
-        default=None, description="公历出生日期；与已确认有效生年/出生时刻三选一"
+    birth_place: str | None = Field(
+        default=None, description="出生地（可选，自动解析时区）"
     )
+    birth_date: date | None = Field(
+        default=None,
+        description="公历出生日期 YYYY-MM-DD；可改传 birth_year/month/day，与 effective_birth_year 互斥",
+    )
+    birth_year: Year | None = Field(default=None, ge=1801, le=2199)
+    birth_month: StrictInt | None = Field(default=None, ge=1, le=12)
+    birth_day: StrictInt | None = Field(default=None, ge=1, le=31)
+    birth_hour: StrictInt | None = Field(default=None, ge=0, le=23)
+    birth_minute: StrictInt | None = Field(default=None, ge=0, le=59)
+    birth_second: StrictInt | None = Field(default=None, ge=0, le=59)
+    birth_utc_offset: str | None = None
+    birth_time_unknown: StrictBool | None = None
     effective_birth_year: Year | None = Field(
         default=None, ge=1800, le=2199, description="已确认换年后的有效生年"
     )
-    birth_at: datetime | None = Field(default=None, description="含时区的 ISO 出生时刻")
     gender: Literal["male", "female", "unknown"] = Field(
         default="unknown",
         description="传统男女起算法（male/female/unknown）；unknown 时标为 partial 并返回两个候选",
@@ -404,44 +417,135 @@ class MingguaRequest(_AwareClockInput):
         parse_timezone_name(value)
         return value
 
+    def resolved_birth_date(self) -> date | None:
+        if self.birth_date is not None:
+            return self.birth_date
+        if (
+            self.birth_year is not None
+            and self.birth_month is not None
+            and self.birth_day is not None
+        ):
+            return date(self.birth_year, self.birth_month, self.birth_day)
+        return None
+
+    def resolved_birth_at(self) -> datetime | None:
+        d = self.resolved_birth_date()
+        if d is None or self.birth_hour is None or self.birth_time_unknown is True:
+            return None
+        wall = datetime(
+            d.year,
+            d.month,
+            d.day,
+            self.birth_hour,
+            self.birth_minute or 0,
+            self.birth_second or 0,
+        )
+        return resolve_civil_clock(
+            wall,
+            self.birth_timezone,
+            explicit_offset=self.birth_utc_offset,
+            offset_field="birth_utc_offset",
+            timezone_field="birth_timezone",
+        )
+
     @model_validator(mode="after")
     def validate_birth(self) -> "MingguaRequest":
-        if (
-            sum(
-                v is not None
-                for v in (self.effective_birth_year, self.birth_at, self.birth_date)
+        apply_place_location(
+            self,
+            place_field="birth_place",
+            lon_field=None,
+            lat_field=None,
+            tz_field="birth_timezone",
+        )
+        ymd_count = sum(
+            v is not None for v in (self.birth_year, self.birth_month, self.birth_day)
+        )
+        if ymd_count not in {0, 3}:
+            raise PydanticCustomError(
+                "incomplete_birth_date",
+                "birth_year、birth_month、birth_day 须同时提供或同时省略",
+                {"path": "birth_year"},
             )
-            > 1
+        ymd_date: date | None = None
+        if ymd_count == 3:
+            assert (
+                self.birth_year is not None
+                and self.birth_month is not None
+                and self.birth_day is not None
+            )
+            try:
+                ymd_date = date(self.birth_year, self.birth_month, self.birth_day)
+            except ValueError as exc:
+                raise PydanticCustomError(
+                    "invalid_calendar_date",
+                    "出生年月日不是有效的公历日期",
+                    {"path": "birth_day"},
+                ) from exc
+        if (
+            self.birth_date is not None
+            and ymd_date is not None
+            and self.birth_date != ymd_date
         ):
             raise PydanticCustomError(
-                "conflicting_birth_fields",
-                "effective_birth_year、birth_at、birth_date 只能提供一项",
-                {
-                    "path": (
-                        "effective_birth_year"
-                        if self.effective_birth_year is not None
-                        else "birth_date"
-                    )
-                },
+                "conflicting_birth_date",
+                "birth_date 与 birth_year/birth_month/birth_day 不一致",
+                {"path": "birth_date"},
             )
+        if self.birth_date is None and ymd_date is not None:
+            self.birth_date = ymd_date
         if self.birth_date is not None and not 1801 <= self.birth_date.year <= 2199:
             raise PydanticCustomError(
                 "birth_date_out_of_range",
                 "birth_date 支持 1801–2199 年",
                 {"path": "birth_date"},
             )
-        if self.birth_at is not None:
-            if self.birth_at.tzinfo is None or self.birth_at.utcoffset() is None:
+        if self.birth_time_unknown is True and (
+            self.birth_hour is not None
+            or self.birth_minute is not None
+            or self.birth_second is not None
+        ):
+            raise PydanticCustomError(
+                "conflicting_unknown_birth_time",
+                "birth_time_unknown=True 时不能同时提供 birth_hour / birth_minute / birth_second",
+                {"path": "birth_hour"},
+            )
+        if self.birth_second is not None and self.birth_minute is None:
+            raise PydanticCustomError(
+                "birth_second_requires_minute",
+                "birth_second 需要显式提供 birth_minute；不能替未知分钟填 0",
+                {"path": "birth_minute", "required_with": "birth_second"},
+            )
+        has_time_fields = any(
+            v is not None
+            for v in (self.birth_hour, self.birth_minute, self.birth_second)
+        )
+        if self.effective_birth_year is not None and (
+            self.birth_date is not None or has_time_fields
+        ):
+            raise PydanticCustomError(
+                "conflicting_birth_fields",
+                "effective_birth_year 与出生日期/时辰字段只能提供一类",
+                {"path": "effective_birth_year"},
+            )
+        if self.birth_hour is not None and self.birth_date is None:
+            raise PydanticCustomError(
+                "missing_birth_date",
+                "提供 birth_hour 时必须同时提供 birth_date 或 birth_year/month/day",
+                {"path": "birth_date"},
+            )
+        resolved_at = self.resolved_birth_at()
+        if resolved_at is not None:
+            if not datetime_exists(resolved_at):
                 raise PydanticCustomError(
-                    "naive_birth_at",
-                    "birth_at 必须包含时区",
-                    {"path": "birth_at"},
+                    "nonexistent_local_time",
+                    "nonexistent local time：该地区时区不存在此钟时",
+                    {"path": "birth_hour"},
                 )
-            if not 1801 <= self.birth_at.year <= 2199:
+            if not 1801 <= resolved_at.year <= 2199:
                 raise PydanticCustomError(
-                    "birth_at_out_of_range",
-                    "birth_at 支持 1801–2199 年",
-                    {"path": "birth_at"},
+                    "birth_date_out_of_range",
+                    "出生时刻支持 1801–2199 年",
+                    {"path": "birth_year"},
                 )
         return self
 
@@ -790,7 +894,7 @@ class JinsuoRequest(FengshuiInput):
 
 class AnnualRequest(TimeWindowMixin, TimeInput):
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "effective_year and query_at are mutually exclusive",
+        "effective_year and analysis_datetime are mutually exclusive",
     )
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=50,
@@ -800,35 +904,38 @@ class AnnualRequest(TimeWindowMixin, TimeInput):
     )
 
     effective_year: Year | None = Field(default=None, ge=1800, le=2199)
-    query_at: datetime | None = None
+    analysis_datetime: datetime | None = None
 
     @model_validator(mode="after")
     def validate_query(self) -> "AnnualRequest":
-        if self.effective_year is not None and self.query_at is not None:
+        if self.effective_year is not None and self.analysis_datetime is not None:
             raise PydanticCustomError(
                 "conflicting_year_query",
-                "effective_year 与 query_at 不能同时提供",
-                {"path": "query_at"},
+                "effective_year 与 analysis_datetime 不能同时提供",
+                {"path": "analysis_datetime"},
             )
-        if self.query_at is not None:
-            if self.query_at.tzinfo is None or self.query_at.utcoffset() is None:
+        if self.analysis_datetime is not None:
+            if (
+                self.analysis_datetime.tzinfo is None
+                or self.analysis_datetime.utcoffset() is None
+            ):
                 raise PydanticCustomError(
-                    "naive_query_at",
-                    "query_at 必须包含时区",
-                    {"path": "query_at"},
+                    "naive_analysis_datetime",
+                    "analysis_datetime 必须包含时区",
+                    {"path": "analysis_datetime"},
                 )
-            if not 1801 <= self.query_at.year <= 2199:
+            if not 1801 <= self.analysis_datetime.year <= 2199:
                 raise PydanticCustomError(
-                    "query_at_out_of_range",
-                    "query_at 支持 1801–2199 年",
-                    {"path": "query_at"},
+                    "analysis_datetime_out_of_range",
+                    "analysis_datetime 支持 1801–2199 年",
+                    {"path": "analysis_datetime"},
                 )
         return self
 
 
 class MonthlyRequest(TimeWindowMixin, TimeInput):
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "effective_year and solar_month_number must be paired and are mutually exclusive with query_at",
+        "effective_year and solar_month_number must be paired and are mutually exclusive with analysis_datetime",
     )
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_months=36,
@@ -837,7 +944,7 @@ class MonthlyRequest(TimeWindowMixin, TimeInput):
         max_year=2199,
     )
 
-    query_at: datetime | None = Field(
+    analysis_datetime: datetime | None = Field(
         default=None, description="含时区的查询时刻；按十二节换月、同时计算日/时紫白"
     )
     effective_year: StrictInt | None = Field(default=None, ge=1800, le=2199)
@@ -865,24 +972,27 @@ class MonthlyRequest(TimeWindowMixin, TimeInput):
                 "effective_year与solar_month_number必须成对",
                 {"path": missing, "required_with": [present]},
             )
-        if self.query_at is not None:
+        if self.analysis_datetime is not None:
             if self.effective_year is not None:
                 raise PydanticCustomError(
                     "conflicting_month_query",
-                    "query_at与已确认有效年/节月不能同时提供",
-                    {"path": "query_at"},
+                    "analysis_datetime与已确认有效年/节月不能同时提供",
+                    {"path": "analysis_datetime"},
                 )
-            if self.query_at.tzinfo is None or self.query_at.utcoffset() is None:
+            if (
+                self.analysis_datetime.tzinfo is None
+                or self.analysis_datetime.utcoffset() is None
+            ):
                 raise PydanticCustomError(
-                    "naive_query_at",
-                    "query_at必须包含时区",
-                    {"path": "query_at"},
+                    "naive_analysis_datetime",
+                    "analysis_datetime必须包含时区",
+                    {"path": "analysis_datetime"},
                 )
-            if not 1801 <= self.query_at.year <= 2199:
+            if not 1801 <= self.analysis_datetime.year <= 2199:
                 raise PydanticCustomError(
-                    "query_at_out_of_range",
-                    "query_at支持1801–2199年",
-                    {"path": "query_at"},
+                    "analysis_datetime_out_of_range",
+                    "analysis_datetime支持1801–2199年",
+                    {"path": "analysis_datetime"},
                 )
         return self
 
@@ -927,7 +1037,8 @@ class HousePeriod(TimeInput):
             )
         if self.event_at is not None:
             AnnualRequest(
-                query_at=self.event_at, analysis_timezone=self.analysis_timezone
+                analysis_datetime=self.event_at,
+                analysis_timezone=self.analysis_timezone,
             )
         if self.basis == "expert_confirmed" and self.period_number is None:
             raise PydanticCustomError(
@@ -1232,6 +1343,219 @@ class XuankongRequest(FengshuiInput):
         return 0.0
 
 
+class FlyingStarsRequest(TimeWindowMixin, TimeInput):
+    """Unified request model for annual stars, monthly stars, and Xuankong house chart."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "annual/monthly only: effective_year/analysis_datetime mutually exclusive; monthly pairs effective_year+solar_month_number",
+        "house_chart forbids annual/monthly time fields; annual/monthly forbid house_chart fields",
+    )
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=50,
+        require_both_bounds=True,
+        min_year=1801,
+        max_year=2199,
+        conditional_note="annual<=50y; monthly<=36m",
+    )
+
+    scope: Literal["annual", "monthly", "house_chart"] = Field(
+        description=(
+            "飞星分析模式：annual（流年紫白飞星与岁煞）、"
+            "monthly（流月及可选日/时紫白飞星）或 house_chart（中州派玄空宅盘）"
+        )
+    )
+    effective_year: Year | None = Field(default=None, ge=1800, le=2199)
+    analysis_datetime: datetime | None = Field(
+        default=None,
+        description="含时区的查询时刻；annual 按立春定年，monthly 按十二节换月并同时计算日/时紫白",
+    )
+    solar_month_number: StrictInt | None = Field(default=None, ge=1, le=12)
+    hourly_dun_rule: Literal["nearest_jiazi", "solstice_split"] = Field(
+        default="nearest_jiazi",
+        description="时家紫白阴阳遁交界口径（仅 scope='monthly' 生效）：nearest_jiazi 或 solstice_split。",
+    )
+    house: House | None = None
+    period: HousePeriod | None = None
+    current_period_number: StrictInt | None = Field(
+        default=None,
+        ge=1,
+        le=9,
+        description="可选当前评价运（仅 scope='house_chart' 生效），计算当令分布与令星入囚",
+    )
+    interpretation: XuankongInterpretationRequest | None = None
+    city_gate: CityGateRequest | None = None
+
+    @model_validator(mode="after")
+    def validate_scope_inputs(self) -> "FlyingStarsRequest":
+        house_chart_fields = (
+            "house",
+            "period",
+            "current_period_number",
+            "interpretation",
+            "city_gate",
+        )
+        monthly_only_fields = ("solar_month_number", "hourly_dun_rule")
+        annual_monthly_fields = (
+            "effective_year",
+            "analysis_datetime",
+            "analysis_timezone",
+            "window_start",
+            "window_end",
+        )
+        if self.scope != "house_chart":
+            for field_name in house_chart_fields:
+                if (
+                    field_name in self.model_fields_set
+                    or getattr(self, field_name) is not None
+                ):
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"{field_name} 仅可用于 scope='house_chart'",
+                        {"path": field_name},
+                    )
+        else:
+            for field_name in annual_monthly_fields:
+                if field_name in self.model_fields_set or (
+                    field_name != "analysis_timezone"
+                    and getattr(self, field_name) is not None
+                ):
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"{field_name} 仅可用于 scope='annual' 或 'monthly'",
+                        {"path": field_name},
+                    )
+        if self.scope != "monthly":
+            for field_name in monthly_only_fields:
+                if field_name in self.model_fields_set or (
+                    field_name == "solar_month_number"
+                    and self.solar_month_number is not None
+                ):
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"{field_name} 仅可用于 scope='monthly'",
+                        {"path": field_name},
+                    )
+
+        if self.scope == "annual":
+            AnnualRequest(
+                effective_year=self.effective_year,
+                analysis_datetime=self.analysis_datetime,
+                analysis_timezone=self.analysis_timezone,
+                window_start=self.window_start,
+                window_end=self.window_end,
+            )
+        elif self.scope == "monthly":
+            MonthlyRequest(
+                effective_year=self.effective_year,
+                analysis_datetime=self.analysis_datetime,
+                analysis_timezone=self.analysis_timezone,
+                solar_month_number=self.solar_month_number,
+                hourly_dun_rule=self.hourly_dun_rule,
+                window_start=self.window_start,
+                window_end=self.window_end,
+            )
+        else:
+            xuankong_req = XuankongRequest(
+                house=self.house,
+                period=self.period,
+                current_period_number=self.current_period_number,
+                interpretation=self.interpretation,
+                city_gate=self.city_gate,
+            )
+            self.house = xuankong_req.house
+            self.period = xuankong_req.period
+            self.interpretation = xuankong_req.interpretation
+            self.city_gate = xuankong_req.city_gate
+        return self
+
+    def to_annual_request(self) -> AnnualRequest:
+        return AnnualRequest(
+            effective_year=self.effective_year,
+            analysis_datetime=self.analysis_datetime,
+            analysis_timezone=self.analysis_timezone,
+            window_start=self.window_start,
+            window_end=self.window_end,
+        )
+
+    def to_monthly_request(self) -> MonthlyRequest:
+        return MonthlyRequest(
+            effective_year=self.effective_year,
+            analysis_datetime=self.analysis_datetime,
+            analysis_timezone=self.analysis_timezone,
+            solar_month_number=self.solar_month_number,
+            hourly_dun_rule=self.hourly_dun_rule,
+            window_start=self.window_start,
+            window_end=self.window_end,
+        )
+
+    def to_xuankong_request(self) -> XuankongRequest:
+        return XuankongRequest(
+            house=self.house,
+            period=self.period,
+            current_period_number=self.current_period_number,
+            interpretation=self.interpretation,
+            city_gate=self.city_gate,
+        )
+
+
+class FengshuiSchoolAnalysisRequest(FengshuiInput):
+    """Unified request model for Bazhai (八宅) and Jinsuo Yuguan (金锁玉关)."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "school='bazhai' forbids features; school='jinsuo' forbids house/occupants/placements",
+    )
+
+    school: Literal["bazhai", "jinsuo"] = Field(
+        description="风水单派选择：bazhai（八宅坐山宅盘、住户命卦与阳宅三要）或 jinsuo（金锁玉关二十四山砂水偏好与特征判定）"
+    )
+    house: House | None = None
+    occupants: list[Occupant] = Field(default_factory=list, max_length=50)
+    placements: list[Placement] = Field(default_factory=list, max_length=200)
+    features: list[EnvironmentFeature] = Field(default_factory=list, max_length=500)
+
+    @model_validator(mode="after")
+    def validate_school_inputs(self) -> "FengshuiSchoolAnalysisRequest":
+        if self.school == "bazhai":
+            if "features" in self.model_fields_set or self.features:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    "features 仅可用于 school='jinsuo'",
+                    {"path": "features"},
+                )
+            req = BazhaiRequest(
+                house=self.house,
+                occupants=self.occupants,
+                placements=self.placements,
+            )
+            self.house = req.house
+            self.occupants = req.occupants
+            self.placements = req.placements
+        else:
+            for field_name in ("house", "occupants", "placements"):
+                value = getattr(self, field_name)
+                if field_name in self.model_fields_set or (
+                    value is not None and value != []
+                ):
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"{field_name} 仅可用于 school='bazhai'",
+                        {"path": field_name},
+                    )
+            jreq = JinsuoRequest(features=self.features)
+            self.features = jreq.features
+        return self
+
+    def to_bazhai_request(self) -> BazhaiRequest:
+        return BazhaiRequest(
+            house=self.house,
+            occupants=self.occupants,
+            placements=self.placements,
+        )
+
+    def to_jinsuo_request(self) -> JinsuoRequest:
+        return JinsuoRequest(features=self.features)
+
+
 class AssessRequest(BazhaiRequest):
     """Multi-layer assessment decoupled from AnnualRequest mutual exclusion."""
 
@@ -1244,9 +1568,9 @@ class AssessRequest(BazhaiRequest):
         default=None,
         ge=1800,
         le=2199,
-        description="显式有效年覆盖（可与 query_at 并用）",
+        description="显式有效年覆盖（可与 analysis_datetime 并用）",
     )
-    query_at: datetime | None = Field(
+    analysis_datetime: datetime | None = Field(
         default=None, description="含时区查询时刻，用于月/日/时紫白及默认年星"
     )
     analysis_timezone: str = Field(default="Asia/Shanghai")
@@ -1272,7 +1596,7 @@ class AssessRequest(BazhaiRequest):
         parse_timezone_name(value)
         return value
 
-    @field_validator("query_at")
+    @field_validator("analysis_datetime")
     @classmethod
     def valid_query_clock(cls, value: datetime | None) -> datetime | None:
         if value is not None:
@@ -1280,9 +1604,9 @@ class AssessRequest(BazhaiRequest):
                 if not datetime_exists(value):
                     raise ValueError("nonexistent local time：该地区时区不存在此钟时")
             if value.tzinfo is None or value.utcoffset() is None:
-                raise ValueError("query_at 必须包含时区")
+                raise ValueError("analysis_datetime 必须包含时区")
             if not 1801 <= value.year <= 2199:
-                raise ValueError("query_at 支持 1801–2199 年")
+                raise ValueError("analysis_datetime 支持 1801–2199 年")
         return value
 
     @property
@@ -1296,9 +1620,9 @@ class AssessRequest(BazhaiRequest):
             or self.period_number is not None
         ):
             selected.append("xuankong_natal")
-        if self.effective_year is not None or self.query_at is not None:
+        if self.effective_year is not None or self.analysis_datetime is not None:
             selected.append("annual_stars")
-        if self.monthly is not None or self.query_at is not None:
+        if self.monthly is not None or self.analysis_datetime is not None:
             selected.append("monthly_stars")
         if self.features:
             selected.append("jinsuo")
@@ -1309,9 +1633,12 @@ class AssessRequest(BazhaiRequest):
     def _inferred_current_period(self) -> int | None:
         if self.effective_year is not None:
             return ((self.effective_year - 1864) // 20) % 9 + 1
-        if self.query_at is not None:
+        if self.analysis_datetime is not None:
             ctx = year_context(
-                None, self.query_at, self.analysis_timezone, resolve_interval=False
+                None,
+                self.analysis_datetime,
+                self.analysis_timezone,
+                resolve_interval=False,
             )
             raw_years = (
                 ctx["candidate_effective_years"]
@@ -1547,6 +1874,17 @@ class XuankongLayers(PartialOutput):
     xuankong_natal: XuankongLayer | None = None
 
 
+class FlyingStarsLayers(PartialOutput):
+    annual_stars: AnnualStarsLayer | None = None
+    monthly_stars: MonthlyStarsLayer | None = None
+    xuankong_natal: XuankongLayer | None = None
+
+
+class SchoolAnalysisLayers(PartialOutput):
+    bazhai: BazhaiLayer | None = None
+    jinsuo: JinsuoLayer | None = None
+
+
 class AssessLayers(PartialOutput):
     bazhai: Object | None = None
     jinsuo: Object | None = None
@@ -1590,6 +1928,14 @@ class MonthlyStarsOutput(BaseFengshuiOutput):
 
 class XuankongOutput(BaseFengshuiOutput):
     layers: Annotated[XuankongLayers | None, FULL_FACT] = None
+
+
+class FlyingStarsOutput(BaseFengshuiOutput):
+    layers: Annotated[FlyingStarsLayers | None, FULL_FACT] = None
+
+
+class FengshuiSchoolAnalysisOutput(BaseFengshuiOutput):
+    layers: Annotated[SchoolAnalysisLayers | None, FULL_FACT] = None
 
 
 class AssessOutput(BaseFengshuiOutput):

@@ -79,6 +79,7 @@ from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.timezones import parse_timezone_name
 
 __all__ = [
+    "calculate_bazi_timing_unified",
     "calculate_comprehensive_timing",
     "calculate_dayun_analysis",
     "calculate_jieqi_timeline_analysis",
@@ -87,6 +88,120 @@ __all__ = [
     "calculate_liushi_analysis",
     "calculate_liuyue_analysis",
 ]
+
+
+def calculate_bazi_timing_unified(
+    person: PersonInfo,
+    *,
+    scope: str = "comprehensive",
+    analysis_year: int | None = None,
+    analysis_month: int | None = None,
+    analysis_age: int | None = None,
+    analysis_day: int | None = None,
+    analysis_hour: int | None = None,
+    analysis_minute: int | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
+    birth_time_uncertainty_minutes: int | None = None,
+    max_age_years: int | None = None,
+    max_age_explicit: bool = False,
+    year_boundary_policy: YearBoundaryPolicy = "lichun",
+    zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
+    changsheng_school: ChangshengSchool = "fire_earth_same_palace",
+    duty_profile: DutyProfile = "sanming",
+) -> dict[str, object]:
+    """Dispatch unified bazi_timing calls across comprehensive, luck_cycles, yearly, monthly, daily, and hourly scopes."""
+    del max_age_explicit
+    if scope == "comprehensive":
+        return calculate_comprehensive_timing(
+            person,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_age=analysis_age,
+            analysis_day=analysis_day,
+            analysis_hour=analysis_hour,
+            analysis_minute=analysis_minute,
+            birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+            year_boundary_policy=year_boundary_policy,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+    if scope == "luck_cycles":
+        return calculate_dayun_analysis(
+            person,
+            analysis_age=analysis_age,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            analysis_hour=analysis_hour,
+            analysis_minute=analysis_minute,
+            birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+            window_start=window_start,
+            window_end=window_end,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+    if scope == "yearly":
+        return calculate_liunian_analysis(
+            person,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            analysis_hour=analysis_hour,
+            analysis_minute=analysis_minute,
+            window_start=window_start,
+            window_end=window_end,
+            year_boundary_policy=year_boundary_policy,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+    if scope == "monthly":
+        return calculate_liuyue_analysis(
+            person,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            analysis_hour=analysis_hour,
+            analysis_minute=analysis_minute,
+            window_start=window_start,
+            window_end=window_end,
+            year_boundary_policy=year_boundary_policy,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+    if scope == "daily":
+        return calculate_liuri_analysis(
+            person,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            analysis_hour=analysis_hour,
+            analysis_minute=analysis_minute,
+            window_start=window_start,
+            window_end=window_end,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+    if scope == "hourly":
+        return calculate_liushi_analysis(
+            person,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            analysis_hour=analysis_hour,
+            analysis_minute=analysis_minute,
+            window_start=window_start,
+            window_end=window_end,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+    raise ValueError(f"Unsupported bazi_timing scope: {scope!r}")
 
 
 def calculate_comprehensive_timing(

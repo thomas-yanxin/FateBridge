@@ -198,8 +198,9 @@ def test_horary_saturn_station_identity_and_event_order_reach_three_surfaces(
         "perfection.lilly_conditions.event_paths",
     ]
     response, protocol, code, cli = surface_calls(
-        SPECS["horary_chart"],
+        SPECS["western_event_chart"],
         {
+            "event_kind": "horary",
             "analysis_year": 2022,
             "analysis_month": 10,
             "analysis_day": 30,
@@ -256,8 +257,10 @@ def test_horary_contract_models_and_chart_almuten_view() -> None:
     from fatebridge.core.contracts.western_events import Horary, HoraryChartOutput
     from fatebridge.core.execution_context import ExecutionOptions
 
-    spec = SPECS["horary_chart"]
-    req = spec.request_model.model_validate({**QUESTION, "category": "marriage"})
+    spec = SPECS["western_event_chart"]
+    req = spec.request_model.model_validate(
+        {"event_kind": "horary", **QUESTION, "category": "marriage"}
+    )
     raw = execute_with_receipt(spec, req, options=ExecutionOptions(as_of=AS_OF))
     audited_default = deliver_response(raw, spec=spec, request=req, include=["audit"])
     full_out = deliver_response(raw, spec=spec, request=req, include=["*"])
@@ -280,11 +283,13 @@ def test_horary_antiscia_canonical_keys_and_inapplicable_empty_dicts() -> None:
     from fatebridge.core.execution_context import ExecutionOptions
     from tests.fixtures.surface_payloads import J2000_UNRESOLVED_ASC_SITE
 
-    spec = SPECS["horary_chart"]
+    spec = SPECS["western_event_chart"]
     opts = ExecutionOptions(as_of=AS_OF)
 
     # 1. Antiscia contacts use canonical source/target/aspect/orb keys.
-    req_std = spec.request_model.model_validate({**QUESTION, "category": "marriage"})
+    req_std = spec.request_model.model_validate(
+        {"event_kind": "horary", **QUESTION, "category": "marriage"}
+    )
     raw_std = execute_with_receipt(spec, req_std, options=opts)
     full_std = deliver_response(raw_std, spec=spec, request=req_std, include=["*"])
     HoraryChartOutput.model_validate(full_std)
@@ -297,6 +302,7 @@ def test_horary_antiscia_canonical_keys_and_inapplicable_empty_dicts() -> None:
     # 2. Absent lunar contacts in p126_127_dwelling emit {} rather than None.
     req_gen = spec.request_model.model_validate(
         {
+            "event_kind": "horary",
             "analysis_year": 2026,
             "analysis_month": 6,
             "analysis_day": 15,
@@ -318,6 +324,7 @@ def test_horary_antiscia_canonical_keys_and_inapplicable_empty_dicts() -> None:
     # 3. Polar unresolved ascendant emits {} for unresolvable dict containers.
     req_polar = spec.request_model.model_validate(
         {
+            "event_kind": "horary",
             "analysis_year": 2000,
             "analysis_month": 1,
             "analysis_day": 1,
@@ -351,7 +358,7 @@ def test_horary_polar_default_omits_backend_convention_and_view_restores_it() ->
     from fatebridge.core.execution_context import ExecutionOptions
     from tests.fixtures.surface_payloads import J2000_UNRESOLVED_ASC_SITE
 
-    spec = SPECS["horary_chart"]
+    spec = SPECS["western_event_chart"]
     opts = ExecutionOptions(as_of=AS_OF)
 
     for category, house_system in (
@@ -361,6 +368,7 @@ def test_horary_polar_default_omits_backend_convention_and_view_restores_it() ->
     ):
         req = spec.request_model.model_validate(
             {
+                "event_kind": "horary",
                 "analysis_year": 2000,
                 "analysis_month": 1,
                 "analysis_day": 1,

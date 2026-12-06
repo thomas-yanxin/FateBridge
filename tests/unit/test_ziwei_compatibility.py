@@ -32,8 +32,10 @@ def test_ziwei_compatibility_bidirectional_sihua_and_palace_overlay() -> None:
         astro_type="heaven",
     )
     res = calculate_ziwei_compatibility(**req.service_inputs())
-    validated = ZiweiCompatibilityOutput.model_validate(res, context={"full_result": True})
-    assert validated.status == "ok"
+    validated = ZiweiCompatibilityOutput.model_validate(
+        res, context={"full_result": True}
+    )
+    assert validated.status == "complete"
     assert res["school"] == "feixing"
     assert res["astro_type"] == "heaven"
     assert res["provenance"]["school"] == "feixing"
@@ -47,7 +49,12 @@ def test_ziwei_compatibility_bidirectional_sihua_and_palace_overlay() -> None:
         assert set(block.keys()) == {"ming_palace", "fuqi_palace"}
         for src_key in ("ming_palace", "fuqi_palace"):
             transforms = block[src_key]["transforms"]
-            assert [t["transformation"] for t in transforms] == ["lu", "quan", "ke", "ji"]
+            assert [t["transformation"] for t in transforms] == [
+                "lu",
+                "quan",
+                "ke",
+                "ji",
+            ]
             for t in transforms:
                 assert t["star"]
                 assert t["target_palace"] is not None
@@ -80,8 +87,10 @@ def test_ziwei_compatibility_earth_astro_type_provenance() -> None:
         astro_type="earth",
     )
     res = calculate_ziwei_compatibility(**req.service_inputs())
-    validated = ZiweiCompatibilityOutput.model_validate(res, context={"full_result": True})
-    assert validated.status == "ok"
+    validated = ZiweiCompatibilityOutput.model_validate(
+        res, context={"full_result": True}
+    )
+    assert validated.status == "complete"
     assert res["school"] == "zhongzhou"
     assert res["astro_type"] == "earth"
     assert res["provenance"]["sihua_source"] == "rule_profile"

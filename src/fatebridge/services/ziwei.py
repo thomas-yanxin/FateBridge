@@ -36,6 +36,7 @@ from fatebridge.core.ziwei.tables import (
     ZiweiScopeName,
 )
 from fatebridge.utils.birth_input import PersonInfo, canonical_gender
+from fatebridge.utils.birth_time_window import shichen_candidates_for_window
 from fatebridge.utils.civil_clock import format_utc_offset
 from fatebridge.utils.civil_time import (
     ZonedCalendar,
@@ -256,6 +257,65 @@ def _resolve_ziwei_analysis_clock(
     )
 
 
+def _ziwei_candidate_entry(
+    person: PersonInfo,
+    cand: dict[str, object],
+    *,
+    school: str,
+    astro_type: str,
+    rule_profile: str,
+    sihua_source: str,
+    brightness_source: ZiweiBrightnessSource,
+    day_divide: str,
+    year_boundary_policy: str,
+    birth_utc_offset: str | None,
+    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    cand_person = person.model_copy(
+        update={
+            "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
+            "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
+            "birth_second": None,
+            "birth_time_unknown": False,
+        }
+    )
+    seed = build_ziwei_person_seed(cand_person, birth_utc_offset=birth_utc_offset)
+    chart = build_ziwei_chart(
+        seed,
+        cand_person.gender or "unknown",
+        school=school,
+        astro_type=astro_type,
+        rule_profile=rule_profile,
+        sihua_source=sihua_source,
+        brightness_source=brightness_source,
+        day_divide=day_divide,
+        year_divide=year_boundary_policy,
+        natal_leap_month_policy=natal_leap_month_policy,
+        include_calendar_basis=True,
+    )
+    ming = chart["ming_gong"]
+    shen = chart["shen_gong"]
+    by_name = {p["palace_name"]: p for p in chart["palaces"]}
+    ming_palace = by_name.get(ming["name"], {})
+    summary = {
+        "slot_id": cand["slot_id"],
+        "shichen": cand["shichen"],
+        "time_range": cand["time_range"],
+        "overlap_range": cand["overlap_range"],
+        "ming_palace_branch": ming.get("branch"),
+        "ming_palace_ganzhi": ming_palace.get("palace_ganzhi"),
+        "ming_palace_major_stars": list(
+            (ming_palace.get("structural_evidence") or {}).get("major_stars", [])
+        ),
+        "shen_palace_branch": shen.get("branch"),
+        "shen_palace_name": shen.get("name"),
+        "five_elements_class": chart["wuxing_ju"].get("label"),
+        "soul_star": chart["chart_masters"].get("ming_zhu", {}).get("star"),
+        "body_star": chart["chart_masters"].get("shen_zhu", {}).get("star"),
+    }
+    return summary, chart
+
+
 def calculate_ziwei_birth(
     person: PersonInfo,
     *,
@@ -265,10 +325,179 @@ def calculate_ziwei_birth(
     sihua_source: str = "rule_profile",
     brightness_source: ZiweiBrightnessSource = "rule_profile",
     day_divide: str = DEFAULT_ZIWEI_DAY_DIVIDE,
-    year_divide: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
+    year_boundary_policy: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
     birth_utc_offset: str | None = None,
     natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
+    birth_time_window: list[str] | None = None,
 ) -> dict[str, Any]:
+    if birth_time_window is not None:
+        start_hm, end_hm = birth_time_window[0], birth_time_window[1]
+        win_candidates = shichen_candidates_for_window(start_hm, end_hm)
+        if len(win_candidates) == 1:
+            cand = win_candidates[0]
+            cand_person = person.model_copy(
+                update={
+                    "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
+                    "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
+                    "birth_second": None,
+                    "birth_time_unknown": False,
+                }
+            )
+            single = calculate_ziwei_birth(
+                cand_person,
+                school=school,
+                astro_type=astro_type,
+                rule_profile=rule_profile,
+                sihua_source=sihua_source,
+                brightness_source=brightness_source,
+                day_divide=day_divide,
+                year_boundary_policy=year_boundary_policy,
+                birth_utc_offset=birth_utc_offset,
+                natal_leap_month_policy=natal_leap_month_policy,
+            )
+            single["status"] = "complete"
+            single["birth_time_window"] = {
+                "window": [start_hm, end_hm],
+                "shichen_count": 1,
+                "resolved_shichen": cand["shichen"],
+                "slot_id": cand["slot_id"],
+                "time_range": cand["time_range"],
+            }
+            single["coverage"] = {
+                "mode": "birth_time_window",
+                "window": [start_hm, end_hm],
+                "shichen_count": 1,
+            }
+            return single
+        mode_cands = win_candidates
+        cov_mode = "birth_time_window"
+    elif getattr(person, "birth_time_unknown", False):
+        mode_cands = shichen_candidates_for_window(
+            "00:00", "23:59" if day_divide == "forward" else "22:59"
+        )
+        cov_mode = "birth_time_unknown"
+    else:
+        mode_cands = []
+        cov_mode = ""
+
+    if mode_cands:
+        summaries: list[dict[str, Any]] = []
+        ref_chart: dict[str, Any] | None = None
+        year_stems: set[str] = set()
+        lunar_keys: set[tuple[object, ...]] = set()
+        for cand in mode_cands:
+            summary, chart = _ziwei_candidate_entry(
+                person,
+                cand,
+                school=school,
+                astro_type=astro_type,
+                rule_profile=rule_profile,
+                sihua_source=sihua_source,
+                brightness_source=brightness_source,
+                day_divide=day_divide,
+                year_boundary_policy=year_boundary_policy,
+                birth_utc_offset=birth_utc_offset,
+                natal_leap_month_policy=natal_leap_month_policy,
+            )
+            summaries.append(summary)
+            year_stems.add(str(chart["year_stem"]))
+            ld = chart["lunar_date"]
+            lunar_keys.add(
+                (
+                    ld.get("year"),
+                    ld.get("month"),
+                    ld.get("day"),
+                    ld.get("is_leap_month"),
+                )
+            )
+            if ref_chart is None:
+                ref_chart = chart
+        assert ref_chart is not None
+        boundary_sensitive: list[str] = []
+        if len(year_stems) > 1:
+            boundary_sensitive.extend(["year_stem", "sihua"])
+        if len(lunar_keys) > 1:
+            boundary_sensitive.append("lunar_date")
+        noon_person = person.model_copy(
+            update={
+                "birth_hour": 12,
+                "birth_minute": 0,
+                "birth_second": None,
+                "birth_time_unknown": False,
+            }
+        )
+        noon_seed = build_ziwei_person_seed(
+            noon_person, birth_utc_offset=birth_utc_offset
+        )
+        date_display = (
+            f"{person.birth_year:04d}-{person.birth_month:02d}-{person.birth_day:02d}"
+        )
+        coverage: dict[str, Any] = {
+            "mode": cov_mode,
+            "candidate_count": len(summaries),
+        }
+        if boundary_sensitive:
+            coverage["boundary_sensitive_fields"] = boundary_sensitive
+        if birth_time_window is not None:
+            coverage["window"] = list(birth_time_window)
+        return {
+            "analysis_type": "紫微斗数命盘",
+            "status": "partial",
+            "person_info": {
+                "name": person.name or "未提供",
+                "birth_datetime": f"{date_display} ({'时段未知' if cov_mode == 'birth_time_unknown' else '区间未定'})",
+                "birth_time_unknown": bool(
+                    getattr(person, "birth_time_unknown", False)
+                ),
+                "gender": canonical_gender(person.gender),
+                "birth_place": person.birth_place or "未提供",
+                "birth_timezone": noon_seed.timezone,
+                "birth_longitude": noon_seed.longitude,
+                "time_algorithm": (
+                    "真太阳时" if noon_seed.applied_true_solar else "直接时间"
+                ),
+            },
+            "analysis_context": {
+                **ziwei_analysis_context_payload(noon_seed),
+                **context_basis(ref_chart["calendar_basis"]),
+            },
+            "engine": ref_chart["engine"],
+            "school": ref_chart["school"],
+            "astro_type": ref_chart["astro_type"],
+            "calendar_basis": ref_chart["calendar_basis"],
+            "calendar_rules": ref_chart["calendar_rules"],
+            "ruleset": ref_chart["ruleset"],
+            "lunar_date": (
+                None if "lunar_date" in boundary_sensitive else ref_chart["lunar_date"]
+            ),
+            "year_stem": (
+                None if "year_stem" in boundary_sensitive else ref_chart["year_stem"]
+            ),
+            "sihua": None if "sihua" in boundary_sensitive else ref_chart["sihua"],
+            "coverage": coverage,
+            "unavailable_fields": [
+                "ming_gong",
+                "shen_gong",
+                "palaces",
+                "wuxing_ju",
+                "daxian_direction",
+                "flying_sihua",
+                "named_patterns",
+                *boundary_sensitive,
+            ],
+            **(
+                {
+                    "birth_time_window": {
+                        "window": list(birth_time_window),
+                        "shichen_count": len(summaries),
+                    }
+                }
+                if birth_time_window is not None
+                else {}
+            ),
+            "candidates": summaries,
+        }
+
     seed = build_ziwei_person_seed(person, birth_utc_offset=birth_utc_offset)
     ziwei_birth = build_ziwei_chart(
         seed,
@@ -279,12 +508,13 @@ def calculate_ziwei_birth(
         sihua_source=sihua_source,
         brightness_source=brightness_source,
         day_divide=day_divide,
-        year_divide=year_divide,
+        year_divide=year_boundary_policy,
         natal_leap_month_policy=natal_leap_month_policy,
         include_calendar_basis=True,
     )
     return {
         "analysis_type": "紫微斗数命盘",
+        "status": "complete",
         "person_info": {
             "name": person.name or "未提供",
             "birth_datetime": format_birth_datetime_display(
@@ -325,7 +555,7 @@ def calculate_ziwei_horoscope(
     sihua_source: str = "rule_profile",
     brightness_source: ZiweiBrightnessSource = "rule_profile",
     day_divide: str = DEFAULT_ZIWEI_DAY_DIVIDE,
-    year_divide: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
+    year_boundary_policy: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
     horoscope_divide: str = DEFAULT_ZIWEI_HOROSCOPE_DIVIDE,
     age_divide: str = DEFAULT_ZIWEI_AGE_DIVIDE,
     scopes: Sequence[ZiweiScopeName] | None = None,
@@ -378,7 +608,7 @@ def calculate_ziwei_horoscope(
         sihua_source=sihua_source,
         brightness_source=brightness_source,
         day_divide=day_divide,
-        year_divide=year_divide,
+        year_divide=year_boundary_policy,
         natal_leap_month_policy=natal_leap_month_policy,
         include_calendar_basis=True,
     )
@@ -458,7 +688,7 @@ def calculate_ziwei_rules(
     sihua_source: str = "rule_profile",
     brightness_source: ZiweiBrightnessSource = "rule_profile",
     day_divide: str = DEFAULT_ZIWEI_DAY_DIVIDE,
-    year_divide: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
+    year_boundary_policy: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
 ) -> dict[str, Any]:
     if year_stem is not None:
         canonical_stem = STEM_EN_TO_ZH.get(year_stem, year_stem)
@@ -481,7 +711,7 @@ def calculate_ziwei_rules(
         sihua_source=sihua_source,
         brightness_source=brightness_source,
         day_divide=day_divide,
-        year_divide=year_divide,
+        year_divide=year_boundary_policy,
     )
     payload["engine"] = "fatebridge-offline"
     return {

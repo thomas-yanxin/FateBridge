@@ -10,6 +10,8 @@ from fatebridge.application.tool_spec import (
     BatchInputPolicy,
     InputMode,
     OmitView,
+    OutputContractError,
+    ServiceResult,
     ToolSpec,
     has_time_window,
 )
@@ -19,14 +21,29 @@ if TYPE_CHECKING:
 
 _REQ_MODULE = "fatebridge.core.requests.western_timing"
 _OUT_MODULE = "fatebridge.core.contracts.western_timing"
+_LIFESPAN_REQ_MODULE = "fatebridge.core.requests.western_lifespan"
+_LIFESPAN_OUT_MODULE = "fatebridge.core.contracts.western_lifespan"
 
 calculate_western_timing_analysis = service_ref(
     "fatebridge.services.western_timing", "calculate_western_timing_analysis"
 )
-
-
 calculate_timing_tool = service_ref(
     "fatebridge.services.western_timing", "calculate_timing_tool"
+)
+calculate_western_return = service_ref(
+    "fatebridge.services.western_timing", "calculate_western_return"
+)
+calculate_hellenistic_timing = service_ref(
+    "fatebridge.services.western_timing", "calculate_hellenistic_timing"
+)
+calculate_primary_directions = service_ref(
+    "fatebridge.services.western_timing", "calculate_primary_directions"
+)
+calculate_western_progression = service_ref(
+    "fatebridge.services.western_timing", "calculate_western_progression"
+)
+calculate_western_lifespan_technique = service_ref(
+    "fatebridge.services.western_lifespan", "calculate_western_lifespan_technique"
 )
 
 
@@ -43,6 +60,154 @@ def _technique_requested(*names: str) -> Callable[[BaseModel], bool]:
 def _zr_effective_max_level(request: BaseModel) -> int:
     raw = getattr(request, "max_level", None)
     return raw if isinstance(raw, int) else 2
+
+
+def _lifespan_aspects_omitted(request: BaseModel) -> bool:
+    technique = getattr(request, "technique", None)
+    if technique in {"planetary_arc_directions", "sidereal_progressions"}:
+        return has_time_window(request)
+    if technique in {"persian_directions", "age_point"}:
+        return not has_time_window(request)
+    return False
+
+
+def _validate_by_model_map(
+    tool_label: str,
+    field_name: str,
+    model_map: dict[str, tuple[str, str]],
+    result: ServiceResult,
+    request: BaseModel | None,
+) -> None:
+    if request is None:
+        return
+    from importlib import import_module
+
+    from pydantic import ValidationError
+
+    key = getattr(request, field_name, None)
+    entry = model_map.get(str(key))
+    if entry is None:
+        return
+    mod_name, cls_name = entry
+    model: type[BaseModel] = getattr(import_module(mod_name), cls_name)
+    try:
+        model.model_validate(result, context={"full_result": True})
+    except ValidationError as exc:
+        raise OutputContractError(
+            f"{tool_label} ({field_name}={key}) 输出未通过契约校验"
+        ) from exc
+
+
+def _validate_western_return_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    _validate_by_model_map(
+        "western_return",
+        "return_type",
+        {
+            "solar": (_OUT_MODULE, "SolarReturnOutput"),
+            "lunar": (_OUT_MODULE, "LunarReturnOutput"),
+            "planetary": (
+                "fatebridge.core.contracts.western_events",
+                "PlanetaryReturnsOutput",
+            ),
+        },
+        result,
+        request,
+    )
+    if (
+        request is not None
+        and getattr(request, "return_type", None) in {"solar", "lunar"}
+        and ("analysis_context" not in result or "solver" not in result)
+    ):
+        raise OutputContractError(
+            "western_return (solar/lunar) 缺少 analysis_context 或 solver"
+        )
+
+
+def _validate_hellenistic_timing_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    _validate_by_model_map(
+        "hellenistic_timing",
+        "technique",
+        {
+            "profection": (_OUT_MODULE, "ProfectionOutput"),
+            "zodiacal_releasing": (_OUT_MODULE, "ZodiacalReleasingOutput"),
+            "firdaria": (_OUT_MODULE, "FirdariaOutput"),
+            "decennials": (_OUT_MODULE, "DecennialsOutput"),
+        },
+        result,
+        request,
+    )
+
+
+def _validate_primary_directions_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    _validate_by_model_map(
+        "primary_directions",
+        "mode",
+        {
+            "table": (_OUT_MODULE, "PrimaryDirectionsOutput"),
+            "chart": (_OUT_MODULE, "PrimaryDirectionsChartOutput"),
+        },
+        result,
+        request,
+    )
+
+
+def _validate_western_progression_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    _validate_by_model_map(
+        "western_progression",
+        "technique",
+        {
+            "solar_arc": (_OUT_MODULE, "SolarArcOutput"),
+            "secondary_progression": (_OUT_MODULE, "ChartForYearOutput"),
+        },
+        result,
+        request,
+    )
+
+
+def _validate_lifespan_technique_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    if request is None:
+        return
+    technique = getattr(request, "technique", None)
+    from fatebridge.core.contracts.western_lifespan import (
+        WESTERN_LIFESPAN_TECHNIQUE_OUTPUT_MODELS,
+    )
+
+    model = WESTERN_LIFESPAN_TECHNIQUE_OUTPUT_MODELS.get(str(technique))
+    if model is None:
+        return
+    from pydantic import ValidationError
+
+    try:
+        model.model_validate(result, context={"full_result": True})
+    except ValidationError as exc:
+        raise OutputContractError(
+            f"western_lifespan_technique ({technique}) 输出未通过契约校验"
+        ) from exc
 
 
 _NATAL_REFERENCE_VIEW = OmitView(
@@ -177,42 +342,39 @@ SPECS: list[ToolSpec] = [
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
-    _western_module_spec(
-        "solar_return",
-        "西占太阳返照",
-        "SolarReturnOutput",
-        required_output_fields=("analysis_context", "solver"),
-        request_model_name="WesternSolarReturnRequest",
+    ToolSpec(
+        name="western_return",
+        bind=bind_kwargs(calculate_western_return),
+        request_model_loader=request_model_ref(_REQ_MODULE, "WesternReturnRequest"),
+        output_model_loader=request_model_ref(_OUT_MODULE, "WesternReturnOutput"),
+        summary="西占返照/回归统一入口：return_type='solar'（太阳返照）、'lunar'（月亮返照）或 'planetary'（土星/木星/月交点多重回归）。",
+        operation_label_zh="西占返照",
+        tradition="western",
+        intent=("timing",),
+        input_modes=("birth_timed",),
         keywords=(
             "太阳返照",
+            "月亮返照",
+            "多重回归",
+            "行星返照",
+            "土星回归",
+            "木星回归",
+            "交点回归",
             "日返",
-            "年返",
-            "太阳返",
-            "年返照",
+            "月返",
             "西占",
             "推运",
             "流年",
             "solar return",
-            "timing",
-        ),
-        omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
-    ),
-    _western_module_spec(
-        "lunar_return",
-        "西占月亮返照",
-        "LunarReturnOutput",
-        required_output_fields=("analysis_context", "solver"),
-        request_model_name="WesternLunarReturnRequest",
-        keywords=(
-            "月亮返照",
-            "月返",
-            "西占",
-            "推运",
-            "月度周期",
             "lunar return",
+            "planetary returns",
             "timing",
         ),
+        cpu_bound=True,
+        rest_path="/api/astrology/timing/return",
         omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
+        output_validators=(_validate_western_return_output,),
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     _western_module_spec(
         "transit_chart",
@@ -238,157 +400,84 @@ SPECS: list[ToolSpec] = [
             "natal_reference": _NATAL_REFERENCE_VIEW,
         },
     ),
-    _western_module_spec(
-        "solar_arc",
-        "西占太阳弧",
-        "SolarArcOutput",
-        request_model_name="WesternAspectTimingRequest",
+    ToolSpec(
+        name="western_progression",
+        bind=bind_kwargs(calculate_western_progression),
+        request_model_loader=request_model_ref(
+            _REQ_MODULE, "WesternProgressionRequest"
+        ),
+        output_model_loader=request_model_ref(_OUT_MODULE, "WesternProgressionOutput"),
+        summary="西占推进法统一入口：technique='solar_arc'（太阳弧推进）或 'secondary_progression'（次限指定年盘）。",
+        operation_label_zh="西占推进法",
+        tradition="western",
+        intent=("timing",),
+        input_modes=("birth_timed",),
         keywords=(
             "太阳弧",
-            "太阳弧推进",
-            "西占",
-            "推运",
-            "solar arc",
-            "timing",
-        ),
-        omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
-    ),
-    _western_module_spec(
-        "chart_for_year",
-        "西占指定年盘",
-        "ChartForYearOutput",
-        request_model_name="WesternAspectTimingRequest",
-        keywords=(
             "指定年盘",
+            "次限",
             "年盘",
             "西占",
             "推运",
             "流年",
+            "solar arc",
+            "secondary progression",
             "chart for year",
             "timing",
         ),
+        cpu_bound=True,
+        rest_path="/api/astrology/timing/progression",
         omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
+        output_validators=(_validate_western_progression_output,),
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
-    _western_module_spec(
-        "profection",
-        "西占年小限",
-        "ProfectionOutput",
+    ToolSpec(
+        name="hellenistic_timing",
+        bind=bind_kwargs(calculate_hellenistic_timing),
+        request_model_loader=request_model_ref(
+            _REQ_MODULE, "WesternHellenisticTimingRequest"
+        ),
+        output_model_loader=request_model_ref(_OUT_MODULE, "HellenisticTimingOutput"),
+        summary="古典/希腊主星分期统一入口：profection（年小限）、zodiacal_releasing（黄道释放）、firdaria（法达星限）或 decennials（十年星限）。",
+        operation_label_zh="希腊分期",
+        tradition="western",
+        intent=("timing",),
+        input_modes=("birth_timed",),
         keywords=(
             "小限",
             "年小限",
-            "年主星",
+            "黄道释放",
+            "法达",
+            "法达星限",
+            "十年星限",
+            "福点",
+            "精神点",
+            "古典占星",
             "希腊占星",
             "西占",
             "推运",
             "profection",
-            "annual profection",
+            "zodiacal releasing",
+            "firdaria",
+            "decennials",
             "timing",
         ),
-        omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
-    ),
-    _western_module_spec(
-        "primary_directions",
-        "西占主限",
-        "PrimaryDirectionsOutput",
-        request_model_name="WesternPrimaryDirectionsRequest",
-        keywords=(
-            "主限",
-            "主限法",
-            "赤道主限",
-            "古典占星",
-            "西占",
-            "推运",
-            "primary directions",
-            "timing",
-        ),
+        cpu_bound=True,
+        rest_path="/api/astrology/timing/hellenistic",
         omit_views={
             "timeline": OmitView(
                 paths=("timeline",),
-                purpose="展开主限法完整时间线。",
+                purpose="展开法达或十年星限完整时间线。",
                 unomit_when=has_time_window,
             ),
-            "windows": OmitView(
+            "sublevels": OmitView(
                 paths=(
-                    "past_window",
-                    "future_window",
+                    "current_level_1.sublevel",
+                    "current_level_2.sublevel",
+                    "current_level_3.sublevel",
                 ),
-                purpose="展开主限前后窗口事件。",
+                purpose="展开十年星限当前层级子运。",
             ),
-            "coordinates": OmitView(
-                paths=(
-                    "coordinate_diagnostics",
-                    "coordinate_points",
-                    "coordinate_lots",
-                    "current_coordinate_points",
-                    "current_coordinate_lots",
-                ),
-                purpose="展开主限球面赤道坐标明细。",
-            ),
-            "significators": OmitView(
-                paths=(
-                    "promissors",
-                    "significators",
-                ),
-                purpose="展开主限征象星与承诺星清单。",
-            ),
-            "natal_reference": _NATAL_REFERENCE_VIEW,
-        },
-    ),
-    _western_module_spec(
-        "primary_directions_chart",
-        "西占主限法盘",
-        "PrimaryDirectionsChartOutput",
-        request_model_name="WesternPrimaryDirectionsChartRequest",
-        keywords=(
-            "主限法盘",
-            "主限",
-            "界主星",
-            "希腊签",
-            "西占",
-            "推运",
-            "primary directions chart",
-            "timing",
-        ),
-        omit_views={
-            "bounds_overlay": OmitView(
-                paths=(
-                    "bounds_overlay",
-                    "sign_changes",
-                    "directed_lots",
-                ),
-                purpose="展开主限推进界主星、换座与推进希腊签。",
-            ),
-            "coordinates": OmitView(
-                paths=(
-                    "coordinate_hits",
-                    "coordinate_diagnostics",
-                    "natal_coordinate_points",
-                    "natal_coordinate_lots",
-                    "directed_coordinate_points",
-                    "directed_coordinate_lots",
-                ),
-                purpose="展开主限法盘球面坐标与命中明细。",
-            ),
-            "natal_reference": _NATAL_REFERENCE_VIEW,
-        },
-    ),
-    _western_module_spec(
-        "zodiacal_releasing",
-        "西占黄道释放",
-        "ZodiacalReleasingOutput",
-        request_model_name="WesternZodiacalReleasingRequest",
-        keywords=(
-            "黄道释放",
-            "福点",
-            "精神点",
-            "爱神点",
-            "希腊占星",
-            "西占",
-            "推运",
-            "zodiacal releasing",
-            "timing",
-        ),
-        omit_views={
             "level_1_timeline": OmitView(
                 paths=("*.level_1_timeline",),
                 purpose="展开黄道释放 L1 大运时间线。",
@@ -418,61 +507,177 @@ SPECS: list[ToolSpec] = [
             ),
             "natal_reference": _NATAL_REFERENCE_VIEW,
         },
+        output_validators=(_validate_hellenistic_timing_output,),
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
-    _western_module_spec(
-        "firdaria",
-        "西占法达星限",
-        "FirdariaOutput",
-        request_model_name="WesternFirdariaRequest",
+    ToolSpec(
+        name="primary_directions",
+        bind=bind_kwargs(calculate_primary_directions),
+        request_model_loader=request_model_ref(
+            _REQ_MODULE, "WesternPrimaryDirectionsRequest"
+        ),
+        output_model_loader=request_model_ref(
+            _OUT_MODULE, "PrimaryDirectionsUnifiedOutput"
+        ),
+        summary="西占主限统一入口：mode='table'（主限事件表与前后窗口）或 mode='chart'（主限推进法盘与界主星/希腊签）。",
+        operation_label_zh="西占主限",
+        tradition="western",
+        intent=("timing",),
+        input_modes=("birth_timed",),
         keywords=(
-            "法达",
-            "法达星限",
-            "大运",
-            "小运",
+            "主限",
+            "主限法",
+            "主限法盘",
+            "赤道主限",
+            "界主星",
+            "希腊签",
             "古典占星",
             "西占",
             "推运",
-            "firdaria",
+            "primary directions",
             "timing",
         ),
+        cpu_bound=True,
+        rest_path="/api/astrology/timing/primary-directions",
         omit_views={
             "timeline": OmitView(
                 paths=("timeline",),
-                purpose="展开法达星限完整大运与子运时间线。",
+                purpose="展开主限法完整时间线。",
                 unomit_when=has_time_window,
             ),
-            "natal_reference": _NATAL_REFERENCE_VIEW,
-        },
-    ),
-    _western_module_spec(
-        "decennials",
-        "西占十年星限",
-        "DecennialsOutput",
-        request_model_name="WesternDecennialsRequest",
-        keywords=(
-            "十年星限",
-            "希腊占星",
-            "西占",
-            "推运",
-            "分期",
-            "decennials",
-            "timing",
-        ),
-        omit_views={
-            "timeline": OmitView(
-                paths=("timeline",),
-                purpose="展开十年星限 L1 时间线。",
-                unomit_when=has_time_window,
-            ),
-            "sublevels": OmitView(
+            "windows": OmitView(
                 paths=(
-                    "current_level_1.sublevel",
-                    "current_level_2.sublevel",
-                    "current_level_3.sublevel",
+                    "past_window",
+                    "future_window",
                 ),
-                purpose="展开十年星限当前层级子运。",
+                purpose="展开主限前后窗口事件。",
+            ),
+            "bounds_overlay": OmitView(
+                paths=(
+                    "bounds_overlay",
+                    "sign_changes",
+                    "directed_lots",
+                ),
+                purpose="展开主限推进界主星、换座与推进希腊签。",
+            ),
+            "coordinates": OmitView(
+                paths=(
+                    "coordinate_hits",
+                    "coordinate_diagnostics",
+                    "coordinate_points",
+                    "coordinate_lots",
+                    "current_coordinate_points",
+                    "current_coordinate_lots",
+                    "natal_coordinate_points",
+                    "natal_coordinate_lots",
+                    "directed_coordinate_points",
+                    "directed_coordinate_lots",
+                ),
+                purpose="展开主限球面坐标与命中明细。",
+            ),
+            "significators": OmitView(
+                paths=(
+                    "promissors",
+                    "significators",
+                ),
+                purpose="展开主限征象星与承诺星清单。",
             ),
             "natal_reference": _NATAL_REFERENCE_VIEW,
         },
+        output_validators=(_validate_primary_directions_output,),
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+    ),
+    ToolSpec(
+        name="western_lifespan_technique",
+        bind=bind_kwargs(calculate_western_lifespan_technique),
+        request_model_loader=request_model_ref(
+            _LIFESPAN_REQ_MODULE, "WesternLifespanTechniqueRequest"
+        ),
+        output_model_loader=request_model_ref(
+            _LIFESPAN_OUT_MODULE, "WesternLifespanTechniqueOutput"
+        ),
+        summary=(
+            "西占全生命周期推运技法（统一参数化入口）：支持行星年龄、三分主星、次限月相、"
+            "界推运、Balbillus、数字相位、129年系统、行星弧、波斯向运、Huber年龄点、"
+            "恒星二次推运与赤纬平行推运。"
+        ),
+        operation_label_zh="西占生命周期技法",
+        tradition="western",
+        intent=("timing",),
+        input_modes=("birth_timed",),
+        keywords=(
+            "生命周期",
+            "古典占星",
+            "推运",
+            "西占",
+            "行星年龄",
+            "三分主星",
+            "月相推运",
+            "界推运",
+            "Balbillus",
+            "129年系统",
+            "数字相位推运",
+            "行星弧",
+            "波斯向运",
+            "年龄推进点",
+            "Huber",
+            "恒星推运",
+            "赤纬推运",
+            "western lifespan",
+            "planetary ages",
+            "triplicity rulers",
+            "lunar phase progressions",
+            "bounds directions",
+            "balbillus periods",
+            "numeric aspect periods",
+            "planetary periods 129",
+            "planetary arc",
+            "persian directions",
+            "age point",
+            "sidereal progressions",
+            "declination progressions",
+            "timing",
+        ),
+        cpu_bound=True,
+        rest_path="/api/astrology/timing/lifespan-technique",
+        output_validators=(_validate_lifespan_technique_output,),
+        omit_views={
+            "natal_reference": _NATAL_REFERENCE_VIEW,
+            "phase_ingresses": OmitView(
+                paths=("phase_ingresses",),
+                purpose="展开 lunar_phase_progressions 全生命周期或窗口期次限月相转换时间轴。",
+                unomit_when=has_time_window,
+            ),
+            "subperiods": OmitView(
+                paths=("periods.*.subperiods",),
+                purpose="展开 balbillus_periods 主限下含子限的完整周期链。",
+                unomit_when=has_time_window,
+            ),
+            "activations": OmitView(
+                paths=("activations",),
+                purpose="展开 numeric_aspect_periods 120 年数字相位推运逐年激活明细。",
+                unomit_when=has_time_window,
+            ),
+            "positions": OmitView(
+                paths=("positions",),
+                purpose="查看 planetary_arc_directions / sidereal_progressions 推进后的全部点位黄经坐标。",
+            ),
+            "points": OmitView(
+                paths=("points",),
+                purpose="展开 age_point 年龄推进点逐年宫位与度数轨迹。",
+                unomit_when=has_time_window,
+            ),
+            "aspects": OmitView(
+                paths=("aspects",),
+                purpose="查看或展开推运对本命相位列表。",
+                omit_when=_lifespan_aspects_omitted,
+            ),
+            "parallels": OmitView(
+                paths=("parallels",),
+                purpose="查看 declination_progressions 当前分析日期的赤纬平行与反平行列表。",
+                omit_when=has_time_window,
+            ),
+        },
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
 ]

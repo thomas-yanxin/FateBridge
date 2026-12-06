@@ -52,7 +52,7 @@ MCP_INSTRUCTIONS = (
     "FateBridge 是覆盖 14 体系、6 意图与 8 输入形态的本地确定性计算引擎，只产出结构化计算事实，不替代 Agent 解读。"
     "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）或体系/技术关键词 q（如八字/紫微/西占/印占/命盘/合盘/推运/占卜/风水等）筛选。"
     "已知契约直接 run_calculation；未知参数传 tool/tools 统一返回 tools[] 列表信封（默认零盲猜 brief 契约，含入参类型/默认值、input_models、窗口上限、output_shape 与视图；部分无效名在 unknown_tools 提示，批量契约同样查 tool='batch'）；仅需完整 JSON Schema 时传 detail='full'。"
-    "未知出生时刻传 birth_time_unknown=true（严禁猜测），或用 birth_time_rectification 校正；农历先调 lunar_to_solar；择吉窗用 almanac_window；跨体系年表用 cross_tradition_timeline。"
+    '未知出生时刻传 birth_time_unknown=true（严禁猜测）或传入生时区间 birth_time_window=["HH:MM","HH:MM"]，亦可用 birth_time_rectification 校正；农历支持在 subjects/BirthDateShorthand 中直接传 birth_calendar="lunar"（或先调 lunar_to_solar）；择吉窗用 almanac_window；跨体系年表用 cross_tradition_timeline。'
     '多体系、多人合盘或跨步依赖优先 run_batch，通过 subjects、context（自动透传至 analysis_*）、defaults 与 calls[].arguments 共享 as_of 执行，支持 {"$from": "<prior_call_id>", "path": "..."} 跨调用传参，重复子树提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'
     "默认返回确定性核心字段，省略视图见 run_metadata.omitted_views（含 audit 学术溯源与执行回执；局部见 omitted_fields）；用 include 追加视图/路径/'audit'/'*'，或用 fields 仅取指定路径/视图名（二者可组合）。isError=true 时按 error_code 与 issues 修正，仅 retryable=true 重试。"
 )

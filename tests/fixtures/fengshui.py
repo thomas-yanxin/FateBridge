@@ -2,9 +2,7 @@
 
 from copy import deepcopy
 
-PAYLOADS = {
-    "directions": {"bearing_degrees": 360, "north_reference": "magnetic"},
-    "minggua": {"effective_birth_year": 1990, "gender": "female"},
+LEGACY_PAYLOADS = {
     "bazhai": {
         "house": {
             "object_id": "home",
@@ -61,7 +59,7 @@ PAYLOADS = {
         ]
     },
     "annual_stars": {"effective_year": 2026},
-    "monthly_stars": {"query_at": "2027-01-10T12:00:00+08:00"},
+    "monthly_stars": {"analysis_datetime": "2027-01-10T12:00:00+08:00"},
     "xuankong_house_chart": {
         "house": {
             "object_id": "home",
@@ -75,12 +73,20 @@ PAYLOADS = {
         },
     },
 }
-PAYLOADS["assess"] = {
-    **PAYLOADS["bazhai"],
-    **PAYLOADS["jinsuo"],
-    **PAYLOADS["annual_stars"],
+LEGACY_PAYLOADS["assess"] = {
+    **LEGACY_PAYLOADS["bazhai"],
+    **LEGACY_PAYLOADS["jinsuo"],
+    **LEGACY_PAYLOADS["annual_stars"],
+}
+
+PAYLOADS = {
+    "directions": {"bearing_degrees": 360, "north_reference": "magnetic"},
+    "minggua": {"effective_birth_year": 1990, "gender": "female"},
+    "school_analysis": {"school": "bazhai", **LEGACY_PAYLOADS["bazhai"]},
+    "flying_stars": {"scope": "annual", **LEGACY_PAYLOADS["annual_stars"]},
+    "assess": LEGACY_PAYLOADS["assess"],
 }
 
 
 def payload(name):
-    return deepcopy(PAYLOADS[name])
+    return deepcopy(PAYLOADS[name] if name in PAYLOADS else LEGACY_PAYLOADS[name])

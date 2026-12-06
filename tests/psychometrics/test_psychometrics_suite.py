@@ -765,6 +765,7 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
         "jungian_type",
         "romantic_competence",
         "enneagram",
+        "psychometrics_compare",
     ]
 
     cases = [
@@ -877,6 +878,7 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
                 "jungian_type",
                 "romantic_competence",
                 "enneagram",
+                "psychometrics_compare",
             ]
             for tool_name, _rest_path, score_payload, item_total in cases:
                 contract = await describe_capability(

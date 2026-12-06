@@ -22,7 +22,7 @@ def test_missing_required_flag_emits_json_on_stdout(
     # A missing required flag is an argparse-level error. It must still land on
     # stdout as valid JSON (not an empty stdout + usage text on stderr), so an
     # agent that parses stdout gets actionable feedback instead of a PARSE-ERR.
-    code = run(["bazi_overview", "--birth-year", "1990"])  # missing month/day
+    code = run(["bazi_birth_chart", "--birth-year", "1990"])  # missing month/day
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 2
@@ -35,10 +35,10 @@ def test_result_is_error_uses_shared_envelope() -> None:
     assert result_is_error({"ok": 1}) is False
 
 
-def test_cli_runs_bazi_overview(capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_runs_bazi_birth_chart(capsys: pytest.CaptureFixture[str]) -> None:
     code = run(
         [
-            "bazi_overview",
+            "bazi_birth_chart",
             "--birth-year",
             "1990",
             "--birth-month",
@@ -64,7 +64,7 @@ def test_cli_fields_projection_trims_payload(
 ) -> None:
     code = run(
         [
-            "bazi_overview",
+            "bazi_birth_chart",
             "--birth-year",
             "1990",
             "--birth-month",
@@ -119,19 +119,19 @@ def test_discover_flat_tool_emits_schema_and_example(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     # Default `fatebridge discover <tool>` returns unified tools[] envelope with brief contract.
-    brief_code = run(["discover", "bazi_overview"])
+    brief_code = run(["discover", "bazi_birth_chart"])
     brief_payload = json.loads(capsys.readouterr().out)
     assert brief_code == 0
     assert brief_payload["matched_count"] == 1
     assert brief_payload["detail"] == "brief"
     assert len(brief_payload["tools"]) == 1
     brief_info = brief_payload["tools"][0]
-    assert brief_info["tool"] == "bazi_overview"
+    assert brief_info["tool"] == "bazi_birth_chart"
     assert "input" in brief_info and "output_shape" in brief_info
     assert "input_schema" not in brief_info
 
     # `--detail full` emits complete input_schema, output_fields, output_schema, surfaces, and cli_example.
-    code = run(["discover", "bazi_overview", "--detail", "full"])
+    code = run(["discover", "bazi_birth_chart", "--detail", "full"])
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 0
@@ -139,13 +139,13 @@ def test_discover_flat_tool_emits_schema_and_example(
     assert payload["detail"] == "full"
     assert len(payload["tools"]) == 1
     info = payload["tools"][0]
-    assert info["tool"] == "bazi_overview"
+    assert info["tool"] == "bazi_birth_chart"
     assert info["surfaces"]["cli"] is True
-    assert info["surfaces"]["rest"] == "/api/bazi/overview"
+    assert info["surfaces"]["rest"] == "/api/bazi/birth-chart"
     assert info["input_schema"]["properties"]["birth_year"]["type"] == "integer"
     assert "birth_year" in info["input_schema"]["required"]
     assert isinstance(info["output_schema"], dict)
-    assert info["cli_example"].startswith("fatebridge bazi_overview")
+    assert info["cli_example"].startswith("fatebridge bazi_birth_chart")
     assert "--birth-year" in info["cli_example"]
 
 
@@ -174,15 +174,13 @@ def test_discover_multi_tool_brief_mode_and_lazy_catalog_parity(
 
     assert set(known_tool_names()) == {spec.name for spec in all_catalog()}
 
-    assert (
-        run(["discover", "qimen", "liuren_chart", "jinkou", "--detail", "brief"]) == 0
-    )
+    assert run(["discover", "qimen", "liuren", "jinkou", "--detail", "brief"]) == 0
     brief_payload = json.loads(capsys.readouterr().out)
     assert brief_payload["detail"] == "brief"
     assert brief_payload["matched_count"] == 3
     assert [t["tool"] for t in brief_payload["tools"]] == [
         "qimen",
-        "liuren_chart",
+        "liuren",
         "jinkou",
     ]
     first_brief = brief_payload["tools"][0]
@@ -194,7 +192,7 @@ def test_discover_multi_tool_brief_mode_and_lazy_catalog_parity(
     assert "example_input" not in first_brief
     assert "input_schema" not in first_brief
 
-    assert run(["discover", "--tools", "qimen,liuren_chart", "--detail", "brief"]) == 0
+    assert run(["discover", "--tools", "qimen,liuren", "--detail", "brief"]) == 0
     csv_payload = json.loads(capsys.readouterr().out)
     assert csv_payload["matched_count"] == 2
 
@@ -205,7 +203,7 @@ def test_discover_multi_tool_brief_mode_and_lazy_catalog_parity(
             "fatebridge",
             "discover",
             "qimen",
-            "liuren_chart",
+            "liuren",
             "jinkou",
             "--detail",
             "brief",
@@ -245,7 +243,7 @@ def test_cli_validation_error_returns_nonzero(
     # Invalid month (passes argparse int parse, fails pydantic le=12) -> exit 1.
     code = run(
         [
-            "bazi_overview",
+            "bazi_birth_chart",
             "--birth-year",
             "1990",
             "--birth-month",
@@ -272,7 +270,7 @@ def test_cli_invalid_input_renders_clean_error_shape(
     # use (status_code 400, validation_error) instead of a raw exception string.
     code = run(
         [
-            "bazi_overview",
+            "bazi_birth_chart",
             "--birth-year",
             "1990",
             "--birth-month",
@@ -359,7 +357,7 @@ def test_ipip_ratings_preserve_an_unanswered_interior_slot(
     assert captured.err == ""
 
 
-def test_cli_astro_chart_rejects_gender_flag(
+def test_cli_astro_chart_accepts_gender_and_rejects_unknown_flag(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     code = run(
@@ -377,7 +375,7 @@ def test_cli_astro_chart_rejects_gender_flag(
             "55",
             "--birth-place",
             "南通",
-            "--gender",
+            "--unknown-flag",
             "male",
         ]
     )
@@ -401,6 +399,8 @@ def test_cli_astro_chart_rejects_gender_flag(
             "55",
             "--birth-place",
             "南通",
+            "--gender",
+            "male",
         ]
     )
     ok_payload = json.loads(capsys.readouterr().out)
@@ -873,31 +873,17 @@ def test_discover_bazi_timing_examples_include_analysis_date_fields(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     for tool_name, expected_flags in (
-        ("bazi_monthly_timing", ("--analysis-year", "--analysis-month")),
-        (
-            "bazi_daily_timing",
-            ("--analysis-year", "--analysis-month", "--analysis-day"),
-        ),
-        (
-            "bazi_hourly_timing",
-            (
-                "--analysis-year",
-                "--analysis-month",
-                "--analysis-day",
-                "--analysis-hour",
-            ),
-        ),
+        ("bazi_timing", ("--analysis-year", "--analysis-month", "--analysis-day")),
         ("solar_term_timeline", ("--analysis-year",)),
-        ("bazi_luck_cycles", ("--analysis-year",)),
     ):
         assert run(["discover", tool_name, "--detail", "full"]) == 0
         info = json.loads(capsys.readouterr().out)["tools"][0]
         assert "analysis_year" in info["example_input"]
         for flag in expected_flags:
             assert flag in info["cli_example"], (tool_name, flag)
-    assert run(["discover", "bazi_monthly_timing", "--detail", "full"]) == 0
-    monthly_info = json.loads(capsys.readouterr().out)["tools"][0]
-    assert "analysis_month" in monthly_info["example_input"]
+    assert run(["discover", "bazi_timing", "--detail", "full"]) == 0
+    timing_info = json.loads(capsys.readouterr().out)["tools"][0]
+    assert "analysis_month" in timing_info["example_input"]
 
 
 @pytest.mark.parametrize("bad_flag", ["--includ", "--fiel", "--as-o"])
@@ -934,7 +920,7 @@ def test_cli_defaults_to_compact_json_and_supports_pretty_flag(
     )
     commands: list[list[str]] = [
         ["discover"],
-        ["discover", "bazi_overview"],
+        ["discover", "bazi_birth_chart"],
         ["discover", "batch"],
         ["doctor", "--family", "bazi"],
         ["batch", "--schema"],
@@ -1006,8 +992,18 @@ def test_cli_batch_out_manifest_self_contained(
                 },
                 "as_of": "2026-10-12T04:00:00Z",
                 "calls": [
-                    {"id": "b1", "tool": "bazi_overview", "subject": "p1"},
-                    {"id": "b2", "tool": "bazi_overview", "subject": "p1"},
+                    {
+                        "id": "b1",
+                        "tool": "bazi_birth_chart",
+                        "subject": "p1",
+                        "arguments": {"analysis_year": 2025},
+                    },
+                    {
+                        "id": "b2",
+                        "tool": "bazi_birth_chart",
+                        "subject": "p1",
+                        "arguments": {"analysis_year": 2025},
+                    },
                 ],
             },
             ensure_ascii=False,
@@ -1134,7 +1130,7 @@ def test_cli_batch_out_manifest_self_contained(
         json.dumps(
             {
                 "subjects": {},
-                "calls": [{"tool": "bazi_overview", "subject": "missing"}],
+                "calls": [{"tool": "bazi_birth_chart", "subject": "missing"}],
             }
         ),
     )
@@ -1178,7 +1174,7 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
         "results": [
             {
                 "id": "b1",
-                "tool": "bazi_overview",
+                "tool": "bazi_birth_chart",
                 "ok": True,
                 "result": {
                     "four_pillars": {"$ref": "#/shared/four_pillars"},
@@ -1316,11 +1312,11 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
 def test_cli_unknown_command_and_discover_rejects_removed_surface_flag(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert run(["bazi_overveiw"]) == 2
+    assert run(["bazi_birth_chat"]) == 2
     err = json.loads(capsys.readouterr().out)
     assert err["error_code"] == "unknown_tool"
     assert err["status_code"] == 404
-    assert "bazi_overview" in err["issues"][0]["constraints"]["suggestions"]
+    assert "bazi_birth_chart" in err["issues"][0]["constraints"]["suggestions"]
 
     assert run(["discover", "--surface", "python", "--detail", "summary"]) == 2
     surf_err = json.loads(capsys.readouterr().out)
@@ -1334,7 +1330,7 @@ def test_cli_unknown_command_and_discover_rejects_removed_surface_flag(
 def test_cli_help_formatting_across_all_parsers_and_batch_help(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Every parser (root, built-ins, and all 86 tool subcommands) formats help without % crashes."""
+    """Every parser (root, built-ins, and all 81 tool subcommands) formats help without % crashes."""
     from fatebridge.cli_arguments import build_parser
 
     root_parser = build_parser(command="__root__")
@@ -1352,7 +1348,7 @@ def test_cli_help_formatting_across_all_parsers_and_batch_help(
         assert cmd in help_text
 
     specs = all_catalog()
-    assert len(specs) == 86
+    assert len(specs) == 59
     for spec in specs:
         tool_parser = build_parser(command=spec.name)
         tool_sub = next(
@@ -1436,10 +1432,10 @@ def test_cli_read_audit_and_as_of_parity_with_online(
                 },
                 "as_of": "2026-10-12T12:00:00+08:00",
                 "calls": [
-                    {"id": "b1", "tool": "bazi_overview", "subject": "p1"},
+                    {"id": "b1", "tool": "bazi_birth_chart", "subject": "p1"},
                     {
                         "id": "b1_aud",
-                        "tool": "bazi_overview",
+                        "tool": "bazi_birth_chart",
                         "subject": "p1",
                         "include": ["audit"],
                     },
@@ -1465,7 +1461,7 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     assert set(b1_as_of) == {"run_metadata"}
     assert b1_as_of["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
     online_b1_as_of = fatebridge.run(
-        "bazi_overview",
+        "bazi_birth_chart",
         {
             "gender": "male",
             "birth_year": 1990,
@@ -1543,14 +1539,14 @@ def test_cli_request_file_missing_business_fields_is_validation_error(
     import io
 
     partial_file = _write(tmp_path / "partial.json", json.dumps({"birth_year": 1990}))
-    code_file = run(["bazi_overview", "--request-file", partial_file])
+    code_file = run(["bazi_birth_chart", "--request-file", partial_file])
     payload_file = json.loads(capsys.readouterr().out)
     assert code_file == 1
     assert payload_file["error_code"] == "validation_error"
     assert any(issue["code"] == "missing" for issue in payload_file["issues"])
 
     monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
-    code_stdin = run(["bazi_overview", "--request-file", "-"])
+    code_stdin = run(["bazi_birth_chart", "--request-file", "-"])
     payload_stdin = json.loads(capsys.readouterr().out)
     assert code_stdin == 1
     assert payload_stdin["error_code"] == "validation_error"
@@ -1558,7 +1554,7 @@ def test_cli_request_file_missing_business_fields_is_validation_error(
 
     # Invalid flag with --request-file stays usage_error (exit 2)
     code_flag = run(
-        ["bazi_overview", "--request-file", partial_file, "--unknown-flag", "1"]
+        ["bazi_birth_chart", "--request-file", partial_file, "--unknown-flag", "1"]
     )
     payload_flag = json.loads(capsys.readouterr().out)
     assert code_flag == 2

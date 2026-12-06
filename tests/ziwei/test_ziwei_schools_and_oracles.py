@@ -152,8 +152,8 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         gender="male",
         use_true_solar_time=False,
     )
-    normal = calculate_ziwei_birth(person, year_divide="lunar_new_year")
-    exact = calculate_ziwei_birth(person, year_divide="lichun")
+    normal = calculate_ziwei_birth(person, year_boundary_policy="lunar_new_year")
+    exact = calculate_ziwei_birth(person, year_boundary_policy="lichun")
     assert normal["year_stem"] == "辛"
     assert exact["year_stem"] == "壬"
 
@@ -208,7 +208,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_month=2,
         analysis_day=5,
         analysis_hour=12,
-        year_divide="lichun",
+        year_boundary_policy="lichun",
         horoscope_divide="normal",
     )
     assert h_2024_exact_normal_month["nominal_age"] == 35
@@ -229,7 +229,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_month=2,
         analysis_day=5,
         analysis_hour=12,
-        year_divide="lichun",
+        year_boundary_policy="lichun",
         horoscope_divide="exact",
     )
     assert (
@@ -248,7 +248,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_month=2,
         analysis_day=5,
         analysis_hour=12,
-        year_divide="lichun",
+        year_boundary_policy="lichun",
     )
     assert h_xiaoxian_exact["nominal_age"] == 23
     # 午年男性小限1岁在辰，23岁 -> (辰 + 22) % 12 = 寅
@@ -261,7 +261,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_month=2,
         analysis_day=5,
         analysis_hour=12,
-        year_divide="lichun",
+        year_boundary_policy="lichun",
         horoscope_divide="exact",
         window_start="2024-02-05",
         window_end="2024-02-08",

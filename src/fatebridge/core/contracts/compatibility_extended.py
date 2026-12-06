@@ -112,9 +112,9 @@ class AshtakootaBreakdown(PartialOutput):
 
 
 class ManglikDoshaDetails(PartialOutput):
-    status: (
-        Literal["absent", "present_one_sided", "present_both_cancelled"] | None
-    ) = None
+    status: Literal["absent", "present_one_sided", "present_both_cancelled"] | None = (
+        None
+    )
     person1_manglik: bool | None = None
     person2_manglik: bool | None = None
     person1_mars_house: int | None = None
@@ -149,7 +149,10 @@ class KootaPointsRange(PartialOutput):
 
 
 class VedicCompatibilityCoverage(PartialOutput):
-    mode: Literal["timed", "untimed_lunar_invariant", "untimed_lunar_boundary_crossing"] | None = None
+    mode: (
+        Literal["timed", "untimed_lunar_invariant", "untimed_lunar_boundary_crossing"]
+        | None
+    ) = None
     unknown_birth_time_persons: list[Literal["person1", "person2"]] | None = None
     boundary_crossing_persons: list[Literal["person1", "person2"]] | None = None
     person1_lunar_candidates: list[VedicLunarPlacement] | None = None
@@ -166,7 +169,7 @@ class VedicCompatibilityProvenance(AuditOutput):
 
 class VedicCompatibilityOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    status: Annotated[Literal["ok", "partial"] | None, FULL_FACT] = None
+    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
     person_info: dict[str, VedicPersonInfo] | None = None
     person1_lunar: VedicLunarPlacement | None = None
     person2_lunar: VedicLunarPlacement | None = None
@@ -186,6 +189,7 @@ class ZiweiCompatibilityPersonInfo(PartialOutput):
     gender: str | None = None
     birth_datetime: str | None = None
     normalized_birth_datetime: str | None = None
+    birth_time_unknown: bool | None = None
     birth_place: str | None = None
     birth_timezone: str | None = None
     birth_longitude: float | None = None
@@ -260,13 +264,17 @@ class ZiweiCompatibilityProvenance(AuditOutput):
 
 class ZiweiCompatibilityOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    status: Annotated[Literal["ok"] | None, FULL_FACT] = None
+    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
     school: str | None = None
     astro_type: str | None = None
     person_info: dict[str, ZiweiCompatibilityPersonInfo] | None = None
     person1_to_person2_flying_sihua: ZiweiDirectionalFlyingSihua | None = None
     person2_to_person1_flying_sihua: ZiweiDirectionalFlyingSihua | None = None
     palace_overlay: ZiweiPalaceOverlay | None = None
+    coverage: dict[str, JsonValue] | None = None
+    unavailable_fields: list[str] | None = None
+    person1_candidates: list[dict[str, JsonValue]] | None = None
+    person2_candidates: list[dict[str, JsonValue]] | None = None
     provenance: ZiweiCompatibilityProvenance | None = AUDIT_FACT
 
 
@@ -289,7 +297,7 @@ class PsychometricDimensionDelta(PartialOutput):
 
 class PsychometricsCompareOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    status: Annotated[Literal["ok", "partial"] | None, FULL_FACT] = None
+    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
     scale: Annotated[
         Literal["ipip_big_five", "jungian_type", "romantic_competence", "enneagram"]
         | None,

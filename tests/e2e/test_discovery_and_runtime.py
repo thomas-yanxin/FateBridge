@@ -22,8 +22,8 @@ from tests.e2e.conftest import (
 )
 from tests.support.transports import cached_mcp_app
 
-EXPECTED_TOOL_COUNT = 86
-EXPECTED_FAMILY_COUNT = 14
+EXPECTED_TOOL_COUNT = 59
+EXPECTED_FAMILY_COUNT = 13
 DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
     "brief",
     "summary",
@@ -36,7 +36,7 @@ DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
 # ---------------------------------------------------------------------------
 
 
-def test_catalog_has_86_tools_14_families_and_clean_output_schemas(
+def test_catalog_has_59_tools_13_families_and_clean_output_schemas(
     all_tool_specs: dict[str, dict[str, Any]],
 ) -> None:
     import fatebridge
@@ -62,14 +62,14 @@ async def test_discovery_detail_levels_across_surfaces(
     import fatebridge
 
     py_manifest = fatebridge.discover(
-        tool="bazi_overview",
+        tool="bazi_birth_chart",
         detail=detail_level,
     )
     mcp_out = await call_mcp_tool(
         mcp_client,
         "discover_tools",
         {
-            "tool": "bazi_overview",
+            "tool": "bazi_birth_chart",
             "detail": detail_level,
         },
     )
@@ -78,18 +78,18 @@ async def test_discovery_detail_levels_across_surfaces(
         "GET",
         "/api/tools",
         params={
-            "tool": "bazi_overview",
+            "tool": "bazi_birth_chart",
             "detail": detail_level,
         },
     )
-    cli_out = call_cli(["discover", "bazi_overview", "--detail", detail_level])
+    cli_out = call_cli(["discover", "bazi_birth_chart", "--detail", detail_level])
 
     assert mcp_out.ok and rest_out.ok and cli_out.ok
     for envelope in (py_manifest, mcp_out.payload, rest_out.payload, cli_out.payload):
         assert envelope["matched_count"] == 1
         assert envelope["detail"] == detail_level
         record = envelope["tools"][0]
-        assert record["tool"] == "bazi_overview"
+        assert record["tool"] == "bazi_birth_chart"
         if detail_level == "full":
             assert isinstance(record.get("input_schema"), dict)
             assert isinstance(record.get("output_schema"), dict)
@@ -115,14 +115,14 @@ async def test_discovery_smart_default_detail_and_batch_parity_across_surfaces(
     import fatebridge
 
     # 1. Exact tool with omitted detail defaults to "brief" across all 4 surfaces.
-    py_brief = fatebridge.discover(tool="bazi_overview")
+    py_brief = fatebridge.discover(tool="bazi_birth_chart")
     mcp_brief = await call_mcp_tool(
-        mcp_client, "discover_tools", {"tool": "bazi_overview"}
+        mcp_client, "discover_tools", {"tool": "bazi_birth_chart"}
     )
     rest_brief = call_rest(
-        rest_client, "GET", "/api/tools", params={"tool": "bazi_overview"}
+        rest_client, "GET", "/api/tools", params={"tool": "bazi_birth_chart"}
     )
-    cli_brief = call_cli(["discover", "bazi_overview"])
+    cli_brief = call_cli(["discover", "bazi_birth_chart"])
     assert mcp_brief.ok and rest_brief.ok and cli_brief.ok
     assert py_brief == mcp_brief.payload == rest_brief.payload == cli_brief.payload
     assert py_brief["detail"] == "brief"
@@ -165,6 +165,7 @@ async def test_discovery_filtering_parity_across_surfaces(
         "jungian_type",
         "romantic_competence",
         "enneagram",
+        "psychometrics_compare",
     }
     for payload in (py_fam, mcp_fam.payload, rest_fam.payload, cli_fam.payload):
         assert {item["tool"] for item in payload["tools"]} == expected_psychometrics
@@ -180,12 +181,12 @@ async def test_discovery_filtering_parity_across_surfaces(
     cli_q = call_cli(["discover", "--q", "法达", "--detail", "brief"])
     assert mcp_q.ok and rest_q.ok and cli_q.ok
     q_names = {item["tool"] for item in rest_q.payload["tools"]}
-    assert "firdaria" in q_names
+    assert "hellenistic_timing" in q_names
     for payload in (py_q, mcp_q.payload, cli_q.payload):
         assert {item["tool"] for item in payload["tools"]} == q_names
 
     # 3. tools filtering across REST, MCP, CLI & Python SDK
-    target_tools = ["qimen", "liuren_chart"]
+    target_tools = ["qimen", "liuren"]
     mcp_tools = await call_mcp_tool(
         mcp_client,
         "discover_tools",
@@ -342,7 +343,7 @@ async def test_mcp_and_openapi_schemas_parity(
     for path in discovered_rest_paths:
         assert "post" in paths[path]
 
-    sample_post = paths[rest_path_for("bazi_overview", all_tool_specs)]["post"]
+    sample_post = paths[rest_path_for("bazi_birth_chart", all_tool_specs)]["post"]
     sample_query = {
         p["name"] for p in sample_post.get("parameters", []) if p.get("in") == "query"
     }

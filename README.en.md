@@ -22,7 +22,7 @@
 
 FateBridge provides local Chinese metaphysics, astrology, and psychometrics calculations for AI applications through **MCP, REST API, CLI, and Python SDK**. Results include structured facts, time conventions, and execution receipts. No LLM API key is required.
 
-The current source exposes **86 business REST routes** (plus `POST /api/batch`). Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **86 capabilities** across **14 families**. The central catalog contains 86 entries, with 86 available through the CLI. Query live schemas via `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
+The current source exposes **59 business REST routes** (plus `POST /api/batch` and mounted Streamable HTTP MCP at `/mcp`). Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **59 capabilities** across **13 families**. The central catalog contains 59 entries, with 59 available through the CLI. Query live schemas via `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`; see [skills/fatebridge/SKILL.md](skills/fatebridge/SKILL.md) for agent consumption guidance.
 
 ## 60-second quick start
 
@@ -72,7 +72,7 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
   },
   "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
-    {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
+    {"id": "bazi", "tool": "bazi_birth_chart", "subject": "p1", "fields": ["four_pillars", "day_master"]},
     {"id": "compat", "tool": "bazi_compatibility", "subjects": ["p1", "p2"], "arguments": {"relationship_type": "marriage"}, "fields": ["natal_contexts", "cross_chart_relations"]},
     {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
     {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}

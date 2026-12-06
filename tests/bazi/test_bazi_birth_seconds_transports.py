@@ -46,8 +46,6 @@ def test_seconds_and_component_receipt_on_every_actual_surface(
         assert response.status_code == 200, response.text
         observed.append(response.json())
         assert business(observed[0]) == business(observed[2])
-    else:
-        assert spec.name == "bazi_overview"
     for data in observed:
         receipt = leaf(data, receipt_path(spec))
         assert receipt["supplied_components"] == [
@@ -75,7 +73,6 @@ def test_seconds_and_component_receipt_on_every_actual_surface(
             else:
                 assert spec.family == "bazi" and spec.name not in {
                     "bazi_birth_chart",
-                    "bazi_overview",
                 }
         else:
             pass

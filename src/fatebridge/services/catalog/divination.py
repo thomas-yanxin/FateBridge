@@ -51,11 +51,8 @@ calculate_heluo_analysis = service_ref(
 )
 
 
-calculate_meihua_analysis = service_ref(
-    "fatebridge.services.meihua", "calculate_meihua_analysis"
-)
-calculate_meihua_cast = service_ref(
-    "fatebridge.services.meihua", "calculate_meihua_cast"
+calculate_meihua_unified = service_ref(
+    "fatebridge.services.meihua", "calculate_meihua_unified"
 )
 
 
@@ -106,6 +103,31 @@ _MEIHUA_SHARED_OMIT_VIEWS: dict[str, OmitView] = {
 }
 
 
+def _validate_meihua_mode_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    if request is None:
+        return
+    mode = getattr(request, "mode", None)
+    from pydantic import ValidationError
+
+    if mode == "explicit":
+        from fatebridge.core.contracts.meihua import MeihuaCastOutput
+
+        model: type[BaseModel] = MeihuaCastOutput
+    else:
+        from fatebridge.core.contracts.divination import MeihuaTimeCastOutput
+
+        model = MeihuaTimeCastOutput
+    try:
+        model.model_validate(result, context={"full_result": True})
+    except ValidationError as exc:
+        raise OutputContractError(f"meihua (mode={mode}) 输出未通过契约校验") from exc
+
+
 SPECS: list[ToolSpec] = [
     ToolSpec(
         name="gua_lookup",
@@ -134,58 +156,21 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/divination/gua",
     ),
     ToolSpec(
-        name="meihua_time_cast",
-        bind=bind_kwargs(calculate_meihua_analysis),
-        request_model_loader=request_model_ref(_DIV_REQ, "MeihuaAnalysisRequest"),
-        output_model_loader=request_model_ref(_DIV_OUT, "MeihuaTimeCastOutput"),
-        required_output_fields=(
-            "base_hexagram",
-            "changed_hexagram",
-            "body_use_relation",
-        ),
-        summary="梅花时间起卦：按公历钟时与时区查农历取数，返回本变互卦与初中终五行生克；analysis_mode=weather选天时条款。",
+        name="meihua",
+        bind=bind_kwargs(calculate_meihua_unified),
+        request_model_loader=request_model_ref(_DIV_REQ, "MeihuaUnifiedRequest"),
+        output_model_loader=request_model_ref(_DIV_OUT, "MeihuaUnifiedOutput"),
+        output_validators=(_validate_meihua_mode_output,),
+        required_output_fields=("base_hexagram", "changed_hexagram"),
+        summary="梅花易数统一工具：mode=time（按公历时刻起卦）或 mode=explicit（物数/声音/笔画/已有卦码起卦）。",
         operation_label_zh="梅花易数",
         tradition="yijing",
         intent=("event_divination",),
-        input_modes=("event_clock",),
+        input_modes=("event_clock", "explicit_casting"),
         keywords=(
             "梅花易数",
             "梅花起卦",
             "时间起卦",
-            "体用生克",
-            "占卜",
-            "择时",
-            "无需生辰",
-            "meihua",
-            "yijing",
-            "divination",
-        ),
-        rest_path="/api/divination/meihua/time-cast",
-        batch_policy=BatchInputPolicy(true_solar_time_scope="analysis"),
-        omit_views={
-            **_MEIHUA_SHARED_OMIT_VIEWS,
-            "calendar_basis": OmitView(
-                paths=("calendar_context",),
-                purpose="复核起卦历法上下文。",
-            ),
-        },
-    ),
-    ToolSpec(
-        name="meihua_cast",
-        bind=bind_kwargs(calculate_meihua_cast),
-        request_model_loader=request_model_ref(
-            "fatebridge.core.requests.meihua", "MeihuaCastRequest"
-        ),
-        output_model_loader=request_model_ref(
-            "fatebridge.core.contracts.meihua", "MeihuaCastOutput"
-        ),
-        summary="梅花显式起卦与解卦：支持物数、声音、尺寸、字形笔画/字数、农历加数或已有卦码。",
-        operation_label_zh="梅花显式起卦",
-        tradition="yijing",
-        intent=("event_divination",),
-        input_modes=("explicit_casting",),
-        keywords=(
-            "梅花易数",
             "显式起卦",
             "物数起卦",
             "字数起卦",
@@ -197,8 +182,15 @@ SPECS: list[ToolSpec] = [
             "yijing",
             "divination",
         ),
-        rest_path="/api/divination/meihua/cast",
-        omit_views=_MEIHUA_SHARED_OMIT_VIEWS,
+        rest_path="/api/divination/meihua",
+        batch_policy=BatchInputPolicy(true_solar_time_scope="analysis"),
+        omit_views={
+            **_MEIHUA_SHARED_OMIT_VIEWS,
+            "calendar_basis": OmitView(
+                paths=("calendar_context",),
+                purpose="复核起卦历法上下文。",
+            ),
+        },
     ),
     ToolSpec(
         name="four_gua_combination",

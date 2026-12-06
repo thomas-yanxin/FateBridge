@@ -334,6 +334,18 @@ class MeihuaTimeCastOutput(Meihua, ProjectedOutput):
     interpretation: Object | None = None
 
 
+class MeihuaUnifiedOutput(Meihua, ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_context: dict[str, OpenJsonValue] | None = None
+    analysis_type: str | None = None
+    calendar_context: CalendarContext | None = None
+    four_pillars: FourPillars | None = None
+    base_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
+    changed_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
+    body_use_relation: str | None = None
+    interpretation: Object | None = None
+
+
 class CombineFourGuaOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: FourGuaAnalysisContext | None = None

@@ -10,10 +10,11 @@ from pydantic_core import PydanticCustomError
 
 from fatebridge.core.life_numerology.calculator import NumerologySystem
 from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.core.requests.birth import CanonicalBirthPersonMixin
 from fatebridge.utils.input_guards import IsoDateOrDatetimeAsDatetime
 
 
-class NumerologyRequest(FateBridgeBaseRequest):
+class NumerologyRequest(CanonicalBirthPersonMixin, FateBridgeBaseRequest):
     """Request contract for Western & Life Path Numerology."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (

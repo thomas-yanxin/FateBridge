@@ -219,12 +219,12 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
 
         cold_sdk_code = (
             "import json, fatebridge; "
-            f"out = fatebridge.run('bazi_overview', {json.dumps(BAZI_SUBJECT)}, as_of={AS_OF!r}); "
+            f"out = fatebridge.run('bazi_birth_chart', {json.dumps(BAZI_SUBJECT)}, as_of={AS_OF!r}); "
             "print(json.dumps(out, ensure_ascii=False, separators=(',', ':')))"
         )
         rows.append(
             _measure_cold_subprocess(
-                "sdk_cold_bazi_overview",
+                "sdk_cold_bazi_birth_chart",
                 iterations,
                 [sys.executable, "-c", cold_sdk_code],
                 bench_env,
@@ -232,13 +232,13 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
         )
         rows.append(
             _measure_cold_subprocess(
-                "cli_cold_bazi_overview",
+                "cli_cold_bazi_birth_chart",
                 iterations,
                 [
                     sys.executable,
                     "-m",
                     "fatebridge.cli",
-                    "bazi_overview",
+                    "bazi_birth_chart",
                     "--gender",
                     "male",
                     "--birth-year",
@@ -264,9 +264,9 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
 
         rows.append(
             _measure_in_process(
-                "sdk_warm_bazi_overview",
+                "sdk_warm_bazi_birth_chart",
                 iterations,
-                lambda: fatebridge.run("bazi_overview", BAZI_SUBJECT, as_of=AS_OF),
+                lambda: fatebridge.run("bazi_birth_chart", BAZI_SUBJECT, as_of=AS_OF),
             )
         )
         rows.append(
@@ -302,9 +302,10 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
                 "long_window_bazi_monthly_36m",
                 iterations,
                 lambda: fatebridge.run(
-                    "bazi_monthly_timing",
+                    "bazi_timing",
                     {
                         **BAZI_SUBJECT,
+                        "scope": "monthly",
                         "window_start": "2026-01-01",
                         "window_end": "2028-12-31",
                     },
@@ -328,7 +329,7 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
             )
         )
 
-        single_call = [{"id": "c0", "tool": "bazi_overview", "subject": "p0"}]
+        single_call = [{"id": "c0", "tool": "bazi_birth_chart", "subject": "p0"}]
         rows.append(
             _measure_in_process(
                 "batch_1_call",
@@ -341,7 +342,7 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
 
         for count in (16, 64):
             repeated_calls: list[dict[str, object]] = [
-                {"id": f"c{idx}", "tool": "bazi_overview", "subject": "p0"}
+                {"id": f"c{idx}", "tool": "bazi_birth_chart", "subject": "p0"}
                 for idx in range(count)
             ]
             rows.append(
@@ -353,7 +354,7 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
             )
             distinct_subjects = _distinct_bazi_subjects(count)
             distinct_calls: list[dict[str, object]] = [
-                {"id": f"c{idx}", "tool": "bazi_overview", "subject": f"p{idx}"}
+                {"id": f"c{idx}", "tool": "bazi_birth_chart", "subject": f"p{idx}"}
                 for idx in range(count)
             ]
             rows.append(
@@ -366,10 +367,10 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
 
         rows.append(
             _measure_in_process(
-                "audit_full_bazi_overview",
+                "audit_full_bazi_birth_chart",
                 iterations,
                 lambda: fatebridge.run(
-                    "bazi_overview",
+                    "bazi_birth_chart",
                     BAZI_SUBJECT,
                     include=["*"],
                     as_of=AS_OF,

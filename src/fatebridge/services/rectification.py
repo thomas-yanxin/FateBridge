@@ -46,6 +46,7 @@ from fatebridge.core.ziwei.tables import (
     ZIWEI_SIHUA_RULES,
     sihua_rules_for,
 )
+from fatebridge.services.jyotish import calculate_vedic_chart
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import parse_strict_date_text
@@ -153,6 +154,14 @@ def _axis_specs_for(
                 ("western", "moon_sign"),
             ]
         )
+    if "vedic" in traditions:
+        specs.extend(
+            [
+                ("vedic", "lagna_sign"),
+                ("vedic", "rising_nakshatra"),
+                ("vedic", "moon_nakshatra"),
+            ]
+        )
     if "human_design" in traditions:
         specs.extend(
             [
@@ -226,7 +235,9 @@ def calculate_birth_time_rectification(
         birth_timezone=birth_timezone,
         birth_longitude=birth_longitude,
         birth_latitude=birth_latitude,
-        require_coordinates="western" in deduped_traditions,
+        require_coordinates=(
+            "western" in deduped_traditions or "vedic" in deduped_traditions
+        ),
     )
     resolved_gender = canonical_gender(gender)
     gender_known = resolved_gender in {"male", "female"}
@@ -398,6 +409,39 @@ def calculate_birth_time_rectification(
             cand_entry["western"] = western_markers
             diff_entry["western"] = western_markers
 
+        if "vedic" in deduped_traditions:
+            assert eff_lon is not None and eff_lat is not None
+            vd_chart = calculate_vedic_chart(
+                birth_year=birth_year,
+                birth_month=birth_month,
+                birth_day=birth_day,
+                birth_hour=local_dt.hour,
+                birth_minute=local_dt.minute,
+                birth_second=local_dt.second,
+                birth_timezone=tz_name,
+                birth_longitude=eff_lon,
+                birth_latitude=eff_lat,
+                birth_place=birth_place,
+            )
+            vd_d1 = cast(Mapping[str, object], vd_chart["charts"]["d1"])
+            vd_asc = cast(Mapping[str, object], vd_d1["ascendant"])
+            vd_planets = cast(Sequence[Mapping[str, object]], vd_d1["planets"])
+            vd_moon = next(p for p in vd_planets if p.get("id") == "moon")
+            vd_moon_nak = cast(
+                Mapping[str, object],
+                cast(Mapping[str, object], vd_chart["nakshatras"])["moon"],
+            )
+            vd_markers: dict[str, object] = {
+                "lagna_sign": str(vd_asc["sign"]),
+                "lagna_longitude": float(vd_asc["longitude"]),  # type: ignore[arg-type]
+                "rising_nakshatra": str(vd_chart["rising_nakshatra"]),
+                "moon_rashi": str(vd_moon["sign"]),
+                "moon_nakshatra": str(vd_moon_nak["name"]),
+                "moon_pada": int(vd_moon_nak["pada"]),  # type: ignore[call-overload]
+            }
+            cand_entry["vedic"] = vd_markers
+            diff_entry["vedic"] = vd_markers
+
         if "human_design" in deduped_traditions:
             hd_chart = chart_at(local_dt.astimezone(timezone.utc), "true")
             bg = hd_chart["bodygraph"]
@@ -462,8 +506,11 @@ def calculate_birth_time_rectification(
             )
             times = ev_astro.time_scales
             batch = _build_planet_states("chart", times.jd_ut1, julian_day_tt=times.tt)
+            # Exclude fast-moving Moon (~13.2 deg/day) on date-only 12:00 events to avoid artificial 2-deg orb noise
             transit_lons = {
-                body: float(state["longitude"]) for body, state in batch.states.items()
+                body: float(state["longitude"])
+                for body, state in batch.states.items()
+                if body != "moon"
             }
 
         zw_sihua_map: dict[str, str] | None = None

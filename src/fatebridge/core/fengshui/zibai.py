@@ -458,7 +458,7 @@ def _annual_year_payload(
 def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
     if (
         req.effective_year is None
-        and req.query_at is None
+        and req.analysis_datetime is None
         and req.window_start is not None
         and req.window_end is not None
     ):
@@ -500,7 +500,9 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
             "missing_inputs": [],
         }
 
-    time = year_context(req.effective_year, req.query_at, req.analysis_timezone)
+    time = year_context(
+        req.effective_year, req.analysis_datetime, req.analysis_timezone
+    )
     year = time["effective_year"]
     if time.get("effective_year_status") == "requires_confirmation":
         return {
@@ -516,7 +518,7 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
             "status": "partial",
             "time_context": time,
             "palaces": {},
-            "missing_inputs": ["annual_stars.query_at_or_effective_year"],
+            "missing_inputs": ["annual_stars.analysis_datetime_or_effective_year"],
         }
     has_window = req.window_start is not None or req.window_end is not None
     if has_window and not _half_open_overlaps_window(
@@ -669,7 +671,7 @@ def _monthly_month_payload(
 
 def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
     if (
-        req.query_at is None
+        req.analysis_datetime is None
         and req.effective_year is None
         and req.window_start is not None
         and req.window_end is not None
@@ -721,7 +723,7 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
     time = solar_month_context(
         req.effective_year,
         req.solar_month_number,
-        req.query_at,
+        req.analysis_datetime,
         req.analysis_timezone,
     )
     year = time["effective_solar_year"]
@@ -755,7 +757,7 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
                 (
                     "monthly_stars.confirmed_solar_month_due_to_boundary_precision"
                     if time.get("month_status") == "requires_confirmation"
-                    else "monthly_stars.query_at_or_confirmed_effective_year_and_solar_month"
+                    else "monthly_stars.analysis_datetime_or_confirmed_effective_year_and_solar_month"
                 )
             ]
             if not complete
@@ -776,10 +778,12 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
         result["flight_path"] = list(raw_rule_data("flight_path"))
         if has_window:
             result["window_matched"] = True
-    if req.query_at is not None:
-        result["daily_stars"] = daily_stars(req.query_at, req.analysis_timezone)
+    if req.analysis_datetime is not None:
+        result["daily_stars"] = daily_stars(
+            req.analysis_datetime, req.analysis_timezone
+        )
         result["hourly_stars"] = hourly_stars(
-            req.query_at,
+            req.analysis_datetime,
             req.analysis_timezone,
             hourly_dun_rule=req.hourly_dun_rule,
         )

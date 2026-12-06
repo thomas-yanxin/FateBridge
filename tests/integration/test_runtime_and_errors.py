@@ -535,21 +535,25 @@ def test_missing_required_timing_layer_fails_on_every_transport(
         "API_KEY_AUTHENTICATOR",
         api_module.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
     )
-    spec = next(item for item in all_catalog() if item.name == "bazi_hourly_timing")
-    inputs = REST_POST_CASES[spec.rest_path]()
+    spec = next(item for item in all_catalog() if item.name == "bazi_timing")
+    inputs = {
+        **REST_POST_CASES[spec.rest_path](),
+        "scope": "hourly",
+        "analysis_hour": 12,
+    }
     http = TestClient(api_module.app).post(spec.rest_path, json=inputs)
 
     async def native():
         async with Client(mcp.app) as client:
             return await call_calculation(
                 client,
-                "bazi_hourly_timing",
+                "bazi_timing",
                 inputs,
                 raise_on_error=False,
             )
 
     protocol = asyncio.run(native())
-    argv = ["bazi_hourly_timing"]
+    argv = ["bazi_timing"]
     for key, value in inputs.items():
         argv += [
             "--" + key.replace("_", "-"),

@@ -11,6 +11,9 @@ from fatebridge.application.tool_spec import (
     InputMode,
     Intent,
     OmitView,
+    OutputContractError,
+    OutputValidator,
+    ServiceResult,
     ToolSpec,
 )
 
@@ -44,6 +47,69 @@ _XUANKONG_OMIT_VIEWS: dict[str, OmitView] = {
         paths=("layers.xuankong_natal.interpretation.candidates.*.palaces",),
         purpose="展开玄空有限解释中各候选盘的九宫当令明细。",
     ),
+}
+
+
+def _validate_flying_stars_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    if request is None:
+        return
+    scope = getattr(request, "scope", None)
+    model_map = {
+        "annual": "AnnualStarsOutput",
+        "monthly": "MonthlyStarsOutput",
+        "house_chart": "XuankongOutput",
+    }
+    model_name = model_map.get(str(scope))
+    if model_name is None:
+        return
+    from pydantic import ValidationError
+
+    try:
+        _load_fengshui_model(model_name).model_validate(
+            result, context={"full_result": True}
+        )
+    except ValidationError as exc:
+        raise OutputContractError(
+            f"fengshui_flying_stars (scope={scope}) 输出未通过契约校验"
+        ) from exc
+
+
+def _validate_school_analysis_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    if request is None:
+        return
+    school = getattr(request, "school", None)
+    model_map = {
+        "bazhai": "BazhaiOutput",
+        "jinsuo": "JinsuoOutput",
+    }
+    model_name = model_map.get(str(school))
+    if model_name is None:
+        return
+    from pydantic import ValidationError
+
+    try:
+        _load_fengshui_model(model_name).model_validate(
+            result, context={"full_result": True}
+        )
+    except ValidationError as exc:
+        raise OutputContractError(
+            f"fengshui_school_analysis (school={school}) 输出未通过契约校验"
+        ) from exc
+
+
+_FLYING_STARS_VALIDATORS: dict[str, tuple[OutputValidator, ...]] = {
+    "flying_stars": (_validate_flying_stars_output,),
+    "school_analysis": (_validate_school_analysis_output,),
 }
 
 
@@ -125,17 +191,21 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             },
         ),
         (
-            "bazhai",
-            "八宅风水",
-            "calculate_bazhai",
-            "BazhaiRequest",
-            "BazhaiOutput",
-            "八宅坐山宅盘、逐人命盘、游年星宫生克与阳宅三要（门主灶）。",
+            "school_analysis",
+            "八宅/金锁风水",
+            "calculate_school_analysis",
+            "FengshuiSchoolAnalysisRequest",
+            "FengshuiSchoolAnalysisOutput",
+            "阳宅单派分析统一入口：school='bazhai'（八宅坐山宅盘、逐人命卦与阳宅三要）或 school='jinsuo'（金锁玉关二十四山砂水偏好与环境特征判定）。",
             ("spatial",),
             ("spatial",),
             (
                 "风水",
                 "八宅",
+                "金锁玉关",
+                "金锁",
+                "二十四山",
+                "砂水",
                 "阳宅",
                 "坐山",
                 "游年",
@@ -150,6 +220,7 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "无需生时",
                 "fengshui",
                 "bazhai",
+                "jinsuo",
                 "house",
             ),
             {
@@ -168,34 +239,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                     paths=("conflicts",),
                     purpose="宅盘与住户、住户之间八方吉凶分歧对照。",
                 ),
-            },
-        ),
-        (
-            "jinsuo",
-            "金锁玉关",
-            "calculate_jinsuo",
-            "JinsuoRequest",
-            "JinsuoOutput",
-            "金锁玉关八宫与二十四山砂水偏好及逐项特征判定。",
-            ("spatial",),
-            ("spatial",),
-            (
-                "风水",
-                "金锁玉关",
-                "金锁",
-                "二十四山",
-                "砂水",
-                "阳宅",
-                "朝向",
-                "方位",
-                "布局",
-                "罗盘",
-                "无需生时",
-                "fengshui",
-                "jinsuo",
-                "house",
-            ),
-            {
                 "twenty_four_mountains": OmitView(
                     paths=("layers.jinsuo.twenty_four_mountains",),
                     purpose="金锁玉关二十四山砂水偏好完整对照表。",
@@ -203,19 +246,30 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             },
         ),
         (
-            "annual_stars",
-            "流年飞星",
-            "calculate_annual_stars",
-            "AnnualRequest",
-            "AnnualStarsOutput",
-            "立春换年的年度九宫紫白飞星及岁煞（太岁/岁破/三煞/五黄/二黑）。",
+            "flying_stars",
+            "飞星风水",
+            "calculate_flying_stars",
+            "FlyingStarsRequest",
+            "FlyingStarsOutput",
+            "九宫飞星与玄空统一入口：scope='annual'（流年飞星及岁煞）、scope='monthly'（十二节流月与日/时紫白）或 scope='house_chart'（中州派玄空运山向宅盘与正副城门）。",
             ("spatial", "timing"),
             ("spatial", "event_clock"),
             (
                 "风水",
                 "流年飞星",
+                "流月飞星",
                 "紫白飞星",
                 "九宫飞星",
+                "玄空",
+                "玄空飞星",
+                "玄空宅盘",
+                "中州派",
+                "阳宅",
+                "山向",
+                "九运",
+                "城门",
+                "日紫白",
+                "时紫白",
                 "太岁",
                 "岁破",
                 "三煞",
@@ -229,6 +283,8 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "无需生时",
                 "fengshui",
                 "annual stars",
+                "monthly stars",
+                "xuankong",
                 "flying stars",
                 "house",
                 "timing",
@@ -239,39 +295,8 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                         "layers.annual_stars.time_context.timing",
                         "layers.annual_stars.flight_path",
                     ),
-                    purpose="飞星入中顺飞轨迹与立春交节时刻详情。",
+                    purpose="年飞星入中顺飞轨迹与立春交节时刻详情。",
                 ),
-            },
-        ),
-        (
-            "monthly_stars",
-            "流月飞星",
-            "calculate_monthly_stars",
-            "MonthlyRequest",
-            "MonthlyStarsOutput",
-            "十二节换月九宫紫白飞星，并支持日紫白、时紫白计算。",
-            ("spatial", "timing"),
-            ("spatial", "event_clock"),
-            (
-                "风水",
-                "流月飞星",
-                "紫白飞星",
-                "九宫飞星",
-                "日紫白",
-                "时紫白",
-                "太岁",
-                "朝向",
-                "方位",
-                "布局",
-                "罗盘",
-                "无需生时",
-                "fengshui",
-                "monthly stars",
-                "flying stars",
-                "house",
-                "timing",
-            ),
-            {
                 "monthly_stars_details": OmitView(
                     paths=(
                         "layers.monthly_stars.time_context.timing",
@@ -286,38 +311,8 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                     ),
                     purpose="日紫白与时紫白九宫完整飞星盘面。",
                 ),
+                **_XUANKONG_OMIT_VIEWS,
             },
-        ),
-        (
-            "xuankong_house_chart",
-            "玄空宅盘",
-            "calculate_xuankong_natal",
-            "XuankongRequest",
-            "XuankongOutput",
-            "中州派玄空运山向宅盘、空亡兼向、连珠三般卦、七星打劫、令星入囚与正副城门。",
-            ("spatial",),
-            ("spatial",),
-            (
-                "风水",
-                "玄空",
-                "玄空飞星",
-                "玄空宅盘",
-                "中州派",
-                "阳宅",
-                "山向",
-                "九运",
-                "城门",
-                "朝向",
-                "方位",
-                "布局",
-                "罗盘",
-                "无需生时",
-                "fengshui",
-                "xuankong",
-                "flying stars",
-                "house",
-            ),
-            _XUANKONG_OMIT_VIEWS,
         ),
         (
             "assess",
@@ -410,8 +405,8 @@ def _build_fengshui_specs() -> list[ToolSpec]:
     ) in entries:
         tool_name = f"fengshui_{public_name}"
         if public_name == "minggua":
-            batch_policy = BatchInputPolicy(subject_mode="exclusive_birth_record")
-        elif public_name in {"bazhai", "assess"}:
+            batch_policy = BatchInputPolicy(subject_mode="birth_fields")
+        elif public_name in {"school_analysis", "assess"}:
             batch_policy = BatchInputPolicy(
                 subject_mode="subject_list", list_field="occupants"
             )
@@ -431,6 +426,7 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 keywords=keywords,
                 rest_path="/api/fengshui/" + public_name.replace("_", "-"),
                 omit_views=omit_views,
+                output_validators=_FLYING_STARS_VALIDATORS.get(public_name, ()),
                 batch_policy=batch_policy,
             )
         )

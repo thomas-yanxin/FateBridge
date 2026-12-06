@@ -8,6 +8,7 @@ from fatebridge.core.requests.base import AnalysisDateFields, FateBridgeBaseRequ
 from fatebridge.core.requests.birth import (
     OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
     BaziClockRequest,
+    BirthTimeWindowMixin,
     OptionalUnknownBirthHourMixin,
 )
 from fatebridge.utils.data import SEXAGENARY_INDEX
@@ -54,7 +55,10 @@ class BaziSourceCompareRequest(FateBridgeBaseRequest):
 
 
 class BaziBirthRequest(
-    OptionalUnknownBirthHourMixin, AnalysisDateFields, BaziClockRequest
+    BirthTimeWindowMixin,
+    OptionalUnknownBirthHourMixin,
+    AnalysisDateFields,
+    BaziClockRequest,
 ):
     """Request model for standalone BaZi birth output."""
 

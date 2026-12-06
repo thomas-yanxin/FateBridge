@@ -10,6 +10,7 @@ from pydantic_core import PydanticCustomError
 from fatebridge.core.bazi.policies import ZiHourPolicy
 from fatebridge.core.jyotish.ephemeris import AyanamsaMode
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
+from fatebridge.core.requests.birth import PersonPairBirthDateShorthandMixin
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
 from fatebridge.core.sukuyo.sukuyo_calendar_basis import SukuyoCalendarBasis
 from fatebridge.core.ziwei.tables import (
@@ -36,7 +37,9 @@ from fatebridge.utils.birth_input import (
 from fatebridge.utils.places import resolve_place_location
 
 
-class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
+class TwoPersonCompatibilityRequest(
+    PersonPairBirthDateShorthandMixin, FateBridgeBaseRequest
+):
     """Request model for two-person compatibility analysis."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
@@ -219,7 +222,9 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
         return self
 
 
-class SukuyoCompatibilityRequest(FateBridgeBaseRequest):
+class SukuyoCompatibilityRequest(
+    PersonPairBirthDateShorthandMixin, FateBridgeBaseRequest
+):
     """T1299望日定宿及三九法；宿主历法另选，经纬度不定宿。"""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
@@ -419,7 +424,9 @@ def _validate_pair_birth_clock(
             )
 
 
-class VedicCompatibilityRequest(FateBridgeBaseRequest):
+class VedicCompatibilityRequest(
+    PersonPairBirthDateShorthandMixin, FateBridgeBaseRequest
+):
     """Request contract for Vedic Ashtakoota (8-Koota) + Manglik compatibility."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
@@ -566,10 +573,14 @@ class VedicCompatibilityRequest(FateBridgeBaseRequest):
         return self
 
 
-class ZiweiCompatibilityRequest(FateBridgeBaseRequest):
+class ZiweiCompatibilityRequest(
+    PersonPairBirthDateShorthandMixin, FateBridgeBaseRequest
+):
     """Request contract for Ziwei Doushu dual-chart overlay compatibility."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
+        "person1_birth_time_unknown=true requires omitting person1_birth_hour, person1_birth_minute, and person1_birth_second; otherwise person1_birth_hour is required",
+        "person2_birth_time_unknown=true requires omitting person2_birth_hour, person2_birth_minute, and person2_birth_second; otherwise person2_birth_hour is required",
         "person1_birth_second requires explicit person1_birth_minute; person2_birth_second requires explicit person2_birth_minute",
     )
 
@@ -585,8 +596,15 @@ class ZiweiCompatibilityRequest(FateBridgeBaseRequest):
     person1_birth_day: int = Field(
         ge=1, le=31, description="First person birth day (1-31)"
     )
-    person1_birth_hour: int = Field(
-        ge=0, le=23, description="First person birth hour (0-23)"
+    person1_birth_hour: int | None = Field(
+        default=None,
+        ge=0,
+        le=23,
+        description="First person birth hour (0-23); omit only when person1_birth_time_unknown=True",
+    )
+    person1_birth_time_unknown: bool = Field(
+        default=False,
+        description="第一人出生时辰未知声明；为 true 时不猜测生时，保留确定日柱信息与十二时辰候选摘要",
     )
     person1_birth_minute: int = Field(
         default=0, ge=0, le=59, description="First person birth minute (0-59)"
@@ -632,8 +650,15 @@ class ZiweiCompatibilityRequest(FateBridgeBaseRequest):
     person2_birth_day: int = Field(
         ge=1, le=31, description="Second person birth day (1-31)"
     )
-    person2_birth_hour: int = Field(
-        ge=0, le=23, description="Second person birth hour (0-23)"
+    person2_birth_hour: int | None = Field(
+        default=None,
+        ge=0,
+        le=23,
+        description="Second person birth hour (0-23); omit only when person2_birth_time_unknown=True",
+    )
+    person2_birth_time_unknown: bool = Field(
+        default=False,
+        description="第二人出生时辰未知声明；为 true 时不猜测生时，保留确定日柱信息与十二时辰候选摘要",
     )
     person2_birth_minute: int = Field(
         default=0, ge=0, le=59, description="Second person birth minute (0-59)"
@@ -695,7 +720,7 @@ class ZiweiCompatibilityRequest(FateBridgeBaseRequest):
         default=DEFAULT_ZIWEI_DAY_DIVIDE,
         description="晚子（23:00-23:59）分日口径：current 或 forward",
     )
-    year_divide: ZiweiYearDivide = Field(
+    year_boundary_policy: ZiweiYearDivide = Field(
         default=DEFAULT_ZIWEI_YEAR_DIVIDE,
         description="年界口径：lunar_new_year 或 lichun",
     )
@@ -703,34 +728,13 @@ class ZiweiCompatibilityRequest(FateBridgeBaseRequest):
     @model_validator(mode="after")
     def _validate_ziwei_pair(self) -> ZiweiCompatibilityRequest:
         for prefix in ("person1_", "person2_"):
-            place_text = (getattr(self, f"{prefix}birth_place") or "").strip()
-            has_explicit_tz = (
-                f"{prefix}birth_timezone" in self.model_fields_set
-                and isinstance(getattr(self, f"{prefix}birth_timezone"), str)
-                and bool(str(getattr(self, f"{prefix}birth_timezone")).strip())
+            _validate_pair_birth_clock(
+                self, prefix=prefix, resolve_coordinates=False, require_timezone=False
             )
-            if (
-                place_text
-                and place_text != "未提供"
-                and getattr(self, f"{prefix}birth_longitude") is None
-                and not has_explicit_tz
-            ):
-                resolve_place_location(place_text, place_field=f"{prefix}birth_place")
-            minute_set = f"{prefix}birth_minute" in self.model_fields_set
-            second = getattr(self, f"{prefix}birth_second")
-            if second is not None and not minute_set:
-                raise PydanticCustomError(
-                    "birth_second_requires_minute",
-                    f"{prefix}birth_second需要显式提供{prefix}birth_minute；不能替未知分钟填0",
-                    {
-                        "path": f"{prefix}birth_minute",
-                        "required_with": f"{prefix}birth_second",
-                    },
-                )
         return self
 
     def service_inputs(self) -> dict[str, object]:
-        data = self.model_dump()
+        data = super().service_inputs()
         data["person1_true_solar_explicit"] = (
             "person1_use_true_solar_time" in self.model_fields_set
         )

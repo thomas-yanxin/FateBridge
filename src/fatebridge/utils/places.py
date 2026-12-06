@@ -832,3 +832,45 @@ def resolve_place_location(
         f"离线地名库未收录「{cleaned}」；请改用省/市级名称或直接提供经纬度与时区。",
         [{"path": place_field, "code": "unknown_place"}],
     )
+
+
+def apply_place_location(
+    model: object,
+    *,
+    place_field: str = "place",
+    lon_field: str | None = "longitude",
+    lat_field: str | None = "latitude",
+    tz_field: str | None = "timezone",
+    resolve_tz: bool = True,
+) -> None:
+    """Fill missing coordinate and timezone fields lazily from offline place catalog."""
+    place_text = (getattr(model, place_field, None) or "").strip()
+    if not place_text or place_text == "未提供":
+        return
+    empty_fields: set[str] = set()
+    fields_set = getattr(model, "model_fields_set", empty_fields)
+    need_lon = (
+        lon_field is not None
+        and hasattr(model, lon_field)
+        and (getattr(model, lon_field) is None or lon_field not in fields_set)
+    )
+    need_lat = (
+        lat_field is not None
+        and hasattr(model, lat_field)
+        and (getattr(model, lat_field) is None or lat_field not in fields_set)
+    )
+    need_tz = (
+        resolve_tz
+        and tz_field is not None
+        and hasattr(model, tz_field)
+        and (getattr(model, tz_field) is None or tz_field not in fields_set)
+    )
+    if not (need_lon or need_lat or need_tz):
+        return
+    resolved = resolve_place_location(place_text, place_field=place_field)
+    if need_lon and lon_field is not None:
+        setattr(model, lon_field, resolved.longitude)
+    if need_lat and lat_field is not None:
+        setattr(model, lat_field, resolved.latitude)
+    if need_tz and tz_field is not None and resolved.timezone is not None:
+        setattr(model, tz_field, resolved.timezone)

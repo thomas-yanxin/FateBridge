@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal, cast
 
 from pydantic import JsonValue
 
+from fatebridge.core.almanac import (
+    LUNAR_SUPPORTED_SOLAR_END,
+    LUNAR_SUPPORTED_SOLAR_START,
+)
+from fatebridge.core.lunar_converter import lunar_to_solar
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.services.bazi_timing import (
     calculate_dayun_analysis,
@@ -19,7 +24,8 @@ from fatebridge.services.western_timing import calculate_western_timing_analysis
 from fatebridge.services.ziwei import calculate_ziwei_horoscope
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
 from fatebridge.utils.civil_clock import resolve_civil_clock
-from fatebridge.utils.civil_time import parse_iso_datetime
+from fatebridge.utils.civil_time import parse_iso_datetime, parse_strict_date_text
+from fatebridge.utils.errors import LocalClockError
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_birth_place_context
 
 TimelineTradition = Literal["bazi", "ziwei", "western", "vedic", "guolao"]
@@ -162,6 +168,54 @@ def _append_bazi_events(
             )
 
 
+def _safe_utc_clock(local_wall: datetime, tz_name: str) -> str:
+    try:
+        resolved = resolve_civil_clock(
+            local_wall, tz_name, timezone_field="analysis_timezone"
+        )
+    except LocalClockError:
+        from dateutil.tz import resolve_imaginary
+
+        from fatebridge.utils.timezones import parse_timezone_name
+
+        resolved = resolve_imaginary(
+            local_wall.replace(tzinfo=parse_timezone_name(tz_name))
+        )
+    return resolved.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _lunar_year_bounds_utc(lunar_year: int, tz_name: str) -> tuple[str, str] | None:
+    if lunar_year < 1899 or lunar_year > 2100:
+        return None
+    if lunar_year == 1899:
+        start_d = LUNAR_SUPPORTED_SOLAR_START
+    else:
+        s_res = lunar_to_solar(lunar_year, 1, 1, is_leap_month=False, timezone=tz_name)
+        start_str = s_res.get("solar_date")
+        if not isinstance(start_str, str):
+            return None
+        start_d = parse_strict_date_text(start_str)
+
+    if lunar_year >= 2100:
+        end_d = LUNAR_SUPPORTED_SOLAR_END
+    else:
+        e_res = lunar_to_solar(
+            lunar_year + 1, 1, 1, is_leap_month=False, timezone=tz_name
+        )
+        next_start_str = e_res.get("solar_date")
+        if not isinstance(next_start_str, str):
+            return None
+        end_d = parse_strict_date_text(next_start_str) - timedelta(days=1)
+
+    start_iso = _safe_utc_clock(
+        datetime(start_d.year, start_d.month, start_d.day, 0, 0, 0), tz_name
+    )
+    end_iso = _safe_utc_clock(
+        datetime(end_d.year, end_d.month, end_d.day, 23, 59, 59), tz_name
+    )
+    return start_iso, end_iso
+
+
 def _append_ziwei_events(
     events: list[dict[str, JsonValue]],
     *,
@@ -179,22 +233,68 @@ def _append_ziwei_events(
         window_start=window_start,
         window_end=window_end,
     )
-    yearly_list = cast(
-        list[dict[str, JsonValue]], horoscope.get("yearly_list") or []
-    )
+    decadal_list = cast(list[dict[str, JsonValue]], horoscope.get("decadal_list") or [])
+    for row in decadal_list:
+        s_year = row.get("start_year")
+        e_year = row.get("end_year")
+        if not isinstance(s_year, int) or not isinstance(e_year, int):
+            continue
+        start_bounds = _lunar_year_bounds_utc(s_year, analysis_timezone)
+        end_bounds = _lunar_year_bounds_utc(e_year, analysis_timezone)
+        if start_bounds is None or end_bounds is None:
+            continue
+        start_iso = start_bounds[0]
+        end_iso = end_bounds[1]
+        if not overlaps_window(start_iso, end_iso, window_start, window_end):
+            continue
+        palace = str(row.get("palace_name") or "")
+        branch = str(row.get("palace_branch") or "")
+        age_range = str(row.get("age_range") or "")
+        events.append(
+            {
+                "at": start_iso,
+                "end_at": end_iso,
+                "tradition": "ziwei",
+                "event_kind": "ziwei_decadal",
+                "title_fact": f"Ziwei Decadal {s_year}-{e_year} ({age_range}, {palace}@{branch})",
+                "facts": {
+                    "period": row.get("period"),
+                    "age_range": age_range,
+                    "start_year": s_year,
+                    "end_year": e_year,
+                    "palace_name": palace,
+                    "palace_branch": branch,
+                    "palace_ganzhi": row.get("palace_ganzhi"),
+                    "mutagen": row.get("mutagen"),
+                },
+            }
+        )
+
+    yearly_list = cast(list[dict[str, JsonValue]], horoscope.get("yearly_list") or [])
     for row in yearly_list:
-        start_raw = row.get("start")
-        end_raw = row.get("end")
-        if not isinstance(start_raw, str):
+        lunar_yr = row.get("lunar_year")
+        bounds: tuple[str, str] | None = None
+        if isinstance(lunar_yr, int):
+            bounds = _lunar_year_bounds_utc(lunar_yr, analysis_timezone)
+        elif isinstance(row.get("start"), str):
+            start_iso_raw = _to_utc_iso(str(row["start"]))
+            end_raw = row.get("end")
+            end_iso_raw = (
+                _to_utc_iso(str(end_raw)) if isinstance(end_raw, str) else start_iso_raw
+            )
+            bounds = (start_iso_raw, end_iso_raw)
+        if bounds is None:
+            continue
+        start_iso, end_iso = bounds
+        if not overlaps_window(start_iso, end_iso, window_start, window_end):
             continue
         ygz = str(row.get("year_ganzhi") or "")
-        lunar_yr = row.get("lunar_year")
         palace = str(row.get("palace_name") or "")
         branch = str(row.get("palace_branch") or "")
         events.append(
             {
-                "at": _to_utc_iso(start_raw),
-                "end_at": _to_utc_iso(end_raw) if isinstance(end_raw, str) else None,
+                "at": start_iso,
+                "end_at": end_iso,
                 "tradition": "ziwei",
                 "event_kind": "ziwei_yearly",
                 "title_fact": f"Ziwei Yearly {lunar_yr} {ygz} ({palace}@{branch})",
@@ -275,7 +375,10 @@ def _append_western_events(
                     },
                 }
             )
-        for sub in cast(list[dict[str, JsonValue]], major.get("subperiods") or []):
+        for sub in cast(
+            list[dict[str, JsonValue]],
+            major.get("antardashas") or major.get("subperiods") or [],
+        ):
             s_start = sub.get("start")
             s_end = sub.get("end")
             s_planet = str(sub.get("planet") or "")
@@ -421,7 +524,10 @@ def _append_vedic_events(
                     },
                 }
             )
-        for sub in cast(list[dict[str, JsonValue]], major.get("subperiods") or []):
+        for sub in cast(
+            list[dict[str, JsonValue]],
+            major.get("antardashas") or major.get("subperiods") or [],
+        ):
             s_start = sub.get("start")
             s_end = sub.get("end")
             s_lord = str(sub.get("lord") or "")
@@ -545,12 +651,8 @@ def calculate_cross_tradition_timeline(
 
     place_ctx = resolve_birth_place_context(birth_place)
     eff_tz = birth_timezone or place_ctx.timezone
-    eff_lon = (
-        birth_longitude if birth_longitude is not None else place_ctx.longitude
-    )
-    eff_lat = (
-        birth_latitude if birth_latitude is not None else place_ctx.latitude
-    )
+    eff_lon = birth_longitude if birth_longitude is not None else place_ctx.longitude
+    eff_lat = birth_latitude if birth_latitude is not None else place_ctx.latitude
     resolved_gender = canonical_gender(gender)
 
     ws_utc = parse_window_bound(window_start, is_end=False)
@@ -765,7 +867,7 @@ def calculate_cross_tradition_timeline(
         events_by_tradition[tr] = int(cast(int, events_by_tradition.get(tr, 0))) + 1
 
     if not unavailable:
-        status: Literal["ok", "partial", "unavailable"] = "ok"
+        status: Literal["complete", "partial", "unavailable"] = "complete"
     elif included:
         status = "partial"
     else:

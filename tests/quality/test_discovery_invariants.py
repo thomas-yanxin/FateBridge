@@ -6,7 +6,7 @@ import asyncio
 import json
 import re
 from types import UnionType
-from typing import Annotated, Literal, get_args, get_origin
+from typing import Annotated, Literal, Union, get_args, get_origin
 
 import pytest
 from fastapi.testclient import TestClient
@@ -53,9 +53,9 @@ def _resolve_shared_input_props(
     return {**schema, "properties": resolved_props}
 
 
-def test_brief_never_hides_optional_params_or_omit_views_across_all_86_tools() -> None:
+def test_brief_never_hides_optional_params_or_omit_views_across_all_tools() -> None:
     """Zero (+N) input folding and zero _more_views view truncation across the entire catalog."""
-    assert len(all_catalog()) == 86
+    assert len(all_catalog()) == 59
     for spec in all_catalog():
         brief = describe_brief_spec(spec)
         input_sig = brief["input"]
@@ -84,13 +84,19 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     by_name = {spec.name: describe_brief_spec(spec) for spec in all_catalog()}
 
     # Window badges from WindowPolicy SSoT
-    assert by_name["bazi_monthly_timing"]["input"]["window"] == "<=36m"
+    assert (
+        by_name["bazi_timing"]["input"]["window"]
+        == "<=50y (yearly<=50y; monthly<=36m; daily<=90d; hourly<=7d)"
+    )
     assert (
         by_name["transit_chart"]["input"]["window"]
         == "<=5y (<=366d unless outer-only transit_bodies)"
     )
     assert by_name["ziwei_timing"]["input"]["window"] == "<=10y"
-    assert by_name["solar_return"]["input"]["window"] == "<=15y"
+    assert (
+        by_name["western_return"]["input"]["window"]
+        == "<=30y (solar/lunar<=15y; planetary<=30y)"
+    )
 
     # MRO-derived profiles and complete tool-own optional switches
     assert "analysis_location" in by_name["western_timing"]["input"]["input_profiles"]
@@ -99,8 +105,8 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     assert "orb_limit" in by_name["western_timing"]["input"]["optional"]
     assert "max_hits" in by_name["western_timing"]["input"]["optional"]
 
-    assert "analysis_location" in by_name["solar_return"]["input"]["input_profiles"]
-    assert "time_window" in by_name["solar_return"]["input"]["input_profiles"]
+    assert "analysis_location" in by_name["western_return"]["input"]["input_profiles"]
+    assert "time_window" in by_name["western_return"]["input"]["input_profiles"]
 
     ziwei_opt = by_name["ziwei_timing"]["input"]["optional"]
     assert "scopes" in ziwei_opt
@@ -127,9 +133,12 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     assert planets_shape.startswith("[{") and "id" in planets_shape
     assert "sign" in planets_shape and "house" in planets_shape
 
-    monthly_shape = by_name["bazi_monthly_timing"]["output_shape"]["monthly_timeline"]
-    assert monthly_shape.startswith("[{") and "start" in monthly_shape
-    assert "pillar" in monthly_shape
+    dayun_shape = by_name["bazi_timing"]["output_shape"]["dayun_timeline"]
+    assert (
+        dayun_shape.startswith("[{")
+        and "pillar" in dayun_shape
+        and "start" in dayun_shape
+    )
 
     transit_shape = by_name["transit_chart"]["output_shape"]
     assert "ingresses" in transit_shape and "id" in transit_shape["ingresses"]
@@ -151,7 +160,7 @@ def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> No
     for dead_key in ("annotations", "execution", "cli_request_file"):
         assert dead_key not in single
 
-    tool_names = ["western_timing", "solar_return", "transit_chart"]
+    tool_names = ["western_timing", "western_return", "transit_chart"]
     multi = fatebridge.discover(tools=tool_names, detail="full")
     assert "shared_input_properties" not in multi
 
@@ -187,10 +196,10 @@ def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
     assert {
         "bazi_timing",
         "ziwei_timing",
-        "liuren_yearly_timing",
+        "liuren",
         "vimshottari_dasha",
         "western_timing",
-        "fengshui_annual_stars",
+        "fengshui_flying_stars",
     } <= timing_tools
 
     compat = fatebridge.discover(intent="compatibility")
@@ -202,6 +211,9 @@ def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
         "human_design",
         "mayan_calendar",
         "numerology",
+        "vedic_compatibility",
+        "ziwei_compatibility",
+        "psychometrics_compare",
     }
 
     # Enhanced q search matches intent, tradition, and omit_views
@@ -264,6 +276,7 @@ def test_intent_and_tradition_discovery_parity_across_all_four_surfaces(
     assert {row["tool"] for row in py_vedic["tools"]} == {
         "vedic_chart",
         "vimshottari_dasha",
+        "vedic_compatibility",
     }
 
     # Invalid intent / tradition produce structured 422 errors across surfaces
@@ -281,7 +294,7 @@ def test_all_tools_declare_valid_input_modes_keywords_and_model_consistency() ->
     """Every tool declares non-empty valid input_modes/keywords consistent with request_model."""
     valid_modes = set(get_args(InputMode))
     catalog = all_catalog()
-    assert len(catalog) == 86
+    assert len(catalog) == 59
 
     for spec in catalog:
         assert spec.input_modes, f"{spec.name} missing input_modes"
@@ -356,12 +369,12 @@ def test_timing_discovery_covers_all_timing_traditions_within_brief_budget() -> 
         "vimshottari_dasha",
         "guolao_chart",
         "human_design",
-        "liuren_yearly_timing",
+        "liuren",
         "taiyi",
         "heluo",
         "canping",
-        "fengshui_annual_stars",
-        "election_chart",
+        "fengshui_flying_stars",
+        "western_event_chart",
     }
 
     summary = fatebridge.discover(intent="timing")
@@ -436,6 +449,10 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
         "sukuyo_compatibility",
         "mayan_calendar",
         "numerology",
+        "vedic_compatibility",
+        "ziwei_compatibility",
+        "relationship_chart",
+        "human_design",
     }
 
     with pytest.raises(ParameterError) as py_err:
@@ -473,8 +490,8 @@ def test_mcp_families_env_scopes_tradition_profiles_and_input_modes(
         res = asyncio.run(fetch_overview())
         assert not res.is_error
         body = res.structured_content
-        assert body["families"] == {"fengshui": 8}
-        assert body["traditions"] == {"fengshui": 8}
+        assert body["families"] == {"fengshui": 5}
+        assert body["traditions"] == {"fengshui": 5}
         assert list(body["tradition_profiles"]) == ["fengshui"]
         assert body["tradition_profiles"]["fengshui"].endswith(
             "[birth_date_only,event_clock,reference_lookup,spatial]"
@@ -547,13 +564,23 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     )
     assert (
         "analysis_mode(body_use|weather)=body_use"
-        in by_name["meihua_cast"]["input"]["optional"]
+        in by_name["meihua"]["input"]["optional"]
+    )
+    assert "chart_system" in by_name["western_lifespan_technique"]["input"].get(
+        "input_profiles", []
+    )
+    lifespan_brief_env = fatebridge.discover(
+        tool="western_lifespan_technique", detail="brief"
     )
     assert (
         "house_system(whole_sign|alcabitius|"
-        in by_name["sidereal_progressions"]["input"]["optional"]
+        in lifespan_brief_env["shared_profiles"]["chart_system"]
     )
-    assert "|pullen_sr)" in by_name["sidereal_progressions"]["input"]["optional"]
+    assert "|pullen_sr)" in lifespan_brief_env["shared_profiles"]["chart_system"]
+    assert (
+        "division(thirds|halves)=thirds"
+        in by_name["western_lifespan_technique"]["input"]["optional"]
+    )
     # suzhan.activity_details (48 items) is 100% inlined
     assert (
         "activity_details:list(tailoring_garments|"
@@ -586,12 +613,19 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     )
 
     # Hole #1: Typed/defaulted shared_profiles + divergence safety (zero phantom fields)
-    single_brief_env = fatebridge.discover(tool="bazi_overview", detail="brief")
+    single_brief_env = fatebridge.discover(tool="bazi_birth_chart", detail="brief")
     assert single_brief_env == fatebridge.discover(
-        tools=["bazi_overview"], detail="brief"
+        tools=["bazi_birth_chart"], detail="brief"
     )
-    assert list(single_brief_env["shared_profiles"]) == ["birth_clock", "bazi_clock"]
-    assert "birth_year:int" in single_brief_env["shared_profiles"]["birth_clock"]
+    assert list(single_brief_env["shared_profiles"]) == [
+        "birth_clock",
+        "bazi_clock",
+        "analysis_date",
+    ]
+    assert (
+        "birth_year:int(1900..2100)"
+        in single_brief_env["tools"][0]["input"]["required"]
+    )
     bazi_opt = str(single_brief_env["tools"][0]["input"].get("optional", ""))
     assert "gender(male|female|unknown)=unknown" in bazi_opt
     assert "use_true_solar_time:bool=true" in bazi_opt
@@ -606,11 +640,11 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     assert "use_true_solar_time:bool=false" in astro_opt
     assert "house_system(whole_sign|" in astro_opt
     assert "zodiac_type(tropical|sidereal)" in astro_opt
-    # horary_chart has house_system=regiomontanus
-    horary_opt = str(by_name["horary_chart"]["input"].get("optional", ""))
-    assert "=regiomontanus" in horary_opt
-    # fengshui_annual_stars has analysis_timezone=Asia/Shanghai (does not emit misleading location profile)
-    fs_ann = by_name["fengshui_annual_stars"]
+    # western_event_chart exposes house_system + event_kind
+    event_opt = str(by_name["western_event_chart"]["input"].get("optional", ""))
+    assert "house_system(" in event_opt
+    # fengshui_flying_stars has analysis_timezone=Asia/Shanghai (does not emit misleading location profile)
+    fs_ann = by_name["fengshui_flying_stars"]
     assert "location" not in fs_ann["input"].get("input_profiles", [])
     assert "analysis_timezone:str=Asia/Shanghai" in str(
         fs_ann["input"].get("optional", "")
@@ -625,15 +659,9 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         "layout(direct|fei)=direct" in by_name["qimen"]["input_models"]["QimenOptions"]
     )
     assert "House" in by_name["fengshui_assess"]["input_models"]
-    assert (
-        "FixedLingzhengRequest"
-        in by_name["fengshui_xuankong_house_chart"]["input_models"]
-    )
-    assert (
-        "LingzhengObservation"
-        in by_name["fengshui_xuankong_house_chart"]["input_models"]
-    )
-    assert "SoundGroups" in by_name["meihua_cast"]["input_models"]
+    assert "FixedLingzhengRequest" in by_name["fengshui_flying_stars"]["input_models"]
+    assert "LingzhengObservation" in by_name["fengshui_flying_stars"]["input_models"]
+    assert "SoundGroups" in by_name["meihua"]["input_models"]
     assert (
         "LiuyaoLineRequest" in by_name["liuyao"]["input_models"]
         and "value*:int(0..1)" in by_name["liuyao"]["input_models"]["LiuyaoLineRequest"]
@@ -699,7 +727,6 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     assert "solar_datetime" in timing_shapes[cal_raw]
 
     # Multi-tool brief losslessly factors repeated top-level (#sN) and nested (#mN) output_shape blocks.
-    # All 36 western tools expose 100% of core nested keys via hoisted shared_output_shapes (~100 KB vs ~168 KB unhoisted).
     western_brief = fatebridge.discover(tradition="western", detail="brief")
     assert _compact_bytes(western_brief) <= 110_000
     shared_shapes = western_brief.get("shared_output_shapes")
@@ -729,7 +756,7 @@ def _unwrap_request_annotation(annotation: object) -> object:
     return annotation
 
 
-def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all_86_tools() -> (
+def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all_tools() -> (
     None
 ):
     from pydantic import BaseModel
@@ -758,11 +785,37 @@ def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all
                     le_val = getattr(meta, "le")
                 if field_discriminator is None and hasattr(meta, "discriminator"):
                     field_discriminator = getattr(meta, "discriminator")
+            if field_discriminator is None:
+                ann_queue = [field_info.annotation]
+                while ann_queue and field_discriminator is None:
+                    ann_item = ann_queue.pop(0)
+                    if get_origin(ann_item) is Annotated:
+                        for meta in get_args(ann_item)[1:]:
+                            if isinstance(getattr(meta, "discriminator", None), str):
+                                field_discriminator = getattr(meta, "discriminator")
+                                break
+                        ann_queue.append(get_args(ann_item)[0])
+                    elif get_origin(ann_item) in (
+                        Union,
+                        UnionType,
+                        get_origin(int | None),
+                    ):
+                        ann_queue.extend(
+                            arg for arg in get_args(ann_item) if arg is not type(None)
+                        )
             assert not (
                 ge_val is not None and le_val is not None and ge_val == le_val
             ), f"{fpath} is a constant numeric field (ge == le == {ge_val!r})"
 
             for branch in non_none_branches(field_info.annotation):
+                branch_discriminator = field_discriminator
+                if branch_discriminator is None and get_origin(branch) is Annotated:
+                    for meta in get_args(branch)[1:]:
+                        if hasattr(meta, "discriminator") and isinstance(
+                            getattr(meta, "discriminator"), str
+                        ):
+                            branch_discriminator = getattr(meta, "discriminator")
+                            break
                 base = _unwrap_request_annotation(branch)
                 if not (
                     fname == allowed_discriminator
@@ -778,8 +831,8 @@ def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all
                         fpath,
                         seen,
                         allowed_discriminator=(
-                            field_discriminator
-                            if isinstance(field_discriminator, str)
+                            branch_discriminator
+                            if isinstance(branch_discriminator, str)
                             else None
                         ),
                     )
@@ -792,8 +845,8 @@ def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all
                                     fpath,
                                     seen,
                                     allowed_discriminator=(
-                                        field_discriminator
-                                        if isinstance(field_discriminator, str)
+                                        branch_discriminator
+                                        if isinstance(branch_discriminator, str)
                                         else None
                                     ),
                                 )
@@ -922,18 +975,18 @@ def test_brief_zero_phantom_fields_and_surfaces_cross_field_constraints() -> Non
 @pytest.mark.parametrize(
     ("query", "expected_tools"),
     [
-        ("择日", {"election_chart", "qimen", "suzhan"}),
+        ("择日", {"western_event_chart", "qimen", "suzhan"}),
         ("风水", {"fengshui_assess", "fengshui_directions", "fengshui_minggua"}),
         ("心理", {"ipip_big_five", "jungian_type", "enneagram", "romantic_competence"}),
-        ("占卜", {"liuyao", "meihua_time_cast", "qimen", "horary_chart"}),
+        ("占卜", {"liuyao", "meihua", "qimen", "western_event_chart"}),
         ("印占", {"vedic_chart", "vimshottari_dasha"}),
         ("达莎", {"vedic_chart", "vimshottari_dasha"}),
         ("西占", {"astrology_chart", "western_timing", "relationship_chart"}),
-        ("八字", {"bazi_overview", "bazi_birth_chart", "bazi_timing"}),
+        ("八字", {"bazi_birth_chart", "bazi_timing"}),
         ("紫微", {"ziwei_birth_chart", "ziwei_timing"}),
         (
             "命盘",
-            {"bazi_overview", "ziwei_birth_chart", "astrology_chart", "vedic_chart"},
+            {"bazi_birth_chart", "ziwei_birth_chart", "astrology_chart", "vedic_chart"},
         ),
         (
             "合盘",
@@ -943,7 +996,7 @@ def test_brief_zero_phantom_fields_and_surfaces_cross_field_constraints() -> Non
             "推运",
             {"bazi_timing", "ziwei_timing", "western_timing", "vimshottari_dasha"},
         ),
-        ("八字 排盘", {"bazi_overview", "bazi_birth_chart"}),
+        ("八字 排盘", {"bazi_birth_chart"}),
     ],
 )
 def test_semantic_topic_discovery_recall_across_traditions(
@@ -993,14 +1046,15 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
     for unk_q in ("no birth time", "八字 不知时辰", "八字不知时辰"):
         res = fatebridge.discover(q=unk_q)
         matched = {row["tool"] for row in res["tools"]}
-        assert "bazi_overview" in matched, unk_q
-        assert "bazi_hourly_timing" not in matched, unk_q
+        assert "bazi_birth_chart" in matched, unk_q
+        assert "bazi_timing" in matched, unk_q
+        assert "solar_term_timeline" not in matched, unk_q
         assert all(
             "birth_date_only" in row["input_modes"] for row in res["tools"]
         ), unk_q
 
     with pytest.raises(ParameterError) as err:
-        fatebridge.discover(tool="bazi_hourly_timing", q="八字不知时辰")
+        fatebridge.discover(tool="solar_term_timeline", q="八字不知时辰")
     assert err.value.status_code == 404
     assert err.value.issues[0]["code"] == "filtered_out"
 

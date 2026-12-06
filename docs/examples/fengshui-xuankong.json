@@ -1,4 +1,5 @@
 {
+  "scope": "house_chart",
   "house": {
     "facing_degrees": 255
   },

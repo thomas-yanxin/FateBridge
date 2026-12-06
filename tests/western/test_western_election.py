@@ -95,8 +95,10 @@ def test_election_contracts_summary_truthfulness_and_lunar_motion_view() -> None
     from fatebridge.core.execution_context import ExecutionOptions
     from tests.support.transports import AS_OF, SPECS
 
-    spec = SPECS["election_chart"]
-    req = spec.request_model.model_validate({**CANDIDATE, "topic_id": "marriage"})
+    spec = SPECS["western_event_chart"]
+    req = spec.request_model.model_validate(
+        {"event_kind": "election", **CANDIDATE, "topic_id": "marriage"}
+    )
     raw = execute_with_receipt(spec, req, options=ExecutionOptions(as_of=AS_OF))
     default_out = deliver_response(raw, spec=spec, request=req)
     audited_default = deliver_response(raw, spec=spec, request=req, include=["audit"])
@@ -122,8 +124,8 @@ def test_election_non_marriage_emits_empty_marriage_dict() -> None:
     from fatebridge.core.execution_context import ExecutionOptions
     from tests.support.transports import AS_OF, SPECS
 
-    spec = SPECS["election_chart"]
-    req = spec.request_model.model_validate({**CANDIDATE, "topic_id": "general"})
+    spec = SPECS["western_event_chart"]
+    req = spec.request_model.model_validate({"event_kind": "election", **CANDIDATE})
     raw = execute_with_receipt(spec, req, options=ExecutionOptions(as_of=AS_OF))
     full_out = deliver_response(raw, spec=spec, request=req, include=["*"])
     EvaluateElectionTimeOutput.model_validate(full_out)

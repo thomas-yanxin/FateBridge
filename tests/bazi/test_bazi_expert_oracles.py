@@ -428,7 +428,6 @@ def test_compact_payload_bloat_and_warm_latency_budgets() -> None:
     }
 
     bazi_tools = [
-        ("bazi_overview", base_birth),
         ("bazi_birth_chart", base_birth),
     ]
 

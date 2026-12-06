@@ -64,7 +64,7 @@ def test_date_only_guard_names_source_without_inventing_a_birth_hour(
     )
     result = bazhai.minggua(request)
     time = result["time_context"]
-    assert request.birth_at is None and time["effective_year"] is None
+    assert request.birth_hour is None and time["effective_year"] is None
     assert time["input_basis"] == "civil_date_no_fabricated_birth_hour"
     assert time["boundary_resolution"]["approximate"] is False
     assert time["boundary_precision_policy"]["ephemeris_model"] == MODEL_ID

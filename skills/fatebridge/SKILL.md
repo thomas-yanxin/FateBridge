@@ -9,9 +9,9 @@ FateBridge is a deterministic calculation engine. It outputs compact structured 
 
 ## First-Principles Rules
 
-1. **Never fabricate unknown birth time.** Never guess `12:00` or default hours when the user does not know their birth time. Pass `birth_time_unknown=true` on supported tools, or call `birth_time_rectification` to compare discrete shichen candidates and life-event hits.
-2. **Never mentally convert lunar dates.** Always call `lunar_to_solar` first (`is_leap_month` omitted/`null` surfaces leap-month ambiguity as `status="partial"` + `candidates[]`), and pipe `solar_year` / `solar_month` / `solar_day` into downstream calls via `$from` in `run_batch`.
-3. **Never collapse `partial` or `conflicts`.** When a tool returns `status="partial"`, `unavailable_fields`, `coverage`, or tradition `conflicts`, report exact known invariants vs. unknown ranges/candidates separately. Never turn missing data into negative claims or merge cross-tradition facts into a single verdict score.
+1. **Never fabricate unknown birth time.** Never guess `12:00` or default hours when the user does not know their birth time. Pass `birth_time_unknown=true` (or narrow range `birth_time_window=["HH:MM", "HH:MM"]`) on supported tools, or call `birth_time_rectification` to compare discrete shichen candidates and life-event hits.
+2. **Never mentally convert lunar dates.** Pass `birth_calendar="lunar"` (+ optional `birth_is_leap_month`) directly on `SubjectProfile` / supported birth requests, or call `lunar_to_solar` first (`is_leap_month` omitted/`null` surfaces leap-month ambiguity as `status="partial"` + `candidates[]`) and pipe `solar_date` into downstream calls via `$from` in `run_batch`.
+3. **Never collapse `partial` or `conflicts`.** Tools report `status="complete"` when fully resolved and `status="partial"` when constrained (`unavailable_fields`, `coverage`, or tradition `conflicts`). Report exact known invariants vs. unknown ranges/candidates separately; never turn missing data into negative claims or merge cross-tradition facts into a single verdict score.
 4. **Never pass `use_true_solar_time=true` without location.** Supply `birth_place` or both `birth_longitude` + `birth_latitude` (+ `birth_timezone`), or omit `use_true_solar_time`.
 5. **Only retry `retryable=true` errors.** On `isError=true` / `error_code`, fix inputs from `issues[].path`, `issues[].code`, and `issues[].constraints`.
 
@@ -21,19 +21,19 @@ FateBridge is a deterministic calculation engine. It outputs compact structured 
    - Unknown tool name -> call `discover_tools()` (index by family/tradition/intent) or filter by `intent`, `tradition`, `input_mode`, or keyword `q`.
    - Unknown parameters -> call `discover_tools(tool="<name>")` (default `detail="brief"` contract) or `detail="full"` for complete JSON Schema + `example_input`. Inspect batch contract via `discover_tools(tool="batch")`.
 2. **Lunar date input:**
-   - Call `lunar_to_solar` first -> in `run_batch`, reference `{"$from": "<lunar_call_id>", "path": "solar_year"}` (or `candidates.0.solar_year` if resolving a specific candidate).
+   - Either specify `birth_calendar="lunar"` (+ optional leap-month flag via `birth_is_leap_month`) natively in `run_batch` profiles or `BirthDateShorthand` inputs, or call `lunar_to_solar` first and pipe resolved fields via `$from`.
 3. **Birth time unknown or uncertain:**
-   - Need natal/timing facts without hour -> set `birth_time_unknown=true` on `bazi_birth_chart`, `bazi_luck_cycles`, `bazi_yearly_timing`, `bazi_daily_timing`, `astrology_chart`, `vedic_chart`, `human_design`, or `cross_tradition_timeline`.
-   - Need to compare candidate birth hours -> `birth_time_rectification` (`traditions`: `bazi`/`ziwei`/`western`/`human_design`, optional `start_hour`/`end_hour`, optional `life_events`).
+   - Need natal/timing facts without hour -> set `birth_time_unknown=true` (or narrow range via `birth_time_window`) on `bazi_birth_chart`, `bazi_timing`, `ziwei_birth_chart`, `ziwei_compatibility`, `relationship_chart`, `astrology_chart`, `vedic_chart`, `human_design`, or `cross_tradition_timeline` (`birth_time_unknown=true` across all 8 single/pair tools; time-window ranges across natal BaZi/Ziwei/Western/Vedic/HD).
+   - Need to compare candidate birth hours -> `birth_time_rectification` (`traditions`: `bazi`/`ziwei`/`western`/`vedic`/`human_design`, optional `start_hour`/`end_hour`, optional `life_events`).
 4. **Date selection / Almanac window:**
-   - `almanac_window` (`start_date`, `end_date` up to 366 days, `jianchu_in`, `exclude_clash_branches`, `only_solar_term_days`, optional `subject_year_branch`/`subject_day_branch`).
+   - `almanac_window` (`start_date`, `end_date` up to 366 days, `jianchu_in`, `exclude_jianchu`, `huangdao_only`, `exclude_clash_branches`, `only_solar_term_days`, optional `subject_year_branch`/`subject_day_branch`).
 5. **Timing & multi-tradition alignment:**
    - Cross-tradition chronological timeline (<= 10 years) -> `cross_tradition_timeline`.
-   - Single-tradition timing -> `bazi_timing`, `ziwei_timing`, `western_timing`, `western_lifespan_technique`, `vimshottari_dasha`, `transit_chart`, `solar_return`.
+   - Single-tradition timing -> `bazi_timing` (`scope`: `comprehensive`/`luck_cycles`/`yearly`/`monthly`/`daily`/`hourly`), `ziwei_timing`, `western_timing`, `western_lifespan_technique`, `hellenistic_timing` (`profection`/`zodiacal_releasing`/`firdaria`/`decennials`), `western_return` (`solar`/`lunar`/`planetary`), `western_progression` (`solar_arc`/`secondary_progression`), `primary_directions` (`table`/`chart`), `transit_chart`, `vimshottari_dasha`.
 6. **Compatibility / Pair analysis:**
-   - `bazi_compatibility` (BaZi), `relationship_chart` (Western synastry/composite), `sukuyo_compatibility` (27 Mansions), `vedic_compatibility` (8-Koota Ashtakoota + unknown-time Moon invariance), `ziwei_compatibility` (bidirectional flying Sihua + palace overlay), `psychometrics_compare` (paired scale deltas).
+   - `bazi_compatibility` (BaZi), `relationship_chart` (Western synastry/composite), `sukuyo_compatibility` (27 Mansions), `vedic_compatibility` (8-Koota Ashtakoota + unknown-time Moon invariance), `ziwei_compatibility` (bidirectional flying Sihua + palace overlay), `psychometrics_compare` (paired scale deltas) — (supports `person1_birth_date`/`person2_birth_date`, or `inner_birth_date`/`outer_birth_date` on `relationship_chart`, or shared `subjects` in `run_batch`).
 7. **Divination / Spatial / Psychometrics:**
-   - `qimen`, `liuren_chart`, `jinkou`, `liuyao`, `meihua_cast`, `taiyi_chart`, `fengshui_assess`, `fengshui_annual_stars`, `fengshui_monthly_stars`, `gua_lookup`, `mayan_calendar`, `numerology`, `ipip_big_five`, `jungian_type`, `enneagram`, `romantic_competence`.
+   - `qimen`, `liuren` (`mode`: `chart`/`yearly_timing`), `jinkou`, `liuyao`, `meihua` (`mode`: `time`/`explicit`), `taiyi`, `western_event_chart` (`event_kind`: `horary`/`election`/`mundane_ingress`), `western_specialized_chart` (`chart_kind`: `thirteen_sector`/`hellenistic`/`hamburg_midpoint`/`harmonic`), `fengshui_assess`, `fengshui_flying_stars` (`scope`: `annual`/`monthly`/`house_chart`), `fengshui_school_analysis` (`school`: `bazhai`/`jinsuo`), `gua_lookup`, `mayan_calendar`, `numerology`, `ipip_big_five`, `jungian_type`, `enneagram`, `romantic_competence`.
 
 ## Token Discipline & Transport
 

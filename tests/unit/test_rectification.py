@@ -106,10 +106,13 @@ def test_shichen_slot_generation_and_marker_diff() -> None:
         ],
         [("bazi", "day_pillar"), ("bazi", "hour_pillar")],
     )
-    assert invariant == {"bazi.day_pillar": "庚辰"}
+    assert invariant == {"bazi": {"day_pillar": "庚辰"}}
     assert len(discriminating) == 1
     assert discriminating[0]["axis"] == "bazi.hour_pillar"
-    assert discriminating[0]["by_slot"] == {"00:00": "丙子", "02:00": "丁丑"}
+    assert discriminating[0]["slot_values"] == [
+        {"slot_id": "00:00", "value": "丙子"},
+        {"slot_id": "02:00", "value": "丁丑"},
+    ]
 
 
 def test_pure_event_hit_primitives() -> None:
@@ -167,7 +170,7 @@ def test_rectification_all_traditions_and_events_strict_validation() -> None:
             RectificationEvent(date="2020-09-01", label="career_shift"),
         ],
     )
-    res = calculate_birth_time_rectification(**req.model_dump())
+    res = calculate_birth_time_rectification(**req.service_inputs())
     validated = BirthTimeRectificationOutput.model_validate(
         res, context={"full_result": True}
     )
@@ -201,7 +204,11 @@ def test_rectification_all_traditions_and_events_strict_validation() -> None:
         assert set(cand["human_design"]) >= {"type", "authority", "profile"}
 
     # Invariant vs discriminating axes are strictly disjoint
-    inv_keys = set(res["invariant_markers"].keys())
+    inv_keys = {
+        f"{trad}.{field}"
+        for trad, fields in res["invariant_markers"].items()
+        for field in fields
+    }
     disc_keys = {d["axis"] for d in res["discriminating_axes"]}
     assert not (inv_keys & disc_keys)
     assert "bazi.hour_pillar" in disc_keys
@@ -265,7 +272,7 @@ def test_rectification_unknown_gender_marks_partial_and_preserves_structural_dif
         end_hour=5,
         traditions=["bazi", "ziwei"],
     )
-    res = calculate_birth_time_rectification(**req.model_dump())
+    res = calculate_birth_time_rectification(**req.service_inputs())
     BirthTimeRectificationOutput.model_validate(res, context={"full_result": True})
     assert res["status"] == "partial"
     assert set(res["unavailable_fields"]) == {
@@ -277,3 +284,38 @@ def test_rectification_unknown_gender_marks_partial_and_preserves_structural_dif
         assert cand["bazi"]["dayun_direction"] is None
         assert cand["ziwei"]["daxian_direction"] is None
         assert cand["ziwei"]["ming_palace"]
+
+
+def test_rectification_vedic_tradition_and_excludes_moon_on_date_only_events() -> None:
+    req = BirthTimeRectificationRequest(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_place="上海",
+        gender="male",
+        start_hour=6,
+        end_hour=13,
+        traditions=["western", "vedic"],
+        life_events=[
+            RectificationEvent(date="2014-06-15", label="graduation"),
+        ],
+    )
+    res = calculate_birth_time_rectification(**req.service_inputs())
+    BirthTimeRectificationOutput.model_validate(res, context={"full_result": True})
+    assert res["status"] == "complete"
+    assert res["traditions"] == ["western", "vedic"]
+    for cand in res["candidates"]:
+        assert set(cand["vedic"]) >= {
+            "lagna_sign",
+            "lagna_longitude",
+            "rising_nakshatra",
+            "moon_rashi",
+            "moon_nakshatra",
+            "moon_pada",
+        }
+    disc_axes = {d["axis"] for d in res["discriminating_axes"]}
+    assert "vedic.lagna_sign" in disc_axes
+    assert "vedic.rising_nakshatra" in disc_axes
+    for slot_hit in res["event_hits"][0]["candidate_hits"]:
+        for w_hit in slot_hit["western_hits"]:
+            assert w_hit["transit_body"] != "moon"

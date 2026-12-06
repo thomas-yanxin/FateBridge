@@ -319,8 +319,9 @@ def test_extra_returns_service_keeps_extended_utc_clock_coordinates(
 def test_nearest_return_and_zodiac_agree_across_rest_mcp_cli(
     zodiac: str, expected_day: int, latitude: int, surface_calls
 ) -> None:
-    spec = SPECS["planetary_returns"]
+    spec = SPECS["western_return"]
     inputs = dict(
+        return_type="planetary",
         birth_year=1990,
         birth_month=5,
         birth_day=17,

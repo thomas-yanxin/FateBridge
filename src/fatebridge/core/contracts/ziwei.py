@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, ValidationInfo, model_validator
 
 from fatebridge.core.contracts.base import (
     FULL_FACT,
@@ -607,11 +607,54 @@ class ZiweiAnalysisContext(PartialOutput):
     fixed_defaults: dict[str, OpenJsonValue] | None = None
 
 
+_ZIWEI_PARTIAL_OPTIONAL_FIELDS = frozenset(
+    {"calendar_cycles", "ming_gong", "shen_gong", "palaces", "wuxing_ju"}
+)
+
+
 class ZiweiBirthChartOutput(ProjectedOutput, ZiweiBirth):
     run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
     analysis_context: ZiweiAnalysisContext | None = None
     analysis_type: str | None = None
     person_info: PersonInfo | None = None
+    coverage: dict[str, OpenJsonValue] | None = None
+    unavailable_fields: list[str] | None = None
+    birth_time_window: dict[str, OpenJsonValue] | None = None
+    candidates: list[dict[str, OpenJsonValue]] | None = None
+
+    @model_validator(mode="after")
+    def require_complete_facts(self, info: ValidationInfo) -> ZiweiBirthChartOutput:
+        """Allow omitting hour-dependent FULL_FACT fields when status='partial'."""
+        if not info.context or not info.context.get("full_result"):
+            return self
+        skip_fields = (
+            _ZIWEI_PARTIAL_OPTIONAL_FIELDS if self.status == "partial" else frozenset()
+        )
+        for name, field in type(self).model_fields.items():
+            if name in skip_fields:
+                continue
+            metadata = field.json_schema_extra
+            if not isinstance(metadata, dict):
+                continue
+            requirement = metadata.get("x-fatebridge-full-result")
+            if requirement and (
+                name not in self.model_fields_set
+                or (requirement == "non_null" and getattr(self, name) is None)
+            ):
+                raise ValueError(f"完整结果缺少必要事实：{name}")
+            identity_field = metadata.get("x-fatebridge-full-result-unique-by")
+            value = getattr(self, name)
+            if isinstance(identity_field, str) and value is not None:
+                identities = [getattr(row, identity_field) for row in value]
+                if len(identities) != len(set(identities)):
+                    raise ValueError(f"完整结果集合身份重复：{name}")
+                required = metadata.get("x-fatebridge-full-result-identities", [])
+                if not isinstance(required, list) or any(
+                    item not in identities for item in required
+                ):
+                    raise ValueError(f"完整结果缺少必要集合成员：{name}")
+        return self
 
 
 class ZiweiTimingOutput(ProjectedOutput, ZiweiHoroscope):

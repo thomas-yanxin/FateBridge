@@ -9,10 +9,11 @@ from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.core.requests.birth import CanonicalBirthPersonMixin
 from fatebridge.utils.input_guards import IsoDateOrDatetime
 
 
-class MayanCalendarRequest(FateBridgeBaseRequest):
+class MayanCalendarRequest(CanonicalBirthPersonMixin, FateBridgeBaseRequest):
     """Request contract for Mayan Calendar natal, timing, and compatibility analysis."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (

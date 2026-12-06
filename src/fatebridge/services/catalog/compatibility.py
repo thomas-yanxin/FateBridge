@@ -20,6 +20,12 @@ calculate_compatibility_analysis = service_ref(
 calculate_sukuyo_compatibility = service_ref(
     "fatebridge.services.sukuyo", "calculate_sukuyo_compatibility"
 )
+calculate_vedic_compatibility = service_ref(
+    "fatebridge.services.compatibility", "calculate_vedic_compatibility"
+)
+calculate_ziwei_compatibility = service_ref(
+    "fatebridge.services.compatibility", "calculate_ziwei_compatibility"
+)
 
 
 SPECS: list[ToolSpec] = [
@@ -110,6 +116,73 @@ SPECS: list[ToolSpec] = [
             "palace_reference": OmitView(
                 paths=("person1.palace_reference", "person2.palace_reference"),
                 purpose="展开双方二十七宿宫位参考。",
+            ),
+        },
+        batch_policy=BatchInputPolicy(
+            subject_mode="pair",
+            pair_prefixes=("person1_", "person2_"),
+        ),
+    ),
+    ToolSpec(
+        name="vedic_compatibility",
+        bind=bind_kwargs(calculate_vedic_compatibility),
+        request_model_loader=request_model_ref(
+            "fatebridge.core.requests.compatibility", "VedicCompatibilityRequest"
+        ),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.compatibility_extended",
+            "VedicCompatibilityOutput",
+        ),
+        summary="印度占星八合（Ashtakoota 0–36分）、古典煞星（Nadi/Bhakoot/Manglik）与化解（Parihara）；支持未知生时。",
+        operation_label_zh="印占八合配对",
+        tradition="vedic",
+        intent=("compatibility",),
+        input_modes=("pair_birth", "birth_date_only"),
+        keywords=(
+            "印占合盘",
+            "八合",
+            "ashtakoota",
+            "koota",
+            "manglik",
+            "vedic",
+            "compatibility",
+        ),
+        rest_path="/api/jyotish/compatibility",
+        cpu_bound=True,
+        batch_policy=BatchInputPolicy(
+            subject_mode="pair",
+            pair_prefixes=("person1_", "person2_"),
+        ),
+    ),
+    ToolSpec(
+        name="ziwei_compatibility",
+        bind=bind_kwargs(calculate_ziwei_compatibility),
+        request_model_loader=request_model_ref(
+            "fatebridge.core.requests.compatibility", "ZiweiCompatibilityRequest"
+        ),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.compatibility_extended",
+            "ZiweiCompatibilityOutput",
+        ),
+        summary="紫微双人合盘：命宫/夫妻宫双向飞星四化互入、宫位重叠与主星地支关系事实（无主观评分）。",
+        operation_label_zh="紫微双人合盘",
+        tradition="ziwei",
+        intent=("compatibility",),
+        input_modes=("pair_birth", "birth_date_only"),
+        keywords=(
+            "紫微合盘",
+            "双向飞星",
+            "四化",
+            "夫妻宫",
+            "宫位重叠",
+            "ziwei",
+            "compatibility",
+        ),
+        rest_path="/api/ziwei/compatibility",
+        omit_views={
+            "branch_palace_overlay": OmitView(
+                paths=("palace_overlay.branch_palace_overlay",),
+                purpose="展开十二地支逐宫双人宫名与主星完整对照。",
             ),
         },
         batch_policy=BatchInputPolicy(

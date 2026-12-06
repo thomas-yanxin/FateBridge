@@ -235,8 +235,16 @@ def test_liuren_english_keys_empty_dicts_and_yearly_window_filtering() -> None:
     for trine in incomplete_trines:
         assert trine["nominal_seasonal_evidence"] == {}
 
-    spec = next(s for s in all_catalog() if s.name == "liuren_yearly_timing")
-    base = dict(example_input(spec) or {})
+    spec = next(s for s in all_catalog() if s.name == "liuren")
+    base = {
+        **dict(example_input(spec) or {}),
+        "mode": "yearly_timing",
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "gender": "male",
+    }
     opts = ExecutionOptions(as_of="2026-10-22T12:00:00+08:00")
 
     # Unbounded default: empty annual_timeline and <= 10 KB
@@ -282,14 +290,27 @@ def test_liuren_removes_overview_and_promotes_guiren_branches_across_tools() -> 
 
     opts = ExecutionOptions(as_of="2026-10-22T12:00:00+08:00")
 
-    for tool_name, liuren_key in (
-        ("liuren_chart", None),
-        ("liuren_yearly_timing", "liuren"),
-        ("sanshi_combined_chart", "liuren"),
+    for tool_name, extra, liuren_key in (
+        ("liuren", {"mode": "chart"}, None),
+        (
+            "liuren",
+            {
+                "mode": "yearly_timing",
+                "birth_year": 1990,
+                "birth_month": 5,
+                "birth_day": 15,
+                "birth_hour": 10,
+                "gender": "male",
+            },
+            "liuren",
+        ),
+        ("sanshi_combined_chart", {}, "liuren"),
     ):
         spec = get_spec(tool_name)
         assert spec is not None
-        req = spec.request_model.model_validate(dict(example_input(spec) or {}))
+        req = spec.request_model.model_validate(
+            {**dict(example_input(spec) or {}), **extra}
+        )
         raw = execute_with_receipt(spec, req, options=opts)
         default_out = deliver_response(raw, spec=spec, request=req)
         full_out = deliver_response(raw, spec=spec, request=req, include=["*"])

@@ -47,7 +47,7 @@ class LunarConverterProvenance(AuditOutput):
 class LunarToSolarOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_type: str | None = None
-    status: Annotated[Literal["ok", "partial"] | None, FULL_FACT] = None
+    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
     leap_month_ambiguous: Annotated[bool | None, FULL_FACT] = None
     lunar_year: int | None = None
     lunar_month: int | None = None
@@ -85,6 +85,16 @@ class AlmanacLunarDate(PartialOutput):
 class AlmanacJianchu(PartialOutput):
     slug: str | None = None
     name_zh: str | None = None
+    index: int | None = Field(default=None, ge=0, le=11)
+    month_branch: str | None = None
+    day_branch: str | None = None
+
+
+class AlmanacHuangdao(PartialOutput):
+    slug: str | None = None
+    name_zh: str | None = None
+    category: Literal["yellow", "black"] | None = None
+    is_huangdao: bool | None = None
     index: int | None = Field(default=None, ge=0, le=11)
     month_branch: str | None = None
     day_branch: str | None = None
@@ -153,6 +163,8 @@ class AlmanacJieTransition(PartialOutput):
     after_month_pillar: AlmanacPillar | None = None
     before_jianchu_12: AlmanacJianchu | None = None
     after_jianchu_12: AlmanacJianchu | None = None
+    before_huangdao_12: AlmanacHuangdao | None = None
+    after_huangdao_12: AlmanacHuangdao | None = None
 
 
 class AlmanacSolarTermEvent(SolarTerm):
@@ -170,6 +182,7 @@ class AlmanacDayEntry(PartialOutput):
     solar_term_event: AlmanacSolarTermEvent | None = None
     intra_day_jie_transition: AlmanacJieTransition | None = None
     jianchu_12: AlmanacJianchu | None = None
+    huangdao_12: AlmanacHuangdao | None = None
     lunar_mansion_28: AlmanacLunarMansion | None = None
     daily_flying_star: AlmanacDailyFlyingStar | None = None
     branch_relations: AlmanacDayBranchRelations | None = None
@@ -179,8 +192,10 @@ class AlmanacFiltersApplied(PartialOutput):
     subject_year_branch: str | None = None
     subject_day_branch: str | None = None
     jianchu_in: list[str] | None = None
+    exclude_jianchu: list[str] | None = None
     exclude_clash_branches: list[str] | None = None
     only_solar_term_days: bool | None = None
+    huangdao_only: bool | None = None
     max_days: int | None = None
 
 
@@ -188,6 +203,7 @@ class AlmanacAuditProvenance(AuditOutput):
     method_id: str | None = None
     primary_reference_clock: str | None = None
     jianchu_rule: str | None = None
+    huangdao_12_rule: str | None = None
     mansion_28_rule: str | None = None
     mansion_28_epoch: str | None = None
     mansion_28_source: str | None = None
@@ -197,7 +213,7 @@ class AlmanacAuditProvenance(AuditOutput):
 class AlmanacWindowOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_type: str | None = None
-    status: Annotated[Literal["ok"] | None, FULL_FACT] = None
+    status: Annotated[Literal["complete"] | None, FULL_FACT] = None
     start_date: Annotated[str | None, FULL_FACT] = None
     end_date: Annotated[str | None, FULL_FACT] = None
     timezone: Annotated[str | None, FULL_FACT] = None

@@ -340,7 +340,7 @@ def test_targets_country_scan_and_strict_contracts(
         orb_degrees=3.0,
         max_cities=10,
     )
-    result = calculate_astrocartography(**req.model_dump())
+    result = calculate_astrocartography(**req.service_inputs())
     assert "error" not in result
 
     assert len(result["target_locations"]) == 3

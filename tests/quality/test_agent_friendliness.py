@@ -80,7 +80,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         body = overview.structured_content
         assert body["detail"] == "summary"
         assert sum(body["families"].values()) == len(all_catalog())
-        assert len(body["families"]) == 14
+        assert len(body["families"]) == 13
         assert sum(body["traditions"].values()) == len(all_catalog())
         assert body["matched_count"] == len(all_catalog())
         assert "tools" not in body
@@ -95,35 +95,37 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         assert len(flat_tools) == len(all_catalog())
         assert {
             "primary_directions",
-            "solar_arc",
-            "liuren_yearly_timing",
+            "western_progression",
+            "liuren",
             "guolao_chart",
         } <= flat_tools
 
         # 3. Step 2: q= search narrows to relevant tools.
         searched = await client.call_tool("discover_tools", {"q": "法达"})
         assert not searched.is_error
-        assert "firdaria" in {
+        assert "hellenistic_timing" in {
             item["tool"] for item in searched.structured_content["tools"]
         }
 
         # 4. Step 3: discover_tools(tool=...) defaults to brief in unified tools[] envelope; detail='full' pulls schemas & example_input.
-        brief_res = await client.call_tool("discover_tools", {"tool": "firdaria"})
+        brief_res = await client.call_tool(
+            "discover_tools", {"tool": "hellenistic_timing"}
+        )
         assert not brief_res.is_error
         assert brief_res.structured_content["matched_count"] == 1
         assert brief_res.structured_content["detail"] == "brief"
         brief_contract = brief_res.structured_content["tools"][0]
-        assert brief_contract["tool"] == "firdaria"
+        assert brief_contract["tool"] == "hellenistic_timing"
         assert "input" in brief_contract and "output_shape" in brief_contract
 
         contract_res = await client.call_tool(
-            "discover_tools", {"tool": "firdaria", "detail": "full"}
+            "discover_tools", {"tool": "hellenistic_timing", "detail": "full"}
         )
         assert not contract_res.is_error
         assert contract_res.structured_content["matched_count"] == 1
         assert contract_res.structured_content["detail"] == "full"
         contract = contract_res.structured_content["tools"][0]
-        assert contract["tool"] == "firdaria"
+        assert contract["tool"] == "hellenistic_timing"
         example = contract["example_input"]
         validate(example, contract["input_schema"])
         assert isinstance(contract.get("output_schema"), dict)
@@ -132,7 +134,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         calc_res = await client.call_tool(
             "run_calculation",
             {
-                "tool": "firdaria",
+                "tool": "hellenistic_timing",
                 "arguments": example,
                 "as_of": "2026-10-12T12:00:00+08:00",
             },
@@ -147,25 +149,28 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         audit_res = await client.call_tool(
             "run_calculation",
             {
-                "tool": "firdaria",
+                "tool": "hellenistic_timing",
                 "arguments": example,
                 "include": ["audit"],
                 "as_of": "2026-10-12T12:00:00+08:00",
             },
         )
         assert not audit_res.is_error
-        assert audit_res.structured_content["run_metadata"]["tool_name"] == "firdaria"
+        assert (
+            audit_res.structured_content["run_metadata"]["tool_name"]
+            == "hellenistic_timing"
+        )
 
         # 6. Error recovery on misspelled tool -> constraints.suggestions.
         bad_tool = await client.call_tool(
             "run_calculation",
-            {"tool": "firdari", "arguments": example},
+            {"tool": "hellenistic_timin", "arguments": example},
             raise_on_error=False,
         )
         assert bad_tool.is_error
         assert bad_tool.structured_content["error_code"] == "unknown_tool"
         assert (
-            "firdaria"
+            "hellenistic_timing"
             in bad_tool.structured_content["issues"][0]["constraints"]["suggestions"]
         )
 
@@ -173,7 +178,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         bad_fields = await client.call_tool(
             "run_calculation",
             {
-                "tool": "firdaria",
+                "tool": "hellenistic_timing",
                 "arguments": example,
                 "fields": ["nonexistent_field_xyz"],
             },
@@ -183,11 +188,11 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         assert bad_fields.structured_content["error_code"] == "validation_error"
         issue = bad_fields.structured_content["issues"][0]
         assert issue["code"] == "unknown_projection_path"
-        assert "current_major" in issue["constraints"]["available"]
+        assert "activated_house" in issue["constraints"]["available"]
 
 
 @pytest.mark.parametrize(
-    "tool_name", ["firdaria", "bazi_birth_chart", "fengshui_directions"]
+    "tool_name", ["hellenistic_timing", "bazi_birth_chart", "fengshui_directions"]
 )
 def test_three_surface_parity_on_default_delivery(
     tool_name: str,
@@ -304,22 +309,26 @@ def test_batch_four_surface_parity_with_place_resolution(
 def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
     """Python SDK exposes discover(tools), ParameterError diagnostics, and batch."""
     selected = fatebridge.discover(
-        tools=["bazi_birth_chart", "firdaria"], detail="summary"
+        tools=["bazi_birth_chart", "hellenistic_timing"], detail="summary"
     )
     assert selected["matched_count"] == 2
     assert {row["tool"] for row in selected["tools"]} == {
         "bazi_birth_chart",
-        "firdaria",
+        "hellenistic_timing",
     }
     assert all("cli" in row["surfaces"] for row in selected["tools"])
 
-    default_tools = fatebridge.discover(tools=["bazi_birth_chart", "firdaria"])
+    default_tools = fatebridge.discover(
+        tools=["bazi_birth_chart", "hellenistic_timing"]
+    )
     assert default_tools["detail"] == "brief"
 
-    spec = next(s for s in all_catalog() if s.name == "firdaria")
+    spec = next(s for s in all_catalog() if s.name == "hellenistic_timing")
     example = example_input(spec)
     assert example is not None
-    err_payload = fatebridge.run("firdaria", {**example, "birth_place_name": "北京"})
+    err_payload = fatebridge.run(
+        "hellenistic_timing", {**example, "birth_place_name": "北京"}
+    )
     assert err_payload["error_code"] == "validation_error"
     assert err_payload["status_code"] == 422
     issue = err_payload["issues"][0]
@@ -328,7 +337,7 @@ def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
     assert "birth_place" in issue["constraints"]["suggestions"]
 
     batch_res = fatebridge.batch(
-        [{"id": "c1", "tool": "firdaria", "arguments": example}],
+        [{"id": "c1", "tool": "hellenistic_timing", "arguments": example}],
         as_of="2026-10-12T12:00:00+08:00",
     )
     assert batch_res["status"] == "ok"
@@ -356,8 +365,8 @@ def _resolve_schema_property(schema: dict[str, object], name: str) -> dict[str, 
 
 def test_catalog_hygiene_across_all_tools() -> None:
     """Single canonical identity, valid examples, lean labels, and no cross-technique leakage."""
-    assert len(all_catalog()) == 86
-    assert len({spec.family for spec in all_catalog()}) == 14
+    assert len(all_catalog()) == 59
+    assert len({spec.family for spec in all_catalog()}) == 13
     assert set(ExecutionOptions.model_fields) == {"as_of"}
 
     names: set[str] = set()
@@ -403,8 +412,10 @@ def test_catalog_hygiene_across_all_tools() -> None:
         assert FORBIDDEN_SURFACE_KEYS.isdisjoint(set(desc)), spec.name
 
     # No cross-technique parameter leakage on split models.
-    solar_props = set(specs["solar_return"].request_model.model_fields)
-    assert not any(f.startswith(("firdaria_", "pd_")) for f in solar_props), solar_props
+    return_props = set(specs["western_return"].request_model.model_fields)
+    assert not any(
+        f.startswith(("firdaria_", "pd_")) for f in return_props
+    ), return_props
 
     natal_props = set(specs["astrology_chart"].request_model.model_fields)
     assert "saptavargaja_profile" not in natal_props
@@ -435,7 +446,6 @@ def test_catalog_hygiene_across_all_tools() -> None:
         "sanshi": "metaphysics",
         "timing": "timing",
         "western_events": "western_event",
-        "western_lifespan": "western_lifespan",
         "western_timing": "western_timing",
         "ziwei": "metaphysics",
     }
@@ -546,14 +556,14 @@ def test_discovery_synonyms_contain_no_life_topic_routing() -> None:
 @pytest.mark.parametrize(
     ("query", "expected_tools"),
     [
-        ("六壬", {"liuren_chart", "liuren_yearly_timing", "jinkou"}),
+        ("六壬", {"liuren", "jinkou"}),
         (
             "natal",
             {
                 "human_design",
                 "vedic_chart",
                 "astrology_chart",
-                "bazi_overview",
+                "bazi_birth_chart",
                 "ziwei_birth_chart",
             },
         ),
@@ -569,9 +579,7 @@ def test_discovery_synonyms_contain_no_life_topic_routing() -> None:
         (
             "flying stars",
             {
-                "fengshui_annual_stars",
-                "fengshui_monthly_stars",
-                "fengshui_xuankong_house_chart",
+                "fengshui_flying_stars",
             },
         ),
         (
@@ -581,7 +589,7 @@ def test_discovery_synonyms_contain_no_life_topic_routing() -> None:
                 "ziwei_timing",
                 "western_timing",
                 "vimshottari_dasha",
-                "fengshui_annual_stars",
+                "fengshui_flying_stars",
             },
         ),
         ("dasha", {"vimshottari_dasha"}),
@@ -605,10 +613,13 @@ def test_natural_query_ranking_and_empty_miss() -> None:
         "bazi_compatibility",
         "mayan_calendar",
         "numerology",
+        "relationship_chart",
         "sukuyo_compatibility",
+        "vedic_compatibility",
+        "ziwei_compatibility",
+        "human_design",
     } <= matched
-    assert "relationship_chart" not in matched
-    assert "human_design" not in matched
+    assert "guolao_chart" not in matched
 
     miss = discover_specs(all_catalog(), q="zxqvbnm_nonexistent")
     assert miss["matched_count"] == 0

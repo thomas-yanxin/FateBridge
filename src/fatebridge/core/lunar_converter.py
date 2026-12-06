@@ -62,7 +62,7 @@ class LunarAuditProvenance(TypedDict):
 
 class LunarToSolarResult(TypedDict):
     analysis_type: Literal["lunar_to_solar"]
-    status: Literal["ok", "partial"]
+    status: Literal["complete", "partial"]
     leap_month_ambiguous: bool
     lunar_year: int
     lunar_month: int
@@ -366,7 +366,7 @@ def lunar_to_solar(
     only = candidates[0]
     return {
         "analysis_type": "lunar_to_solar",
-        "status": "ok",
+        "status": "complete",
         "leap_month_ambiguous": False,
         "lunar_year": lunar_year,
         "lunar_month": lunar_month,

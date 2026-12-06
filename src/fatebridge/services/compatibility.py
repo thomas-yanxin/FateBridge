@@ -46,6 +46,7 @@ from fatebridge.core.ziwei.tables import (
 from fatebridge.services.birth_context import build_birth_computation_context
 from fatebridge.services.birth_payload import build_destiny_payload
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
+from fatebridge.utils.birth_time_window import shichen_candidates_for_window
 from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.data import STEM_ELEMENTS, Element
 from fatebridge.utils.errors import ParameterError
@@ -369,14 +370,15 @@ def _resolve_vedic_person_inputs(
             )
 
     if birth_time_unknown:
-        if (
-            birth_hour is not None
-            or birth_second is not None
-            or birth_minute != 0
-        ):
+        if birth_hour is not None or birth_second is not None or birth_minute != 0:
             raise ParameterError(
                 f"{prefix}birth_time_unknown=True 时不能提供具体时分秒。",
-                [{"path": f"{prefix}birth_hour", "code": "conflicting_unknown_birth_time"}],
+                [
+                    {
+                        "path": f"{prefix}birth_hour",
+                        "code": "conflicting_unknown_birth_time",
+                    }
+                ],
             )
         ref_birth = build_astro_birth_info(
             birth_year=birth_year,
@@ -451,9 +453,7 @@ def _resolve_vedic_person_inputs(
             },
             lunar_states=tuple(states),
             candidate_padas_by_group=tuple(
-                tuple(
-                    padas_by_group[(s.rashi_index, s.nakshatra_index, s.vashya)]
-                )
+                tuple(padas_by_group[(s.rashi_index, s.nakshatra_index, s.vashya)])
                 for s in states
             ),
             mars_house=None,
@@ -601,9 +601,12 @@ def calculate_vedic_compatibility(
     )
 
     if p1.birth_time_unknown or p2.birth_time_unknown:
-        manglik_dosha: dict[str, JsonValue] | Literal[
-            "unavailable_unknown_birth_time", "unavailable_unresolved_ascendant"
-        ] = "unavailable_unknown_birth_time"
+        manglik_dosha: (
+            dict[str, JsonValue]
+            | Literal[
+                "unavailable_unknown_birth_time", "unavailable_unresolved_ascendant"
+            ]
+        ) = "unavailable_unknown_birth_time"
     elif p1.mars_house is None or p2.mars_house is None:
         manglik_dosha = "unavailable_unresolved_ascendant"
     else:
@@ -652,16 +655,17 @@ def calculate_vedic_compatibility(
                 cancellations = list(
                     cast(list[JsonValue], core_res["parihara_cancellations"])
                 )
-                if "nadi_dosha_cancelled_same_nakshatra_different_pada" not in cancellations:
+                if (
+                    "nadi_dosha_cancelled_same_nakshatra_different_pada"
+                    not in cancellations
+                ):
                     cancellations.append(
                         "nadi_dosha_cancelled_same_nakshatra_different_pada"
                     )
                 core_res["parihara_cancellations"] = cancellations
-            cov_mode: str = (
-                "untimed_lunar_invariant" if unknown_persons else "timed"
-            )
+            cov_mode: str = "untimed_lunar_invariant" if unknown_persons else "timed"
             out: dict[str, JsonValue] = {
-                "status": "ok",
+                "status": "complete",
                 "person_info": {
                     "person1": p1.person_info,
                     "person2": p2.person_info,
@@ -770,7 +774,8 @@ def _build_ziwei_person_info(
     birth_year: int,
     birth_month: int,
     birth_day: int,
-    birth_hour: int,
+    birth_hour: int | None,
+    birth_time_unknown: bool,
     birth_minute: int,
     birth_second: int | None,
     gender: Gender,
@@ -786,9 +791,8 @@ def _build_ziwei_person_info(
         "birth_year": birth_year,
         "birth_month": birth_month,
         "birth_day": birth_day,
-        "birth_hour": birth_hour,
-        "birth_time_unknown": False,
-        "birth_minute": birth_minute,
+        "birth_hour": None if birth_time_unknown else birth_hour,
+        "birth_time_unknown": birth_time_unknown,
         "gender": gender or "unknown",
         "birth_place": birth_place or "未提供",
         "birth_timezone": birth_timezone,
@@ -797,9 +801,112 @@ def _build_ziwei_person_info(
         "use_true_solar_time": use_true_solar_time,
         "true_solar_explicit": true_solar_explicit,
     }
-    if birth_second is not None:
-        payload["birth_second"] = birth_second
+    if not birth_time_unknown:
+        payload["birth_minute"] = birth_minute
+        if birth_second is not None:
+            payload["birth_second"] = birth_second
     return PersonInfo.model_validate(payload)
+
+
+def _ziwei_unknown_compat_bundle(
+    person: PersonInfo,
+    *,
+    birth_utc_offset: str | None,
+    school: str,
+    astro_type: str,
+    rule_profile: str,
+    sihua_source: str,
+    brightness_source: ZiweiBrightnessSource,
+    day_divide: str,
+    year_boundary_policy: str,
+    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None,
+) -> tuple[dict[str, JsonValue], list[dict[str, JsonValue]], dict[str, object]]:
+    cands = shichen_candidates_for_window(
+        "00:00", "23:59" if day_divide == "forward" else "22:59"
+    )
+    cand_rows: list[dict[str, JsonValue]] = []
+    ref_chart: dict[str, object] | None = None
+    year_stems: set[str] = set()
+    lunar_keys: set[tuple[object, ...]] = set()
+    for cand in cands:
+        cand_person = person.model_copy(
+            update={
+                "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
+                "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
+                "birth_second": None,
+                "birth_time_unknown": False,
+            }
+        )
+        cand_seed = build_ziwei_person_seed(
+            cand_person, birth_utc_offset=birth_utc_offset
+        )
+        chart = build_ziwei_chart(
+            cand_seed,
+            cand_person.gender or "unknown",
+            school=school,
+            astro_type=astro_type,
+            rule_profile=rule_profile,
+            sihua_source=sihua_source,
+            brightness_source=brightness_source,
+            day_divide=day_divide,
+            year_divide=year_boundary_policy,
+            natal_leap_month_policy=natal_leap_month_policy,
+            include_calendar_basis=False,
+        )
+        ming = chart["ming_gong"]
+        shen = chart["shen_gong"]
+        by_name = {p["palace_name"]: p for p in chart["palaces"]}
+        ming_palace = by_name.get(ming["name"], {})
+        cand_rows.append(
+            {
+                "slot_id": cast(JsonValue, cand["slot_id"]),
+                "shichen": cast(JsonValue, cand["shichen"]),
+                "time_range": cast(JsonValue, cand["time_range"]),
+                "ming_palace_branch": cast(JsonValue, ming.get("branch")),
+                "ming_palace_ganzhi": cast(JsonValue, ming_palace.get("palace_ganzhi")),
+                "shen_palace_branch": cast(JsonValue, shen.get("branch")),
+                "five_elements_class": cast(JsonValue, chart["wuxing_ju"].get("label")),
+            }
+        )
+        year_stems.add(str(chart["year_stem"]))
+        ld = chart["lunar_date"]
+        lunar_keys.add(
+            (ld.get("year"), ld.get("month"), ld.get("day"), ld.get("is_leap_month"))
+        )
+        if ref_chart is None:
+            ref_chart = chart
+    assert ref_chart is not None
+    noon_seed = build_ziwei_person_seed(
+        person.model_copy(
+            update={
+                "birth_hour": 12,
+                "birth_minute": 0,
+                "birth_second": None,
+                "birth_time_unknown": False,
+            }
+        ),
+        birth_utc_offset=birth_utc_offset,
+    )
+    summary: dict[str, JsonValue] = {
+        "name": person.name or "未提供",
+        "gender": canonical_gender(person.gender),
+        "birth_datetime": f"{person.birth_year:04d}-{person.birth_month:02d}-{person.birth_day:02d} (时段未知)",
+        "birth_time_unknown": True,
+        "birth_place": person.birth_place or "未提供",
+        "birth_timezone": noon_seed.timezone,
+        "birth_longitude": noon_seed.longitude,
+        "time_algorithm": "真太阳时" if noon_seed.applied_true_solar else "直接时间",
+        "ming_gong": None,
+        "shen_gong": None,
+        "wuxing_ju": None,
+        "year_stem": (
+            cast(JsonValue, ref_chart["year_stem"]) if len(year_stems) == 1 else None
+        ),
+        "lunar_date": (
+            cast(JsonValue, ref_chart["lunar_date"]) if len(lunar_keys) == 1 else None
+        ),
+    }
+    return summary, cand_rows, ref_chart
 
 
 def calculate_ziwei_compatibility(
@@ -807,7 +914,8 @@ def calculate_ziwei_compatibility(
     person1_birth_year: int,
     person1_birth_month: int,
     person1_birth_day: int,
-    person1_birth_hour: int,
+    person1_birth_hour: int | None = None,
+    person1_birth_time_unknown: bool = False,
     person1_birth_minute: int = 0,
     person1_birth_second: int | None = None,
     person1_name: str | None = None,
@@ -821,7 +929,8 @@ def calculate_ziwei_compatibility(
     person2_birth_year: int,
     person2_birth_month: int,
     person2_birth_day: int,
-    person2_birth_hour: int,
+    person2_birth_hour: int | None = None,
+    person2_birth_time_unknown: bool = False,
     person2_birth_minute: int = 0,
     person2_birth_second: int | None = None,
     person2_name: str | None = None,
@@ -839,7 +948,7 @@ def calculate_ziwei_compatibility(
     sihua_source: str = "rule_profile",
     brightness_source: ZiweiBrightnessSource = "rule_profile",
     day_divide: str = DEFAULT_ZIWEI_DAY_DIVIDE,
-    year_divide: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
+    year_boundary_policy: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
 ) -> dict[str, JsonValue]:
     """Build two Ziwei natal charts and compute bidirectional flying Sihua & palace overlay."""
     person1 = _build_ziwei_person_info(
@@ -848,6 +957,7 @@ def calculate_ziwei_compatibility(
         birth_month=person1_birth_month,
         birth_day=person1_birth_day,
         birth_hour=person1_birth_hour,
+        birth_time_unknown=person1_birth_time_unknown,
         birth_minute=person1_birth_minute,
         birth_second=person1_birth_second,
         gender=person1_gender,
@@ -864,6 +974,7 @@ def calculate_ziwei_compatibility(
         birth_month=person2_birth_month,
         birth_day=person2_birth_day,
         birth_hour=person2_birth_hour,
+        birth_time_unknown=person2_birth_time_unknown,
         birth_minute=person2_birth_minute,
         birth_second=person2_birth_second,
         gender=person2_gender,
@@ -874,6 +985,99 @@ def calculate_ziwei_compatibility(
         use_true_solar_time=person2_use_true_solar_time,
         true_solar_explicit=person2_true_solar_explicit,
     )
+
+    if person1_birth_time_unknown or person2_birth_time_unknown:
+        partial_person_summary: dict[str, JsonValue] = {}
+        extra_candidates: dict[str, JsonValue] = {}
+        ref_chart: dict[str, object] | None = None
+        for role, p, unknown, off in (
+            ("person1", person1, person1_birth_time_unknown, person1_birth_utc_offset),
+            ("person2", person2, person2_birth_time_unknown, person2_birth_utc_offset),
+        ):
+            if unknown:
+                p_summary, p_cands, r_chart = _ziwei_unknown_compat_bundle(
+                    p,
+                    birth_utc_offset=off,
+                    school=school,
+                    astro_type=astro_type,
+                    rule_profile=rule_profile,
+                    sihua_source=sihua_source,
+                    brightness_source=brightness_source,
+                    day_divide=day_divide,
+                    year_boundary_policy=year_boundary_policy,
+                    natal_leap_month_policy=natal_leap_month_policy,
+                )
+                partial_person_summary[role] = p_summary
+                extra_candidates[f"{role}_candidates"] = cast(JsonValue, p_cands)
+                if ref_chart is None:
+                    ref_chart = r_chart
+            else:
+                seed = build_ziwei_person_seed(p, birth_utc_offset=off)
+                chart = build_ziwei_chart(
+                    seed,
+                    p.gender or "unknown",
+                    school=school,
+                    astro_type=astro_type,
+                    rule_profile=rule_profile,
+                    sihua_source=sihua_source,
+                    brightness_source=brightness_source,
+                    day_divide=day_divide,
+                    year_divide=year_boundary_policy,
+                    natal_leap_month_policy=natal_leap_month_policy,
+                    include_calendar_basis=False,
+                )
+                partial_person_summary[role] = {
+                    "name": p.name or "未提供",
+                    "gender": canonical_gender(p.gender),
+                    "birth_datetime": format_birth_datetime_display(
+                        seed.input_datetime, include_minutes=True
+                    ),
+                    "normalized_birth_datetime": format_birth_datetime_display(
+                        seed.clock, include_minutes=True
+                    ),
+                    "birth_place": p.birth_place or "未提供",
+                    "birth_timezone": seed.timezone,
+                    "birth_longitude": seed.longitude,
+                    "time_algorithm": (
+                        "真太阳时" if seed.applied_true_solar else "直接时间"
+                    ),
+                    "ming_gong": cast(JsonValue, chart["ming_gong"]),
+                    "shen_gong": cast(JsonValue, chart["shen_gong"]),
+                    "wuxing_ju": cast(JsonValue, chart["wuxing_ju"]),
+                    "year_stem": cast(JsonValue, chart["year_stem"]),
+                    "lunar_date": cast(JsonValue, chart["lunar_date"]),
+                }
+                if ref_chart is None:
+                    ref_chart = chart
+        assert ref_chart is not None
+        ruleset = cast(dict[str, JsonValue], ref_chart.get("ruleset") or {})
+        return {
+            "status": "partial",
+            "school": cast(JsonValue, ref_chart["school"]),
+            "astro_type": cast(JsonValue, ref_chart["astro_type"]),
+            "person_info": partial_person_summary,
+            "coverage": {
+                "mode": "birth_time_unknown",
+                "person1_birth_time_unknown": person1_birth_time_unknown,
+                "person2_birth_time_unknown": person2_birth_time_unknown,
+            },
+            "unavailable_fields": [
+                "person1_to_person2_flying_sihua",
+                "person2_to_person1_flying_sihua",
+                "palace_overlay",
+            ],
+            **extra_candidates,
+            "provenance": {
+                "school": cast(JsonValue, ref_chart.get("school")),
+                "astro_type": cast(JsonValue, ref_chart.get("astro_type")),
+                "rule_profile": ruleset.get("id"),
+                "sihua_source": ruleset.get("sihua_source"),
+                "sihua_rule": ruleset.get("sihua_rule"),
+                "day_divide": ruleset.get("day_divide"),
+                "year_divide": ruleset.get("year_divide"),
+                "ruleset": dict(ruleset),
+            },
+        }
 
     seed1 = build_ziwei_person_seed(person1, birth_utc_offset=person1_birth_utc_offset)
     seed2 = build_ziwei_person_seed(person2, birth_utc_offset=person2_birth_utc_offset)
@@ -887,7 +1091,7 @@ def calculate_ziwei_compatibility(
         sihua_source=sihua_source,
         brightness_source=brightness_source,
         day_divide=day_divide,
-        year_divide=year_divide,
+        year_divide=year_boundary_policy,
         natal_leap_month_policy=natal_leap_month_policy,
         include_calendar_basis=False,
     )
@@ -900,7 +1104,7 @@ def calculate_ziwei_compatibility(
         sihua_source=sihua_source,
         brightness_source=brightness_source,
         day_divide=day_divide,
-        year_divide=year_divide,
+        year_divide=year_boundary_policy,
         natal_leap_month_policy=natal_leap_month_policy,
         include_calendar_basis=False,
     )
@@ -915,7 +1119,7 @@ def calculate_ziwei_compatibility(
     )
     overlay = build_ziwei_compatibility(chart1, chart2, sihua_rules=sihua_rules)
 
-    person_summary: dict[str, JsonValue] = {}
+    person_summary = {}
     for role, person, seed, chart in (
         ("person1", person1, seed1, chart1),
         ("person2", person2, seed2, chart2),
@@ -941,9 +1145,9 @@ def calculate_ziwei_compatibility(
         }
 
     return {
-        "status": "ok",
+        "status": "complete",
         "school": cast(JsonValue, chart1["school"]),
         "astro_type": cast(JsonValue, chart1["astro_type"]),
-        "person_info": person_summary,
+        "person_info": cast(JsonValue, person_summary),
         **overlay,
     }

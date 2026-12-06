@@ -420,3 +420,296 @@ class AstroElectionRequest(WesternEventClockFields):
                 {"path": "max_candidate_windows"},
             )
         return self
+
+
+class WesternEventChartRequest(WesternChartSystemFields, FateBridgeBaseRequest):
+    """Unified request model for horary, electional, and mundane ingress charts."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "requires analysis_place OR (analysis_longitude and analysis_latitude)",
+        "event_kind='horary'/'election' require analysis_month/analysis_day/analysis_hour",
+        "event_kind='mundane_ingress' forbids horary/election fields and sub-annual clock overrides",
+    )
+    input_profile: ClassVar[str | None] = "location"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "analysis_timezone",
+        "analysis_place",
+        "analysis_longitude",
+        "analysis_latitude",
+        "analysis_clock_basis",
+        "analysis_calendar",
+        "analysis_hour_origin",
+        "ut1_source",
+    )
+
+    event_kind: Literal["horary", "election", "mundane_ingress"] = Field(
+        description=(
+            "事件占星盘型：horary（卜卦盘）、election（择日盘）或 "
+            "mundane_ingress（世俗二分二至入宫盘）"
+        )
+    )
+    name: str | None = Field(default=None, description="Optional chart name")
+    house_system: HouseSystem | None = Field(  # type: ignore[assignment]
+        default=None,
+        description=(
+            "Canonical snake_case house system name; defaults to 'regiomontanus' for "
+            "horary/election and 'placidus' for mundane_ingress."
+        )
+        + TWELVE_HOUSE_SYSTEM_NOTE,
+    )
+    analysis_year: int = Field(description="Year of the event / ingress moment")
+    analysis_month: int | None = Field(
+        default=None,
+        ge=1,
+        le=12,
+        description="Month of the event moment (1-12; horary/election only)",
+    )
+    analysis_day: int | None = Field(
+        default=None,
+        ge=1,
+        le=31,
+        description="Day of the event moment (1-31; horary/election only)",
+    )
+    analysis_hour: int | None = Field(
+        default=None,
+        ge=0,
+        le=23,
+        description="Hour of the event moment (0-23; horary/election only)",
+    )
+    analysis_minute: int = Field(
+        default=0, ge=0, le=59, description="Minute of the event moment"
+    )
+    analysis_second: int = Field(
+        default=0,
+        ge=0,
+        le=59,
+        strict=True,
+        description="Confirmed whole second of the event clock label (0-59)",
+    )
+    analysis_clock_basis: Literal[
+        "civil", "local_mean_solar", "local_apparent_solar"
+    ] = Field(
+        default="civil", description="Explicit event clock basis (horary/election only)"
+    )
+    analysis_calendar: Literal["proleptic_gregorian", "julian"] = Field(
+        default="proleptic_gregorian",
+        description="Explicit calendar for horary/election event date labels",
+    )
+    analysis_hour_origin: Literal["midnight", "noon"] = Field(
+        default="midnight", description="Hour-label origin for horary/election"
+    )
+    ut1_source: Literal["swiss_delta_t", "iers_c04"] = Field(
+        default="swiss_delta_t", description="Earth-rotation source for horary/election"
+    )
+    analysis_timezone: str | None = Field(
+        default=None,
+        description="Civil timezone (IANA or UTC offset); defaults to '+08:00' for mundane_ingress",
+    )
+    analysis_utc_offset: str | None = Field(
+        default=None,
+        description="Confirmed civil UTC offset (±HH:MM or ±HH:MM:SS) for DST fold disambiguation",
+    )
+    analysis_longitude: float | None = Field(default=None, ge=-180, le=180)
+    analysis_latitude: float | None = Field(default=None, ge=-90, le=90)
+    analysis_place: str | None = Field(
+        default=None,
+        description="起盘地点名称（支持离线地名库自动补全坐标与民用时区）",
+    )
+    # horary fields
+    category: Literal[
+        "general",
+        "wealth",
+        "family",
+        "property",
+        "marriage",
+        "lawsuit",
+        "theft",
+        "travel",
+        "career",
+        "hope",
+        "enemy",
+    ] = "general"
+    quesited_house: int | None = Field(default=None, ge=1, le=12)
+    orb_profile: Literal["lilly_1647_p107_first", "lilly_1647_p107_second"] = (
+        "lilly_1647_p107_first"
+    )
+    radicality_context: LillyRadicalityContext | None = None
+    turned_from_house: int | None = Field(default=None, ge=1, le=12)
+    turned_house: int | None = Field(default=None, ge=1, le=12)
+    # election fields
+    topic_id: Literal[
+        "marriage",
+        "business",
+        "move_in",
+        "buy_property",
+        "trade",
+        "buy_car",
+        "contract",
+        "travel",
+        "job_hunt",
+        "general",
+    ] = "general"
+    search_window_hours: int = Field(default=0, ge=0, le=168)
+    max_candidate_windows: int | None = Field(default=None, ge=1, le=169)
+    # mundane fields
+    ingress_term: CardinalIngress = Field(
+        default="vernal_equinox",
+        description="Cardinal ingress (mundane_ingress only): vernal_equinox/summer_solstice/autumnal_equinox/winter_solstice",
+    )
+    high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
+        default="error",
+        description="High-latitude quadrant fallback (mundane_ingress only)",
+    )
+
+    @model_validator(mode="after")
+    def _validate_event_kind(self) -> "WesternEventChartRequest":
+        horary_fields = frozenset(
+            {
+                "category",
+                "quesited_house",
+                "orb_profile",
+                "radicality_context",
+                "turned_from_house",
+                "turned_house",
+            }
+        )
+        election_fields = frozenset(
+            {"topic_id", "search_window_hours", "max_candidate_windows"}
+        )
+        mundane_fields = frozenset({"ingress_term", "high_latitude_fallback"})
+        mundane_forbidden_clock = frozenset(
+            {
+                "analysis_month",
+                "analysis_day",
+                "analysis_hour",
+                "analysis_minute",
+                "analysis_second",
+                "analysis_clock_basis",
+                "analysis_calendar",
+                "analysis_hour_origin",
+                "ut1_source",
+                "analysis_utc_offset",
+            }
+        )
+        fields_set = self.model_fields_set
+        for group, owner in (
+            (horary_fields, "horary"),
+            (election_fields, "election"),
+            (mundane_fields, "mundane_ingress"),
+        ):
+            if self.event_kind != owner:
+                bad = sorted(fields_set & group)
+                if bad:
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"{bad[0]} 仅可用于 event_kind='{owner}'",
+                        {"path": bad[0]},
+                    )
+        if self.event_kind == "mundane_ingress":
+            bad_clock = sorted(fields_set & mundane_forbidden_clock)
+            if bad_clock:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"{bad_clock[0]} 不适用于 event_kind='mundane_ingress'",
+                    {"path": bad_clock[0]},
+                )
+
+        if "house_system" in fields_set and self.house_system is None:
+            raise PydanticCustomError(
+                "invalid_house_system",
+                "house_system must be a supported canonical snake_case house system name.",
+            )
+        effective_house: HouseSystem = (
+            self.house_system
+            if self.house_system is not None
+            else (
+                "placidus" if self.event_kind == "mundane_ingress" else "regiomontanus"
+            )
+        )
+        self.house_system = effective_house
+
+        if self.event_kind == "mundane_ingress":
+            tz = (
+                self.analysis_timezone
+                if self.analysis_timezone is not None
+                else "+08:00"
+            )
+            mreq = AstroMundaneRequest(
+                name=self.name,
+                analysis_year=self.analysis_year,
+                ingress_term=self.ingress_term,
+                analysis_longitude=self.analysis_longitude,
+                analysis_latitude=self.analysis_latitude,
+                analysis_place=self.analysis_place,
+                analysis_timezone=tz,
+                house_system=effective_house,
+                zodiac_type=self.zodiac_type,
+                high_latitude_fallback=self.high_latitude_fallback,
+            )
+            self.analysis_longitude = mreq.analysis_longitude
+            self.analysis_latitude = mreq.analysis_latitude
+            self.analysis_timezone = mreq.analysis_timezone
+            return self
+
+        for required_part in ("analysis_month", "analysis_day", "analysis_hour"):
+            if getattr(self, required_part) is None:
+                raise PydanticCustomError(
+                    "missing_event_clock",
+                    f"event_kind='{self.event_kind}' 须提供 {required_part}",
+                    {"path": required_part},
+                )
+        assert self.analysis_month is not None
+        assert self.analysis_day is not None
+        assert self.analysis_hour is not None
+
+        common_clock: dict[str, object] = {
+            "name": self.name,
+            "analysis_hour_origin": self.analysis_hour_origin,
+            "analysis_calendar": self.analysis_calendar,
+            "analysis_year": self.analysis_year,
+            "analysis_month": self.analysis_month,
+            "analysis_day": self.analysis_day,
+            "analysis_hour": self.analysis_hour,
+            "analysis_minute": self.analysis_minute,
+            "analysis_second": self.analysis_second,
+            "analysis_clock_basis": self.analysis_clock_basis,
+            "ut1_source": self.ut1_source,
+            "analysis_timezone": self.analysis_timezone,
+            "analysis_utc_offset": self.analysis_utc_offset,
+            "analysis_longitude": self.analysis_longitude,
+            "analysis_latitude": self.analysis_latitude,
+            "analysis_place": self.analysis_place,
+            "house_system": effective_house,
+            "zodiac_type": self.zodiac_type,
+        }
+        if self.event_kind == "horary":
+            hreq = AstroHoraryRequest.model_validate(
+                {
+                    **common_clock,
+                    "category": self.category,
+                    "quesited_house": self.quesited_house,
+                    "orb_profile": self.orb_profile,
+                    "radicality_context": self.radicality_context,
+                    "turned_from_house": self.turned_from_house,
+                    "turned_house": self.turned_house,
+                }
+            )
+            self.analysis_longitude = hreq.analysis_longitude
+            self.analysis_latitude = hreq.analysis_latitude
+            self.analysis_timezone = hreq.analysis_timezone
+        else:
+            e_kwargs: dict[str, object] = {
+                **common_clock,
+                "topic_id": self.topic_id,
+                "search_window_hours": self.search_window_hours,
+            }
+            if "max_candidate_windows" in fields_set:
+                e_kwargs["max_candidate_windows"] = self.max_candidate_windows
+            ereq = AstroElectionRequest.model_validate(e_kwargs)
+            self.analysis_longitude = ereq.analysis_longitude
+            self.analysis_latitude = ereq.analysis_latitude
+            self.analysis_timezone = ereq.analysis_timezone
+        return self
+
+    def service_inputs(self) -> dict[str, object]:
+        return self.model_dump(exclude={"analysis_place"})

@@ -106,20 +106,15 @@ FORBIDDEN_SINGLE_TOOL_WRAPPER_KEYS: dict[str, tuple[str, ...]] = {
     "vedic_chart": ("vedic_chart",),
     "vimshottari_dasha": ("vimshottari",),
     "guolao_chart": ("guolao",),
-    "solar_return": ("solar_return",),
-    "lunar_return": ("lunar_return",),
+    "western_return": ("solar_return", "lunar_return"),
     "transit_chart": ("transit_chart",),
     "qimen": ("qimen",),
-    "liuren_chart": ("liuren",),
     "taiyi": ("taiyi",),
     "jinkou": ("jinkou",),
     "four_gua_combination": ("tongshefa",),
-    "meihua_cast": ("meihua",),
-    "meihua_time_cast": ("meihua",),
-    "election_chart": ("election",),
-    "horary_chart": ("horary_chart",),
-    "balbillus_periods": ("balbillus",),
-    "planetary_arc_directions": ("planetary_arc",),
+    "meihua": ("meihua",),
+    "western_event_chart": ("election", "horary_chart"),
+    "western_lifespan_technique": ("balbillus", "planetary_arc"),
 }
 
 FORBIDDEN_LEGACY_ASTRO_ENTITY_FIELDS: frozenset[str] = frozenset(
@@ -185,7 +180,7 @@ def _walk_json_schema(
 def test_input_schemas_strict_snake_case_keys_enums_and_no_legacy_fields() -> None:
     """Every registered ToolSpec input schema uses strict snake_case properties & enums and zero legacy fields."""
     catalog = all_catalog()
-    assert len(catalog) >= 80
+    assert len(catalog) == 59
 
     non_snake_properties: list[tuple[str, str, str]] = []
     non_snake_enums: list[tuple[str, str, str]] = []
@@ -248,6 +243,10 @@ def test_output_contracts_strict_snake_case_flat_envelopes_and_unified_astro_ent
     assert (
         not wrapper_violations
     ), f"Gratuitous single-tool wrapper keys remain: {wrapper_violations}"
+
+    from fatebridge.core.contracts.sanshi import LiurenChartOutput
+
+    assert "liuren" not in LiurenChartOutput.model_fields
 
     # Vedic varga charts use lowercase d1..d60, never D1..D60.
     vedic_schema = by_name["vedic_chart"].output_model.model_json_schema()
@@ -327,7 +326,7 @@ def test_universal_batch_subjects_and_context_interoperability_across_16_tools()
             },
             "as_of": "2026-10-12T04:00:00Z",
             "calls": [
-                {"id": "bazi", "tool": "bazi_overview", "subject": "p1"},
+                {"id": "bazi", "tool": "bazi_birth_chart", "subject": "p1"},
                 {"id": "ziwei", "tool": "ziwei_birth_chart", "subject": "p1"},
                 {"id": "heluo", "tool": "heluo", "subject": "p1"},
                 {"id": "canping", "tool": "canping", "subject": "p1"},
@@ -336,7 +335,12 @@ def test_universal_batch_subjects_and_context_interoperability_across_16_tools()
                 {"id": "guolao", "tool": "guolao_chart", "subject": "p1"},
                 {"id": "hd", "tool": "human_design", "subject": "p1"},
                 {"id": "astro", "tool": "astrology_chart", "subject": "p1"},
-                {"id": "sr", "tool": "solar_return", "subject": "p1"},
+                {
+                    "id": "sr",
+                    "tool": "western_return",
+                    "subject": "p1",
+                    "arguments": {"return_type": "solar"},
+                },
                 {
                     "id": "transit",
                     "tool": "transit_chart",
@@ -345,9 +349,17 @@ def test_universal_batch_subjects_and_context_interoperability_across_16_tools()
                 },
                 {"id": "qimen", "tool": "qimen"},
                 {"id": "liuyao", "tool": "liuyao"},
-                {"id": "horary", "tool": "horary_chart"},
+                {
+                    "id": "horary",
+                    "tool": "western_event_chart",
+                    "arguments": {"event_kind": "horary"},
+                },
                 {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"},
-                {"id": "annual_stars", "tool": "fengshui_annual_stars"},
+                {
+                    "id": "annual_stars",
+                    "tool": "fengshui_flying_stars",
+                    "arguments": {"scope": "annual"},
+                },
             ],
         }
     )
@@ -448,7 +460,7 @@ def test_legacy_gender_and_house_system_inputs_fail_with_validation_error() -> N
         "birth_place": "北京",
     }
     for bad_gender in ("男", "女", "m", "f", "1", True):
-        err = fatebridge.run("bazi_overview", {**base_bazi, "gender": bad_gender})
+        err = fatebridge.run("bazi_birth_chart", {**base_bazi, "gender": bad_gender})
         assert err["error_code"] == "validation_error", (bad_gender, err)
 
     base_astro = {
@@ -519,11 +531,11 @@ def test_naming_unification_guards() -> None:
     assert "solar_terms" in SolarTermsForYearOutput.model_fields
     assert "solar_terms" in SolarTermTimelineOutput.model_fields
 
-    # 4. Minggua uses effective_birth_year; Feng Shui views match; Sukuyo REST route unified
+    # 4. Minggua uses effective_birth_year + canonical birth_year; Feng Shui views match; Sukuyo REST route unified
     assert "effective_birth_year" in MingguaRequest.model_fields
-    assert "birth_year" not in MingguaRequest.model_fields
-    assert "annual_stars_details" in get_spec("fengshui_annual_stars").omit_views
-    assert "monthly_stars_details" in get_spec("fengshui_monthly_stars").omit_views
+    assert "birth_year" in MingguaRequest.model_fields
+    assert "annual_stars_details" in get_spec("fengshui_flying_stars").omit_views
+    assert "monthly_stars_details" in get_spec("fengshui_flying_stars").omit_views
     assert get_spec("sukuyo_compatibility").rest_path == "/api/sukuyo/compatibility"
 
     # 5. Discovery: order-invariant shared_profiles, run_batch alias, and clear counts
@@ -536,8 +548,8 @@ def test_naming_unification_guards() -> None:
     batch_alias = fatebridge.discover(tool="run_batch")
     assert batch_direct == batch_alias
 
-    dice_first = fatebridge.discover(tools=["astrology_dice", "horary_chart"])
-    horary_first = fatebridge.discover(tools=["horary_chart", "astrology_dice"])
+    dice_first = fatebridge.discover(tools=["astrology_dice", "western_event_chart"])
+    horary_first = fatebridge.discover(tools=["western_event_chart", "astrology_dice"])
     assert dice_first["shared_profiles"] == horary_first["shared_profiles"]
 
 

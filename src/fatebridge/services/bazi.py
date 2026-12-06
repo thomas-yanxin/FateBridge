@@ -35,6 +35,7 @@ from fatebridge.services.timing_state import (
     format_dayun_section,
 )
 from fatebridge.utils.birth_input import PersonInfo
+from fatebridge.utils.birth_time_window import shichen_candidates_for_window
 from fatebridge.utils.data import get_shishen
 
 
@@ -414,7 +415,127 @@ def calculate_bazi_birth(
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     changsheng_school: ChangshengSchool = "fire_earth_same_palace",
     duty_profile: DutyProfile = "sanming",
+    birth_time_window: list[str] | None = None,
 ) -> dict[str, Any]:
+    if birth_time_window is not None:
+        start_hm, end_hm = birth_time_window[0], birth_time_window[1]
+        win_candidates = shichen_candidates_for_window(start_hm, end_hm)
+        if len(win_candidates) == 1:
+            cand = win_candidates[0]
+            cand_person = person.model_copy(
+                update={
+                    "birth_hour": cand["representative_hour"],
+                    "birth_minute": cand["representative_minute"],
+                    "birth_second": None,
+                    "birth_time_unknown": False,
+                }
+            )
+            single_result = calculate_bazi_birth(
+                cand_person,
+                analysis_year=analysis_year,
+                analysis_month=analysis_month,
+                analysis_day=analysis_day,
+                zi_hour_policy=zi_hour_policy,
+                changsheng_school=changsheng_school,
+                duty_profile=duty_profile,
+            )
+            single_result["status"] = "complete"
+            single_result["birth_time_window"] = {
+                "window": [start_hm, end_hm],
+                "shichen_count": 1,
+                "resolved_shichen": cand["shichen"],
+                "slot_id": cand["slot_id"],
+                "time_range": cand["time_range"],
+            }
+            single_result["coverage"] = {
+                "mode": "birth_time_window",
+                "window": [start_hm, end_hm],
+                "shichen_count": 1,
+            }
+            return single_result
+
+        unknown_person = person.model_copy(
+            update={
+                "birth_hour": None,
+                "birth_minute": 0,
+                "birth_second": None,
+                "birth_time_unknown": True,
+            }
+        )
+        partial_result = calculate_bazi_birth(
+            unknown_person,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+        cand_entries: list[dict[str, Any]] = []
+        for cand in win_candidates:
+            cand_person = person.model_copy(
+                update={
+                    "birth_hour": cand["representative_hour"],
+                    "birth_minute": cand["representative_minute"],
+                    "birth_second": None,
+                    "birth_time_unknown": False,
+                }
+            )
+            cand_ctx = build_birth_computation_context(
+                cand_person,
+                zi_hour_policy=zi_hour_policy,
+                changsheng_school=changsheng_school,
+                duty_profile=duty_profile,
+            )
+            cand_payload = build_destiny_payload(
+                cand_ctx, analysis_type="bazi_birth_chart"
+            )
+            cand_entries.append(
+                {
+                    "slot_id": cand["slot_id"],
+                    "shichen": cand["shichen"],
+                    "time_range": cand["time_range"],
+                    "overlap_range": cand["overlap_range"],
+                    "four_pillars": cand_payload["four_pillars"],
+                    "hour_pillar": cand_payload["four_pillars"]["hour"],
+                    "day_master_strength": cand_payload["day_master"]["strength"],
+                    "dominant_structure": cand_payload["structure_profile"][
+                        "dominant_structure"
+                    ],
+                    "useful_elements": cand_payload["favorable_elements"],
+                    "avoid_elements": cand_payload["avoid_elements"],
+                }
+            )
+        existing_coverage = partial_result.get("coverage") or {}
+        partial_result["status"] = "partial"
+        partial_result["birth_time_window"] = {
+            "window": [start_hm, end_hm],
+            "shichen_count": len(win_candidates),
+        }
+        window_coverage: dict[str, Any] = {
+            "mode": "birth_time_window",
+            "window": [start_hm, end_hm],
+            "candidate_count": len(win_candidates),
+            "omitted_from_single_adjudication": [
+                "hour_pillar",
+                "day_master.strength",
+                "favorable_elements",
+            ],
+        }
+        if existing_coverage.get("boundary_sensitive_pillars"):
+            window_coverage["boundary_sensitive_pillars"] = existing_coverage[
+                "boundary_sensitive_pillars"
+            ]
+        partial_result["coverage"] = window_coverage
+        partial_result["unavailable_fields"] = [
+            "hour_pillar",
+            "day_master.strength",
+            "favorable_elements",
+            "dominant_structure",
+        ]
+        partial_result["birth_time_window_candidates"] = cand_entries
+        return partial_result
+
     birth_context = build_birth_computation_context(
         person,
         zi_hour_policy=zi_hour_policy,

@@ -22,7 +22,7 @@
 
 FateBridge 为 AI 应用提供本地术数、占星与心理测量计算，通过 **MCP、REST API、CLI 与 Python SDK** 返回结构化事实、时间口径与运行回执。对话模型和界面由接入应用提供，计算服务无需 LLM API Key。
 
-当前源码提供 **86 个业务 REST 路由**（另提供 `/api/batch` 批处理入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **86 项业务能力**，覆盖 **14 个 family**。目录共有 86 条记录，CLI 可执行 86 条。实时接口与参数请直接通过 `fatebridge discover`、`GET /api/tools` 或 MCP `discover_tools` 查询。
+当前源码提供 **59 个业务 REST 路由**（另提供 `/api/batch` 批处理入口，并在 `/mcp` 挂载 Streamable HTTP MCP 入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **59 项业务能力**，覆盖 **13 个 family**。目录共有 59 条记录，CLI 可执行 59 条。实时接口与参数请直接通过 `fatebridge discover`、`GET /api/tools` 或 MCP `discover_tools` 查询；Agent 消费技能见 [skills/fatebridge/SKILL.md](skills/fatebridge/SKILL.md)。
 
 ## 60 秒快速开始
 
@@ -72,7 +72,7 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
   },
   "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
-    {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
+    {"id": "bazi", "tool": "bazi_birth_chart", "subject": "p1", "fields": ["four_pillars", "day_master"]},
     {"id": "compat", "tool": "bazi_compatibility", "subjects": ["p1", "p2"], "arguments": {"relationship_type": "marriage"}, "fields": ["natal_contexts", "cross_chart_relations"]},
     {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
     {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}

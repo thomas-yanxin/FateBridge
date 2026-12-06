@@ -105,6 +105,12 @@ def test_batch_unknown_birth_time_blocks_defaults_backfill() -> None:
         [
             {"id": "bz", "tool": "bazi_birth_chart", "subject": "p1"},
             {"id": "wst", "tool": "astrology_chart", "subject": "p1"},
+            {
+                "id": "zr",
+                "tool": "hellenistic_timing",
+                "subject": "p1",
+                "arguments": {"technique": "zodiacal_releasing"},
+            },
         ],
         subjects={
             "p1": {
@@ -122,8 +128,11 @@ def test_batch_unknown_birth_time_blocks_defaults_backfill() -> None:
     assert by_id["bz"]["ok"] is True
     assert by_id["bz"]["result"]["coverage"]["mode"] == "three_pillars_hour_unknown"
     assert "day" in by_id["bz"]["result"]["coverage"]["boundary_sensitive_pillars"]
-    assert by_id["wst"]["ok"] is False
-    assert by_id["wst"]["error"]["error_code"] == "validation_error"
+    assert by_id["wst"]["ok"] is True
+    assert by_id["wst"]["result"]["status"] == "partial"
+    assert by_id["wst"]["result"]["angles"] is None
+    assert by_id["zr"]["ok"] is False
+    assert by_id["zr"]["error"]["error_code"] == "validation_error"
 
 
 def test_batch_true_solar_cache_order_and_stop_on_error() -> None:
@@ -146,7 +155,7 @@ def test_batch_true_solar_cache_order_and_stop_on_error() -> None:
                 "subject": "p1",
                 "arguments": {"use_true_solar_time": True},
             },
-            {"id": "tail", "tool": "bazi_overview", "subject": "p1"},
+            {"id": "tail", "tool": "bazi_birth_chart", "subject": "p1"},
         ],
         subjects={"p1": subject},
         stop_on_error=True,
@@ -197,7 +206,11 @@ def test_batch_context_dst_fold_and_gap_rejected_consistently() -> None:
     fold = fatebridge.batch(
         [
             {"id": "qm", "tool": "qimen"},
-            {"id": "fs", "tool": "fengshui_monthly_stars"},
+            {
+                "id": "fs",
+                "tool": "fengshui_flying_stars",
+                "arguments": {"scope": "monthly"},
+            },
         ],
         context={
             "analysis_year": 2026,
@@ -216,7 +229,11 @@ def test_batch_context_dst_fold_and_gap_rejected_consistently() -> None:
     gap = fatebridge.batch(
         [
             {"id": "qm", "tool": "qimen"},
-            {"id": "fs", "tool": "fengshui_monthly_stars"},
+            {
+                "id": "fs",
+                "tool": "fengshui_flying_stars",
+                "arguments": {"scope": "monthly"},
+            },
         ],
         context={
             "analysis_year": 2026,
@@ -243,7 +260,7 @@ def test_discovery_brief_profile_immutable_across_queries() -> None:
     compat_before = fatebridge.discover(tool="bazi_compatibility")["shared_profiles"]
     rel_before = fatebridge.discover(tool="relationship_chart")["shared_profiles"]
     fatebridge.discover(tool="canping")
-    fatebridge.discover(tool="bazi_overview")
+    fatebridge.discover(tool="bazi_birth_chart")
     compat_after = fatebridge.discover(tool="bazi_compatibility")["shared_profiles"]
     rel_after = fatebridge.discover(tool="relationship_chart")["shared_profiles"]
     assert compat_before == compat_after
@@ -388,8 +405,9 @@ def test_ziwei_timing_cny_boundary_uses_local_timezone() -> None:
 def test_bazi_daily_timing_respects_day_rollover_at_23() -> None:
     """At Beijing 2024-02-09 23:30 under day_rollover_at_23, daily_timeline marks 甲辰."""
     res = fatebridge.run(
-        "bazi_daily_timing",
+        "bazi_timing",
         {
+            "scope": "daily",
             **_MALE_BEIJING,
             "birth_longitude": 116.4074,
             "analysis_year": 2024,
@@ -465,12 +483,12 @@ def test_fengshui_assess_preserves_top_level_timezone() -> None:
         ],
         "effective_year": 2024,
         "analysis_timezone": "America/New_York",
-        "query_at": "2024-02-09T11:30:00-05:00",
+        "analysis_datetime": "2024-02-09T11:30:00-05:00",
     }
     without_monthly = fatebridge.run("fengshui_assess", base)
     with_monthly = fatebridge.run(
         "fengshui_assess",
-        {**base, "monthly": {"query_at": "2024-02-09T11:30:00-05:00"}},
+        {**base, "monthly": {"analysis_datetime": "2024-02-09T11:30:00-05:00"}},
     )
     assert (
         without_monthly["layers"]["monthly_stars"]
@@ -489,10 +507,8 @@ def test_semantic_discovery_and_trimmed_mcp_batch_example(
     """q='八字 时辰未知' surfaces three-pillar tools; trimmed MCP batch example has only exposed tools."""
     found = [row["tool"] for row in fatebridge.discover(q="八字 时辰未知")["tools"]]
     assert {
-        "bazi_overview",
         "bazi_birth_chart",
         "bazi_timing",
-        "bazi_monthly_timing",
     } <= set(found)
 
     monkeypatch.setenv("FATEBRIDGE_MCP_FAMILIES", "knowledge")
@@ -514,14 +530,14 @@ def test_openapi_window_policy_and_standalone_full_schemas() -> None:
     """OpenAPI exposes x-window-policy; multi-tool detail='full' emits standalone schemas."""
     client = TestClient(api.app)
     schema = client.get("/openapi.json").json()
-    monthly_ref = schema["paths"]["/api/fengshui/monthly-stars"]["post"]["requestBody"][
+    monthly_ref = schema["paths"]["/api/fengshui/flying-stars"]["post"]["requestBody"][
         "content"
     ]["application/json"]["schema"]["$ref"]
     comp_name = monthly_ref.split("/")[-1]
     assert "x-window-policy" in schema["components"]["schemas"][comp_name]
 
     full = fatebridge.discover(
-        tools=["bazi_overview", "ziwei_birth_chart"], detail="full"
+        tools=["bazi_birth_chart", "ziwei_birth_chart"], detail="full"
     )
     for entry in full["tools"]:
         assert not _external_schema_refs(entry["input_schema"])
@@ -749,10 +765,10 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
     # Without --tool or run_metadata.tool_name, view names are not guessed via analysis_type.
     bazi_file = tmp_path / "bazi_no_meta.json"
     bazi_slim = fatebridge.run(
-        "bazi_overview", _MALE_BEIJING, include=["calendar_basis"]
+        "bazi_birth_chart", _MALE_BEIJING, include=["calendar_basis"]
     )
     bazi_slim.pop("run_metadata", None)
-    bazi_slim["analysis_type"] = "bazi_overview"
+    bazi_slim["analysis_type"] = "bazi_birth_chart"
     bazi_file.write_text(json.dumps(bazi_slim), encoding="utf-8")
     c_no_guess, d_no_guess = _run_cli_json(
         ["read", str(bazi_file), "--fields", "calendar_basis"]
@@ -764,7 +780,7 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
             "read",
             str(bazi_file),
             "--tool",
-            "bazi_overview",
+            "bazi_birth_chart",
             "--fields",
             "calendar_basis",
         ]
@@ -815,7 +831,9 @@ def test_uniform_errors_readiness_doctor_and_fetch_data(
 
     rest = TestClient(api.app)
     assert rest.get("/nonexistent-route").json()["error_code"] == "not_found"
-    assert rest.get("/api/bazi/overview").json()["error_code"] == "method_not_allowed"
+    assert (
+        rest.get("/api/bazi/birth-chart").json()["error_code"] == "method_not_allowed"
+    )
 
     async def _mcp_miss() -> dict[str, Any]:
         async with Client(create_mcp_app()) as client:

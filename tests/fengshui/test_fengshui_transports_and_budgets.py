@@ -40,21 +40,31 @@ AS_OF = "2026-10-12T12:00:00+08:00"
 STANDALONE_TOOLS = (
     "fengshui_directions",
     "fengshui_minggua",
-    "fengshui_bazhai",
-    "fengshui_jinsuo",
-    "fengshui_annual_stars",
-    "fengshui_monthly_stars",
-    "fengshui_xuankong_house_chart",
+    "fengshui_school_analysis",
+    "fengshui_flying_stars",
 )
 
 LIGHT_STANDALONE_TOOLS = (
     "fengshui_directions",
     "fengshui_minggua",
-    "fengshui_jinsuo",
-    "fengshui_annual_stars",
-    "fengshui_monthly_stars",
-    "fengshui_xuankong_house_chart",
+    "fengshui_flying_stars",
 )
+
+_CASE_TOOL_OVERRIDES: dict[str, tuple[str, dict[str, object]]] = {
+    "bazhai": ("school_analysis", {"school": "bazhai"}),
+    "jinsuo": ("school_analysis", {"school": "jinsuo"}),
+    "annual_stars": ("flying_stars", {"scope": "annual"}),
+    "monthly_stars": ("flying_stars", {"scope": "monthly"}),
+    "xuankong_house_chart": ("flying_stars", {"scope": "house_chart"}),
+}
+
+
+def _spec_and_inputs(name: str) -> tuple[Any, dict[str, Any]]:
+    if name in _CASE_TOOL_OVERRIDES:
+        tool_key, extra = _CASE_TOOL_OVERRIDES[name]
+        return SPECS[tool_key], {**extra, **payload(name)}
+    return SPECS[name], payload(name)
+
 
 TARGETED_INCLUDES: dict[str, list[str]] = {
     "directions": ["layers.directions.directions"],
@@ -111,8 +121,7 @@ def test_three_surface_parity_default_full_and_include(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    spec = SPECS[name]
-    inputs = payload(name)
+    spec, inputs = _spec_and_inputs(name)
     targeted = TARGETED_INCLUDES[name]
 
     modes: list[tuple[str, list[str] | None]] = [
@@ -278,11 +287,13 @@ def test_include_and_fields_compose_and_view_fields_work_across_surfaces(
     assert set(cli_out) == {"status", "run_metadata"}
     assert {"run_id", "tool_name", "engine"} <= set(cli_out["run_metadata"])
 
-    # View-name + wildcard fields work directly on fengshui_xuankong_house_chart
-    xk_spec = SPECS["xuankong_house_chart"]
+    # View-name + wildcard fields work directly on fengshui_flying_stars (house_chart)
+    xk_spec = SPECS["flying_stars"]
     xk_raw = execute_with_receipt(
         xk_spec,
-        xk_spec.request_model.model_validate(payload("xuankong_house_chart")),
+        xk_spec.request_model.model_validate(
+            {"scope": "house_chart", **payload("xuankong_house_chart")}
+        ),
         options=ExecutionOptions(as_of=AS_OF),
     )
     xk_proj = cast(
@@ -294,10 +305,11 @@ def test_include_and_fields_compose_and_view_fields_work_across_surfaces(
 
 
 def test_xuankong_evidence_views_via_include() -> None:
-    spec = SPECS["xuankong_house_chart"]
+    spec = SPECS["flying_stars"]
     options = ExecutionOptions(as_of=AS_OF)
     req = spec.request_model.model_validate(
         {
+            "scope": "house_chart",
             "house": {
                 "object_id": "home",
                 "facing_degrees": 64.5,
@@ -354,11 +366,12 @@ def test_xuankong_evidence_views_via_include() -> None:
 def test_wildcard_default_omit_over_empty_lists() -> None:
     options = ExecutionOptions(as_of=AS_OF)
 
-    # Empty occupants=[] in fengshui_bazhai must not emit occupants.* in omitted_fields,
+    # Empty occupants=[] in fengshui_school_analysis(bazhai) must not emit occupants.* in omitted_fields,
     # and explicitly including the declared wildcard pattern must succeed cleanly.
-    bz_spec = SPECS["bazhai"]
+    bz_spec = SPECS["school_analysis"]
     bz_req = bz_spec.request_model.model_validate(
         {
+            "school": "bazhai",
             "house": {
                 "object_id": "home",
                 "facing_degrees": 180,
@@ -382,9 +395,9 @@ def test_wildcard_default_omit_over_empty_lists() -> None:
     )
     assert bz_inc["layers"]["bazhai"]["occupants"] == []
 
-    # Empty candidates=[] on partial fengshui_xuankong_house_chart behaves identically.
-    xk_spec = SPECS["xuankong_house_chart"]
-    xk_req = xk_spec.request_model.model_validate({})
+    # Empty candidates=[] on partial fengshui_flying_stars(house_chart) behaves identically.
+    xk_spec = SPECS["flying_stars"]
+    xk_req = xk_spec.request_model.model_validate({"scope": "house_chart"})
     xk_raw = execute_with_receipt(xk_spec, xk_req, options=options)
     xk_default = cast(dict[str, Any], deliver_response(xk_raw, spec=xk_spec))
     xk_omitted_fields = xk_default.get("run_metadata", {}).get("omitted_fields") or []
@@ -405,7 +418,7 @@ def test_latency_and_payload_and_schema_budgets() -> None:
     for spec in [s for s in all_catalog() if s.family == "fengshui"]:
         ex = example_input(spec)
         if ex is None:
-            ex = {"query_at": "2026-02-04T12:00:00+08:00"}
+            ex = {"analysis_datetime": "2026-02-04T12:00:00+08:00"}
         req = spec.request_model.model_validate(ex)
         svc_fn, pos, kw = spec.bind(req)
         svc_fn(*pos, **kw)
@@ -656,17 +669,28 @@ def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> 
             },
         ),
         ("fengshui_minggua", {"effective_birth_year": 1990}),
-        ("fengshui_bazhai", {"occupants": [{"effective_birth_year": 1990}]}),
-        ("fengshui_jinsuo", {}),
         (
-            "fengshui_annual_stars",
-            {"window_start": "2026-01-01", "window_end": "2027-12-31"},
+            "fengshui_school_analysis",
+            {"school": "bazhai", "occupants": [{"effective_birth_year": 1990}]},
+        ),
+        ("fengshui_school_analysis", {"school": "jinsuo"}),
+        (
+            "fengshui_flying_stars",
+            {
+                "scope": "annual",
+                "window_start": "2026-01-01",
+                "window_end": "2027-12-31",
+            },
         ),
         (
-            "fengshui_monthly_stars",
-            {"window_start": "2026-02-10", "window_end": "2026-04-20"},
+            "fengshui_flying_stars",
+            {
+                "scope": "monthly",
+                "window_start": "2026-02-10",
+                "window_end": "2026-04-20",
+            },
         ),
-        ("fengshui_xuankong_house_chart", {}),
+        ("fengshui_flying_stars", {"scope": "house_chart"}),
         (
             "fengshui_assess",
             {"house": {"facing_degrees": 180.0, "north_reference": "magnetic"}},
@@ -729,21 +753,25 @@ def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> 
 
     bz_empty = deliver_response(
         execute_with_receipt(
-            specs["fengshui_bazhai"],
-            specs["fengshui_bazhai"].request_model.model_validate({}),
+            specs["fengshui_school_analysis"],
+            specs["fengshui_school_analysis"].request_model.model_validate(
+                {"school": "bazhai"}
+            ),
             options=options,
         ),
-        spec=specs["fengshui_bazhai"],
+        spec=specs["fengshui_school_analysis"],
     )
     assert bz_empty["layers"]["bazhai"]["house"] == {}
 
     xk_empty = deliver_response(
         execute_with_receipt(
-            specs["fengshui_xuankong_house_chart"],
-            specs["fengshui_xuankong_house_chart"].request_model.model_validate({}),
+            specs["fengshui_flying_stars"],
+            specs["fengshui_flying_stars"].request_model.model_validate(
+                {"scope": "house_chart"}
+            ),
             options=options,
         ),
-        spec=specs["fengshui_xuankong_house_chart"],
+        spec=specs["fengshui_flying_stars"],
     )
     assert xk_empty["layers"]["xuankong_natal"]["period_context"] == {}
     assert "chart" not in xk_empty["layers"]["xuankong_natal"]
@@ -751,13 +779,13 @@ def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> 
 
     xk_full = deliver_response(
         execute_with_receipt(
-            specs["fengshui_xuankong_house_chart"],
-            specs["fengshui_xuankong_house_chart"].request_model.model_validate(
-                payload("xuankong_house_chart")
+            specs["fengshui_flying_stars"],
+            specs["fengshui_flying_stars"].request_model.model_validate(
+                {"scope": "house_chart", **payload("xuankong_house_chart")}
             ),
             options=options,
         ),
-        spec=specs["fengshui_xuankong_house_chart"],
+        spec=specs["fengshui_flying_stars"],
         include=["*"],
     )
     assert "chart" not in xk_full["layers"]["xuankong_natal"]
@@ -825,11 +853,15 @@ def test_fengshui_evidence_views_and_summary_truthfulness() -> None:
     )
     assert proj_status["status"] == "complete"
 
-    annual_spec = next(s for s in all_catalog() if s.name == "fengshui_annual_stars")
+    annual_spec = next(s for s in all_catalog() if s.name == "fengshui_flying_stars")
     annual_scan_raw = execute_with_receipt(
         annual_spec,
         annual_spec.request_model.model_validate(
-            {"window_start": "2026-01-01", "window_end": "2028-12-31"}
+            {
+                "scope": "annual",
+                "window_start": "2026-01-01",
+                "window_end": "2028-12-31",
+            }
         ),
         options=options,
     )

@@ -637,9 +637,12 @@ def run(argv: list[str] | None = None) -> int:
 
         def _execute_cli_batch() -> ServiceResult:
             batch_request = BatchRequest.model_validate(batch_data)
-            batch_specs = select_specs_for_batch(
-                [call.tool for call in batch_request.calls]
-            )
+            tool_names = [call.tool for call in batch_request.calls]
+            if any(
+                p.birth_calendar == "lunar" for p in batch_request.subjects.values()
+            ):
+                tool_names = [*tool_names, "lunar_to_solar"]
+            batch_specs = select_specs_for_batch(tool_names)
             return execute_batch(
                 {spec.name: spec for spec in batch_specs},
                 batch_request,

@@ -394,8 +394,9 @@ def test_leap_birth_year_and_active_month_agree_on_all_transports(
     expected_end: str,
     surface_calls,
 ) -> None:
-    spec = SPECS["chart_for_year"]
+    spec = SPECS["western_progression"]
     payload = {
+        "technique": "secondary_progression",
         "name": "Leap boundary reference",
         "birth_year": 2000,
         "birth_month": 2,

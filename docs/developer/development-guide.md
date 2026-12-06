@@ -20,7 +20,7 @@
 | `src/fatebridge/__init__.py` | Python SDK 入口（`discover`、`tools`、`run`、`batch`） |
 | `src/fatebridge/application/execution.py` & `run_metadata.py` | 统一执行与单遍 `run_metadata` |
 | `src/fatebridge/application/response_delivery.py` & `projection.py` | `omit_views`、`audit`、`include`/`fields` 组合投影 |
-| `src/fatebridge/application/batch.py` & `batch_models.py` | 无状态批处理、错误包络与 `$ref` 提升 |
+| `src/fatebridge/application/batch.py` & `subject_mapping.py` & `batch_models.py` | 无状态批处理、对象/上下文映射、`$from` 引用与 `$ref` 提升 |
 
 ## CI 门禁
 

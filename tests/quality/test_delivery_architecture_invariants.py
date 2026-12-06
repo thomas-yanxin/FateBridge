@@ -54,7 +54,7 @@ def _resolve_batch_refs(value: Any, shared: dict[str, Any]) -> Any:
 
 
 def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
-    assert len(all_catalog()) == 86
+    assert len(all_catalog()) == 59
     for plugin in all_plugins():
         for spec in plugin.specs:
             assert (
@@ -177,9 +177,10 @@ def test_vedic_chart_divisions_controlled_via_include() -> None:
 
 def test_windowed_timelines_and_optional_dasha_via_include() -> None:
     firdaria_win = fatebridge.run(
-        "firdaria",
+        "hellenistic_timing",
         {
             **_CLOCK_BIRTH_SAMPLE,
+            "technique": "firdaria",
             "window_start": "2026-01-01",
             "window_end": "2028-12-31",
         },
@@ -238,7 +239,7 @@ def test_astrology_chart_non_native_apparent_model_auto_unomits() -> None:
 
 
 def test_slim_run_metadata_omits_empty_boilerplate_and_replay_shell() -> None:
-    res = fatebridge.run("bazi_overview", dict(_BIRTH_SAMPLE))
+    res = fatebridge.run("bazi_birth_chart", {**_BIRTH_SAMPLE, "analysis_year": 2025})
     meta = res["run_metadata"]
     assert "replay" not in meta
     assert "effective_time" not in meta
@@ -265,7 +266,7 @@ def test_slim_run_metadata_omits_empty_boilerplate_and_replay_shell() -> None:
     for hidden in (*always_hidden, "warnings", "engine_is_approximate"):
         assert hidden not in ziwei_meta, hidden
 
-    audited = fatebridge.run("bazi_overview", dict(_BIRTH_SAMPLE), include=["audit"])
+    audited = fatebridge.run("bazi_birth_chart", dict(_BIRTH_SAMPLE), include=["audit"])
     audit_meta = audited["run_metadata"]
     for key in (
         "run_id",
@@ -303,7 +304,6 @@ def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> No
     as_of = "2026-10-12T12:00:00+08:00"
     batch = fatebridge.batch(
         calls=[
-            {"id": "ov", "tool": "bazi_overview", "subject": "p1"},
             {"id": "chart", "tool": "bazi_birth_chart", "subject": "p1"},
             {"id": "tm", "tool": "bazi_timing", "subject": "p1"},
         ],
@@ -334,7 +334,7 @@ def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> No
         fatebridge.run("bazi_birth_chart", dict(_BIRTH_SAMPLE), as_of=as_of)
     )
     resolved_chart = _normalize_geocoder_source(
-        _resolve_batch_refs(batch["results"][1]["result"], batch["shared"])
+        _resolve_batch_refs(batch["results"][0]["result"], batch["shared"])
     )
     for key, val in standalone_chart.items():
         if key != "run_metadata":
@@ -344,7 +344,12 @@ def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> No
 def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:
     batch = fatebridge.batch(
         calls=[
-            {"id": "sr", "tool": "solar_return", "subject": "p1"},
+            {
+                "id": "sr",
+                "tool": "western_return",
+                "subject": "p1",
+                "arguments": {"return_type": "solar"},
+            },
             {
                 "id": "wt",
                 "tool": "western_timing",
@@ -367,9 +372,10 @@ def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:
     )
     assert batch["failed"] == 0
     sr_standalone_bj = fatebridge.run(
-        "solar_return",
+        "western_return",
         {
             **_CLOCK_BIRTH_SAMPLE,
+            "return_type": "solar",
             "analysis_year": 2026,
             "analysis_month": 6,
             "analysis_day": 15,
@@ -455,7 +461,7 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
 
     # 5. SubjectProfile timezone suggests birth_timezone
     tz_res = fatebridge.batch(
-        calls=[{"id": "ov", "tool": "bazi_overview", "subject": "p1"}],
+        calls=[{"id": "ov", "tool": "bazi_birth_chart", "subject": "p1"}],
         subjects={"p1": {"birth_year": 1990, "timezone": "Asia/Shanghai"}},
     )
     assert tz_res["error_code"] == "validation_error"
@@ -468,7 +474,7 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
 def test_bazi_timing_person_info_hoists_identically_with_natal_tools_in_batch() -> None:
     batch = fatebridge.batch(
         calls=[
-            {"id": "ov", "tool": "bazi_overview", "subject": "p1"},
+            {"id": "ov", "tool": "bazi_birth_chart", "subject": "p1"},
             {"id": "tm", "tool": "bazi_timing", "subject": "p1"},
         ],
         subjects={"p1": dict(_BIRTH_SAMPLE)},
@@ -499,9 +505,9 @@ def test_batch_explicit_return_place_overrides_context_location_atomically() -> 
         calls=[
             {
                 "id": "sr_ny",
-                "tool": "solar_return",
+                "tool": "western_return",
                 "subject": "p1",
-                "arguments": {"analysis_place": "纽约"},
+                "arguments": {"return_type": "solar", "analysis_place": "纽约"},
             },
         ],
         subjects={"p1": dict(_BIRTH_SAMPLE)},
@@ -517,9 +523,10 @@ def test_batch_explicit_return_place_overrides_context_location_atomically() -> 
     )
     assert batch["failed"] == 0
     sr_standalone_ny = fatebridge.run(
-        "solar_return",
+        "western_return",
         {
             **_CLOCK_BIRTH_SAMPLE,
+            "return_type": "solar",
             "analysis_year": 2026,
             "analysis_month": 6,
             "analysis_day": 15,
@@ -565,9 +572,11 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
     pd_full = fatebridge.run("primary_directions", astro_birth, include=["timeline"])
     assert len(pd_full["timeline"]) == pd_full["total_timeline_count"]
 
-    # 5. primary_directions_chart -> bounds_overlay via include=["bounds_overlay"]
+    # 5. primary_directions(chart) -> bounds_overlay via include=["bounds_overlay"]
     pdc = fatebridge.run(
-        "primary_directions_chart", astro_birth, include=["bounds_overlay"]
+        "primary_directions",
+        {**astro_birth, "mode": "chart"},
+        include=["bounds_overlay"],
     )
     assert pdc["bounds_overlay"]["enabled"] is True
 
@@ -577,10 +586,10 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
     wt_ft = fatebridge.run("western_timing", astro_birth, include=["firdaria_timeline"])
     assert len(wt_ft["time_lords"]["firdaria"]["timeline"]) >= 9
 
-    # 7. fengshui_monthly_stars -> daily_hourly_palaces view
+    # 7. fengshui_flying_stars(monthly) -> daily_hourly_palaces view
     fs_m = fatebridge.run(
-        "fengshui_monthly_stars",
-        {"query_at": "2026-04-06T10:30:00+08:00"},
+        "fengshui_flying_stars",
+        {"scope": "monthly", "analysis_datetime": "2026-04-06T10:30:00+08:00"},
         include=["daily_hourly_palaces"],
     )
     assert "palaces" in fs_m["layers"]["monthly_stars"]["daily_stars"]

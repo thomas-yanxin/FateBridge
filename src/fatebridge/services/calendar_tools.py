@@ -226,8 +226,10 @@ def calculate_almanac_window(
     subject_year_branch: str | None = None,
     subject_day_branch: str | None = None,
     jianchu_in: Sequence[str] | None = None,
+    exclude_jianchu: Sequence[str] | None = None,
     exclude_clash_branches: Sequence[str] | None = None,
     only_solar_term_days: bool = False,
+    huangdao_only: bool = False,
     max_days: int = DEFAULT_ALMANAC_MAX_DAYS,
 ) -> AlmanacWindowResult:
     """Deterministic Traditional Chinese Almanac & Zeji range scanner."""
@@ -238,7 +240,9 @@ def calculate_almanac_window(
         subject_year_branch=subject_year_branch,
         subject_day_branch=subject_day_branch,
         jianchu_in=jianchu_in,
+        exclude_jianchu=exclude_jianchu,
         exclude_clash_branches=exclude_clash_branches,
         only_solar_term_days=only_solar_term_days,
+        huangdao_only=huangdao_only,
         max_days=max_days,
     )

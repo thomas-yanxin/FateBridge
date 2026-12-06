@@ -524,7 +524,7 @@ class JyotishIndia(PartialOutput):
     arudha_padas: Object | None = None
     upagrahas: Object | None = None
     birth_time_sensitivity: Object | None = None
-    coverage: dict[str, list[str]] | None = None
+    coverage: dict[str, list[str]] | Object | None = None
 
 
 class DashaPeriod(PartialOutput):
@@ -634,6 +634,8 @@ class VedicChartOutput(JyotishIndia, ProjectedOutput):
     ayanamsa: Annotated[str | None, FULL_FACT] = None
     charts: Annotated[VargaCharts | None, FULL_FACT] = None
     person_info: Annotated[ChartPerson | None, FULL_FACT] = None
+    birth_time_window: Object | None = None
+    coverage: dict[str, list[str]] | Object | None = None
 
 
 class VimshottariDashaOutput(Vimshottari, ProjectedOutput):

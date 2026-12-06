@@ -216,8 +216,8 @@ def batch_example_input(
                 call_obj["subjects"] = ["p1", "p2"]
                 if extra_args:
                     call_obj["arguments"] = extra_args
-            elif policy.subject_mode in {"birth_fields", "minggua"} and any(
-                k in ex for k in ("birth_year", "birth_date", "birth_at")
+            elif policy.subject_mode == "birth_fields" and any(
+                k in ex for k in ("birth_year", "birth_date")
             ):
                 if "p1" not in batch_subjects:
                     subj_vals = {

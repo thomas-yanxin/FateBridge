@@ -12,11 +12,7 @@ from fatebridge.core.contracts.human_design import HumanDesignOutput
 from fatebridge.core.contracts.jyotish import VedicChartOutput
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.requests.astrology import AstroChartRequest, AstroNatalChartRequest
-from fatebridge.core.requests.bazi_timing import (
-    DayunAnalysisRequest,
-    LiunianAnalysisRequest,
-    LiuriAnalysisRequest,
-)
+from fatebridge.core.requests.bazi_timing import TimingAnalysisRequest
 from fatebridge.core.requests.human_design import HumanDesignRequest
 from fatebridge.core.requests.jyotish import VedicChartRequest
 from fatebridge.services.astrology import calculate_core_chart_analysis
@@ -29,8 +25,9 @@ from fatebridge.services.tool_catalog import get_specs
     "model_cls,base_kwargs",
     [
         (
-            DayunAnalysisRequest,
+            TimingAnalysisRequest,
             {
+                "scope": "luck_cycles",
                 "birth_year": 1990,
                 "birth_month": 5,
                 "birth_day": 15,
@@ -39,8 +36,9 @@ from fatebridge.services.tool_catalog import get_specs
             },
         ),
         (
-            LiunianAnalysisRequest,
+            TimingAnalysisRequest,
             {
+                "scope": "yearly",
                 "birth_year": 1990,
                 "birth_month": 5,
                 "birth_day": 15,
@@ -49,8 +47,9 @@ from fatebridge.services.tool_catalog import get_specs
             },
         ),
         (
-            LiuriAnalysisRequest,
+            TimingAnalysisRequest,
             {
+                "scope": "daily",
                 "birth_year": 1990,
                 "birth_month": 5,
                 "birth_day": 15,
@@ -136,16 +135,13 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("FATEBRIDGE_STRICT_OUTPUT_VALIDATION", "1")
-    specs = {
-        s.name: s
-        for s in get_specs(
-            ["bazi_luck_cycles", "bazi_yearly_timing", "bazi_daily_timing"]
-        )
-    }
+    specs = {s.name: s for s in get_specs(["bazi_timing"])}
+    bazi_timing_spec = specs["bazi_timing"]
     opts = ExecutionOptions(as_of="2026-04-06T09:30:00+08:00")
 
     # 1) Non-solar-term date (1990-05-15, day boundary ambiguous at 23:00)
-    dayun_req = DayunAnalysisRequest(
+    dayun_req = TimingAnalysisRequest(
+        scope="luck_cycles",
         birth_year=1990,
         birth_month=5,
         birth_day=15,
@@ -156,11 +152,9 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
         analysis_month=4,
         analysis_day=6,
     )
-    dayun_raw = execute_with_receipt(specs["bazi_luck_cycles"], dayun_req, options=opts)
-    dayun_out = deliver_response(
-        dayun_raw, spec=specs["bazi_luck_cycles"], request=dayun_req
-    )
-    specs["bazi_luck_cycles"].output_model.model_validate(
+    dayun_raw = execute_with_receipt(bazi_timing_spec, dayun_req, options=opts)
+    dayun_out = deliver_response(dayun_raw, spec=bazi_timing_spec, request=dayun_req)
+    bazi_timing_spec.output_model.model_validate(
         dayun_raw, context={"full_result": True}
     )
     assert dayun_raw["status"] == "partial"
@@ -177,7 +171,8 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
     assert dayun_out["coverage"]["mode"] == "three_pillars_hour_unknown"
 
     # 2) Solar-term crossing day (2003-02-04 立春) samples pre-term & post-term boundaries
-    lichun_req = DayunAnalysisRequest(
+    lichun_req = TimingAnalysisRequest(
+        scope="luck_cycles",
         birth_year=2003,
         birth_month=2,
         birth_day=4,
@@ -188,17 +183,16 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
         analysis_month=4,
         analysis_day=6,
     )
-    lichun_raw = execute_with_receipt(
-        specs["bazi_luck_cycles"], lichun_req, options=opts
-    )
+    lichun_raw = execute_with_receipt(bazi_timing_spec, lichun_req, options=opts)
     assert lichun_raw["status"] == "partial"
     assert "dayun_timeline" in lichun_raw["unavailable_fields"]
     assert "dayun_timeline" not in lichun_raw
     directions = {r["direction"] for r in lichun_raw["dayun_boundary_ranges"]}
     assert directions == {"forward", "backward"}
 
-    # 3) bazi_yearly_timing unknown time
-    yearly_req = LiunianAnalysisRequest(
+    # 3) bazi_timing (scope="yearly") unknown time
+    yearly_req = TimingAnalysisRequest(
+        scope="yearly",
         birth_year=1990,
         birth_month=5,
         birth_day=15,
@@ -209,10 +203,8 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
         window_start="2025-01-01",
         window_end="2027-12-31",
     )
-    yearly_raw = execute_with_receipt(
-        specs["bazi_yearly_timing"], yearly_req, options=opts
-    )
-    specs["bazi_yearly_timing"].output_model.model_validate(
+    yearly_raw = execute_with_receipt(bazi_timing_spec, yearly_req, options=opts)
+    bazi_timing_spec.output_model.model_validate(
         yearly_raw, context={"full_result": True}
     )
     assert yearly_raw["status"] == "partial"
@@ -227,8 +219,9 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
     )
     assert len(yearly_raw["yearly_timeline"]) >= 2
 
-    # 4) bazi_daily_timing unknown time
-    daily_req = LiuriAnalysisRequest(
+    # 4) bazi_timing (scope="daily") unknown time
+    daily_req = TimingAnalysisRequest(
+        scope="daily",
         birth_year=1990,
         birth_month=5,
         birth_day=15,
@@ -241,10 +234,8 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
         window_start="2026-04-06",
         window_end="2026-04-08",
     )
-    daily_raw = execute_with_receipt(
-        specs["bazi_daily_timing"], daily_req, options=opts
-    )
-    specs["bazi_daily_timing"].output_model.model_validate(
+    daily_raw = execute_with_receipt(bazi_timing_spec, daily_req, options=opts)
+    bazi_timing_spec.output_model.model_validate(
         daily_raw, context={"full_result": True}
     )
     assert daily_raw["status"] == "partial"

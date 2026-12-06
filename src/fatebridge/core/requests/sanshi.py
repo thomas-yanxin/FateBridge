@@ -15,6 +15,7 @@ from fatebridge.core.requests.base import (
 )
 from fatebridge.core.requests.birth import (
     OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
+    BirthDateShorthandMixin,
     FateBridgeRequest,
     OptionalUnknownBirthHourMixin,
 )
@@ -159,7 +160,7 @@ class LiurenChartRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
         pattern=r"^\d{4}-\d{2}-\d{2}$",
         description="问课对象公历出生日期（YYYY-MM-DD），自动换算出生年干支、本命年支与行年岁序",
     )
-    birth_year_boundary: Literal["lunar_new_year", "lichun"] = Field(
+    year_boundary_policy: Literal["lunar_new_year", "lichun"] = Field(
         default="lunar_new_year",
         description="换年口径：lunar_new_year（正月初一，默认）或 lichun（立春）；跨界时报告分歧",
     )
@@ -218,10 +219,154 @@ class LiurenYearlyTimingRequest(
         default=True,
         description="Enable true solar time correction (default on — 式占 keys off the apparent-solar 时辰)",
     )
-    birth_year_boundary: Literal["lunar_new_year", "lichun"] = Field(
+    year_boundary_policy: Literal["lunar_new_year", "lichun"] = Field(
         default="lunar_new_year",
         description="换年口径：lunar_new_year（正月初一，默认）或 lichun（立春）。",
     )
+
+
+class LiurenUnifiedRequest(
+    BirthDateShorthandMixin,
+    TimeWindowMixin,
+    RequiredAnalysisClockFields,
+    FateBridgeBaseRequest,
+):
+    """Unified request contract for Liu Ren chart casting (mode='chart') and runyear timing (mode='yearly_timing')."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(max_span_years=100)
+
+    mode: Literal["chart", "yearly_timing"] = Field(
+        default="chart",
+        description="六壬模式：chart（默认：起课四课三传天将）| yearly_timing（按出生年干支与虚岁推算行年及起课）。",
+    )
+    name: str | None = Field(
+        default=None, description="姓名（可选，mode='yearly_timing' 使用）"
+    )
+    gender: Gender | None = Field(
+        default="unknown",
+        description="性别（可选）。规范值：male / female / unknown；省略默认 unknown。",
+    )
+    birth_year: int | None = Field(
+        default=None,
+        description="出生年份（mode='yearly_timing' 必填，或由 birth_date 自动补全）",
+    )
+    birth_month: int | None = Field(
+        default=None, ge=1, le=12, description="出生月份 (1-12)"
+    )
+    birth_day: int | None = Field(
+        default=None, ge=1, le=31, description="出生日 (1-31)"
+    )
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_time_unknown: bool = Field(
+        default=False,
+        description="明确声明出生时辰未知（仅 mode='yearly_timing'）；为 true 时须省略 birth_hour/minute/second",
+    )
+    birth_minute: int | None = Field(
+        default=None, ge=0, le=59, description="出生分钟 (0-59)"
+    )
+    birth_second: int | None = Field(
+        default=None, ge=0, le=59, strict=True, description="出生秒数 (0-59)"
+    )
+    birth_place: str | None = Field(
+        default=None, description="出生地（mode='yearly_timing' 可解析时区）"
+    )
+    birth_timezone: str | None = Field(
+        default=None,
+        description="出生民用时区（mode='yearly_timing'）",
+    )
+    birth_utc_offset: str | None = Field(
+        default=None,
+        description="出生民用钟时的明确UTC偏移（±HH:MM 或 ±HH:MM:SS，mode='yearly_timing'）",
+    )
+    birth_longitude: float | None = Field(
+        default=None, ge=-180, le=180, description="出生经度（可选）"
+    )
+    guiren_profile: GuirenProfile = Field(
+        default=DEFAULT_GUIREN_PROFILE,
+        description="大六壬昼夜贵人表：liuren_common_v1 或 tanyuan_xieji_v1。",
+    )
+    is_diurnal: bool | None = Field(
+        default=None,
+        description="显式昼贵/夜贵：true 昼、false 夜；省略按 diurnal_mode（默认卯至申昼、酉至寅夜）。",
+    )
+    diurnal_mode: DiurnalMode = Field(
+        default="clock",
+        description="昼夜贵人分界：clock（默认卯至申昼）或 sunrise_sunset（需经纬度按日出日没定昼夜）。",
+    )
+    month_general_mode: MonthGeneralMode = Field(
+        default="solar_term",
+        description="月将换将规则：solar_term（默认中气换将）或 true_solar_longitude（太阳真黄经30度过宫）。",
+    )
+    analysis_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="起课纬度（与 analysis_longitude 合用供 sunrise_sunset 昼夜界定）",
+    )
+    shehai_method: ShehaiMethod = Field(
+        default="depth_first",
+        description="涉害取传法：depth_first（默认深浅度法）或 meng_zhong_first（孟仲季法）。",
+    )
+    harm_include_terminal: bool = Field(
+        default=False,
+        description="涉害计数是否包含地支本位终点（默认 false）。",
+    )
+    use_true_solar_time: bool = Field(
+        default=True,
+        description="Enable true solar time correction (default on — 式占 keys off the apparent-solar 时辰)",
+    )
+    year_boundary_policy: Literal["lunar_new_year", "lichun"] = Field(
+        default="lunar_new_year",
+        description="换年口径：lunar_new_year（正月初一，默认）或 lichun（立春）；跨界时报告分歧",
+    )
+
+    @model_validator(mode="after")
+    def _validate_mode_inputs(self) -> LiurenUnifiedRequest:
+        if self.mode == "chart":
+            if self.window_start is not None or self.window_end is not None:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    "mode='chart' 不支持 window_start / window_end，请改用 mode='yearly_timing'",
+                    {"path": "window_start"},
+                )
+            if self.birth_hour is not None or self.birth_time_unknown:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    "mode='chart' 不需要 birth_hour / birth_time_unknown，请改用 mode='yearly_timing'",
+                    {"path": "birth_hour"},
+                )
+            return self
+        yearly_payload: dict[str, object] = {}
+        for k in LiurenYearlyTimingRequest.model_fields:
+            if k in self.model_fields_set or getattr(self, k, None) is not None:
+                yearly_payload[k] = getattr(self, k)
+        validated = LiurenYearlyTimingRequest.model_validate(yearly_payload)
+        for k in (
+            "birth_year",
+            "birth_month",
+            "birth_day",
+            "birth_hour",
+            "birth_minute",
+            "birth_place",
+            "birth_timezone",
+            "birth_longitude",
+            "analysis_year",
+            "analysis_month",
+            "analysis_day",
+            "analysis_hour",
+            "analysis_timezone",
+            "analysis_longitude",
+        ):
+            setattr(self, k, getattr(validated, k))
+        return self
+
+    def service_inputs(self) -> dict[str, object]:
+        data = super().service_inputs()
+        for k in ("birth_date", "birth_calendar", "birth_is_leap_month"):
+            data.pop(k, None)
+        if self.mode == "yearly_timing":
+            data["true_solar_explicit"] = "use_true_solar_time" in self.model_fields_set
+        return data
 
 
 class QimenAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
@@ -335,7 +480,7 @@ class JinkouAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
         pattern=r"^\d{4}-\d{2}-\d{2}$",
         description="问课对象公历出生日期（YYYY-MM-DD），自动换算出生年干支、本命年支与行年岁序",
     )
-    birth_year_boundary: Literal["lunar_new_year", "lichun"] = Field(
+    year_boundary_policy: Literal["lunar_new_year", "lichun"] = Field(
         default="lunar_new_year",
         description="换年口径：lunar_new_year（正月初一，默认）或 lichun（立春）；跨界时报告分歧",
     )

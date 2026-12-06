@@ -155,7 +155,7 @@ def test_core_chart_infers_coordinates_for_prefecture_city() -> None:
     assert chart["person_info"]["birth_latitude"] is not None
 
 
-def test_core_chart_rejects_removed_gender_field() -> None:
+def test_core_chart_accepts_canonical_gender_and_rejects_unknown_extra() -> None:
     import fatebridge
 
     payload = dict(
@@ -170,11 +170,15 @@ def test_core_chart_rejects_removed_gender_field() -> None:
         birth_latitude=39.9042,
         birth_place="北京",
     )
-    res = fatebridge.run("astrology_chart", {**payload, "gender": "male"})
-    assert res["error_code"] == "validation_error"
-    assert res["status_code"] == 422
-    assert res["issues"][0]["path"] == "gender"
-    assert res["issues"][0]["code"] == "extra_forbidden"
+    with_gender = fatebridge.run("astrology_chart", {**payload, "gender": "male"})
+    assert "error_code" not in with_gender
+    assert "planets" in with_gender
+
+    bad = fatebridge.run("astrology_chart", {**payload, "unexpected_flag": True})
+    assert bad["error_code"] == "validation_error"
+    assert bad["status_code"] == 422
+    assert bad["issues"][0]["path"] == "unexpected_flag"
+    assert bad["issues"][0]["code"] == "extra_forbidden"
 
 
 def test_core_chart_prefers_local_ephemeris_runtime_when_available() -> None:
@@ -1104,19 +1108,27 @@ def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None
     specs = {s.name: s for s in all_catalog()}
 
     # 1. Post-pruning structural layers & canonical aspect/dignity on natal charts
-    for tool_name, omitted_keys, present_keys in (
-        ("astrology_chart", ("houses",), ("planets", "aspects")),
+    for tool_name, extra, omitted_keys, present_keys in (
+        ("astrology_chart", {}, ("houses",), ("planets", "aspects")),
         (
-            "thirteen_sector_chart",
+            "western_specialized_chart",
+            {"chart_kind": "thirteen_sector"},
             ("houses", "aspects"),
             ("planets", "thirteen_sectors"),
         ),
-        ("hellenistic_chart", (), ("planets", "houses", "aspects")),
+        (
+            "western_specialized_chart",
+            {"chart_kind": "hellenistic"},
+            (),
+            ("planets", "houses", "aspects"),
+        ),
     ):
         spec = specs[tool_name]
-        req = spec.request_model.model_validate(example_input(spec))
+        req = spec.request_model.model_validate(
+            {**(example_input(spec) or {}), **extra}
+        )
         raw = execute_with_receipt(spec, req)
-        delivered = deliver_response(deepcopy(raw), spec=spec)
+        delivered = deliver_response(deepcopy(raw), spec=spec, request=req)
         assert "summary" not in delivered
         for key in omitted_keys:
             assert key not in delivered, (tool_name, key)
@@ -1172,21 +1184,25 @@ def test_hellenistic_and_core_chart_layers_reflect_retained_structure() -> None:
 
     specs = {s.name: s for s in all_catalog()}
 
-    for tool_name, expected_type in (
-        ("astrology_chart", "chart"),
-        ("thirteen_sector_chart", "chart13"),
-        ("hellenistic_chart", "hellen_chart"),
+    for tool_name, extra, expected_type in (
+        ("astrology_chart", {}, "chart"),
+        ("western_specialized_chart", {"chart_kind": "thirteen_sector"}, "chart13"),
+        ("western_specialized_chart", {"chart_kind": "hellenistic"}, "hellen_chart"),
     ):
         spec = specs[tool_name]
-        req = spec.request_model.model_validate(example_input(spec))
+        req = spec.request_model.model_validate(
+            {**(example_input(spec) or {}), **extra}
+        )
         raw = execute_with_receipt(spec, req)
         projected = deliver_response(
             deepcopy(raw), spec=spec, fields=["chart_profile.chart_type"]
         )
         assert projected["chart_profile"]["chart_type"] == expected_type
 
-    hellen_spec = specs["hellenistic_chart"]
-    hellen_req = hellen_spec.request_model.model_validate(example_input(hellen_spec))
+    hellen_spec = specs["western_specialized_chart"]
+    hellen_req = hellen_spec.request_model.model_validate(
+        {**(example_input(hellen_spec) or {}), "chart_kind": "hellenistic"}
+    )
     hellen_raw = execute_with_receipt(hellen_spec, hellen_req)
     hellen_default = deliver_response(deepcopy(hellen_raw), spec=hellen_spec)
     assert "planets" not in hellen_default["classical"]

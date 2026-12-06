@@ -168,6 +168,8 @@ class HumanDesignOutput(ProjectedOutput):
     unavailable_fields: list[str] | None = None
     sampling_policy: str | None = None
     sample_count: int | None = None
+    birth_time_window: dict[str, JsonValue] | None = None
+    coverage: dict[str, JsonValue] | None = None
     invariant_gates: list[int] | None = None
     invariant_channels: list[str] | None = None
     invariant_centers: dict[str, str] | None = None

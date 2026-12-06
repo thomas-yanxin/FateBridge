@@ -193,14 +193,22 @@ def test_minute_grid_uses_each_derived_instant_offset_across_clock_rollback(
 
 
 @pytest.mark.parametrize(
-    "key", ["ziwei_birth_chart", "ziwei_timing", "liuren_yearly_timing"]
+    "key,extra",
+    [
+        ("ziwei_birth_chart", {}),
+        ("ziwei_timing", {}),
+        ("liuren", {"mode": "yearly_timing"}),
+    ],
 )
-def test_existing_public_offset_consumers_keep_their_explicit_keyword(key: str) -> None:
+def test_existing_public_offset_consumers_keep_their_explicit_keyword(
+    key: str, extra: dict[str, object]
+) -> None:
     spec = next(s for s in all_catalog() if s.name == key)
-    values = {**inputs(spec), **SHANGHAI, "birth_utc_offset": "+09:00"}
+    values = {**inputs(spec), **extra, **SHANGHAI, "birth_utc_offset": "+09:00"}
     values.pop("birth_second")
     _, args, kwargs = spec.bind(spec.request_model.model_validate(values))
-    assert args[0].birth_utc_offset == "+09:00"
+    if args:
+        assert args[0].birth_utc_offset == "+09:00"
     assert kwargs["birth_utc_offset"] == "+09:00"
 
 

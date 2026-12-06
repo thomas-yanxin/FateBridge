@@ -194,7 +194,9 @@ def test_monthly_zibai_36_centers_and_lichun_rollover() -> None:
                     )
 
     jan10 = monthly_stars(
-        MonthlyRequest(query_at=datetime.fromisoformat("2027-01-10T12:00:00+08:00"))
+        MonthlyRequest(
+            analysis_datetime=datetime.fromisoformat("2027-01-10T12:00:00+08:00")
+        )
     )
     assert jan10["time_context"]["effective_solar_year"] == 2026
     assert jan10["time_context"]["solar_month_number"] == 12
@@ -629,7 +631,7 @@ def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() 
     assess_req = AssessRequest.model_validate(
         {
             "methods": ["monthly_stars"],
-            "query_at": "2026-02-04T12:00:00+08:00",
+            "analysis_datetime": "2026-02-04T12:00:00+08:00",
             "placements": [
                 {
                     "object_id": "desk",

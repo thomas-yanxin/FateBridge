@@ -1123,7 +1123,7 @@ def describe_batch_interface(
     BatchRequest.model_validate(example_input)
     base: ServiceResult = {
         "tool": "batch",
-        "summary": "在单次无状态调用中对一个或多个对象（subjects）批量执行多个计算工具（calls），共享冻结时刻 as_of 并按调用隔离错误。",
+        "summary": "在单次无状态调用中对一个或多个对象（subjects）批量执行多个计算工具（calls），共享冻结时刻 as_of 并按调用隔离错误；arguments 内支持 {'$from': '<prior_call_id>', 'path': '<dot.path>'} 引用前序成功调用结果。",
         "surfaces": {
             "cli": "fatebridge batch",
             "rest": "/api/batch",

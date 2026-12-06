@@ -151,20 +151,22 @@ def test_xiangbei_keeps_orientation_and_motion_separate(
         assert clause["full_clause_applies"] is None
 
 
-@pytest.mark.parametrize("key", ["meihua_cast", "meihua_time_cast"])
+@pytest.mark.parametrize("mode", ["explicit", "time"])
 def test_xiangbei_projects_and_rejects_contradictions_on_all_transports(
-    key: str, surface_calls
+    mode: str, surface_calls
 ) -> None:
-    if key == "meihua_cast":
+    if mode == "explicit":
         cast = {
+            "mode": "explicit",
             "casting": {
                 "method": "existing",
                 "hexagram_code": "111111",
                 "moving_line": 6,
-            }
+            },
         }
     else:
         cast = dict(
+            mode="time",
             analysis_year=2001,
             analysis_month=5,
             analysis_day=22,
@@ -180,7 +182,7 @@ def test_xiangbei_projects_and_rejects_contradictions_on_all_transports(
         fields=["interpretation.motion_context"],
     )
     http, mcp, code, cli = surface_calls(
-        SPECS[key],
+        SPECS["meihua"],
         {**cast, "external_observations": [observation]},
         projection=projection,
         rest_as_of=AS_OF,
@@ -192,7 +194,7 @@ def test_xiangbei_projects_and_rejects_contradictions_on_all_transports(
     assert row["orientation"] == "departing" and row["motion"] is None
 
     http, mcp, code, _ = surface_calls(
-        SPECS[key],
+        SPECS["meihua"],
         {**cast, "external_observations": [{**observation, "motion": "stationary"}]},
         projection=projection,
         rest_as_of=AS_OF,

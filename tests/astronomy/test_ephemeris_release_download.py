@@ -260,7 +260,7 @@ def test_auto_download_de440_solar_via_env_and_cli_flag(
     )
     rc = cli_module.run(
         [
-            "bazi_overview",
+            "bazi_birth_chart",
             "--birth-year",
             "1990",
             "--birth-month",

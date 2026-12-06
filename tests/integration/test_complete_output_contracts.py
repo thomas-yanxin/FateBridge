@@ -25,7 +25,7 @@ from tests.support.transports import call_calculation
 
 
 def bazi_overview_spec() -> ToolSpec:
-    return next(spec for spec in all_catalog() if spec.name == "bazi_overview")
+    return next(spec for spec in all_catalog() if spec.name == "bazi_birth_chart")
 
 
 def test_civil_point_distinguishes_omitted_null_and_complete_facts() -> None:
@@ -69,7 +69,7 @@ def test_every_catalog_tool_declares_real_complete_business_roots() -> None:
             spec.required_output_fields
         )
     by_key = {spec.name: spec for spec in all_catalog()}
-    for key in ("bazi_overview", "astrology_chart", "ziwei_birth_chart"):
+    for key in ("bazi_birth_chart", "astrology_chart", "ziwei_birth_chart"):
         spec = by_key[key]
         assert describe_spec(spec)["full_result_required_fields"] == list(
             spec.required_output_fields
@@ -137,12 +137,12 @@ def test_missing_root_and_legal_projection_across_rest_mcp_cli(
         async with Client(mcp_app) as connection:
             return await call_calculation(
                 connection,
-                "bazi_overview",
+                "bazi_birth_chart",
                 {**inputs, **arguments},
                 raise_on_error=False,
             )
 
-    argv = ["bazi_overview"]
+    argv = ["bazi_birth_chart"]
     for name, value in inputs.items():
         argv += ["--" + name.replace("_", "-"), str(value)]
 

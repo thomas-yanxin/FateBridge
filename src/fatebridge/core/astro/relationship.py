@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import product
 from typing import Any
 
 from fatebridge.core.astro.aspects import (
@@ -10,7 +11,13 @@ from fatebridge.core.astro.aspects import (
     _build_directional_relative_midpoints,
     _flatten_directional_relative_aspects,
 )
+from fatebridge.core.astro.astrology_tables import (
+    ELEMENT_BY_SIGN,
+    MODALITY_BY_SIGN,
+    SIGN_LABELS_ZH,
+)
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
+from fatebridge.core.astro.geometry import normalize_angle
 from fatebridge.core.astro.profiles import (
     _derive_engine_profile,
     _resolve_relative_house_system,
@@ -235,3 +242,288 @@ def build_relative_payload(
             primary_synastry_points, outer_synastry_points
         )
     return payload
+
+
+def _aggregate_unknown_party_chart(
+    sample_charts: list[dict[str, Any]],
+    birth_info: AstroBirthInfo,
+) -> dict[str, Any]:
+    by_id_list = [{str(p["id"]): p for p in c["planets"]} for c in sample_charts]
+    ordered_ids = [str(p["id"]) for p in sample_charts[0]["planets"]]
+    planets_out: list[dict[str, Any]] = []
+    for pid in ordered_ids:
+        lons = [float(m[pid]["longitude"]) for m in by_id_list]
+        base = lons[0]
+        rel = [((lon - base + 180.0) % 360.0) - 180.0 for lon in lons]
+        signs: list[str] = []
+        for m in by_id_list:
+            s = str(m[pid]["sign"])
+            if s not in signs:
+                signs.append(s)
+        inv_sign = signs[0] if len(signs) == 1 else None
+        planets_out.append(
+            {
+                "id": pid,
+                "longitude": None,
+                "longitude_range": {
+                    "min": normalize_angle(base + min(rel)),
+                    "max": normalize_angle(base + max(rel)),
+                    "span_degrees": round(max(rel) - min(rel), 6),
+                },
+                "sign": inv_sign,
+                "sign_zh": SIGN_LABELS_ZH[inv_sign] if inv_sign else None,
+                "sign_invariant": len(signs) == 1,
+                "sign_candidates": signs,
+                "house": None,
+                "element": ELEMENT_BY_SIGN[inv_sign] if inv_sign else None,
+                "modality": MODALITY_BY_SIGN[inv_sign] if inv_sign else None,
+            }
+        )
+    profile = dict(sample_charts[0]["chart_profile"])
+    profile["house_system"] = None
+    profile["birth_time_unknown"] = True
+    person_info = dict(sample_charts[0]["person_info"])
+    person_info["birth_datetime"] = (
+        f"{birth_info.local_datetime.strftime('%Y-%m-%d')} (birth_time_unknown)"
+    )
+    person_info["utc_datetime"] = None
+    return {
+        "status": "partial",
+        "person_info": person_info,
+        "chart_profile": profile,
+        "planets": planets_out,
+        "angles": None,
+        "houses": None,
+    }
+
+
+def build_unknown_time_relative_payload(
+    *,
+    inner_samples: list[AstroBirthInfo],
+    outer_samples: list[AstroBirthInfo],
+    inner_unknown: bool,
+    outer_unknown: bool,
+    relative_mode: str | None = None,
+    hsys: str = "placidus",
+    zodiacal: int = 0,
+    davison_variant: str = "uncorrected",
+    composite_house_method: str = "mc_latitude",
+    high_latitude_fallback: str = "error",
+) -> dict[str, Any]:
+    """Compute invariant synastry and bounded slow-planet facts when >=1 birth time is unknown."""
+    del composite_house_method
+    if not inner_unknown and not outer_unknown:
+        return build_relative_payload(
+            inner_samples[0],
+            outer_samples[0],
+            relative_mode=relative_mode,
+            hsys=hsys,
+            zodiacal=zodiacal,
+            davison_variant=davison_variant,
+            high_latitude_fallback=high_latitude_fallback,
+        )
+    for sample in (*inner_samples, *outer_samples):
+        require_resolved_birth_timezone(sample.timezone_source)
+    normalized_mode = _normalize_relative_mode(relative_mode)
+    if davison_variant not in DAVISON_VARIANTS:
+        raise ValueError("davison_variant必须为uncorrected、corrected或spherical")
+    if (
+        normalized_mode not in {"timespace", "marks"}
+        and davison_variant != "uncorrected"
+    ):
+        raise ValueError("davison_variant仅适用于TimeSpace和Marks，不能静默忽略")
+    relative_house_system = _resolve_relative_house_system(hsys)
+    zodiacal_info = _resolve_relative_zodiacal_mode(zodiacal)
+
+    inner_charts = [
+        _build_relative_base_chart(
+            s,
+            house_system_info=relative_house_system,
+            zodiacal_info=zodiacal_info,
+            high_latitude_fallback=high_latitude_fallback,
+        )
+        for s in inner_samples
+    ]
+    outer_charts = [
+        _build_relative_base_chart(
+            s,
+            house_system_info=relative_house_system,
+            zodiacal_info=zodiacal_info,
+            high_latitude_fallback=high_latitude_fallback,
+        )
+        for s in outer_samples
+    ]
+    inner_points_list = [
+        list(c["planets"]) if inner_unknown else _synastry_points(c)
+        for c in inner_charts
+    ]
+    outer_points_list = [
+        list(c["planets"]) if outer_unknown else _synastry_points(c)
+        for c in outer_charts
+    ]
+
+    aspect_map: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    total_pairs = len(inner_points_list) * len(outer_points_list)
+    for ip, op in product(inner_points_list, outer_points_list):
+        directional = _build_directional_relative_aspects(ip, op)
+        flat = _flatten_directional_relative_aspects(
+            directional, source_key="source", target_key="target"
+        )
+        for row in flat:
+            key = (str(row["source"]), str(row["target"]), str(row["aspect"]))
+            aspect_map.setdefault(key, []).append(row)
+
+    invariant_synastry: list[dict[str, Any]] = []
+    time_sensitive_aspects: list[dict[str, Any]] = []
+    for (src, tgt, asp), hits in aspect_map.items():
+        orbs = [float(h["orb"]) for h in hits]
+        entry = {
+            "source": src,
+            "target": tgt,
+            "aspect": asp,
+            "orb": min(orbs),
+            "orb_range": {"min": min(orbs), "max": max(orbs)},
+            "invariant": len(hits) == total_pairs,
+        }
+        if len(hits) == total_pairs:
+            invariant_synastry.append(entry)
+        else:
+            time_sensitive_aspects.append(entry)
+    invariant_synastry.sort(
+        key=lambda r: (float(r["orb"]), str(r["source"]), str(r["target"]))
+    )
+    time_sensitive_aspects.sort(
+        key=lambda r: (float(r["orb"]), str(r["source"]), str(r["target"]))
+    )
+
+    inner_summary = (
+        _aggregate_unknown_party_chart(inner_charts, inner_samples[0])
+        if inner_unknown
+        else inner_charts[0]
+    )
+    outer_summary = (
+        _aggregate_unknown_party_chart(outer_charts, outer_samples[0])
+        if outer_unknown
+        else outer_charts[0]
+    )
+    primary_layer = {
+        "compare": "directional_synastry",
+        "composite": "composite_chart",
+        "influence": "influence_chart_pair",
+        "timespace": "timespace_chart",
+        "marks": "marks_chart_pair",
+    }[normalized_mode]
+    engine_profile = _derive_engine_profile(
+        inner_charts[0]["chart_profile"],
+        outer_charts[0]["chart_profile"],
+    )
+    relationship_profile: dict[str, Any] = {
+        "chart_type": "relative",
+        "relative_mode_normalized": normalized_mode,
+        "relative_mode_label_zh": RELATIVE_MODE_LABELS_ZH[normalized_mode],
+        "house_system": relative_house_system["key"],
+        "house_system_label_zh": relative_house_system["label_zh"],
+        "zodiac_mode": zodiacal_info["zodiac"],
+        "zodiac_label_zh": zodiacal_info["label_zh"],
+        **engine_profile,
+        "primary_layer": primary_layer,
+        "mode_status": "partial_birth_time_unknown",
+        "derivation_policy": {
+            "method_id": "unknown_birth_time_day_sampling",
+            "time_policy": "civil_day_00_06_12_18_2359",
+            "positions_from_single_instant": False,
+        },
+        "relative_midpoint_policy": (
+            "unrounded shorter-arc points; exact diametric pairs retain both undecided candidates"
+        ),
+    }
+    if normalized_mode in {"timespace", "marks"}:
+        relationship_profile["davison_variant"] = davison_variant
+
+    unavailable = ["angles", "houses", "in_to_out_midpoint", "out_to_in_midpoint"]
+    mode_extras: dict[str, Any] = {}
+    if normalized_mode in {"composite", "timespace", "marks"}:
+        unavailable.extend(["chart.angles", "chart.houses", "moon_exact_longitude"])
+        slow_samples: list[dict[str, Any]] = []
+        if normalized_mode == "composite":
+            for ic, oc in product(inner_charts, outer_charts):
+                comp = _composite_chart(
+                    ic,
+                    oc,
+                    house_system=relative_house_system["key"],
+                    zodiacal_info=zodiacal_info,
+                    composite_house_method="mc_latitude",
+                    midpoint_latitude=(
+                        inner_samples[0].latitude + outer_samples[0].latitude
+                    )
+                    / 2.0,
+                    high_latitude_fallback=high_latitude_fallback,
+                )
+                slow_samples.append(comp)
+        else:
+            for ib, ob in product(inner_samples, outer_samples):
+                rb, _ = davison_birth(ib, ob, variant=davison_variant)
+                ts = _build_relative_base_chart(
+                    rb,
+                    house_system_info=relative_house_system,
+                    zodiacal_info=zodiacal_info,
+                    high_latitude_fallback=high_latitude_fallback,
+                )
+                slow_samples.append(ts)
+        if slow_samples:
+            by_id = [{str(p["id"]): p for p in c["planets"]} for c in slow_samples]
+            agg_planets: list[dict[str, Any]] = []
+            for p in slow_samples[0]["planets"]:
+                pid = str(p["id"])
+                if pid == "moon":
+                    continue
+                lons = [float(m[pid]["longitude"]) for m in by_id]
+                base = lons[0]
+                rel = [((lon - base + 180.0) % 360.0) - 180.0 for lon in lons]
+                signs = list(dict.fromkeys(str(m[pid]["sign"]) for m in by_id))
+                inv_sign = signs[0] if len(signs) == 1 else None
+                agg_planets.append(
+                    {
+                        "id": pid,
+                        "longitude": None,
+                        "longitude_range": {
+                            "min": normalize_angle(base + min(rel)),
+                            "max": normalize_angle(base + max(rel)),
+                            "span_degrees": round(max(rel) - min(rel), 6),
+                        },
+                        "sign": inv_sign,
+                        "sign_invariant": len(signs) == 1,
+                        "sign_candidates": signs,
+                        "house": None,
+                    }
+                )
+            chart_summary: dict[str, Any] = {
+                "status": "partial",
+                "planets": agg_planets,
+                "angles": None,
+                "houses": None,
+            }
+            if normalized_mode == "marks":
+                mode_extras["marks_charts"] = {
+                    "shared_slow_planet_bounds": chart_summary
+                }
+            else:
+                mode_extras["chart"] = chart_summary
+
+    return {
+        "status": "partial",
+        "relationship_profile": relationship_profile,
+        "coverage": {
+            "mode": "birth_time_unknown",
+            "inner_birth_time_unknown": inner_unknown,
+            "outer_birth_time_unknown": outer_unknown,
+            "inner_sample_count": len(inner_charts),
+            "outer_sample_count": len(outer_charts),
+        },
+        "unavailable_fields": unavailable,
+        "inner_chart": inner_summary,
+        "outer_chart": outer_summary,
+        "synastry_aspects": invariant_synastry,
+        "time_sensitive_aspects": time_sensitive_aspects,
+        **mode_extras,
+    }

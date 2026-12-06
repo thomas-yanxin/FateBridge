@@ -133,6 +133,207 @@ class WesternSolarReturnRequest(_WesternReturnTimingFields):
     )
 
 
+class WesternReturnRequest(
+    AnalysisLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
+):
+    """Unified request model for solar return, lunar return, and planetary returns."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "return_type='solar'/'lunar' cap window at <=15y; return_type='planetary' caps window at <=30y",
+        "return_type='planetary' forbids solar/lunar relocation, orb/hit, analysis hour/minute/datetime options and requires window for max_returns",
+    )
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=30,
+        conditional_note="solar/lunar<=15y; planetary<=30y",
+    )
+
+    return_type: Literal["solar", "lunar", "planetary"] = Field(
+        description=(
+            "返照类型：solar（太阳返照）、lunar（月亮返照）或 "
+            "planetary（土星/木星/月交点多重回归）"
+        )
+    )
+    max_returns: int | None = Field(
+        default=None,
+        ge=1,
+        le=500,
+        description="Optional cap on returned entries in window mode (default None returns all passes).",
+    )
+
+    @model_validator(mode="after")
+    def _validate_return_options(self) -> WesternReturnRequest:
+        planetary_forbidden = frozenset(
+            {
+                "orb_limit",
+                "max_hits",
+                "analysis_datetime",
+                "analysis_hour",
+                "analysis_minute",
+                "analysis_place",
+                "analysis_longitude",
+                "analysis_latitude",
+                "analysis_timezone",
+                "high_latitude_fallback",
+            }
+        )
+        if self.return_type == "planetary":
+            bad = sorted(self.model_fields_set & planetary_forbidden)
+            if bad:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"{bad[0]} 仅可用于 return_type='solar' 或 'lunar'",
+                    {"path": bad[0]},
+                )
+            if (
+                self.window_start is None
+                and self.window_end is None
+                and "max_returns" in self.model_fields_set
+            ):
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    "max_returns 仅在传入 window_start 或 window_end 时生效，未传时间窗口时不能显式指定",
+                    {"path": "max_returns"},
+                )
+            return self
+        if self.window_start is not None and self.window_end is not None:
+            span_seconds = (
+                parse_window_bound(self.window_end, is_end=True)
+                - parse_window_bound(self.window_start, is_end=False)
+            ).total_seconds()
+            if span_seconds > 15 * 366 * 86400:
+                raise PydanticCustomError(
+                    "time_window_too_wide",
+                    f"return_type='{self.return_type}' 时间窗口跨度不能超过 15 年",
+                    {"path": "window_end", "max_span_years": 15},
+                )
+        return self
+
+
+class WesternHellenisticTimingRequest(WesternTimingBaseRequest):
+    """Unified request model for Hellenistic/traditional time-lord techniques."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "technique-specific options are rejected for incompatible techniques",
+        "profection/decennials cap window at <=20y; zodiacal_releasing at <=100y (L3<=5y, L4<=90d); firdaria at <=120y",
+    )
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        default_span_days=1826,
+        conditional_note="profection/decennials<=20y; zr<=100y (L3<=5y, L4<=90d); firdaria<=120y",
+    )
+
+    technique: Literal["profection", "zodiacal_releasing", "firdaria", "decennials"] = (
+        Field(
+            description=(
+                "希腊/古典分期技法：profection（年小限）、zodiacal_releasing（黄道释放）、"
+                "firdaria（法达星限）或 decennials（十年星限）"
+            )
+        )
+    )
+    lots: list[Literal["spirit", "fortune", "eros"]] | None = Field(
+        default=None,
+        min_length=1,
+        description="Optional subset of lots for zodiacal_releasing: spirit, fortune, eros.",
+    )
+    max_level: int | None = Field(
+        default=None,
+        ge=1,
+        le=4,
+        description=(
+            "Maximum releasing level (1..4) for zodiacal_releasing. "
+            "L3 window cap: <=5 years; L4 window cap: <=90 days."
+        ),
+    )
+    firdaria_night_order: Literal["nodes_at_end", "nodes_after_mars"] = Field(
+        default="nodes_at_end",
+        description="Firdaria night order: nodes_at_end or nodes_after_mars.",
+    )
+    firdaria_year_basis: Literal["fixed_365_2425", "calendar_anniversary"] = Field(
+        default="fixed_365_2425",
+        description="Firdaria year basis: fixed_365_2425 or calendar_anniversary.",
+    )
+    decennial_start_mode: Literal[
+        "sect_light",
+        "saturn",
+        "jupiter",
+        "mars",
+        "sun",
+        "venus",
+        "mercury",
+        "moon",
+    ] = Field(
+        default="sect_light",
+        description="Decennials starting planet selection: sect_light or explicit traditional planet.",
+    )
+    decennial_order_type: Literal["zodiacal", "chaldean"] = Field(
+        default="zodiacal",
+        description="Decennials subperiod planetary sequence: zodiacal or chaldean.",
+    )
+    decennial_calendar_type: Literal["calendar_360", "calendar_365_25"] = Field(
+        default="calendar_360",
+        description="Decennials year length basis: calendar_360 or calendar_365_25.",
+    )
+
+    @model_validator(mode="after")
+    def _validate_hellenistic_timing(self) -> WesternHellenisticTimingRequest:
+        guards: tuple[tuple[frozenset[str], str], ...] = (
+            (frozenset({"lots", "max_level"}), "zodiacal_releasing"),
+            (frozenset({"firdaria_night_order", "firdaria_year_basis"}), "firdaria"),
+            (
+                frozenset(
+                    {
+                        "decennial_start_mode",
+                        "decennial_order_type",
+                        "decennial_calendar_type",
+                    }
+                ),
+                "decennials",
+            ),
+        )
+        for fields, owner in guards:
+            if self.technique != owner:
+                bad = sorted(self.model_fields_set & fields)
+                if bad:
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"{bad[0]} 仅可用于 technique='{owner}'",
+                        {"path": bad[0]},
+                    )
+        if self.window_start is not None and self.window_end is not None:
+            span_seconds = (
+                parse_window_bound(self.window_end, is_end=True)
+                - parse_window_bound(self.window_start, is_end=False)
+            ).total_seconds()
+            if self.technique in {"profection", "decennials"}:
+                if span_seconds > 20 * 366 * 86400:
+                    raise PydanticCustomError(
+                        "time_window_too_wide",
+                        f"technique='{self.technique}' 时间窗口跨度不能超过 20 年",
+                        {"path": "window_end", "max_span_years": 20},
+                    )
+            elif self.technique == "zodiacal_releasing":
+                if span_seconds > 100 * 366 * 86400:
+                    raise PydanticCustomError(
+                        "time_window_too_wide",
+                        "zodiacal_releasing 时间窗口跨度不能超过 100 年",
+                        {"path": "window_end", "max_span_years": 100},
+                    )
+                effective_level = self.max_level if self.max_level is not None else 2
+                if effective_level >= 4 and span_seconds > 90 * 86400:
+                    raise PydanticCustomError(
+                        "time_window_too_wide",
+                        "zodiacal_releasing L4 (max_level=4) 时间窗口跨度不能超过 90 天",
+                        {"path": "window_end", "max_span_days": 90, "max_level": 4},
+                    )
+                if effective_level == 3 and span_seconds > 5 * 366 * 86400:
+                    raise PydanticCustomError(
+                        "time_window_too_wide",
+                        "zodiacal_releasing L3 (max_level=3) 时间窗口跨度不能超过 5 年",
+                        {"path": "window_end", "max_span_years": 5, "max_level": 3},
+                    )
+        return self
+
+
 class WesternLunarReturnRequest(_WesternReturnTimingFields):
     """Request model for lunar return timing."""
 
@@ -243,25 +444,38 @@ class WesternPrimaryDirectionsBaseRequest(WesternTimingBaseRequest):
 
 
 class WesternPrimaryDirectionsRequest(WesternPrimaryDirectionsBaseRequest):
-    """Request model for primary directions timing."""
+    """Request model for primary directions (table and chart modes)."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=100,
     )
 
+    mode: Literal["table", "chart"] = Field(
+        default="table",
+        description="主限输出模式：table（主限法时间表与前后窗口，默认）或 chart（主限推进法盘与界主星/希腊签）",
+    )
+
 
 class WesternPrimaryDirectionsChartRequest(WesternPrimaryDirectionsBaseRequest):
-    """Request model for primary directions chart."""
+    """Internal base contract preserved for WesternTimingRequest compatibility."""
 
 
 class WesternAspectTimingRequest(
     AnalysisLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
 ):
-    """Request model for standalone aspect-hit timing tools (solar_arc, chart_for_year)."""
+    """Request model for standalone aspect-hit timing tools."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=20,
         default_span_days=1826,
+    )
+
+
+class WesternProgressionRequest(WesternAspectTimingRequest):
+    """Unified request model for solar_arc and secondary_progression."""
+
+    technique: Literal["solar_arc", "secondary_progression"] = Field(
+        description="西占推进技法：solar_arc（太阳弧推进）或 secondary_progression（次限指定年盘）"
     )
 
 
@@ -435,7 +649,7 @@ class WesternTimingRequest(
     _WesternReturnTimingFields,
     WesternFirdariaRequest,
     WesternDecennialsRequest,
-    WesternPrimaryDirectionsChartRequest,
+    WesternPrimaryDirectionsBaseRequest,
     WesternAspectHitsFields,
 ):
     """Request model for aggregate western predictive timing analysis."""

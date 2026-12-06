@@ -4,7 +4,7 @@ import pytest
 
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.solar_time import normalize_birth_time
-from fatebridge.services.bazi import calculate_bazi_overview
+from fatebridge.services.bazi import calculate_bazi_birth
 from fatebridge.services.bazi_timing import (
     calculate_comprehensive_timing,
     calculate_dayun_analysis,
@@ -192,7 +192,7 @@ def test_calculate_destiny_analysis_uses_corrected_solar_time_for_hour_pillar() 
         name="测试",
     )
 
-    result = calculate_bazi_overview(person)
+    result = calculate_bazi_birth(person)
 
     assert result["person_info"]["birth_datetime"] == "2020年01月01日 00时30分"
     assert (

@@ -61,6 +61,7 @@ def bind_relationship_chart(
                 "birth_month",
                 "birth_day",
                 "birth_hour",
+                "birth_time_unknown",
                 "birth_minute",
                 "birth_timezone",
                 "birth_longitude",

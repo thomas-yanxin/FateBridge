@@ -320,8 +320,8 @@ def test_strength_diaohou_double_roots_and_pattern_reconciliation() -> None:
     res_tg = analyze_elements_and_structure(clash_chart)
     assert "wood" in res_tg["structure_profile"]["tongguan_elements"]
 
-    # Strict output validation on bazi_overview
-    spec = SPECS["bazi_overview"]
+    # Strict output validation on bazi_birth_chart
+    spec = SPECS["bazi_birth_chart"]
     req = spec.request_model(
         birth_year=1990,
         birth_month=5,

@@ -21,33 +21,26 @@ from fatebridge.services.tool_catalog import all_catalog
 _CHINESE_RE = re.compile(r"[\u4e00-\u9fff]")
 
 BAZI_AND_CALENDAR_TOOLS = [
-    "bazi_overview",
     "bazi_birth_chart",
     "bazi_compatibility",
     "bazi_source_comparison",
     "bazi_timing",
-    "bazi_luck_cycles",
-    "bazi_yearly_timing",
-    "bazi_monthly_timing",
-    "bazi_daily_timing",
-    "bazi_hourly_timing",
     "solar_term_timeline",
     "solar_terms_for_year",
     "lunar_calendar_time",
 ]
 
 NATAL_TOOLS = [
-    "bazi_overview",
     "bazi_birth_chart",
 ]
 
-TIMING_PILLAR_TOOLS = [
-    "bazi_timing",
-    "bazi_luck_cycles",
-    "bazi_yearly_timing",
-    "bazi_monthly_timing",
-    "bazi_daily_timing",
-    "bazi_hourly_timing",
+TIMING_SCOPES = [
+    "comprehensive",
+    "luck_cycles",
+    "yearly",
+    "monthly",
+    "daily",
+    "hourly",
 ]
 
 SPECS = {spec.name: spec for spec in all_catalog()}
@@ -143,14 +136,17 @@ def test_bazi_natal_tools_share_unified_root_envelope(tool_name: str) -> None:
     assert full_out["day_master"]["strength"] in {"strong", "balanced", "weak"}
 
 
-@pytest.mark.parametrize("tool_name", TIMING_PILLAR_TOOLS)
+@pytest.mark.parametrize("scope", TIMING_SCOPES)
 def test_timing_tools_emit_top_level_element_distribution_and_natal_relations(
-    tool_name: str,
+    scope: str,
 ) -> None:
-    spec = SPECS[tool_name]
-    payload = example_input(spec) or {}
-    canonical = execute_with_receipt(spec, spec.request_model(**payload))
-    full_out = deliver_response(canonical, spec=spec, include=["*"])
+    spec = SPECS["bazi_timing"]
+    payload = {**(example_input(spec) or {}), "scope": scope}
+    if scope == "hourly":
+        payload.setdefault("analysis_hour", 12)
+    req = spec.request_model(**payload)
+    canonical = execute_with_receipt(spec, req)
+    full_out = deliver_response(canonical, spec=spec, include=["*"], request=req)
 
     assert set(full_out["element_distribution"]) == {
         "wood",
@@ -160,7 +156,7 @@ def test_timing_tools_emit_top_level_element_distribution_and_natal_relations(
         "water",
     }
     assert "detailed_analysis" not in full_out
-    if tool_name == "bazi_timing":
+    if scope == "comprehensive":
         for slot in ("liuyue", "liuri", "liushi"):
             assert "natal_relations" in full_out[slot]
             assert "branch_relations" not in full_out[slot]
@@ -202,9 +198,10 @@ def test_bazi_timing_omit_and_include_projections() -> None:
 
 
 def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
-    spec = SPECS["bazi_monthly_timing"]
+    spec = SPECS["bazi_timing"]
     payload = {
         **(example_input(spec) or {}),
+        "scope": "monthly",
         "window_start": "2026-02-05",
         "window_end": "2027-02-03",
     }
@@ -240,8 +237,8 @@ def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
 
 
 def test_range_window_scans_and_hourly_72h_guardrail() -> None:
-    hourly_spec = SPECS["bazi_hourly_timing"]
-    base_hourly = example_input(hourly_spec) or {}
+    hourly_spec = SPECS["bazi_timing"]
+    base_hourly = {**(example_input(hourly_spec) or {}), "scope": "hourly"}
 
     hourly_window_req = hourly_spec.request_model(
         **{
@@ -270,8 +267,8 @@ def test_range_window_scans_and_hourly_72h_guardrail() -> None:
         for err in exc_too_large.value.errors()
     )
 
-    daily_spec = SPECS["bazi_daily_timing"]
-    base_daily = example_input(daily_spec) or {}
+    daily_spec = SPECS["bazi_timing"]
+    base_daily = {**(example_input(daily_spec) or {}), "scope": "daily"}
     daily_out = deliver_response(
         execute_with_receipt(
             daily_spec,
@@ -314,8 +311,8 @@ def test_range_window_scans_and_hourly_72h_guardrail() -> None:
         "2026-04-08",
     ]
 
-    yearly_spec = SPECS["bazi_yearly_timing"]
-    base_yearly = example_input(yearly_spec) or {}
+    yearly_spec = SPECS["bazi_timing"]
+    base_yearly = {**(example_input(yearly_spec) or {}), "scope": "yearly"}
     yearly_out = deliver_response(
         execute_with_receipt(
             yearly_spec,
@@ -402,8 +399,8 @@ def test_solar_terms_for_year_filtered_supports_audit_view() -> None:
 
 
 def test_bazi_timing_windows_reject_mixed_naive_and_aware_bounds() -> None:
-    hourly_spec = SPECS["bazi_hourly_timing"]
-    base_hourly = example_input(hourly_spec) or {}
+    hourly_spec = SPECS["bazi_timing"]
+    base_hourly = {**(example_input(hourly_spec) or {}), "scope": "hourly"}
 
     with pytest.raises(ValidationError) as exc_info:
         hourly_spec.request_model(
@@ -520,8 +517,9 @@ def test_english_enum_discriminators_in_timing_dayun_shensha_and_structure() -> 
     assert bureaus
     assert all(b in {"wood", "fire", "earth", "metal", "water"} for b in bureaus)
 
-    luck_spec = SPECS["bazi_luck_cycles"]
+    luck_spec = SPECS["bazi_timing"]
     luck_req = luck_spec.request_model(
+        scope="luck_cycles",
         birth_year=2024,
         birth_month=6,
         birth_day=1,
@@ -534,7 +532,10 @@ def test_english_enum_discriminators_in_timing_dayun_shensha_and_structure() -> 
         birth_time_uncertainty_minutes=30,
     )
     luck_out = deliver_response(
-        execute_with_receipt(luck_spec, luck_req), spec=luck_spec, request=luck_req
+        execute_with_receipt(luck_spec, luck_req),
+        spec=luck_spec,
+        include=["birth_time_sensitivity"],
+        request=luck_req,
     )
     assert luck_out["dayun_timeline"]
     for item in luck_out["dayun_timeline"]:
@@ -656,9 +657,12 @@ def test_bazi_timing_birth_time_sensitivity_slimming_preserves_decision_entropy(
 
 
 def test_bazi_monthly_timing_36_months_window() -> None:
-    spec = SPECS["bazi_monthly_timing"]
-    assert spec.request_model.window_policy.compact_badge() == "<=36m"
-    base = example_input(spec) or {}
+    spec = SPECS["bazi_timing"]
+    assert (
+        spec.request_model.window_policy.compact_badge()
+        == "<=50y (yearly<=50y; monthly<=36m; daily<=90d; hourly<=7d)"
+    )
+    base = {**(example_input(spec) or {}), "scope": "monthly"}
 
     # 36-month window succeeds
     req_36 = spec.request_model(

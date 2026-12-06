@@ -4,14 +4,41 @@ from __future__ import annotations
 
 from typing import Annotated
 
+from fatebridge.core.contracts.astro import (
+    AspectPatterns,
+    Chart,
+    ChartAngle,
+    ChartAspect,
+    ChartHouse,
+    ChartPerson,
+    ChartProfile,
+    Classical,
+    ClassicalPatterns,
+    DeclinationAspect,
+    FixedStar,
+    Hellenistic,
+    LunarPhase,
+    Midpoint,
+    MidpointAspect,
+    PlanetaryHours,
+    PlanetsField,
+    RelativeAntiscia,
+    ThirteenSector,
+)
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
     FULL_FACT,
+    OpenJsonValue,
     PartialOutput,
     ProjectedOutput,
 )
 from fatebridge.core.contracts.common import CivilPointEvidence
-from fatebridge.core.contracts.midpoints import PhysicalEphemerisSource
+from fatebridge.core.contracts.midpoints import (
+    MidpointAnalysis,
+    PhysicalEphemerisSource,
+    SectorProfile,
+    SpecialtyTimeSensitivity,
+)
 from fatebridge.core.contracts.western import (
     AspectHit,
     NatalReference,
@@ -415,6 +442,7 @@ class HarmonicChartOutput(HarmonicChart, ProjectedOutput):
     calculation_basis: WesternCalculationBasis | None = None
     analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
+    chart_profile: ChartProfile | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
 
@@ -564,7 +592,9 @@ class WesternLifespanTechniqueOutput(SystemOutput, ProjectedOutput):
     stages: list[TriplicityStage] | None = None
     # lunar_phase_progressions
     method_id: str | None = None
-    progression_options: ProgressionClockOptions | ProgressionCalculationOptions | None = None
+    progression_options: (
+        ProgressionClockOptions | ProgressionCalculationOptions | None
+    ) = None
     age_basis: str | None = None
     physical_ephemeris_source: PhysicalEphemerisSource | None = None
     solver: LunationPhaseSolver | None = None
@@ -635,3 +665,55 @@ class WesternLifespanTechniqueOutput(SystemOutput, ProjectedOutput):
     parallels: list[DeclinationParallel] | None = None
     parallels_total_count: int | None = None
     parallels_truncated: bool | None = None
+
+
+class WesternSpecializedChartOutput(ProjectedOutput):
+    """Unified output contract for thirteen_sector, hellenistic, hamburg_midpoint, and harmonic charts."""
+
+    run_metadata: RunMetadata | None = None
+    angles: dict[str, ChartAngle] | None = None
+    antiscia_contacts: list[RelativeAntiscia] | None = None
+    aspect_evidence: list[ChartAspect] | None = None
+    aspect_patterns: AspectPatterns | None = None
+    aspects: list[ChartAspect] | list[HarmonicAspect] | None = None
+    aspects_truncated: bool | None = None
+    aspects_total_count: int | None = None
+    birth_time_window: dict[str, OpenJsonValue] | None = None
+    coverage: dict[str, OpenJsonValue] | None = None
+    minor_aspects: list[ChartAspect] | None = None
+    balance_basis: str | None = None
+    chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
+    classical: Classical | None = None
+    classical_patterns: ClassicalPatterns | None = None
+    declination_aspects: list[DeclinationAspect] | None = None
+    element_balance: dict[str, float] | None = None
+    fixed_stars: list[FixedStar] | None = None
+    houses: list[ChartHouse] | None = None
+    lunar_phase: LunarPhase | None = None
+    modality_balance: dict[str, float] | None = None
+    person_info: ChartPerson | None = None
+    planetary_hours: PlanetaryHours | None = None
+    planets: PlanetsField = None
+    # thirteen_sector
+    thirteen_sectors: list[ThirteenSector] | None = None
+    sector_profile: SectorProfile | None = AUDIT_FACT
+    birth_time_sensitivity: SpecialtyTimeSensitivity | None = None
+    # hellenistic
+    hellenistic: Hellenistic | None = None
+    # hamburg_midpoint
+    base_chart: Chart | None = None
+    midpoint_aspects: list[MidpointAspect] | None = None
+    midpoints: list[Midpoint] | None = None
+    midpoint_analysis: MidpointAnalysis | None = None
+    # harmonic
+    calculation_basis: WesternCalculationBasis | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
+    analysis_type: str | None = None
+    engine: str | None = None
+    natal_reference: NatalReference | None = None
+    harmonic: int | None = None
+    orb_limit: float | None = None
+    method: str | None = None
+    method_label: str | None = None
+    positions: dict[str, WesternPoint] | None = None
+    resonant_conjunctions: list[HarmonicConjunction] | None = None

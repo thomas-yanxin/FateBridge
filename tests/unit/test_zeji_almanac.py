@@ -40,7 +40,7 @@ def _walk_keys(node: object) -> set[str]:
 def test_default_seven_day_window_and_contract_validity() -> None:
     """Omitting end_date scans 7 inclusive days starting at start_date."""
     res = calculate_almanac_window(start_date="2026-01-01")
-    assert res["status"] == "ok"
+    assert res["status"] == "complete"
     assert res["start_date"] == "2026-01-01"
     assert res["end_date"] == "2026-01-07"
     assert res["scanned_days_count"] == 7
@@ -255,6 +255,56 @@ def test_filters_truncation_and_validation_errors() -> None:
         AlmanacWindowRequest(start_date="2026-02-01", end_date="2026-01-31")
     with pytest.raises(ValidationError):
         AlmanacWindowRequest(start_date="2026-01-01", end_date="2027-01-02")
+    with pytest.raises(ValidationError):
+        AlmanacWindowRequest(
+            start_date="2026-01-01",
+            end_date="2026-01-10",
+            jianchu_in=["cheng"],
+            exclude_jianchu=["成"],
+        )
     with pytest.raises(ParameterError) as err_range:
         scan_almanac_window(start_date="1899-12-31", end_date="1900-01-02")
     assert err_range.value.issues[0]["code"] == "out_of_supported_range"
+
+
+def test_huangdao_12_and_exclude_jianchu_filters() -> None:
+    """Verify deterministic Huangdao-12 cycle across month groups plus exclude_jianchu and huangdao_only."""
+    # Check all 6 month-branch groups start Qinglong on exact classical branch
+    expected_starts = {
+        "寅": "子",
+        "申": "子",
+        "卯": "寅",
+        "酉": "寅",
+        "辰": "辰",
+        "戌": "辰",
+        "巳": "午",
+        "亥": "午",
+        "子": "申",
+        "午": "申",
+        "丑": "戌",
+        "未": "戌",
+    }
+    from fatebridge.core.zeji import _compute_huangdao
+
+    for m_branch, q_day in expected_starts.items():
+        hd = _compute_huangdao(q_day, m_branch)
+        assert hd["slug"] == "qinglong"
+        assert hd["is_huangdao"] is True
+        assert hd["category"] == "yellow"
+
+    # Full 2026 scan with exclude_jianchu=["破", "wei"] and huangdao_only=True
+    req = AlmanacWindowRequest(
+        start_date="2026-05-01",
+        end_date="2026-05-12",
+        exclude_jianchu=["破", "wei"],
+        huangdao_only=True,
+    )
+    res = calculate_almanac_window(**req.model_dump())
+    AlmanacWindowOutput.model_validate(res, context={"full_result": True})
+    assert res["filters_applied"]["exclude_jianchu"] == ["po", "wei"]
+    assert res["filters_applied"]["huangdao_only"] is True
+    assert res["days"]
+    for day in res["days"]:
+        assert day["jianchu_12"]["slug"] not in {"po", "wei"}
+        assert day["huangdao_12"]["is_huangdao"] is True
+        assert day["huangdao_12"]["category"] == "yellow"

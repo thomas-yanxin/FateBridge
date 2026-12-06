@@ -267,7 +267,7 @@ def test_city_only_bazi_call_remains_callable_without_explicit_solar_flag() -> N
         async with Client(cached_mcp_app()) as client:
             result = await call_calculation(
                 client,
-                "bazi_overview",
+                "bazi_birth_chart",
                 {
                     "birth_year": 1990,
                     "birth_month": 5,
@@ -292,7 +292,7 @@ def test_unknown_birth_hour_is_rejected_instead_of_fabricated(hour_input) -> Non
         async with Client(cached_mcp_app()) as client:
             result = await call_calculation(
                 client,
-                "bazi_overview",
+                "bazi_birth_chart",
                 {
                     "birth_year": 1990,
                     "birth_month": 5,

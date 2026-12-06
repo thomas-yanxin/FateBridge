@@ -79,7 +79,7 @@ def calculate_liuren_gods(
     harm_include_terminal: bool = False,
     guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
     birth_date: str | None = None,
-    birth_year_boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
+    year_boundary_policy: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
 ) -> dict[str, Any]:
     seed = build_analysis_seed(
         analysis_year=analysis_year,
@@ -100,7 +100,7 @@ def calculate_liuren_gods(
             birth_date,
             seed.input_datetime.date(),
             analysis_datetime=seed.input_datetime,
-            boundary=birth_year_boundary,
+            boundary=year_boundary_policy,
             timezone_name=seed.timezone,
         )
     seed.calendar_context["ren_calendar_policy"] = require_ren_calendar(
@@ -169,7 +169,7 @@ def calculate_liuren_runyear(
     shehai_method: ShehaiMethod = "depth_first",
     harm_include_terminal: bool = False,
     guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
-    birth_year_boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
+    year_boundary_policy: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
@@ -228,7 +228,7 @@ def calculate_liuren_runyear(
         )
 
     def _effective_birth_year(moment: datetime) -> int:
-        if birth_year_boundary == "lichun":
+        if year_boundary_policy == "lichun":
             return get_bazi_year(moment, birth_zone)
         birth_lunar = get_lunar_context(moment, timezone_name=birth_zone)
         if birth_lunar is None:
@@ -270,7 +270,7 @@ def calculate_liuren_runyear(
             birth_year=person.birth_year,
             birth_lunar_year=effective_year,
             age_reference_timezone=birth_zone,
-            birth_year_boundary=birth_year_boundary,
+            birth_year_boundary=year_boundary_policy,
         )
         entry["engine"] = "fatebridge-offline"
         entry["birth_civil_clock"] = birth_clock
@@ -288,7 +288,7 @@ def calculate_liuren_runyear(
             day_ganzhi="".join(seed.pillars["day"]),
             window_start=window_start,
             window_end=window_end,
-            birth_year_boundary=birth_year_boundary,
+            birth_year_boundary=year_boundary_policy,
             age_reference_timezone=birth_zone,
         )
         return entry
@@ -347,7 +347,7 @@ def calculate_liuren_runyear(
                 "gender": canonical_gender(person.gender or "unknown"),
                 "age_basis": (
                     "立春年差加一；立春交节换岁"
-                    if birth_year_boundary == "lichun"
+                    if year_boundary_policy == "lichun"
                     else "农历年差加一；正月初一换岁"
                 ),
                 "rule_id": "liuren.runyear_bingyin_renshen",
@@ -538,7 +538,7 @@ def calculate_jinkou_analysis(
     diurnal_mode: DiurnalMode = "clock",
     month_general_mode: MonthGeneralMode = "solar_term",
     birth_date: str | None = None,
-    birth_year_boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
+    year_boundary_policy: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
 ) -> dict[str, Any]:
     if di_fen is not None and di_fen not in BRANCH_TO_ZH:
         raise ParameterError(
@@ -586,7 +586,7 @@ def calculate_jinkou_analysis(
             birth_date,
             seed.input_datetime.date(),
             analysis_datetime=seed.input_datetime,
-            boundary=birth_year_boundary,
+            boundary=year_boundary_policy,
             timezone_name=seed.timezone,
         )
         if (
@@ -752,4 +752,124 @@ def calculate_sanshiunited_analysis(
         use_true_solar_time=use_true_solar_time,
         true_solar_explicit=true_solar_explicit,
         corner_lodging=corner_lodging,
+    )
+
+
+def calculate_liuren_unified(
+    *,
+    mode: str = "chart",
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int,
+    analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
+    analysis_longitude: float | None = None,
+    analysis_latitude: float | None = None,
+    name: str | None = None,
+    gender: str = "unknown",
+    birth_year: int | None = None,
+    birth_month: int | None = None,
+    birth_day: int | None = None,
+    birth_hour: int | None = None,
+    birth_time_unknown: bool = False,
+    birth_minute: int | None = None,
+    birth_second: int | None = None,
+    birth_place: str | None = None,
+    birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
+    birth_longitude: float | None = None,
+    use_true_solar_time: bool = True,
+    true_solar_explicit: bool = True,
+    is_diurnal: bool | None = None,
+    diurnal_mode: DiurnalMode = "clock",
+    month_general_mode: MonthGeneralMode = "solar_term",
+    shehai_method: ShehaiMethod = "depth_first",
+    harm_include_terminal: bool = False,
+    guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
+    year_boundary_policy: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
+    window_start: str | None = None,
+    window_end: str | None = None,
+) -> dict[str, object]:
+    """Dispatch unified liuren calls across chart and yearly_timing modes."""
+    if mode == "yearly_timing":
+        assert (
+            birth_year is not None and birth_month is not None and birth_day is not None
+        )
+        person_payload: dict[str, object] = {
+            "name": name or "未提供",
+            "birth_year": birth_year,
+            "birth_month": birth_month,
+            "birth_day": birth_day,
+            "birth_hour": None if birth_time_unknown else birth_hour,
+            "birth_time_unknown": birth_time_unknown,
+            "gender": gender or "unknown",
+            "birth_place": birth_place or "未提供",
+            "birth_timezone": birth_timezone,
+            "birth_utc_offset": birth_utc_offset,
+            "birth_longitude": birth_longitude,
+            "use_true_solar_time": use_true_solar_time,
+            "true_solar_explicit": true_solar_explicit,
+        }
+        if not birth_time_unknown:
+            person_payload["birth_minute"] = 0 if birth_minute is None else birth_minute
+            if birth_second is not None:
+                person_payload["birth_second"] = birth_second
+        person = PersonInfo.model_validate(person_payload)
+        return calculate_liuren_runyear(
+            person,
+            birth_utc_offset=birth_utc_offset,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            analysis_hour=analysis_hour,
+            analysis_minute=analysis_minute,
+            analysis_second=analysis_second,
+            analysis_timezone=analysis_timezone,
+            analysis_utc_offset=analysis_utc_offset,
+            analysis_longitude=analysis_longitude,
+            analysis_latitude=analysis_latitude,
+            use_true_solar_time=use_true_solar_time,
+            true_solar_explicit=true_solar_explicit,
+            is_diurnal=is_diurnal,
+            diurnal_mode=diurnal_mode,
+            month_general_mode=month_general_mode,
+            shehai_method=shehai_method,
+            harm_include_terminal=harm_include_terminal,
+            guiren_profile=guiren_profile,
+            year_boundary_policy=year_boundary_policy,
+            window_start=window_start,
+            window_end=window_end,
+        )
+    birth_date_str = (
+        f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d}"
+        if (
+            birth_year is not None and birth_month is not None and birth_day is not None
+        )
+        else None
+    )
+    return calculate_liuren_gods(
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        analysis_second=analysis_second,
+        analysis_timezone=analysis_timezone,
+        analysis_utc_offset=analysis_utc_offset,
+        analysis_longitude=analysis_longitude,
+        analysis_latitude=analysis_latitude,
+        gender=gender or "unknown",
+        use_true_solar_time=use_true_solar_time,
+        true_solar_explicit=true_solar_explicit,
+        is_diurnal=is_diurnal,
+        diurnal_mode=diurnal_mode,
+        month_general_mode=month_general_mode,
+        shehai_method=shehai_method,
+        harm_include_terminal=harm_include_terminal,
+        guiren_profile=guiren_profile,
+        birth_date=birth_date_str,
+        year_boundary_policy=year_boundary_policy,
     )

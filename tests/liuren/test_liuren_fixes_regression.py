@@ -137,7 +137,7 @@ def test_liuren_chart_wires_birth_date_to_emptiness_and_god_yin() -> None:
 def test_liuren_yearly_timing_defaults_tst_on_and_supports_lichun_boundary() -> None:
     assert LiurenYearlyTimingRequest.model_fields["use_true_solar_time"].default is True
     assert (
-        LiurenYearlyTimingRequest.model_fields["birth_year_boundary"].default
+        LiurenYearlyTimingRequest.model_fields["year_boundary_policy"].default
         == "lunar_new_year"
     )
 
@@ -159,7 +159,7 @@ def test_liuren_yearly_timing_defaults_tst_on_and_supports_lichun_boundary() -> 
         analysis_hour=9,
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
-        birth_year_boundary="lunar_new_year",
+        year_boundary_policy="lunar_new_year",
         window_start="2026-01-01",
         window_end="2026-12-31",
     )
@@ -171,7 +171,7 @@ def test_liuren_yearly_timing_defaults_tst_on_and_supports_lichun_boundary() -> 
         analysis_hour=9,
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
-        birth_year_boundary="lichun",
+        year_boundary_policy="lichun",
         window_start="2026-01-01",
         window_end="2026-12-31",
     )

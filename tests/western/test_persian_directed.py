@@ -203,9 +203,12 @@ def test_persian_hit_limit_keeps_the_first_actual_age_with_equal_display_labels(
 
 
 def test_persian_default_max_hits_none_returns_all_hits() -> None:
-    from fatebridge.core.requests.western_lifespan import AstroPersianDirectedRequest
+    from fatebridge.core.requests.western_lifespan import (
+        WesternLifespanTechniqueRequest,
+    )
 
-    req = AstroPersianDirectedRequest(
+    req = WesternLifespanTechniqueRequest(
+        technique="persian_directions",
         name="PersianFull",
         **{k: v for k, v in _BIRTH_1998.items() if k != "use_true_solar_time"},
     )

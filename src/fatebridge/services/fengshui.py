@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from itertools import combinations
 from typing import Any
 
@@ -16,6 +17,8 @@ from fatebridge.core.fengshui.models import (
     AssessRequest,
     BazhaiRequest,
     DirectionsRequest,
+    FengshuiSchoolAnalysisRequest,
+    FlyingStarsRequest,
     JinsuoRequest,
     MingguaRequest,
     MonthlyRequest,
@@ -45,16 +48,16 @@ def _normalize_layer_resolutions(node: Any) -> Any:
 
 def compose_fengshui_result(
     layers: dict[str, Any],
-    conflicts: list[dict[str, Any]],
-    layout: dict[str, Any] | None = None,
-    palace_overlay: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+    conflicts: list[dict[str, object]],
+    layout: Mapping[str, object] | None = None,
+    palace_overlay: Mapping[str, object] | None = None,
+) -> dict[str, object]:
     layers = _normalize_layer_resolutions(layers)
     missing = [m for layer in layers.values() for m in layer["missing_inputs"]]
     status = "partial" if missing else "complete"
     natal_selected = "xuankong_natal" in layers
 
-    coverage: dict[str, Any] = {
+    coverage: dict[str, object] = {
         "implemented_layers": list(layers),
         "missing_inputs": missing,
         "unavailable_layers": [
@@ -75,7 +78,7 @@ def compose_fengshui_result(
         ],
     }
 
-    result: dict[str, Any] = {
+    result: dict[str, object] = {
         "analysis_type": "家居风水分层计算" if natal_selected else "家居风水基础计算",
         "engine": (
             "fatebridge-fengshui-natal-v1"
@@ -120,14 +123,14 @@ def compose_fengshui_result(
     return result
 
 
-def calculate_directions(request: DirectionsRequest) -> dict[str, Any]:
-    bearing: dict[str, Any] = {}
+def calculate_directions(request: DirectionsRequest) -> dict[str, object]:
+    bearing: dict[str, object] = {}
     if request.bearing_degrees is not None:
         assert request.north_reference is not None
         bearing = dict(
             bearing_context(request.bearing_degrees, request.north_reference)
         )
-    result: dict[str, Any] = {
+    result: dict[str, object] = {
         "status": "complete",
         "directions": raw_rule_data("directions"),
         "missing_inputs": [],
@@ -142,24 +145,24 @@ def calculate_directions(request: DirectionsRequest) -> dict[str, Any]:
     return compose_fengshui_result({"directions": result}, [])
 
 
-def calculate_minggua(request: MingguaRequest) -> dict[str, Any]:
+def calculate_minggua(request: MingguaRequest) -> dict[str, object]:
     return compose_fengshui_result({"minggua": minggua(request)}, [])
 
 
-def calculate_bazhai(request: BazhaiRequest) -> dict[str, Any]:
+def calculate_bazhai(request: BazhaiRequest) -> dict[str, object]:
     layer = bazhai(request)
     return compose_fengshui_result({"bazhai": layer}, _differences({"bazhai": layer}))
 
 
-def calculate_jinsuo(request: JinsuoRequest) -> dict[str, Any]:
+def calculate_jinsuo(request: JinsuoRequest) -> dict[str, object]:
     return compose_fengshui_result({"jinsuo": jinsuo(request)}, [])
 
 
-def calculate_annual_stars(request: AnnualRequest) -> dict[str, Any]:
+def calculate_annual_stars(request: AnnualRequest) -> dict[str, object]:
     return compose_fengshui_result({"annual_stars": annual_stars(request)}, [])
 
 
-def calculate_monthly_stars(request: MonthlyRequest) -> dict[str, Any]:
+def calculate_monthly_stars(request: MonthlyRequest) -> dict[str, object]:
     return compose_fengshui_result({"monthly_stars": monthly_stars(request)}, [])
 
 
@@ -174,12 +177,28 @@ def _natal_layer(
     return layer
 
 
-def calculate_xuankong_natal(request: XuankongRequest) -> dict[str, Any]:
+def calculate_xuankong_natal(request: XuankongRequest) -> dict[str, object]:
     return compose_fengshui_result({"xuankong_natal": _natal_layer(request)}, [])
 
 
-def _differences(layers: dict[str, Any]) -> list[dict[str, Any]]:
-    differences: list[dict[str, Any]] = []
+def calculate_flying_stars(request: FlyingStarsRequest) -> dict[str, object]:
+    if request.scope == "annual":
+        return calculate_annual_stars(request.to_annual_request())
+    if request.scope == "monthly":
+        return calculate_monthly_stars(request.to_monthly_request())
+    return calculate_xuankong_natal(request.to_xuankong_request())
+
+
+def calculate_school_analysis(
+    request: FengshuiSchoolAnalysisRequest,
+) -> dict[str, object]:
+    if request.school == "bazhai":
+        return calculate_bazhai(request.to_bazhai_request())
+    return calculate_jinsuo(request.to_jinsuo_request())
+
+
+def _differences(layers: dict[str, Any]) -> list[dict[str, object]]:
+    differences: list[dict[str, object]] = []
     bazhai_layer = layers.get("bazhai", {})
     charts = []
     if bazhai_layer.get("house"):
@@ -220,7 +239,7 @@ def _differences(layers: dict[str, Any]) -> list[dict[str, Any]]:
     return differences
 
 
-def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, Any]:
+def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, object]:
     layers: dict[str, Any] = {}
     if "bazhai" in request.selected_methods:
         layers["bazhai"] = bazhai(request)
@@ -230,8 +249,10 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, Any]:
         layers["annual_stars"] = annual_stars(
             AnnualRequest(
                 effective_year=request.effective_year,
-                query_at=(
-                    None if request.effective_year is not None else request.query_at
+                analysis_datetime=(
+                    None
+                    if request.effective_year is not None
+                    else request.analysis_datetime
                 ),
                 analysis_timezone=request.analysis_timezone,
             )
@@ -252,7 +273,8 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, Any]:
         layers["xuankong_natal"] = _natal_layer(natal, request.placements)
     if "monthly_stars" in request.selected_methods:
         monthly = request.monthly or MonthlyRequest(
-            query_at=request.query_at, analysis_timezone=request.analysis_timezone
+            analysis_datetime=request.analysis_datetime,
+            analysis_timezone=request.analysis_timezone,
         )
         layers["monthly_stars"] = monthly_stars(monthly)
 

@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+- **输入契约统一与目录收敛（59 项能力）**：将 81 项目录工具进一步高内聚收敛为 59 项，覆盖 13 个 family 与 14 个体系：`bazi_timing`（`scope` 统一 6 粒度）、`meihua`、`liuren`、`fengshui_flying_stars`、`fengshui_school_analysis`、`western_return`、`hellenistic_timing`、`primary_directions`、`western_progression`、`western_event_chart`、`western_specialized_chart` 与 `western_lifespan_technique`；统一跨工具分析时刻 `analysis_datetime` 与 `year_boundary_policy`，并将批处理主体/地点映射抽离至 `application/subject_mapping.py`（支持 `{"$from": "<call_id>", "path": "..."}` 跨调用管道）。
+- **逆向历法、原生农历与传统择吉**：新增 `lunar_to_solar` 与 `almanac_window`；在 `SubjectProfile` 与 `BirthDateShorthandMixin` 原生支持 `birth_calendar="lunar"` 与可选 `birth_is_leap_month`（闰月歧义明确报错拒绝猜填）。
+- **全流派未知生时与 `birth_time_window` 区间评估**：将 `birth_time_unknown=True` 覆盖至 `bazi_birth_chart`、`bazi_timing`（含时柱推运）、`ziwei_birth_chart`、`ziwei_compatibility`、`relationship_chart`、`astrology_chart`、`vedic_chart`、`human_design` 与 `cross_tradition_timeline`，并统一本命与八字/紫微/西占/印占/人类图原生生时区间 `birth_time_window=["HH:MM", "HH:MM"]` 与生时校对 `birth_time_rectification`。
+- **合盘对称补齐与跨流派时间轴**：新增印占八合 `vedic_compatibility`（Ashtakoota 0–36 分、Nadi/Bhakoot/Manglik 煞星与 Parihara 化解，支持未知生时）、紫微双人叠宫飞星 `ziwei_compatibility`、心理量表双人维度对比 `psychometrics_compare`，以及纯事实 UTC 跨流派时间轴对齐工具 `cross_tradition_timeline`。
+- **MCP Streamable HTTP 与 Agent 技能**：新增带 `ApiKeyAuthenticator` 鉴权对称的 MCP Streamable HTTP（`fatebridge-mcp --transport streamable-http` 及 REST `/mcp` 挂载）与 [skills/fatebridge/SKILL.md](skills/fatebridge/SKILL.md)。
+
 ## [0.1.3] - 2026-12-03
 
 - **统一执行语义、交付投影与批处理强化**：统一四端单次调用与批处理错误边界、`include`/`fields` 无损联合投影、失败调用保留 `replay_overrides.seed`、CLI `--request-file` 一致性及批处理时钟与地点覆盖隔离。

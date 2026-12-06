@@ -38,13 +38,11 @@ def _branch_relations(branch_a: str, branch_b: str) -> list[JsonValue]:
     if BRANCH_HARMS.get(branch_a) == branch_b:
         relations.append("liuhai")
     if any(
-        branch_a in group and branch_b in group
-        for group in BRANCH_TRIPLE_COMBINATIONS
+        branch_a in group and branch_b in group for group in BRANCH_TRIPLE_COMBINATIONS
     ):
         relations.append("sanhe")
     if any(
-        branch_a in group and branch_b in group
-        for group in BRANCH_THREE_PUNISHMENTS
+        branch_a in group and branch_b in group for group in BRANCH_THREE_PUNISHMENTS
     ):
         relations.append("xing")
     return relations

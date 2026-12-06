@@ -86,8 +86,8 @@ def test_batch_order_does_not_leak_qimen_solar_validation_or_bazi_minute_cache()
                     },
                 },
                 "calls": [
-                    {"id": "a", "tool": "bazi_overview", "subject": "no_min"},
-                    {"id": "b", "tool": "bazi_overview", "subject": "zero_min"},
+                    {"id": "a", "tool": "bazi_birth_chart", "subject": "no_min"},
+                    {"id": "b", "tool": "bazi_birth_chart", "subject": "zero_min"},
                 ],
             }
         ),
@@ -122,7 +122,7 @@ def test_batch_place_override_invalidates_old_coords_and_timezone() -> None:
                     },
                     {
                         "id": "bazi_london",
-                        "tool": "bazi_overview",
+                        "tool": "bazi_birth_chart",
                         "subject": "p1",
                         "arguments": {"birth_place": "London"},
                     },
@@ -153,7 +153,7 @@ def test_batch_place_override_invalidates_old_coords_and_timezone() -> None:
     )
 
     standalone_bazi = fatebridge.run(
-        "bazi_overview",
+        "bazi_birth_chart",
         gender="male",
         birth_year=1990,
         birth_month=5,
@@ -219,7 +219,7 @@ def test_batch_subject_guards_unknown_hour_and_single_subject_rejection() -> Non
                         "gender": "male",
                     }
                 },
-                "calls": [{"id": "c", "tool": "bazi_overview", "subject": "p1"}],
+                "calls": [{"id": "c", "tool": "bazi_birth_chart", "subject": "p1"}],
             }
         ),
     )
@@ -244,7 +244,7 @@ def test_batch_subject_guards_unknown_hour_and_single_subject_rejection() -> Non
                         "gender": "male",
                     }
                 },
-                "calls": [{"id": "c", "tool": "bazi_overview", "subject": "p1"}],
+                "calls": [{"id": "c", "tool": "bazi_birth_chart", "subject": "p1"}],
             }
         )
 
@@ -264,7 +264,12 @@ def test_batch_subject_guards_unknown_hour_and_single_subject_rejection() -> Non
                     "p2": {"name": "ExtraPerson"},
                 },
                 "calls": [
-                    {"id": "astro", "tool": "astrology_chart", "subject": "p1"},
+                    {
+                        "id": "zr",
+                        "tool": "hellenistic_timing",
+                        "subject": "p1",
+                        "arguments": {"technique": "zodiacal_releasing"},
+                    },
                     {"id": "maya", "tool": "mayan_calendar", "subjects": ["p1", "p2"]},
                     {"id": "num", "tool": "numerology", "subjects": ["p1", "p2"]},
                 ],
@@ -272,7 +277,7 @@ def test_batch_subject_guards_unknown_hour_and_single_subject_rejection() -> Non
         ),
     )
     by_id = {item["id"]: item for item in batch["results"]}
-    assert by_id["astro"]["ok"] is False
+    assert by_id["zr"]["ok"] is False
     assert by_id["maya"]["ok"] is False
     assert by_id["num"]["ok"] is False
 
@@ -290,24 +295,33 @@ def test_western_tools_honor_birth_second_and_birth_utc_offset() -> None:
         "birth_latitude": 40.7128,
         "birth_longitude": -74.006,
     }
-    firdaria = run_tool(SPECS["firdaria"], base, as_of="2026-04-06T12:00:00Z")
+    firdaria = run_tool(
+        SPECS["hellenistic_timing"],
+        {**base, "technique": "firdaria"},
+        as_of="2026-04-06T12:00:00Z",
+    )
     assert not firdaria.failed, firdaria.payload
 
     ret = run_tool(
-        SPECS["solar_return"],
-        {**base, "analysis_year": 2025},
+        SPECS["western_return"],
+        {**base, "return_type": "solar", "analysis_year": 2025},
     )
     assert not ret.failed, ret.payload
     ret_sec0 = run_tool(
-        SPECS["solar_return"],
-        {**base, "birth_second": 0, "analysis_year": 2025},
+        SPECS["western_return"],
+        {**base, "return_type": "solar", "birth_second": 0, "analysis_year": 2025},
     )
     assert not ret_sec0.failed, ret_sec0.payload
     assert ret.payload["return_datetime"] != ret_sec0.payload["return_datetime"]
 
     ret_edt = run_tool(
-        SPECS["solar_return"],
-        {**base, "birth_utc_offset": "-04:00", "analysis_year": 2025},
+        SPECS["western_return"],
+        {
+            **base,
+            "return_type": "solar",
+            "birth_utc_offset": "-04:00",
+            "analysis_year": 2025,
+        },
     )
     assert not ret_edt.failed, ret_edt.payload
     assert ret.payload["return_datetime_utc"] != ret_edt.payload["return_datetime_utc"]
@@ -341,8 +355,9 @@ def test_unknown_hour_bazi_dayun_uncertainty_and_liuren_lichun_ambiguity() -> No
     assert "meihua" not in lunar_ctx
 
     liuren_res = run_tool(
-        SPECS["liuren_yearly_timing"],
+        SPECS["liuren"],
         {
+            "mode": "yearly_timing",
             "gender": "male",
             "birth_year": 1990,
             "birth_month": 2,
@@ -354,7 +369,7 @@ def test_unknown_hour_bazi_dayun_uncertainty_and_liuren_lichun_ambiguity() -> No
             "analysis_day": 6,
             "analysis_hour": 9,
             "analysis_place": "北京",
-            "birth_year_boundary": "lichun",
+            "year_boundary_policy": "lichun",
         },
     )
     assert not liuren_res.failed, liuren_res.payload
@@ -382,7 +397,7 @@ def test_ziwei_offset_seconds_window_tz_and_2101_rejection() -> None:
 
     exact_sec = run_tool(
         SPECS["ziwei_timing"],
-        {**base, "year_divide": "lichun"},
+        {**base, "year_boundary_policy": "lichun"},
         as_of="2026-02-04T04:02:30+08:00",
     )
     assert not exact_sec.failed, exact_sec.payload
@@ -392,7 +407,7 @@ def test_ziwei_offset_seconds_window_tz_and_2101_rejection() -> None:
         SPECS["ziwei_timing"],
         {
             **base,
-            "year_divide": "lunar_new_year",
+            "year_boundary_policy": "lunar_new_year",
             "horoscope_divide": "normal",
             "window_start": "2024-02-10T00:00:00+08:00",
             "window_end": "2024-02-10T00:00:00+08:00",
@@ -407,7 +422,7 @@ def test_ziwei_offset_seconds_window_tz_and_2101_rejection() -> None:
         SPECS["ziwei_timing"],
         {
             **base,
-            "year_divide": "lunar_new_year",
+            "year_boundary_policy": "lunar_new_year",
             "window_start": "2101-01-01",
             "window_end": "2101-12-31",
         },
@@ -449,6 +464,8 @@ def test_ephemeris_downgrade_propagation_and_projection_alert_preservation(
     empty_home = tmp_path / "empty-home"
     empty_home.mkdir()
     monkeypatch.setenv("FATEBRIDGE_HOME", str(empty_home))
+    monkeypatch.setenv("SE_EPHE_PATH", str(empty_home))
+    monkeypatch.delenv("FATEBRIDGE_DE440_SOLAR_DIR", raising=False)
     vedic = run_tool(
         SPECS["vedic_chart"],
         {
@@ -651,7 +668,7 @@ def test_cli_flags_coordinate_parity_and_strict_type_guards(
     )
 
     bad_bool = run_tool(
-        SPECS["bazi_overview"],
+        SPECS["bazi_birth_chart"],
         {
             "gender": "male",
             "birth_year": 1990,

@@ -44,11 +44,8 @@ def validate_ren_anchors(
 calculate_jinkou_analysis = service_ref(
     "fatebridge.services.sanshi", "calculate_jinkou_analysis"
 )
-calculate_liuren_gods = service_ref(
-    "fatebridge.services.sanshi", "calculate_liuren_gods"
-)
-calculate_liuren_runyear = service_ref(
-    "fatebridge.services.sanshi", "calculate_liuren_runyear"
+calculate_liuren_unified = service_ref(
+    "fatebridge.services.sanshi", "calculate_liuren_unified"
 )
 calculate_qimen_analysis = service_ref(
     "fatebridge.services.sanshi", "calculate_qimen_analysis"
@@ -120,68 +117,79 @@ _LIUREN_YEARLY_OMIT_VIEWS: dict[str, OmitView] = {
 }
 
 
+def _validate_liuren_mode_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    if request is None:
+        return
+    mode = getattr(request, "mode", None)
+    from pydantic import ValidationError
+
+    from fatebridge.core.contracts.sanshi import (
+        LiurenChartOutput,
+        LiurenYearlyTimingOutput,
+    )
+
+    model: type[BaseModel] = (
+        LiurenYearlyTimingOutput if mode == "yearly_timing" else LiurenChartOutput
+    )
+    try:
+        model.model_validate(result, context={"full_result": True})
+    except ValidationError as exc:
+        raise OutputContractError(f"liuren (mode={mode}) 输出未通过契约校验") from exc
+
+
 SPECS: list[ToolSpec] = [
     ToolSpec(
-        name="liuren_chart",
-        bind=bind_kwargs(calculate_liuren_gods),
-        request_model_loader=request_model_ref(_SANSHI_REQ, "LiurenChartRequest"),
-        output_model_loader=request_model_ref(_SANSHI_OUT, "LiurenChartOutput"),
-        summary="六壬起课：输出四课、九宗门三传、天将、旬遁与细课名。",
-        operation_label_zh="六壬课",
+        name="liuren",
+        bind=bind_kwargs(calculate_liuren_unified),
+        request_model_loader=request_model_ref(_SANSHI_REQ, "LiurenUnifiedRequest"),
+        output_model_loader=request_model_ref(_SANSHI_OUT, "LiurenUnifiedOutput"),
+        summary="大六壬统一工具：mode=chart（四课、九宗门三传、天将与细课名）或 mode=yearly_timing（男女行年与流年课）。",
+        operation_label_zh="大六壬",
         tradition="sanshi",
-        intent=("event_divination",),
-        input_modes=("event_clock",),
+        intent=("event_divination", "timing"),
+        input_modes=("event_clock", "birth_timed", "birth_date_only"),
         keywords=(
             "大六壬",
             "六壬",
             "四课",
             "三传",
             "天将",
-            "占卜",
-            "择时",
-            "无需生辰",
-            "liuren",
-            "divination",
-        ),
-        cpu_bound=True,
-        rest_path="/api/liuren/chart",
-        omit_views=_LIUREN_CHART_OMIT_VIEWS,
-        output_validators=(validate_ren_anchors,),
-        batch_policy=BatchInputPolicy(
-            subject_mode="birth_fields",
-            true_solar_time_scope="analysis",
-        ),
-    ),
-    ToolSpec(
-        name="liuren_yearly_timing",
-        bind=bind_person(
-            calculate_liuren_runyear,
-            also_pass=("use_true_solar_time", "birth_utc_offset"),
-        ),
-        request_model_loader=request_model_ref(
-            _SANSHI_REQ, "LiurenYearlyTimingRequest"
-        ),
-        output_model_loader=request_model_ref(_SANSHI_OUT, "LiurenYearlyTimingOutput"),
-        summary="六壬行年：按农历虚岁推男女行年并起课。",
-        operation_label_zh="六壬流年",
-        tradition="sanshi",
-        intent=("timing",),
-        input_modes=("birth_timed", "birth_date_only"),
-        keywords=(
-            "大六壬",
-            "六壬",
             "行年",
             "流年",
             "大势",
+            "占卜",
+            "择时",
             "未知时辰",
-            "无需生时",
+            "无需生辰",
             "liuren",
+            "divination",
             "timing",
         ),
         cpu_bound=True,
-        rest_path="/api/liuren/timing/yearly",
-        omit_views=_LIUREN_YEARLY_OMIT_VIEWS,
-        output_validators=(validate_ren_anchors,),
+        rest_path="/api/liuren",
+        omit_views={
+            "board": OmitView(
+                paths=(
+                    *_LIUREN_CHART_OMIT_VIEWS["board"].paths,
+                    *_LIUREN_YEARLY_OMIT_VIEWS["board"].paths,
+                ),
+                purpose=_LIUREN_CHART_OMIT_VIEWS["board"].purpose,
+            ),
+            "relations": OmitView(
+                paths=(
+                    *_LIUREN_CHART_OMIT_VIEWS["relations"].paths,
+                    *_LIUREN_YEARLY_OMIT_VIEWS["relations"].paths,
+                ),
+                purpose=_LIUREN_CHART_OMIT_VIEWS["relations"].purpose,
+            ),
+            "calendar_basis": _LIUREN_CHART_OMIT_VIEWS["calendar_basis"],
+        },
+        output_validators=(validate_ren_anchors, _validate_liuren_mode_output),
         batch_policy=BatchInputPolicy(
             subject_mode="birth_fields",
             true_solar_time_scope="analysis",

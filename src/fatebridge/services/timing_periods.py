@@ -788,12 +788,15 @@ def calculate_liushi_analysis(
         civil_datetime=analysis_date,
         timezone_name=timezone_name,
     )
+    sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
     liushi_result = BaziTimingEffectsAnalysis.analyze_liushi_effects(
         birth_context.birth_pillars,
         analysis_date,
         timezone_name=timezone_name,
         original_element_counts=birth_context.original_element_counts,
         zi_hour_policy=zi_hour_policy,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=birth_context.candidate_three_pillars,
     )
     liushi_info = liushi_result["liushi_info"]
     detailed_analysis = liushi_result["detailed_analysis"]
@@ -820,6 +823,21 @@ def calculate_liushi_analysis(
         "element_effects": serialize_element_effects(liushi_result["element_effects"]),
         "analysis_context": resolution.reference,
     }
+    if bool(getattr(person, "birth_time_unknown", False)):
+        result["status"] = "partial"
+        result["coverage"] = build_unknown_hour_coverage(
+            normalized_birth_time.input_datetime.date(),
+            timezone_name,
+            mode="three_pillars_hour_unknown",
+            omitted_components=["hour_pillar"],
+            zi_hour_policy=zi_hour_policy,
+            longitude=normalized_birth_time.longitude,
+            use_true_solar_time=bool(person.use_true_solar_time),
+            solar_time_strategy=(
+                normalized_birth_time.solar_time_strategy or "apparent"
+            ),
+        )
+        result["unavailable_fields"] = ["birth_hour_pillar"]
     if window_start is not None or window_end is not None:
         ws_local, we_local = resolve_local_window_bounds(
             window_start,
@@ -864,6 +882,8 @@ def calculate_liushi_analysis(
                 timezone_name=timezone_name,
                 original_element_counts=birth_context.original_element_counts,
                 zi_hour_policy=zi_hour_policy,
+                boundary_sensitive_pillars=sensitive_pillars,
+                candidate_pillars=birth_context.candidate_three_pillars,
             )
             hourly_timeline.append(
                 _hourly_timeline_entry(

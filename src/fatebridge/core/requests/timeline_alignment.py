@@ -11,6 +11,7 @@ from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     apply_place_location,
 )
+from fatebridge.core.requests.birth import BirthDateShorthandMixin
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.birth_input import (
     MAX_PERSON_BIRTH_YEAR,
@@ -26,7 +27,9 @@ def _default_traditions() -> list[TimelineTradition]:
     return ["bazi", "western", "vedic"]
 
 
-class CrossTraditionTimelineRequest(TimeWindowMixin, FateBridgeBaseRequest):
+class CrossTraditionTimelineRequest(
+    TimeWindowMixin, BirthDateShorthandMixin, FateBridgeBaseRequest
+):
     """Request contract for chronological event alignment across requested traditions."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
@@ -174,8 +177,8 @@ class CrossTraditionTimelineRequest(TimeWindowMixin, FateBridgeBaseRequest):
         return self
 
     def service_inputs(self) -> dict[str, object]:
-        data = self.model_dump()
-        data["true_solar_explicit"] = (
-            "use_true_solar_time" in self.model_fields_set
+        data = self.model_dump(
+            exclude={"birth_date", "birth_calendar", "birth_is_leap_month"}
         )
+        data["true_solar_explicit"] = "use_true_solar_time" in self.model_fields_set
         return data

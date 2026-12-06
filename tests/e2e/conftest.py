@@ -42,7 +42,8 @@ AUGMENTED_TOOL_INPUTS: dict[str, dict[str, Any]] = {
 EXTRA_DOMAIN_INPUTS: dict[str, dict[str, Any]] = {
     "ipip_big_five_list": {"action": "list_items"},
     "fengshui_monthly_stars_instant": {
-        "query_at": "2026-10-12T12:00:00+08:00",
+        "scope": "monthly",
+        "analysis_datetime": "2026-10-12T12:00:00+08:00",
     },
 }
 

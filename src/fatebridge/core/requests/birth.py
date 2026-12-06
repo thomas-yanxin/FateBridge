@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from datetime import MAXYEAR, MINYEAR
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
@@ -14,16 +15,306 @@ from fatebridge.core.bazi.policies import (
     DutyProfile,
     ZiHourPolicy,
 )
+from fatebridge.core.lunar_converter import lunar_to_solar
 from fatebridge.core.requests.base import FateBridgeBaseRequest
 from fatebridge.utils.birth_input import (
     MAX_PERSON_BIRTH_YEAR,
     MIN_PERSON_BIRTH_YEAR,
     Gender,
 )
+from fatebridge.utils.birth_time_window import validate_birth_time_window
 from fatebridge.utils.civil_time import parse_strict_date_text
+from fatebridge.utils.errors import ParameterError
+from fatebridge.utils.timezones import parse_timezone_name
+
+_LUNAR_DATE_TEXT_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+
+_LUNAR_ERROR_PATHS: dict[str, str] = {
+    "lunar_year": "birth_year",
+    "lunar_month": "birth_month",
+    "lunar_day": "birth_day",
+    "is_leap_month": "birth_is_leap_month",
+}
 
 
-class BirthClockBase(FateBridgeBaseRequest):
+def resolve_lunar_birth_inputs(data: object) -> object:
+    """Resolve optional birth_calendar='lunar' inputs into Gregorian solar birth fields."""
+    if not isinstance(data, Mapping):
+        return data
+    birth_calendar = data.get("birth_calendar")
+    birth_is_leap_month = data.get("birth_is_leap_month")
+    if birth_calendar is None or birth_calendar == "solar":
+        if birth_is_leap_month is not None:
+            raise PydanticCustomError(
+                "invalid_lunar_options",
+                "birth_is_leap_month 仅在 birth_calendar='lunar' 时有效",
+                {"path": "birth_is_leap_month"},
+            )
+        return data
+    if birth_calendar != "lunar":
+        raise PydanticCustomError(
+            "invalid_lunar_options",
+            "birth_calendar 仅支持 'solar' 或 'lunar'",
+            {"path": "birth_calendar"},
+        )
+    if birth_is_leap_month is not None and not isinstance(birth_is_leap_month, bool):
+        raise PydanticCustomError(
+            "invalid_lunar_options",
+            "birth_is_leap_month 须为布尔值（true / false / null）",
+            {"path": "birth_is_leap_month"},
+        )
+
+    raw_date = data.get("birth_date")
+    ly = data.get("birth_year")
+    lm = data.get("birth_month")
+    ld = data.get("birth_day")
+    if raw_date is not None:
+        if not isinstance(raw_date, str):
+            return data
+        match = _LUNAR_DATE_TEXT_RE.match(raw_date)
+        if match is None:
+            raise PydanticCustomError(
+                "invalid_birth_date_format",
+                "birth_date 须为 YYYY-MM-DD 格式",
+                {"path": "birth_date"},
+            )
+        lunar_year, lunar_month, lunar_day = (
+            int(match.group(1)),
+            int(match.group(2)),
+            int(match.group(3)),
+        )
+        for comp, val, field_name in (
+            (ly, lunar_year, "birth_year"),
+            (lm, lunar_month, "birth_month"),
+            (ld, lunar_day, "birth_day"),
+        ):
+            if comp is None:
+                continue
+            if not isinstance(comp, bool) and isinstance(comp, int) and comp != val:
+                raise PydanticCustomError(
+                    "conflicting_birth_date",
+                    f"birth_date 与 {field_name} 不一致",
+                    {"path": "birth_date"},
+                )
+    else:
+        if any(
+            v is not None and (isinstance(v, bool) or not isinstance(v, int))
+            for v in (ly, lm, ld)
+        ):
+            return data
+        if not (isinstance(ly, int) and isinstance(lm, int) and isinstance(ld, int)):
+            raise PydanticCustomError(
+                "invalid_lunar_options",
+                "birth_calendar='lunar' 需要提供 birth_date 或完整的农历 birth_year/birth_month/birth_day",
+                {"path": "birth_calendar"},
+            )
+        lunar_year, lunar_month, lunar_day = ly, lm, ld
+
+    tz_name = "Asia/Shanghai"
+    raw_tz = data.get("birth_timezone")
+    if isinstance(raw_tz, str) and raw_tz.strip():
+        try:
+            parse_timezone_name(raw_tz.strip())
+            tz_name = raw_tz.strip()
+        except ValueError:
+            pass
+
+    try:
+        converted = lunar_to_solar(
+            lunar_year,
+            lunar_month,
+            lunar_day,
+            is_leap_month=birth_is_leap_month,
+            timezone=tz_name,
+        )
+    except ParameterError as err:
+        issue = err.issues[0] if err.issues else {}
+        code = str(issue.get("code") or "invalid_lunar_options")
+        raw_path = str(issue.get("path") or "birth_calendar")
+        raise PydanticCustomError(
+            code,
+            str(err),
+            {"path": _LUNAR_ERROR_PATHS.get(raw_path, "birth_calendar")},
+        ) from err
+
+    if converted["status"] == "partial":
+        candidates = [
+            {
+                "solar_date": str(item["solar_date"]),
+                "is_leap_month": bool(item["is_leap_month"]),
+                "lunar_display": str(item["lunar_display"]),
+            }
+            for item in converted["candidates"]
+        ]
+        raise PydanticCustomError(
+            "ambiguous_lunar_leap_month",
+            f"农历 {lunar_year} 年有闰{lunar_month}月且本命盘无法自动消歧；"
+            "请显式指定 birth_is_leap_month=True 或 False。",
+            {"path": "birth_is_leap_month", "candidates": candidates},
+        )
+
+    updated = dict(data)
+    updated["birth_date"] = converted["solar_date"]
+    updated["birth_year"] = converted["solar_year"]
+    updated["birth_month"] = converted["solar_month"]
+    updated["birth_day"] = converted["solar_day"]
+    return updated
+
+
+def _expand_prefixed_birth_date(
+    data: object,
+    *,
+    prefix: str,
+) -> object:
+    if not isinstance(data, Mapping):
+        return data
+    date_field = f"{prefix}birth_date"
+    raw_date = data.get(date_field)
+    if raw_date is None or not isinstance(raw_date, str):
+        return data
+    try:
+        parsed = parse_strict_date_text(raw_date)
+    except ValueError as exc:
+        if "格式" in str(exc):
+            raise PydanticCustomError(
+                "invalid_birth_date_format",
+                f"{date_field} 须为 YYYY-MM-DD 格式",
+                {"path": date_field},
+            ) from exc
+        raise PydanticCustomError(
+            "invalid_calendar_date",
+            f"{date_field} 不是有效的公历日期",
+            {"path": date_field},
+        ) from exc
+    updated = dict(data)
+    for component, expected in (
+        ("year", parsed.year),
+        ("month", parsed.month),
+        ("day", parsed.day),
+    ):
+        field_name = f"{prefix}birth_{component}"
+        existing = updated.get(field_name)
+        if existing is None:
+            updated[field_name] = expected
+        elif not isinstance(existing, bool) and isinstance(existing, int):
+            if existing != expected:
+                raise PydanticCustomError(
+                    "conflicting_birth_date",
+                    f"{date_field} 与 {field_name} 不一致",
+                    {"path": date_field},
+                )
+    return updated
+
+
+def _expand_pair_birth_dates(
+    data: object,
+    prefixes: tuple[str, str],
+) -> object:
+    current = data
+    for prefix in prefixes:
+        current = _expand_prefixed_birth_date(current, prefix=prefix)
+    return current
+
+
+def _strip_fields(
+    data: dict[str, object],
+    *excluded: str,
+) -> dict[str, object]:
+    for key in excluded:
+        data.pop(key, None)
+    return data
+
+
+class BirthDateShorthandMixin(BaseModel):
+    """Allow optional birth_date shorthand and native birth_calendar='lunar' conversion."""
+
+    birth_date: str | None = Field(
+        default=None,
+        description="出生日期简写 YYYY-MM-DD（默认公历；若 birth_calendar='lunar' 则按农历日期自动换算公历并补全 birth_year/month/day）。",
+    )
+    birth_calendar: Literal["solar", "lunar"] | None = Field(
+        default=None,
+        description="出生日历体系：solar（默认公历）| lunar（农历，自动换算公历年月日）。",
+    )
+    birth_is_leap_month: bool | None = Field(
+        default=None,
+        description="农历闰月标志（仅 birth_calendar='lunar' 时有效；遇闰月且省略时返回候选公历日期列表）。",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _expand_birth_date(cls, data: object) -> object:
+        return _expand_prefixed_birth_date(resolve_lunar_birth_inputs(data), prefix="")
+
+    def service_inputs(self) -> dict[str, object]:
+        parent_fn = getattr(super(), "service_inputs", None)
+        data = dict(parent_fn()) if callable(parent_fn) else self.model_dump()
+        return _strip_fields(
+            data, "birth_date", "birth_calendar", "birth_is_leap_month"
+        )
+
+
+class PersonPairBirthDateShorthandMixin(BaseModel):
+    """Allow optional person1_birth_date / person2_birth_date (YYYY-MM-DD) shorthands."""
+
+    person1_birth_date: str | None = Field(
+        default=None,
+        description="第一人出生公历日期简写 YYYY-MM-DD（可选；自动补全 person1_birth_year/month/day，若同时提供则须一致）。",
+    )
+    person2_birth_date: str | None = Field(
+        default=None,
+        description="第二人出生公历日期简写 YYYY-MM-DD（可选；自动补全 person2_birth_year/month/day，若同时提供则须一致）。",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _expand_person_pair_birth_dates(cls, data: object) -> object:
+        return _expand_pair_birth_dates(data, ("person1_", "person2_"))
+
+    def service_inputs(self) -> dict[str, object]:
+        parent_fn = getattr(super(), "service_inputs", None)
+        data = dict(parent_fn()) if callable(parent_fn) else self.model_dump()
+        return _strip_fields(data, "person1_birth_date", "person2_birth_date")
+
+
+class RelativePairBirthDateShorthandMixin(BaseModel):
+    """Allow optional inner_birth_date / outer_birth_date (YYYY-MM-DD) shorthands."""
+
+    inner_birth_date: str | None = Field(
+        default=None,
+        description="内盘出生公历日期简写 YYYY-MM-DD（可选；自动补全 inner_birth_year/month/day，若同时提供则须一致）。",
+    )
+    outer_birth_date: str | None = Field(
+        default=None,
+        description="外盘出生公历日期简写 YYYY-MM-DD（可选；自动补全 outer_birth_year/month/day，若同时提供则须一致）。",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _expand_relative_pair_birth_dates(cls, data: object) -> object:
+        return _expand_pair_birth_dates(data, ("inner_", "outer_"))
+
+    def service_inputs(self) -> dict[str, object]:
+        parent_fn = getattr(super(), "service_inputs", None)
+        data = dict(parent_fn()) if callable(parent_fn) else self.model_dump()
+        return _strip_fields(data, "inner_birth_date", "outer_birth_date")
+
+
+class CanonicalBirthPersonMixin(BirthDateShorthandMixin):
+    """Canonical optional gender and birth_date shorthand stripped by service_inputs()."""
+
+    gender: Gender | None = Field(
+        default=None,
+        description="性别（可选；规范值：male / female / unknown；不参与性别区分的工具自动忽略）。",
+    )
+
+    def service_inputs(self) -> dict[str, object]:
+        return self.model_dump(
+            exclude={"gender", "birth_date", "birth_calendar", "birth_is_leap_month"}
+        )
+
+
+class BirthClockBase(CanonicalBirthPersonMixin, FateBridgeBaseRequest):
     """Shared birth clock and optional place/longitude fields across domains."""
 
     input_profile: ClassVar[str | None] = "birth_clock"
@@ -41,14 +332,6 @@ class BirthClockBase(FateBridgeBaseRequest):
         default=None,
         description="姓名（可选，仅用于结果标识，不参与计算）",
     )
-    gender: Gender | None = Field(
-        default=None,
-        description="性别（可选；规范值：male / female / unknown；不参与性别区分的星占或印占工具自动忽略）。",
-    )
-    birth_date: str | None = Field(
-        default=None,
-        description="出生公历日期简写 YYYY-MM-DD（可选；自动补全 birth_year/birth_month/birth_day，若同时提供则须一致）。",
-    )
     birth_year: int = Field(description="Birth year")
     birth_month: int = Field(ge=1, le=12, description="Birth month (1-12)")
     birth_day: int = Field(ge=1, le=31, description="Birth day (1-31)")
@@ -62,48 +345,10 @@ class BirthClockBase(FateBridgeBaseRequest):
         default=None, ge=-180, le=180, description="Birth longitude (optional)"
     )
 
-    @model_validator(mode="before")
-    @classmethod
-    def _expand_birth_date(cls, data: object) -> object:
-        if not isinstance(data, Mapping):
-            return data
-        raw_date = data.get("birth_date")
-        if raw_date is None or not isinstance(raw_date, str):
-            return data
-        try:
-            parsed = parse_strict_date_text(raw_date)
-        except ValueError as exc:
-            if "格式" in str(exc):
-                raise PydanticCustomError(
-                    "invalid_birth_date_format",
-                    "birth_date 须为 YYYY-MM-DD 格式",
-                    {"path": "birth_date"},
-                ) from exc
-            raise PydanticCustomError(
-                "invalid_calendar_date",
-                "birth_date 不是有效的公历日期",
-                {"path": "birth_date"},
-            ) from exc
-        updated = dict(data)
-        for field_name, expected in (
-            ("birth_year", parsed.year),
-            ("birth_month", parsed.month),
-            ("birth_day", parsed.day),
-        ):
-            existing = updated.get(field_name)
-            if existing is None:
-                updated[field_name] = expected
-            elif not isinstance(existing, bool) and isinstance(existing, int):
-                if existing != expected:
-                    raise PydanticCustomError(
-                        "conflicting_birth_date",
-                        f"birth_date 与 {field_name} 不一致",
-                        {"path": "birth_date"},
-                    )
-        return updated
-
     def service_inputs(self) -> dict[str, object]:
-        return self.model_dump(exclude={"birth_date"})
+        return self.model_dump(
+            exclude={"birth_date", "birth_calendar", "birth_is_leap_month"}
+        )
 
 
 class FateBridgeRequest(BirthClockBase):
@@ -256,11 +501,63 @@ class OptionalUnknownBirthHourMixin(BaseModel):
                     "birth_time_unknown=True 时不能同时提供 birth_hour / birth_minute / birth_second",
                     {"path": "birth_hour"},
                 )
-        elif self.birth_hour is None:
+        elif (
+            self.birth_hour is None and getattr(self, "birth_time_window", None) is None
+        ):
             raise PydanticCustomError(
                 "missing_birth_hour",
                 "缺少出生时辰 birth_hour；如确实未知请显式设置 birth_time_unknown=True",
                 {"path": "birth_hour"},
+            )
+        return self
+
+
+class BirthTimeWindowMixin(BaseModel):
+    """Allow an approximate birth time interval ["HH:MM", "HH:MM"] on a solar day."""
+
+    birth_time_window: list[str] | None = Field(
+        default=None,
+        description=(
+            '已知大概出生时段 ["HH:MM", "HH:MM"]（同一公历日 00:00–23:59 闭区间，如 ["07:00", "08:59"]）；'
+            "提供时须省略 birth_hour / birth_minute / birth_second，且不能与 birth_time_unknown=True 同时使用。"
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _validate_birth_time_window(self) -> BirthTimeWindowMixin:
+        if self.birth_time_window is None:
+            return self
+        start_hm, end_hm = validate_birth_time_window(
+            self.birth_time_window, path="birth_time_window"
+        )
+        self.birth_time_window = [start_hm, end_hm]
+        if getattr(self, "birth_time_unknown", False):
+            raise PydanticCustomError(
+                "conflicting_unknown_birth_time",
+                "birth_time_window 与 birth_time_unknown=True 互斥",
+                {"path": "birth_time_window"},
+            )
+        if (
+            getattr(self, "birth_hour", None) is not None
+            or (
+                "birth_minute" in self.model_fields_set
+                and getattr(self, "birth_minute", None) is not None
+            )
+            or (
+                "birth_second" in self.model_fields_set
+                and getattr(self, "birth_second", None) is not None
+            )
+        ):
+            raise PydanticCustomError(
+                "conflicting_birth_time_window",
+                "birth_time_window 不能与 birth_hour / birth_minute / birth_second 同时提供",
+                {"path": "birth_time_window"},
+            )
+        if getattr(self, "birth_time_uncertainty_minutes", None) is not None:
+            raise PydanticCustomError(
+                "conflicting_birth_time_window",
+                "birth_time_window 不能与 birth_time_uncertainty_minutes 同时提供",
+                {"path": "birth_time_window"},
             )
         return self
 
@@ -294,7 +591,9 @@ class AstroBirthBase(BirthClockBase):
     birth_place: str | None = Field(default=None, description="Birth place")
 
     def service_inputs(self) -> dict[str, object]:
-        return self.model_dump(exclude={"gender", "birth_date"})
+        return self.model_dump(
+            exclude={"gender", "birth_date", "birth_calendar", "birth_is_leap_month"}
+        )
 
 
 class RequiredBirthLocationMixin(BaseModel):
@@ -355,5 +654,12 @@ class AstroBirthRequest(RequiredBirthLocationMixin, AstroBirthBase):
         from fatebridge.core.astro.birth import resolve_astro_birth_request_inputs
 
         return resolve_astro_birth_request_inputs(
-            self.model_dump(exclude={"gender", "birth_date"})
+            self.model_dump(
+                exclude={
+                    "gender",
+                    "birth_date",
+                    "birth_calendar",
+                    "birth_is_leap_month",
+                }
+            )
         )

@@ -152,7 +152,7 @@ async def test_western_timing_views_preserve_time_bounds_and_relevant_positions(
 async def test_bazi_starter_and_evidence_views_preserve_structure_and_timing() -> None:
     async with Client(create_mcp_app()) as client:
         overview = await original_payload(
-            client, await call_view(client, "bazi_overview")
+            client, await call_view(client, "bazi_birth_chart")
         )
         timing_starter = await original_payload(
             client, await call_view(client, "bazi_timing")

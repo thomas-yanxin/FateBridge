@@ -364,6 +364,7 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
         "jungian_type",
         "romantic_competence",
         "enneagram",
+        "psychometrics_compare",
     ]
     record = tools_manifest["tools"][0]
     assert record["surfaces"]["cli"] is True
@@ -430,6 +431,7 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
                 "jungian_type",
                 "romantic_competence",
                 "enneagram",
+                "psychometrics_compare",
             ]
             contract = await describe_capability(
                 mcp_client, "ipip_big_five", detail="full"

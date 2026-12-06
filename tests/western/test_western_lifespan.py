@@ -437,8 +437,13 @@ def test_small_year_preview_is_half_open_on_all_surfaces(
     age_limit: float, expected_count: int, surface_calls
 ) -> None:
     response, protocol, code, cli = surface_calls(
-        SPECS["planetary_periods_129_years"],
-        {**BIRTH, "max_age_years": age_limit, "start_planet": "sun"},
+        SPECS["western_lifespan_technique"],
+        {
+            **BIRTH,
+            "technique": "planetary_periods_129_years",
+            "max_age_years": age_limit,
+            "start_planet": "sun",
+        },
         projection={
             "fields": ["periods"],
         },
@@ -482,9 +487,11 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
         ("sidereal_progressions", "aspect_events"),
         ("declination_progressions", "aspect_events"),
     ]
+    spec = SPECS["western_lifespan_technique"]
     for tool_name, timeline_key in windowed_expectations:
-        spec = SPECS[tool_name]
-        req = spec.request_model.model_validate(windowed_args)
+        req = spec.request_model.model_validate(
+            {**windowed_args, "technique": tool_name}
+        )
         raw = execute_with_receipt(spec, req, options=opts)
         delivered = deliver_response(raw, spec=spec, request=req)
         size = len(json.dumps(delivered, ensure_ascii=False).encode("utf-8"))
@@ -514,9 +521,9 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
                 assert w_start <= row["peak_at"][:10] <= w_end
 
     # Explicit max_hits=40 caps planetary_arc_directions <= 16 KiB and surfaces truncation signals.
-    pa_spec = SPECS["planetary_arc_directions"]
+    pa_spec = SPECS["western_lifespan_technique"]
     pa_capped_req = pa_spec.request_model.model_validate(
-        {**windowed_args, "max_hits": 40}
+        {**windowed_args, "technique": "planetary_arc_directions", "max_hits": 40}
     )
     pa_capped_raw = execute_with_receipt(pa_spec, pa_capped_req, options=opts)
     pa_capped_del = deliver_response(pa_capped_raw, spec=pa_spec, request=pa_capped_req)
@@ -528,21 +535,15 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
     # Pre-birth window returns empty [] cleanly (never None).
     pre_birth_args = {**BIRTH, "window_start": "1950-01-01", "window_end": "1960-01-01"}
     for tool_name, timeline_key in windowed_expectations:
-        spec = SPECS[tool_name]
-        req = spec.request_model.model_validate(pre_birth_args)
+        req = spec.request_model.model_validate(
+            {**pre_birth_args, "technique": tool_name}
+        )
         raw = execute_with_receipt(spec, req, options=opts)
         delivered = deliver_response(raw, spec=spec, request=req)
         assert delivered[timeline_key] == []
 
-    # Every western_lifespan tool publishes evidence_views including natal_reference.
-    for tool_name in (
-        "harmonic_chart",
-        "lunar_phase_progressions",
-        "balbillus_periods",
-        "numeric_aspect_periods",
-        "persian_directions",
-        "age_point",
-    ):
+    # Every western_lifespan / specialized chart tool publishes evidence_views including natal_reference.
+    for tool_name in ("western_specialized_chart", "western_lifespan_technique"):
         views = evidence_views(SPECS[tool_name]) or {}
         assert "natal_reference" in views
 
@@ -620,6 +621,7 @@ def test_open_ended_window_start_beyond_default_max_age_returns_items() -> None:
 
     opts = ExecutionOptions(as_of=AS_OF)
     open_start = "2085-01-01"
+    spec = SPECS["western_lifespan_technique"]
     for tool_name, list_key in (
         ("lunar_phase_progressions", "phase_ingresses"),
         ("bounds_directions", "periods"),
@@ -628,8 +630,9 @@ def test_open_ended_window_start_beyond_default_max_age_returns_items() -> None:
         ("balbillus_periods", "periods"),
         ("planetary_periods_129_years", "periods"),
     ):
-        spec = SPECS[tool_name]
-        req = spec.request_model.model_validate({**BIRTH, "window_start": open_start})
+        req = spec.request_model.model_validate(
+            {**BIRTH, "technique": tool_name, "window_start": open_start}
+        )
         raw = execute_with_receipt(spec, req, options=opts)
         delivered = deliver_response(raw, spec=spec, request=req)
         size = len(json.dumps(delivered, ensure_ascii=False).encode("utf-8"))
@@ -892,28 +895,42 @@ def test_harmonic_contacts_are_ordered_before_rounding_four_decimal_labels() -> 
 @pytest.mark.parametrize(
     ("tool", "fields", "options"),
     [
-        ("harmonic_chart", ["positions"], {"harmonic": 7}),
-        ("age_point", ["points"], {"max_age_years": 72}),
-        ("persian_directions", ["aspects"], {"max_age_years": 90}),
         (
-            "balbillus_periods",
-            ["mode", "reduction_model"],
-            {"mode": "nearest", "max_age_years": 30},
+            "harmonic_chart",
+            ["positions"],
+            {"chart_kind": "harmonic", "harmonic": 7},
+        ),
+        ("age_point", ["points"], {"technique": "age_point", "max_age_years": 72}),
+        (
+            "persian_directions",
+            ["aspects"],
+            {"technique": "persian_directions", "max_age_years": 90},
         ),
         (
             "balbillus_periods",
             ["mode", "reduction_model"],
-            {"mode": "forward", "max_age_years": 30},
+            {"technique": "balbillus_periods", "mode": "nearest", "max_age_years": 30},
         ),
         (
-            "zodiacal_releasing",
-            ["spirit", "fortune", "calculation_basis"],
-            {"analysis_year": 2030, "analysis_month": 1, "analysis_day": 1},
+            "balbillus_periods",
+            ["mode", "reduction_model"],
+            {"technique": "balbillus_periods", "mode": "forward", "max_age_years": 30},
         ),
         (
             "zodiacal_releasing",
             ["spirit", "fortune", "calculation_basis"],
             {
+                "technique": "zodiacal_releasing",
+                "analysis_year": 2030,
+                "analysis_month": 1,
+                "analysis_day": 1,
+            },
+        ),
+        (
+            "zodiacal_releasing",
+            ["spirit", "fortune", "calculation_basis"],
+            {
+                "technique": "zodiacal_releasing",
                 "birth_year": 1995,
                 "birth_month": 7,
                 "birth_day": 27,
@@ -930,6 +947,7 @@ def test_harmonic_contacts_are_ordered_before_rounding_four_decimal_labels() -> 
             "zodiacal_releasing",
             ["spirit", "fortune", "calculation_basis"],
             {
+                "technique": "zodiacal_releasing",
                 "birth_year": 1990,
                 "birth_month": 5,
                 "birth_day": 17,
@@ -946,6 +964,7 @@ def test_harmonic_contacts_are_ordered_before_rounding_four_decimal_labels() -> 
             "zodiacal_releasing",
             ["spirit", "fortune", "calculation_basis"],
             {
+                "technique": "zodiacal_releasing",
                 "birth_year": 1984,
                 "birth_month": 1,
                 "birth_day": 15,
@@ -964,7 +983,16 @@ def test_harmonic_contacts_are_ordered_before_rounding_four_decimal_labels() -> 
 def test_derived_calculations_reach_all_three_transports(
     tool: str, fields: list[str], options, surface_calls
 ) -> None:
-    spec = SPECS[tool]
+    spec_name = (
+        "western_lifespan_technique"
+        if tool in {"age_point", "persian_directions", "balbillus_periods"}
+        else (
+            "hellenistic_timing"
+            if tool == "zodiacal_releasing"
+            else ("western_specialized_chart" if tool == "harmonic_chart" else tool)
+        )
+    )
+    spec = SPECS[spec_name]
     inputs = {
         "birth_year": 2000,
         "birth_month": 12,
@@ -1087,9 +1115,10 @@ def test_firdaria_and_triplicity_project_natal_reference_sect_identically() -> N
         "birth_latitude": 39.9042,
     }
     firdaria_res = fatebridge.run(
-        "firdaria",
+        "hellenistic_timing",
         {
             **birth_inputs,
+            "technique": "firdaria",
             "analysis_year": 2026,
             "analysis_month": 10,
             "analysis_day": 12,
@@ -1097,8 +1126,8 @@ def test_firdaria_and_triplicity_project_natal_reference_sect_identically() -> N
         fields=["natal_reference.sect", "sect"],
     )
     triplicity_res = fatebridge.run(
-        "triplicity_ruler_periods",
-        birth_inputs,
+        "western_lifespan_technique",
+        {**birth_inputs, "technique": "triplicity_ruler_periods"},
         fields=["natal_reference.sect", "sect"],
     )
     assert firdaria_res["sect"] == firdaria_res["natal_reference"]["sect"] == "day"

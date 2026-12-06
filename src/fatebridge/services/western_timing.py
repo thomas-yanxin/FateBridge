@@ -236,5 +236,66 @@ def _run_timing_tool(
 def calculate_timing_tool(
     tool_name: str,
     **kwargs: Any,
-) -> dict[str, Any]:
+) -> dict[str, object]:
+    return _run_timing_tool(tool_name, **kwargs)
+
+
+def calculate_western_return(
+    *,
+    return_type: Literal["solar", "lunar", "planetary"],
+    **kwargs: Any,
+) -> dict[str, object]:
+    if return_type == "planetary":
+        from fatebridge.services.western_events import calculate_extrareturns
+
+        allowed_birth = {
+            "birth_year",
+            "birth_month",
+            "birth_day",
+            "birth_hour",
+            "birth_minute",
+            "birth_second",
+            "birth_timezone",
+            "birth_utc_offset",
+            "birth_longitude",
+            "birth_latitude",
+            "birth_place",
+            "name",
+            "analysis_year",
+            "analysis_month",
+            "analysis_day",
+            "house_system",
+            "zodiac_type",
+            "window_start",
+            "window_end",
+            "max_returns",
+        }
+        filtered = {k: v for k, v in kwargs.items() if k in allowed_birth}
+        return calculate_extrareturns(**filtered)
+    return _run_timing_tool(f"{return_type}_return", **kwargs)
+
+
+def calculate_hellenistic_timing(
+    *,
+    technique: Literal["profection", "zodiacal_releasing", "firdaria", "decennials"],
+    **kwargs: Any,
+) -> dict[str, object]:
+    return _run_timing_tool(technique, **kwargs)
+
+
+def calculate_primary_directions(
+    *,
+    mode: Literal["table", "chart"] = "table",
+    **kwargs: Any,
+) -> dict[str, object]:
+    tool_name = "primary_directions" if mode == "table" else "primary_directions_chart"
+    return _run_timing_tool(tool_name, **kwargs)
+
+
+def calculate_western_progression(
+    *,
+    technique: Literal["solar_arc", "secondary_progression"],
+    **kwargs: Any,
+) -> dict[str, object]:
+    tool_name = "solar_arc" if technique == "solar_arc" else "chart_for_year"
     return _run_timing_tool(tool_name, **kwargs)

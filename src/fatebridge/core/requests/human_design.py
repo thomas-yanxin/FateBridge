@@ -7,7 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
-from fatebridge.core.requests.birth import OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD
+from fatebridge.core.requests.birth import (
+    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
+    BirthTimeWindowMixin,
+    CanonicalBirthPersonMixin,
+)
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import LocalClockError, ParameterError
 from fatebridge.utils.input_guards import StrictNumericBaseModel
@@ -67,6 +71,8 @@ def _validate_hd_birth_clock(model: BaseModel) -> None:
         return
 
     birth_hour = getattr(model, "birth_hour", None)
+    if getattr(model, "birth_time_window", None) is not None:
+        return
     if birth_hour is None:
         raise PydanticCustomError(
             "missing_birth_hour",
@@ -131,9 +137,11 @@ class HumanDesignPartner(StrictNumericBaseModel):
         return self
 
 
-class HumanDesignRequest(FateBridgeBaseRequest):
+class HumanDesignRequest(
+    BirthTimeWindowMixin, CanonicalBirthPersonMixin, FateBridgeBaseRequest
+):
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "birth_time_unknown=true requires omitting birth_hour, birth_minute, birth_second, and birth_time_uncertainty_minutes; otherwise birth_hour is required",
+        "birth_time_unknown=true requires omitting birth_hour, birth_minute, birth_second, and birth_time_uncertainty_minutes; otherwise birth_hour or birth_time_window is required",
     )
 
     name: str | None = Field(default=None, description="显示名称，不参与计算")
@@ -184,7 +192,7 @@ class HumanDesignRequest(FateBridgeBaseRequest):
         default=None,
         description="可选带时区ISO时刻，计算出生起65儒略年内土星回归、天王星对冲及凯龙星回归",
     )
-    transit_datetime: str | None = Field(
+    analysis_datetime: str | None = Field(
         default=None,
         description="可选带时区ISO行运时刻，叠加当前行运闸门与通道",
     )
@@ -196,23 +204,28 @@ class HumanDesignRequest(FateBridgeBaseRequest):
     @model_validator(mode="after")
     def _validate_clock(self) -> "HumanDesignRequest":
         _validate_hd_birth_clock(self)
-        if self.birth_time_unknown:
+        if self.birth_time_unknown or self.birth_time_window is not None:
+            label = (
+                "birth_time_unknown=True"
+                if self.birth_time_unknown
+                else "birth_time_window"
+            )
             if self.cycle_reference_datetime is not None:
                 raise PydanticCustomError(
                     "conflicting_unknown_birth_time",
-                    "birth_time_unknown=True 时不能同时计算依赖精确出生时刻的 cycle_reference_datetime",
+                    f"{label} 时不能同时计算依赖精确出生时刻的 cycle_reference_datetime",
                     {"path": "cycle_reference_datetime"},
                 )
-            if self.transit_datetime is not None:
+            if self.analysis_datetime is not None:
                 raise PydanticCustomError(
                     "conflicting_unknown_birth_time",
-                    "birth_time_unknown=True 时不能同时指定 transit_datetime",
-                    {"path": "transit_datetime"},
+                    f"{label} 时不能同时指定 analysis_datetime",
+                    {"path": "analysis_datetime"},
                 )
             if self.partner is not None:
                 raise PydanticCustomError(
                     "conflicting_unknown_birth_time",
-                    "birth_time_unknown=True 时不能同时指定 partner 合盘",
+                    f"{label} 时不能同时指定 partner 合盘",
                     {"path": "partner"},
                 )
             return self

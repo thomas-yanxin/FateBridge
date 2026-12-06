@@ -160,7 +160,6 @@ class BatchInputPolicy:
         "none",
         "birth_fields",
         "date_clock",
-        "exclusive_birth_record",
         "subject_list",
         "pair",
     ] = "none"

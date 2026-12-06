@@ -98,9 +98,6 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
     from fatebridge.services.catalog.sanshi import SPECS as SANSHI_SPECS
     from fatebridge.services.catalog.timing import SPECS as TIMING_SPECS
     from fatebridge.services.catalog.western_events import SPECS as WESTERN_EVENTS_SPECS
-    from fatebridge.services.catalog.western_lifespan import (
-        SPECS as WESTERN_LIFESPAN_SPECS,
-    )
     from fatebridge.services.catalog.western_timing import SPECS as WESTERN_TIMING_SPECS
     from fatebridge.services.catalog.ziwei import SPECS as ZIWEI_SPECS
 
@@ -113,7 +110,6 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         _plugin("knowledge", REFERENCE_SPECS),
         _plugin("astro", ASTROLOGY_SPECS),
         _plugin("western_timing", WESTERN_TIMING_SPECS),
-        _plugin("western_lifespan", WESTERN_LIFESPAN_SPECS),
         _plugin("western_event", WESTERN_EVENTS_SPECS),
         _plugin("fengshui", FENGSHUI_SPECS),
         _plugin("mayan", MAYAN_SPECS),

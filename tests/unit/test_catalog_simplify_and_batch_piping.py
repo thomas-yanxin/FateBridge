@@ -46,16 +46,23 @@ def test_western_lifespan_technique_all_12_techniques_and_harmonic_chart(
 ) -> None:
     monkeypatch.setenv("FATEBRIDGE_STRICT_OUTPUT_VALIDATION", "1")
     catalog_names = {spec.name for spec in all_catalog()}
-    assert "harmonic_chart" in catalog_names
+    assert "western_specialized_chart" in catalog_names
     assert "western_lifespan_technique" in catalog_names
     for old_name in get_args(WesternLifespanTechnique):
         assert old_name not in catalog_names
 
-    harmonic_spec = get_spec("harmonic_chart")
-    assert harmonic_spec is not None and harmonic_spec.intent == ("natal",)
+    spec_chart = get_spec("western_specialized_chart")
+    assert spec_chart is not None and spec_chart.intent == ("natal", "timing")
     tech_spec = get_spec("western_lifespan_technique")
     assert tech_spec is not None
     assert tech_spec.rest_path == "/api/astrology/timing/lifespan-technique"
+
+    harm_res = fatebridge.run(
+        "western_specialized_chart",
+        {**_ASTRO_BIRTH, "chart_kind": "harmonic"},
+    )
+    assert "error" not in harm_res, harm_res
+    assert "harmonic" in harm_res
 
     for technique in get_args(WesternLifespanTechnique):
         res = fatebridge.run(
@@ -172,9 +179,12 @@ def test_western_lifespan_technique_per_technique_validation_and_omit_views() ->
     )
     assert batch_res["failed"] == 0, batch_res
     assert batch_res["results"][1]["result"]["active_planet"] is not None
-    assert WesternLifespanTechniqueRequest.batch_context_fields(
-        {"technique": "balbillus_periods"}
-    ) is not None
+    assert (
+        WesternLifespanTechniqueRequest.batch_context_fields(
+            {"technique": "balbillus_periods"}
+        )
+        is not None
+    )
 
 
 def test_bazi_overview_folded_into_compact_bazi_birth_chart() -> None:
@@ -189,7 +199,9 @@ def test_bazi_overview_folded_into_compact_bazi_birth_chart() -> None:
             "utf-8"
         )
     )
-    assert default_bytes <= 3072, f"bazi_birth_chart default size {default_bytes} > 3072"
+    assert (
+        default_bytes <= 3072
+    ), f"bazi_birth_chart default size {default_bytes} > 3072"
 
     # Full output retains all bazi_overview + bazi_birth_chart fields
     full_res = fatebridge.run("bazi_birth_chart", _CANONICAL_PERSON, include=["*"])
@@ -240,16 +252,16 @@ def test_birth_clock_base_gender_and_birth_date_ergonomics() -> None:
     assert "birth_date" not in natal_inputs
 
     # Same canonical person dict succeeds directly on fatebridge.run across traditions
-    for tool_name in (
-        "bazi_birth_chart",
-        "bazi_timing",
-        "ziwei_birth_chart",
-        "astrology_chart",
-        "hellenistic_chart",
-        "western_timing",
-        "solar_return",
+    for tool_name, extra in (
+        ("bazi_birth_chart", {}),
+        ("bazi_timing", {}),
+        ("ziwei_birth_chart", {}),
+        ("astrology_chart", {}),
+        ("western_specialized_chart", {"chart_kind": "hellenistic"}),
+        ("western_timing", {}),
+        ("western_return", {"return_type": "solar"}),
     ):
-        res = fatebridge.run(tool_name, _CANONICAL_PERSON)
+        res = fatebridge.run(tool_name, {**_CANONICAL_PERSON, **extra})
         assert "error" not in res, (tool_name, res)
 
     # Rejects conflicts, invalid dates, bad format, and unknown extra fields
@@ -303,17 +315,25 @@ def test_batch_cross_call_from_piping_and_error_isolation() -> None:
                 "id": "chart",
                 "tool": "bazi_birth_chart",
                 "subject": "p1",
-                "arguments": {"analysis_year": 2026, "analysis_month": 6, "analysis_day": 15},
-            },
-            {
-                "id": "yearly",
-                "tool": "bazi_yearly_timing",
-                "subject": "p1",
                 "arguments": {
                     "analysis_year": 2026,
                     "analysis_month": 6,
                     "analysis_day": 15,
-                    "birth_place": {"$from": "chart", "path": "person_info.birth_place"},
+                },
+            },
+            {
+                "id": "yearly",
+                "tool": "bazi_timing",
+                "subject": "p1",
+                "arguments": {
+                    "scope": "yearly",
+                    "analysis_year": 2026,
+                    "analysis_month": 6,
+                    "analysis_day": 15,
+                    "birth_place": {
+                        "$from": "chart",
+                        "path": "person_info.birth_place",
+                    },
                 },
             },
             {
@@ -338,20 +358,23 @@ def test_batch_cross_call_from_piping_and_error_isolation() -> None:
     assert by_id["yearly"]["ok"] is True, by_id["yearly"]
     assert by_id["terms"]["ok"] is True
     # Confirm list-element $from actually resolved "小寒" into gua_lookup instead of unresolved_call_reference
-    assert by_id["lookup_list_pipe"]["error"]["error_code"] != "validation_error" or all(
+    assert by_id["lookup_list_pipe"]["error"][
+        "error_code"
+    ] != "validation_error" or all(
         issue["code"] != "unresolved_call_reference"
         for issue in by_id["lookup_list_pipe"]["error"].get("issues", [])
     )
 
-    # 2. Successful nested list index piping: solar_terms.0.year? Use bazi_yearly_timing -> yearly_timeline.0.year!
+    # 2. Successful nested list index piping: solar_terms.0.year? Use bazi_timing(scope=yearly) -> yearly_timeline.0.year!
     chain_res = fatebridge.batch(
         subjects={"p1": _CANONICAL_PERSON},
         calls=[
             {
                 "id": "yt",
-                "tool": "bazi_yearly_timing",
+                "tool": "bazi_timing",
                 "subject": "p1",
                 "arguments": {
+                    "scope": "yearly",
                     "window_start": "2026-01-01",
                     "window_end": "2028-12-31",
                 },
@@ -401,15 +424,16 @@ def test_batch_cross_call_from_piping_and_error_isolation() -> None:
                         "id": "bad_path",
                         "tool": "solar_terms_for_year",
                         "arguments": {
-                            "analysis_year": {"$from": "ok_terms", "path": "solar_terms.999.name"}
+                            "analysis_year": {
+                                "$from": "ok_terms",
+                                "path": "solar_terms.999.name",
+                            }
                         },
                     },
                     {
                         "id": "bad_shape",
                         "tool": "solar_terms_for_year",
-                        "arguments": {
-                            "analysis_year": {"$from": "ok_terms"}
-                        },
+                        "arguments": {"analysis_year": {"$from": "ok_terms"}},
                     },
                     {
                         "id": "will_fail",
@@ -437,3 +461,79 @@ def test_batch_cross_call_from_piping_and_error_isolation() -> None:
         assert issues[0]["code"] == "unresolved_call_reference", (ref_fail_id, issues)
     dep_issues = err_by_id["dep_failed"]["error"]["issues"]
     assert dep_issues[0]["code"] == "dependency_call_failed", dep_issues
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "prefixes"),
+    [
+        ("bazi_compatibility", ("person1_", "person2_")),
+        ("sukuyo_compatibility", ("person1_", "person2_")),
+        ("vedic_compatibility", ("person1_", "person2_")),
+        ("ziwei_compatibility", ("person1_", "person2_")),
+        ("relationship_chart", ("inner_", "outer_")),
+    ],
+)
+def test_pair_birth_date_shorthands_expand_strip_and_reject_conflicts(
+    tool_name: str, prefixes: tuple[str, str]
+) -> None:
+    spec = get_spec(tool_name)
+    assert spec is not None
+    payload = dict(
+        fatebridge.discover(tool=tool_name, detail="full")["tools"][0]["example_input"]
+    )
+    expected_dates: dict[str, tuple[int, int, int]] = {}
+    for prefix in prefixes:
+        y = int(payload.pop(f"{prefix}birth_year"))
+        m = int(payload.pop(f"{prefix}birth_month"))
+        d = int(payload.pop(f"{prefix}birth_day"))
+        expected_dates[prefix] = (y, m, d)
+        payload[f"{prefix}birth_date"] = f"{y:04d}-{m:02d}-{d:02d}"
+
+    parsed = spec.request_model(**payload)
+    for prefix, (y, m, d) in expected_dates.items():
+        assert getattr(parsed, f"{prefix}birth_year") == y
+        assert getattr(parsed, f"{prefix}birth_month") == m
+        assert getattr(parsed, f"{prefix}birth_day") == d
+
+    service_kwargs = parsed.service_inputs()
+    for prefix in prefixes:
+        assert f"{prefix}birth_date" not in service_kwargs
+
+    first_prefix = prefixes[0]
+    conflict_payload = {
+        **payload,
+        f"{first_prefix}birth_year": expected_dates[first_prefix][0] + 1,
+    }
+    err = fatebridge.run(tool_name, conflict_payload)
+    assert err["error_code"] == "validation_error", err
+    assert err["issues"][0]["code"] == "conflicting_birth_date", err
+
+
+def test_pair_birth_date_shorthand_end_to_end_and_batch_from_discovery() -> None:
+    for tool_name, prefixes in (
+        ("bazi_compatibility", ("person1_", "person2_")),
+        ("vedic_compatibility", ("person1_", "person2_")),
+        ("relationship_chart", ("inner_", "outer_")),
+    ):
+        spec = get_spec(tool_name)
+        assert spec is not None
+        payload = dict(
+            fatebridge.discover(tool=tool_name, detail="full")["tools"][0][
+                "example_input"
+            ]
+        )
+        for prefix in prefixes:
+            y = int(payload.pop(f"{prefix}birth_year"))
+            m = int(payload.pop(f"{prefix}birth_month"))
+            d = int(payload.pop(f"{prefix}birth_day"))
+            payload[f"{prefix}birth_date"] = f"{y:04d}-{m:02d}-{d:02d}"
+        out = fatebridge.run(tool_name, payload)
+        assert "error" not in out, (tool_name, out)
+
+    batch_summary = fatebridge.discover(tool="batch", detail="summary")["tools"][0]
+    assert "$from" in batch_summary["summary"]
+
+    batch_full = fatebridge.discover(tool="batch", detail="full")["tools"][0]
+    assert "$from" in batch_full["summary"]
+    call_props = batch_full["input_schema"]["$defs"]["BatchCall"]["properties"]
+    assert "$from" in call_props["arguments"]["description"]

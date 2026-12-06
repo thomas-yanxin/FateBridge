@@ -95,7 +95,7 @@ def test_omitted_timezone_uses_birth_place_not_utc() -> None:
         birth_longitude=121.47,
         birth_latitude=31.23,
     )
-    result = calculate_core_chart_analysis(**req.model_dump())
+    result = calculate_core_chart_analysis(**req.service_inputs())
     assert result["person_info"]["birth_timezone"] == "Asia/Shanghai"
     assert result["person_info"]["utc_datetime"].startswith("2000-12-10T0")
 

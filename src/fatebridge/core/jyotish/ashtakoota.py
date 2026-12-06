@@ -143,9 +143,7 @@ _YONI_MATRIX_ROWS: tuple[tuple[int, ...], ...] = (
     (2, 2, 3, 0, 2, 2, 1, 2, 2, 2, 2, 3, 4, 2),  # mongoose
     (1, 0, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 2, 4),  # lion
 )
-_YONI_INDEX: dict[str, int] = {
-    animal: idx for idx, animal in enumerate(_YONI_ANIMALS)
-}
+_YONI_INDEX: dict[str, int] = {animal: idx for idx, animal in enumerate(_YONI_ANIMALS)}
 
 # Classical Parashari permanent Graha friendships (Sun..Saturn)
 _GRAHA_RELATIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
@@ -326,8 +324,10 @@ def compute_ashtakoota(
     *,
     person1_gender: Gender = "unknown",
     person2_gender: Gender = "unknown",
-    manglik_dosha: dict[str, JsonValue]
-    | Literal["unavailable_unknown_birth_time", "unavailable_unresolved_ascendant"],
+    manglik_dosha: (
+        dict[str, JsonValue]
+        | Literal["unavailable_unknown_birth_time", "unavailable_unresolved_ascendant"]
+    ),
 ) -> dict[str, JsonValue]:
     """Compute full 8-Koota points, classical doshas, and parihara cancellations."""
     first_role, second_role, role_basis = _directional_pair(

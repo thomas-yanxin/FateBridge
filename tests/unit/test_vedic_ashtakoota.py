@@ -15,7 +15,9 @@ from fatebridge.core.requests.compatibility import VedicCompatibilityRequest
 from fatebridge.services.compatibility import calculate_vedic_compatibility
 
 
-def test_ashtakoota_identical_nakshatra_and_pada_nadi_dosha_without_cancellation() -> None:
+def test_ashtakoota_identical_nakshatra_and_pada_nadi_dosha_without_cancellation() -> (
+    None
+):
     # Both Moon at 1° Aries (Ashwini pada 1, Aries, Ketu lord / Mars rashi lord)
     s1 = moon_lunar_state(1.0)
     s2 = moon_lunar_state(2.0)
@@ -50,8 +52,14 @@ def test_ashtakoota_parihara_cancellations_nadi_bhakoot_manglik() -> None:
         manglik_dosha=evaluate_manglik_from_houses(1, 7),
     )
     assert res_nadi["doshas"]["nadi_dosha"] is True
-    assert "nadi_dosha_cancelled_same_nakshatra_different_pada" in res_nadi["parihara_cancellations"]
-    assert "manglik_dosha_cancelled_mutual_mars_placement" in res_nadi["parihara_cancellations"]
+    assert (
+        "nadi_dosha_cancelled_same_nakshatra_different_pada"
+        in res_nadi["parihara_cancellations"]
+    )
+    assert (
+        "manglik_dosha_cancelled_mutual_mars_placement"
+        in res_nadi["parihara_cancellations"]
+    )
 
     # Aries (1°, Mars) vs Scorpio (225°, Mars) -> 6/8 Bhakoot dosha cancelled by same rashi lord
     s_aries = moon_lunar_state(1.0)
@@ -64,7 +72,10 @@ def test_ashtakoota_parihara_cancellations_nadi_bhakoot_manglik() -> None:
     assert res_bhakoot["kootas"]["bhakoot"]["rashi_pair"] == "6/8"
     assert res_bhakoot["kootas"]["bhakoot"]["points"] == 0.0
     assert res_bhakoot["doshas"]["bhakoot_dosha"] is True
-    assert "bhakoot_dosha_cancelled_same_rashi_lord" in res_bhakoot["parihara_cancellations"]
+    assert (
+        "bhakoot_dosha_cancelled_same_rashi_lord"
+        in res_bhakoot["parihara_cancellations"]
+    )
 
 
 def test_vedic_compatibility_timed_pair_contract_and_no_prose() -> None:
@@ -84,9 +95,11 @@ def test_vedic_compatibility_timed_pair_contract_and_no_prose() -> None:
         person2_gender="female",
         person2_birth_place="上海",
     )
-    res = calculate_vedic_compatibility(**req.model_dump())
-    validated = VedicCompatibilityOutput.model_validate(res, context={"full_result": True})
-    assert validated.status == "ok"
+    res = calculate_vedic_compatibility(**req.service_inputs())
+    validated = VedicCompatibilityOutput.model_validate(
+        res, context={"full_result": True}
+    )
+    assert validated.status == "complete"
     assert res["max_points"] == 36.0
     assert 0.0 <= float(res["koota_points_total"]) <= 36.0
     assert isinstance(res["doshas"]["manglik_dosha"], dict)
@@ -113,9 +126,11 @@ def test_vedic_compatibility_unknown_birth_time_invariant_lunar_day() -> None:
         person2_gender="female",
         person2_birth_timezone="Asia/Kolkata",
     )
-    res = calculate_vedic_compatibility(**req.model_dump())
-    validated = VedicCompatibilityOutput.model_validate(res, context={"full_result": True})
-    assert validated.status == "ok"
+    res = calculate_vedic_compatibility(**req.service_inputs())
+    validated = VedicCompatibilityOutput.model_validate(
+        res, context={"full_result": True}
+    )
+    assert validated.status == "complete"
     assert res["doshas"]["manglik_dosha"] == "unavailable_unknown_birth_time"
     assert res["person1_lunar"]["nakshatra"] == "Ardra"
     assert res["coverage"]["mode"] == "untimed_lunar_invariant"
@@ -123,7 +138,9 @@ def test_vedic_compatibility_unknown_birth_time_invariant_lunar_day() -> None:
     assert isinstance(res["koota_points_total"], float)
 
 
-def test_vedic_compatibility_unknown_birth_time_boundary_crossing_returns_partial() -> None:
+def test_vedic_compatibility_unknown_birth_time_boundary_crossing_returns_partial() -> (
+    None
+):
     # 1995-03-01 in Asia/Kolkata: Moon crosses Shatabhisha -> Purva Bhadrapada
     req = VedicCompatibilityRequest(
         person1_birth_year=1995,
@@ -140,8 +157,10 @@ def test_vedic_compatibility_unknown_birth_time_boundary_crossing_returns_partia
         person2_gender="female",
         person2_birth_timezone="Asia/Kolkata",
     )
-    res = calculate_vedic_compatibility(**req.model_dump())
-    validated = VedicCompatibilityOutput.model_validate(res, context={"full_result": True})
+    res = calculate_vedic_compatibility(**req.service_inputs())
+    validated = VedicCompatibilityOutput.model_validate(
+        res, context={"full_result": True}
+    )
     assert validated.status == "partial"
     assert res["doshas"]["manglik_dosha"] == "unavailable_unknown_birth_time"
     assert res["coverage"]["mode"] == "untimed_lunar_boundary_crossing"

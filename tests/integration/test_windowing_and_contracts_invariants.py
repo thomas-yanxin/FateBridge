@@ -65,7 +65,7 @@ def test_every_windowed_request_model_declares_window_policy_and_emits_schema_me
         for spec in all_catalog()
         if issubclass(spec.request_model, TimeWindowMixin)
     ]
-    assert len(windowed_specs) >= 37
+    assert len(windowed_specs) >= 17
     for spec in windowed_specs:
         model = spec.request_model
         policy = getattr(model, "window_policy", None)
@@ -194,7 +194,8 @@ def test_zodiacal_releasing_no_window_periods_and_level_caps() -> None:
 
     # Windowed output has no duplicate window_periods field
     out = fatebridge.run(
-        "zodiacal_releasing",
+        "hellenistic_timing",
+        technique="zodiacal_releasing",
         **_BIRTH_ASTRO,
         window_start="2026-01-01",
         window_end="2026-03-01",
@@ -211,7 +212,8 @@ def test_zodiacal_releasing_no_window_periods_and_level_caps() -> None:
 def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
     # PD chart window far from analysis_datetime still returns aspects in window
     pd_chart = fatebridge.run(
-        "primary_directions_chart",
+        "primary_directions",
+        mode="chart",
         **_BIRTH_ASTRO,
         analysis_year=2026,
         analysis_month=1,
@@ -228,10 +230,13 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
         "2045-01-01" <= h["event_datetime"][:10] <= "2050-12-31" for h in aspects
     )
 
-    # bazi_luck_cycles window pushdown
-    luck_full = fatebridge.run("bazi_luck_cycles", **_BIRTH_BAZI, analysis_year=2026)
+    # bazi_timing luck_cycles window pushdown
+    luck_full = fatebridge.run(
+        "bazi_timing", scope="luck_cycles", **_BIRTH_BAZI, analysis_year=2026
+    )
     luck_win = fatebridge.run(
-        "bazi_luck_cycles",
+        "bazi_timing",
+        scope="luck_cycles",
         **_BIRTH_BAZI,
         analysis_year=2026,
         window_start="2025-01-01",
@@ -393,27 +398,31 @@ def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
         "natal_relations",
         "shensha",
     }
-    overview = fatebridge.run("bazi_overview", **_BIRTH_BAZI)
+    overview = fatebridge.run("bazi_birth_chart", **_BIRTH_BAZI)
     yearly = fatebridge.run(
-        "bazi_yearly_timing",
+        "bazi_timing",
+        scope="yearly",
         **_BIRTH_BAZI,
         window_start="2026-03-01",
         window_end="2027-06-01",
     )
     monthly = fatebridge.run(
-        "bazi_monthly_timing",
+        "bazi_timing",
+        scope="monthly",
         **_BIRTH_BAZI,
         window_start="2026-05-01",
         window_end="2026-06-30",
     )
     daily = fatebridge.run(
-        "bazi_daily_timing",
+        "bazi_timing",
+        scope="daily",
         **_BIRTH_BAZI,
         window_start="2026-05-15",
         window_end="2026-05-16",
     )
     hourly = fatebridge.run(
-        "bazi_hourly_timing",
+        "bazi_timing",
+        scope="hourly",
         **_BIRTH_BAZI,
         window_start="2026-05-15T08:00:00+08:00",
         window_end="2026-05-15T10:00:00+08:00",

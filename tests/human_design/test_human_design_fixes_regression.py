@@ -65,7 +65,7 @@ def test_composite_and_transit_do_not_reuse_personality_design_labels() -> None:
         birth_hour=14,
         birth_minute=30,
         birth_timezone="Asia/Shanghai",
-        transit_datetime="2026-06-01T00:00:00Z",
+        analysis_datetime="2026-06-01T00:00:00Z",
         partner={
             "birth_year": 1992,
             "birth_month": 8,

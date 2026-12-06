@@ -103,7 +103,7 @@ class DiscriminatingAxis(TypedDict):
     axis: str
     tradition: str
     distinct_values: list[object]
-    by_slot: dict[str, object]
+    slot_values: list[dict[str, object]]
 
 
 class BaziEventRelationHit(TypedDict):
@@ -170,13 +170,13 @@ def compute_marker_diff(
     slot_ids: Sequence[str],
     markers_by_slot: Sequence[Mapping[str, Mapping[str, object]]],
     axis_specs: Sequence[tuple[str, str]],
-) -> tuple[dict[str, object], list[DiscriminatingAxis]]:
+) -> tuple[dict[str, dict[str, object]], list[DiscriminatingAxis]]:
     """Partition structural markers across candidates into invariant_markers vs discriminating_axes."""
-    invariant: dict[str, object] = {}
+    invariant: dict[str, dict[str, object]] = {}
     discriminating: list[DiscriminatingAxis] = []
     for tradition, field in axis_specs:
         axis_name = f"{tradition}.{field}"
-        by_slot: dict[str, object] = {}
+        slot_values: list[dict[str, object]] = []
         distinct_values: list[object] = []
         seen_frozen: set[object] = set()
         all_none = True
@@ -185,7 +185,7 @@ def compute_marker_diff(
             val = t_map.get(field) if isinstance(t_map, Mapping) else None
             if val is not None:
                 all_none = False
-            by_slot[slot_id] = val
+            slot_values.append({"slot_id": slot_id, "value": val})
             frozen = _freeze_marker_value(val)
             if frozen not in seen_frozen:
                 seen_frozen.add(frozen)
@@ -193,14 +193,14 @@ def compute_marker_diff(
         if all_none:
             continue
         if len(distinct_values) == 1:
-            invariant[axis_name] = distinct_values[0]
+            invariant.setdefault(tradition, {})[field] = distinct_values[0]
         else:
             discriminating.append(
                 {
                     "axis": axis_name,
                     "tradition": tradition,
                     "distinct_values": distinct_values,
-                    "by_slot": by_slot,
+                    "slot_values": slot_values,
                 }
             )
     return invariant, discriminating

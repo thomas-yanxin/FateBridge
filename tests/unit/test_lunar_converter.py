@@ -32,7 +32,7 @@ def test_full_1900_to_2100_solar_lunar_solar_round_trip() -> None:
             lunar["day"],
             is_leap_month=lunar["is_leap_month"],
         )
-        assert resolved["status"] == "ok"
+        assert resolved["status"] == "complete"
         assert resolved["leap_month_ambiguous"] is False
         assert resolved["solar_date"] == cur.isoformat()
         assert resolved["solar_year"] == cur.year
@@ -68,7 +68,7 @@ def test_leap_month_ambiguity_and_explicit_disambiguation() -> None:
     res_reg = calculate_lunar_to_solar(
         lunar_year=2023, lunar_month=2, lunar_day=15, is_leap_month=False
     )
-    assert res_reg["status"] == "ok"
+    assert res_reg["status"] == "complete"
     assert res_reg["leap_month_ambiguous"] is False
     assert res_reg["solar_date"] == "2023-03-06"
     assert len(res_reg["candidates"]) == 1
@@ -76,7 +76,7 @@ def test_leap_month_ambiguity_and_explicit_disambiguation() -> None:
     res_leap = calculate_lunar_to_solar(
         lunar_year=2023, lunar_month=2, lunar_day=15, is_leap_month=True
     )
-    assert res_leap["status"] == "ok"
+    assert res_leap["status"] == "complete"
     assert res_leap["leap_month_ambiguous"] is False
     assert res_leap["solar_date"] == "2023-04-05"
     assert len(res_leap["candidates"]) == 1
@@ -103,7 +103,7 @@ def test_leap_month_day_30_unique_when_only_one_month_has_30_days() -> None:
             leap_30 = False
         if reg_30 != leap_30:
             res = lunar_to_solar(year, lm, 30, is_leap_month=None)
-            assert res["status"] == "ok"
+            assert res["status"] == "complete"
             assert res["leap_month_ambiguous"] is False
             assert len(res["candidates"]) == 1
             assert res["candidates"][0]["is_leap_month"] is leap_30
@@ -136,7 +136,7 @@ def test_corrected_years_1933_1954_1978() -> None:
     for year in (1954, 1978):
         assert leap_month_for_lunar_year(year) is None
         res_ny = lunar_to_solar(year, 1, 1)
-        assert res_ny["status"] == "ok"
+        assert res_ny["status"] == "complete"
         back = fast_lunar_dict(date.fromisoformat(res_ny["solar_date"] or ""))
         assert (back["year"], back["month"], back["day"], back["is_leap_month"]) == (
             year,

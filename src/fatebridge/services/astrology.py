@@ -5,6 +5,7 @@ FateBridge astrology services.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -34,11 +35,15 @@ from fatebridge.core.astro.geometry import _sign_name, normalize_angle
 from fatebridge.core.astro.opaque_solar import opaque_solar_positions
 from fatebridge.core.astro.parts import _essential_dignity
 from fatebridge.core.astro.reference_frames import analytic_ecliptic_frame
-from fatebridge.core.astro.relationship import build_relative_payload
+from fatebridge.core.astro.relationship import (
+    build_relative_payload,
+    build_unknown_time_relative_payload,
+)
 from fatebridge.core.astro.sensitivity import enrich_specialty_sensitivity
 from fatebridge.core.astro.solar_arc import enrich_solar_arc
 from fatebridge.core.astro.time_scales import fallback_julian_day_tt
 from fatebridge.core.classical_western import HERMETIC_LOT_ORDER
+from fatebridge.utils.birth_time_window import sample_window_times
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import (
     EphemerisSourceError,
@@ -294,6 +299,8 @@ def _calculate_unknown_birth_time_astro_chart(
     high_latitude_fallback: str,
     max_aspects: int | None,
     extra_bodies: list[str] | tuple[str, ...],
+    hm_points: Sequence[tuple[int, int, int]] = ((0, 0, 0), (12, 0, 0), (23, 59, 59)),
+    birth_time_window: list[str] | None = None,
 ) -> dict[str, object]:
     samples = _resolve_civil_day_birth_samples(
         birth_year=birth_year,
@@ -305,7 +312,7 @@ def _calculate_unknown_birth_time_astro_chart(
         birth_utc_offset=birth_utc_offset,
         name=name,
         birth_place=birth_place,
-        hm_points=((0, 0, 0), (12, 0, 0), (23, 59, 59)),
+        hm_points=tuple(hm_points),
     )
     charts = [
         (
@@ -448,28 +455,37 @@ def _calculate_unknown_birth_time_astro_chart(
         "house_system": None,
         "house_system_code": None,
         "house_system_label_zh": None,
-        "house_system_source": "unavailable_birth_time_unknown",
+        "house_system_source": (
+            "unavailable_birth_time_window"
+            if birth_time_window is not None
+            else "unavailable_birth_time_unknown"
+        ),
         "node_mode": node_mode,
         "engine_precision": base_profile.get("engine_precision"),
         "engine_backend": base_profile.get("engine_backend"),
         "ephemeris_model": base_profile.get("ephemeris_model"),
         "calendar": base_profile.get("calendar"),
         "aspect_policy": base_profile.get("aspect_policy"),
-        "birth_time_unknown": True,
+        "birth_time_unknown": birth_time_window is None,
     }
     if aspects_truncated:
         chart_profile["aspects_truncated"] = True
 
     person_info = dict(first_chart["person_info"])
     person_info["birth_datetime"] = (
-        f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} (birth_time_unknown)"
+        f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} "
+        f"({f'{birth_time_window[0]}-{birth_time_window[1]}' if birth_time_window is not None else 'birth_time_unknown'})"
     )
     person_info["utc_datetime"] = None
     person_info["true_solar"] = {"applied": False, "correction_minutes": 0.0}
 
-    return {
+    payload: dict[str, object] = {
         "status": "partial",
-        "sampling_policy": "civil_day_00_12_2359",
+        "sampling_policy": (
+            f"birth_time_window_{birth_time_window[0]}_{birth_time_window[1]}"
+            if birth_time_window is not None
+            else "civil_day_00_12_2359"
+        ),
         "evaluated_instants": [info.local_isoformat for _, info, _ in charts],
         "unavailable_fields": [
             "angles",
@@ -503,6 +519,17 @@ def _calculate_unknown_birth_time_astro_chart(
         "modality_balance": None,
         "balance_basis": first_chart.get("balance_basis"),
     }
+    if birth_time_window is not None:
+        payload["birth_time_window"] = {
+            "window": list(birth_time_window),
+            "sample_count": len(charts),
+        }
+        payload["coverage"] = {
+            "mode": "birth_time_window",
+            "window": list(birth_time_window),
+            "sample_count": len(charts),
+        }
+    return payload
 
 
 def calculate_core_chart_analysis(
@@ -512,6 +539,7 @@ def calculate_core_chart_analysis(
     birth_day: int,
     birth_hour: int | None = None,
     birth_time_unknown: bool = False,
+    birth_time_window: list[str] | None = None,
     birth_longitude: float | None = None,
     birth_latitude: float | None = None,
     chart_variant: str = "chart",
@@ -643,6 +671,44 @@ def calculate_core_chart_analysis(
             ],
         )
 
+    if birth_time_window is not None:
+        if chart_variant != "chart":
+            raise ParameterError(
+                f"birth_time_window 仅支持 chart_variant='chart'，不支持 {chart_variant}",
+                [
+                    {
+                        "path": "birth_time_window",
+                        "code": "unsupported_for_chart_variant",
+                    }
+                ],
+            )
+        pts = tuple(
+            (h, m, 0)
+            for h, m in sample_window_times(
+                birth_time_window[0], birth_time_window[1], step_minutes=30
+            )
+        )
+        if len(pts) > 1:
+            return _calculate_unknown_birth_time_astro_chart(
+                birth_year=birth_year,
+                birth_month=birth_month,
+                birth_day=birth_day,
+                birth_longitude=birth_longitude,
+                birth_latitude=birth_latitude,
+                birth_timezone=birth_timezone,
+                birth_utc_offset=birth_utc_offset,
+                name=name,
+                birth_place=birth_place,
+                zodiacal=zodiacal,
+                node_mode=node_mode,
+                high_latitude_fallback=high_latitude_fallback,
+                max_aspects=max_aspects,
+                extra_bodies=extra_bodies,
+                hm_points=pts,
+                birth_time_window=birth_time_window,
+            )
+        birth_hour, birth_minute, birth_second = pts[0]
+
     if birth_time_unknown:
         if chart_variant != "chart":
             raise ParameterError(
@@ -720,7 +786,142 @@ def calculate_core_chart_analysis(
             result["chart_profile"]["julian_day_tt"]
         )
     _enrich_natal_extras(result, birth_info, chart_variant=chart_variant)
+    if birth_time_window is not None:
+        result["status"] = "complete"
+        result["birth_time_window"] = {
+            "window": list(birth_time_window),
+            "sample_count": 1,
+        }
+        result["coverage"] = {
+            "mode": "birth_time_window",
+            "window": list(birth_time_window),
+            "sample_count": 1,
+        }
     return result
+
+
+def calculate_western_specialized_chart(
+    *,
+    chart_kind: Literal[
+        "thirteen_sector", "hellenistic", "hamburg_midpoint", "harmonic"
+    ],
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int,
+    birth_minute: int = 0,
+    birth_second: int = 0,
+    birth_clock_basis: str = "civil",
+    birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
+    birth_longitude: float | None = None,
+    birth_latitude: float | None = None,
+    name: str | None = None,
+    birth_place: str | None = None,
+    house_system: str | None = None,
+    zodiac_type: str | None = None,
+    use_true_solar_time: bool = False,
+    birth_time_uncertainty_minutes: float | None = None,
+    high_latitude_fallback: str = "error",
+    dial_degrees: str = "90",
+    sensitive_point_query: str | None = None,
+    analysis_datetime: datetime | None = None,
+    max_higher_factor_contacts: int | None = None,
+    max_mixed_pair_contacts: int | None = None,
+    harmonic: int = 9,
+    orb_limit: float = 2.0,
+) -> dict[str, object]:
+    """Unified dispatch for thirteen_sector, hellenistic, hamburg_midpoint, and harmonic charts."""
+    if chart_kind == "thirteen_sector":
+        return calculate_core_chart_analysis(
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            birth_hour=birth_hour,
+            birth_minute=birth_minute,
+            birth_second=birth_second,
+            birth_clock_basis=birth_clock_basis,
+            birth_timezone=birth_timezone,
+            birth_utc_offset=birth_utc_offset,
+            birth_longitude=birth_longitude,
+            birth_latitude=birth_latitude,
+            name=name,
+            birth_place=birth_place,
+            chart_variant="chart13",
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+        )
+    if chart_kind == "hellenistic":
+        return calculate_core_chart_analysis(
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            birth_hour=birth_hour,
+            birth_minute=birth_minute,
+            birth_timezone=birth_timezone,
+            birth_utc_offset=birth_utc_offset,
+            birth_longitude=birth_longitude,
+            birth_latitude=birth_latitude,
+            name=name,
+            birth_place=birth_place,
+            chart_variant="hellen_chart",
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            use_true_solar_time=use_true_solar_time,
+        )
+    if chart_kind == "hamburg_midpoint":
+        return calculate_germany_chart_analysis(
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            birth_hour=birth_hour,
+            birth_minute=birth_minute,
+            birth_second=birth_second,
+            birth_clock_basis=birth_clock_basis,
+            birth_timezone=birth_timezone,
+            birth_utc_offset=birth_utc_offset,
+            birth_longitude=birth_longitude,
+            birth_latitude=birth_latitude,
+            name=name,
+            birth_place=birth_place,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+            analysis_datetime=analysis_datetime,
+            high_latitude_fallback=high_latitude_fallback,
+            dial_degrees=dial_degrees,
+            sensitive_point_query=sensitive_point_query,
+            max_higher_factor_contacts=max_higher_factor_contacts,
+            max_mixed_pair_contacts=max_mixed_pair_contacts,
+        )
+    from fatebridge.services.western_lifespan import calculate_harmonic_chart
+
+    harmonic_res = calculate_harmonic_chart(
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=birth_hour,
+        birth_minute=birth_minute,
+        birth_second=birth_second,
+        birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
+        birth_longitude=birth_longitude,
+        birth_latitude=birth_latitude,
+        name=name,
+        birth_place=birth_place,
+        house_system=house_system or "placidus",
+        zodiac_type=zodiac_type or "tropical",
+        harmonic=harmonic,
+        orb_limit=orb_limit,
+    )
+    harmonic_res["chart_profile"] = {
+        "chart_type": f"harmonic_{harmonic}",
+        "engine_backend": str(harmonic_res.get("engine") or "swiss_ephemeris"),
+        "house_system": house_system or "placidus",
+        "zodiac": zodiac_type or "tropical",
+    }
+    return harmonic_res
 
 
 def calculate_germany_chart_analysis(
@@ -819,6 +1020,58 @@ def calculate_relative_chart_analysis(
     """
     resolve_offline_house_code(house_system)
     zodiacal = normalize_offline_zodiac_code(zodiac_type)
+    inner_unknown = bool(inner_payload.get("birth_time_unknown", False))
+    outer_unknown = bool(outer_payload.get("birth_time_unknown", False))
+    if inner_unknown or outer_unknown:
+        probe_pts = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
+        if inner_unknown:
+            inner_samples = [
+                info
+                for _, info in _resolve_civil_day_birth_samples(
+                    birth_year=inner_payload["birth_year"],
+                    birth_month=inner_payload["birth_month"],
+                    birth_day=inner_payload["birth_day"],
+                    birth_longitude=inner_payload.get("birth_longitude"),
+                    birth_latitude=inner_payload.get("birth_latitude"),
+                    birth_timezone=inner_payload.get("birth_timezone"),
+                    birth_utc_offset=inner_payload.get("birth_utc_offset"),
+                    name=inner_payload.get("name"),
+                    birth_place=inner_payload.get("birth_place"),
+                    hm_points=probe_pts,
+                )
+            ]
+        else:
+            inner_samples = [_build_birth_info(inner_payload)]
+        if outer_unknown:
+            outer_samples = [
+                info
+                for _, info in _resolve_civil_day_birth_samples(
+                    birth_year=outer_payload["birth_year"],
+                    birth_month=outer_payload["birth_month"],
+                    birth_day=outer_payload["birth_day"],
+                    birth_longitude=outer_payload.get("birth_longitude"),
+                    birth_latitude=outer_payload.get("birth_latitude"),
+                    birth_timezone=outer_payload.get("birth_timezone"),
+                    birth_utc_offset=outer_payload.get("birth_utc_offset"),
+                    name=outer_payload.get("name"),
+                    birth_place=outer_payload.get("birth_place"),
+                    hm_points=probe_pts,
+                )
+            ]
+        else:
+            outer_samples = [_build_birth_info(outer_payload)]
+        return build_unknown_time_relative_payload(
+            inner_samples=inner_samples,
+            outer_samples=outer_samples,
+            inner_unknown=inner_unknown,
+            outer_unknown=outer_unknown,
+            relative_mode=relative_mode,
+            hsys=house_system,
+            zodiacal=zodiacal,
+            davison_variant=davison_variant,
+            composite_house_method=composite_house_method,
+            high_latitude_fallback=high_latitude_fallback,
+        )
     inner_birth = _build_birth_info(inner_payload)
     outer_birth = _build_birth_info(outer_payload)
     return build_relative_payload(

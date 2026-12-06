@@ -77,12 +77,10 @@ def _business_body(payload: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in payload.items() if k not in {"run_metadata", "summary"}}
 
 
-def test_default_delivery_determinism_and_clock_free_batch_across_all_86_tools() -> (
-    None
-):
+def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() -> None:
     """Clock-free/seed-free tools are byte-identical without as_of; all seed-free tools are byte-identical with pinned as_of."""
     catalog = all_catalog()
-    assert len(catalog) == 86
+    assert len(catalog) == 59
 
     nondeterministic_unpinned: list[str] = []
     nondeterministic_pinned: list[str] = []
@@ -134,7 +132,12 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_86_tools()
             }
         },
         "calls": [
-            {"id": "ov", "tool": "bazi_overview", "subject": "p1"},
+            {
+                "id": "ov",
+                "tool": "bazi_birth_chart",
+                "subject": "p1",
+                "arguments": {"analysis_year": 2025},
+            },
             {"id": "mg", "tool": "fengshui_minggua", "subject": "p1"},
         ],
     }
@@ -145,12 +148,12 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_86_tools()
     assert _compact_json(b1) == _compact_json(b2)
 
 
-def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_86_tools() -> (
+def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tools() -> (
     None
 ):
-    """All 86 tools stay telemetry/audit-free by default, round-trip losslessly via audit/*, and meet budgets."""
+    """All 59 tools stay telemetry/audit-free by default, round-trip losslessly via audit/*, and meet budgets."""
     catalog = all_catalog()
-    assert len(catalog) == 86
+    assert len(catalog) == 59
     options = ExecutionOptions(as_of=PINNED_AS_OF)
 
     telemetry_leaks: dict[str, list[str]] = {}
@@ -242,7 +245,7 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_86_t
     assert not budget_breaches, f"Tools exceeding 10 KiB default cap: {budget_breaches}"
     assert (
         total_default_bytes <= 355_000
-    ), f"Aggregate 86-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
+    ), f"Aggregate 59-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
     assert (
         total_default_bytes < total_audit_bytes
     ), f"Default ({total_default_bytes}) should be smaller than audit ({total_audit_bytes})"
@@ -274,7 +277,9 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
 
     # 2. Explicit receipt field projection preserves any active ephemeris degradation alert alongside run_id
     explicit_id = fatebridge.run(
-        "bazi_overview", bazi_birth, fields=["run_metadata.run_id"]
+        "bazi_birth_chart",
+        {**bazi_birth, "analysis_year": 2025},
+        fields=["run_metadata.run_id"],
     )
     assert set(explicit_id) == {"run_metadata"}
     expected_meta_keys = (
@@ -304,7 +309,7 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     assert RECEIPT_TELEMETRY_KEYS.isdisjoint(meta)
 
     # 4. Typo on include=["audi"] returns unified error envelope suggesting "audit"
-    typo_err = fatebridge.run("bazi_overview", bazi_birth, include=["audi"])
+    typo_err = fatebridge.run("bazi_birth_chart", bazi_birth, include=["audi"])
     assert typo_err["error_code"] == "validation_error"
     assert typo_err["status_code"] == 422
     assert typo_err["retryable"] is False
@@ -315,7 +320,7 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
 
     # 5. Composable include=["audit"] + fields=["day_master"] keeps full receipt and strict business slice
     audited_proj = fatebridge.run(
-        "bazi_overview",
+        "bazi_birth_chart",
         bazi_birth,
         include=[AUDIT_VIEW_NAME],
         fields=["day_master"],
@@ -328,7 +333,7 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
 
     # 6. fields=["four_pillars", "audit"] returns projected fields + domain audit fields + full receipt
     fields_with_audit = fatebridge.run(
-        "bazi_overview",
+        "bazi_birth_chart",
         bazi_birth,
         fields=["four_pillars", AUDIT_VIEW_NAME],
     )
@@ -337,12 +342,16 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     assert FULL_RECEIPT_KEYS <= set(fields_with_audit["run_metadata"])
 
     # 6b. fields=["audit"] returns domain audit fields + full receipt, while fields=["run_metadata"] is receipt-only
-    audit_only = fatebridge.run("bazi_overview", bazi_birth, fields=[AUDIT_VIEW_NAME])
+    audit_only = fatebridge.run(
+        "bazi_birth_chart", bazi_birth, fields=[AUDIT_VIEW_NAME]
+    )
     assert {"analysis_type", "run_metadata"} <= set(audit_only)
     assert "four_pillars" not in audit_only
     assert "day_master" not in audit_only
     assert FULL_RECEIPT_KEYS <= set(audit_only["run_metadata"])
-    receipt_only = fatebridge.run("bazi_overview", bazi_birth, fields=["run_metadata"])
+    receipt_only = fatebridge.run(
+        "bazi_birth_chart", bazi_birth, fields=["run_metadata"]
+    )
     assert set(receipt_only) == {"run_metadata"}
     assert FULL_RECEIPT_KEYS <= set(receipt_only["run_metadata"])
 
@@ -390,7 +399,7 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     )
 
     # 9. Unknown field path reports root keys + view names in constraints.available
-    bad_field_err = fatebridge.run("bazi_overview", bazi_birth, fields=["patternz"])
+    bad_field_err = fatebridge.run("bazi_birth_chart", bazi_birth, fields=["patternz"])
     assert bad_field_err["error_code"] == "validation_error"
     assert bad_field_err["status_code"] == 422
     assert bad_field_err["retryable"] is False
@@ -413,7 +422,7 @@ def test_time_adjustment_resolution_advisory_stays_in_tier1() -> None:
     assert is_audit_entry("time_adjustment", {"applied": False}, depth=1)
 
     res = fatebridge.run(
-        "bazi_overview",
+        "bazi_birth_chart",
         {
             "birth_year": 1990,
             "birth_month": 5,

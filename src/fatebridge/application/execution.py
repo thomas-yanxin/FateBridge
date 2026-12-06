@@ -259,7 +259,7 @@ def validate_output(
         if error_envelope.error is None or not error_envelope.error_code.strip():
             raise OutputContractError("工具错误输出缺少错误事实")
         return
-    if any(
+    if result.get("status") != "partial" and any(
         field not in result or result[field] is None or result[field] == {}
         for field in spec.required_output_fields
     ):

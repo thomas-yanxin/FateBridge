@@ -1545,6 +1545,8 @@ class Chart(PartialOutput):
     angles: dict[str, ChartAngle] | None = None
     aspects: list[ChartAspect] | None = None
     aspects_truncated: bool | None = None
+    birth_time_window: dict[str, OpenJsonValue] | None = None
+    coverage: dict[str, OpenJsonValue] | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
     chart_profile: ChartProfile | None = None
@@ -1757,6 +1759,8 @@ class AstrologyChartOutput(ProjectedOutput):
     aspects: list[ChartAspect] | None = None
     time_sensitive_aspects: list[ChartAspect] | None = None
     aspects_truncated: bool | None = None
+    birth_time_window: dict[str, OpenJsonValue] | None = None
+    coverage: dict[str, OpenJsonValue] | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
     chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
@@ -1781,6 +1785,8 @@ class ThirteenSectorChartOutput(ProjectedOutput):
     aspect_patterns: AspectPatterns | None = None
     aspects: list[ChartAspect] | None = None
     aspects_truncated: bool | None = None
+    birth_time_window: dict[str, OpenJsonValue] | None = None
+    coverage: dict[str, OpenJsonValue] | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
     chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
@@ -1808,6 +1814,8 @@ class HellenisticChartOutput(ProjectedOutput):
     aspect_patterns: AspectPatterns | None = None
     aspects: list[ChartAspect] | None = None
     aspects_truncated: bool | None = None
+    birth_time_window: dict[str, OpenJsonValue] | None = None
+    coverage: dict[str, OpenJsonValue] | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
     chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
@@ -1837,6 +1845,10 @@ class HamburgMidpointChartOutput(ProjectedOutput):
 
 class RelationshipChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
+    coverage: dict[str, OpenJsonValue] | None = None
+    unavailable_fields: list[str] | None = None
+    time_sensitive_aspects: list[ChartAspect] | None = None
     chart: Chart | None = None
     composite_to_inner_aspects: list[DirectionalContacts] | None = None
     composite_to_outer_aspects: list[DirectionalContacts] | None = None

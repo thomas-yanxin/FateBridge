@@ -1018,3 +1018,59 @@ class EvaluateElectionTimeOutput(Election, ProjectedOutput):
     moon: Annotated[ElectionMoon | None, FULL_FACT] = None
     planetary_hour: dict[str, OpenJsonValue] | None = None
     planetary_hour_match: bool | None = None
+
+
+class WesternEventChartOutput(SystemOutput, ProjectedOutput):
+    """Unified output contract for horary, election, and mundane ingress charts."""
+
+    run_metadata: RunMetadata | None = None
+    analysis_context: Annotated[WesternEventAnalysisContext | None, FULL_FACT] = None
+    analysis_type: str | None = None
+    calendar_conversion: WesternCivilCalendarConversion | None = None
+    clock_conversion: WesternEventClockConversion | None = None
+    engine: str | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    # shared / overlapping shape across event_kind variants
+    reference_geometry: dict[str, OpenJsonValue] | None = None
+    backend_convention: dict[str, OpenJsonValue] | None = None
+    ascendant: WesternPoint | ElectionAscendant | None = None
+    midheaven: WesternPoint | None = None
+    moon: HoraryMoon | ElectionMoon | None = None
+    planets: dict[str, HoraryPlanet] | dict[str, ElectionPlanet] | None = None
+    # horary
+    fortune: LillyFortune | None = None
+    fortitudes: LillyFortitudes | None = None
+    ephemeris_source_identity: dict[str, OpenJsonValue] | None = AUDIT_FACT
+    rule_profile: HoraryRuleProfile | None = None
+    category: str | None = None
+    category_label: str | None = None
+    turned_from_house: int | None = None
+    turned_house: int | None = None
+    significators: HorarySignificators | None = None
+    chart_almuten: dict[str, OpenJsonValue] | None = None
+    antiscia_contacts: list[HoraryAntisciaContact] | None = None
+    perfection: HoraryPerfection | None = None
+    quesited_house: int | None = None
+    radicality: HoraryRadicality | None = None
+    # election
+    system: str | None = None
+    system_label: str | None = None
+    significator: str | None = None
+    significator_label: str | None = None
+    axes: ElectionAxes | None = None
+    unresolved_factors: list[ElectionUnresolvedFactor] | None = None
+    marriage_significators: ElectionMarriageSignificators | None = None
+    topic_id: str | None = None
+    topic_label: str | None = None
+    topic_house: int | None = None
+    factors: list[ElectionFactor] | None = None
+    candidate_windows: list[ElectionCandidateWindow] | None = None
+    candidate_windows_total_count: int | None = None
+    candidate_windows_truncated: bool | None = None
+    planetary_hour: dict[str, OpenJsonValue] | None = None
+    planetary_hour_match: bool | None = None
+    # mundane_ingress
+    ingress_term: str | None = None
+    ingress_datetime_local: str | None = None
+    ingress_datetime_utc: str | None = None
+    points: dict[str, WesternPoint] | None = None

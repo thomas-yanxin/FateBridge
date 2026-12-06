@@ -64,7 +64,9 @@ class TimelineAlignmentProvenance(AuditOutput):
 
 class CrossTraditionTimelineOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    status: Annotated[Literal["ok", "partial", "unavailable"] | None, FULL_FACT] = None
+    status: Annotated[
+        Literal["complete", "partial", "unavailable"] | None, FULL_FACT
+    ] = None
     subject_profile: TimelineSubjectProfile | None = None
     events: list[TimelineEvent] | None = None
     coverage: TimelineCoverage | None = None

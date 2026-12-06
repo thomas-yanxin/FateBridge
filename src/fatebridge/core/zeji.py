@@ -79,6 +79,55 @@ JIANCHU_SEQUENCE: tuple[tuple[JianchuSlug, str], ...] = (
     ("bi", "闭"),
 )
 
+HuangdaoSlug = Literal[
+    "qinglong",
+    "mingtang",
+    "tianxing",
+    "zhuque",
+    "jinkui",
+    "tiande",
+    "baihu",
+    "yutang",
+    "tianlao",
+    "xuanwu",
+    "siming",
+    "gouchen",
+]
+
+# (slug, name_zh, category, is_huangdao)
+HUANGDAO_SEQUENCE: tuple[
+    tuple[HuangdaoSlug, str, Literal["yellow", "black"], bool], ...
+] = (
+    ("qinglong", "青龙", "yellow", True),
+    ("mingtang", "明堂", "yellow", True),
+    ("tianxing", "天刑", "black", False),
+    ("zhuque", "朱雀", "black", False),
+    ("jinkui", "金匮", "yellow", True),
+    ("tiande", "天德", "yellow", True),
+    ("baihu", "白虎", "black", False),
+    ("yutang", "玉堂", "yellow", True),
+    ("tianlao", "天牢", "black", False),
+    ("xuanwu", "玄武", "black", False),
+    ("siming", "司命", "yellow", True),
+    ("gouchen", "勾陈", "black", False),
+)
+
+# 《协纪辨方书》起青龙歌诀：寅申起子、卯酉起寅、辰戌起辰、巳亥起午、子午起申、丑未起戌
+_QINGLONG_START_BRANCH: dict[str, str] = {
+    "寅": "子",
+    "申": "子",
+    "卯": "寅",
+    "酉": "寅",
+    "辰": "辰",
+    "戌": "辰",
+    "巳": "午",
+    "亥": "午",
+    "子": "申",
+    "午": "申",
+    "丑": "戌",
+    "未": "戌",
+}
+
 _JIANCHU_INPUT_TO_SLUG: dict[str, JianchuSlug] = {}
 for _slug, _zh in JIANCHU_SEQUENCE:
     _JIANCHU_INPUT_TO_SLUG[_slug] = _slug
@@ -189,6 +238,16 @@ class JianchuFact(TypedDict):
     day_branch: str
 
 
+class HuangdaoFact(TypedDict):
+    slug: HuangdaoSlug
+    name_zh: str
+    category: Literal["yellow", "black"]
+    is_huangdao: bool
+    index: int
+    month_branch: str
+    day_branch: str
+
+
 class LunarMansionFact(TypedDict):
     index: int
     mansion: str
@@ -240,6 +299,8 @@ class IntraDayJieTransition(TypedDict):
     after_month_pillar: PillarFact
     before_jianchu_12: JianchuFact
     after_jianchu_12: JianchuFact
+    before_huangdao_12: HuangdaoFact
+    after_huangdao_12: HuangdaoFact
 
 
 class AlmanacDayFact(TypedDict):
@@ -253,6 +314,7 @@ class AlmanacDayFact(TypedDict):
     solar_term_event: dict[str, object] | None
     intra_day_jie_transition: IntraDayJieTransition | None
     jianchu_12: JianchuFact
+    huangdao_12: HuangdaoFact
     lunar_mansion_28: LunarMansionFact
     daily_flying_star: DailyFlyingStarFact
     branch_relations: DayBranchRelations | None
@@ -262,8 +324,10 @@ class AlmanacFiltersApplied(TypedDict):
     subject_year_branch: str | None
     subject_day_branch: str | None
     jianchu_in: list[JianchuSlug] | None
+    exclude_jianchu: list[JianchuSlug] | None
     exclude_clash_branches: list[str] | None
     only_solar_term_days: bool
+    huangdao_only: bool
     max_days: int
 
 
@@ -271,6 +335,7 @@ class AlmanacAuditProvenance(TypedDict):
     method_id: str
     primary_reference_clock: str
     jianchu_rule: str
+    huangdao_12_rule: str
     mansion_28_rule: str
     mansion_28_epoch: str
     mansion_28_source: str
@@ -279,7 +344,7 @@ class AlmanacAuditProvenance(TypedDict):
 
 class AlmanacWindowResult(TypedDict):
     analysis_type: Literal["almanac_window"]
-    status: Literal["ok"]
+    status: Literal["complete"]
     start_date: str
     end_date: str
     timezone: str
@@ -337,6 +402,23 @@ def _compute_jianchu(day_branch: str, month_branch: str) -> JianchuFact:
     return {
         "slug": slug,
         "name_zh": name_zh,
+        "index": idx,
+        "month_branch": month_branch,
+        "day_branch": day_branch,
+    }
+
+
+def _compute_huangdao(day_branch: str, month_branch: str) -> HuangdaoFact:
+    start_branch = _QINGLONG_START_BRANCH[month_branch]
+    start_idx = EARTHLY_BRANCHES.index(start_branch)
+    day_idx = EARTHLY_BRANCHES.index(day_branch)
+    idx = (day_idx - start_idx) % 12
+    slug, name_zh, category, is_huangdao = HUANGDAO_SEQUENCE[idx]
+    return {
+        "slug": slug,
+        "name_zh": name_zh,
+        "category": category,
+        "is_huangdao": is_huangdao,
         "index": idx,
         "month_branch": month_branch,
         "day_branch": day_branch,
@@ -529,6 +611,8 @@ def _intra_day_jie_transition(
         "after_month_pillar": _pillar_fact(after_month_stem, after_branch),
         "before_jianchu_12": _compute_jianchu(day_branch, before_branch),
         "after_jianchu_12": _compute_jianchu(day_branch, after_branch),
+        "before_huangdao_12": _compute_huangdao(day_branch, before_branch),
+        "after_huangdao_12": _compute_huangdao(day_branch, after_branch),
     }
 
 
@@ -548,8 +632,10 @@ def scan_almanac_window(
     subject_year_branch: str | None = None,
     subject_day_branch: str | None = None,
     jianchu_in: Sequence[str] | None = None,
+    exclude_jianchu: Sequence[str] | None = None,
     exclude_clash_branches: Sequence[str] | None = None,
     only_solar_term_days: bool = False,
+    huangdao_only: bool = False,
     max_days: int = DEFAULT_ALMANAC_MAX_DAYS,
 ) -> AlmanacWindowResult:
     """Scan deterministic daily Chinese almanac and Zeji facts over [start_date, end_date]."""
@@ -631,6 +717,26 @@ def scan_almanac_window(
     )
     jianchu_filter_set = set(norm_jianchu_filter) if norm_jianchu_filter else None
 
+    norm_exclude_jianchu: list[JianchuSlug] | None = (
+        [
+            normalize_jianchu_slug(item, path="exclude_jianchu")
+            for item in exclude_jianchu
+        ]
+        if exclude_jianchu
+        else None
+    )
+    exclude_jianchu_set = set(norm_exclude_jianchu) if norm_exclude_jianchu else None
+    if (
+        jianchu_filter_set
+        and exclude_jianchu_set
+        and (jianchu_filter_set & exclude_jianchu_set)
+    ):
+        overlap = sorted(jianchu_filter_set & exclude_jianchu_set)
+        raise ParameterError(
+            f"jianchu_in 与 exclude_jianchu 存在交集: {overlap}",
+            [{"path": "exclude_jianchu", "code": "conflicting_jianchu_filters"}],
+        )
+
     norm_exclude_clash: list[str] | None = (
         [
             normalize_branch_zh(item, path="exclude_clash_branches")
@@ -669,6 +775,12 @@ def scan_almanac_window(
 
         jianchu = _compute_jianchu(day_branch, month_branch)
         if jianchu_filter_set is not None and jianchu["slug"] not in jianchu_filter_set:
+            continue
+        if exclude_jianchu_set is not None and jianchu["slug"] in exclude_jianchu_set:
+            continue
+
+        huangdao = _compute_huangdao(day_branch, month_branch)
+        if huangdao_only and not huangdao["is_huangdao"]:
             continue
 
         year_stem, year_branch = BaZiCalendar.calculate_year_pillar(bazi_year)
@@ -723,6 +835,7 @@ def scan_almanac_window(
                 "solar_term_event": solar_term_payload,
                 "intra_day_jie_transition": jie_transition,
                 "jianchu_12": jianchu,
+                "huangdao_12": huangdao,
                 "lunar_mansion_28": compute_lunar_mansion_28(cur),
                 "daily_flying_star": {
                     "center_star_number": center_num,
@@ -747,7 +860,7 @@ def scan_almanac_window(
 
     return {
         "analysis_type": "almanac_window",
-        "status": "ok",
+        "status": "complete",
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
         "timezone": timezone,
@@ -760,14 +873,17 @@ def scan_almanac_window(
             "subject_year_branch": norm_year_branch,
             "subject_day_branch": norm_day_branch,
             "jianchu_in": norm_jianchu_filter,
+            "exclude_jianchu": norm_exclude_jianchu,
             "exclude_clash_branches": norm_exclude_clash,
             "only_solar_term_days": only_solar_term_days,
+            "huangdao_only": huangdao_only,
             "max_days": max_days,
         },
         "audit_provenance": {
             "method_id": ALMANAC_WINDOW_METHOD_ID,
             "primary_reference_clock": "12:00:00",
             "jianchu_rule": "day_branch_minus_jieqi_month_branch_mod_12",
+            "huangdao_12_rule": "qinglong_start_by_jieqi_month_branch_group_mod_12",
             "mansion_28_rule": "continuous_28_day_cycle_anchored_1970_01_01_dou",
             "mansion_28_epoch": "1970-01-01=斗木獬(7)",
             "mansion_28_source": "《协纪辨方书》二十八宿值日轮值与七政对应（1970-01-01 星期四 斗木獬，2000-01-01 星期六 胃土雉，2024-01-01 星期一 毕月乌）",

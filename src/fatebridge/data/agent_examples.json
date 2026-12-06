@@ -77,7 +77,6 @@
       "house": 6,
       "question": "虚构演示：合作沟通中应核对什么？"
     },
-    "bazi_overview": "demo",
     "bazi_birth_chart": "demo",
     "ziwei_birth_chart": "demo",
     "ziwei_rules": {
@@ -85,11 +84,21 @@
       "rule_profile": "quanshu_v2_excerpt"
     },
     "astrology_chart": "demo",
-    "thirteen_sector_chart": "demo",
-    "hellenistic_chart": "demo",
+    "western_specialized_chart": {
+      "chart_kind": "hellenistic",
+      "name": "演示甲",
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "birth_timezone": "Asia/Shanghai",
+      "birth_place": "北京",
+      "birth_longitude": 116.4074,
+      "birth_latitude": 39.9042
+    },
     "guolao_chart": "demo",
     "vedic_chart": "demo",
-    "hamburg_midpoint_chart": "demo",
     "bazi_timing": {
       "name": "演示甲",
       "gender": "male",
@@ -105,20 +114,8 @@
       "analysis_month": 10,
       "analysis_day": 12
     },
-    "bazi_yearly_timing": {
-      "name": "演示甲",
-      "gender": "male",
-      "birth_year": 1990,
-      "birth_month": 5,
-      "birth_day": 15,
-      "birth_hour": 10,
-      "birth_minute": 30,
-      "birth_timezone": "Asia/Shanghai",
-      "birth_place": "北京",
-      "birth_longitude": 116.4074,
-      "analysis_year": 2026
-    },
-    "meihua_time_cast": {
+    "meihua": {
+      "mode": "time",
       "analysis_year": 2026,
       "analysis_month": 10,
       "analysis_day": 12,
@@ -211,7 +208,8 @@
       "effective_birth_year": 1990,
       "gender": "female"
     },
-    "fengshui_bazhai": {
+    "fengshui_school_analysis": {
+      "school": "bazhai",
       "house": {
         "object_id": "home",
         "facing_degrees": 180,
@@ -248,38 +246,9 @@
         }
       ]
     },
-    "fengshui_jinsuo": {
-      "features": [
-        {
-          "object_id": "pond",
-          "direction": "south",
-          "classification": "water",
-          "classification_basis": "user_confirmed",
-          "evidence": "确认南方水体"
-        },
-        {
-          "object_id": "hill",
-          "direction": "north",
-          "classification": "sand",
-          "classification_basis": "measured",
-          "evidence": "北方高于宅基的实体，已测量确认"
-        }
-      ]
-    },
-    "fengshui_annual_stars": {
+    "fengshui_flying_stars": {
+      "scope": "annual",
       "effective_year": 2026
-    },
-    "fengshui_xuankong_house_chart": {
-      "house": {
-        "object_id": "home",
-        "facing_degrees": 255,
-        "north_reference": "magnetic"
-      },
-      "period": {
-        "basis": "construction_completion",
-        "evidence": "示例：立春后竣工，按竣工事件定运",
-        "event_year": 2004
-      }
     },
     "fengshui_assess": {
       "house": {
@@ -368,23 +337,6 @@
       "analysis_day": 12,
       "analysis_hour": 12
     },
-    "firdaria": {
-      "name": "演示甲",
-      "birth_year": 1990,
-      "birth_month": 5,
-      "birth_day": 15,
-      "birth_hour": 10,
-      "birth_minute": 30,
-      "birth_timezone": "Asia/Shanghai",
-      "birth_place": "北京",
-      "birth_longitude": 116.4074,
-      "birth_latitude": 39.9042,
-      "analysis_year": 2026,
-      "analysis_month": 10,
-      "analysis_day": 14,
-      "analysis_hour": 12,
-      "analysis_minute": 0
-    },
     "vimshottari_dasha": {
       "name": "演示甲",
       "birth_year": 1990,
@@ -422,26 +374,8 @@
       "natal_mansion": "奎",
       "activity": "marriage"
     },
-    "liuren_chart": {
-      "analysis_year": 2026,
-      "analysis_month": 4,
-      "analysis_day": 4,
-      "analysis_hour": 21,
-      "analysis_minute": 18,
-      "analysis_timezone": "Asia/Shanghai",
-      "use_true_solar_time": false
-    },
-    "liuren_yearly_timing": {
-      "name": "演示甲",
-      "gender": "male",
-      "birth_year": 1990,
-      "birth_month": 5,
-      "birth_day": 15,
-      "birth_hour": 10,
-      "birth_minute": 30,
-      "birth_timezone": "Asia/Shanghai",
-      "birth_place": "北京",
-      "birth_longitude": 116.4074,
+    "liuren": {
+      "mode": "chart",
       "analysis_year": 2026,
       "analysis_month": 4,
       "analysis_day": 4,
@@ -468,52 +402,14 @@
       "birth_minute": 33,
       "birth_timezone": "Asia/Shanghai"
     },
-    "meihua_cast": {
-      "casting": {
-        "method": "sound_groups",
-        "first_count": 1,
-        "second_count": 5,
-        "hour_branch": "you"
-      }
-    },
     "bazi_source_comparison": {
       "year_pillar": "甲子",
       "month_pillar": "丙寅",
       "day_pillar": "甲子",
       "hour_pillar": "甲子"
     },
-    "solar_return": "western_timing_demo",
-    "lunar_return": "western_timing_demo",
-    "transit_chart": "western_timing_demo",
-    "solar_arc": "western_timing_demo",
-    "chart_for_year": "western_timing_demo",
-    "profection": "western_timing_demo",
-    "primary_directions": "western_timing_demo",
-    "primary_directions_chart": "western_timing_demo",
-    "zodiacal_releasing": "western_timing_demo",
-    "decennials": "western_timing_demo",
-    "harmonic_chart": "western_timing_demo",
-    "planetary_ages": "western_timing_demo",
-    "triplicity_ruler_periods": "western_timing_demo",
-    "lunar_phase_progressions": "western_timing_demo",
-    "bounds_directions": "western_timing_demo",
-    "balbillus_periods": "western_timing_demo",
-    "numeric_aspect_periods": "western_timing_demo",
-    "planetary_periods_129_years": "western_timing_demo",
-    "planetary_arc_directions": "western_timing_demo",
-    "persian_directions": "western_timing_demo",
-    "age_point": "western_timing_demo",
-    "sidereal_progressions": "western_timing_demo",
-    "declination_progressions": "western_timing_demo",
-    "mundane_ingress_chart": {
-      "name": "虚构演示：春分入宫",
-      "analysis_year": 2026,
-      "ingress_term": "vernal_equinox",
-      "analysis_longitude": 116.4074,
-      "analysis_latitude": 39.9042,
-      "analysis_timezone": "Asia/Shanghai"
-    },
-    "planetary_returns": {
+    "western_return": {
+      "return_type": "solar",
       "name": "演示甲",
       "birth_year": 1990,
       "birth_month": 5,
@@ -526,9 +422,66 @@
       "birth_latitude": 39.9042,
       "analysis_year": 2026,
       "analysis_month": 10,
+      "analysis_day": 14,
+      "analysis_hour": 12,
+      "analysis_minute": 0
+    },
+    "transit_chart": "western_timing_demo",
+    "western_progression": {
+      "technique": "solar_arc",
+      "name": "演示甲",
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "birth_timezone": "Asia/Shanghai",
+      "birth_place": "北京",
+      "birth_longitude": 116.4074,
+      "birth_latitude": 39.9042,
+      "analysis_year": 2026,
+      "analysis_month": 10,
+      "analysis_day": 14,
+      "analysis_hour": 12,
+      "analysis_minute": 0
+    },
+    "hellenistic_timing": {
+      "technique": "profection",
+      "name": "演示甲",
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "birth_timezone": "Asia/Shanghai",
+      "birth_place": "北京",
+      "birth_longitude": 116.4074,
+      "birth_latitude": 39.9042,
+      "analysis_year": 2026,
+      "analysis_month": 10,
+      "analysis_day": 14,
+      "analysis_hour": 12,
+      "analysis_minute": 0
+    },
+    "primary_directions": "western_timing_demo",
+    "western_lifespan_technique": {
+      "name": "演示甲",
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "birth_timezone": "Asia/Shanghai",
+      "birth_place": "北京",
+      "birth_longitude": 116.4074,
+      "birth_latitude": 39.9042,
+      "technique": "planetary_ages",
+      "analysis_year": 2026,
+      "analysis_month": 10,
       "analysis_day": 14
     },
-    "horary_chart": {
+    "western_event_chart": {
+      "event_kind": "horary",
       "name": "虚构演示：问事资料核对",
       "analysis_year": 2024,
       "analysis_month": 6,
@@ -539,77 +492,6 @@
       "analysis_longitude": 116.4074,
       "analysis_latitude": 39.9042,
       "category": "general"
-    },
-    "election_chart": {
-      "name": "虚构演示：候选时刻核对",
-      "analysis_year": 2025,
-      "analysis_month": 3,
-      "analysis_day": 15,
-      "analysis_hour": 10,
-      "analysis_minute": 0,
-      "analysis_timezone": "Asia/Shanghai",
-      "analysis_longitude": 116.4074,
-      "analysis_latitude": 39.9042,
-      "topic_id": "general"
-    },
-    "bazi_luck_cycles": {
-      "name": "演示甲",
-      "gender": "male",
-      "birth_year": 1990,
-      "birth_month": 5,
-      "birth_day": 15,
-      "birth_hour": 10,
-      "birth_minute": 30,
-      "birth_timezone": "Asia/Shanghai",
-      "birth_place": "北京",
-      "birth_longitude": 116.4074,
-      "analysis_year": 2026
-    },
-    "bazi_monthly_timing": {
-      "name": "演示甲",
-      "gender": "male",
-      "birth_year": 1990,
-      "birth_month": 5,
-      "birth_day": 15,
-      "birth_hour": 10,
-      "birth_minute": 30,
-      "birth_timezone": "Asia/Shanghai",
-      "birth_place": "北京",
-      "birth_longitude": 116.4074,
-      "analysis_year": 2026,
-      "analysis_month": 10
-    },
-    "bazi_daily_timing": {
-      "name": "演示甲",
-      "gender": "male",
-      "birth_year": 1990,
-      "birth_month": 5,
-      "birth_day": 15,
-      "birth_hour": 10,
-      "birth_minute": 30,
-      "birth_timezone": "Asia/Shanghai",
-      "birth_place": "北京",
-      "birth_longitude": 116.4074,
-      "analysis_year": 2026,
-      "analysis_month": 10,
-      "analysis_day": 12
-    },
-    "bazi_hourly_timing": {
-      "name": "演示甲",
-      "gender": "male",
-      "birth_year": 1990,
-      "birth_month": 5,
-      "birth_day": 15,
-      "birth_hour": 10,
-      "birth_minute": 30,
-      "birth_timezone": "Asia/Shanghai",
-      "birth_place": "北京",
-      "birth_longitude": 116.4074,
-      "analysis_year": 2026,
-      "analysis_month": 10,
-      "analysis_day": 12,
-      "analysis_hour": 14,
-      "analysis_minute": 0
     },
     "solar_term_timeline": {
       "name": "演示甲",
@@ -641,10 +523,6 @@
       "taiyang": "li",
       "shaoyang": "zhen",
       "shaoyin": "kan"
-    },
-    "fengshui_monthly_stars": {
-      "effective_year": 2026,
-      "solar_month_number": 3
     },
     "astrocartography": {
       "name": "演示甲",
@@ -699,6 +577,86 @@
         2, 4, 5, 3, 2, 4, 5, 3, 2, 4, 5, 3, 2, 4, 5,
         3, 2, 4, 5, 3, 2, 4, 5, 3, 2, 4, 5, 3, 2, 4
       ]
+    },
+    "lunar_to_solar": {
+      "lunar_year": 2023,
+      "lunar_month": 2,
+      "lunar_day": 15
+    },
+    "almanac_window": {
+      "start_date": "2026-02-04",
+      "end_date": "2026-02-06",
+      "subject_year_branch": "wu"
+    },
+    "birth_time_rectification": {
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_place": "上海",
+      "gender": "male",
+      "start_hour": 6,
+      "end_hour": 13,
+      "traditions": ["bazi", "western"],
+      "life_events": [{"date": "2014-06-15", "label": "graduation"}]
+    },
+    "cross_tradition_timeline": {
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "gender": "male",
+      "birth_place": "北京",
+      "window_start": "2026-01-01",
+      "window_end": "2027-12-31",
+      "traditions": ["bazi", "western", "vedic"]
+    },
+    "vedic_compatibility": {
+      "person1_birth_year": 1990,
+      "person1_birth_month": 5,
+      "person1_birth_day": 15,
+      "person1_birth_hour": 10,
+      "person1_birth_minute": 30,
+      "person1_gender": "male",
+      "person1_birth_place": "北京",
+      "person2_birth_year": 1992,
+      "person2_birth_month": 8,
+      "person2_birth_day": 20,
+      "person2_birth_hour": 14,
+      "person2_birth_minute": 15,
+      "person2_gender": "female",
+      "person2_birth_place": "上海"
+    },
+    "ziwei_compatibility": {
+      "person1_birth_year": 1990,
+      "person1_birth_month": 5,
+      "person1_birth_day": 15,
+      "person1_birth_hour": 10,
+      "person1_birth_minute": 30,
+      "person1_gender": "female",
+      "person1_birth_place": "北京",
+      "person2_birth_year": 1989,
+      "person2_birth_month": 11,
+      "person2_birth_day": 2,
+      "person2_birth_hour": 16,
+      "person2_birth_minute": 0,
+      "person2_gender": "male",
+      "person2_birth_place": "上海"
+    },
+    "psychometrics_compare": {
+      "scale": "jungian_type",
+      "person1_answers": {
+        "1": 5, "2": 4, "3": 2, "4": 5, "5": 3, "6": 4, "7": 2, "8": 5,
+        "9": 3, "10": 4, "11": 2, "12": 5, "13": 3, "14": 4, "15": 2, "16": 5,
+        "17": 3, "18": 4, "19": 2, "20": 5, "21": 3, "22": 4, "23": 2, "24": 5,
+        "25": 3, "26": 4, "27": 2, "28": 5, "29": 3, "30": 4, "31": 2, "32": 5
+      },
+      "person2_answers": {
+        "1": 2, "2": 3, "3": 5, "4": 2, "5": 4, "6": 2, "7": 5, "8": 2,
+        "9": 4, "10": 2, "11": 5, "12": 2, "13": 4, "14": 2, "15": 5, "16": 2,
+        "17": 4, "18": 2, "19": 5, "20": 2, "21": 4, "22": 2, "23": 5, "24": 2,
+        "25": 4, "26": 2, "27": 5, "28": 2, "29": 4, "30": 2, "31": 5, "32": 2
+      }
     }
   }
 }

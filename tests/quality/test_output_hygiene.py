@@ -392,10 +392,11 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
         "clothing_reference" in d for d in suzhan_with_view["sukuyo"]["candidate_days"]
     )
 
-    # 2. election_chart defaults topic_id="general" and omits heuristic score in scan windows
+    # 2. western_event_chart(election) defaults topic_id="general" and omits heuristic score in scan windows
     election_out = run_tool_api(
-        "election_chart",
+        "western_event_chart",
         {
+            "event_kind": "election",
             "analysis_year": 2026,
             "analysis_month": 5,
             "analysis_day": 15,

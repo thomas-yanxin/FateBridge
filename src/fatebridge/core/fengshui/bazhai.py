@@ -284,16 +284,18 @@ def _minggua_candidate(
 
 
 def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]:
+    resolved_at = req.resolved_birth_at()
+    eff_date = req.resolved_birth_date()
     time = year_context(
         req.effective_birth_year,
-        req.birth_at,
+        resolved_at,
         req.birth_timezone,
         req.year_boundary,
-        resolve_interval=req.birth_at is not None,
+        resolve_interval=resolved_at is not None,
     )
     year = time["effective_year"]
     missing = []
-    required_year_input = "birth_at_or_effective_birth_year"
+    required_year_input = "birth_date_or_effective_birth_year"
     if time.get("effective_year_status") == "requires_confirmation":
         year = None
         required_year_input = (
@@ -301,8 +303,8 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
             if req.year_boundary == "january_1"
             else "confirmed_effective_birth_year_due_to_boundary_precision"
         )
-    if req.birth_date is not None:
-        day = req.birth_date
+    if eff_date is not None and resolved_at is None:
+        day = eff_date
         resolution = (
             normalize_approximate_resolution(
                 lichun_resolution(day.year, req.birth_timezone)
@@ -360,7 +362,7 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
             if year is None:
                 time["effective_year_status"] = "requires_confirmation"
                 time["candidate_effective_years"] = [day.year - 1, day.year]
-            required_year_input = "birth_at_on_year_boundary"
+            required_year_input = "birth_hour_on_year_boundary"
     if year is None:
         missing.append(f"occupants.{subject_id}.{required_year_input}")
     known_gender = req.gender if req.gender in ("male", "female") else None

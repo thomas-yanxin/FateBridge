@@ -97,7 +97,10 @@ def _build_person(
         "birth_month": data.get(f"{prefix}birth_month"),
         "birth_day": data.get(f"{prefix}birth_day"),
         "birth_hour": data.get(f"{prefix}birth_hour"),
-        "birth_time_unknown": bool(data.get(f"{prefix}birth_time_unknown", False)),
+        "birth_time_unknown": bool(
+            data.get(f"{prefix}birth_time_unknown", False)
+            or data.get(f"{prefix}birth_time_window") is not None
+        ),
         "gender": data.get(f"{prefix}gender") or "unknown",
         "birth_place": data.get(f"{prefix}birth_place") or "未提供",
         "birth_timezone": data.get(f"{prefix}birth_timezone"),

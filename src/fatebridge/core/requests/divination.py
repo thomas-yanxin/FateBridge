@@ -14,6 +14,7 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
+    EarthlyBranch,
     FateBridgeBaseRequest,
     LiuqinKinship,
     OfflineHouseValidatorMixin,
@@ -21,7 +22,12 @@ from fatebridge.core.requests.base import (
     TrigramSlug,
     apply_place_location,
 )
-from fatebridge.core.requests.meihua import MeihuaInterpretationOptions
+from fatebridge.core.requests.meihua import (
+    MeihuaCasting,
+    MeihuaCastRequest,
+    MeihuaDayQiContext,
+    MeihuaInterpretationOptions,
+)
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
 from fatebridge.core.sukuyo.sukuyo_calendar_basis import SukuyoCalendarBasis
 from fatebridge.core.sukuyo.texts import (
@@ -115,6 +121,113 @@ class MeihuaAnalysisRequest(MeihuaInterpretationOptions):
             lat_field="analysis_latitude",
             tz_field="analysis_timezone",
         )
+        return self
+
+    def service_inputs(self) -> dict[str, object]:
+        return self.model_dump(exclude={"analysis_place", "analysis_latitude"})
+
+
+class MeihuaUnifiedRequest(MeihuaInterpretationOptions):
+    """Unified request contract for time-seeded or explicit Mei Hua casting."""
+
+    mode: Literal["time", "explicit"] = Field(
+        default="time",
+        description="梅花起卦模式：time（按分析时刻农历取数，默认）| explicit（按显式物数/声音/笔画/卦码起卦）。",
+    )
+    analysis_year: int | None = Field(
+        default=None,
+        description="Gregorian analysis year (mode='time'); supported 1900-01-01 to 2100-12-31",
+    )
+    analysis_month: int | None = Field(
+        default=None, ge=1, le=12, description="Analysis month (1-12)"
+    )
+    analysis_day: int | None = Field(
+        default=None, ge=1, le=31, description="Analysis day (1-31)"
+    )
+    analysis_hour: int | None = Field(
+        default=None, ge=0, le=23, description="Analysis hour (0-23)"
+    )
+    analysis_minute: StrictInt | None = Field(
+        default=None, ge=0, le=59, description="Confirmed civil minute (0-59)"
+    )
+    analysis_second: StrictInt | None = Field(
+        default=None, ge=0, le=59, description="Optional civil second (0-59)"
+    )
+    analysis_timezone: str | None = Field(
+        default=None, description="Civil-clock timezone (IANA or UTC offset)"
+    )
+    analysis_utc_offset: str | None = Field(
+        default=None, description="Confirmed civil UTC offset"
+    )
+    analysis_longitude: float | None = Field(
+        default=None, ge=-180, le=180, description="Optional longitude"
+    )
+    analysis_latitude: float | None = Field(
+        default=None, ge=-90, le=90, description="Optional latitude"
+    )
+    analysis_place: str | None = Field(
+        default=None, description="起卦地点名称（mode='time'）"
+    )
+    use_true_solar_time: bool = Field(
+        default=False, description="Apply true solar time correction (mode='time')"
+    )
+
+    casting: MeihuaCasting | None = Field(
+        default=None, description="Confirmed casting input (mode='explicit')"
+    )
+    day_qi_context: MeihuaDayQiContext | None = Field(
+        default=None, description="Confirmed day branch context (mode='explicit')"
+    )
+    season_month_branch: EarthlyBranch | None = Field(
+        default=None, description="Solar-term month branch (mode='explicit')"
+    )
+
+    @model_validator(mode="after")
+    def _validate_mode_inputs(self) -> "MeihuaUnifiedRequest":
+        time_fields = (
+            "analysis_year",
+            "analysis_month",
+            "analysis_day",
+            "analysis_hour",
+            "analysis_minute",
+            "analysis_second",
+            "analysis_timezone",
+            "analysis_utc_offset",
+            "analysis_longitude",
+            "analysis_latitude",
+            "analysis_place",
+            "use_true_solar_time",
+        )
+        explicit_fields = ("casting", "day_qi_context", "season_month_branch")
+        shared_fields = set(MeihuaInterpretationOptions.model_fields)
+        if self.mode == "time":
+            for ef in explicit_fields:
+                if getattr(self, ef) is not None or ef in self.model_fields_set:
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"mode='time' 不接受显式起卦字段 {ef}；请改用 mode='explicit'",
+                        {"path": ef},
+                    )
+            time_payload: dict[str, object] = {}
+            for k in (*shared_fields, *time_fields):
+                if k in self.model_fields_set or getattr(self, k) is not None:
+                    time_payload[k] = getattr(self, k)
+            validated_time = MeihuaAnalysisRequest.model_validate(time_payload)
+            for k in time_fields:
+                setattr(self, k, getattr(validated_time, k))
+            return self
+        for tf in time_fields:
+            if tf in self.model_fields_set:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"mode='explicit' 不接受时间起卦字段 {tf}；请改用 mode='time'",
+                    {"path": tf},
+                )
+        explicit_payload: dict[str, object] = {}
+        for k in (*shared_fields, *explicit_fields):
+            if k in self.model_fields_set or getattr(self, k) is not None:
+                explicit_payload[k] = getattr(self, k)
+        MeihuaCastRequest.model_validate(explicit_payload)
         return self
 
     def service_inputs(self) -> dict[str, object]:

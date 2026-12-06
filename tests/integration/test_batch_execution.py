@@ -159,21 +159,25 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
     assert heluo_args["birth_latitude"] == 39.9042
     assert heluo_args["gender"] == "male"
 
-    # Fengshui minggua synthesizes aware birth_at when birth_hour & tz are known (avoiding Lichun truncation)
+    # Fengshui minggua receives canonical birth fields directly and resolves DST (+09:00) inside MingguaRequest
     minggua_args = resolve_call_arguments(
         SPECS["fengshui_minggua"],
         BatchCall(tool="fengshui_minggua", subject="alice"),
         subjects=subjects,
         defaults=defaults,
     )
-    # 1990-05-15 in Asia/Shanghai observed China DST (+09:00)
-    assert minggua_args["birth_at"] == "1990-05-15T10:30:00+09:00"
-    assert "birth_date" not in minggua_args
-    assert "birth_year" not in minggua_args
+    assert minggua_args["birth_date"] == "1990-05-15"
+    assert (minggua_args["birth_hour"], minggua_args["birth_minute"]) == (10, 30)
     assert "effective_birth_year" not in minggua_args
     assert minggua_args["birth_timezone"] == "Asia/Shanghai"
+    minggua_req = SPECS["fengshui_minggua"].request_model.model_validate(minggua_args)
+    resolved_dt = minggua_req.resolved_birth_at()
+    assert (
+        resolved_dt is not None
+        and resolved_dt.isoformat() == "1990-05-15T10:30:00+09:00"
+    )
 
-    # Unknown birth hour / date-only subject still falls back to birth_date
+    # Unknown birth hour / date-only subject stays untimed without birth_hour
     unknown_hour_subjects = {
         "u": SubjectProfile.model_validate(
             {
@@ -191,7 +195,7 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
         defaults={},
     )
     assert minggua_date_only["birth_date"] == "1990-05-15"
-    assert "birth_at" not in minggua_date_only
+    assert "birth_hour" not in minggua_date_only
 
     # Subject with only civil birth_year=1988 must NOT be promoted to effective_birth_year
     year_only_subjects = {
@@ -326,9 +330,12 @@ def test_multi_subject_compatibility_and_fengshui_pairing() -> None:
                 },
                 {
                     "id": "bazhai",
-                    "tool": "fengshui_bazhai",
+                    "tool": "fengshui_school_analysis",
                     "subjects": ["alice", "bob"],
-                    "arguments": {"house": {"sitting_trigram": "kan"}},
+                    "arguments": {
+                        "school": "bazhai",
+                        "house": {"sitting_trigram": "kan"},
+                    },
                 },
                 {
                     "id": "assess",
@@ -628,10 +635,14 @@ def test_batch_analysis_context_place_and_nested_extra_diagnostics(
         },
         "calls": [
             {"id": "qm", "tool": "qimen"},
-            {"id": "lr", "tool": "liuren_chart"},
+            {"id": "lr", "tool": "liuren"},
             {"id": "jk", "tool": "jinkou"},
-            {"id": "mh", "tool": "meihua_time_cast"},
-            {"id": "hr", "tool": "horary_chart"},
+            {"id": "mh", "tool": "meihua"},
+            {
+                "id": "hr",
+                "tool": "western_event_chart",
+                "arguments": {"event_kind": "horary"},
+            },
             {"id": "ss", "tool": "sanshi_combined_chart"},
         ],
     }
@@ -802,7 +813,7 @@ def test_batch_memoizes_shared_primitives_without_cross_batch_leakage(
             },
             "calls": [
                 {"id": "qm", "tool": "qimen"},
-                {"id": "lr", "tool": "liuren_chart"},
+                {"id": "lr", "tool": "liuren"},
                 {"id": "jk", "tool": "jinkou"},
                 {"id": "ss", "tool": "sanshi_combined_chart"},
                 {"id": "qm_dup", "tool": "qimen"},
@@ -888,8 +899,8 @@ def test_batch_hoist_shared_false_keeps_results_self_contained() -> None:
             "subjects": {"alice": ALICE_PROFILE},
             "as_of": "2026-10-12T04:00:00Z",
             "calls": [
-                {"id": "b1", "tool": "bazi_overview", "subject": "alice"},
-                {"id": "b2", "tool": "bazi_overview", "subject": "alice"},
+                {"id": "b1", "tool": "bazi_birth_chart", "subject": "alice"},
+                {"id": "b2", "tool": "bazi_birth_chart", "subject": "alice"},
             ],
         }
     )
@@ -954,9 +965,12 @@ def test_batch_lichun_minggua_birth_at_human_design_transit_and_pair_name_policy
                 {"id": "mg", "tool": "fengshui_minggua", "subject": "p_after"},
                 {
                     "id": "bz",
-                    "tool": "fengshui_bazhai",
+                    "tool": "fengshui_school_analysis",
                     "subjects": ["p_after"],
-                    "arguments": {"house": {"sitting_trigram": "kan"}},
+                    "arguments": {
+                        "school": "bazhai",
+                        "house": {"sitting_trigram": "kan"},
+                    },
                 },
                 {
                     "id": "as",
@@ -969,7 +983,7 @@ def test_batch_lichun_minggua_birth_at_human_design_transit_and_pair_name_policy
                     "id": "hd_ovr",
                     "tool": "human_design",
                     "subject": "p_after",
-                    "arguments": {"transit_datetime": "2027-01-01T00:00:00+08:00"},
+                    "arguments": {"analysis_datetime": "2027-01-01T00:00:00+08:00"},
                 },
                 {
                     "id": "sk",
@@ -1005,7 +1019,7 @@ def test_batch_lichun_minggua_birth_at_human_design_transit_and_pair_name_policy
         defaults={},
         context=lichun_req.context,
     )
-    assert hd_ctx_args["transit_datetime"] == "2026-10-12T12:30:00+08:00"
+    assert hd_ctx_args["analysis_datetime"] == "2026-10-12T12:30:00+08:00"
     assert "transit_overlay" in by_id["hd_ctx"]
 
     hd_ovr_args = resolve_call_arguments(
@@ -1015,7 +1029,7 @@ def test_batch_lichun_minggua_birth_at_human_design_transit_and_pair_name_policy
         defaults={},
         context=lichun_req.context,
     )
-    assert hd_ovr_args["transit_datetime"] == "2027-01-01T00:00:00+08:00"
+    assert hd_ovr_args["analysis_datetime"] == "2027-01-01T00:00:00+08:00"
 
     assert by_id["sk"]["person1"]["name"] == "甲方"
     assert by_id["sk"]["person2"]["name"] == "乙方"
@@ -1052,9 +1066,10 @@ def test_batch_unknown_birth_hour_monthly_timing_and_compatibility() -> None:
             "calls": [
                 {
                     "id": "monthly_u1",
-                    "tool": "bazi_monthly_timing",
+                    "tool": "bazi_timing",
                     "subject": "u1",
                     "arguments": {
+                        "scope": "monthly",
                         "window_start": "2025-12-10",
                         "window_end": "2026-01-20",
                         "year_boundary_policy": "gregorian",
@@ -1192,8 +1207,9 @@ def test_batch_naming_unification_regressions() -> None:
                 },
                 {
                     "id": "liuren_no_tst",
-                    "tool": "liuren_yearly_timing",
+                    "tool": "liuren",
                     "subject": "p_full",
+                    "arguments": {"mode": "yearly_timing"},
                 },
                 {
                     "id": "minggua_year_only",
@@ -1202,7 +1218,8 @@ def test_batch_naming_unification_regressions() -> None:
                 },
                 {
                     "id": "annual_bare_tz",
-                    "tool": "fengshui_annual_stars",
+                    "tool": "fengshui_flying_stars",
+                    "arguments": {"scope": "annual"},
                 },
                 {
                     "id": "lunar_no_person",

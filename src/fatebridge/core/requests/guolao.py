@@ -14,6 +14,7 @@ from fatebridge.core.requests.base import (
     OfflineHouseValidatorMixin,
     apply_place_location,
 )
+from fatebridge.core.requests.birth import CanonicalBirthPersonMixin
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.astro_vocab import ZodiacType
 from fatebridge.utils.civil_clock import resolve_civil_clock
@@ -23,7 +24,10 @@ from fatebridge.utils.input_guards import IsoDatetime
 
 
 class GuolaoChartRequest(
-    TimeWindowMixin, OfflineHouseValidatorMixin, FateBridgeBaseRequest
+    TimeWindowMixin,
+    OfflineHouseValidatorMixin,
+    CanonicalBirthPersonMixin,
+    FateBridgeBaseRequest,
 ):
     input_constraints: ClassVar[tuple[str, ...]] = (
         "requires birth_place OR (birth_longitude and birth_latitude)",

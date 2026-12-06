@@ -148,7 +148,7 @@ def test_http_cors_wraps_401_and_root_path_auth_exemption(
     try:
         with TestClient(api.app) as client:
             unauth = client.post(
-                "/run/bazi_overview",
+                "/run/bazi_birth_chart",
                 json={},
                 headers={"Origin": "https://app.example"},
             )
@@ -237,9 +237,10 @@ def test_cross_domain_astronomy_and_calendar_invariants() -> None:
     assert "sun" in sp["positions"]
 
     # 3. DST civil election stepping exposes scoring_policy on spring-forward day
-    el_spec = specs["election_chart"]
+    el_spec = specs["western_event_chart"]
     el_req = el_spec.request_model.model_validate(
         {
+            "event_kind": "election",
             "name": "DST择吉回归",
             "analysis_year": 2026,
             "analysis_month": 3,
@@ -305,7 +306,7 @@ def test_cross_domain_astronomy_and_calendar_invariants() -> None:
             "birth_hour": 9,
             "birth_minute": 33,
             "birth_timezone": "Asia/Shanghai",
-            "transit_datetime": "2026-10-12T12:00:00+08:00",
+            "analysis_datetime": "2026-10-12T12:00:00+08:00",
         }
     )
     hd_out = deliver_response(

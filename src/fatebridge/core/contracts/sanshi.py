@@ -112,9 +112,7 @@ __all__ = [
 ]
 
 POSITIONS = ("人元", "贵神", "将神", "地分")
-REN_ANCHOR_TOOLS = frozenset(
-    {"jinkou", "liuren_chart", "liuren_yearly_timing", "sanshi_combined_chart"}
-)
+REN_ANCHOR_TOOLS = frozenset({"jinkou", "liuren", "sanshi_combined_chart"})
 
 
 class CorrespondenceQimen(PartialOutput):
@@ -650,7 +648,7 @@ def require_complete_ren_anchors(
         yin_roles = _get(obj, "god_yin", "year_fate_uppers")
         natal_earth: object = None
         annual_earth: object = None
-        if key == "liuren_yearly_timing":
+        if key == "liuren" and _get(result, "runyear") is not None:
             if _get(result, "runyear", "status") == "boundary_ambiguous":
                 cands = _get(result, "runyear", "birth_year_candidates")
                 if not isinstance(cands, list) or len(cands) < 2:
@@ -673,7 +671,9 @@ def require_complete_ren_anchors(
                     result, "runyear", "year_fate", "annual", "earth_branch"
                 )
         elif (
-            key == "liuren_chart" and _get(result, "birth_year_derivation") is not None
+            key == "liuren"
+            and _get(result, "runyear") is None
+            and _get(result, "birth_year_derivation") is not None
         ):
             natal_branch = _get(result, "birth_year_derivation", "natal_branch")
             natal_earth = natal_branch if isinstance(natal_branch, str) else None
@@ -732,15 +732,18 @@ def require_complete_ren_anchors(
 
     if not _year_course:
         pillars(_get(result, "four_pillars"))
-        if key == "liuren_chart":
-            liuren(result)
-        elif key in {"liuren_yearly_timing", "sanshi_combined_chart"}:
+        if key == "liuren":
+            if _get(result, "runyear") is not None:
+                liuren(_get(result, "liuren"))
+            else:
+                liuren(result)
+        elif key == "sanshi_combined_chart":
             liuren(_get(result, "liuren"))
         elif key == "jinkou":
             board = _get(result, "liuren")
             if board is not None:
                 liuren(board)
-    if key == "liuren_yearly_timing":
+    if key == "liuren" and _get(result, "runyear") is not None:
         if _get(result, "runyear", "status") != "boundary_ambiguous":
             require(result, ("runyear.year_fate.day_ganzhi",))
     if key == "jinkou":
@@ -839,6 +842,19 @@ class LiurenYearlyTimingOutput(ProjectedOutput, RenAnchoredOutput):
     four_pillars: FourPillars | None = None
     liuren: Annotated[Liuren | None, FULL_FACT] = None
     runyear: Annotated[Runyear | None, FULL_FACT] = None
+
+
+class LiurenUnifiedOutput(ProjectedOutput, Liuren, RenAnchoredOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_context: Annotated[SanShiAnalysisContext | None, FULL_FACT] = None
+    analysis_type: str | None = None
+    calendar_context: CalendarContext | None = None
+    coverage: Object | None = None
+    four_pillars: FourPillars | None = None
+    four_lessons: list[LiurenLesson] | None = None
+    three_transmissions: LiurenTransmissions | None = None
+    liuren: Liuren | None = None
+    runyear: Runyear | None = None
 
 
 class JinkouOutput(ProjectedOutput, Jinkou, RenAnchoredOutput):

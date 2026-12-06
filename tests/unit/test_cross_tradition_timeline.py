@@ -29,7 +29,7 @@ def test_cross_tradition_timeline_all_five_traditions_sorted_utc() -> None:
     validated = CrossTraditionTimelineOutput.model_validate(
         res, context={"full_result": True}
     )
-    assert validated.status == "ok"
+    assert validated.status == "complete"
     assert res["unavailable_traditions"] == []
     assert set(res["coverage"]["included_traditions"]) == {
         "bazi",
@@ -40,6 +40,23 @@ def test_cross_tradition_timeline_all_five_traditions_sorted_utc() -> None:
     }
     events = res["events"]
     assert len(events) > 0
+    assert {ev["tradition"] for ev in events} == {
+        "bazi",
+        "ziwei",
+        "western",
+        "vedic",
+        "guolao",
+    }
+    assert {ev["event_kind"] for ev in events} >= {
+        "liunian_year",
+        "dayun_period",
+        "ziwei_decadal",
+        "ziwei_yearly",
+        "vimshottari_mahadasha",
+        "vimshottari_antardasha",
+        "firdaria_major",
+        "dongwei_daxian",
+    }
     timestamps = [parse_iso_datetime(ev["at"]) for ev in events]
     assert timestamps == sorted(timestamps)
     for ev in events:
@@ -78,7 +95,9 @@ def test_cross_tradition_timeline_unknown_gender_marks_ziwei_unavailable() -> No
     ]
 
 
-def test_cross_tradition_timeline_unknown_birth_time_marks_timed_traditions_unavailable() -> None:
+def test_cross_tradition_timeline_unknown_birth_time_marks_timed_traditions_unavailable() -> (
+    None
+):
     req = CrossTraditionTimelineRequest(
         birth_year=1990,
         birth_month=5,
@@ -96,9 +115,7 @@ def test_cross_tradition_timeline_unknown_birth_time_marks_timed_traditions_unav
     )
     assert validated.status == "partial"
     assert res["coverage"]["included_traditions"] == ["bazi"]
-    unavailable_map = {
-        row["tradition"]: row for row in res["unavailable_traditions"]
-    }
+    unavailable_map = {row["tradition"]: row for row in res["unavailable_traditions"]}
     assert set(unavailable_map.keys()) == {"ziwei", "western", "vedic", "guolao"}
     for trad, row in unavailable_map.items():
         assert row["reason"] == "birth_time_unknown"

@@ -23,6 +23,10 @@ from fatebridge.core.contracts.western import (
     WesternPoint,
     WesternTimingAnalysisContext,
 )
+from fatebridge.core.contracts.western_events import (
+    PlanetReturn,
+    WesternEventAnalysisContext,
+)
 from fatebridge.core.receipt_models import RunMetadata
 
 
@@ -722,3 +726,120 @@ class DecennialsOutput(Decennials, ProjectedOutput):
     engine: str | None = None
     natal_reference: NatalReference | None = None
     resolved_start_planet: Annotated[str | None, FULL_FACT] = None
+
+
+class WesternReturnOutput(_ReturnChartCommon, ProjectedOutput):
+    """Unified output contract for solar, lunar, and planetary returns."""
+
+    run_metadata: RunMetadata | None = None
+    analysis_context: Annotated[
+        WesternTimingAnalysisContext | WesternEventAnalysisContext | None,
+        FULL_FACT,
+    ] = None
+    analysis_type: str | None = None
+    engine: str | None = None
+    ephemeris_model: str | None = AUDIT_FACT
+    natal_reference: NatalReference | None = None
+    reference_datetime: str | None = None
+    muntha: ReturnMuntha | None = None
+    lord_of_year: str | None = None
+    lord_of_year_label: str | None = None
+    returns: list[PlanetReturn] | None = None
+    returns_in_window: list[SolarReturnWindowEntry | ReturnWindowEntry] | None = None
+
+
+class HellenisticTimingOutput(ProjectedOutput):
+    """Unified output contract for profection, zodiacal_releasing, firdaria, and decennials."""
+
+    run_metadata: RunMetadata | None = None
+    calculation_basis: ReleasingCalculationBasis | WesternCalculationBasis | None = None
+    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
+    analysis_type: str | None = None
+    engine: str | None = None
+    natal_reference: NatalReference | None = None
+    window_start: str | None = None
+    window_end: str | None = None
+    # profection
+    age_years: int | None = None
+    year_start: str | None = None
+    year_end: str | None = None
+    calculation_options: (
+        ProfectionCalculationOptions
+        | FirdariaCalculationOptions
+        | DecennialCalculationOptions
+        | None
+    ) = None
+    activated_house: int | None = None
+    activated_sign: str | None = None
+    activated_sign_label: str | None = None
+    lord: str | None = None
+    lord_label: str | None = None
+    monthly_house: int | None = None
+    monthly_sign: str | None = None
+    monthly_sign_label: str | None = None
+    profections: list[AnnualProfectionEntry] | None = None
+    # zodiacal_releasing
+    status: str | None = None
+    ascendant_resolved: bool | None = None
+    unavailable_reason: str | None = None
+    spirit: ReleasingTrack | None = None
+    fortune: ReleasingTrack | None = None
+    eros: ReleasingTrack | None = None
+    # firdaria
+    sect: str | None = None
+    sect_label: str | None = None
+    current_major: FirdariaMajor | None = None
+    current_sub: FirdariaPeriod | None = None
+    timeline: list[FirdariaMajor | DecennialPeriod] | None = None
+    # decennials
+    base_order: list[str] | None = None
+    resolved_start_planet: str | None = None
+    resolved_start_planet_label: str | None = None
+    current_level_1: DecennialPeriod | None = None
+    current_level_2: DecennialPeriod | None = None
+    current_level_3: DecennialPeriod | None = None
+
+
+class PrimaryDirectionsUnifiedOutput(PrimaryDirections, ProjectedOutput):
+    """Unified output contract for primary directions table and chart modes."""
+
+    run_metadata: RunMetadata | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
+    analysis_type: str | None = None
+    current_arc_degrees: Annotated[float | None, FULL_FACT] = None
+    engine: str | None = None
+    natal_reference: NatalReference | None = None
+
+
+class WesternProgressionOutput(ProjectedOutput):
+    """Unified output contract for solar_arc and secondary_progression."""
+
+    run_metadata: RunMetadata | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    solar_ephemeris_models: list[str] | None = AUDIT_FACT
+    calculation_options: SolarArcCalculationOptions | None = None
+    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
+    analysis_type: str | None = None
+    analysis_datetime: str | None = None
+    location: Location | None = None
+    arc_degrees: float | None = None
+    ascendant: WesternPoint | None = None
+    midheaven: WesternPoint | None = None
+    sun: WesternPoint | None = None
+    moon: WesternPoint | None = None
+    positions: dict[str, WesternPoint] | None = None
+    aspects: list[AspectHit] | None = None
+    aspects_total_count: int | None = None
+    aspects_truncated: bool | None = None
+    window_start: str | None = None
+    window_end: str | None = None
+    aspect_events: list[SolarArcEvent] | None = None
+    aspect_events_total_count: int | None = None
+    aspect_events_truncated: bool | None = None
+    annual_profection: ProfectionChart | None = None
+    monthly_profections: list[MonthlyProfection] | None = None
+    year_start: str | None = None
+    year_end: str | None = None
+    engine: str | None = None
+    natal_reference: NatalReference | None = None

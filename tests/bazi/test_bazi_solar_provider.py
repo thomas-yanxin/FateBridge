@@ -44,24 +44,23 @@ rest = _shared_rest
 
 
 @pytest.mark.parametrize(
-    "key",
+    "key,extra",
     [
-        "bazi_overview",
-        "bazi_birth_chart",
-        "bazi_timing",
-        "bazi_luck_cycles",
-        "bazi_yearly_timing",
-        "bazi_monthly_timing",
-        "bazi_daily_timing",
-        "bazi_hourly_timing",
-        "solar_term_timeline",
+        ("bazi_birth_chart", {}),
+        ("bazi_timing", {}),
+        ("bazi_timing", {"scope": "luck_cycles"}),
+        ("bazi_timing", {"scope": "yearly"}),
+        ("bazi_timing", {"scope": "monthly"}),
+        ("bazi_timing", {"scope": "daily"}),
+        ("bazi_timing", {"scope": "hourly"}),
+        ("solar_term_timeline", {}),
     ],
 )
 def test_missing_native_crossings_are_rejected_on_all_three_surfaces(
-    key, failed_solver, surface_calls
+    key, extra, failed_solver, surface_calls
 ) -> None:
     spec = SPECS[key]
-    payload = {**inputs(spec), "use_true_solar_time": False}
+    payload = {**inputs(spec), **extra, "use_true_solar_time": False}
     http, protocol, code, local = surface_calls(spec, payload)
     assert http.status_code == 503 and code != 0 and protocol.is_error
     for envelope in (http.json(), local, protocol.structured_content):

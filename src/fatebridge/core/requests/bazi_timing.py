@@ -14,7 +14,11 @@ from fatebridge.core.requests.birth import (
     BaziClockRequest,
     OptionalUnknownBirthHourMixin,
 )
-from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
+from fatebridge.core.time_window import (
+    TimeWindowMixin,
+    WindowPolicy,
+    validate_window_bounds,
+)
 
 _YEAR_BOUNDARY_DESCRIPTION = (
     "年柱换年口径：lichun（默认，立春换年；提供月份/日期时按立春精确时刻判断，"
@@ -22,18 +26,43 @@ _YEAR_BOUNDARY_DESCRIPTION = (
 )
 
 
+BaziTimingScope = Literal[
+    "comprehensive", "luck_cycles", "yearly", "monthly", "daily", "hourly"
+]
+
+
 class TimingAnalysisRequest(
-    OptionalUnknownBirthHourMixin, OptionalAnalysisClockFields, BaziClockRequest
+    OptionalUnknownBirthHourMixin,
+    TimeWindowMixin,
+    OptionalAnalysisClockFields,
+    BaziClockRequest,
 ):
-    """Request model for comprehensive timing analysis."""
+    """Request model for BaZi timing analysis across comprehensive/luck_cycles/yearly/monthly/daily/hourly scopes."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "analysis_age is mutually exclusive with analysis_* date fields",
         "birth_time_unknown=true cannot be combined with birth_time_uncertainty_minutes",
+        "window_start/window_end forbidden for scope='comprehensive'; max_age_years requires scope='luck_cycles'",
+    )
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=50,
+        reject_mixed_timezone=True,
+        conditional_note="yearly<=50y; monthly<=36m; daily<=90d; hourly<=7d",
     )
 
     birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
+    scope: BaziTimingScope = Field(
+        default="comprehensive",
+        description=(
+            "八字推运粒度：comprehensive（默认：大运/流年/流月/流日/流时全量联合）"
+            " | luck_cycles（大运时间轴与童限）"
+            " | yearly（流年专项与区间）"
+            " | monthly（十二节流月专项与区间）"
+            " | daily（流日专项与区间）"
+            " | hourly（流时专项与区间）。"
+        ),
+    )
     analysis_year: int | None = Field(
         default=None,
         description="完全省略全部analysis_*日期分量时，使用本次as_of或执行开始时刻的完整当地瞬间；提供任一日期分量时沿用部分日期规则：缺年/月取当前年/月，缺日取1、缺时分取0。不能与analysis_age组合。 显式日期的不存在或重复钟时须用有效钟时或明确UTC偏移消歧。",
@@ -41,13 +70,19 @@ class TimingAnalysisRequest(
     analysis_age: int | None = Field(
         default=None,
         ge=0,
-        description="显式年龄参考；不能与analysis_*分析日期同时传入。",
+        description="显式年龄参考（仅 comprehensive / luck_cycles）；不能与analysis_*分析日期同时传入。",
     )
     birth_time_uncertainty_minutes: int | None = Field(
         default=None,
         ge=0,
         le=120,
-        description="仅传用户确认的名义出生参考正负UTC经过分钟范围；保留分钟网格，并补充计算节令、钟面、大运名义月进位与当前分析日附近未来跳时逆像探针。未认证全部连续交运状态或极值。None表示未提供范围，不表示精确生时。",
+        description="仅传用户确认的名义出生参考正负UTC经过分钟范围（comprehensive / luck_cycles）；None表示未提供范围，不表示精确生时。",
+    )
+    max_age_years: int | None = Field(
+        default=None,
+        ge=10,
+        le=120,
+        description="大运时间轴最大年龄上限（仅 scope='luck_cycles' 时可用，默认80）。",
     )
     year_boundary_policy: YearBoundaryPolicy = Field(
         default="lichun", description=_YEAR_BOUNDARY_DESCRIPTION
@@ -79,6 +114,53 @@ class TimingAnalysisRequest(
                 "conflicting_uncertainty_with_unknown_birth_time",
                 "birth_time_unknown=True 时不能同时指定 birth_time_uncertainty_minutes",
                 {"path": "birth_time_uncertainty_minutes"},
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_scope_options(self) -> TimingAnalysisRequest:
+        if self.analysis_age is not None and self.scope not in {
+            "comprehensive",
+            "luck_cycles",
+        }:
+            raise PydanticCustomError(
+                "invalid_scope_options",
+                f"scope={self.scope!r} 不支持 analysis_age",
+                {"path": "analysis_age"},
+            )
+        if self.birth_time_uncertainty_minutes is not None and self.scope not in {
+            "comprehensive",
+            "luck_cycles",
+        }:
+            raise PydanticCustomError(
+                "invalid_scope_options",
+                f"scope={self.scope!r} 不支持 birth_time_uncertainty_minutes",
+                {"path": "birth_time_uncertainty_minutes"},
+            )
+        if self.max_age_years is not None and self.scope != "luck_cycles":
+            raise PydanticCustomError(
+                "invalid_scope_options",
+                "max_age_years 仅在 scope='luck_cycles' 时有效",
+                {"path": "max_age_years"},
+            )
+        if self.window_start is not None or self.window_end is not None:
+            if self.scope == "comprehensive":
+                raise PydanticCustomError(
+                    "invalid_scope_options",
+                    "scope='comprehensive' 不支持 window_start / window_end，请选用 luck_cycles / yearly / monthly / daily / hourly",
+                    {"path": "window_start"},
+                )
+            policy_map: dict[str, WindowPolicy] = {
+                "luck_cycles": DayunAnalysisRequest.window_policy,
+                "yearly": LiunianAnalysisRequest.window_policy,
+                "monthly": LiuyueAnalysisRequest.window_policy,
+                "daily": LiuriAnalysisRequest.window_policy,
+                "hourly": LiushiAnalysisRequest.window_policy,
+            }
+            validate_window_bounds(
+                self.window_start,
+                self.window_end,
+                policy_map[self.scope],
             )
         return self
 
@@ -211,9 +293,14 @@ class LiuriAnalysisRequest(
 
 
 class LiushiAnalysisRequest(
-    TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+    OptionalUnknownBirthHourMixin,
+    TimeWindowMixin,
+    OptionalAnalysisClockFields,
+    BaziClockRequest,
 ):
     """Request model for liushi analysis."""
+
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_hours=72,

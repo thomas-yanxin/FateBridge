@@ -7,7 +7,12 @@ from typing import ClassVar
 from pydantic import Field
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest
-from fatebridge.core.requests.birth import FateBridgeRequest
+from fatebridge.core.requests.birth import (
+    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
+    BirthTimeWindowMixin,
+    FateBridgeRequest,
+    OptionalUnknownBirthHourMixin,
+)
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.core.ziwei.tables import (
     BRIGHTNESS_SOURCE_DESCRIPTION,
@@ -66,14 +71,18 @@ class ZiweiSharedOptions(FateBridgeRequest):
         default=DEFAULT_ZIWEI_DAY_DIVIDE,
         description="晚子（23:00-23:59）分日口径：current（当日）或 forward（次日早子翻日，虚岁与流年同步）。",
     )
-    year_divide: ZiweiYearDivide = Field(
+    year_boundary_policy: ZiweiYearDivide = Field(
         default=DEFAULT_ZIWEI_YEAR_DIVIDE,
         description="年界口径：lunar_new_year（正月初一换年，默认）或 lichun（立春换年）。",
     )
 
 
-class ZiweiBirthRequest(ZiweiSharedOptions):
+class ZiweiBirthRequest(
+    BirthTimeWindowMixin, OptionalUnknownBirthHourMixin, ZiweiSharedOptions
+):
     """Request model for Zi Wei birth chart analysis."""
+
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
 
 class ZiweiHoroscopeRequest(ZiweiSharedOptions, TimeWindowMixin):
@@ -152,7 +161,7 @@ class ZiweiRulesRequest(FateBridgeBaseRequest):
         default=DEFAULT_ZIWEI_DAY_DIVIDE,
         description="晚子（23:00-23:59）分日口径：current 或 forward。",
     )
-    year_divide: ZiweiYearDivide = Field(
+    year_boundary_policy: ZiweiYearDivide = Field(
         default=DEFAULT_ZIWEI_YEAR_DIVIDE,
         description="年界口径：lunar_new_year 或 lichun。",
     )

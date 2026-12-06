@@ -108,8 +108,9 @@ def test_all_sign_origins_have_contiguous_nonempty_cells_and_correct_midpoint_la
 def test_correct_bound_sequence_reaches_rest_mcp_cli(
     time_key: str, surface_calls
 ) -> None:
-    spec = SPECS["bounds_directions"]
+    spec = SPECS["western_lifespan_technique"]
     inputs = dict(
+        technique="bounds_directions",
         birth_year=2001,
         birth_month=5,
         birth_day=22,

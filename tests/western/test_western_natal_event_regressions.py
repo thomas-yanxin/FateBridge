@@ -498,9 +498,9 @@ def test_lilly_partile_within_one_degree_in_fortitudes_and_fortune() -> None:
 
 
 def test_hamburg_catalog_axes_half_degree_dial_and_biwheel_orb() -> None:
-    spec = next(s for s in all_catalog() if s.name == "hamburg_midpoint_chart")
-    assert "231" in spec.summary and "253" not in spec.summary
+    spec = next(s for s in all_catalog() if s.name == "western_specialized_chart")
     assert "231" in spec.omit_views["midpoint_axes"].purpose
+    assert "253" not in spec.omit_views["midpoint_axes"].purpose
 
     mg = midpoint_geometry(
         {"sun": 0.0, "moon": 22.5, "mars": 90.0}, dial_degrees="22.5"

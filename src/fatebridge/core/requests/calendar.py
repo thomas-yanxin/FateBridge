@@ -181,6 +181,10 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
         default=None,
         description="可选建除十二神过滤列表（'jian'..'bi'，亦支持中文 '建'..'闭'）",
     )
+    exclude_jianchu: list[JianchuSlug] | None = Field(
+        default=None,
+        description="可选需排除的建除十二神列表（'jian'..'bi'，亦支持中文 '建'..'闭'）",
+    )
     exclude_clash_branches: list[EarthlyBranch] | None = Field(
         default=None,
         description="可选需避冲的地支列表（排除日冲地支命中列表的日期，如 ['wu'] 或 ['午'] 排除子日）",
@@ -188,6 +192,10 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
     only_solar_term_days: StrictBool = Field(
         default=False,
         description="是否仅返回当日存在二十四节气交节的日期",
+    )
+    huangdao_only: StrictBool = Field(
+        default=False,
+        description="是否仅保留青龙/明堂/金匮/天德/玉堂/司命六黄道日（十二建神青龙起例）",
     )
     max_days: int = Field(
         default=DEFAULT_ALMANAC_MAX_DAYS,
@@ -221,17 +229,16 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
             return [_normalize_branch_input(item) for item in value]
         return value
 
-    @field_validator("jianchu_in", mode="before")
+    @field_validator("jianchu_in", "exclude_jianchu", mode="before")
     @classmethod
-    def _normalize_jianchu_list(cls, value: object) -> object:
+    def _normalize_jianchu_list(cls, value: object, info) -> object:  # type: ignore[no-untyped-def]
         if isinstance(value, (list, tuple)):
             normalized: list[object] = []
+            field_path = str(getattr(info, "field_name", None) or "jianchu_in")
             for item in value:
                 if isinstance(item, str):
                     try:
-                        normalized.append(
-                            normalize_jianchu_slug(item, path="jianchu_in")
-                        )
+                        normalized.append(normalize_jianchu_slug(item, path=field_path))
                     except ParameterError:
                         normalized.append(item)
                 else:
@@ -269,5 +276,13 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
                     "window_span_exceeded",
                     f"日期窗口跨度不能超过 {MAX_ALMANAC_WINDOW_DAYS} 天",
                     {"path": "end_date"},
+                )
+        if self.jianchu_in and self.exclude_jianchu:
+            overlap = sorted(set(self.jianchu_in) & set(self.exclude_jianchu))
+            if overlap:
+                raise PydanticCustomError(
+                    "conflicting_jianchu_filters",
+                    f"jianchu_in 与 exclude_jianchu 存在交集: {', '.join(overlap)}",
+                    {"path": "exclude_jianchu"},
                 )
         return self

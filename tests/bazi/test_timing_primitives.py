@@ -65,8 +65,10 @@ def test_bazi_timing_and_luck_cycles_expose_dayun_hidden_stems() -> None:
 
     timing_default = _run_tool("bazi_timing", payload)
     timing_full = _run_tool("bazi_timing", payload, include=["*"])
-    luck_default = _run_tool("bazi_luck_cycles", payload)
-    luck_full = _run_tool("bazi_luck_cycles", payload, include=["*"])
+    luck_default = _run_tool("bazi_timing", {**payload, "scope": "luck_cycles"})
+    luck_full = _run_tool(
+        "bazi_timing", {**payload, "scope": "luck_cycles"}, include=["*"]
+    )
 
     day_stem = timing_default["four_pillars"]["day"]["stem"]
 
@@ -102,7 +104,7 @@ def test_before_dayun_xiaoyun_exposes_hidden_stems() -> None:
     }
 
     timing_out = _run_tool("bazi_timing", payload)
-    luck_out = _run_tool("bazi_luck_cycles", payload)
+    luck_out = _run_tool("bazi_timing", {**payload, "scope": "luck_cycles"})
 
     day_stem = timing_out["four_pillars"]["day"]["stem"]
     for out in (timing_out, luck_out):
@@ -289,15 +291,22 @@ def test_bazi_timing_and_luck_cycles_surface_new_timing_shensha_stars() -> None:
             assert set(star) == {"name", "anchor"}
 
     # Verify dayun.shensha hits guchen (甲申 Dayun, branch=申 -> year_branch=午 guchen=申)
-    # and matches between bazi_timing and bazi_luck_cycles
+    # and matches between bazi_timing and scope=luck_cycles
     timing_2026 = _run_tool(
         "bazi_timing",
         {**base, "analysis_year": 2026, "analysis_month": 5, "analysis_day": 15},
         include=["layer_details"],
     )
     luck_2026 = _run_tool(
-        "bazi_luck_cycles",
-        {**base, "analysis_year": 2026, "analysis_month": 5, "analysis_day": 15},
+        "bazi_timing",
+        {
+            **base,
+            "scope": "luck_cycles",
+            "analysis_year": 2026,
+            "analysis_month": 5,
+            "analysis_day": 15,
+        },
+        include=["layer_details"],
     )
     assert timing_2026["dayun"]["shensha"] == luck_2026["dayun"]["shensha"]
     assert timing_2026["dayun"]["branch"] == "申"

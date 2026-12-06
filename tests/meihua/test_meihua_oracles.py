@@ -214,8 +214,9 @@ def test_tongshefa_lower_mutual_opposite_relations_and_transports(
 def test_meihua_post_prune_weather_keys_and_line_oracles_view() -> None:
     from fatebridge.application.execution import run_tool
 
-    time_spec = SPECS["meihua_time_cast"]
+    time_spec = SPECS["meihua"]
     time_args = {
+        "mode": "time",
         "analysis_year": 2024,
         "analysis_month": 5,
         "analysis_day": 20,
@@ -236,8 +237,9 @@ def test_meihua_post_prune_weather_keys_and_line_oracles_view() -> None:
     assert projected["base_hexagram"]["name"]
 
     weather_out = run_tool(
-        SPECS["meihua_cast"],
+        SPECS["meihua"],
         {
+            "mode": "explicit",
             "casting": {
                 "method": "existing",
                 "hexagram_code": "010111",

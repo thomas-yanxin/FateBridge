@@ -494,6 +494,123 @@ def filter_intervals(
     ]
 
 
+def validate_window_bounds(
+    window_start: str | None,
+    window_end: str | None,
+    policy: WindowPolicy,
+) -> None:
+    """Validate optional window bounds against a WindowPolicy using Pydantic custom errors."""
+    has_start = window_start is not None
+    has_end = window_end is not None
+    if not (has_start or has_end):
+        return
+
+    if policy.require_both_bounds and has_start != has_end:
+        missing_bound = "window_end" if has_start else "window_start"
+        raise PydanticCustomError(
+            "incomplete_time_window",
+            "范围扫描须同时提供 window_start 和 window_end",
+            {"path": missing_bound},
+        )
+
+    ws = (
+        parse_window_bound(window_start, is_end=False)
+        if window_start is not None
+        else None
+    )
+    we = parse_window_bound(window_end, is_end=True) if window_end is not None else None
+
+    if ws is not None and we is not None and ws > we:
+        raise PydanticCustomError(
+            "invalid_time_window",
+            "window_start 不能晚于 window_end",
+            {"path": "window_end"},
+        )
+
+    if policy.min_year is not None and we is not None and we.year < policy.min_year:
+        raise PydanticCustomError(
+            "time_window_out_of_range",
+            f"时间窗口年份超出支持范围（最小 {policy.min_year} 年）",
+            {"path": "window_end"},
+        )
+    if policy.max_year is not None and ws is not None and ws.year > policy.max_year:
+        raise PydanticCustomError(
+            "time_window_out_of_range",
+            f"时间窗口年份超出支持范围（最大 {policy.max_year} 年）",
+            {"path": "window_start"},
+        )
+
+    if ws is not None and we is not None:
+        span_seconds = (we - ws).total_seconds()
+        if (
+            policy.max_span_hours is not None
+            and span_seconds > policy.max_span_hours * 3600
+        ):
+            raise PydanticCustomError(
+                "time_window_too_wide",
+                f"时间窗口跨度不能超过 {policy.max_span_hours} 小时",
+                {"path": "window_end", "max_span_hours": policy.max_span_hours},
+            )
+        if (
+            policy.max_span_days is not None
+            and span_seconds > policy.max_span_days * 86400
+        ):
+            raise PydanticCustomError(
+                "time_window_too_wide",
+                f"时间窗口跨度不能超过 {policy.max_span_days} 天",
+                {"path": "window_end", "max_span_days": policy.max_span_days},
+            )
+        if policy.max_span_months is not None:
+            assert window_start is not None and window_end is not None
+            ws_orig, ws_exp = _parse_window_bound_preserving_offset(
+                window_start, is_end=False
+            )
+            we_orig, we_exp = _parse_window_bound_preserving_offset(
+                window_end, is_end=True
+            )
+            same_explicit_offset = (
+                ws_exp and we_exp and ws_orig.utcoffset() == we_orig.utcoffset()
+            )
+            neither_explicit = not ws_exp and not we_exp
+            if same_explicit_offset or neither_explicit:
+                span_months = (
+                    (we_orig.year - ws_orig.year) * 12
+                    + (we_orig.month - ws_orig.month)
+                    + 1
+                )
+                if span_months > policy.max_span_months:
+                    raise PydanticCustomError(
+                        "time_window_too_wide",
+                        f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
+                        {
+                            "path": "window_end",
+                            "max_span_months": policy.max_span_months,
+                        },
+                    )
+            else:
+                span_months_conservative = (we.year - ws.year) * 12 + (
+                    we.month - ws.month
+                )
+                if span_months_conservative > policy.max_span_months:
+                    raise PydanticCustomError(
+                        "time_window_too_wide",
+                        f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
+                        {
+                            "path": "window_end",
+                            "max_span_months": policy.max_span_months,
+                        },
+                    )
+        if (
+            policy.max_span_years is not None
+            and span_seconds > policy.max_span_years * 366 * 86400
+        ):
+            raise PydanticCustomError(
+                "time_window_too_wide",
+                f"时间窗口跨度不能超过 {policy.max_span_years} 年",
+                {"path": "window_end", "max_span_years": policy.max_span_years},
+            )
+
+
 class TimeWindowMixin(BaseModel):
     """Shared optional inclusive time-window filter fields backed by SSoT WindowPolicy."""
 
@@ -570,121 +687,7 @@ class TimeWindowMixin(BaseModel):
 
     @model_validator(mode="after")
     def _validate_window_policy(self) -> TimeWindowMixin:
-        policy = self.window_policy
-        has_start = self.window_start is not None
-        has_end = self.window_end is not None
-        if not (has_start or has_end):
-            return self
-
-        if policy.require_both_bounds and has_start != has_end:
-            missing_bound = "window_end" if has_start else "window_start"
-            raise PydanticCustomError(
-                "incomplete_time_window",
-                "范围扫描须同时提供 window_start 和 window_end",
-                {"path": missing_bound},
-            )
-
-        ws = (
-            parse_window_bound(self.window_start, is_end=False)
-            if self.window_start is not None
-            else None
-        )
-        we = (
-            parse_window_bound(self.window_end, is_end=True)
-            if self.window_end is not None
-            else None
-        )
-
-        if ws is not None and we is not None and ws > we:
-            raise PydanticCustomError(
-                "invalid_time_window",
-                "window_start 不能晚于 window_end",
-                {"path": "window_end"},
-            )
-
-        if policy.min_year is not None and we is not None and we.year < policy.min_year:
-            raise PydanticCustomError(
-                "time_window_out_of_range",
-                f"时间窗口年份超出支持范围（最小 {policy.min_year} 年）",
-                {"path": "window_end"},
-            )
-        if policy.max_year is not None and ws is not None and ws.year > policy.max_year:
-            raise PydanticCustomError(
-                "time_window_out_of_range",
-                f"时间窗口年份超出支持范围（最大 {policy.max_year} 年）",
-                {"path": "window_start"},
-            )
-
-        if ws is not None and we is not None:
-            span_seconds = (we - ws).total_seconds()
-            if (
-                policy.max_span_hours is not None
-                and span_seconds > policy.max_span_hours * 3600
-            ):
-                raise PydanticCustomError(
-                    "time_window_too_wide",
-                    f"时间窗口跨度不能超过 {policy.max_span_hours} 小时",
-                    {"path": "window_end", "max_span_hours": policy.max_span_hours},
-                )
-            if (
-                policy.max_span_days is not None
-                and span_seconds > policy.max_span_days * 86400
-            ):
-                raise PydanticCustomError(
-                    "time_window_too_wide",
-                    f"时间窗口跨度不能超过 {policy.max_span_days} 天",
-                    {"path": "window_end", "max_span_days": policy.max_span_days},
-                )
-            if policy.max_span_months is not None:
-                assert self.window_start is not None and self.window_end is not None
-                ws_orig, ws_exp = _parse_window_bound_preserving_offset(
-                    self.window_start, is_end=False
-                )
-                we_orig, we_exp = _parse_window_bound_preserving_offset(
-                    self.window_end, is_end=True
-                )
-                same_explicit_offset = (
-                    ws_exp and we_exp and ws_orig.utcoffset() == we_orig.utcoffset()
-                )
-                neither_explicit = not ws_exp and not we_exp
-                if same_explicit_offset or neither_explicit:
-                    span_months = (
-                        (we_orig.year - ws_orig.year) * 12
-                        + (we_orig.month - ws_orig.month)
-                        + 1
-                    )
-                    if span_months > policy.max_span_months:
-                        raise PydanticCustomError(
-                            "time_window_too_wide",
-                            f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
-                            {
-                                "path": "window_end",
-                                "max_span_months": policy.max_span_months,
-                            },
-                        )
-                else:
-                    # Mixed explicit/implicit offsets are checked accurately once localized in TimeWindow.from_bounds.
-                    span_months_conservative = (we.year - ws.year) * 12 + (
-                        we.month - ws.month
-                    )
-                    if span_months_conservative > policy.max_span_months:
-                        raise PydanticCustomError(
-                            "time_window_too_wide",
-                            f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
-                            {
-                                "path": "window_end",
-                                "max_span_months": policy.max_span_months,
-                            },
-                        )
-            if (
-                policy.max_span_years is not None
-                and span_seconds > policy.max_span_years * 366 * 86400
-            ):
-                raise PydanticCustomError(
-                    "time_window_too_wide",
-                    f"时间窗口跨度不能超过 {policy.max_span_years} 年",
-                    {"path": "window_end", "max_span_years": policy.max_span_years},
-                )
+        validate_window_bounds(self.window_start, self.window_end, self.window_policy)
         return self
 
     @classmethod

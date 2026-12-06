@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from fatebridge.core.requests.astrology import AstroChartRequest
+from fatebridge.core.requests.astrology import _AstroChartFields
 from fatebridge.core.requests.base import FateBridgeBaseRequest
 from fatebridge.utils.astro_vocab import ExtraBodyName
 
@@ -32,8 +32,16 @@ class GeoCoordinateInput(FateBridgeBaseRequest):
     )
 
 
-class AstrocartographyRequest(AstroChartRequest):
+class AstrocartographyRequest(_AstroChartFields):
     """Request model for deterministic Astrocartography, Local Space, and Parans."""
+
+    use_true_solar_time: bool = Field(
+        default=False,
+        description=(
+            "Compute apparent solar time adjustment (longitude + equation of time) while "
+            "preserving the recorded civil physical instant. Default OFF."
+        ),
+    )
 
     node_mode: Literal["mean", "true"] = Field(
         default="mean",

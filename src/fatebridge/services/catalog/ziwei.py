@@ -65,7 +65,7 @@ SPECS: list[ToolSpec] = [
         operation_label_zh="紫微命盘",
         tradition="ziwei",
         intent=("natal",),
-        input_modes=("birth_timed",),
+        input_modes=("birth_timed", "birth_date_only"),
         keywords=(
             "紫微斗数",
             "紫微",

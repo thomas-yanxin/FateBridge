@@ -7,15 +7,16 @@ from datetime import datetime, timedelta
 
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
-from fatebridge.core.requests.bazi_timing import LiuyueAnalysisRequest
+from fatebridge.core.requests.bazi_timing import TimingAnalysisRequest
 from fatebridge.services.bazi_timing import calculate_dayun_analysis
 from fatebridge.services.tool_catalog import get_specs
 from fatebridge.utils.birth_input import create_person_info
 
 
 def test_monthly_timing_sampling_metadata_and_gregorian_liunian_transition() -> None:
-    spec = get_specs(["bazi_monthly_timing"])[0]
+    spec = get_specs(["bazi_timing"])[0]
     base_kwargs = {
+        "scope": "monthly",
         "birth_year": 1990,
         "birth_month": 5,
         "birth_day": 15,
@@ -27,7 +28,7 @@ def test_monthly_timing_sampling_metadata_and_gregorian_liunian_transition() -> 
         "window_end": "2026-01-20",
     }
 
-    greg_req = LiuyueAnalysisRequest(**base_kwargs, year_boundary_policy="gregorian")
+    greg_req = TimingAnalysisRequest(**base_kwargs, year_boundary_policy="gregorian")
     greg_canon = execute_with_receipt(spec, greg_req)
     greg_out = deliver_response(greg_canon, spec=spec, request=greg_req)
     spec.output_model.model_validate(greg_out)
@@ -60,7 +61,7 @@ def test_monthly_timing_sampling_metadata_and_gregorian_liunian_transition() -> 
     assert "intra_month_transitions" not in chou_months[0]
 
     # With lichun policy, 丑月 (大雪 -> 小寒) does not cross a liunian boundary
-    lichun_req = LiuyueAnalysisRequest(**base_kwargs, year_boundary_policy="lichun")
+    lichun_req = TimingAnalysisRequest(**base_kwargs, year_boundary_policy="lichun")
     lichun_canon = execute_with_receipt(spec, lichun_req)
     lichun_out = deliver_response(lichun_canon, spec=spec, request=lichun_req)
     assert lichun_out["timeline_sampling"]["year_boundary_policy"] == "lichun"
@@ -86,9 +87,10 @@ def test_monthly_timing_intra_month_dayun_transition_and_before_dayun() -> None:
     first_start = datetime.fromisoformat(periods[0]["start"])
     second_start = datetime.fromisoformat(periods[1]["start"])
 
-    spec = get_specs(["bazi_monthly_timing"])[0]
+    spec = get_specs(["bazi_timing"])[0]
     # Window around first_dayun onset (before_dayun -> active dayun)
-    before_req = LiuyueAnalysisRequest(
+    before_req = TimingAnalysisRequest(
+        scope="monthly",
         birth_year=1990,
         birth_month=5,
         birth_day=15,
@@ -117,7 +119,8 @@ def test_monthly_timing_intra_month_dayun_transition_and_before_dayun() -> None:
     assert before_transitions[0]["at_end"]["pillar"] == periods[0]["pillar"]
 
     # Window around period 0 -> period 1 dayun transition
-    next_req = LiuyueAnalysisRequest(
+    next_req = TimingAnalysisRequest(
+        scope="monthly",
         birth_year=1990,
         birth_month=5,
         birth_day=15,
@@ -151,8 +154,9 @@ def test_monthly_timing_intra_month_dayun_transition_and_before_dayun() -> None:
 
 
 def test_monthly_timing_dst_timezone_end_sample_safe() -> None:
-    spec = get_specs(["bazi_monthly_timing"])[0]
-    req = LiuyueAnalysisRequest(
+    spec = get_specs(["bazi_timing"])[0]
+    req = TimingAnalysisRequest(
+        scope="monthly",
         birth_year=1990,
         birth_month=5,
         birth_day=15,

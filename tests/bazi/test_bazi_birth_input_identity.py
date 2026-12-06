@@ -35,13 +35,18 @@ rest = _shared_rest
 
 
 @pytest.mark.parametrize(
-    "name", ["bazi_overview", "bazi_birth_chart", "bazi_luck_cycles"]
+    "name,extra",
+    [("bazi_birth_chart", {}), ("bazi_timing", {"scope": "luck_cycles"})],
 )
 def test_original_input_replay_and_identity_agree_across_actual_surfaces(
-    name: str, rest, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    name: str,
+    extra: dict[str, object],
+    rest,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     spec = next(s for s in SPECS if s.name == name)
-    payload = omitted_payload(spec)
+    payload = {**omitted_payload(spec), **extra}
     opts = dict(fields=[receipt_path(spec), "run_metadata"])
     flags = [
         "--fields",

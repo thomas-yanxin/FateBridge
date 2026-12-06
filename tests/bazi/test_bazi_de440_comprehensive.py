@@ -24,9 +24,9 @@ def test_comprehensive_default_source_matches_its_actual_mcp_and_cli_surfaces(
     monkeypatch.delenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", raising=False)
     monkeypatch.setenv("SE_EPHE_PATH", str(tmp_path))
     almanac.get_solar_terms_for_year.cache_clear()
-    spec = SPECS["bazi_overview"]
-    assert spec.rest_path == "/api/bazi/overview"
-    payload = {**inputs(spec), "use_true_solar_time": False}
+    spec = SPECS["bazi_birth_chart"]
+    assert spec.rest_path == "/api/bazi/birth-chart"
+    payload = {**inputs(spec), "analysis_year": 2025, "use_true_solar_time": False}
     opts: dict[str, object] = {}
     flags: list[str] = []
     if project:
@@ -74,8 +74,8 @@ def test_comprehensive_default_data_failure_cannot_return_a_complete_report(
     almanac.get_solar_terms_for_year.cache_clear()
     BaZiCalendar._get_four_pillars_cached.cache_clear()
     monkeypatch.setattr(de440_solar, "_profile", unavailable)
-    spec = SPECS["bazi_overview"]
-    payload = {**inputs(spec), "use_true_solar_time": False}
+    spec = SPECS["bazi_birth_chart"]
+    payload = {**inputs(spec), "analysis_year": 2025, "use_true_solar_time": False}
     mcp = asyncio.run(native(spec, payload))
     code, cli = call_cli(spec, payload, tmp_path, capsys)
     assert mcp.is_error and code != 0

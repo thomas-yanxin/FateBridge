@@ -186,7 +186,7 @@ def test_composite_transit_cycles_and_sensitivity() -> None:
         birth_timezone="Asia/Shanghai",
         birth_time_uncertainty_minutes=5,
         cycle_reference_datetime="2020-01-01T00:00:00Z",
-        transit_datetime="2026-06-01T00:00:00Z",
+        analysis_datetime="2026-06-01T00:00:00Z",
         partner={
             "birth_year": 1992,
             "birth_month": 8,
@@ -229,7 +229,7 @@ def test_composite_transit_cycles_and_sensitivity() -> None:
                 "birth_timezone": "Asia/Shanghai",
                 "birth_time_uncertainty_minutes": 5,
                 "cycle_reference_datetime": "2020-01-01T00:00:00Z",
-                "transit_datetime": "2026-06-01T00:00:00Z",
+                "analysis_datetime": "2026-06-01T00:00:00Z",
                 "partner": {
                     "birth_year": 1992,
                     "birth_month": 8,

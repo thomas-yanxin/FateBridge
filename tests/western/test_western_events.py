@@ -267,11 +267,12 @@ def test_extrareturns_window_filters_returns_and_respects_birth_floor() -> None:
     from fatebridge.core.execution_context import ExecutionOptions
     from fatebridge.services.tool_catalog import all_catalog
 
-    spec = next(s for s in all_catalog() if s.name == "planetary_returns")
+    spec = next(s for s in all_catalog() if s.name == "western_return")
     w_start, w_end = "2025-01-01", "2028-12-31"
     req = spec.request_model.model_validate(
         {
             **BIRTH,
+            "return_type": "planetary",
             "analysis_year": 2025,
             "analysis_month": 1,
             "analysis_day": 1,
