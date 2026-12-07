@@ -903,6 +903,7 @@ def _map_analysis_context(
     explicit_args: Mapping[str, object],
     defaults: Mapping[str, object],
     requires_full_analysis_location: bool = False,
+    hook_args: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """Map shared AnalysisContext clock and location fields to a tool's contract."""
     basis = (
@@ -982,7 +983,11 @@ def _map_analysis_context(
         candidates["use_true_solar_time"] = context.use_true_solar_time
 
     hook = getattr(request_model, "batch_context_fields", None)
-    hook_fields = hook(explicit_args) if callable(hook) else None
+    hook_fields = (
+        hook(hook_args if hook_args is not None else explicit_args)
+        if callable(hook)
+        else None
+    )
     allowed_set = set(hook_fields) if hook_fields is not None else None
     return {
         k: v
@@ -1165,7 +1170,31 @@ def resolve_call_with_clock(
         k: deepcopy(v) for k, v in defaults.items() if k in model_fields
     }
 
+    avail = sorted(subjects)
+    for path, ref in (
+        [(f"subjects.{i}", r) for i, r in enumerate(call.subjects)]
+        if call.subjects is not None
+        else ([("subject", call.subject)] if call.subject is not None else [])
+    ):
+        if ref not in subjects:
+            raise _param_error(
+                f"未知对象引用: {ref}", path, "unknown_subject", available=avail
+            )
+
     if context is not None:
+        hook_args: dict[str, object] = {**defaults, **call_args}
+        if call.subject is not None and call.subject in subjects:
+            sub_prof = subjects[call.subject]
+            if (
+                sub_prof.birth_time_unknown is True
+                and "birth_time_unknown" not in call_args
+            ):
+                hook_args["birth_time_unknown"] = True
+            if (
+                sub_prof.birth_time_window is not None
+                and "birth_time_window" not in call_args
+            ):
+                hook_args["birth_time_window"] = list(sub_prof.birth_time_window)
         resolved.update(
             _map_analysis_context(
                 context,
@@ -1177,19 +1206,9 @@ def resolve_call_with_clock(
                 requires_full_analysis_location=hasattr(
                     spec.request_model, "_resolve_and_validate_analysis_location"
                 ),
+                hook_args=hook_args,
             )
         )
-
-    avail = sorted(subjects)
-    for path, ref in (
-        [(f"subjects.{i}", r) for i, r in enumerate(call.subjects)]
-        if call.subjects is not None
-        else ([("subject", call.subject)] if call.subject is not None else [])
-    ):
-        if ref not in subjects:
-            raise _param_error(
-                f"未知对象引用: {ref}", path, "unknown_subject", available=avail
-            )
 
     if (
         (call.subjects is not None or call.subject is not None)

@@ -8,13 +8,15 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from datetime import tzinfo as DateTimeZone
 from fractions import Fraction
-from typing import Any, Literal
+from typing import Any, Literal, overload
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.birth import (
     AstroBirthInfo,
+    GeocentricBirthInfo,
     build_astro_birth_info,
+    build_geocentric_birth_info,
     require_resolved_birth_timezone,
 )
 from fatebridge.core.astro.event_reference import ASC_INDEPENDENT_HOUSES
@@ -83,6 +85,7 @@ def ensure_predictive_backend_available() -> None:
         raise ModuleNotFoundError("Swiss Ephemeris 未安装，无法启用西占推运能力。")
 
 
+@overload
 def build_predictive_birth_info(
     *,
     birth_year: int,
@@ -97,7 +100,56 @@ def build_predictive_birth_info(
     birth_utc_offset: str | None = None,
     name: str | None = None,
     birth_place: str | None = None,
-) -> AstroBirthInfo:
+) -> AstroBirthInfo: ...
+
+
+@overload
+def build_predictive_birth_info(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int,
+    birth_longitude: float | None,
+    birth_latitude: float | None,
+    birth_minute: int = 0,
+    birth_second: int | None = 0,
+    birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
+    name: str | None = None,
+    birth_place: str | None = None,
+) -> AstroBirthInfo | GeocentricBirthInfo: ...
+
+
+def build_predictive_birth_info(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int,
+    birth_longitude: float | None,
+    birth_latitude: float | None,
+    birth_minute: int = 0,
+    birth_second: int | None = 0,
+    birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
+    name: str | None = None,
+    birth_place: str | None = None,
+) -> AstroBirthInfo | GeocentricBirthInfo:
+    if birth_longitude is None or birth_latitude is None:
+        return build_geocentric_birth_info(
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            birth_hour=birth_hour,
+            birth_minute=birth_minute,
+            birth_second=birth_second,
+            birth_timezone=birth_timezone,
+            birth_utc_offset=birth_utc_offset,
+            name=name,
+            birth_place=birth_place,
+            require_resolved_timezone=True,
+        )
     return build_astro_birth_info(
         birth_year=birth_year,
         birth_month=birth_month,
@@ -154,7 +206,7 @@ def _parse_aware_or_local_analysis_datetime(
 
 
 def build_analysis_datetime(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     analysis_year: int | None = None,
     analysis_month: int | None = None,
     analysis_day: int | None = None,
@@ -379,8 +431,8 @@ def build_subject(
     *,
     name: str,
     local_datetime: datetime | None = None,
-    longitude: float,
-    latitude: float,
+    longitude: float | None,
+    latitude: float | None,
     timezone_name: str,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
@@ -413,8 +465,8 @@ def build_subject(
             if birth_info.local_datetime is not None
             else None
         ),
-        birth_info.longitude,
-        birth_info.latitude,
+        getattr(birth_info, "longitude", None),
+        getattr(birth_info, "latitude", None),
         birth_info.timezone,
         birth_info.timezone_source,
         freeze_cache_value(birth_info.native_epoch),
@@ -425,7 +477,7 @@ def build_subject(
     copy_result=True,
 )
 def build_natal_subject(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     *,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
@@ -437,8 +489,8 @@ def build_natal_subject(
         local_datetime=(
             birth_info.local_datetime if birth_info.native_epoch is None else None
         ),
-        longitude=birth_info.longitude,
-        latitude=birth_info.latitude,
+        longitude=getattr(birth_info, "longitude", None),
+        latitude=getattr(birth_info, "latitude", None),
         timezone_name=birth_info.timezone,
         house_system=house_system,
         zodiac_type=zodiac_type,
@@ -456,7 +508,7 @@ def sect_label(sect: str) -> str:
 
 
 def calculate_age_years(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     analysis_datetime: datetime,
 ) -> float:
     delta = utc_calendar(analysis_datetime).elapsed_since(birth_info.utc_calendar)
@@ -471,16 +523,40 @@ def extract_named_points(
     subject: NativeSubject,
     point_names: list[str],
 ) -> dict[str, dict[str, Any]]:
-    ascendant_resolved = is_ascendant_resolved(subject)
-    houses_resolved = ascendant_resolved or (
-        subject.houses_system_identifier in ASC_INDEPENDENT_HOUSES
+    has_coords = subject.lng is not None and subject.lat is not None
+    ascendant_resolved = has_coords and is_ascendant_resolved(subject)
+    houses_resolved = has_coords and (
+        ascendant_resolved
+        or (subject.houses_system_identifier in ASC_INDEPENDENT_HOUSES)
     )
     result = {}
     for point_name in point_names:
         canonical = canonical_body_id(point_name)
-        point = point_to_dict(
-            canonical, getattr(subject, point_attribute_name(canonical))
-        )
+        attr_name = point_attribute_name(canonical)
+        raw_point = subject.points.get(attr_name)
+        if raw_point is None:
+            result[canonical] = {
+                "id": canonical,
+                "label_zh": (
+                    "上升"
+                    if canonical == "ascendant"
+                    else ("中天" if canonical == "midheaven" else canonical)
+                ),
+                "longitude": None,
+                "degree_in_sign": None,
+                "sign": None,
+                "sign_zh": None,
+                "house": None,
+                "house_label": None,
+                "retrograde": None,
+                "status": (
+                    "underdetermined_ascendant"
+                    if canonical == "ascendant"
+                    else "unavailable_geocentric"
+                ),
+            }
+            continue
+        point = point_to_dict(canonical, raw_point)
         if canonical == "ascendant" and not ascendant_resolved:
             point = {
                 key: value if key in {"id", "label_zh"} else None
@@ -501,10 +577,13 @@ def extract_named_longitudes(
     subject: NativeSubject,
     point_names: list[str],
 ) -> dict[str, float]:
-    ascendant_resolved = is_ascendant_resolved(subject)
+    has_coords = subject.lng is not None and subject.lat is not None
+    ascendant_resolved = has_coords and is_ascendant_resolved(subject)
     result: dict[str, float] = {}
     for point_name in point_names:
         canonical = canonical_body_id(point_name)
+        if not has_coords and canonical in {"ascendant", "midheaven"}:
+            continue
         if ascendant_resolved or canonical != "ascendant":
             result[canonical] = point_absolute_position(subject, canonical)
     return result
@@ -514,7 +593,7 @@ def build_natal_house_locator(
     subject: NativeSubject | None,
 ) -> Callable[[float], int] | None:
     """Return a house(longitude) projector using subject's natal cusps and natal-epoch ayanamsa."""
-    if subject is None:
+    if subject is None or subject.lng is None or subject.lat is None:
         return None
     houses_resolved = is_ascendant_resolved(subject) or (
         subject.houses_system_identifier in ASC_INDEPENDENT_HOUSES

@@ -146,6 +146,15 @@ def build_shichen_slots(start_hour: int, end_hour: int) -> list[ShichenSlot]:
         for hour, branch, label in SHICHEN_MIDPOINTS
         if start_hour <= hour <= end_hour
     ]
+    if end_hour == 23 and all(s["hour"] != 23 for s in slots):
+        slots.append(
+            {
+                "slot_id": "23:30",
+                "hour": 23,
+                "minute": 30,
+                "shichen": "晚子",
+            }
+        )
     if not slots:
         slots.append(
             {

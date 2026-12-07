@@ -55,6 +55,16 @@ _CANONICAL_INPUT_MODES: tuple[str, ...] = tuple(get_args(InputMode))
 _VALID_INPUT_MODES: frozenset[str] = frozenset(_CANONICAL_INPUT_MODES)
 
 _QUERY_SPLIT_RE = re.compile(r"[\s,，、;；/+]+")
+_MULTIWORD_PHRASES: tuple[str, ...] = (
+    "birth time rectification",
+    "mercury retrograde",
+    "auspicious date",
+    "human design",
+    "fixed stars",
+    "fixed star",
+    "moon phase",
+    "i ching",
+)
 _UNKNOWN_BIRTH_TIME_RE = re.compile(
     r"(?:不知道|未知|不知|忘了|忘记|不记得|没有|没记|无|缺)(?:出生)?(?:时辰|时间|时刻|生时)"
     r"|(?:unknown|without|no)[\s_]+(?:birth[\s_]*time|birth[\s_]*hour)"
@@ -122,6 +132,26 @@ _TECHNICAL_SYNONYMS: tuple[_TechnicalSynonym, ...] = (
     _TechnicalSynonym(
         terms=frozenset({"风水", "阳宅", "罗盘"}),
         traditions=frozenset({"fengshui"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset(
+            {
+                "易经",
+                "周易",
+                "i ching",
+                "iching",
+                "hexagram",
+                "六爻",
+                "梅花",
+                "梅花易数",
+                "卦象",
+            }
+        ),
+        traditions=frozenset({"yijing"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset({"human design", "人类图", "bodygraph"}),
+        traditions=frozenset({"human_design"}),
     ),
     _TechnicalSynonym(
         terms=frozenset({"心理", "量表", "测评", "问卷"}),
@@ -312,11 +342,25 @@ def _parse_query(q: str | None) -> _ParsedQuery:
     if "三柱" in cleaned:
         required_modes.add("birth_date_only")
 
+    extracted_phrases: list[str] = []
+    for phrase in _MULTIWORD_PHRASES:
+        pattern = re.compile(
+            rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", re.IGNORECASE
+        )
+        if pattern.search(cleaned):
+            extracted_phrases.append(phrase)
+            cleaned = pattern.sub(" ", cleaned)
+
     tokens = tuple(
         dict.fromkeys(
-            tok
-            for part in _QUERY_SPLIT_RE.split(cleaned.strip())
-            if (tok := part.casefold())
+            [
+                *extracted_phrases,
+                *(
+                    tok
+                    for part in _QUERY_SPLIT_RE.split(cleaned.strip())
+                    if (tok := part.casefold())
+                ),
+            ]
         )
     )
     triggered = tuple(_matched_topic_expansions(tokens)) if tokens else ()
@@ -343,6 +387,12 @@ def _matches_tier_c(tok: str, view_names_cf: str, view_purposes_cf: str) -> bool
     return bool(re.search(cjk_edge, view_purposes_cf))
 
 
+def _text_has_token(text_cf: str, tok: str) -> bool:
+    if tok.isascii():
+        return bool(re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", text_cf))
+    return tok in text_cf
+
+
 def _score_spec_for_tokens(
     spec: ToolSpec,
     tokens: Sequence[str],
@@ -359,7 +409,6 @@ def _score_spec_for_tokens(
             spec.operation_label_zh,
             spec.tradition or "",
             " ".join(spec.intent),
-            " ".join(spec.input_modes),
             " ".join(spec.keywords),
         )
     ).casefold()
@@ -374,12 +423,14 @@ def _score_spec_for_tokens(
     matched_expansions: set[int] = set()
     matched_tool_expansions: set[int] = set()
     for tok in tokens:
+        if tok.isascii() and len(tok) < 2:
+            continue
         tok_score = 0
         if tok == spec_name_cf or tok in normalized_keywords:
             tok_score += 12
-        elif tok in tier_a:
+        elif _text_has_token(tier_a, tok):
             tok_score += 6
-        elif tok in tier_b:
+        elif _text_has_token(tier_b, tok):
             tok_score += 3
         elif _matches_tier_c(tok, view_names_cf, view_purposes_cf):
             tok_score += 1
@@ -388,25 +439,24 @@ def _score_spec_for_tokens(
                 synonym = _TECHNICAL_SYNONYMS[exp_idx]
                 if not any(_term_matches_token(term, tok) for term in synonym.terms):
                     continue
-                if synonym.input_modes and any(
+                mode_ok = not synonym.input_modes or any(
                     mode in synonym.input_modes for mode in spec.input_modes
-                ):
-                    tok_score += 8
-                    matched_expansions.add(exp_idx)
-                    matched_tool_expansions.add(exp_idx)
-                if spec.tradition is not None and spec.tradition in synonym.traditions:
-                    tok_score += 4
-                    matched_expansions.add(exp_idx)
-                    matched_tool_expansions.add(exp_idx)
-                elif (
-                    not synonym.traditions
-                    and not synonym.input_modes
-                    and any(
-                        intent_name in synonym.intents for intent_name in spec.intent
+                )
+                trad_ok = not synonym.traditions or (
+                    spec.tradition is not None and spec.tradition in synonym.traditions
+                )
+                intent_ok = not synonym.intents or any(
+                    intent_name in synonym.intents for intent_name in spec.intent
+                )
+                if mode_ok and trad_ok and intent_ok:
+                    tok_score += (
+                        (8 if synonym.input_modes else 0)
+                        + (4 if synonym.traditions else 0)
+                        + (4 if synonym.intents else 0)
                     )
-                ):
-                    tok_score += 4
                     matched_expansions.add(exp_idx)
+                    if synonym.input_modes or synonym.traditions:
+                        matched_tool_expansions.add(exp_idx)
         if 3 <= len(tok) <= 8 and not _NATURAL_SENTENCE_RE.search(tok):
             reverse_hits = 0
             for kw in normalized_keywords:
@@ -455,6 +505,12 @@ def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
 
     full_matches = [item for item in scored if item[1] == len(parsed.tokens)]
     candidates = full_matches if full_matches else scored
+    if len(parsed.triggered_expansions) >= 2:
+        intersection_matches = [
+            item for item in candidates if item[2] >= len(parsed.triggered_expansions)
+        ]
+        if intersection_matches:
+            candidates = intersection_matches
     candidates.sort(
         key=lambda item: (
             -item[1],

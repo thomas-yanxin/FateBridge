@@ -44,7 +44,7 @@ class CrossTraditionTimelineRequest(
     )
     input_constraints: ClassVar[tuple[str, ...]] = (
         "window_start and window_end are both required and max span is 10 years",
-        "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second; otherwise birth_hour is required",
+        "provide birth_hour, birth_time_window, or birth_time_unknown=true (mutually exclusive); birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second",
         "birth_second requires explicit birth_minute",
     )
 

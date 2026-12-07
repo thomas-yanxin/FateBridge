@@ -138,6 +138,10 @@ def _strip_fields(
 class BirthDateShorthandMixin(BaseModel):
     """Allow optional birth_date shorthand and native birth_calendar='lunar' conversion."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "birth_date (YYYY-MM-DD) can replace birth_year/birth_month/birth_day",
+    )
+
     birth_date: str | None = Field(
         default=None,
         description="出生日期简写 YYYY-MM-DD（默认公历；若 birth_calendar='lunar' 则按农历日期自动换算公历并补全 birth_year/month/day）。",
@@ -662,17 +666,24 @@ class RequiredBirthLocationMixin(BaseModel):
 
     @model_validator(mode="after")
     def _require_coordinates_or_place(self) -> RequiredBirthLocationMixin:
-        if (
-            getattr(self, "birth_longitude", None) is None
-            or getattr(self, "birth_latitude", None) is None
-        ):
+        lon = getattr(self, "birth_longitude", None)
+        lat = getattr(self, "birth_latitude", None)
+        if lon is None or lat is None:
             place = (getattr(self, "birth_place", None) or "").strip()
             if not place or place == "未提供":
-                missing_path = (
-                    "birth_longitude"
-                    if getattr(self, "birth_longitude", None) is None
-                    else "birth_latitude"
+                allow_geocentric = (
+                    lon is None
+                    and lat is None
+                    and (
+                        getattr(self, "birth_time_unknown", False)
+                        or getattr(self, "birth_time_window", None) is not None
+                    )
+                    and not getattr(self, "use_true_solar_time", False)
+                    and bool((getattr(self, "birth_timezone", None) or "").strip())
                 )
+                if allow_geocentric:
+                    return self
+                missing_path = "birth_longitude" if lon is None else "birth_latitude"
                 raise PydanticCustomError(
                     "missing_coordinates",
                     "需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以补全坐标",
@@ -710,6 +721,13 @@ class _AstroBirthRequestFields(RequiredBirthLocationMixin, _AstroBirthBaseFields
     def service_inputs(self) -> dict[str, object]:
         from fatebridge.core.astro.birth import resolve_astro_birth_request_inputs
 
+        allow_geocentric = bool(
+            (
+                getattr(self, "birth_time_unknown", False)
+                or getattr(self, "birth_time_window", None) is not None
+            )
+            and not getattr(self, "use_true_solar_time", False)
+        )
         return resolve_astro_birth_request_inputs(
             self.model_dump(
                 exclude={
@@ -719,7 +737,8 @@ class _AstroBirthRequestFields(RequiredBirthLocationMixin, _AstroBirthBaseFields
                     "birth_is_leap_month",
                     "birth_time",
                 }
-            )
+            ),
+            allow_geocentric=allow_geocentric,
         )
 
 

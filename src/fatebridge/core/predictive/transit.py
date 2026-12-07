@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from fatebridge.core.astro.astrology_tables import SIGNS
-from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.birth import AstroBirthInfo, GeocentricBirthInfo
 from fatebridge.core.astro.ephemeris import _swisseph_planet_state
 from fatebridge.core.astro.geometry import (
     is_prograde_house_partition,
@@ -308,11 +308,11 @@ def _find_orb_entry_exit(
 
 
 def _build_transit_range_scan(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     natal_subject: NativeSubject,
     *,
-    transit_longitude: float,
-    transit_latitude: float,
+    transit_longitude: float | None,
+    transit_latitude: float | None,
     transit_timezone: str,
     house_system: str,
     zodiac_type: str,
@@ -745,12 +745,12 @@ def _build_transit_range_scan(
 
 
 def build_transit_analysis(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     natal_subject: NativeSubject,
     *,
     analysis_datetime: datetime,
-    analysis_longitude: float,
-    analysis_latitude: float,
+    analysis_longitude: float | None,
+    analysis_latitude: float | None,
     analysis_timezone: str,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
@@ -883,12 +883,12 @@ def build_transit_analysis(
 
 
 def build_transit_payload(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     natal_subject: NativeSubject,
     *,
     analysis_datetime: datetime,
-    analysis_longitude: float,
-    analysis_latitude: float,
+    analysis_longitude: float | None,
+    analysis_latitude: float | None,
     analysis_timezone: str,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",

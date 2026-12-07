@@ -1161,3 +1161,71 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
         assert field not in wt_contracts.LunarReturnOutput.model_fields
         assert field in wt_contracts.SolarReturnOutput.model_fields
     assert "calculation_basis" in wl_contracts.HarmonicChartOutput.model_fields
+
+
+def test_discovery_search_precision_constraints_and_brief_budgets() -> None:
+    """Verify Wave 4 query precision/recall, honest input constraints, and bounded brief shapes."""
+    syn = fatebridge.discover(q="synastry")
+    assert [row["tool"] for row in syn["tools"]] == ["relationship_chart"]
+
+    bz = fatebridge.discover(q="八字排盘")
+    assert [row["tool"] for row in bz["tools"]] == ["bazi_birth_chart"]
+
+    iching = fatebridge.discover(q="i ching")
+    assert iching["matched_count"] > 0
+    assert {row["tradition"] for row in iching["tools"]} == {"yijing"}
+    assert {"liuyao", "meihua", "gua_lookup"} <= {
+        row["tool"] for row in iching["tools"]
+    }
+
+    rect = fatebridge.discover(q="生时校正")
+    assert [row["tool"] for row in rect["tools"]] == ["birth_time_rectification"]
+
+    assert {"almanac_window", "date_window_search"} <= {
+        row["tool"] for row in fatebridge.discover(q="吉日")["tools"]
+    }
+    assert "date_window_search" in {
+        row["tool"] for row in fatebridge.discover(q="水逆")["tools"]
+    }
+    assert {"lunar_calendar_time", "date_window_search"} <= {
+        row["tool"] for row in fatebridge.discover(q="月相")["tools"]
+    }
+    assert "astrology_chart" in {
+        row["tool"] for row in fatebridge.discover(q="fixed stars")["tools"]
+    }
+    date_res = fatebridge.discover(q="date")
+    assert date_res["matched_count"] <= 4
+    assert {"almanac_window", "date_window_search"} <= {
+        row["tool"] for row in date_res["tools"]
+    }
+
+    for win_tool in ("bazi_birth_chart", "bazi_timing", "cross_tradition_timeline"):
+        constraints = fatebridge.discover(tool=win_tool, detail="brief")["tools"][0][
+            "input"
+        ]["constraints"]
+        assert any("birth_date" in c for c in constraints), (win_tool, constraints)
+        assert any("birth_time_window" in c for c in constraints), (
+            win_tool,
+            constraints,
+        )
+        assert all("otherwise birth_hour is required" not in c for c in constraints), (
+            win_tool,
+            constraints,
+        )
+
+    rel_bytes = len(
+        json.dumps(
+            fatebridge.discover(tool="relationship_chart", detail="brief"),
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+    )
+    assert rel_bytes < 7_500, rel_bytes
+    west_bytes = len(
+        json.dumps(
+            fatebridge.discover(tradition="western", detail="brief"),
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+    )
+    assert west_bytes < 68_000, west_bytes

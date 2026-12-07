@@ -500,7 +500,15 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
     r = _keys(
         result,
         "person_info four_pillars day_master element_distribution favorable_elements favorable_elements_status ten_gods patterns calendar_context structure_profile intra_month_duty strength_model",
-        nullable={"favorable_elements"} if three_pillar else None,
+        nullable=(
+            (
+                {"favorable_elements", "element_distribution"}
+                if sensitive
+                else {"favorable_elements"}
+            )
+            if three_pillar
+            else None
+        ),
     )
     _keys(
         r["person_info"],
@@ -510,12 +518,18 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
     pillars = _keys(
         r["four_pillars"],
         "year month day hour",
-        nullable={"hour"} if three_pillar else None,
+        nullable=({"hour"} | sensitive) if three_pillar else None,
     )
     for name in expected_positions:
-        _keys(pillars[name], "stem branch")
+        if three_pillar and name in sensitive:
+            if pillars.get(name) is not None:
+                raise ValueError(f"边界敏感日未知时辰不得将 {name} 柱输出为确定单柱")
+        else:
+            _keys(pillars[name], "stem branch")
     if three_pillar and pillars.get("hour") is not None:
         raise ValueError("时辰未知三柱模式不得伪造时柱")
+    if three_pillar and sensitive and r.get("element_distribution") is not None:
+        raise ValueError("边界敏感日未知时辰不得将单一午正锚点五行分布输出为确定事实")
 
     if three_pillar:
         dm_nullable = (

@@ -178,7 +178,7 @@ class DayunAnalysisRequest(
     input_constraints: ClassVar[tuple[str, ...]] = (
         "analysis_age is mutually exclusive with analysis_* date fields",
         "birth_time_unknown=true cannot be combined with birth_time_uncertainty_minutes",
-        "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second; otherwise birth_hour is required",
+        "provide birth_hour, birth_time_window, or birth_time_unknown=true (mutually exclusive); birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second",
     )
 
     birth_hour: OptionalUnknownBirthHour = None

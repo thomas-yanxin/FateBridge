@@ -92,11 +92,14 @@ def test_shichen_slot_generation_and_marker_diff() -> None:
         "18:00",
         "20:00",
         "22:00",
+        "23:30",
     ]
+    assert full_slots[-1]["shichen"] == "晚子"
     partial_slots = build_shichen_slots(7, 14)
     assert [s["slot_id"] for s in partial_slots] == ["08:00", "10:00", "12:00", "14:00"]
     odd_single = build_shichen_slots(23, 23)
-    assert [s["slot_id"] for s in odd_single] == ["23:00"]
+    assert [s["slot_id"] for s in odd_single] == ["23:30"]
+    assert odd_single[0]["shichen"] == "晚子"
 
     invariant, discriminating = compute_marker_diff(
         ["00:00", "02:00"],
@@ -319,3 +322,64 @@ def test_rectification_vedic_tradition_and_excludes_moon_on_date_only_events() -
     for slot_hit in res["event_hits"][0]["candidate_hits"]:
         for w_hit in slot_hit["western_hits"]:
             assert w_hit["transit_body"] != "moon"
+
+
+def test_rectification_full_day_late_zi_and_lichun_split() -> None:
+    full_res = calculate_birth_time_rectification(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_place="上海",
+        gender="male",
+        start_hour=0,
+        end_hour=23,
+        traditions=["bazi"],
+    )
+    BirthTimeRectificationOutput.model_validate(full_res, context={"full_result": True})
+    assert len(full_res["candidates"]) == 13
+    assert full_res["candidates"][-1]["slot_id"] == "23:30"
+    assert full_res["candidates"][-1]["shichen"] == "晚子"
+    day_pillars = {c["bazi"]["day_pillar"] for c in full_res["candidates"]}
+    assert len(day_pillars) == 2
+    assert any(d["axis"] == "bazi.day_pillar" for d in full_res["discriminating_axes"])
+
+    lichun_full = calculate_birth_time_rectification(
+        birth_year=2024,
+        birth_month=2,
+        birth_day=4,
+        birth_place="北京",
+        gender="female",
+        start_hour=0,
+        end_hour=23,
+        traditions=["bazi"],
+    )
+    BirthTimeRectificationOutput.model_validate(
+        lichun_full, context={"full_result": True}
+    )
+    lichun_axes = {d["axis"] for d in lichun_full["discriminating_axes"]}
+    assert {"bazi.year_pillar", "bazi.month_pillar", "bazi.day_pillar"} <= lichun_axes
+    ym_pairs = {
+        (c["bazi"]["year_pillar"], c["bazi"]["month_pillar"])
+        for c in lichun_full["candidates"]
+    }
+    assert ("癸卯", "乙丑") in ym_pairs
+    assert ("甲辰", "丙寅") in ym_pairs
+
+    lichun_win = calculate_birth_time_rectification(
+        birth_year=2024,
+        birth_month=2,
+        birth_day=4,
+        birth_place="北京",
+        gender="female",
+        birth_time_window=["15:00", "17:00"],
+        traditions=["bazi"],
+    )
+    BirthTimeRectificationOutput.model_validate(
+        lichun_win, context={"full_result": True}
+    )
+    win_ym = {
+        (c["bazi"]["year_pillar"], c["bazi"]["month_pillar"])
+        for c in lichun_win["candidates"]
+    }
+    assert ("癸卯", "乙丑") in win_ym
+    assert ("甲辰", "丙寅") in win_ym

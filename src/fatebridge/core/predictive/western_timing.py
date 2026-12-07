@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
-from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.birth import AstroBirthInfo, GeocentricBirthInfo
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.western_points import TRANSIT_POINT_NAMES
 from fatebridge.core.predictive._common import (
@@ -69,7 +69,7 @@ ALL_WESTERN_TIMING_TECHNIQUES = frozenset(
 
 
 def _resolve_western_timing_analysis_location(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     *,
     analysis_longitude: float | None = None,
     analysis_latitude: float | None = None,
@@ -77,10 +77,14 @@ def _resolve_western_timing_analysis_location(
 ) -> dict[str, Any]:
     return {
         "longitude": (
-            birth_info.longitude if analysis_longitude is None else analysis_longitude
+            getattr(birth_info, "longitude", None)
+            if analysis_longitude is None
+            else analysis_longitude
         ),
         "latitude": (
-            birth_info.latitude if analysis_latitude is None else analysis_latitude
+            getattr(birth_info, "latitude", None)
+            if analysis_latitude is None
+            else analysis_latitude
         ),
         "timezone": analysis_timezone or birth_info.timezone,
     }
@@ -97,9 +101,10 @@ def _build_western_timing_natal_reference(
         if point_names is not None
         else extract_reference_points(natal_subject)
     )
-    sect = determine_sect(natal_subject)
+    has_coords = natal_subject.lng is not None and natal_subject.lat is not None
+    sect = determine_sect(natal_subject) if has_coords else None
     natal_reference["sect"] = sect
-    natal_reference["sect_label"] = sect_label(sect)
+    natal_reference["sect_label"] = sect_label(sect) if sect is not None else None
     if is_ascendant_resolved(natal_subject):
         natal_reference["lots"] = (
             {key: dict(value) for key, value in natal_lots.items()}
@@ -115,7 +120,7 @@ def _build_western_timing_natal_reference(
 
 
 def _build_western_timing_analysis_context(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     *,
     analysis_datetime: datetime,
     house_system: str,
@@ -241,7 +246,7 @@ STANDALONE_TOOL_ANALYSIS_TYPES: dict[str, str] = {
 
 
 def build_western_timing_tool_payload(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     *,
     tool_name: str,
     analysis_datetime: datetime,
@@ -282,7 +287,9 @@ def build_western_timing_tool_payload(
     )
     natal_lots = (
         build_lot_payloads(natal_subject)
-        if is_ascendant_resolved(natal_subject)
+        if natal_subject.lng is not None
+        and natal_subject.lat is not None
+        and is_ascendant_resolved(natal_subject)
         else {}
     )
     natal_reference = _build_western_timing_natal_reference(
@@ -310,23 +317,7 @@ def build_western_timing_tool_payload(
     )
 
     payload: dict[str, Any]
-    if tool_name in {"solar_return", "lunar_return"}:
-        returns_payload = build_return_payload(
-            natal_subject,
-            analysis_datetime=analysis_datetime,
-            analysis_longitude=analysis_location["longitude"],
-            analysis_latitude=analysis_location["latitude"],
-            analysis_timezone=analysis_location["timezone"],
-            include=[tool_name],
-            orb_limit=orb_limit,
-            max_hits=max_hits,
-            max_returns=max_returns,
-            window_start=window_start,
-            window_end=window_end,
-            high_latitude_fallback=high_latitude_fallback,
-        )
-        payload = returns_payload[tool_name]
-    elif tool_name == "transit_chart":
+    if tool_name == "transit_chart":
         payload = build_transit_payload(
             birth_info,
             natal_subject,
@@ -344,127 +335,145 @@ def build_western_timing_tool_payload(
             window_end=window_end,
             transit_bodies=transit_bodies,
         )
-    elif tool_name == "solar_arc":
-        progression_payload = build_secondary_progression_payload(
-            birth_info,
-            natal_subject,
-            analysis_datetime=analysis_datetime,
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            orb_limit=orb_limit,
-            max_hits=max_hits,
-            high_latitude_fallback=high_latitude_fallback,
-        )
-        payload = build_solar_arc_payload(
-            natal_subject,
-            progression_payload["subject"],
-            orb_limit=orb_limit,
-            max_hits=max_hits,
-            progression_options=progression_payload["calculation_options"],
-            birth_info=birth_info,
-            window_start=window_start,
-            window_end=window_end,
-        )
-    elif tool_name == "primary_directions":
-        payload = build_primary_directions_payload(
-            birth_info,
-            natal_subject,
-            analysis_datetime=analysis_datetime,
-            pd_method=pd_method,
-            pd_time_key=pd_time_key,
-            pd_type=pd_type,
-            pd_aspects=pd_aspects,
-            max_age_years=pd_max_age_years,
-            current_window_size=pd_window_size,
-            direction_mode=pd_direction_mode,
-            natal_lots=natal_lots,
-            window_start=window_start,
-            window_end=window_end,
-        )
-    elif tool_name == "primary_directions_chart":
-        _, chart_payload = _build_primary_direction_pair(
-            birth_info,
-            natal_subject,
-            analysis_datetime=analysis_datetime,
-            pd_method=pd_method,
-            pd_time_key=pd_time_key,
-            pd_type=pd_type,
-            pd_aspects=pd_aspects,
-            pd_direction_mode=pd_direction_mode,
-            pd_max_age_years=pd_max_age_years,
-            pd_window_size=pd_window_size,
-            natal_lots=natal_lots,
-            embedded_in_western_timing=False,
-            window_start=window_start,
-            window_end=window_end,
-        )
-        assert chart_payload is not None
-        payload = chart_payload
-    elif tool_name == "profection":
-        payload = build_annual_profection_payload(
-            birth_info,
-            natal_subject,
-            analysis_datetime=analysis_datetime,
-            window_start=window_start,
-            window_end=window_end,
-        )
-    elif tool_name == "chart_for_year":
-        profection_payload = build_annual_profection_payload(
-            birth_info,
-            natal_subject,
-            analysis_datetime=analysis_datetime,
-        )
-        payload = build_given_year_payload(
-            birth_info,
-            natal_subject,
-            analysis_datetime=analysis_datetime,
-            annual_profection=profection_payload,
-            analysis_longitude=analysis_location["longitude"],
-            analysis_latitude=analysis_location["latitude"],
-            analysis_timezone=analysis_location["timezone"],
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            orb_limit=orb_limit,
-            max_hits=max_hits,
-            window_start=window_start,
-            window_end=window_end,
-            high_latitude_fallback=high_latitude_fallback,
-        )
-    elif tool_name == "zodiacal_releasing":
-        payload = build_zodiacal_releasing_payload(
-            birth_info,
-            natal_subject,
-            analysis_datetime=analysis_datetime,
-            natal_lots=natal_lots,
-            window_start=window_start,
-            window_end=window_end,
-            lots=lots,
-            max_level=max_level,
-        )
-    elif tool_name == "firdaria":
-        payload = build_firdaria_payload(
-            birth_info,
-            natal_subject,
-            analysis_datetime=analysis_datetime,
-            firdaria_night_order=firdaria_night_order,
-            firdaria_year_basis=firdaria_year_basis,
-            window_start=window_start,
-            window_end=window_end,
-        )
     else:
-        assert tool_name == "decennials"
-        payload = dict(
-            build_decennials_payload(
+        assert isinstance(birth_info, AstroBirthInfo)
+        if tool_name in {"solar_return", "lunar_return"}:
+            returns_payload = build_return_payload(
+                natal_subject,
+                analysis_datetime=analysis_datetime,
+                analysis_longitude=analysis_location["longitude"],
+                analysis_latitude=analysis_location["latitude"],
+                analysis_timezone=analysis_location["timezone"],
+                include=[tool_name],
+                orb_limit=orb_limit,
+                max_hits=max_hits,
+                max_returns=max_returns,
+                window_start=window_start,
+                window_end=window_end,
+                high_latitude_fallback=high_latitude_fallback,
+            )
+            payload = returns_payload[tool_name]
+        elif tool_name == "solar_arc":
+            progression_payload = build_secondary_progression_payload(
                 birth_info,
                 natal_subject,
                 analysis_datetime=analysis_datetime,
-                start_mode=decennial_start_mode,
-                order_type=decennial_order_type,
-                calendar_type=decennial_calendar_type,
+                house_system=house_system,
+                zodiac_type=zodiac_type,
+                orb_limit=orb_limit,
+                max_hits=max_hits,
+                high_latitude_fallback=high_latitude_fallback,
+            )
+            payload = build_solar_arc_payload(
+                natal_subject,
+                progression_payload["subject"],
+                orb_limit=orb_limit,
+                max_hits=max_hits,
+                progression_options=progression_payload["calculation_options"],
+                birth_info=birth_info,
                 window_start=window_start,
                 window_end=window_end,
             )
-        )
+        elif tool_name == "primary_directions":
+            payload = build_primary_directions_payload(
+                birth_info,
+                natal_subject,
+                analysis_datetime=analysis_datetime,
+                pd_method=pd_method,
+                pd_time_key=pd_time_key,
+                pd_type=pd_type,
+                pd_aspects=pd_aspects,
+                max_age_years=pd_max_age_years,
+                current_window_size=pd_window_size,
+                direction_mode=pd_direction_mode,
+                natal_lots=natal_lots,
+                window_start=window_start,
+                window_end=window_end,
+            )
+        elif tool_name == "primary_directions_chart":
+            _, chart_payload = _build_primary_direction_pair(
+                birth_info,
+                natal_subject,
+                analysis_datetime=analysis_datetime,
+                pd_method=pd_method,
+                pd_time_key=pd_time_key,
+                pd_type=pd_type,
+                pd_aspects=pd_aspects,
+                pd_direction_mode=pd_direction_mode,
+                pd_max_age_years=pd_max_age_years,
+                pd_window_size=pd_window_size,
+                natal_lots=natal_lots,
+                embedded_in_western_timing=False,
+                window_start=window_start,
+                window_end=window_end,
+            )
+            assert chart_payload is not None
+            payload = chart_payload
+        elif tool_name == "profection":
+            payload = build_annual_profection_payload(
+                birth_info,
+                natal_subject,
+                analysis_datetime=analysis_datetime,
+                window_start=window_start,
+                window_end=window_end,
+            )
+        elif tool_name == "chart_for_year":
+            profection_payload = build_annual_profection_payload(
+                birth_info,
+                natal_subject,
+                analysis_datetime=analysis_datetime,
+            )
+            payload = build_given_year_payload(
+                birth_info,
+                natal_subject,
+                analysis_datetime=analysis_datetime,
+                annual_profection=profection_payload,
+                analysis_longitude=analysis_location["longitude"],
+                analysis_latitude=analysis_location["latitude"],
+                analysis_timezone=analysis_location["timezone"],
+                house_system=house_system,
+                zodiac_type=zodiac_type,
+                orb_limit=orb_limit,
+                max_hits=max_hits,
+                window_start=window_start,
+                window_end=window_end,
+                high_latitude_fallback=high_latitude_fallback,
+            )
+        elif tool_name == "zodiacal_releasing":
+            payload = build_zodiacal_releasing_payload(
+                birth_info,
+                natal_subject,
+                analysis_datetime=analysis_datetime,
+                natal_lots=natal_lots,
+                window_start=window_start,
+                window_end=window_end,
+                lots=lots,
+                max_level=max_level,
+            )
+        elif tool_name == "firdaria":
+            payload = build_firdaria_payload(
+                birth_info,
+                natal_subject,
+                analysis_datetime=analysis_datetime,
+                firdaria_night_order=firdaria_night_order,
+                firdaria_year_basis=firdaria_year_basis,
+                window_start=window_start,
+                window_end=window_end,
+            )
+        else:
+            assert tool_name == "decennials"
+            payload = dict(
+                build_decennials_payload(
+                    birth_info,
+                    natal_subject,
+                    analysis_datetime=analysis_datetime,
+                    start_mode=decennial_start_mode,
+                    order_type=decennial_order_type,
+                    calendar_type=decennial_calendar_type,
+                    window_start=window_start,
+                    window_end=window_end,
+                )
+            )
 
     engine_backend = (
         natal_subject.calculation_basis.get("engine_backend") or "fatebridge-offline"
@@ -527,7 +536,9 @@ def build_western_timing_payload(
     )
     natal_lots = (
         build_lot_payloads(natal_subject)
-        if is_ascendant_resolved(natal_subject)
+        if natal_subject.lng is not None
+        and natal_subject.lat is not None
+        and is_ascendant_resolved(natal_subject)
         else {}
     )
     natal_reference = _build_western_timing_natal_reference(

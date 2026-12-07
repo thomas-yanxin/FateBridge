@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import cast
 
 from dateutil.tz import resolve_imaginary
 
-from fatebridge.core.almanac import get_bazi_year, localize_datetime
+from fatebridge.core.almanac import (
+    get_bazi_year,
+    get_solar_terms_for_year,
+    localize_datetime,
+)
 from fatebridge.core.astro.astrology_tables import SIGN_LABELS_ZH
 from fatebridge.core.astro.birth import (
     AstroBirthInfo,
@@ -47,9 +51,14 @@ from fatebridge.core.ziwei.tables import (
     ZIWEI_SIHUA_RULES,
     sihua_rules_for,
 )
+from fatebridge.services.birth_context import _JIE_NAMES
 from fatebridge.services.jyotish import calculate_vedic_chart
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
-from fatebridge.utils.birth_time_window import shichen_candidates_for_window
+from fatebridge.utils.birth_time_window import (
+    _SHICHEN_SLICES,
+    parse_hhmm_minutes,
+    shichen_candidates_for_window,
+)
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import parse_strict_date_text
 from fatebridge.utils.data import BRANCH_HIDDEN_STEMS, get_shishen
@@ -230,6 +239,110 @@ def _normalize_events(
     return normalized
 
 
+def _inject_jie_crossing_slots(
+    slots: list[ShichenSlot],
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    tz_name: str,
+    min_min: int,
+    max_min: int,
+    eff_lon: float | None = None,
+    use_true_solar_time: bool = False,
+) -> list[ShichenSlot]:
+    """Split any candidate shichen crossed by a 节 solar term into pre/post-term slots."""
+    target_date = date(birth_year, birth_month, birth_day)
+    result = list(slots)
+    seen_hm = {(s["hour"], s["minute"]) for s in result}
+    used_ids = {s["slot_id"] for s in result}
+
+    def _shichen_slice_for_minute(total_min: int) -> tuple[int, int, str]:
+        for _sid, label, _en, s_start, s_end, _late in _SHICHEN_SLICES:
+            if s_start <= total_min <= s_end:
+                return s_start, s_end, label
+        return 0, 59, "子"
+
+    for term in get_solar_terms_for_year(birth_year, tz_name):
+        if not term.has_defined_local_clock or term.name not in _JIE_NAMES:
+            continue
+        crossing_local = term.moment
+        if use_true_solar_time and eff_lon is not None:
+            ref_off = crossing_local.utcoffset()
+            ref_person = PersonInfo(
+                name="未提供",
+                birth_year=crossing_local.year,
+                birth_month=crossing_local.month,
+                birth_day=crossing_local.day,
+                birth_hour=crossing_local.hour,
+                birth_minute=crossing_local.minute,
+                gender="male",
+                birth_place="未提供",
+                birth_timezone=tz_name,
+                birth_utc_offset=format_utc_offset(ref_off) if ref_off else None,
+                birth_longitude=eff_lon,
+                use_true_solar_time=True,
+                true_solar_explicit=True,
+            )
+            ref_nbt = normalize_birth_time(ref_person)
+            shift = ref_nbt.input_datetime - ref_nbt.corrected_datetime
+            crossing_local = crossing_local + shift
+        if crossing_local.date() != target_date:
+            continue
+        cross_min = crossing_local.hour * 60 + crossing_local.minute
+        if not (min_min <= cross_min <= max_min):
+            continue
+        slice_start, slice_end, shichen_label = _shichen_slice_for_minute(cross_min)
+        seg_start = max(min_min, slice_start)
+        seg_end = min(max_min, slice_end)
+
+        def _slot_local(s: ShichenSlot) -> datetime:
+            return _resolve_slot_local_clock(
+                birth_year, birth_month, birth_day, s["hour"], s["minute"], tz_name
+            )
+
+        in_seg = [
+            s for s in result if seg_start <= s["hour"] * 60 + s["minute"] <= seg_end
+        ]
+        has_pre = any(_slot_local(s) < crossing_local for s in in_seg)
+        has_post = any(_slot_local(s) > crossing_local for s in in_seg)
+
+        for is_post, cand_dt in (
+            (False, crossing_local - timedelta(minutes=1)),
+            (True, crossing_local + timedelta(minutes=1)),
+        ):
+            if (is_post and has_post) or (not is_post and has_pre):
+                continue
+            if cand_dt.date() != target_date:
+                continue
+            cand_min = max(seg_start, min(seg_end, cand_dt.hour * 60 + cand_dt.minute))
+            ch, cm = divmod(cand_min, 60)
+            probe_dt = _resolve_slot_local_clock(
+                birth_year, birth_month, birth_day, ch, cm, tz_name
+            )
+            if (is_post and probe_dt <= crossing_local) or (
+                not is_post and probe_dt >= crossing_local
+            ):
+                continue
+            if (ch, cm) in seen_hm:
+                continue
+            sid = f"{ch:02d}:{cm:02d}"
+            if sid in used_ids:
+                sid = f"{ch:02d}:{cm:02d}_{'post' if is_post else 'pre'}"
+            seen_hm.add((ch, cm))
+            used_ids.add(sid)
+            result.append(
+                {
+                    "slot_id": sid,
+                    "hour": ch,
+                    "minute": cm,
+                    "shichen": shichen_label,
+                }
+            )
+    result.sort(key=lambda s: s["hour"] * 60 + s["minute"])
+    return result
+
+
 def calculate_birth_time_rectification(
     *,
     birth_year: int,
@@ -303,8 +416,24 @@ def calculate_birth_time_rectification(
             }
             for c in win_cands
         ]
+        min_min = parse_hhmm_minutes(birth_time_window[0])
+        max_min = parse_hhmm_minutes(birth_time_window[1])
     else:
         slots = build_shichen_slots(start_hour, end_hour)
+        min_min = start_hour * 60
+        max_min = end_hour * 60 + 59
+    if "bazi" in deduped_traditions:
+        slots = _inject_jie_crossing_slots(
+            slots,
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            tz_name=tz_name,
+            min_min=min_min,
+            max_min=max_min,
+            eff_lon=eff_lon,
+            use_true_solar_time=use_true_solar_time,
+        )
     events = _normalize_events(life_events)
 
     candidates_out: list[dict[str, object]] = []

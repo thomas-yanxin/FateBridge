@@ -16,7 +16,11 @@ from fatebridge.core.astro.aspects import (
     detect_aspect_patterns,
 )
 from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN, SIGN_LABELS_ZH
-from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
+from fatebridge.core.astro.birth import (
+    AstroBirthInfo,
+    GeocentricBirthInfo,
+    require_resolved_birth_timezone,
+)
 from fatebridge.core.astro.classical import (
     _build_classical_layer,
     _build_classical_patterns,
@@ -80,7 +84,7 @@ from fatebridge.utils.timezones import format_local_time_or_utc
 
 
 def build_core_chart_payload(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     chart_variant: str,
     *,
     hsys: Any = None,
@@ -124,7 +128,9 @@ def build_core_chart_payload(
         return result
 
 
-def _person_place_provenance(birth_info: AstroBirthInfo) -> dict[str, Any]:
+def _person_place_provenance(
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
+) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "timezone_source": birth_info.timezone_source,
         "coordinate_source": birth_info.coordinate_source,
@@ -153,7 +159,7 @@ def _person_place_provenance(birth_info: AstroBirthInfo) -> dict[str, Any]:
 
 
 def _build_core_chart_payload(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     chart_variant: str,
     *,
     hsys: Any = None,
@@ -182,12 +188,27 @@ def _build_core_chart_payload(
         chart_variant=chart_variant,
     )
     sidereal = zodiacal_info["sidereal"]
-    layout = _relative_house_layout(
-        birth_info,
-        house_system_info=house_system_info,
-        zodiacal_info=zodiacal_info,
-        high_latitude_fallback=high_latitude_fallback,
-    )
+    birth_lon = getattr(birth_info, "longitude", None)
+    birth_lat = getattr(birth_info, "latitude", None)
+    has_coords = birth_lon is not None and birth_lat is not None
+    if has_coords:
+        assert isinstance(birth_info, AstroBirthInfo)
+        layout = _relative_house_layout(
+            birth_info,
+            house_system_info=house_system_info,
+            zodiacal_info=zodiacal_info,
+            high_latitude_fallback=high_latitude_fallback,
+        )
+    else:
+        ayan_deg = _ayanamsha(times.jd_ut1, julian_day_tt=times.tt) if sidereal else 0.0
+        layout = {
+            "ascendant": None,
+            "midheaven": None,
+            "house_cusps": [],
+            "ayanamsa_degrees": ayan_deg if sidereal else None,
+            "angle_method": "none_geocentric",
+            "angle_definition": {"geometric_ascendant_resolved": False},
+        }
     fallback_system = layout.get("fallback_house_system")
     if fallback_system == "whole_sign":
         house_system_info = {
@@ -225,20 +246,25 @@ def _build_core_chart_payload(
     engine_backend = batch.backend
     ephemeris_model = batch.physical_model
     planetary_models = batch.models
-    horizon_method = populate_horizon(
-        planet_states,
-        julian_day,
-        birth_info.longitude,
-        birth_info.latitude,
-        julian_day_tt=times.tt,
-    )
-    if engine_precision == "ephemeris_runtime_model" and (
-        horizon_method != "swisseph_true_altitude"
-        or layout["angle_method"] != "swisseph"
-    ):
-        engine_precision = "mixed_precision_runtime_model"
-        engine_backend = "swisseph_api_with_approximate_geometry"
-    chart_sect = _sect(planet_states["sun"]["altitude"])
+    if has_coords:
+        assert birth_lon is not None and birth_lat is not None
+        horizon_method = populate_horizon(
+            planet_states,
+            julian_day,
+            birth_lon,
+            birth_lat,
+            julian_day_tt=times.tt,
+        )
+        if engine_precision == "ephemeris_runtime_model" and (
+            horizon_method != "swisseph_true_altitude"
+            or layout["angle_method"] != "swisseph"
+        ):
+            engine_precision = "mixed_precision_runtime_model"
+            engine_backend = "swisseph_api_with_approximate_geometry"
+        chart_sect: str | None = _sect(planet_states["sun"]["altitude"])
+    else:
+        horizon_method = "none_geocentric"
+        chart_sect = None
     native_planets = [
         name for name, model in planetary_models.items() if model not in FALLBACK_MODELS
     ]
@@ -308,33 +334,48 @@ def _build_core_chart_payload(
         obliquity = analytic_ecliptic_frame(frame_tt).true_obliquity
     pole_frame = None
     if (
-        abs(birth_info.latitude) == 90
+        has_coords
+        and birth_lat is not None
+        and birth_lon is not None
+        and abs(birth_lat) == 90
         and layout["angle_method"] == "swisseph"
         and active_ut1.get() is not None
     ):
         pole_frame = terrestrial_frame(
             physical_equator(runtime.swe, times.ut1, julian_day_tt=times.tt),
-            longitude=birth_info.longitude,
-            latitude=birth_info.latitude,
+            longitude=birth_lon,
+            latitude=birth_lat,
         )
-    angle_definition = geographic_pole_angle_definition(
-        birth_info.latitude, frame=pole_frame
+    angle_definition = (
+        geographic_pole_angle_definition(birth_lat, frame=pole_frame)
+        if has_coords and birth_lat is not None
+        else None
     ) or layout.get("angle_definition")
-    ascendant_resolved = is_ascendant_resolved(angle_definition)
-    if abs(birth_info.latitude) == 90.0 and not include_context_geometry:
+    ascendant_resolved = bool(has_coords and is_ascendant_resolved(angle_definition))
+    if (
+        has_coords
+        and birth_lat is not None
+        and abs(birth_lat) == 90.0
+        and not include_context_geometry
+    ):
         ascendant_resolved = False
     reference_ascendant = effective_ascendant if ascendant_resolved else None
-    houses_resolved = ascendant_resolved or house_system_info["key"] == "equal_mc"
+    houses_resolved = bool(
+        has_coords and (ascendant_resolved or house_system_info["key"] == "equal_mc")
+    )
     planet_names = _planet_set(chart_variant, extra_bodies=extra_bodies)
     house_projection = (
         build_ecliptic_house_projection(
             julian_day_ut1=times.ut1,
             julian_day_tt=times.tt,
-            geographic_latitude=birth_info.latitude,
-            geographic_longitude=birth_info.longitude,
+            geographic_latitude=birth_lat,
+            geographic_longitude=birth_lon,
             house_code=house_system_info["swisseph_code"],
         )
-        if houses_resolved
+        if has_coords
+        and birth_lat is not None
+        and birth_lon is not None
+        and houses_resolved
         and house_system_info.get("swisseph_code") is not None
         and not is_prograde_house_partition(layout["house_cusps"])
         else None
@@ -444,8 +485,8 @@ def _build_core_chart_payload(
                 if chart_variant != "india_chart"
                 else {}
             ),
-            "birth_longitude": birth_info.longitude,
-            "birth_latitude": birth_info.latitude,
+            "birth_longitude": birth_lon,
+            "birth_latitude": birth_lat,
             "birth_datetime": format_local_time_or_utc(birth_info.local_datetime),
             "utc_datetime": birth_info.utc_isoformat,
             **(
@@ -495,14 +536,18 @@ def _build_core_chart_payload(
                 else {}
             ),
         },
-        "angles": {
-            "ascendant": ascendant_angle,
-            "midheaven": {
-                "longitude": effective_midheaven,
-                "sign": _sign_name(effective_midheaven),
-                "sign_zh": SIGN_LABELS_ZH[_sign_name(effective_midheaven)],
-            },
-        },
+        "angles": (
+            {
+                "ascendant": ascendant_angle,
+                "midheaven": {
+                    "longitude": effective_midheaven,
+                    "sign": _sign_name(effective_midheaven),
+                    "sign_zh": SIGN_LABELS_ZH[_sign_name(effective_midheaven)],
+                },
+            }
+            if effective_midheaven is not None
+            else None
+        ),
         "houses": house_list,
         "planets": planets,
         "aspects": aspects,
@@ -526,21 +571,21 @@ def _build_core_chart_payload(
                 lot_longitudes=lot_longitudes,
                 houses_resolved=houses_resolved,
             )
-            if include_classical
+            if include_classical and chart_sect is not None
             else {}
         ),
         "classical_patterns": (
             _build_classical_patterns(
                 planets, all_aspects, interpretation_states, chart_sect=chart_sect
             )
-            if include_classical and include_aspects
+            if include_classical and include_aspects and chart_sect is not None
             else []
         ),
         "planetary_hours": (
             _planetary_hours(
                 julian_day,
-                birth_info.longitude,
-                birth_info.latitude,
+                birth_lon,
+                birth_lat,
                 birth_info.timezone,
                 weekday_clock_basis=(
                     birth_info.clock_conversion["input_clock_basis"]
@@ -549,6 +594,8 @@ def _build_core_chart_payload(
                 ),
             )
             if include_planetary_hours
+            and birth_lon is not None
+            and birth_lat is not None
             else None
         ),
         "fixed_stars": fixed_stars,
@@ -626,7 +673,7 @@ def _build_core_chart_payload(
                 ),
             }
         )
-    if include_classical:
+    if include_classical and chart_sect is not None:
         result["classical"]["ptolemy"] = build_ptolemy_layer(
             {planet: state["longitude"] for planet, state in planet_states.items()},
             chart_sect,
@@ -637,7 +684,7 @@ def _build_core_chart_payload(
     if angle_definition is not None:
         result["chart_profile"]["angle_definition"] = angle_definition
 
-    if include_context_geometry:
+    if include_context_geometry and chart_sect is not None:
         result["context_geometry"] = build_context_geometry(
             planet_states,
             planet_names,

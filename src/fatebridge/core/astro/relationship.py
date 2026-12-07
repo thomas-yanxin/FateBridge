@@ -16,7 +16,11 @@ from fatebridge.core.astro.astrology_tables import (
     MODALITY_BY_SIGN,
     SIGN_LABELS_ZH,
 )
-from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
+from fatebridge.core.astro.birth import (
+    AstroBirthInfo,
+    GeocentricBirthInfo,
+    require_resolved_birth_timezone,
+)
 from fatebridge.core.astro.geometry import normalize_angle
 from fatebridge.core.astro.profiles import (
     _derive_engine_profile,
@@ -246,7 +250,7 @@ def build_relative_payload(
 
 def _aggregate_unknown_party_chart(
     sample_charts: list[dict[str, Any]],
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
 ) -> dict[str, Any]:
     by_id_list = [{str(p["id"]): p for p in c["planets"]} for c in sample_charts]
     ordered_ids = [str(p["id"]) for p in sample_charts[0]["planets"]]
@@ -299,8 +303,8 @@ def _aggregate_unknown_party_chart(
 
 def build_unknown_time_relative_payload(
     *,
-    inner_samples: list[AstroBirthInfo],
-    outer_samples: list[AstroBirthInfo],
+    inner_samples: list[AstroBirthInfo | GeocentricBirthInfo],
+    outer_samples: list[AstroBirthInfo | GeocentricBirthInfo],
     inner_unknown: bool,
     outer_unknown: bool,
     relative_mode: str | None = None,
@@ -313,9 +317,14 @@ def build_unknown_time_relative_payload(
     """Compute invariant synastry and bounded slow-planet facts when >=1 birth time is unknown."""
     del composite_house_method
     if not inner_unknown and not outer_unknown:
+        inner_b = inner_samples[0]
+        outer_b = outer_samples[0]
+        assert isinstance(inner_b, AstroBirthInfo) and isinstance(
+            outer_b, AstroBirthInfo
+        )
         return build_relative_payload(
-            inner_samples[0],
-            outer_samples[0],
+            inner_b,
+            outer_b,
             relative_mode=relative_mode,
             hsys=hsys,
             zodiacal=zodiacal,
@@ -446,6 +455,13 @@ def build_unknown_time_relative_payload(
         unavailable.extend(["chart.angles", "chart.houses", "moon_exact_longitude"])
         slow_samples: list[dict[str, Any]] = []
         if normalized_mode == "composite":
+            inner_lat = getattr(inner_samples[0], "latitude", None)
+            outer_lat = getattr(outer_samples[0], "latitude", None)
+            mid_lat = (
+                (inner_lat + outer_lat) / 2.0
+                if inner_lat is not None and outer_lat is not None
+                else None
+            )
             for ic, oc in product(inner_charts, outer_charts):
                 comp = _composite_chart(
                     ic,
@@ -453,15 +469,18 @@ def build_unknown_time_relative_payload(
                     house_system=relative_house_system["key"],
                     zodiacal_info=zodiacal_info,
                     composite_house_method="mc_latitude",
-                    midpoint_latitude=(
-                        inner_samples[0].latitude + outer_samples[0].latitude
-                    )
-                    / 2.0,
+                    midpoint_latitude=mid_lat,
                     high_latitude_fallback=high_latitude_fallback,
                 )
                 slow_samples.append(comp)
         else:
             for ib, ob in product(inner_samples, outer_samples):
+                if not isinstance(ib, AstroBirthInfo) or not isinstance(
+                    ob, AstroBirthInfo
+                ):
+                    raise ValueError(
+                        f"relative_mode={normalized_mode!r} 需要双方经纬度坐标"
+                    )
                 rb, _ = davison_birth(ib, ob, variant=davison_variant)
                 ts = _build_relative_base_chart(
                     rb,

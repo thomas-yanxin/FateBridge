@@ -24,7 +24,9 @@ from fatebridge.core.astro.astrology_tables import (
 )
 from fatebridge.core.astro.birth import (
     AstroBirthInfo,
+    GeocentricBirthInfo,
     build_astro_birth_info,
+    build_geocentric_birth_info,
     resolve_astro_birth_request_inputs,
 )
 from fatebridge.core.astro.chart import build_core_chart_payload, build_midpoint_payload
@@ -228,7 +230,8 @@ def _resolve_civil_day_birth_samples(
     name: str | None,
     birth_place: str | None,
     hm_points: tuple[tuple[int, int, int], ...],
-) -> list[tuple[str, AstroBirthInfo]]:
+    allow_geocentric: bool = False,
+) -> list[tuple[str, AstroBirthInfo | GeocentricBirthInfo]]:
     resolved = resolve_astro_birth_request_inputs(
         {
             "birth_year": birth_year,
@@ -238,9 +241,12 @@ def _resolve_civil_day_birth_samples(
             "birth_latitude": birth_latitude,
             "birth_timezone": birth_timezone,
             "birth_place": birth_place,
-        }
+        },
+        allow_geocentric=allow_geocentric,
     )
     tz_name = str(resolved["birth_timezone"])
+    eff_lon = resolved.get("birth_longitude")
+    eff_lat = resolved.get("birth_latitude")
     probes = resolve_civil_day_probes(
         birth_year,
         birth_month,
@@ -249,25 +255,41 @@ def _resolve_civil_day_birth_samples(
         hm_points,
         explicit_offset=birth_utc_offset,
     )
-    samples: list[tuple[str, AstroBirthInfo]] = []
+    samples: list[tuple[str, AstroBirthInfo | GeocentricBirthInfo]] = []
     for label, local_dt in probes:
-        info = build_astro_birth_info(
-            birth_year=birth_year,
-            birth_month=birth_month,
-            birth_day=birth_day,
-            birth_hour=local_dt.hour,
-            birth_minute=local_dt.minute,
-            birth_second=local_dt.second,
-            birth_timezone=tz_name,
-            birth_utc_offset=None,
-            birth_longitude=float(resolved["birth_longitude"]),
-            birth_latitude=float(resolved["birth_latitude"]),
-            name=name,
-            birth_place=birth_place,
-            use_true_solar_time=False,
-            require_resolved_timezone=True,
-            resolved_local_datetime=local_dt,
-        )
+        if eff_lon is not None and eff_lat is not None:
+            info: AstroBirthInfo | GeocentricBirthInfo = build_astro_birth_info(
+                birth_year=birth_year,
+                birth_month=birth_month,
+                birth_day=birth_day,
+                birth_hour=local_dt.hour,
+                birth_minute=local_dt.minute,
+                birth_second=local_dt.second,
+                birth_timezone=tz_name,
+                birth_utc_offset=None,
+                birth_longitude=float(eff_lon),
+                birth_latitude=float(eff_lat),
+                name=name,
+                birth_place=birth_place,
+                use_true_solar_time=False,
+                require_resolved_timezone=True,
+                resolved_local_datetime=local_dt,
+            )
+        else:
+            info = build_geocentric_birth_info(
+                birth_year=birth_year,
+                birth_month=birth_month,
+                birth_day=birth_day,
+                birth_hour=local_dt.hour,
+                birth_minute=local_dt.minute,
+                birth_second=local_dt.second,
+                birth_timezone=tz_name,
+                birth_utc_offset=None,
+                name=name,
+                birth_place=birth_place,
+                require_resolved_timezone=True,
+                resolved_local_datetime=local_dt,
+            )
         samples.append((label, info))
     return samples
 
@@ -302,6 +324,7 @@ def _calculate_unknown_birth_time_astro_chart(
         name=name,
         birth_place=birth_place,
         hm_points=tuple(hm_points),
+        allow_geocentric=True,
     )
     charts = [
         (
@@ -701,6 +724,38 @@ def calculate_core_chart_analysis(
                 hm_points=pts,
                 birth_time_window=birth_time_window,
             )
+        if birth_longitude is None or birth_latitude is None:
+            resolved_win = resolve_astro_birth_request_inputs(
+                {
+                    "birth_place": birth_place,
+                    "birth_longitude": birth_longitude,
+                    "birth_latitude": birth_latitude,
+                    "birth_timezone": birth_timezone,
+                },
+                allow_geocentric=True,
+            )
+            if (
+                resolved_win.get("birth_longitude") is None
+                or resolved_win.get("birth_latitude") is None
+            ):
+                return _calculate_unknown_birth_time_astro_chart(
+                    birth_year=birth_year,
+                    birth_month=birth_month,
+                    birth_day=birth_day,
+                    birth_longitude=birth_longitude,
+                    birth_latitude=birth_latitude,
+                    birth_timezone=birth_timezone,
+                    birth_utc_offset=birth_utc_offset,
+                    name=name,
+                    birth_place=birth_place,
+                    zodiacal=zodiacal,
+                    node_mode=node_mode,
+                    high_latitude_fallback=high_latitude_fallback,
+                    max_aspects=max_aspects,
+                    extra_bodies=extra_bodies,
+                    hm_points=pts,
+                    birth_time_window=birth_time_window,
+                )
         birth_hour, birth_minute, birth_second = pts[0]
 
     if birth_time_unknown:
@@ -1021,7 +1076,7 @@ def calculate_relative_chart_analysis(
 
     def _resolve_relative_party(
         payload: dict[str, Any], unknown: bool, window: Any
-    ) -> tuple[list[AstroBirthInfo], bool, dict[str, Any] | None]:
+    ) -> tuple[list[AstroBirthInfo | GeocentricBirthInfo], bool, dict[str, Any] | None]:
         if unknown:
             probe_pts = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
             samples = [
@@ -1037,6 +1092,7 @@ def calculate_relative_chart_analysis(
                     name=payload.get("name"),
                     birth_place=payload.get("birth_place"),
                     hm_points=probe_pts,
+                    allow_geocentric=True,
                 )
             ]
             return samples, True, None
@@ -1061,6 +1117,7 @@ def calculate_relative_chart_analysis(
                         name=payload.get("name"),
                         birth_place=payload.get("birth_place"),
                         hm_points=pts,
+                        allow_geocentric=True,
                     )
                 ]
                 return (
@@ -1072,6 +1129,38 @@ def calculate_relative_chart_analysis(
             resolved_payload["birth_hour"] = pts[0][0]
             resolved_payload["birth_minute"] = pts[0][1]
             resolved_payload["birth_second"] = 0
+            if (
+                resolved_payload.get("birth_longitude") is None
+                or resolved_payload.get("birth_latitude") is None
+            ):
+                res_loc = resolve_astro_birth_request_inputs(
+                    resolved_payload, allow_geocentric=True
+                )
+                if (
+                    res_loc.get("birth_longitude") is None
+                    or res_loc.get("birth_latitude") is None
+                ):
+                    geo_samples = [
+                        info
+                        for _, info in _resolve_civil_day_birth_samples(
+                            birth_year=payload["birth_year"],
+                            birth_month=payload["birth_month"],
+                            birth_day=payload["birth_day"],
+                            birth_longitude=None,
+                            birth_latitude=None,
+                            birth_timezone=res_loc.get("birth_timezone"),
+                            birth_utc_offset=payload.get("birth_utc_offset"),
+                            name=payload.get("name"),
+                            birth_place=payload.get("birth_place"),
+                            hm_points=pts,
+                            allow_geocentric=True,
+                        )
+                    ]
+                    return (
+                        geo_samples,
+                        True,
+                        {"window": list(window), "sample_count": 1},
+                    )
             return (
                 [_build_birth_info(resolved_payload)],
                 False,
@@ -1112,9 +1201,12 @@ def calculate_relative_chart_analysis(
             cov["outer_birth_time_window"] = outer_win_meta
             res["coverage"] = cov
         return res
+    inner_b = inner_samples[0]
+    outer_b = outer_samples[0]
+    assert isinstance(inner_b, AstroBirthInfo) and isinstance(outer_b, AstroBirthInfo)
     res = build_relative_payload(
-        inner_birth=inner_samples[0],
-        outer_birth=outer_samples[0],
+        inner_birth=inner_b,
+        outer_birth=outer_b,
         relative_mode=relative_mode,
         hsys=house_system,
         zodiacal=zodiacal,

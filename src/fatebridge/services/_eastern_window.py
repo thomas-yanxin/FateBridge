@@ -272,16 +272,17 @@ def resolve_eastern_birth_time_window(
         else []
     )
 
-    if len(safe_cands) > 1:
+    if len(safe_cands) > 1 and not term_hits and not person.use_true_solar_time:
         return EasternWindowResolution(
             candidates=safe_cands,
             is_single_invariant=False,
-            crosses_solar_term=bool(term_hits),
-            solar_term_names=tuple(name for name, _ in term_hits),
+            crosses_solar_term=False,
+            solar_term_names=(),
         )
 
-    # Single civil shichen candidate: verify effective solar clock and intra-shichen solar terms.
+    # Verify effective solar clock and intra-shichen solar terms across the window.
     only_cand = dict(safe_cands[0])
+    branch_en_by_slot = {row[0]: row[2] for row in _SHICHEN_SLICES}
     nbt_start = normalize_birth_time(
         _probe_person_at(person, start_dt, explicit_offset=birth_utc_offset),
         birth_utc_offset=_probe_person_at(
@@ -299,14 +300,18 @@ def resolve_eastern_birth_time_window(
     solar_end = nbt_end.corrected_datetime
     s_slice_start = _solar_slice_for_dt(solar_start)
     s_slice_end = _solar_slice_for_dt(solar_end)
-    solar_spans_multiple = nbt_start.applied and (
-        solar_start.date() != solar_end.date() or s_slice_start[0] != s_slice_end[0]
+    solar_spans_multiple = (len(safe_cands) > 1) or (
+        nbt_start.applied
+        and (
+            solar_start.date() != solar_end.date() or s_slice_start[0] != s_slice_end[0]
+        )
     )
 
     if not solar_spans_multiple and not term_hits:
         if nbt_start.applied:
             only_cand["slot_id"] = s_slice_start[0]
             only_cand["shichen"] = s_slice_start[1]
+            only_cand["branch_en"] = branch_en_by_slot.get(s_slice_start[0])
             only_cand["time_range"] = s_slice_start[2]
         return EasternWindowResolution(
             candidates=[only_cand],
@@ -355,6 +360,10 @@ def resolve_eastern_birth_time_window(
         gkey = (sol_dt.date(), sl[0], term_regime)
         groups.setdefault(gkey, []).append((dt, sol_dt, sl))
 
+    slot_occurrences: dict[str, int] = {}
+    for _sol_date, _slot_id, _regime in groups:
+        slot_occurrences[_slot_id] = slot_occurrences.get(_slot_id, 0) + 1
+
     resolved_cands: list[dict[str, object]] = []
     for (_sol_date, _slot_id, _regime), items in groups.items():
         mid_dt, mid_sol, sl = items[len(items) // 2]
@@ -362,12 +371,14 @@ def resolve_eastern_birth_time_window(
         last_sol = items[-1][1]
         off = mid_dt.utcoffset()
         off_str = format_utc_offset(off) if off is not None else birth_utc_offset
-        slot_id = sl[0] if len(groups) == 1 or not term_hits else f"{sl[0]}_{_regime}"
+        slot_id = (
+            sl[0] if slot_occurrences.get(_slot_id, 0) <= 1 else f"{sl[0]}_{_regime}"
+        )
         resolved_cands.append(
             {
                 "slot_id": slot_id,
                 "shichen": sl[1],
-                "branch_en": only_cand.get("branch_en"),
+                "branch_en": branch_en_by_slot.get(sl[0]),
                 "time_range": sl[2],
                 "overlap_range": f"{first_sol.strftime('%H:%M')}-{last_sol.strftime('%H:%M')}",
                 "representative_hour": mid_dt.hour,

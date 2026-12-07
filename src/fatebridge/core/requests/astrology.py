@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, ClassVar, Literal
@@ -328,6 +329,16 @@ class WesternSpecializedChartRequest(SolarBirthClockFields):
         le=15,
         description="Conjunction orb limit in degrees (harmonic only).",
     )
+
+    @classmethod
+    def batch_context_fields(
+        cls, explicit_args: Mapping[str, object]
+    ) -> frozenset[str]:
+        return (
+            frozenset({"analysis_datetime"})
+            if explicit_args.get("chart_kind") == "hamburg_midpoint"
+            else frozenset()
+        )
 
     @model_validator(mode="after")
     def _validate_specialized_chart(self) -> "WesternSpecializedChartRequest":
@@ -672,15 +683,30 @@ class AstroRelativeFlatRequest(
                 )
             lon_field = f"{prefix}_birth_longitude"
             lat_field = f"{prefix}_birth_latitude"
-            if getattr(self, lon_field) is None or getattr(self, lat_field) is None:
-                missing_path = (
-                    lon_field if getattr(self, lon_field) is None else lat_field
+            lon_val = getattr(self, lon_field)
+            lat_val = getattr(self, lat_field)
+            if lon_val is None or lat_val is None:
+                allow_geocentric = (
+                    self.relative_mode not in {"timespace", "marks"}
+                    and lon_val is None
+                    and lat_val is None
+                    and (
+                        unknown
+                        or getattr(self, f"{prefix}_birth_time_window", None)
+                        is not None
+                    )
+                    and not getattr(self, f"{prefix}_use_true_solar_time", False)
+                    and bool(
+                        (getattr(self, f"{prefix}_birth_timezone", None) or "").strip()
+                    )
                 )
-                raise PydanticCustomError(
-                    "missing_coordinates",
-                    f"需要 {lon_field} / {lat_field}，或提供 FateBridge 支持的 {prefix}_birth_place 以补全坐标",
-                    {"path": missing_path},
-                )
+                if not allow_geocentric:
+                    missing_path = lon_field if lon_val is None else lat_field
+                    raise PydanticCustomError(
+                        "missing_coordinates",
+                        f"需要 {lon_field} / {lat_field}，或提供 FateBridge 支持的 {prefix}_birth_place 以补全坐标",
+                        {"path": missing_path},
+                    )
         if (
             self.relative_mode != "composite"
             and "composite_house_method" in self.model_fields_set

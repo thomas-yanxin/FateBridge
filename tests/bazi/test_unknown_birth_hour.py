@@ -607,3 +607,79 @@ def test_unknown_hour_lichun_2003_02_04_guards_year_and_month_derivations() -> N
     assert [
         c["dayun_pillar"] for c in bc_full["timing_overview"]["dayun"]["candidates"]
     ] == ["丙辰", "辛亥"]
+
+
+def test_boundary_sensitive_nulls_and_window_scoping_epistemic_honesty() -> None:
+    import fatebridge
+
+    unk_2024 = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_year": 2024,
+            "birth_month": 2,
+            "birth_day": 4,
+            "birth_time_unknown": True,
+            "birth_place": "北京",
+            "gender": "female",
+        },
+    )
+    assert unk_2024["status"] == "partial"
+    assert unk_2024["four_pillars"] == {
+        "year": None,
+        "month": None,
+        "day": None,
+        "hour": None,
+    }
+    assert unk_2024["element_distribution"] is None
+    assert len(unk_2024["coverage"]["three_pillar_candidates"]) >= 3
+    for field in ("year_pillar", "month_pillar", "day_pillar", "element_distribution"):
+        assert field in unk_2024["unavailable_fields"]
+
+    win_clean = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_time_window": ["09:00", "13:00"],
+            "birth_place": "上海",
+            "gender": "male",
+        },
+    )
+    assert win_clean["status"] == "partial"
+    assert win_clean["coverage"]["known_pillars"] == ["year", "month", "day"]
+    assert "boundary_sensitive_pillars" not in win_clean["coverage"]
+    assert win_clean["four_pillars"]["year"] == {"stem": "庚", "branch": "午"}
+    assert win_clean["four_pillars"]["month"] == {"stem": "辛", "branch": "巳"}
+    assert win_clean["four_pillars"]["day"] == {"stem": "庚", "branch": "辰"}
+    assert win_clean["four_pillars"]["hour"] is None
+    assert "己亥" not in str(win_clean)
+
+    win_lichun = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_year": 2024,
+            "birth_month": 2,
+            "birth_day": 4,
+            "birth_time_window": ["15:00", "17:00"],
+            "birth_place": "北京",
+            "gender": "female",
+        },
+    )
+    assert win_lichun["status"] == "partial"
+    assert win_lichun["coverage"]["boundary_sensitive_pillars"] == ["year", "month"]
+    assert win_lichun["coverage"]["known_pillars"] == ["day"]
+    assert win_lichun["four_pillars"]["year"] is None
+    assert win_lichun["four_pillars"]["month"] is None
+    assert win_lichun["four_pillars"]["day"] == {"stem": "戊", "branch": "戌"}
+    assert win_lichun["four_pillars"]["hour"] is None
+    assert win_lichun["element_distribution"] is None
+    cand_ym = {
+        (
+            f"{c['four_pillars']['year']['stem']}{c['four_pillars']['year']['branch']}",
+            f"{c['four_pillars']['month']['stem']}{c['four_pillars']['month']['branch']}",
+        )
+        for c in win_lichun["birth_time_window_candidates"]
+    }
+    assert ("癸卯", "乙丑") in cand_ym
+    assert ("甲辰", "丙寅") in cand_ym

@@ -281,7 +281,7 @@ def _build_unknown_hour_sections(
             ],
         }
 
-    return {
+    result: dict[str, Any] = {
         "day_master": day_master,
         "favorable_elements": None,
         "favorable_elements_status": honest_status,
@@ -292,6 +292,15 @@ def _build_unknown_hour_sections(
         "intra_month_duty": duty,
         "patterns": patterns,
     }
+    if sensitive:
+        honest_pillars = create_pillar_dict(context.birth_pillars)
+        for pos in ("year", "month", "day", "hour"):
+            if pos in sensitive or pos not in context.birth_pillars:
+                honest_pillars[pos] = None
+        result["four_pillars"] = honest_pillars
+        result["element_distribution"] = None
+        result["element_seasonal_phase"] = None
+    return result
 
 
 def build_destiny_payload(

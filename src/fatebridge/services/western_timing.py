@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Literal
 
+from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.predictive._common import (
     build_analysis_datetime,
     build_predictive_birth_info,
@@ -88,6 +89,7 @@ def calculate_western_timing_analysis(
         name=name,
         birth_place=birth_place,
     )
+    assert isinstance(birth_info, AstroBirthInfo)
     resolved_analysis_datetime = build_analysis_datetime(
         birth_info,
         analysis_year=analysis_year,
@@ -157,8 +159,8 @@ def _run_transit_window_tool(
     birth_time_window: list[str] | None,
     birth_time_unknown: bool = False,
     birth_timezone: str | None,
-    birth_longitude: float,
-    birth_latitude: float,
+    birth_longitude: float | None,
+    birth_latitude: float | None,
     birth_utc_offset: str | None,
     birth_place: str | None,
     name: str | None,
@@ -168,7 +170,7 @@ def _run_transit_window_tool(
         pts = sample_window_times(
             birth_time_window[0], birth_time_window[1], step_minutes=30
         )
-        if len(pts) == 1:
+        if len(pts) == 1 and birth_longitude is not None and birth_latitude is not None:
             single_out = _run_timing_tool(
                 "transit_chart",
                 birth_year=birth_year,
@@ -196,7 +198,11 @@ def _run_transit_window_tool(
                 "sample_count": 1,
             }
             return single_out
-        endpoint_pts = ((pts[0][0], pts[0][1], 0), (pts[-1][0], pts[-1][1], 0))
+        endpoint_pts = (
+            ((pts[0][0], pts[0][1], 0), (pts[0][0], pts[0][1], 0))
+            if len(pts) == 1
+            else ((pts[0][0], pts[0][1], 0), (pts[-1][0], pts[-1][1], 0))
+        )
         sample_count = len(pts)
     else:
         endpoint_pts = ((0, 0, 0), (23, 59, 59))
@@ -334,9 +340,9 @@ def _run_timing_tool(
     birth_hour: int | None = None,
     birth_time_unknown: bool = False,
     birth_time_window: list[str] | None = None,
-    birth_timezone: str,
-    birth_longitude: float,
-    birth_latitude: float,
+    birth_timezone: str | None = None,
+    birth_longitude: float | None = None,
+    birth_latitude: float | None = None,
     name: str | None = None,
     birth_minute: int = 0,
     birth_second: int | None = 0,
@@ -440,6 +446,7 @@ def _run_timing_tool(
         analysis_datetime=analysis_datetime,
     )
     if tool_name == "firdaria" and firdaria_year_basis == "calendar_anniversary":
+        assert isinstance(birth_info, AstroBirthInfo)
         validate_calendar_firdaria_inputs(birth_info, resolved_analysis_datetime)
     return build_western_timing_tool_payload(
         birth_info,

@@ -2,6 +2,7 @@
 """FateBridge MCP discovery and deterministic calculation."""
 
 import argparse
+import json
 import logging
 from collections.abc import Sequence
 from functools import cache
@@ -51,19 +52,19 @@ _TRADITION_HINT = "|".join(get_args(Tradition))
 _INPUT_MODE_HINT = "|".join(get_args(InputMode))
 
 MCP_INSTRUCTIONS = (
-    "FateBridge 是覆盖 14 体系、6 意图与 8 输入形态的本地确定性计算引擎，只产出结构化计算事实，不替代 Agent 解读。"
-    "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）或体系/技术关键词 q（如八字/紫微/西占/印占/命盘/合盘/推运/占卜/风水等）筛选。"
-    "已知契约直接 run_calculation；未知参数传 tool/tools 统一返回 tools[] 列表信封（默认零盲猜 brief 契约，含入参类型/默认值、input_models、窗口上限、output_shape 与视图；部分无效名在 unknown_tools 提示，批量契约同样查 tool='batch'）；仅需完整 JSON Schema 时传 detail='full'。"
-    '未知出生时刻传 birth_time_unknown=true（严禁猜测）或传入生时区间 birth_time_window=["HH:MM","HH:MM"]，亦可用 birth_time_rectification 校正；农历支持在 subjects/BirthDateShorthand 中直接传 birth_calendar="lunar"（或先调 lunar_to_solar）；择吉窗用 almanac_window；跨体系年表用 cross_tradition_timeline。'
-    '多体系、多人合盘或跨步依赖优先 run_batch，通过 subjects、context（自动透传至 analysis_*）、defaults 与 calls[].arguments 共享 as_of 执行，支持 {"$from": "<prior_call_id>", "path": "..."} 跨调用传参，重复子树提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'
-    "默认返回确定性核心字段，省略视图见 run_metadata.omitted_views（含 audit 学术溯源与执行回执；局部见 omitted_fields）；用 include 追加视图/路径/'audit'/'*'，或用 fields 仅取指定路径/视图名（二者可组合）。isError=true 时按 error_code 与 issues 修正，仅 retryable=true 重试。"
+    "FateBridge 是覆盖 14 体系、6 意图与 8 输入形态的确定性泛心理计算引擎 / deterministic calculation engine，仅输出结构化事实。"
+    "Progressive workflow: (1) discover_tools() 返回索引与 tradition_profiles；支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）或关键词 q（八字/紫微/西占/印占/bazi/vedic/synastry/i ching）筛选。"
+    "(2) 未知参数查 discover_tools(tool='<name>')（默认零盲猜 brief 契约，含 batch；detail='full' 查完整 JSON Schema）。"
+    '(3) 执行用 run_calculation，多步/多对象/合盘用 run_batch（共享 subjects、context 自动映射至 analysis_*、defaults、as_of 与 {"$from":"<id>","path":"..."}）。'
+    '(4) 未知生时传 birth_time_unknown=true 或 birth_time_window=["HH:MM","HH:MM"]（严禁猜测），或用 birth_time_rectification；农历支持 birth_calendar="lunar"/lunar_to_solar；择日用 almanac_window，跨流派时间轴用 cross_tradition_timeline。'
+    "(5) 省略视图见 run_metadata.omitted_views；用 include=[view|'audit'|'*'] 或 fields=['a.b'] 展开/投影。isError=true 时按 issues[] 修正，仅 retryable=true 重试。"
 )
 
 
 def protocol_result(payload: "ServiceResult", *, failed: bool) -> ToolResult:
-    """Carry structured content and native MCP error status together."""
+    """Carry structured content, serialized JSON text content, and native MCP error status."""
     return ToolResult(
-        content=payload["error"] if failed else [],
+        content=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
         structured_content=payload,
         is_error=failed,
     )
@@ -183,7 +184,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="discover_tools",
-        description="发现工具与契约；无参返回索引，传 tool/tools 返回 tools[]（默认 brief，含 batch）。",
+        description="Discover tools & contracts (index, filter, brief/full via tool/tools, incl. batch).",
         annotations=meta_annotations,
         tags={"meta"},
     )
@@ -192,7 +193,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         intent: str | None = Field(default=None, description=_INTENT_HINT),
         tradition: str | None = Field(default=None, description=_TRADITION_HINT),
         input_mode: str | None = Field(default=None, description=_INPUT_MODE_HINT),
-        q: str | None = Field(default=None, description="多词搜索"),
+        q: str | None = Field(default=None, description="Keywords (CN/EN)"),
         tool: str | None = None,
         tools: str | list[str] | None = None,
         detail: DiscoveryDetail | None = None,
@@ -220,7 +221,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="run_calculation",
-        description="执行确定性计算；支持 include/fields/as_of。",
+        description="Run deterministic calculation; supports include/fields/as_of.",
         annotations=calc_annotations,
         tags={"meta"},
     )
@@ -248,7 +249,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="run_batch",
-        description=f"无状态批量执行(1-{MAX_BATCH_CALLS} calls)，共享 subjects/context/defaults/as_of。",
+        description=f"Stateless batch (1-{MAX_BATCH_CALLS} calls) sharing subjects/context/defaults/as_of.",
         annotations=calc_annotations,
         tags={"meta"},
     )

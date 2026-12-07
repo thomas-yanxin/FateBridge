@@ -77,6 +77,8 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         # 2. Step 1: discover_tools() returns family/tradition counts and 2D by_intent index.
         overview = await client.call_tool("discover_tools", {})
         assert not overview.is_error
+        assert len(overview.content) == 1
+        assert json.loads(overview.content[0].text) == overview.structured_content
         body = overview.structured_content
         assert body["detail"] == "summary"
         assert sum(body["families"].values()) == len(all_catalog())
@@ -140,6 +142,8 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             },
         )
         assert not calc_res.is_error
+        assert len(calc_res.content) == 1
+        assert json.loads(calc_res.content[0].text) == calc_res.structured_content
         payload = calc_res.structured_content
         assert "tool_name" not in payload["run_metadata"]
         assert "audit" in payload["run_metadata"]["omitted_views"]
@@ -168,6 +172,8 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             raise_on_error=False,
         )
         assert bad_tool.is_error
+        assert len(bad_tool.content) == 1
+        assert json.loads(bad_tool.content[0].text) == bad_tool.structured_content
         assert bad_tool.structured_content["error_code"] == "unknown_tool"
         assert (
             "hellenistic_timing"
@@ -185,6 +191,8 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             raise_on_error=False,
         )
         assert bad_fields.is_error
+        assert len(bad_fields.content) == 1
+        assert json.loads(bad_fields.content[0].text) == bad_fields.structured_content
         assert bad_fields.structured_content["error_code"] == "validation_error"
         issue = bad_fields.structured_content["issues"][0]
         assert issue["code"] == "unknown_projection_path"

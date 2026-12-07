@@ -1,5 +1,6 @@
 """Civil-time inputs for Human Design, without irrelevant house coordinates."""
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import ClassVar, Literal
 
@@ -200,6 +201,17 @@ class HumanDesignRequest(
         default=None,
         description="可选合盘对象出生参数，计算关系合盘通道与中心连接",
     )
+
+    @classmethod
+    def batch_context_fields(
+        cls, explicit_args: Mapping[str, object]
+    ) -> frozenset[str]:
+        if (
+            explicit_args.get("birth_time_unknown") is True
+            or explicit_args.get("birth_time_window") is not None
+        ):
+            return frozenset()
+        return frozenset({"analysis_datetime"})
 
     @model_validator(mode="after")
     def _validate_clock(self) -> "HumanDesignRequest":

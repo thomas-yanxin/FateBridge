@@ -494,7 +494,11 @@ def build_astro_birth_info(
     )
 
 
-def resolve_astro_birth_request_inputs(payload: dict[str, Any]) -> dict[str, Any]:
+def resolve_astro_birth_request_inputs(
+    payload: dict[str, Any],
+    *,
+    allow_geocentric: bool = False,
+) -> dict[str, Any]:
     """Lazily resolve birth_place into coordinates/timezone while preserving precision and offset inputs."""
     resolved = dict(payload)
     birth_place = resolved.get("birth_place")
@@ -512,7 +516,9 @@ def resolve_astro_birth_request_inputs(payload: dict[str, Any]) -> dict[str, Any
         if not timezone_name:
             timezone_name = place_context.timezone
             resolved["birth_timezone"] = timezone_name
-    if longitude is None or latitude is None:
+    if (longitude is None) != (latitude is None) or (
+        (longitude is None or latitude is None) and not allow_geocentric
+    ):
         msg = "核心星盘需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以自动补全坐标。"
         missing_path = "birth_longitude" if longitude is None else "birth_latitude"
         raise ParameterError(

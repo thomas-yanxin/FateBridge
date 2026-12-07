@@ -660,6 +660,16 @@ def calculate_comprehensive_timing(
     unavailable_fields: list[str] = []
     if unknown_hour:
         unavailable_fields.extend(["hour_pillar", "xiaoyun", "dayun_exact_onset_hour"])
+        sens = (result.get("coverage") or {}).get("boundary_sensitive_pillars") or []
+        if sens:
+            for pos in sens:
+                if pos in result["four_pillars"]:
+                    result["four_pillars"][pos] = None
+                if f"{pos}_pillar" not in unavailable_fields:
+                    unavailable_fields.append(f"{pos}_pillar")
+            result["element_distribution"] = None
+            if "element_distribution" not in unavailable_fields:
+                unavailable_fields.append("element_distribution")
     if missing_gender_dayun:
         for f in ("dayun", "xiaoyun"):
             if f not in unavailable_fields:
@@ -910,7 +920,11 @@ def calculate_dayun_analysis(
     result: dict[str, Any] = {
         "analysis_type": "bazi_luck_cycles",
         "person_info": build_bazi_person_info(birth_context),
-        "element_distribution": birth_context.element_analysis["element_distribution"],
+        "element_distribution": (
+            None
+            if (birth_context.coverage or {}).get("boundary_sensitive_pillars")
+            else birth_context.element_analysis["element_distribution"]
+        ),
         "calendar_context": birth_context.birth_calendar_context,
     }
 
@@ -1169,11 +1183,22 @@ def calculate_liunian_analysis(
         omitted.append("hour_pillar_interactions")
     coverage["omitted_components"] = omitted
 
+    if sensitive_pillars:
+        for pos in sensitive_pillars:
+            if f"{pos}_pillar" not in unavailable_fields:
+                unavailable_fields.append(f"{pos}_pillar")
+        if "element_distribution" not in unavailable_fields:
+            unavailable_fields.append("element_distribution")
+
     result: dict[str, object] = {
         "status": "partial",
         "analysis_type": "bazi_yearly_timing",
         "person_info": build_bazi_person_info(birth_context),
-        "element_distribution": birth_context.element_analysis["element_distribution"],
+        "element_distribution": (
+            None
+            if sensitive_pillars
+            else birth_context.element_analysis["element_distribution"]
+        ),
         "calendar_context": birth_context.birth_calendar_context,
         "coverage": coverage,
         "unavailable_fields": unavailable_fields,
@@ -1362,11 +1387,22 @@ def calculate_liuri_analysis(
         omitted.append("hour_pillar_interactions")
     coverage["omitted_components"] = omitted
 
+    if sensitive_pillars:
+        for pos in sensitive_pillars:
+            if f"{pos}_pillar" not in unavailable_fields:
+                unavailable_fields.append(f"{pos}_pillar")
+        if "element_distribution" not in unavailable_fields:
+            unavailable_fields.append("element_distribution")
+
     result: dict[str, object] = {
         "status": "partial",
         "analysis_type": "bazi_daily_timing",
         "person_info": build_bazi_person_info(birth_context),
-        "element_distribution": birth_context.element_analysis["element_distribution"],
+        "element_distribution": (
+            None
+            if sensitive_pillars
+            else birth_context.element_analysis["element_distribution"]
+        ),
         "calendar_context": birth_context.birth_calendar_context,
         "analysis_calendar": {"analysis_date_context": analysis_calendar_context},
         "coverage": coverage,

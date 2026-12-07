@@ -9,7 +9,7 @@ from fatebridge.core.astro import runtime
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.aspects import _build_aspects
 from fatebridge.core.astro.astrology_tables import SIGN_LABELS_ZH
-from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.birth import AstroBirthInfo, GeocentricBirthInfo
 from fatebridge.core.astro.chart import build_core_chart_payload
 from fatebridge.core.astro.ephemeris import fast_swe_call
 from fatebridge.core.astro.geometry import _sign_name, normalize_angle
@@ -353,18 +353,21 @@ def _composite_chart(
 
 
 def _build_relative_base_chart(
-    birth_info: AstroBirthInfo,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
     *,
     house_system_info: dict[str, Any],
     zodiacal_info: dict[str, Any],
     high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
+    is_geocentric = isinstance(birth_info, GeocentricBirthInfo)
     base_chart = build_core_chart_payload(
         birth_info,
         "chart",
-        hsys=house_system_info["key"],
+        hsys=None if is_geocentric else house_system_info["key"],
         zodiacal=zodiacal_info["value"],
         include_planetary_hours=False,
+        include_classical=not is_geocentric,
+        include_fixed_stars=not is_geocentric,
         high_latitude_fallback=high_latitude_fallback,
     )
     # note (recast): A derived event uses the same native zodiac, houses, and time basis as a natal chart.

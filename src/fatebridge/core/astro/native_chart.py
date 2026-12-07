@@ -91,8 +91,8 @@ class NativePoint:
 @dataclass(frozen=True)
 class NativeSubject:
     name: str
-    lng: float
-    lat: float
+    lng: float | None
+    lat: float | None
     tz_str: str
     iso_formatted_utc_datetime: str | None
     iso_formatted_local_datetime: str | None
@@ -127,8 +127,8 @@ def build_native_subject(
     *,
     name: str,
     local_datetime: datetime | None = None,
-    longitude: float,
-    latitude: float,
+    longitude: float | None,
+    latitude: float | None,
     timezone_name: str,
     utc_offset: str | None = None,
     house_system: str = "P",
@@ -147,9 +147,18 @@ def build_native_subject(
         else:
             local_datetime = local_datetime.replace(tzinfo=chart_timezone)
             validate_local_clock(local_datetime)
-    if not math.isfinite(longitude) or not -180 <= longitude <= 180:
+    if (longitude is None) != (latitude is None):
+        raise ValueError(
+            "Supply both longitude and latitude or omit both for geocentric"
+        )
+    has_coords = longitude is not None and latitude is not None
+    if longitude is not None and (
+        not math.isfinite(longitude) or not -180 <= longitude <= 180
+    ):
         raise ValueError("Invalid chart longitude")
-    if not math.isfinite(latitude) or not -90 < latitude < 90:
+    if latitude is not None and (
+        not math.isfinite(latitude) or not -90 < latitude < 90
+    ):
         raise ValueError("Chart latitude must be strictly between the geographic poles")
     normalized_zodiac = normalize_zodiac_type(zodiac_type)
     if normalized_zodiac not in {"tropical", "sidereal"}:
@@ -205,81 +214,95 @@ def build_native_subject(
         if isinstance(swe_error, type) and issubclass(swe_error, BaseException)
         else ()
     )
-    use_fallback = (
-        high_latitude_fallback in {"porphyry", "whole_sign"}
-        and abs(latitude) > 66.5
-        and code in {"P", "K", "B", "T"}
-    )
-    if use_fallback:
-        fb_code = "W" if high_latitude_fallback == "whole_sign" else "O"
-        cusps, angles = ephemeris_call(
-            "houses_ex",
-            times.ut1,
-            latitude,
-            longitude,
-            fb_code.encode("ascii"),
-            _julian_day_tt=tt,
+    if has_coords:
+        assert longitude is not None and latitude is not None
+        use_fallback = (
+            high_latitude_fallback in {"porphyry", "whole_sign"}
+            and abs(latitude) > 66.5
+            and code in {"P", "K", "B", "T"}
         )
-        code = fb_code
-    else:
-        try:
+        if use_fallback:
+            fb_code = "W" if high_latitude_fallback == "whole_sign" else "O"
             cusps, angles = ephemeris_call(
                 "houses_ex",
                 times.ut1,
                 latitude,
                 longitude,
-                code.encode("ascii"),
+                fb_code.encode("ascii"),
                 _julian_day_tt=tt,
             )
-        except house_errors as error:
-            if high_latitude_fallback in {"porphyry", "whole_sign"}:
-                fb_code = "W" if high_latitude_fallback == "whole_sign" else "O"
+            code = fb_code
+        else:
+            try:
                 cusps, angles = ephemeris_call(
                     "houses_ex",
                     times.ut1,
                     latitude,
                     longitude,
-                    fb_code.encode("ascii"),
+                    code.encode("ascii"),
                     _julian_day_tt=tt,
                 )
-                code = fb_code
-            else:
-                raise ValueError(
-                    f"Cannot compute {code} houses at the supplied latitude "
-                    f"({type(error).__name__}); no substitute house system was used"
-                ) from error
-    cusps, angles, house_axis_convention = canonical_house_geometry(
-        julian_day_ut1=times.ut1,
-        julian_day_tt=tt,
-        latitude=latitude,
-        longitude=longitude,
-        house_code=code.encode("ascii"),
-        native_angles=angles,
-        native_cusps=cusps,
-    )
-    angle_definition = native_ecliptic_horizon_angle_definition(
-        julian_day_ut1=times.ut1,
-        julian_day_tt=tt,
-        latitude=latitude,
-        longitude=longitude,
-        armc=float(angles[2]),
-    )
-    tropical_cusps = tuple(float(value) for value in cusps[:12])
-    cusps = [(value - offset) % 360 for value in tropical_cusps]
-    asc = (float(angles[0]) - offset) % 360
-    if code == "W":
-        cusps = [(int(asc // 30) * 30 + index * 30) % 360 for index in range(12)]
-    house_projection = (
-        build_ecliptic_house_projection(
+            except house_errors as error:
+                if high_latitude_fallback in {"porphyry", "whole_sign"}:
+                    fb_code = "W" if high_latitude_fallback == "whole_sign" else "O"
+                    cusps, angles = ephemeris_call(
+                        "houses_ex",
+                        times.ut1,
+                        latitude,
+                        longitude,
+                        fb_code.encode("ascii"),
+                        _julian_day_tt=tt,
+                    )
+                    code = fb_code
+                else:
+                    raise ValueError(
+                        f"Cannot compute {code} houses at the supplied latitude "
+                        f"({type(error).__name__}); no substitute house system was used"
+                    ) from error
+        cusps, angles, house_axis_convention = canonical_house_geometry(
             julian_day_ut1=times.ut1,
             julian_day_tt=tt,
-            geographic_latitude=latitude,
-            geographic_longitude=longitude,
+            latitude=latitude,
+            longitude=longitude,
             house_code=code.encode("ascii"),
+            native_angles=angles,
+            native_cusps=cusps,
         )
-        if not is_prograde_house_partition(cusps)
-        else None
-    )
+        angle_definition = native_ecliptic_horizon_angle_definition(
+            julian_day_ut1=times.ut1,
+            julian_day_tt=tt,
+            latitude=latitude,
+            longitude=longitude,
+            armc=float(angles[2]),
+        )
+        tropical_cusps = tuple(float(value) for value in cusps[:12])
+        cusps = [(value - offset) % 360 for value in tropical_cusps]
+        asc: float | None = (float(angles[0]) - offset) % 360
+        if code == "W":
+            assert asc is not None
+            cusps = [(int(asc // 30) * 30 + index * 30) % 360 for index in range(12)]
+        house_projection = (
+            build_ecliptic_house_projection(
+                julian_day_ut1=times.ut1,
+                julian_day_tt=tt,
+                geographic_latitude=latitude,
+                geographic_longitude=longitude,
+                house_code=code.encode("ascii"),
+            )
+            if not is_prograde_house_partition(cusps)
+            else None
+        )
+    else:
+        tropical_cusps = ()
+        cusps = []
+        angles = ()
+        asc = None
+        house_axis_convention = None
+        angle_definition = {
+            "geometric_ascendant_resolved": False,
+            "status": "underdetermined_ascendant",
+        }
+        house_projection = None
     points = {}
 
     def point(
@@ -293,28 +316,33 @@ def build_native_subject(
         labelled_house: int | None = None,
     ) -> NativePoint:
         lon = normalize_angle(lon)
-        number = labelled_house
-        if number is None:
-            number = (
-                int(
-                    house_projection.position(
-                        tropical_longitude
-                        if tropical_longitude is not None
-                        else combine_longitudes(lon, offset)
+        if not has_coords:
+            house_name = "house_unknown"
+        else:
+            number = labelled_house
+            if number is None:
+                assert asc is not None
+                number = (
+                    int(
+                        house_projection.position(
+                            tropical_longitude
+                            if tropical_longitude is not None
+                            else combine_longitudes(lon, offset)
+                        )
+                    )
+                    if house_projection is not None
+                    else _house_for_longitude(
+                        lon, asc, "whole_sign" if code == "W" else "cusps", cusps
                     )
                 )
-                if house_projection is not None
-                else _house_for_longitude(
-                    lon, asc, "whole_sign" if code == "W" else "cusps", cusps
-                )
-            )
+            house_name = HOUSE_NAMES[number - 1]
         return NativePoint(
             name,
             lon,
             lon % 30,
             canonical_sign_id(SIGNS[int(lon // 30)]),
             int(lon // 30),
-            HOUSE_NAMES[number - 1],
+            house_name,
             speed < 0,
             speed,
             beta,
@@ -348,44 +376,48 @@ def build_native_subject(
             dec=state.get("declination"),
             tropical_longitude=state["longitude"],
         )
-    for index, (key, lon, tropical_lon) in enumerate(
-        zip(HOUSE_ATTRIBUTES, cusps, tropical_cusps)
-    ):
-        # The lowercase Sunshine forward result defines these labels. Swiss's
-        # nonprograde inverse uses the uppercase variant for both codes.
-        points[key] = point(
-            HOUSE_NAMES[index],
-            lon,
-            tropical_longitude=tropical_lon,
-            labelled_house=index + 1 if code == "i" else None,
+    if has_coords:
+        assert longitude is not None and latitude is not None
+        for index, (key, lon, tropical_lon) in enumerate(
+            zip(HOUSE_ATTRIBUTES, cusps, tropical_cusps)
+        ):
+            # The lowercase Sunshine forward result defines these labels. Swiss's
+            # nonprograde inverse uses the uppercase variant for both codes.
+            points[key] = point(
+                HOUSE_NAMES[index],
+                lon,
+                tropical_longitude=tropical_lon,
+                labelled_house=index + 1 if code == "i" else None,
+            )
+        for key, lon in {
+            "ascendant": float(angles[0]),
+            "medium_coeli": float(angles[1]),
+            "descendant": float(angles[0]) + 180,
+            "imum_coeli": float(angles[1]) + 180,
+        }.items():
+            points[key] = point(
+                canonical_body_id(key), lon - offset, tropical_longitude=lon
+            )
+        altitude, method = horizon_altitude(
+            times.ut1,
+            longitude,
+            latitude,
+            states["sun"]["longitude"],
+            states["sun"]["latitude"],
+            julian_day_tt=tt,
         )
-    for key, lon in {
-        "ascendant": float(angles[0]),
-        "medium_coeli": float(angles[1]),
-        "descendant": float(angles[0]) + 180,
-        "imum_coeli": float(angles[1]) + 180,
-    }.items():
-        points[key] = point(
-            canonical_body_id(key), lon - offset, tropical_longitude=lon
-        )
-    altitude, method = horizon_altitude(
-        times.ut1,
-        longitude,
-        latitude,
-        states["sun"]["longitude"],
-        states["sun"]["latitude"],
-        julian_day_tt=tt,
-    )
+    else:
+        altitude, method = -1.0, "none_geocentric"
     assert_physical_configuration(selected_path)
     basis: dict[str, Any] = {
         "engine_backend": (
             "fatebridge_swisseph_native"
-            if method == "swisseph_true_altitude"
+            if method in {"swisseph_true_altitude", "none_geocentric"}
             else "mixed_native_approximate_geometry"
         ),
         "engine_precision": (
             "ephemeris_runtime_model"
-            if method == "swisseph_true_altitude"
+            if method in {"swisseph_true_altitude", "none_geocentric"}
             else "mixed_precision_runtime_model"
         ),
         "ephemeris_model": physical_ephemeris_summary(models),
@@ -431,7 +463,7 @@ def build_native_subject(
                 precision["coordinate_frame"] = "sidereal_lahiri"
                 house_axis_convention["eastern_direction_precision"] = precision
         precision = house_axis_convention.get("eastern_direction_precision")
-        if precision is not None:
+        if precision is not None and asc is not None:
             precision["delivered_ascendant"] = asc
             precision["delivered_cusps"] = cusps
         basis["house_axis_convention"] = house_axis_convention

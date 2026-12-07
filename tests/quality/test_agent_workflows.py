@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
+
 import fatebridge
 
 
@@ -278,3 +280,96 @@ def test_workflow_cross_tradition_timeline_alignment() -> None:
     event_ats = [ev["at"] for ev in out["events"]]
     assert event_ats == sorted(event_ats)
     _assert_no_prose_or_ranking_keys(out)
+
+
+def test_workflow_batch_shared_context_safety_and_geocentric_unknown_time() -> None:
+    """Shared context never breaks hellenistic/unknown-time HD, and Western unknown-time accepts timezone alone."""
+    res = fatebridge.batch(
+        as_of="2026-10-12T12:00:00+08:00",
+        subjects={
+            "timed": {
+                "gender": "male",
+                "birth_date": "1990-05-15",
+                "birth_hour": 10,
+                "birth_minute": 30,
+                "birth_place": "北京",
+            },
+            "unk_tz_only": {
+                "gender": "female",
+                "birth_date": "2024-03-20",
+                "birth_time_unknown": True,
+                "birth_timezone": "UTC",
+            },
+        },
+        context={
+            "analysis_year": 2026,
+            "analysis_month": 5,
+            "analysis_day": 15,
+            "analysis_hour": 12,
+            "analysis_place": "北京",
+        },
+        calls=[
+            {
+                "id": "hellenistic",
+                "tool": "western_specialized_chart",
+                "subject": "timed",
+                "arguments": {"chart_kind": "hellenistic"},
+            },
+            {"id": "hd_unk", "tool": "human_design", "subject": "unk_tz_only"},
+            {"id": "astro_unk", "tool": "astrology_chart", "subject": "unk_tz_only"},
+            {"id": "transit_unk", "tool": "transit_chart", "subject": "unk_tz_only"},
+        ],
+    )
+    assert res["status"] == "ok", res
+    assert res["failed"] == 0
+    by_id = {row["id"]: row["result"] for row in res["results"]}
+    assert by_id["astro_unk"]["status"] == "partial"
+    assert by_id["astro_unk"]["angles"] is None
+    assert by_id["astro_unk"]["person_info"]["birth_longitude"] is None
+    assert by_id["astro_unk"]["person_info"]["birth_latitude"] is None
+    assert by_id["transit_unk"]["status"] == "partial"
+    assert by_id["transit_unk"]["house_emphasis"] is None
+
+    rel = fatebridge.run(
+        "relationship_chart",
+        {
+            "inner_birth_date": "2024-03-20",
+            "inner_birth_time_unknown": True,
+            "inner_birth_timezone": "UTC",
+            "outer_birth_date": "1992-03-02",
+            "outer_birth_time_unknown": True,
+            "outer_birth_timezone": "UTC",
+        },
+    )
+    assert rel["status"] == "partial"
+    assert rel["relationship_profile"]["mode_status"] == "partial_birth_time_unknown"
+    assert rel["coverage"]["inner_birth_time_unknown"] is True
+    assert rel["coverage"]["outer_birth_time_unknown"] is True
+    comp = fatebridge.run(
+        "relationship_chart",
+        {
+            "relative_mode": "composite",
+            "inner_birth_date": "2024-03-20",
+            "inner_birth_time_unknown": True,
+            "inner_birth_timezone": "UTC",
+            "outer_birth_date": "1992-03-02",
+            "outer_birth_time_unknown": True,
+            "outer_birth_timezone": "UTC",
+        },
+    )
+    assert comp["status"] == "partial"
+    assert comp["chart"]["angles"] is None
+    err = fatebridge.run(
+        "relationship_chart",
+        {
+            "relative_mode": "timespace",
+            "inner_birth_date": "2024-03-20",
+            "inner_birth_time_unknown": True,
+            "inner_birth_timezone": "UTC",
+            "outer_birth_date": "1992-03-02",
+            "outer_birth_time_unknown": True,
+            "outer_birth_timezone": "UTC",
+        },
+    )
+    assert err["error_code"] == "validation_error"
+    assert err["issues"][0]["code"] == "missing_coordinates"

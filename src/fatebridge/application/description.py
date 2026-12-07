@@ -762,14 +762,26 @@ def _leaf_first_field_names(request_model: type[BaseModel]) -> list[str]:
 
 def _collect_input_constraints(request_model: type[BaseModel]) -> list[str]:
     """Collect deduplicated formal cross-field constraints across the request MRO."""
+    has_window = "birth_time_window" in request_model.model_fields
+    legacy_hour_rule = (
+        "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second; "
+        "otherwise birth_hour is required"
+    )
+    window_hour_rule = (
+        "provide birth_hour, birth_time_window, or birth_time_unknown=true (mutually exclusive); "
+        "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second"
+    )
     constraints: list[str] = []
     for cls in reversed(request_model.__mro__):
         raw = getattr(cls, "input_constraints", None)
         if not isinstance(raw, tuple):
             continue
         for item in raw:
-            if isinstance(item, str) and item and item not in constraints:
-                constraints.append(item)
+            if isinstance(item, str) and item:
+                if has_window and item == legacy_hour_rule:
+                    item = window_hour_rule
+                if item not in constraints:
+                    constraints.append(item)
     return constraints
 
 
@@ -901,14 +913,19 @@ def _model_body_skeleton(
     model: type[BaseModel],
     omit_tree: dict[str, object] | None,
     seen: frozenset[type[BaseModel]],
+    *,
+    depth: int = 0,
+    max_depth: int = 2,
 ) -> str:
-    """Recursively expand core visible fields of a BaseModel with cycle protection."""
+    """Recursively expand core visible fields of a BaseModel with cycle and depth bounds."""
     if model in seen:
         return model.__name__
     next_seen = seen | {model}
     vis = _visible_model_fields(model, omit_tree)
     if not vis:
         return "{}"
+    if depth >= max_depth or len(vis) >= 15:
+        return "{" + ", ".join(cfn for cfn, _ in vis) + "}"
     star_omit = _child_omit_tree(omit_tree, "*")
     parts = [
         _nested_child_skeleton(
@@ -916,6 +933,8 @@ def _model_body_skeleton(
             cann,
             _merge_omit_trees(_child_omit_tree(omit_tree, cfn), star_omit),
             next_seen,
+            depth=depth + 1,
+            max_depth=max_depth,
         )
         for cfn, cann in vis
     ]
@@ -927,6 +946,9 @@ def _nested_child_skeleton(
     annotation: object,
     sub_omit: dict[str, object] | None,
     seen: frozenset[type[BaseModel]],
+    *,
+    depth: int = 1,
+    max_depth: int = 2,
 ) -> str:
     unwrapped = unwrap_optional(annotation)
     origin = get_origin(unwrapped)
@@ -937,7 +959,11 @@ def _nested_child_skeleton(
             base = unwrap_annotated(branch)
             if isinstance(base, type) and issubclass(base, BaseModel):
                 if not is_audit_model(base):
-                    model_branches.append(_model_body_skeleton(base, sub_omit, seen))
+                    model_branches.append(
+                        _model_body_skeleton(
+                            base, sub_omit, seen, depth=depth, max_depth=max_depth
+                        )
+                    )
         if model_branches:
             deduped = list(dict.fromkeys(model_branches))
             if len(deduped) == 1:
@@ -950,15 +976,24 @@ def _nested_child_skeleton(
         inner = unwrap_optional(args[0]) if args else None
         if isinstance(inner, type) and issubclass(inner, BaseModel):
             star_omit = _child_omit_tree(sub_omit, "*")
-            return f"{fname}: [{_model_body_skeleton(inner, star_omit, seen)}]"
+            return (
+                f"{fname}: ["
+                f"{_model_body_skeleton(inner, star_omit, seen, depth=depth, max_depth=max_depth)}]"
+            )
     if origin is dict:
         args = get_args(unwrapped)
         val = unwrap_optional(args[1]) if len(args) == 2 else None
         if isinstance(val, type) and issubclass(val, BaseModel):
             star_omit = _child_omit_tree(sub_omit, "*")
-            return f"{fname}: dict[str, {_model_body_skeleton(val, star_omit, seen)}]"
+            return (
+                f"{fname}: dict[str, "
+                f"{_model_body_skeleton(val, star_omit, seen, depth=depth, max_depth=max_depth)}]"
+            )
     if isinstance(unwrapped, type) and issubclass(unwrapped, BaseModel):
-        return f"{fname}: {_model_body_skeleton(unwrapped, sub_omit, seen)}"
+        return (
+            f"{fname}: "
+            f"{_model_body_skeleton(unwrapped, sub_omit, seen, depth=depth, max_depth=max_depth)}"
+        )
     return fname
 
 

@@ -375,6 +375,11 @@ def calculate_compatibility_analysis(
                 }
             }
             omitted_components.extend([f"{role}.hour_pillar", f"{role}.hour_ten_gods"])
+            sens_pillars = cov.get("boundary_sensitive_pillars") or []
+            if sens_pillars:
+                for pos in sens_pillars:
+                    omitted_components.append(f"{role}.{pos}_pillar")
+                omitted_components.append(f"{role}.element_distribution")
             for warning in cov.get("boundary_warnings", []):
                 boundary_warnings.append(f"[{role}] {warning}")
             if "day" in cov.get("boundary_sensitive_pillars", []):
