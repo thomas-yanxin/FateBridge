@@ -900,7 +900,7 @@ def _resolve_requested_tools(
     records: list[ServiceResult] = []
     unmatched: list[dict[str, object]] = []
     for raw_name in requested_names:
-        name = "batch" if (raw_name == "run_batch" and batch_allowed) else raw_name
+        name = "batch" if raw_name == "run_batch" else raw_name
         if name == "batch" and batch_allowed:
             batch_rec = describe_batch_interface(detail=effective_detail, specs=pool)
             batch_rec.pop("detail", None)

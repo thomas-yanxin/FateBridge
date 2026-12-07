@@ -92,13 +92,20 @@ def _resolve_sukuyo_window_time(
     minute: int,
     tz: str | None,
     window: list[str] | None,
+    unknown: bool = False,
     offset_hours: int,
 ) -> tuple[str | None, dict[str, Any] | None]:
-    if window is None:
+    if window is None and not unknown:
         return (f"{hour:02d}:{minute:02d}:00" if hour is not None else None), None
-    pts = tuple(
-        (h, m, 0) for h, m in sample_window_times(window[0], window[1], step_minutes=30)
-    )
+    if window is not None:
+        pts: tuple[tuple[int, int, int], ...] = tuple(
+            (h, m, 0)
+            for h, m in sample_window_times(window[0], window[1], step_minutes=30)
+        )
+        mode_meta: dict[str, object] = {"window": list(window)}
+    else:
+        pts = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
+        mode_meta = {"mode": "birth_time_unknown"}
     probes = resolve_civil_day_probes(year, month, day, tz or "+08:00", pts)
     host_dates = {
         (
@@ -111,12 +118,12 @@ def _resolve_sukuyo_window_time(
     if len(host_dates) == 1:
         h0, m0, _ = pts[0]
         return f"{h0:02d}:{m0:02d}:00", {
-            "window": list(window),
+            **mode_meta,
             "sample_count": len(probes),
             "host_date_invariant": True,
         }
     return None, {
-        "window": list(window),
+        **mode_meta,
         "sample_count": len(probes),
         "host_date_invariant": False,
         "possible_host_dates": [d.isoformat() for d in sorted(host_dates)],
@@ -130,6 +137,7 @@ def calculate_sukuyo_compatibility(
     person1_birth_month: int,
     person1_birth_day: int,
     person1_birth_hour: int | None = None,
+    person1_birth_time_unknown: bool = False,
     person1_birth_time_window: list[str] | None = None,
     person1_birth_minute: int = 0,
     person1_birth_timezone: str | None = None,
@@ -138,6 +146,7 @@ def calculate_sukuyo_compatibility(
     person2_birth_month: int,
     person2_birth_day: int,
     person2_birth_hour: int | None = None,
+    person2_birth_time_unknown: bool = False,
     person2_birth_time_window: list[str] | None = None,
     person2_birth_minute: int = 0,
     person2_birth_timezone: str | None = None,
@@ -165,6 +174,7 @@ def calculate_sukuyo_compatibility(
         minute=person1_birth_minute,
         tz=person1_birth_timezone,
         window=person1_birth_time_window,
+        unknown=person1_birth_time_unknown,
         offset_hours=basis_offset,
     )
     p2_date = (
@@ -178,6 +188,7 @@ def calculate_sukuyo_compatibility(
         minute=person2_birth_minute,
         tz=person2_birth_timezone,
         window=person2_birth_time_window,
+        unknown=person2_birth_time_unknown,
         offset_hours=basis_offset,
     )
     contexts = [
@@ -218,6 +229,8 @@ def calculate_sukuyo_compatibility(
 
     basis_parameters(calendar_basis)
     resolved = first is not None and second is not None
+    partial_calendar = any(ctx.get("status") == "partial" for ctx in contexts)
+    is_partial = not resolved or partial_calendar
     forward: dict[str, Any] = (
         relation_between_su27(first, second, distance_rule=distance_rule)
         if resolved and first is not None and second is not None
@@ -233,7 +246,7 @@ def calculate_sukuyo_compatibility(
     )
     result: dict[str, Any] = {
         "analysis_type": "宿曜双人相性 / T1299三九法",
-        "status": "computed" if resolved else "partial",
+        "status": "partial" if is_partial else "complete",
         "su27_basis": contexts[0]["mansion_method_id"],
         "person1": people[0],
         "person2": people[1],
@@ -242,14 +255,40 @@ def calculate_sukuyo_compatibility(
         "person2_to_person1": reverse,
         "candidate_relation_analysis": candidate_analysis,
     }
+    if is_partial:
+        unavail: list[str] = []
+        if first is None:
+            unavail.append("person1.natal_su27")
+        if second is None:
+            unavail.append("person2.natal_su27")
+        if not resolved:
+            unavail.extend(["pair", "person1_to_person2", "person2_to_person1"])
+        result["unavailable_fields"] = unavail
     if calendar_basis != "chinese_hko_utc08":
         result["calendar_basis"] = calendar_basis
     win_meta = {
+        k: v
+        for k, v in (
+            ("person1", p1_win_meta if person1_birth_time_window is not None else None),
+            ("person2", p2_win_meta if person2_birth_time_window is not None else None),
+        )
+        if v is not None
+    }
+    cov_meta = {
         k: v
         for k, v in (("person1", p1_win_meta), ("person2", p2_win_meta))
         if v is not None
     }
     if win_meta:
         result["birth_time_window"] = win_meta
-        result["coverage"] = {"mode": "birth_time_window", "persons": win_meta}
+    if cov_meta:
+        cov_mode = (
+            "birth_time_window"
+            if (
+                person1_birth_time_window is not None
+                or person2_birth_time_window is not None
+            )
+            else "birth_time_unknown"
+        )
+        result["coverage"] = {"mode": cov_mode, "persons": cov_meta}
     return result

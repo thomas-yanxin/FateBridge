@@ -12,9 +12,10 @@ from fatebridge.core.requests.base import (
     apply_place_location,
 )
 from fatebridge.core.requests.birth import (
-    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
     BirthTimeWindowMixin,
     CanonicalBirthPersonMixin,
+    OptionalUnknownBirthHour,
+    OptionalUnknownBirthHourMixin,
 )
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.civil_clock import resolve_civil_clock
@@ -94,7 +95,7 @@ class VedicChartRequest(
     birth_year: int = Field(ge=1800, le=2399, description="公历出生年")
     birth_month: int = Field(ge=1, le=12, description="公历出生月")
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
     birth_time_unknown: bool = Field(
         default=False,
         description="明确声明出生时刻未知；仅在为 true 时允许省略 birth_hour，按当日全天区间评估月宿与星座不变性并置空宫位与分盘",
@@ -185,6 +186,7 @@ class VedicChartRequest(
 
 class VimshottariDashaRequest(
     BirthTimeWindowMixin,
+    OptionalUnknownBirthHourMixin,
     TimeWindowMixin,
     CanonicalBirthPersonMixin,
     FateBridgeBaseRequest,
@@ -197,7 +199,7 @@ class VimshottariDashaRequest(
     birth_year: int = Field(ge=1800, le=2399, description="公历出生年")
     birth_month: int = Field(ge=1, le=12, description="公历出生月")
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
     birth_second: int = Field(
         default=0,
@@ -262,11 +264,5 @@ class VimshottariDashaRequest(
 
     @model_validator(mode="after")
     def _resolve_birth_location(self) -> "VimshottariDashaRequest":
-        if self.birth_hour is None and self.birth_time_window is None:
-            raise PydanticCustomError(
-                "missing_birth_hour",
-                "缺少出生时辰 birth_hour；如仅知大概时段请提供 birth_time_window",
-                {"path": "birth_hour"},
-            )
         _resolve_jyotish_birth_location(self)
         return self

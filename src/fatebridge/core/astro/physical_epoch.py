@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone, tzinfo
 from fractions import Fraction
 from functools import lru_cache
+from threading import Lock
 from typing import Any
 
 from fatebridge.core.astro import runtime
@@ -96,7 +97,9 @@ def _compiled_leap_spans(
     return min_start, max_stop, tuple(spans)
 
 
+_LEAP_TABLE_LOCK = Lock()
 _LAST_LEAP_TABLE_ID: int | None = None
+_LAST_LEAP_TABLE_REF: object = None
 _LAST_LEAP_SPANS: (
     tuple[
         float,
@@ -114,16 +117,23 @@ def _leap_spans_for(
     float,
     tuple[tuple[float, float, Fraction, Fraction, int, str], ...],
 ]:
-    global _LAST_LEAP_TABLE_ID, _LAST_LEAP_SPANS
-    if _LAST_LEAP_SPANS is not None and id(entries) == _LAST_LEAP_TABLE_ID:
-        return _LAST_LEAP_SPANS
+    global _LAST_LEAP_TABLE_ID, _LAST_LEAP_TABLE_REF, _LAST_LEAP_SPANS
+    with _LEAP_TABLE_LOCK:
+        if (
+            _LAST_LEAP_SPANS is not None
+            and entries is _LAST_LEAP_TABLE_REF
+            and id(entries) == _LAST_LEAP_TABLE_ID
+        ):
+            return _LAST_LEAP_SPANS
     raw_entries = tuple(
         (entry["effective_date"], int(entry["tai_minus_utc_seconds"]))
         for entry in entries
     )
     res = _compiled_leap_spans(raw_entries)
-    _LAST_LEAP_TABLE_ID = id(entries)
-    _LAST_LEAP_SPANS = res
+    with _LEAP_TABLE_LOCK:
+        _LAST_LEAP_TABLE_ID = id(entries)
+        _LAST_LEAP_TABLE_REF = entries
+        _LAST_LEAP_SPANS = res
     return res
 
 

@@ -174,6 +174,7 @@ SPECS: list[ToolSpec] = [
         tradition="ziwei",
         intent=("compatibility",),
         input_modes=("pair_birth", "birth_date_only"),
+        cpu_bound=True,
         keywords=(
             "紫微合盘",
             "双向飞星",

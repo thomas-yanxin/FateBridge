@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, JsonValue, ValidationInfo, model_validator
 
@@ -824,6 +824,8 @@ class LiurenYearlyTimingOutput(ProjectedOutput, RenAnchoredOutput):
 
 class LiurenUnifiedOutput(ProjectedOutput, Liuren, RenAnchoredOutput):
     run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
+    unavailable_fields: list[str] | None = None
     analysis_context: Annotated[SanShiAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None

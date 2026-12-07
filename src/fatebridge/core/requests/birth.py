@@ -278,19 +278,8 @@ class CanonicalBirthPersonMixin(BirthDateShorthandMixin):
         )
 
 
-class BirthClockBase(CanonicalBirthPersonMixin, FateBridgeBaseRequest):
-    """Shared birth clock and optional place/longitude fields across domains."""
-
-    input_profile: ClassVar[str | None] = "birth_clock"
-    profile_fields: ClassVar[tuple[str, ...] | None] = (
-        "birth_year",
-        "birth_month",
-        "birth_day",
-        "birth_hour",
-        "birth_minute",
-        "birth_timezone",
-        "birth_place",
-    )
+class _BirthClockFieldsBase(CanonicalBirthPersonMixin, FateBridgeBaseRequest):
+    """Shared birth clock and optional place/longitude fields (excluding birth_hour)."""
 
     name: str | None = Field(
         default=None,
@@ -299,7 +288,6 @@ class BirthClockBase(CanonicalBirthPersonMixin, FateBridgeBaseRequest):
     birth_year: int = Field(description="Birth year")
     birth_month: int = Field(ge=1, le=12, description="Birth month (1-12)")
     birth_day: int = Field(ge=1, le=31, description="Birth day (1-31)")
-    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
     birth_minute: int = Field(default=0, ge=0, le=59, description="Birth minute (0-59)")
     birth_time: str | None = Field(
         default=None,
@@ -331,8 +319,25 @@ class BirthClockBase(CanonicalBirthPersonMixin, FateBridgeBaseRequest):
         )
 
 
-class FateBridgeRequest(BirthClockBase):
-    """Request model for individual destiny analysis"""
+class BirthClockBase(_BirthClockFieldsBase):
+    """Shared birth clock and optional place/longitude fields across domains."""
+
+    input_profile: ClassVar[str | None] = "birth_clock"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "birth_year",
+        "birth_month",
+        "birth_day",
+        "birth_hour",
+        "birth_minute",
+        "birth_timezone",
+        "birth_place",
+    )
+
+    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
+
+
+class _FateBridgeRequestFields(_BirthClockFieldsBase):
+    """Shared individual destiny request fields (excluding birth_hour)."""
 
     gender: Gender | None = Field(
         default="unknown",
@@ -356,7 +361,7 @@ class FateBridgeRequest(BirthClockBase):
     )
 
     @model_validator(mode="after")
-    def _validate_birth_place_lookup(self) -> FateBridgeRequest:
+    def _validate_birth_place_lookup(self) -> _FateBridgeRequestFields:
         place_text = (self.birth_place or "").strip()
         has_explicit_timezone = (
             "birth_timezone" in self.model_fields_set
@@ -375,7 +380,13 @@ class FateBridgeRequest(BirthClockBase):
         return self
 
 
-class BaziClockRequest(FateBridgeRequest):
+class FateBridgeRequest(_FateBridgeRequestFields):
+    """Request model for individual destiny analysis"""
+
+    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
+
+
+class BaziClockRequest(_FateBridgeRequestFields):
     """Known clock components and explicit civil-offset selection for BaZi."""
 
     input_profile: ClassVar[str | None] = "bazi_clock"
@@ -447,12 +458,14 @@ class BaziClockRequest(FateBridgeRequest):
         return self
 
 
-OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD = Field(
-    default=None,
-    ge=0,
-    le=23,
-    description="Birth hour (0-23); omit only when birth_time_unknown=True",
-)
+OptionalUnknownBirthHour = Annotated[
+    int | None,
+    Field(
+        ge=0,
+        le=23,
+        description="Birth hour (0-23); omit only when birth_time_unknown=True",
+    ),
+]
 
 
 class OptionalUnknownBirthHourMixin(BaseModel):
@@ -474,7 +487,10 @@ class OptionalUnknownBirthHourMixin(BaseModel):
             if (
                 self.birth_hour is not None
                 or "birth_minute" in self.model_fields_set
-                or getattr(self, "birth_second", None) is not None
+                or (
+                    "birth_second" in self.model_fields_set
+                    and getattr(self, "birth_second", None) is not None
+                )
             ):
                 raise PydanticCustomError(
                     "conflicting_unknown_birth_time",
@@ -594,8 +610,8 @@ class RelativePairBirthTimeWindowMixin(BaseModel):
 AstroBirthYear = Annotated[int, Field(ge=MINYEAR, le=MAXYEAR)]
 
 
-class AstroBirthBase(BirthClockBase):
-    """Shared astrology birth request with optional coordinates."""
+class _AstroBirthBaseFields(_BirthClockFieldsBase):
+    """Shared astrology birth fields with optional coordinates (excluding birth_hour)."""
 
     name: str | None = Field(default=None, description="Name (optional)")
     birth_year: AstroBirthYear = Field(description="Birth year, e.g., 1990")
@@ -631,6 +647,12 @@ class AstroBirthBase(BirthClockBase):
         )
 
 
+class AstroBirthBase(_AstroBirthBaseFields):
+    """Shared astrology birth request with optional coordinates."""
+
+    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
+
+
 class RequiredBirthLocationMixin(BaseModel):
     """Require birth_place OR (birth_longitude and birth_latitude) at request validation."""
 
@@ -659,8 +681,8 @@ class RequiredBirthLocationMixin(BaseModel):
         return self
 
 
-class AstroBirthRequest(RequiredBirthLocationMixin, AstroBirthBase):
-    """Base birth request model accepting coordinates or a supported birth_place."""
+class _AstroBirthRequestFields(RequiredBirthLocationMixin, _AstroBirthBaseFields):
+    """Base birth fields accepting coordinates or a supported birth_place (excluding birth_hour)."""
 
     birth_second: int | None = Field(
         default=None,
@@ -699,3 +721,9 @@ class AstroBirthRequest(RequiredBirthLocationMixin, AstroBirthBase):
                 }
             )
         )
+
+
+class AstroBirthRequest(_AstroBirthRequestFields):
+    """Base birth request model accepting coordinates or a supported birth_place."""
+
+    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")

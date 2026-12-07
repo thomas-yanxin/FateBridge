@@ -16,6 +16,7 @@ from mcp.types import CallToolRequestParams, ToolAnnotations
 from pydantic import Field, ValidationError
 from starlette.applications import Starlette
 from starlette.middleware import Middleware as ASGIMiddleware
+from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -34,6 +35,7 @@ from fatebridge.utils.runtime import (
     get_mcp_path,
     get_mcp_port,
     get_mcp_transport,
+    parse_allowed_origins,
     parse_api_keys,
 )
 
@@ -357,10 +359,27 @@ def create_mcp_http_app(
     if not normalized_path.startswith("/"):
         normalized_path = f"/{normalized_path}"
     server = create_mcp_app(families)
-    middleware: list[ASGIMiddleware] = []
+    header_name = get_api_key_header_name()
+    middleware: list[ASGIMiddleware] = [
+        ASGIMiddleware(
+            CORSMiddleware,
+            allow_origins=parse_allowed_origins(),
+            allow_credentials=False,
+            allow_methods=["POST", "GET", "DELETE", "OPTIONS"],
+            allow_headers=[
+                "Content-Type",
+                "Accept",
+                header_name,
+                "Mcp-Session-Id",
+                "MCP-Protocol-Version",
+                "Last-Event-ID",
+            ],
+            expose_headers=["Mcp-Session-Id"],
+        )
+    ]
     if apply_auth:
         authenticator = ApiKeyAuthenticator(
-            header_name=get_api_key_header_name(),
+            header_name=header_name,
             api_keys=parse_api_keys(),
         )
         if authenticator.is_enabled:
@@ -369,7 +388,7 @@ def create_mcp_http_app(
             )
     http_app: Starlette = server.http_app(
         path=normalized_path,
-        middleware=middleware or None,
+        middleware=middleware,
         transport="streamable-http",
     )
     return http_app

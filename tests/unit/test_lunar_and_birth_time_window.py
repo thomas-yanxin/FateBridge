@@ -619,7 +619,7 @@ def test_birth_time_window_across_compatibility_tools() -> None:
     bz_single = fatebridge.run(
         "bazi_compatibility",
         {
-            "person1_birth_date": "1990-05-15",
+            "person1_birth_date": "1992-05-15",
             "person1_birth_time_window": ["07:15", "08:45"],
             "person1_birth_place": "北京",
             "person1_gender": "male",
@@ -655,7 +655,7 @@ def test_birth_time_window_across_compatibility_tools() -> None:
     zw_single = fatebridge.run(
         "ziwei_compatibility",
         {
-            "person1_birth_date": "1990-05-15",
+            "person1_birth_date": "1992-05-15",
             "person1_birth_time_window": ["07:15", "08:45"],
             "person1_birth_place": "北京",
             "person1_gender": "male",
@@ -731,7 +731,7 @@ def test_birth_time_window_across_compatibility_tools() -> None:
             "person2_birth_timezone": "Asia/Shanghai",
         },
     )
-    assert sk_win["status"] == "computed"
+    assert sk_win["status"] == "complete"
     assert sk_win["birth_time_window"]["person1"]["host_date_invariant"] is True
 
 
@@ -740,7 +740,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
     bt_yearly = fatebridge.run(
         "bazi_timing",
         {
-            "birth_date": "1990-05-15",
+            "birth_date": "1992-05-15",
             "birth_time_window": ["07:15", "08:45"],
             "birth_place": "北京",
             "gender": "male",
@@ -754,7 +754,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
     bt_luck = fatebridge.run(
         "bazi_timing",
         {
-            "birth_date": "1990-05-15",
+            "birth_date": "1992-05-15",
             "birth_time_window": ["07:15", "08:45"],
             "birth_place": "北京",
             "gender": "male",
@@ -770,7 +770,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
     zw_single = fatebridge.run(
         "ziwei_timing",
         {
-            "birth_date": "1990-05-15",
+            "birth_date": "1992-05-15",
             "birth_time_window": ["07:15", "08:45"],
             "birth_place": "北京",
             "gender": "male",
@@ -845,7 +845,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
     ct_win = fatebridge.run(
         "cross_tradition_timeline",
         {
-            "birth_date": "1990-05-15",
+            "birth_date": "1992-05-15",
             "birth_time_window": ["07:15", "08:45"],
             "birth_place": "北京",
             "gender": "male",
@@ -906,7 +906,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
     assert batch_win["status"] == "ok", batch_win
 
     batch_unk_err = fatebridge.batch(
-        [{"id": "zt", "tool": "ziwei_timing", "subject": "unk"}],
+        [{"id": "ac", "tool": "astrocartography", "subject": "unk"}],
         subjects={
             "unk": {
                 "birth_date": "1990-05-15",

@@ -289,10 +289,16 @@ class RequiredAnalysisClockFields(BaseModel):
         return self
 
     def service_inputs(self) -> dict[str, object]:
-        parent_fn = getattr(super(), "service_inputs", None)
-        data = dict(parent_fn()) if callable(parent_fn) else self.model_dump()
-        data.pop("analysis_place", None)
-        return data
+        return _service_inputs_without_analysis_place(self, RequiredAnalysisClockFields)
+
+
+def _service_inputs_without_analysis_place(
+    model: BaseModel, owner_cls: type[BaseModel]
+) -> dict[str, object]:
+    parent_fn = getattr(super(owner_cls, model), "service_inputs", None)
+    data = dict(parent_fn()) if callable(parent_fn) else model.model_dump()
+    data.pop("analysis_place", None)
+    return data
 
 
 class WesternChartSystemFields(BaseModel):
@@ -380,10 +386,7 @@ class AnalysisLocationMixin(BaseModel):
         return self
 
     def service_inputs(self) -> dict[str, object]:
-        parent_fn = getattr(super(), "service_inputs", None)
-        data = dict(parent_fn()) if callable(parent_fn) else self.model_dump()
-        data.pop("analysis_place", None)
-        return data
+        return _service_inputs_without_analysis_place(self, AnalysisLocationMixin)
 
 
 EarthlyBranch = Literal[

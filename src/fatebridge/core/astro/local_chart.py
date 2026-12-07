@@ -15,6 +15,7 @@ from fatebridge.core.astro.geometry import (
 from fatebridge.core.astro.house_geometry import HouseGeometry, HouseRecord
 from fatebridge.utils.civil_clock import parse_local_datetime, resolve_civil_clock
 from fatebridge.utils.civil_time import normalize_date_text, normalize_time_text
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_coordinates
 
 ZODIAC_SIGN_CN = {
@@ -56,6 +57,12 @@ def build_local_astro_birth_info(
     else:
         moment = parse_local_datetime(date_text, time_text, timezone_name)
     latitude, longitude = resolve_coordinates(lat=lat, lon=lon)
+    if latitude is None or longitude is None:
+        missing_axis = "latitude" if latitude is None else "longitude"
+        raise ParameterError(
+            "需要提供完整经纬度（latitude 与 longitude），不能使用默认坐标。",
+            [{"path": missing_axis, "code": "missing_coordinates"}],
+        )
     birth_info = build_astro_birth_info(
         birth_year=moment.year,
         birth_month=moment.month,

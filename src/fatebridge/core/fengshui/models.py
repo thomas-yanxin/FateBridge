@@ -1814,6 +1814,7 @@ class BazhaiLayer(PartialOutput):
 
 class JinsuoLayer(PartialOutput):
     status: Literal["complete", "partial"] | None = None
+    twenty_four_mountains: dict[str, Object] | None = None
     feature_findings: list[Object] | None = None
     palace_summary: Object | None = None
     missing_inputs: list[str] | None = None

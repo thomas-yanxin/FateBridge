@@ -852,6 +852,9 @@ class SuzhanAnalysisContext(PartialOutput):
 
 class SuzhanOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
+    unavailable_fields: list[str] | None = None
+    coverage: dict[str, OpenJsonValue] | None = None
     analysis_context: Annotated[SuzhanAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     astronomy: SuzhanAstronomy | None = None
@@ -873,4 +876,5 @@ class SukuyoCompatibilityOutput(ProjectedOutput):
     person2: Annotated[SukuyoPerson | None, FULL_FACT] = None
     person2_to_person1: SukuyoRelation | None = None
     status: Annotated[str | None, FULL_FACT] = None
+    unavailable_fields: list[str] | None = None
     su27_basis: str | None = None

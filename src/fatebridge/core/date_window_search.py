@@ -5,11 +5,13 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, time, timedelta
+from datetime import timezone as dt_timezone
 from fractions import Fraction
 from functools import lru_cache
 from typing import Literal, TypedDict
+from zoneinfo import ZoneInfo
 
-from dateutil.tz import resolve_imaginary
+from dateutil import tz as dateutil_tz
 
 from fatebridge.core.almanac import (
     LUNAR_SUPPORTED_SOLAR_END,
@@ -187,7 +189,9 @@ def _normalize_body(raw: str, *, path: str) -> str:
     canonical = canonical_body_id(cleaned)
     if canonical in _VEDIC_BODY_ALIAS:
         canonical = _VEDIC_BODY_ALIAS[canonical]
-    if canonical in _SUPPORTED_BODIES and _resolve_swe_body_id(canonical) is not None:
+    if canonical in _SUPPORTED_BODIES and (
+        canonical == "south_node" or _resolve_swe_body_id(canonical) is not None
+    ):
         return canonical
     raise ParameterError(
         f"不支持的星体名称: {raw!r}",
@@ -224,14 +228,22 @@ def _parse_reference_clock(raw: str) -> time:
         ) from error
 
 
-def _resolve_local_instant(
+def _local_clock_exists(localized: datetime) -> bool:
+    if isinstance(localized.tzinfo, (ZoneInfo, dt_timezone)):
+        before = localized.replace(fold=0).utcoffset()
+        after = localized.replace(fold=1).utcoffset()
+        return before is not None and after is not None and after <= before
+    return bool(dateutil_tz.datetime_exists(localized))
+
+
+def _resolve_existing_local_instant(
     civil_date: date, local_clock: time, tz_name: str
-) -> datetime:
+) -> datetime | None:
     naive = datetime.combine(civil_date, local_clock)
     localized = localize_datetime(naive, tz_name)
-    resolved = resolve_imaginary(localized)
-    assert isinstance(resolved, datetime)
-    return resolved
+    if not _local_clock_exists(localized):
+        return None
+    return localized
 
 
 def _shichen_for_hour(hour: int) -> str:
@@ -427,8 +439,22 @@ def search_date_window(
     only_solar_term_days = bool(alm_cfg.get("only_solar_term_days", False))
     lunar_month_raw = alm_cfg.get("lunar_month")
     lunar_day_raw = alm_cfg.get("lunar_day")
-    lunar_month = int(lunar_month_raw) if isinstance(lunar_month_raw, int) else None
-    lunar_day = int(lunar_day_raw) if isinstance(lunar_day_raw, int) else None
+    if isinstance(lunar_month_raw, bool) or (
+        lunar_month_raw is not None and not isinstance(lunar_month_raw, int)
+    ):
+        raise ParameterError(
+            f"almanac.lunar_month 须为 1–12 整数，收到 {lunar_month_raw!r}",
+            [{"path": "almanac.lunar_month", "code": "invalid_lunar_month"}],
+        )
+    if isinstance(lunar_day_raw, bool) or (
+        lunar_day_raw is not None and not isinstance(lunar_day_raw, int)
+    ):
+        raise ParameterError(
+            f"almanac.lunar_day 须为 1–30 整数，收到 {lunar_day_raw!r}",
+            [{"path": "almanac.lunar_day", "code": "invalid_lunar_day"}],
+        )
+    lunar_month = int(lunar_month_raw) if lunar_month_raw is not None else None
+    lunar_day = int(lunar_day_raw) if lunar_day_raw is not None else None
     if lunar_month is not None and not 1 <= lunar_month <= 12:
         raise ParameterError(
             f"almanac.lunar_month 须在 1–12 之间，收到 {lunar_month}",
@@ -575,7 +601,18 @@ def search_date_window(
     if ved_cfg.get("tithi_in"):
         tithi_in = []
         for raw_t in _obj_seq(ved_cfg["tithi_in"]):
-            t_num = int(str(raw_t))
+            if isinstance(raw_t, bool):
+                raise ParameterError(
+                    f"tithi_in 须在 1–30 之间，收到 {raw_t!r}",
+                    [{"path": "vedic.tithi_in", "code": "invalid_tithi"}],
+                )
+            try:
+                t_num = int(str(raw_t))
+            except ValueError as error:
+                raise ParameterError(
+                    f"tithi_in 须在 1–30 之间，收到 {raw_t!r}",
+                    [{"path": "vedic.tithi_in", "code": "invalid_tithi"}],
+                ) from error
             if not 1 <= t_num <= 30:
                 raise ParameterError(
                     f"tithi_in 须在 1–30 之间，收到 {raw_t!r}",
@@ -761,31 +798,45 @@ def search_date_window(
 
         for offset in range(span_days):
             cur = start + timedelta(days=offset)
+            is_term_day = (
+                _is_solar_term_date(cur)
+                if (has_almanac_predicates and granularity != "day")
+                else False
+            )
             # Pre-check day-level Stage 1 predicates once per calendar day.
-            day_gz = ""
-            day_stem = ""
-            day_branch = ""
-            clash_branch = ""
+            base_day_gz = ""
+            late_zi_day_gz = ""
             mansion_name = ""
             lunar_raw: dict[str, object] | None = None
             month_branch_daily: str | None = None
-            jianchu_fact: dict[str, object] | None = None
-            huangdao_fact: dict[str, object] | None = None
+            day_reference_dt: datetime | None = None
+
+            def _day_level_ok(candidate_gz: str) -> bool:
+                c_stem, c_branch = candidate_gz[0], candidate_gz[1]
+                if day_pillar_set is not None and candidate_gz not in day_pillar_set:
+                    return False
+                if day_stem_set is not None and c_stem not in day_stem_set:
+                    return False
+                if day_branch_set is not None and c_branch not in day_branch_set:
+                    return False
+                c_clash = BRANCH_CONFLICTS[c_branch]
+                if exclude_clash_set is not None and c_clash in exclude_clash_set:
+                    return False
+                return True
 
             if has_almanac_predicates:
-                day_gz = get_day_ganzhi(cur.year, cur.month, cur.day)
-                day_stem, day_branch = day_gz[0], day_gz[1]
-                if day_pillar_set is not None and day_gz not in day_pillar_set:
-                    scanned_count += len(slot_clocks)
-                    continue
-                if day_stem_set is not None and day_stem not in day_stem_set:
-                    scanned_count += len(slot_clocks)
-                    continue
-                if day_branch_set is not None and day_branch not in day_branch_set:
-                    scanned_count += len(slot_clocks)
-                    continue
-                clash_branch = BRANCH_CONFLICTS[day_branch]
-                if exclude_clash_set is not None and clash_branch in exclude_clash_set:
+                base_day_gz = get_day_ganzhi(cur.year, cur.month, cur.day)
+                if granularity == "hour":
+                    next_day = cur + timedelta(days=1)
+                    late_zi_day_gz = get_day_ganzhi(
+                        next_day.year, next_day.month, next_day.day
+                    )
+                    if not (
+                        _day_level_ok(base_day_gz) or _day_level_ok(late_zi_day_gz)
+                    ):
+                        scanned_count += len(slot_clocks)
+                        continue
+                elif not _day_level_ok(base_day_gz):
                     scanned_count += len(slot_clocks)
                     continue
                 if mansion_28_set is not None:
@@ -812,59 +863,130 @@ def search_date_window(
                     or jianchu_set is not None
                     or exclude_jianchu_set is not None
                     or huangdao_only
-                ):
-                    noon_dt = _resolve_local_instant(cur, time(12, 0, 0), timezone)
-                    month_branch_daily = str(
-                        get_bazi_month_context(noon_dt, timezone)["branch"]
+                ) and (granularity == "day" or not is_term_day):
+                    ref_clock = day_clock if granularity == "day" else time(12, 0, 0)
+                    day_reference_dt = _resolve_existing_local_instant(
+                        cur, ref_clock, timezone
                     )
-                    if (
-                        month_branch_set is not None
-                        and month_branch_daily not in month_branch_set
-                    ):
-                        scanned_count += len(slot_clocks)
-                        continue
-                    jianchu_fact = dict(
-                        _compute_jianchu(day_branch, month_branch_daily)
-                    )
-                    if (
-                        jianchu_set is not None
-                        and jianchu_fact["slug"] not in jianchu_set
-                    ):
-                        scanned_count += len(slot_clocks)
-                        continue
-                    if (
-                        exclude_jianchu_set is not None
-                        and jianchu_fact["slug"] in exclude_jianchu_set
-                    ):
-                        scanned_count += len(slot_clocks)
-                        continue
-                    huangdao_fact = dict(
-                        _compute_huangdao(day_branch, month_branch_daily)
-                    )
-                    if huangdao_only and not huangdao_fact["is_huangdao"]:
-                        scanned_count += len(slot_clocks)
-                        continue
+                    if day_reference_dt is not None:
+                        month_branch_daily = str(
+                            get_bazi_month_context(day_reference_dt, timezone)["branch"]
+                        )
+                        if (
+                            month_branch_set is not None
+                            and month_branch_daily not in month_branch_set
+                        ):
+                            scanned_count += len(slot_clocks)
+                            continue
+
+                        def _day_branch_rules_ok(c_branch: str) -> bool:
+                            assert month_branch_daily is not None
+                            j_fact = _compute_jianchu(c_branch, month_branch_daily)
+                            if (
+                                jianchu_set is not None
+                                and j_fact["slug"] not in jianchu_set
+                            ):
+                                return False
+                            if (
+                                exclude_jianchu_set is not None
+                                and j_fact["slug"] in exclude_jianchu_set
+                            ):
+                                return False
+                            h_fact = _compute_huangdao(c_branch, month_branch_daily)
+                            if huangdao_only and not h_fact["is_huangdao"]:
+                                return False
+                            return True
+
+                        if granularity == "hour":
+                            if not (
+                                _day_branch_rules_ok(base_day_gz[1])
+                                or _day_branch_rules_ok(late_zi_day_gz[1])
+                            ):
+                                scanned_count += len(slot_clocks)
+                                continue
+                        elif not _day_branch_rules_ok(base_day_gz[1]):
+                            scanned_count += len(slot_clocks)
+                            continue
 
             for slot_clock, shichen_label in slot_clocks:
+                local_dt = _resolve_existing_local_instant(cur, slot_clock, timezone)
+                if (
+                    local_dt is None
+                    and granularity == "shichen"
+                    and slot_clock.hour > 0
+                ):
+                    local_dt = _resolve_existing_local_instant(
+                        cur, time(slot_clock.hour - 1, slot_clock.minute, 0), timezone
+                    )
+                if local_dt is None:
+                    continue
                 scanned_count += 1
+                slot_day_gz = (
+                    late_zi_day_gz
+                    if (granularity == "hour" and slot_clock.hour >= 23)
+                    else base_day_gz
+                )
+                slot_day_branch = slot_day_gz[1] if slot_day_gz else ""
+                slot_clash_branch = (
+                    BRANCH_CONFLICTS[slot_day_branch] if slot_day_branch else ""
+                )
                 hour_stem = ""
                 hour_branch = ""
-                if has_almanac_predicates and (
-                    hour_pillar_set is not None or hour_branch_set is not None
-                ):
-                    hour_stem, hour_branch = BaZiCalendar.calculate_hour_pillar(
-                        cur.year, cur.month, cur.day, slot_clock.hour
-                    )
-                    hour_gz = f"{hour_stem}{hour_branch}"
-                    if hour_pillar_set is not None and hour_gz not in hour_pillar_set:
+                slot_month_branch = month_branch_daily
+                slot_jianchu_fact: dict[str, object] | None = None
+                slot_huangdao_fact: dict[str, object] | None = None
+                if has_almanac_predicates:
+                    if granularity == "hour" and not _day_level_ok(slot_day_gz):
                         continue
+                    if hour_pillar_set is not None or hour_branch_set is not None:
+                        hour_stem, hour_branch = BaZiCalendar.calculate_hour_pillar(
+                            cur.year, cur.month, cur.day, slot_clock.hour
+                        )
+                        hour_gz = f"{hour_stem}{hour_branch}"
+                        if (
+                            hour_pillar_set is not None
+                            and hour_gz not in hour_pillar_set
+                        ):
+                            continue
+                        if (
+                            hour_branch_set is not None
+                            and hour_branch not in hour_branch_set
+                        ):
+                            continue
                     if (
-                        hour_branch_set is not None
-                        and hour_branch not in hour_branch_set
+                        month_branch_set is not None
+                        or jianchu_set is not None
+                        or exclude_jianchu_set is not None
+                        or huangdao_only
                     ):
-                        continue
+                        if slot_month_branch is None:
+                            slot_month_branch = str(
+                                get_bazi_month_context(local_dt, timezone)["branch"]
+                            )
+                        if (
+                            month_branch_set is not None
+                            and slot_month_branch not in month_branch_set
+                        ):
+                            continue
+                        slot_jianchu_fact = dict(
+                            _compute_jianchu(slot_day_branch, slot_month_branch)
+                        )
+                        if (
+                            jianchu_set is not None
+                            and slot_jianchu_fact["slug"] not in jianchu_set
+                        ):
+                            continue
+                        if (
+                            exclude_jianchu_set is not None
+                            and slot_jianchu_fact["slug"] in exclude_jianchu_set
+                        ):
+                            continue
+                        slot_huangdao_fact = dict(
+                            _compute_huangdao(slot_day_branch, slot_month_branch)
+                        )
+                        if huangdao_only and not slot_huangdao_fact["is_huangdao"]:
+                            continue
 
-                local_dt = _resolve_local_instant(cur, slot_clock, timezone)
                 tt_epoch = ephemeris_time(local_dt).tt
                 if tt_epoch is None:
                     raise EphemerisSourceError(
@@ -1029,31 +1151,28 @@ def search_date_window(
                     if shichen_label is not None:
                         entry["shichen"] = shichen_label
                     if has_almanac_predicates:
-                        if month_branch_daily is None:
-                            noon_dt = _resolve_local_instant(
-                                cur, time(12, 0, 0), timezone
+                        if slot_month_branch is None:
+                            slot_month_branch = str(
+                                get_bazi_month_context(local_dt, timezone)["branch"]
                             )
-                            month_branch_daily = str(
-                                get_bazi_month_context(noon_dt, timezone)["branch"]
+                        if slot_jianchu_fact is None:
+                            slot_jianchu_fact = dict(
+                                _compute_jianchu(slot_day_branch, slot_month_branch)
                             )
-                        if jianchu_fact is None:
-                            jianchu_fact = dict(
-                                _compute_jianchu(day_branch, month_branch_daily)
-                            )
-                        if huangdao_fact is None:
-                            huangdao_fact = dict(
-                                _compute_huangdao(day_branch, month_branch_daily)
+                        if slot_huangdao_fact is None:
+                            slot_huangdao_fact = dict(
+                                _compute_huangdao(slot_day_branch, slot_month_branch)
                             )
                         if not mansion_name:
                             mansion_name = compute_lunar_mansion_28(cur)["mansion"]
                         if lunar_raw is None:
                             lunar_raw = dict(fast_lunar_dict(cur))
                         alm_out: dict[str, object] = {
-                            "day_pillar": day_gz,
-                            "month_branch": month_branch_daily,
-                            "clash_branch": clash_branch,
-                            "jianchu": jianchu_fact["slug"],
-                            "is_huangdao": bool(huangdao_fact["is_huangdao"]),
+                            "day_pillar": slot_day_gz,
+                            "month_branch": slot_month_branch,
+                            "clash_branch": slot_clash_branch,
+                            "jianchu": slot_jianchu_fact["slug"],
+                            "is_huangdao": bool(slot_huangdao_fact["is_huangdao"]),
                             "mansion_28": mansion_name,
                             "lunar_month": int(str(lunar_raw["month"])),
                             "lunar_day": int(str(lunar_raw["day"])),

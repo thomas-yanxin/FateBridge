@@ -379,14 +379,15 @@ def calculate_liuren_runyear(
         annual_branch = (
             annual_node.get("earth_branch") if isinstance(annual_node, dict) else None
         )
-        if isinstance(natal_branch, str) and isinstance(annual_branch, str):
+        if isinstance(natal_branch, str) or isinstance(annual_branch, str):
             apply_year_fate_emptiness(
                 liuren["emptiness_evidence"],
-                natal=natal_branch,
-                annual=annual_branch,
+                natal=natal_branch if isinstance(natal_branch, str) else None,
+                annual=annual_branch if isinstance(annual_branch, str) else None,
             )
     payload: dict[str, Any] = {
         "analysis_type": "大六壬行年",
+        "status": "partial" if unknown_hour else "complete",
         "analysis_context": _analysis_context_payload(seed),
         "four_pillars": create_pillar_dict(seed.pillars),
         "calendar_context": seed.calendar_context,
@@ -400,11 +401,14 @@ def calculate_liuren_runyear(
             mode="date_only_hour_unknown",
             omitted_components=["birth_hour"],
         )
+        unavailable_fields = ["birth_hour"]
         if boundary_candidates:
             sensitive = list(coverage.get("boundary_sensitive_pillars") or [])
             if "year" not in sensitive:
                 sensitive.append("year")
             coverage["boundary_sensitive_pillars"] = sensitive
+            unavailable_fields.append("runyear.year_fate")
+        payload["unavailable_fields"] = unavailable_fields
         payload["coverage"] = coverage
     return payload
 

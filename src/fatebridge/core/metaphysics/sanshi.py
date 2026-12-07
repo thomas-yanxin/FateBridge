@@ -114,10 +114,23 @@ def build_sanshiunited_result(
 ) -> dict[str, Any]:
     date_text = f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
     time_text = f"{analysis_hour:02d}:{analysis_minute:02d}:{analysis_second:02d}"
-    timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
     parsed_latitude = parse_geo_coordinate(analysis_latitude, axis="latitude")
     parsed_longitude = parse_geo_coordinate(analysis_longitude, axis="longitude")
     liuren_yue_zh = _resolve_liuren_yue(liuren_yue)
+    base_seed = build_analysis_seed(
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        analysis_second=analysis_second,
+        analysis_timezone=analysis_timezone,
+        analysis_utc_offset=analysis_utc_offset,
+        analysis_longitude=parsed_longitude,
+        use_true_solar_time=bool(use_true_solar_time),
+        true_solar_explicit=true_solar_explicit,
+    )
+    timezone_name = base_seed.timezone
     input_normalized: dict[str, Any] = {
         "analysis_year": analysis_year,
         "analysis_month": analysis_month,
@@ -141,19 +154,6 @@ def build_sanshiunited_result(
         "use_true_solar_time": bool(use_true_solar_time),
         "corner_lodging": corner_lodging,
     }
-    base_seed = build_analysis_seed(
-        analysis_year=analysis_year,
-        analysis_month=analysis_month,
-        analysis_day=analysis_day,
-        analysis_hour=analysis_hour,
-        analysis_minute=analysis_minute,
-        analysis_second=analysis_second,
-        analysis_timezone=timezone_name,
-        analysis_utc_offset=analysis_utc_offset,
-        analysis_longitude=parsed_longitude,
-        use_true_solar_time=bool(use_true_solar_time),
-        true_solar_explicit=true_solar_explicit,
-    )
     ren_policy = require_ren_calendar(
         base_seed,
         month_general_override=liuren_yue_zh,

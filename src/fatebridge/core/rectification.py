@@ -275,18 +275,19 @@ def _circular_separation(lon_a: float, lon_b: float) -> float:
 def match_angle_transits(
     transit_longitudes: Mapping[str, float],
     *,
-    asc_longitude: float,
-    mc_longitude: float,
+    asc_longitude: float | None,
+    mc_longitude: float | None,
     orb_limit: float = 2.0,
 ) -> list[WesternAngleTransitHit]:
     """Match transit planets to candidate ASC/MC within orb_limit degrees."""
-    if not (math.isfinite(asc_longitude) and math.isfinite(mc_longitude)):
+    angles: list[tuple[str, float]] = []
+    if asc_longitude is not None and math.isfinite(asc_longitude):
+        angles.append(("ascendant", asc_longitude))
+    if mc_longitude is not None and math.isfinite(mc_longitude):
+        angles.append(("midheaven", mc_longitude))
+    if not angles:
         return []
     hits: list[WesternAngleTransitHit] = []
-    angles: tuple[tuple[str, float], ...] = (
-        ("ascendant", asc_longitude),
-        ("midheaven", mc_longitude),
-    )
     for body, t_lon in transit_longitudes.items():
         if not math.isfinite(t_lon):
             continue

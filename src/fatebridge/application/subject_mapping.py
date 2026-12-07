@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Mapping
 from copy import deepcopy
 from datetime import date, datetime
 from typing import Literal, Protocol, TypeVar, get_args, get_origin
@@ -148,6 +148,14 @@ def resolve_optional_place_location(
 def _resolve_model_place(
     model: BaseModel, prefix: str
 ) -> tuple[BirthPlaceResolution | None, str | None, set[str]]:
+    existing_resolved = getattr(model, "_resolved_place", None)
+    existing_filled = getattr(model, "_place_filled", None)
+    if existing_resolved is not None and existing_filled:
+        return (
+            existing_resolved,
+            getattr(model, f"{prefix}timezone"),
+            set(existing_filled),
+        )
     res, lon, lat, tz, filled = resolve_optional_place_location(
         getattr(model, f"{prefix}place"),
         getattr(model, f"{prefix}longitude"),
@@ -178,7 +186,7 @@ def _effective_place_location(
 class AnalysisContext(StrictNumericBaseModel):
     """Shared context."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", revalidate_instances="never")
 
     analysis_datetime: str | None = None
     analysis_year: int | None = None
@@ -328,7 +336,7 @@ class AnalysisContext(StrictNumericBaseModel):
 class SubjectProfile(StrictNumericBaseModel):
     """Subject profile."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", revalidate_instances="never")
 
     name: str | None = None
     full_name: str | None = None
@@ -737,12 +745,24 @@ def _map_subject_with_prefix(
         args.get(f"{prefix}birth_date") is not None
         or args.get(f"{prefix}birth_calendar") is not None
     )
-    overrides_time = not is_analysis and args.get(f"{prefix}birth_time") is not None
+    overrides_ymd_part = not is_analysis and any(
+        args.get(f"{prefix}birth_{p}") is not None for p in ("year", "month", "day")
+    )
+    overrides_time_string = (
+        not is_analysis and args.get(f"{prefix}birth_time") is not None
+    )
+    overrides_time = overrides_time_string or (
+        not is_analysis
+        and any(
+            args.get(f"{prefix}birth_{k}") is not None
+            for k in ("hour", "minute", "second")
+        )
+    )
     if not skip_clock:
         for k in _CLK_PARTS:
             if overrides_date and k in {"year", "month", "day"}:
                 continue
-            if overrides_time and k in {"hour", "minute", "second"}:
+            if overrides_time_string and k in {"hour", "minute", "second"}:
                 continue
             candidates[f"{clk_prefix}{k}"] = (
                 None
@@ -750,7 +770,7 @@ def _map_subject_with_prefix(
                 else getattr(profile, f"birth_{k}")
             )
         if not is_analysis:
-            if not overrides_date:
+            if not overrides_date and not overrides_ymd_part:
                 candidates[f"{prefix}birth_date"] = _date_string(
                     profile.birth_date,
                     profile.birth_year,
@@ -932,7 +952,8 @@ def _map_analysis_context(
             {f"analysis_{k}": getattr(context, f"analysis_{k}") for k in _CLK_PARTS}
         )
     has_ymd = any(
-        explicit_args.get(f"analysis_{k}") is not None for k in ("year", "month", "day")
+        explicit_args.get(f"analysis_{k}") is not None
+        for k in ("year", "month", "day", "hour", "minute", "second")
     )
     if (
         "analysis_datetime" in target_fields
@@ -1201,6 +1222,7 @@ def resolve_call_with_clock(
             )
             raise _param_error(msg, "subject", code)
         if policy.subject_mode == "subject_list":
+            effective_subject_fields = model_fields
             resolved.update(
                 _map_multi_subjects(
                     spec,
@@ -1231,6 +1253,7 @@ def resolve_call_with_clock(
                 and call_args.get("mode", "chart") != "yearly_timing"
                 else model_fields
             )
+            effective_subject_fields = subject_fields
             resolved.update(
                 _map_subject_with_prefix(
                     call.subject,
@@ -1245,6 +1268,8 @@ def resolve_call_with_clock(
                     explicit_args=call_args,
                 )
             )
+    else:
+        effective_subject_fields = model_fields
 
     if (
         call.subjects is not None
@@ -1287,7 +1312,11 @@ def resolve_call_with_clock(
         _enforce_unknown_birth_time(
             resolved,
             call_args,
-            model_fields,
+            (
+                effective_subject_fields
+                if prefix == "" and call.subject is not None
+                else model_fields
+            ),
             spec_name=spec.name,
             profile=profile,
             prefix=prefix,
@@ -1352,9 +1381,11 @@ def resolve_call_with_clock(
                 != local_dt.replace(fold=1 - local_dt.fold).utcoffset()
                 and "analysis_utc_offset" not in model_fields
             )
-            if (lossy_sec or lossy_fold) and not model_fields[
-                "analysis_year"
-            ].is_required():
+            if (
+                (lossy_sec or lossy_fold)
+                and "analysis_hour" in model_fields
+                and not model_fields["analysis_year"].is_required()
+            ):
                 for ck in _CLK_PARTS:
                     resolved.pop(f"analysis_{ck}", None)
                 call_as_of = _context_aware_datetime_string(context)

@@ -243,6 +243,17 @@ def _parse_nullable_float(value: str) -> float | None:
         raise argparse.ArgumentTypeError(f"invalid float value: {value!r}") from error
 
 
+def _parse_nullable_str(value: str) -> str | None:
+    return None if value.lower() == "null" else value
+
+
+def _parse_json_argument(value: str) -> object:
+    try:
+        return json.loads(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"invalid json value: {value!r}") from error
+
+
 def _is_nested_list(annotation: object) -> bool:
     if get_origin(annotation) is not list:
         return False
@@ -278,7 +289,7 @@ def _add_field_argument(
         parser.add_argument(
             flag,
             dest=name,
-            type=json.loads,
+            type=_parse_json_argument,
             default=default,
             required=required,
             help=_escape_help(
@@ -322,11 +333,12 @@ def _add_field_argument(
             nargs="*",
             type=_parse_nullable_integer if is_nullable_integer else scalar_type,
             default=default,
+            required=required,
             help=_escape_help(help_text),
         )
     else:
         if preserve_raw_str:
-            arg_type: object = str
+            arg_type: object = _parse_nullable_str if allow_null else str
         elif annotation is int:
             arg_type = _parse_nullable_integer if allow_null else int
         elif annotation is float:

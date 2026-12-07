@@ -16,6 +16,10 @@ from fatebridge.core.astro.birth import build_astro_birth_info
 from fatebridge.core.lunar_converter import lunar_to_solar
 from fatebridge.core.predictive._common import build_natal_subject
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
+from fatebridge.services._eastern_window import (
+    apply_candidate_clock,
+    resolve_eastern_birth_time_window,
+)
 from fatebridge.services.bazi_timing import (
     calculate_dayun_analysis,
     calculate_liunian_analysis,
@@ -25,14 +29,12 @@ from fatebridge.services.jyotish import calculate_vimshottari
 from fatebridge.services.western_timing import calculate_western_timing_analysis
 from fatebridge.services.ziwei import calculate_ziwei_horoscope
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
-from fatebridge.utils.birth_time_window import (
-    sample_window_times,
-    shichen_candidates_for_window,
-)
+from fatebridge.utils.birth_time_window import sample_window_times
 from fatebridge.utils.civil_clock import resolve_civil_clock, resolve_civil_day_probes
 from fatebridge.utils.civil_time import parse_iso_datetime, parse_strict_date_text
 from fatebridge.utils.errors import LocalClockError
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_birth_place_context
+from fatebridge.utils.timezones import format_utc_offset
 
 TimelineTradition = Literal["bazi", "ziwei", "western", "vedic", "guolao"]
 DEFAULT_TIMELINE_TRADITIONS: tuple[TimelineTradition, ...] = (
@@ -317,44 +319,13 @@ def _append_ziwei_events(
         )
 
 
-def _append_western_events(
+def _collect_western_time_lord_events(
     events: list[dict[str, JsonValue]],
+    time_lords: dict[str, JsonValue],
     *,
-    name: str | None,
-    birth_year: int,
-    birth_month: int,
-    birth_day: int,
-    birth_hour: int,
-    birth_minute: int,
-    birth_second: int,
-    birth_timezone: str,
-    birth_utc_offset: str | None,
-    birth_longitude: float,
-    birth_latitude: float,
-    birth_place: str | None,
-    anchor_dt: datetime,
     window_start: str,
     window_end: str,
 ) -> None:
-    western = calculate_western_timing_analysis(
-        name=name,
-        birth_year=birth_year,
-        birth_month=birth_month,
-        birth_day=birth_day,
-        birth_hour=birth_hour,
-        birth_minute=birth_minute,
-        birth_second=birth_second,
-        birth_timezone=birth_timezone,
-        birth_utc_offset=birth_utc_offset,
-        birth_longitude=birth_longitude,
-        birth_latitude=birth_latitude,
-        birth_place=birth_place,
-        analysis_datetime=anchor_dt.isoformat(timespec="seconds"),
-        techniques=["firdaria", "profection", "solar_return"],
-        window_start=window_start,
-        window_end=window_end,
-    )
-    time_lords = cast(dict[str, JsonValue], western.get("time_lords") or {})
     firdaria = cast(dict[str, JsonValue], time_lords.get("firdaria") or {})
     for major in cast(list[dict[str, JsonValue]], firdaria.get("timeline") or []):
         m_start = major.get("start")
@@ -437,6 +408,49 @@ def _append_western_events(
                 },
             }
         )
+
+
+def _append_western_events(
+    events: list[dict[str, JsonValue]],
+    *,
+    name: str | None,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int,
+    birth_minute: int,
+    birth_second: int,
+    birth_timezone: str,
+    birth_utc_offset: str | None,
+    birth_longitude: float,
+    birth_latitude: float,
+    birth_place: str | None,
+    anchor_dt: datetime,
+    window_start: str,
+    window_end: str,
+) -> None:
+    western = calculate_western_timing_analysis(
+        name=name,
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=birth_hour,
+        birth_minute=birth_minute,
+        birth_second=birth_second,
+        birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
+        birth_longitude=birth_longitude,
+        birth_latitude=birth_latitude,
+        birth_place=birth_place,
+        analysis_datetime=anchor_dt.isoformat(timespec="seconds"),
+        techniques=["firdaria", "profection", "solar_return"],
+        window_start=window_start,
+        window_end=window_end,
+    )
+    time_lords = cast(dict[str, JsonValue], western.get("time_lords") or {})
+    _collect_western_time_lord_events(
+        events, time_lords, window_start=window_start, window_end=window_end
+    )
 
     returns = cast(dict[str, JsonValue], western.get("returns") or {})
     solar_ret = cast(dict[str, JsonValue], returns.get("solar_return") or {})
@@ -758,10 +772,14 @@ def calculate_cross_tradition_timeline(
             zw_person = person
             zw_hour = birth_hour
             if birth_time_window is not None:
-                win_shichen = shichen_candidates_for_window(
-                    birth_time_window[0], birth_time_window[1]
+                zw_win_res = resolve_eastern_birth_time_window(
+                    person,
+                    birth_time_window,
+                    birth_utc_offset=birth_utc_offset,
+                    check_solar_terms=False,
                 )
-                if len(win_shichen) != 1:
+                win_shichen = zw_win_res.candidates
+                if not zw_win_res.is_single_invariant:
                     unavailable.append(
                         {
                             "tradition": trad,
@@ -770,15 +788,10 @@ def calculate_cross_tradition_timeline(
                         }
                     )
                     continue
-                zw_hour = int(win_shichen[0]["representative_hour"])  # type: ignore[call-overload]
-                zw_person = person.model_copy(
-                    update={
-                        "birth_hour": zw_hour,
-                        "birth_minute": int(win_shichen[0]["representative_minute"]),  # type: ignore[call-overload]
-                        "birth_second": None,
-                        "birth_time_unknown": False,
-                    }
+                zw_person = apply_candidate_clock(
+                    person, win_shichen[0], fallback_offset=birth_utc_offset
                 )
+                zw_hour = zw_person.birth_hour
             missing: list[JsonValue] = []
             if (birth_time_unknown and birth_time_window is None) or zw_hour is None:
                 missing.append("birth_hour")
@@ -802,10 +815,36 @@ def calculate_cross_tradition_timeline(
                     }
                 )
                 continue
+            zw_utc = birth_utc
+            if zw_utc is None and zw_person.birth_hour is not None:
+                zw_local = resolve_civil_clock(
+                    datetime(
+                        birth_year,
+                        birth_month,
+                        birth_day,
+                        zw_person.birth_hour,
+                        zw_person.birth_minute,
+                        0 if zw_person.birth_second is None else zw_person.birth_second,
+                    ),
+                    eff_tz or DEFAULT_BIRTH_TIMEZONE,
+                    explicit_offset=zw_person.birth_utc_offset or birth_utc_offset,
+                    offset_field="birth_utc_offset",
+                    timezone_field="birth_timezone",
+                )
+                zw_utc = zw_local.astimezone(timezone.utc)
+            if zw_utc is not None and we_utc < zw_utc:
+                unavailable.append(
+                    {
+                        "tradition": trad,
+                        "reason": "window_precedes_birth",
+                        "missing_prerequisites": ["window_after_birth"],
+                    }
+                )
+                continue
             _append_ziwei_events(
                 events,
                 person=zw_person,
-                birth_utc_offset=birth_utc_offset,
+                birth_utc_offset=zw_person.birth_utc_offset or birth_utc_offset,
                 analysis_timezone=eff_tz or DEFAULT_BIRTH_TIMEZONE,
                 window_start=window_start,
                 window_end=window_end,
@@ -884,6 +923,12 @@ def calculate_cross_tradition_timeline(
                             }
                         )
                         continue
+                    mid_off = mid_dt.utcoffset()
+                    mid_offset_str = (
+                        format_utc_offset(mid_off)
+                        if mid_off is not None
+                        else birth_utc_offset
+                    )
                     western_tl = calculate_western_timing_analysis(
                         name=name,
                         birth_year=birth_year,
@@ -893,6 +938,7 @@ def calculate_cross_tradition_timeline(
                         birth_minute=mid_dt.minute,
                         birth_second=mid_dt.second,
                         birth_timezone=eff_tz,
+                        birth_utc_offset=mid_offset_str,
                         birth_longitude=eff_lon,
                         birth_latitude=eff_lat,
                         birth_place=birth_place,
@@ -909,69 +955,12 @@ def calculate_cross_tradition_timeline(
                     tl_lords = cast(
                         dict[str, JsonValue], western_tl.get("time_lords") or {}
                     )
-                    firdaria = cast(
-                        dict[str, JsonValue], tl_lords.get("firdaria") or {}
+                    _collect_western_time_lord_events(
+                        events,
+                        tl_lords,
+                        window_start=window_start,
+                        window_end=window_end,
                     )
-                    for period in cast(
-                        list[dict[str, JsonValue]], firdaria.get("periods") or []
-                    ):
-                        p_start = period.get("start")
-                        p_end = period.get("end")
-                        planet = str(period.get("planet") or "")
-                        if isinstance(p_start, str) and overlaps_window(
-                            p_start,
-                            p_end if isinstance(p_end, str) else p_start,
-                            window_start,
-                            window_end,
-                        ):
-                            events.append(
-                                {
-                                    "at": _to_utc_iso(p_start),
-                                    "end_at": (
-                                        _to_utc_iso(p_end)
-                                        if isinstance(p_end, str)
-                                        else None
-                                    ),
-                                    "tradition": "western",
-                                    "event_kind": "firdaria_major",
-                                    "title_fact": f"Western Firdaria Major: {planet}",
-                                    "facts": {"planet": planet, "subperiods": []},
-                                }
-                            )
-                    prof = cast(
-                        dict[str, JsonValue], tl_lords.get("annual_profection") or {}
-                    )
-                    for row in cast(
-                        list[dict[str, JsonValue]], prof.get("profections") or []
-                    ):
-                        y_start = row.get("year_start")
-                        y_end = row.get("year_end")
-                        if isinstance(y_start, str):
-                            house = row.get("activated_house")
-                            sign = row.get("activated_sign")
-                            lord = row.get("lord")
-                            events.append(
-                                {
-                                    "at": _to_utc_iso(y_start),
-                                    "end_at": (
-                                        _to_utc_iso(y_end)
-                                        if isinstance(y_end, str)
-                                        else None
-                                    ),
-                                    "tradition": "western",
-                                    "event_kind": "annual_profection",
-                                    "title_fact": (
-                                        f"Western Annual Profection Age {row.get('age_years')}: "
-                                        f"House {house} ({sign or 'unresolved'}, Lord {lord or 'unresolved'})"
-                                    ),
-                                    "facts": {
-                                        "age_years": row.get("age_years"),
-                                        "activated_house": house,
-                                        "activated_sign": sign,
-                                        "lord": lord,
-                                    },
-                                }
-                            )
                     included.append(trad)
                     continue
             unavailable.append(

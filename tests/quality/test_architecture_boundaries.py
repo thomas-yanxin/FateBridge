@@ -518,3 +518,55 @@ def test_explicit_any_ratchet() -> None:
             breaches.append(f"{subdir}: {count} > ratchet {max_count}")
     assert not evasions, f"Dynamic typing.Any evasion detected: {evasions}"
     assert not breaches, f"Explicit Any ratchet exceeded: {breaches}"
+
+
+_ALLOWED_DIRECT_SWE_GLOBAL_MODULES = frozenset(
+    {
+        "core/astro/astrology_events.py",
+        "core/astro/astrology_lifespan.py",
+        "core/astro/birth_clock.py",
+        "core/astro/equatorial_directions.py",
+        "core/astro/geometry.py",
+        "core/astro/lunar_mansions.py",
+        "core/astro/meridian_houses.py",
+        "core/astro/solar_ephemeris.py",
+        "core/astro/time_scales.py",
+        "core/astro/zodiac.py",
+        "core/astro_models.py",
+        "core/compressed_ephemeris.py",
+        "core/date_window_search.py",
+        "core/ephemeris_runtime.py",
+        "core/fixed_star_paths.py",
+        "core/fixed_stars.py",
+        "core/guolao/ephemeris.py",
+        "core/jpl_ephemeris.py",
+        "core/jyotish/ephemeris.py",
+        "core/jyotish/panchanga.py",
+        "core/jyotish/yogas.py",
+    }
+)
+
+
+def test_direct_swisseph_state_calls_are_confined_to_allowlisted_modules() -> None:
+    """Forbid raw set_sid_mode/set_ephe_path/houses_armc/get_current_file_data calls outside locked ephemeris modules."""
+    guarded_attrs = frozenset(
+        {"set_sid_mode", "set_ephe_path", "houses_armc", "get_current_file_data"}
+    )
+    src_root = Path(__file__).resolve().parents[2] / "src" / "fatebridge"
+    violations: list[str] = []
+    for path in sorted(src_root.rglob("*.py")):
+        rel = path.relative_to(src_root).as_posix()
+        if rel in _ALLOWED_DIRECT_SWE_GLOBAL_MODULES:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in guarded_attrs
+            ):
+                violations.append(f"{rel}:{node.lineno}: .{node.func.attr}()")
+    assert not violations, (
+        "Direct Swiss Ephemeris global-state/file-data calls found outside allowlisted "
+        f"locked modules: {violations}"
+    )

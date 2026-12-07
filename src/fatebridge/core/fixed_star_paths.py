@@ -24,7 +24,7 @@ def fixed_star_catalogue(native: ModuleType, catalogue_bytes: bytes) -> Iterator
     set_ephe_path resets planetary files but retains those parsed star records.
     close clears the catalogue at both ends of the scope.
     """
-    with preserve_ephemeris_path():
+    with preserve_ephemeris_path(initialize_path=False):
         selected = configured_ephemeris_path() or ""
         native.close()
         try:

@@ -351,6 +351,21 @@ def calculate_meihua_analysis(
             "external_observations": external_observations,
         }
     )
+    if analysis_timezone is None and analysis_longitude is not None:
+        return {
+            **ParameterError(
+                "提供了 analysis_longitude 时必须同时提供 analysis_timezone（或 analysis_place），"
+                "不能按默认 Asia/Shanghai 推算真太阳时。",
+                [
+                    {
+                        "path": "analysis_timezone",
+                        "code": "timezone_required_with_longitude",
+                    }
+                ],
+                status_code=400,
+            ).as_result(),
+            "status_code": 400,
+        }
     timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
     if analysis_minute is not None and (
         type(analysis_minute) is not int or not 0 <= analysis_minute <= 59

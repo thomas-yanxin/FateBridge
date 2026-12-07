@@ -96,21 +96,6 @@ def _is_truncated_record(current: dict[str, JsonValue]) -> bool:
     return False
 
 
-def _merge_ephemeris_model(
-    current_model: str | None,
-    current_downgraded: bool,
-    candidate: str,
-) -> tuple[str | None, bool]:
-    if not candidate:
-        return current_model, current_downgraded
-    downgraded = is_downgraded_ephemeris_model(candidate)
-    if current_model is None or (
-        downgraded and not is_downgraded_ephemeris_model(current_model)
-    ):
-        current_model = candidate
-    return current_model, current_downgraded or downgraded
-
-
 def _inspect_runtime(payload: dict[str, JsonValue]) -> RuntimeInspection:
     """Extract runtime engine, ephemeris_model, downgrade status, and hit truncation in one BFS pass."""
     queue: deque[JsonValue] = deque([payload])

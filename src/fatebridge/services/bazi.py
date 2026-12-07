@@ -24,6 +24,10 @@ from fatebridge.core.bazi.policies import (
 )
 from fatebridge.core.bazi.shensha import build_shensha_profile
 from fatebridge.core.bazi.timing import TimingAnalysis
+from fatebridge.services._eastern_window import (
+    apply_candidate_clock,
+    resolve_eastern_birth_time_window,
+)
 from fatebridge.services.birth_context import (
     BirthComputationContext,
     apply_civil_utc8_lunar_calendar,
@@ -35,7 +39,6 @@ from fatebridge.services.timing_state import (
     format_dayun_section,
 )
 from fatebridge.utils.birth_input import PersonInfo
-from fatebridge.utils.birth_time_window import shichen_candidates_for_window
 from fatebridge.utils.data import get_shishen
 
 
@@ -419,16 +422,17 @@ def calculate_bazi_birth(
 ) -> dict[str, Any]:
     if birth_time_window is not None:
         start_hm, end_hm = birth_time_window[0], birth_time_window[1]
-        win_candidates = shichen_candidates_for_window(start_hm, end_hm)
-        if len(win_candidates) == 1:
+        win_res = resolve_eastern_birth_time_window(
+            person,
+            birth_time_window,
+            birth_utc_offset=person.birth_utc_offset,
+            check_solar_terms=True,
+        )
+        win_candidates = win_res.candidates
+        if win_res.is_single_invariant:
             cand = win_candidates[0]
-            cand_person = person.model_copy(
-                update={
-                    "birth_hour": cand["representative_hour"],
-                    "birth_minute": cand["representative_minute"],
-                    "birth_second": None,
-                    "birth_time_unknown": False,
-                }
+            cand_person = apply_candidate_clock(
+                person, cand, fallback_offset=person.birth_utc_offset
             )
             single_result = calculate_bazi_birth(
                 cand_person,
@@ -473,13 +477,8 @@ def calculate_bazi_birth(
         )
         cand_entries: list[dict[str, Any]] = []
         for cand in win_candidates:
-            cand_person = person.model_copy(
-                update={
-                    "birth_hour": cand["representative_hour"],
-                    "birth_minute": cand["representative_minute"],
-                    "birth_second": None,
-                    "birth_time_unknown": False,
-                }
+            cand_person = apply_candidate_clock(
+                person, cand, fallback_offset=person.birth_utc_offset
             )
             cand_ctx = build_birth_computation_context(
                 cand_person,
@@ -581,12 +580,14 @@ def calculate_bazi_birth(
         analysis_calendar=analysis_calendar,
         include_liushi=has_clock_time,
     )
-    return {
+    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    result: dict[str, object] = {
         **base_analysis,
+        "status": "partial" if unknown_hour else "complete",
         "engine": "fatebridge-offline",
         "time_algorithm": (
             "three_pillars_hour_unknown"
-            if getattr(person, "birth_time_unknown", False)
+            if unknown_hour
             else ("true_solar_time" if normalized.applied else "direct_time")
         ),
         "analysis_date": analysis_date.strftime("%Y-%m-%d"),
@@ -599,3 +600,11 @@ def calculate_bazi_birth(
         "analysis_calendar": analysis_calendar,
         "timing_overview": timing_overview,
     }
+    if unknown_hour:
+        result["unavailable_fields"] = [
+            "hour_pillar",
+            "day_master.strength",
+            "favorable_elements",
+            "dominant_structure",
+        ]
+    return result

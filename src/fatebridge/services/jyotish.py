@@ -362,7 +362,12 @@ def _calculate_unknown_birth_time_vedic_chart(
                 },
             }
             if birth_time_window is not None
-            else {}
+            else {
+                "coverage": {
+                    "mode": "birth_time_unknown",
+                    "sample_count": len(sample_births),
+                }
+            }
         ),
         "profile": {
             "engine": "swisseph_api",
@@ -588,6 +593,7 @@ class VimshottariBirthArguments(TypedDict, total=False):
     solar_clock_ephemeris_policy: str
     require_resolved_timezone: bool
     allow_native_solar_epoch: bool
+    birth_time_unknown: bool
     birth_time_window: list[str] | None
 
 
@@ -646,60 +652,84 @@ def calculate_vimshottari(
         require_coordinates=False,
     )
     window = birth_args.get("birth_time_window")
-    if window is not None:
+    unknown_hour = bool(birth_args.get("birth_time_unknown", False))
+    if window is not None or unknown_hour:
         if birth_time_uncertainty_minutes is not None:
             raise ParameterError(
-                "birth_time_window 不能同时指定 birth_time_uncertainty_minutes",
+                (
+                    "birth_time_window 不能同时指定 birth_time_uncertainty_minutes"
+                    if window is not None
+                    else "birth_time_unknown=True 时不能同时指定 birth_time_uncertainty_minutes"
+                ),
                 [
                     {
-                        "path": "birth_time_window",
-                        "code": "conflicting_birth_time_window",
+                        "path": (
+                            "birth_time_window"
+                            if window is not None
+                            else "birth_time_uncertainty_minutes"
+                        ),
+                        "code": (
+                            "conflicting_birth_time_window"
+                            if window is not None
+                            else "conflicting_uncertainty_with_unknown_birth_time"
+                        ),
                     }
                 ],
             )
-        pts = tuple(
-            (h, m, 0)
-            for h, m in sample_window_times(window[0], window[1], step_minutes=30)
-        )
-        if len(pts) == 1:
-            single_args: dict[str, Any] = {
-                k: v for k, v in birth_args.items() if k != "birth_time_window"
-            }
-            single_args["birth_hour"] = pts[0][0]
-            single_args["birth_minute"] = pts[0][1]
-            single_args["birth_second"] = 0
-            out_single = calculate_vimshottari(
-                analysis_timezone=analysis_timezone,
-                analysis_utc_offset=analysis_utc_offset,
-                analysis_year=analysis_year,
-                analysis_month=analysis_month,
-                analysis_day=analysis_day,
-                analysis_hour=analysis_hour,
-                analysis_minute=analysis_minute,
-                year_basis=year_basis,
-                dasha_depth=dasha_depth,
-                ayanamsa=ayanamsa,
-                node_mode=node_mode,
-                ephemeris_policy=ephemeris_policy,
-                window_start=window_start,
-                window_end=window_end,
-                birth_time_uncertainty_minutes=None,
-                house_system=house_system,
-                zodiac_type=zodiac_type,
-                gender=gender,
-                **single_args,
+        if window is not None:
+            pts: tuple[tuple[int, int, int], ...] = tuple(
+                (h, m, 0)
+                for h, m in sample_window_times(window[0], window[1], step_minutes=30)
             )
-            out_single["birth_time_window"] = {
-                "window": list(window),
-                "sample_count": 1,
-            }
-            if out_single.get("coverage") is None:
-                out_single["coverage"] = {
-                    "mode": "birth_time_window",
+            if len(pts) == 1:
+                single_args: dict[str, Any] = {
+                    k: v
+                    for k, v in birth_args.items()
+                    if k not in {"birth_time_window", "birth_time_unknown"}
+                }
+                single_args["birth_hour"] = pts[0][0]
+                single_args["birth_minute"] = pts[0][1]
+                single_args["birth_second"] = 0
+                out_single = calculate_vimshottari(
+                    analysis_timezone=analysis_timezone,
+                    analysis_utc_offset=analysis_utc_offset,
+                    analysis_year=analysis_year,
+                    analysis_month=analysis_month,
+                    analysis_day=analysis_day,
+                    analysis_hour=analysis_hour,
+                    analysis_minute=analysis_minute,
+                    year_basis=year_basis,
+                    dasha_depth=dasha_depth,
+                    ayanamsa=ayanamsa,
+                    node_mode=node_mode,
+                    ephemeris_policy=ephemeris_policy,
+                    window_start=window_start,
+                    window_end=window_end,
+                    birth_time_uncertainty_minutes=None,
+                    house_system=house_system,
+                    zodiac_type=zodiac_type,
+                    gender=gender,
+                    **single_args,
+                )
+                out_single["birth_time_window"] = {
                     "window": list(window),
                     "sample_count": 1,
                 }
-            return out_single
+                if out_single.get("coverage") is None:
+                    out_single["coverage"] = {
+                        "mode": "birth_time_window",
+                        "window": list(window),
+                        "sample_count": 1,
+                    }
+                return out_single
+        else:
+            pts = (
+                (0, 0, 0),
+                (6, 0, 0),
+                (12, 0, 0),
+                (18, 0, 0),
+                (23, 59, 59),
+            )
 
         place_ctx = resolve_birth_place_context(birth_args.get("birth_place"))
         tz_name = birth_args.get("birth_timezone") or place_ctx.timezone or "UTC"
@@ -846,30 +876,55 @@ def calculate_vimshottari(
             **mid_res,
             "status": "partial",
             "unavailable_fields": unavailable,
-            "birth_time_window": {
-                "window": list(window),
-                "sample_count": len(probe_carriers),
-            },
-            "coverage": {
-                "mode": "birth_time_window",
-                "window": list(window),
-                "sample_count": len(probe_carriers),
-                "birth_lord_invariant": len(birth_lords) == 1,
-                "birth_lord_candidates": birth_lords,
-                "current_major_invariant": len(major_lords) <= 1,
-                "current_major_candidates": major_lords,
-                "current_sub_invariant": len(sub_lords) <= 1,
-                "current_sub_candidates": sub_lords,
-            },
-            "birth_time_sensitivity": {
-                "status": "assessed",
-                "mode": "birth_time_window",
-                "window": list(window),
-                "sample_count": len(probe_carriers),
-                "birth_lord_candidates": birth_lords,
-                "current_major_candidates": major_lords,
-                "current_sub_candidates": sub_lords,
-            },
+            **(
+                {
+                    "birth_time_window": {
+                        "window": list(window),
+                        "sample_count": len(probe_carriers),
+                    },
+                    "coverage": {
+                        "mode": "birth_time_window",
+                        "window": list(window),
+                        "sample_count": len(probe_carriers),
+                        "birth_lord_invariant": len(birth_lords) == 1,
+                        "birth_lord_candidates": birth_lords,
+                        "current_major_invariant": len(major_lords) <= 1,
+                        "current_major_candidates": major_lords,
+                        "current_sub_invariant": len(sub_lords) <= 1,
+                        "current_sub_candidates": sub_lords,
+                    },
+                    "birth_time_sensitivity": {
+                        "status": "assessed",
+                        "mode": "birth_time_window",
+                        "window": list(window),
+                        "sample_count": len(probe_carriers),
+                        "birth_lord_candidates": birth_lords,
+                        "current_major_candidates": major_lords,
+                        "current_sub_candidates": sub_lords,
+                    },
+                }
+                if window is not None
+                else {
+                    "coverage": {
+                        "mode": "birth_time_unknown",
+                        "sample_count": len(probe_carriers),
+                        "birth_lord_invariant": len(birth_lords) == 1,
+                        "birth_lord_candidates": birth_lords,
+                        "current_major_invariant": len(major_lords) <= 1,
+                        "current_major_candidates": major_lords,
+                        "current_sub_invariant": len(sub_lords) <= 1,
+                        "current_sub_candidates": sub_lords,
+                    },
+                    "birth_time_sensitivity": {
+                        "status": "assessed",
+                        "mode": "birth_time_unknown",
+                        "sample_count": len(probe_carriers),
+                        "birth_lord_candidates": birth_lords,
+                        "current_major_candidates": major_lords,
+                        "current_sub_candidates": sub_lords,
+                    },
+                }
+            ),
             "ephemeris_model": eff_mod,
             "ephemeris_models": sorted_mods,
             "analysis_context": {
@@ -881,7 +936,7 @@ def calculate_vimshottari(
                 "name": mid_carrier.name,
                 "birth_datetime": (
                     f"{int(birth_args['birth_year']):04d}-{int(birth_args['birth_month']):02d}-{int(birth_args['birth_day']):02d} "
-                    f"({window[0]}-{window[1]})"
+                    f"({f'{window[0]}-{window[1]}' if window is not None else 'birth_time_unknown'})"
                 ),
                 "utc_datetime": None,
                 "birth_timezone": mid_carrier.timezone,

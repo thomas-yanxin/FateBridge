@@ -14,9 +14,10 @@ from fatebridge.core.requests.base import (
     WesternChartSystemFields,
 )
 from fatebridge.core.requests.birth import (
-    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
-    AstroBirthRequest,
     BirthTimeWindowMixin,
+    OptionalUnknownBirthHour,
+    OptionalUnknownBirthHourMixin,
+    _AstroBirthRequestFields,
 )
 from fatebridge.core.time_window import (
     TimeWindowMixin,
@@ -42,14 +43,14 @@ WesternTimingTechnique = Literal[
 ]
 
 
-class WesternTimingBaseRequest(
+class _WesternTimingFields(
     TimeWindowMixin,
     AstroHouseValidatorMixin,
     OptionalAnalysisClockFields,
     WesternChartSystemFields,
-    AstroBirthRequest,
+    _AstroBirthRequestFields,
 ):
-    """Shared base request model for western predictive timing techniques."""
+    """Shared base request fields for western predictive timing techniques (excluding birth_hour)."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=20,
@@ -66,7 +67,7 @@ class WesternTimingBaseRequest(
     )
 
     @model_validator(mode="after")
-    def _validate_analysis_datetime(self) -> WesternTimingBaseRequest:
+    def _validate_analysis_datetime(self) -> _WesternTimingFields:
         if self.analysis_datetime is None:
             return self
         try:
@@ -96,6 +97,12 @@ class WesternTimingBaseRequest(
                 {"path": "analysis_datetime"},
             )
         return self
+
+
+class WesternTimingBaseRequest(_WesternTimingFields):
+    """Shared base request model for western predictive timing techniques."""
+
+    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
 
 
 class WesternAspectHitsFields(BaseModel):
@@ -539,13 +546,14 @@ class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
 
 class WesternTransitRequest(
     BirthTimeWindowMixin,
+    OptionalUnknownBirthHourMixin,
     AnalysisLocationMixin,
     WesternAspectHitsFields,
-    WesternTimingBaseRequest,
+    _WesternTimingFields,
 ):
     """Request model for transit chart and optional multi-day or windowed transit scanning."""
 
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "window >366d (up to 5y) requires transit_bodies restricted to jupiter..pluto",
@@ -572,12 +580,6 @@ class WesternTransitRequest(
 
     @model_validator(mode="after")
     def _validate_transit_mode_options(self) -> WesternTransitRequest:
-        if self.birth_hour is None and self.birth_time_window is None:
-            raise PydanticCustomError(
-                "missing_birth_hour",
-                "缺少出生时辰 birth_hour；如仅知大概时段请提供 birth_time_window",
-                {"path": "birth_hour"},
-            )
         if self.window_start is not None and self.window_end is not None:
             outer_only = self.transit_bodies is not None and all(
                 body in _OUTER_TRANSIT_BODIES for body in self.transit_bodies

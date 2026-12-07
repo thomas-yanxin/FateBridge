@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import Field, StrictBool, field_validator, model_validator
+from pydantic import Field, StrictBool, ValidationInfo, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
@@ -91,7 +91,7 @@ class NongliTimeRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     """Request model for nongli-time helper output."""
 
     analysis_timezone: str | None = Field(
-        default="Asia/Shanghai",
+        default=None,
         description="Timezone spec (IANA name or UTC offset, e.g. Asia/Shanghai or +08:00)",
     )
     analysis_latitude: float | None = Field(
@@ -114,6 +114,23 @@ class NongliTimeRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     @classmethod
     def _parse_analysis_longitude(cls, value: object) -> float | None:
         return parse_geo_coordinate(value, axis="longitude")
+
+    @model_validator(mode="after")
+    def _validate_nongli_clock(self) -> "NongliTimeRequest":
+        if self.analysis_timezone is None and self.analysis_longitude is not None:
+            raise PydanticCustomError(
+                "timezone_required_with_longitude",
+                "提供了 analysis_longitude 时必须同时提供 analysis_timezone（或 analysis_place）",
+                {"path": "analysis_timezone"},
+            )
+        if self.analysis_timezone is None:
+            self.analysis_timezone = "Asia/Shanghai"
+        return self
+
+    def service_inputs(self) -> dict[str, object]:
+        data = super().service_inputs()
+        data["true_solar_explicit"] = "use_true_solar_time" in self.model_fields_set
+        return data
 
 
 def _normalize_branch_input(value: object) -> object:
@@ -294,7 +311,7 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
 
     @field_validator("jianchu_in", "exclude_jianchu", mode="before")
     @classmethod
-    def _normalize_jianchu_list(cls, value: object, info) -> object:  # type: ignore[no-untyped-def]
+    def _normalize_jianchu_list(cls, value: object, info: ValidationInfo) -> object:
         if isinstance(value, (list, tuple)):
             normalized: list[object] = []
             field_path = str(getattr(info, "field_name", None) or "jianchu_in")
@@ -321,7 +338,7 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
 
     @field_validator("day_branch_in", "month_branch_in", mode="before")
     @classmethod
-    def _normalize_filter_branches(cls, value: object, info) -> object:  # type: ignore[no-untyped-def]
+    def _normalize_filter_branches(cls, value: object, info: ValidationInfo) -> object:
         field_path = str(getattr(info, "field_name", None) or "day_branch_in")
         return _normalize_str_list(
             value,
@@ -404,7 +421,7 @@ class AlmanacSearchFilter(FateBridgeBaseRequest):
 
     @field_validator("day_pillar_in", "hour_pillar_in", mode="before")
     @classmethod
-    def _norm_pillars(cls, value: object, info) -> object:  # type: ignore[no-untyped-def]
+    def _norm_pillars(cls, value: object, info: ValidationInfo) -> object:
         field_path = str(getattr(info, "field_name", None) or "day_pillar_in")
         return _normalize_str_list(
             value, normalize_ganzhi_zh, path=f"almanac.{field_path}"
@@ -423,7 +440,7 @@ class AlmanacSearchFilter(FateBridgeBaseRequest):
         mode="before",
     )
     @classmethod
-    def _norm_branches(cls, value: object, info) -> object:  # type: ignore[no-untyped-def]
+    def _norm_branches(cls, value: object, info: ValidationInfo) -> object:
         field_path = str(getattr(info, "field_name", None) or "day_branch_in")
         return _normalize_str_list(
             value,

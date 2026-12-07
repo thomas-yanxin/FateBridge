@@ -6,9 +6,9 @@ from pydantic import Field, field_validator
 
 from fatebridge.core.requests.base import AnalysisDateFields, FateBridgeBaseRequest
 from fatebridge.core.requests.birth import (
-    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
     BaziClockRequest,
     BirthTimeWindowMixin,
+    OptionalUnknownBirthHour,
     OptionalUnknownBirthHourMixin,
 )
 from fatebridge.utils.data import SEXAGENARY_INDEX
@@ -62,4 +62,4 @@ class BaziBirthRequest(
 ):
     """Request model for standalone BaZi birth output."""
 
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None

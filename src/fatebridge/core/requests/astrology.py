@@ -12,24 +12,22 @@ from pydantic import (
     Field,
     ValidatorFunctionWrapHandler,
     WrapValidator,
-    field_validator,
     model_validator,
 )
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
-    AstroHouseValidatorMixin,
     FateBridgeBaseRequest,
     OfflineHouseValidatorMixin,
     apply_place_location,
 )
 from fatebridge.core.requests.birth import (
-    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
-    AstroBirthBase,
     BirthTimeWindowMixin,
+    OptionalUnknownBirthHour,
     RelativePairBirthDateShorthandMixin,
     RelativePairBirthTimeWindowMixin,
     RequiredBirthLocationMixin,
+    _AstroBirthBaseFields,
 )
 from fatebridge.utils.astro_vocab import ExtraBodyName, ZodiacType
 from fatebridge.utils.house_systems import (
@@ -85,7 +83,7 @@ _ExactTargetDatetime = Annotated[AwareDatetime, WrapValidator(_exact_target_date
 
 
 class _AstroChartFields(
-    RequiredBirthLocationMixin, OfflineHouseValidatorMixin, AstroBirthBase
+    RequiredBirthLocationMixin, OfflineHouseValidatorMixin, _AstroBirthBaseFields
 ):
     """Shared offline house-system and zodiac fields for Western chart requests."""
 
@@ -114,7 +112,7 @@ class AstroChartRequest(BirthTimeWindowMixin, _AstroChartFields):
         "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second; otherwise birth_hour or birth_time_window is required",
     )
 
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
     birth_time_unknown: bool = Field(
         default=False,
         description="明确声明出生时刻未知；仅在为 true 时允许省略 birth_hour，按当日民用零点至23:59:59采样行星范围并置空宫位与上升点",
@@ -156,6 +154,8 @@ class SolarBirthClockFields(_AstroChartFields):
     input_constraints: ClassVar[tuple[str, ...]] = (
         "birth_clock_basis != 'civil' requires omitting birth_timezone",
     )
+
+    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
 
     birth_clock_basis: Literal["civil", "local_mean_solar", "local_apparent_solar"] = (
         Field(

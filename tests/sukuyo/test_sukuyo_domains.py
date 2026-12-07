@@ -349,7 +349,7 @@ def test_sukuyo_canonical_inputs_and_batch_birth_fields() -> None:
     )
     batch_out = execute_batch(catalog, batch_req)
     assert not batch_out["results"][0].get("is_error")
-    assert batch_out["results"][0]["result"]["status"] == "computed"
+    assert batch_out["results"][0]["result"]["status"] == "complete"
     assert batch_out["results"][0]["result"]["pair"]
 
 

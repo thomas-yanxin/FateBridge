@@ -239,7 +239,7 @@ def lock_ephemeris_configuration() -> Iterator[None]:
 
 
 @contextmanager
-def preserve_ephemeris_path() -> Iterator[None]:
+def preserve_ephemeris_path(*, initialize_path: bool = True) -> Iterator[None]:
     """Isolate temporary native configuration changes from other calculations.
 
     Hold the same lock used by direct calls while native workers or catalogue
@@ -248,6 +248,8 @@ def preserve_ephemeris_path() -> Iterator[None]:
     """
     global _LAST_APPLIED_PATH
     with EPHEMERIS_LOCK:
+        if initialize_path and swe is not None:
+            _ensure_thread_ephemeris_path()
         try:
             yield
         finally:

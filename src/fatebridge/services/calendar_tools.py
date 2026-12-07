@@ -77,10 +77,20 @@ def calculate_nongli_time(
     analysis_latitude: float | str | None = None,
     analysis_longitude: float | str | None = None,
     use_true_solar_time: bool = True,
+    true_solar_explicit: bool = True,
 ) -> dict[str, object]:
     """
     农历换算辅助工具 - 输出农历、节气与干支上下文。
     """
+    effective_longitude = parse_geo_coordinate(analysis_longitude, axis="longitude")
+    parsed_latitude = parse_geo_coordinate(analysis_latitude, axis="latitude")
+    if analysis_timezone is None and effective_longitude is not None:
+        raise ParameterError(
+            "提供了 analysis_longitude 时必须同时提供 analysis_timezone（或 analysis_place），"
+            "不能按默认 Asia/Shanghai 推算真太阳时。",
+            [{"path": "analysis_timezone", "code": "timezone_required_with_longitude"}],
+            status_code=400,
+        )
     timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
     input_datetime = datetime(
         analysis_year,
@@ -100,8 +110,6 @@ def calculate_nongli_time(
     )
     clock = NominalClockLabel.from_local_datetime(input_datetime)
     total_correction_minutes = 0.0
-    effective_longitude = parse_geo_coordinate(analysis_longitude, axis="longitude")
-    parsed_latitude = parse_geo_coordinate(analysis_latitude, axis="latitude")
     time_algorithm_label = "direct_time"
     warnings: list[str] = []
 
@@ -115,10 +123,19 @@ def calculate_nongli_time(
             total_correction_minutes = adjustment["total_correction_minutes"]
             clock = clock.shifted(timedelta(minutes=total_correction_minutes))
             time_algorithm_label = "true_solar_time"
-        else:
-            warnings.append(
-                "use_true_solar_time=True 需要 analysis_longitude 才能计算真太阳时，已回退为直接时间。"
+        elif true_solar_explicit:
+            raise ParameterError(
+                "use_true_solar_time=True 需要 analysis_longitude（或 analysis_place）才能计算真太阳时。",
+                [
+                    {
+                        "path": "analysis_longitude",
+                        "code": "longitude_required_for_true_solar_time",
+                    }
+                ],
+                status_code=400,
             )
+        else:
+            warnings.append("未提供 analysis_longitude，已按直接时间计算。")
 
     pillars = BaZiCalendar.get_four_pillars(
         clock,

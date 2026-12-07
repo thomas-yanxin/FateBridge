@@ -159,7 +159,12 @@ def calculate_solar_time_adjustment(
     daylight_saving = aware_datetime.dst() or timedelta(0)
     standard_offset = utc_offset - daylight_saving
     standard_meridian = (standard_offset.total_seconds() / 3600) * 15
-    longitude_correction_minutes = 4 * (longitude - standard_meridian)
+    longitude_delta = longitude - standard_meridian
+    if standard_meridian >= 150.0 and longitude_delta <= -300.0:
+        longitude_delta += 360.0
+    elif standard_meridian <= -150.0 and longitude_delta >= 300.0:
+        longitude_delta -= 360.0
+    longitude_correction_minutes = 4 * longitude_delta
     # Chinese metaphysics conventions use 标准时 (standard civil time) as the
     # base before applying longitude / equation-of-time corrections. When the
     # user's wall-clock input was recorded during a DST period (e.g. China's

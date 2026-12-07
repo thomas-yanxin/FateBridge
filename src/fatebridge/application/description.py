@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from copy import deepcopy
 from dataclasses import dataclass
-from functools import lru_cache
-from types import MappingProxyType
+from threading import Lock
 from typing import Annotated, Literal, get_args, get_origin
 
 from pydantic import BaseModel
@@ -105,6 +105,7 @@ def _build_profile_entry_from_model(
     )
 
 
+_PROFILE_REGISTRY_LOCK = Lock()
 _CANONICAL_PROFILE_REGISTRY: Mapping[str, _LiveProfileEntry] | None = None
 _FALLBACK_PROFILE_REGISTRY: Mapping[str, _LiveProfileEntry] = {}
 
@@ -146,26 +147,37 @@ def _build_profile_registry_from_models(
 def register_canonical_profile_models(models: Iterable[type[BaseModel]]) -> None:
     """Install the immutable canonical profile registry from owner mixin classes."""
     global _CANONICAL_PROFILE_REGISTRY
-    _CANONICAL_PROFILE_REGISTRY = _build_profile_registry_from_models(models)
+    built = _build_profile_registry_from_models(models)
+    with _PROFILE_REGISTRY_LOCK:
+        _CANONICAL_PROFILE_REGISTRY = built
+    with _BRIEF_SPEC_CACHE_LOCK:
+        _BRIEF_SPEC_CACHE.clear()
 
 
 def _active_profile_registry() -> Mapping[str, _LiveProfileEntry]:
-    if _CANONICAL_PROFILE_REGISTRY is not None:
-        return _CANONICAL_PROFILE_REGISTRY
-    return _FALLBACK_PROFILE_REGISTRY
+    with _PROFILE_REGISTRY_LOCK:
+        if _CANONICAL_PROFILE_REGISTRY is not None:
+            return _CANONICAL_PROFILE_REGISTRY
+        return _FALLBACK_PROFILE_REGISTRY
 
 
 def register_request_profiles(specs: Iterable[ToolSpec]) -> None:
     """Derive a per-call fallback profile registry only if canonical models are unregistered."""
     global _FALLBACK_PROFILE_REGISTRY
-    if _CANONICAL_PROFILE_REGISTRY is not None:
-        return
+    with _PROFILE_REGISTRY_LOCK:
+        if _CANONICAL_PROFILE_REGISTRY is not None:
+            return
     mro_models: list[type[BaseModel]] = []
     for spec in specs:
         for cls in reversed(spec.request_model.__mro__):
             if isinstance(cls, type) and issubclass(cls, BaseModel):
                 mro_models.append(cls)
-    _FALLBACK_PROFILE_REGISTRY = _build_profile_registry_from_models(mro_models)
+    built = _build_profile_registry_from_models(mro_models)
+    with _PROFILE_REGISTRY_LOCK:
+        if _CANONICAL_PROFILE_REGISTRY is None:
+            _FALLBACK_PROFILE_REGISTRY = built
+    with _BRIEF_SPEC_CACHE_LOCK:
+        _BRIEF_SPEC_CACHE.clear()
 
 
 def describe_shared_profiles(profile_names: Iterable[str]) -> dict[str, str]:
@@ -989,7 +1001,7 @@ def _root_type_skeleton(
     if origin is Literal:
         args = get_args(unwrapped)
         joined = "|".join(str(a) for a in args)
-        return f"enum({joined})" if len(joined) <= 20 else "enum"
+        return f"enum({joined})" if len(joined) <= 48 else "enum"
     if origin is list:
         args = get_args(unwrapped)
         if args:
@@ -1115,8 +1127,17 @@ def _compact_evidence_views(spec: ToolSpec) -> dict[str, str]:
     return views
 
 
+_BRIEF_SPEC_CACHE_LOCK = Lock()
+_BRIEF_SPEC_CACHE: dict[tuple[int, str], ServiceResult] = {}
+
+
 def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
     """Minimal call contract: typed inputs, input_models, output_shape, and all omit_views."""
+    key = (id(spec), spec.name)
+    with _BRIEF_SPEC_CACHE_LOCK:
+        cached = _BRIEF_SPEC_CACHE.get(key)
+        if cached is not None:
+            return deepcopy(cached)
     input_sig, input_models = _compact_input_signature(spec)
     record: ServiceResult = {
         "tool": spec.name,
@@ -1134,4 +1155,6 @@ def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
     compact_views = _compact_evidence_views(spec)
     if compact_views is not None:
         record["evidence_views"] = compact_views
-    return record
+    with _BRIEF_SPEC_CACHE_LOCK:
+        _BRIEF_SPEC_CACHE[key] = record
+    return deepcopy(record)

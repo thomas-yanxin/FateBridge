@@ -193,6 +193,7 @@ class VedicCompatibilityOutput(ProjectedOutput):
     parihara_cancellations: list[str] | None = None
     candidates: list[AshtakootaCandidate] | None = None
     birth_time_window: dict[str, JsonValue] | None = None
+    unavailable_fields: list[str] | None = None
     coverage: VedicCompatibilityCoverage | None = None
     provenance: VedicCompatibilityProvenance | None = AUDIT_FACT
 

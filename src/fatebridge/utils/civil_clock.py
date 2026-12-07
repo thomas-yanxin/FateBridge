@@ -190,10 +190,13 @@ def resolve_civil_day_probes(
     offset_field: str = "birth_utc_offset",
     timezone_field: str = "birth_timezone",
 ) -> list[tuple[str, datetime]]:
-    """Resolve civil-day sample clocks, displacing DST gaps and preserving both folds."""
+    """Resolve civil-day sample clocks, preserving folds and rejecting pure DST gaps."""
     zone = parse_timezone_name(tz_name, issue_path=timezone_field)
     resolved_probes: list[tuple[str, datetime]] = []
-    for hour, minute, second in probe_times:
+    gap_indices: list[tuple[int, str, datetime, LocalClockError]] = []
+    seen_utc: set[tuple[int, int]] = set()
+    has_native_probe = False
+    for idx, (hour, minute, second) in enumerate(probe_times):
         label = f"{hour:02d}:{minute:02d}:{second:02d}"
         wall = datetime(year, month, day, hour, minute, second)
         try:
@@ -205,6 +208,8 @@ def resolve_civil_day_probes(
                 timezone_field=timezone_field,
             )
             resolved_probes.append((label, local_dt))
+            seen_utc.add(utc_ordering_key(local_dt))
+            has_native_probe = True
         except LocalClockError as exc:
             if exc.code == "ambiguous_local_time" and explicit_offset is None:
                 for fold in (0, 1):
@@ -212,11 +217,28 @@ def resolve_civil_day_probes(
                     if not is_unspecified_local_time(candidate):
                         validate_local_clock(candidate, allow_ambiguous=True)
                         resolved_probes.append((label, candidate))
+                        seen_utc.add(utc_ordering_key(candidate))
+                        has_native_probe = True
             else:
-                resolved = resolve_imaginary(wall.replace(tzinfo=zone))
-                assert isinstance(resolved, datetime)
-                validate_local_clock(resolved, allow_ambiguous=True)
-                resolved_probes.append((label, resolved))
+                gap_indices.append((len(resolved_probes), label, wall, exc))
+    if gap_indices:
+        if not has_native_probe and probe_times:
+            first_wall = datetime(year, month, day, *probe_times[0])
+            last_wall = datetime(year, month, day, *probe_times[-1])
+            if not local_interval_preimages(
+                first_wall, last_wall + timedelta(seconds=1), zone
+            ):
+                raise gap_indices[0][3]
+        inserted = 0
+        for pos, label, wall, _ in gap_indices:
+            resolved = resolve_imaginary(wall.replace(tzinfo=zone))
+            assert isinstance(resolved, datetime)
+            validate_local_clock(resolved, allow_ambiguous=True)
+            ukey = utc_ordering_key(resolved)
+            if ukey not in seen_utc:
+                resolved_probes.insert(pos + inserted, (label, resolved))
+                seen_utc.add(ukey)
+                inserted += 1
     return resolved_probes
 
 

@@ -26,21 +26,16 @@ from fatebridge.utils.place_catalog import (
 )
 
 DEFAULT_BIRTH_TIMEZONE = "Asia/Shanghai"
-DEFAULT_COORDINATE_LATITUDE = 31.2167
-DEFAULT_COORDINATE_LONGITUDE = 121.4667
 
 
 def resolve_coordinates(
     *,
     lat: object = None,
     lon: object = None,
-) -> tuple[float, float]:
+) -> tuple[float | None, float | None]:
     latitude = parse_geo_coordinate(lat, axis="latitude")
     longitude = parse_geo_coordinate(lon, axis="longitude")
-    return (
-        DEFAULT_COORDINATE_LATITUDE if latitude is None else latitude,
-        DEFAULT_COORDINATE_LONGITUDE if longitude is None else longitude,
-    )
+    return latitude, longitude
 
 
 # UPU United Kingdom addressing guide (11/2011), p. 2: Square and Walk

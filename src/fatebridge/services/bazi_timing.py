@@ -29,6 +29,10 @@ from fatebridge.core.requests.bazi_timing import (
 )
 from fatebridge.core.solar_time import calculate_solar_time_adjustment
 from fatebridge.core.time_window import TimeWindow, filter_intervals, overlaps_window
+from fatebridge.services._eastern_window import (
+    apply_candidate_clock,
+    resolve_eastern_birth_time_window,
+)
 from fatebridge.services.birth_context import (
     _JIE_NAMES,
     apply_civil_utc8_lunar_calendar,
@@ -67,7 +71,7 @@ from fatebridge.services.timing_uncertainty import (
     DayunBoundaryRange,
     analyze_birth_time_range,
 )
-from fatebridge.utils.birth_input import PersonInfo
+from fatebridge.utils.birth_input import PersonInfo, canonical_gender
 from fatebridge.utils.birth_time_window import shichen_candidates_for_window
 from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.civil_time import (
@@ -197,15 +201,11 @@ def _window_shichen_timing_candidates(
     changsheng_school: ChangshengSchool,
     duty_profile: DutyProfile,
 ) -> list[dict[str, object]]:
+    gender_known = canonical_gender(person.gender) in {"male", "female"}
     out: list[dict[str, object]] = []
     for cand in win_cands:
-        cand_person = person.model_copy(
-            update={
-                "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
-                "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
-                "birth_second": None,
-                "birth_time_unknown": False,
-            }
+        cand_person = apply_candidate_clock(
+            person, cand, fallback_offset=person.birth_utc_offset
         )
         ctx = build_birth_computation_context(
             cand_person,
@@ -215,16 +215,21 @@ def _window_shichen_timing_candidates(
         )
         pillars = create_pillar_dict(ctx.birth_pillars)
         nbt = ctx.normalized_birth_time
-        dayun_res = TimingAnalysis.resolve_dayun_start(
-            nbt.input_datetime, person.gender, nbt.timezone
-        )
-        dayun_tl = TimingAnalysis.build_dayun_timeline(
-            dayun_res,
-            person.gender,
-            ctx.birth_pillars["month"],
-            nbt.timezone,
-            periods=1,
-        )
+        dayun_direction: str | None = None
+        first_dayun: str | None = None
+        if gender_known:
+            dayun_res = TimingAnalysis.resolve_dayun_start(
+                nbt.input_datetime, person.gender, nbt.timezone
+            )
+            dayun_tl = TimingAnalysis.build_dayun_timeline(
+                dayun_res,
+                person.gender,
+                ctx.birth_pillars["month"],
+                nbt.timezone,
+                periods=1,
+            )
+            dayun_direction = "forward" if dayun_res.forward_direction else "backward"
+            first_dayun = str(dayun_tl["periods"][0]["pillar"])
         out.append(
             {
                 "slot_id": cand["slot_id"],
@@ -232,10 +237,8 @@ def _window_shichen_timing_candidates(
                 "time_range": cand["time_range"],
                 "overlap_range": cand["overlap_range"],
                 "hour_pillar": pillars["hour"],
-                "dayun_direction": (
-                    "forward" if dayun_res.forward_direction else "backward"
-                ),
-                "first_dayun": dayun_tl["periods"][0]["pillar"],
+                "dayun_direction": dayun_direction,
+                "first_dayun": first_dayun,
             }
         )
     return out
@@ -265,16 +268,17 @@ def calculate_bazi_timing_unified(
     """Dispatch unified bazi_timing calls across comprehensive, luck_cycles, yearly, monthly, daily, and hourly scopes."""
     if birth_time_window is not None:
         start_hm, end_hm = birth_time_window[0], birth_time_window[1]
-        win_cands = shichen_candidates_for_window(start_hm, end_hm)
-        if len(win_cands) == 1:
+        win_res = resolve_eastern_birth_time_window(
+            person,
+            birth_time_window,
+            birth_utc_offset=person.birth_utc_offset,
+            check_solar_terms=True,
+        )
+        win_cands = win_res.candidates
+        if win_res.is_single_invariant:
             cand = win_cands[0]
-            resolved_person = person.model_copy(
-                update={
-                    "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
-                    "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
-                    "birth_second": None,
-                    "birth_time_unknown": False,
-                }
+            resolved_person = apply_candidate_clock(
+                person, cand, fallback_offset=person.birth_utc_offset
             )
             res = calculate_bazi_timing_unified(
                 resolved_person,
@@ -302,7 +306,11 @@ def calculate_bazi_timing_unified(
                 "slot_id": cand["slot_id"],
                 "time_range": cand["time_range"],
             }
-            if scope in {"comprehensive", "luck_cycles"} and start_hm != end_hm:
+            if (
+                scope in {"comprehensive", "luck_cycles"}
+                and start_hm != end_hm
+                and canonical_gender(person.gender) in {"male", "female"}
+            ):
                 bctx = build_birth_computation_context(
                     resolved_person,
                     zi_hour_policy=zi_hour_policy,
@@ -379,7 +387,8 @@ def calculate_bazi_timing_unified(
                     "resolved_shichen": cand["shichen"],
                 }
             else:
-                res["status"] = "complete"
+                if res.get("status") != "partial":
+                    res["status"] = "complete"
                 res["coverage"] = {
                     "mode": "birth_time_window",
                     "window": [start_hm, end_hm],
@@ -647,6 +656,19 @@ def calculate_comprehensive_timing(
         )
 
     dayun_analysis = timing_result["dayun_analysis"]
+    missing_gender_dayun = dayun_analysis.get("status") == "unavailable_missing_gender"
+    unavailable_fields: list[str] = []
+    if unknown_hour:
+        unavailable_fields.extend(["hour_pillar", "xiaoyun", "dayun_exact_onset_hour"])
+    if missing_gender_dayun:
+        for f in ("dayun", "xiaoyun"):
+            if f not in unavailable_fields:
+                unavailable_fields.append(f)
+    if unavailable_fields:
+        result["status"] = "partial"
+        result["unavailable_fields"] = unavailable_fields
+    else:
+        result["status"] = "complete"
     result["dayun"] = format_dayun_section(
         dayun_analysis,
         include_element_effects=True,

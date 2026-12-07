@@ -14,10 +14,10 @@ from fatebridge.core.requests.base import (
     RequiredAnalysisClockFields,
 )
 from fatebridge.core.requests.birth import (
-    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
     BirthDateShorthandMixin,
-    FateBridgeRequest,
+    OptionalUnknownBirthHour,
     OptionalUnknownBirthHourMixin,
+    _FateBridgeRequestFields,
 )
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.birth_input import Gender
@@ -170,13 +170,13 @@ class LiurenYearlyTimingRequest(
     TimeWindowMixin,
     OptionalUnknownBirthHourMixin,
     RequiredAnalysisClockFields,
-    FateBridgeRequest,
+    _FateBridgeRequestFields,
 ):
     """Request model for Liu Ren runyear analysis."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(max_span_years=100)
 
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
 
     birth_timezone: str | None = Field(
         default=None,
@@ -256,7 +256,7 @@ class LiurenUnifiedRequest(
     birth_day: int | None = Field(
         default=None, ge=1, le=31, description="出生日 (1-31)"
     )
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
     birth_time_unknown: bool = Field(
         default=False,
         description="明确声明出生时辰未知（仅 mode='yearly_timing'）；为 true 时须省略 birth_hour/minute/second",
@@ -562,6 +562,11 @@ class SanShiUnitedRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
 
     @model_validator(mode="after")
     def _validate_sanshi_longitude(self) -> "SanShiUnitedRequest":
+        if (
+            self.analysis_longitude is None
+            and "use_true_solar_time" not in self.model_fields_set
+        ):
+            self.use_true_solar_time = False
         if self.use_true_solar_time and self.analysis_longitude is None:
             raise PydanticCustomError(
                 "missing_coordinates",

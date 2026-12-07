@@ -8,9 +8,9 @@ from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
 from fatebridge.core.requests.birth import (
-    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
     BirthTimeWindowMixin,
     CanonicalBirthPersonMixin,
+    OptionalUnknownBirthHour,
 )
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import LocalClockError, ParameterError
@@ -148,7 +148,7 @@ class HumanDesignRequest(
     birth_year: int = Field(ge=1800, le=2399, description="公历年；不自动转换儒略历")
     birth_month: int = Field(ge=1, le=12, description="公历出生月，1至12")
     birth_day: int = Field(ge=1, le=31, description="公历出生日，另校验月份实际天数")
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
     birth_time_unknown: bool = Field(
         default=False,
         description="明确声明出生时刻未知；仅在为 true 时允许省略 birth_hour，按当日全天网格采样不变量与候选集合",

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import cast
 
 from dateutil.tz import resolve_imaginary
@@ -55,7 +55,11 @@ from fatebridge.utils.civil_time import parse_strict_date_text
 from fatebridge.utils.data import BRANCH_HIDDEN_STEMS, get_shishen
 from fatebridge.utils.errors import LocalClockError, ParameterError
 from fatebridge.utils.places import resolve_birth_place_context
-from fatebridge.utils.timezones import parse_timezone_name
+from fatebridge.utils.timezones import (
+    format_utc_offset,
+    parse_timezone_name,
+    validate_local_clock,
+)
 
 
 def _resolve_slot_local_clock(
@@ -73,8 +77,40 @@ def _resolve_slot_local_clock(
             timezone_name,
             timezone_field="birth_timezone",
         )
-    except LocalClockError:
+    except LocalClockError as exc:
         zone = parse_timezone_name(timezone_name)
+        if exc.code == "ambiguous_local_time":
+            candidate = wall.replace(tzinfo=zone, fold=0)
+            validate_local_clock(candidate, allow_ambiguous=True)
+            return candidate
+        # Nonexistent DST spring-forward gap: search for a valid minute inside the
+        # same 2-hour Chinese shichen [shichen_start, shichen_start + 2h) before
+        # falling back to resolve_imaginary so e.g. 02:00 (丑) probes 01:30 instead
+        # of sliding forward onto 03:00 (寅).
+        shichen_start_offset = -60 if hour % 2 == 0 else 0
+        shichen_end_offset = 60 if hour % 2 == 0 else 120
+        for delta_min in (
+            -30,
+            -15,
+            15,
+            30,
+            -45,
+            45,
+            *range(shichen_start_offset, shichen_end_offset),
+        ):
+            if not (shichen_start_offset <= delta_min < shichen_end_offset):
+                continue
+            probe_wall = wall + timedelta(minutes=delta_min)
+            if probe_wall.date() != wall.date():
+                continue
+            try:
+                return resolve_civil_clock(
+                    probe_wall,
+                    timezone_name,
+                    timezone_field="birth_timezone",
+                )
+            except LocalClockError:
+                continue
         resolved = resolve_imaginary(wall.replace(tzinfo=zone))
         assert isinstance(resolved, datetime)
         return resolved
@@ -242,6 +278,16 @@ def calculate_birth_time_rectification(
             "western" in deduped_traditions or "vedic" in deduped_traditions
         ),
     )
+    if use_true_solar_time and eff_lon is None:
+        raise ParameterError(
+            "use_true_solar_time=True 需要 birth_longitude（或 birth_place）才能计算真太阳时。",
+            [
+                {
+                    "path": "birth_longitude",
+                    "code": "longitude_required_for_true_solar_time",
+                }
+            ],
+        )
     resolved_gender = canonical_gender(gender)
     gender_known = resolved_gender in {"male", "female"}
     if birth_time_window is not None:
@@ -264,8 +310,13 @@ def calculate_birth_time_rectification(
     candidates_out: list[dict[str, object]] = []
     markers_for_diff: list[dict[str, dict[str, object]]] = []
     bazi_hour_cache: dict[str, tuple[str, str]] = {}
-    western_angles_cache: dict[str, tuple[float, float]] = {}
+    western_angles_cache: dict[str, tuple[float | None, float | None]] = {}
     ziwei_palaces_cache: dict[str, tuple[list[dict[str, object]], str]] = {}
+    unavailable_fields: list[str] = []
+
+    def _add_unavailable(field_path: str) -> None:
+        if field_path not in unavailable_fields:
+            unavailable_fields.append(field_path)
 
     for slot in slots:
         slot_id = slot["slot_id"]
@@ -274,11 +325,13 @@ def calculate_birth_time_rectification(
         local_dt = _resolve_slot_local_clock(
             birth_year, birth_month, birth_day, slot_hour, slot_minute, tz_name
         )
+        slot_off = local_dt.utcoffset()
+        slot_offset_str = format_utc_offset(slot_off) if slot_off is not None else None
 
         cand_entry: dict[str, object] = {
             "slot_id": slot_id,
-            "hour": slot_hour,
-            "minute": slot_minute,
+            "hour": local_dt.hour,
+            "minute": local_dt.minute,
             "shichen": slot["shichen"],
             "local_datetime": local_dt.isoformat(),
         }
@@ -288,14 +341,15 @@ def calculate_birth_time_rectification(
         if "bazi" in deduped_traditions or "ziwei" in deduped_traditions:
             person = PersonInfo(
                 name=name or "未提供",
-                birth_year=birth_year,
-                birth_month=birth_month,
-                birth_day=birth_day,
+                birth_year=local_dt.year,
+                birth_month=local_dt.month,
+                birth_day=local_dt.day,
                 birth_hour=local_dt.hour,
                 birth_minute=local_dt.minute,
                 gender=resolved_gender,
                 birth_place=birth_place or "未提供",
                 birth_timezone=tz_name,
+                birth_utc_offset=slot_offset_str,
                 birth_longitude=eff_lon,
                 use_true_solar_time=use_true_solar_time,
                 true_solar_explicit=True,
@@ -402,14 +456,22 @@ def calculate_birth_time_rectification(
             astro_payload = build_core_chart_payload(
                 astro_birth,
                 "chart",
+                hsys="whole_sign",
+                high_latitude_fallback="whole_sign",
                 include_planetary_hours=False,
                 include_classical=False,
                 include_fixed_stars=False,
                 include_aspects=False,
             )
             angles = astro_payload["angles"]
-            asc_lon = float(angles["ascendant"]["longitude"])
-            mc_lon = float(angles["midheaven"]["longitude"])
+            raw_asc_lon = angles["ascendant"].get("longitude")
+            raw_mc_lon = angles["midheaven"].get("longitude")
+            asc_lon = float(raw_asc_lon) if raw_asc_lon is not None else None
+            mc_lon = float(raw_mc_lon) if raw_mc_lon is not None else None
+            if asc_lon is None:
+                _add_unavailable("western.ascendant")
+            if mc_lon is None:
+                _add_unavailable("western.midheaven")
             western_angles_cache[slot_id] = (asc_lon, mc_lon)
             moon_rec = next(p for p in astro_payload["planets"] if p["id"] == "moon")
             western_markers: dict[str, object] = {
@@ -429,29 +491,44 @@ def calculate_birth_time_rectification(
         if "vedic" in deduped_traditions:
             assert eff_lon is not None and eff_lat is not None
             vd_chart = calculate_vedic_chart(
-                birth_year=birth_year,
-                birth_month=birth_month,
-                birth_day=birth_day,
+                birth_year=local_dt.year,
+                birth_month=local_dt.month,
+                birth_day=local_dt.day,
                 birth_hour=local_dt.hour,
                 birth_minute=local_dt.minute,
                 birth_second=local_dt.second,
                 birth_timezone=tz_name,
+                birth_utc_offset=slot_offset_str,
                 birth_longitude=eff_lon,
                 birth_latitude=eff_lat,
                 birth_place=birth_place,
             )
             vd_d1 = cast(Mapping[str, object], vd_chart["charts"]["d1"])
             vd_asc = cast(Mapping[str, object], vd_d1["ascendant"])
+            asc_resolved = bool(vd_d1.get("ascendant_resolved", True)) and (
+                vd_chart.get("rising_nakshatra") is not None
+            )
+            if not asc_resolved:
+                _add_unavailable("vedic.lagna_sign")
+                _add_unavailable("vedic.lagna_longitude")
+                _add_unavailable("vedic.rising_nakshatra")
             vd_planets = cast(Sequence[Mapping[str, object]], vd_d1["planets"])
             vd_moon = next(p for p in vd_planets if p.get("id") == "moon")
             vd_moon_nak = cast(
                 Mapping[str, object],
                 cast(Mapping[str, object], vd_chart["nakshatras"])["moon"],
             )
+            raw_rising_nak = vd_chart.get("rising_nakshatra")
             vd_markers: dict[str, object] = {
-                "lagna_sign": str(vd_asc["sign"]),
-                "lagna_longitude": float(vd_asc["longitude"]),  # type: ignore[arg-type]
-                "rising_nakshatra": str(vd_chart["rising_nakshatra"]),
+                "lagna_sign": str(vd_asc["sign"]) if asc_resolved else None,
+                "lagna_longitude": (
+                    float(vd_asc["longitude"]) if asc_resolved else None  # type: ignore[arg-type]
+                ),
+                "rising_nakshatra": (
+                    str(raw_rising_nak)
+                    if (asc_resolved and raw_rising_nak is not None)
+                    else None
+                ),
                 "moon_rashi": str(vd_moon["sign"]),
                 "moon_nakshatra": str(vd_moon_nak["name"]),
                 "moon_pada": int(vd_moon_nak["pada"]),  # type: ignore[call-overload]
@@ -580,12 +657,11 @@ def calculate_birth_time_rectification(
         ev_entry["candidate_hits"] = per_slot_hits
         event_hits_out.append(ev_entry)
 
-    unavailable_fields: list[str] = []
     if not gender_known:
         if "bazi" in deduped_traditions:
-            unavailable_fields.append("bazi.dayun_start")
+            _add_unavailable("bazi.dayun_start")
         if "ziwei" in deduped_traditions:
-            unavailable_fields.append("ziwei.daxian_direction")
+            _add_unavailable("ziwei.daxian_direction")
 
     return {
         "status": "partial" if unavailable_fields else "complete",

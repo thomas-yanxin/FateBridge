@@ -14,6 +14,7 @@ from fatebridge.core.almanac import (
     LUNAR_MONTH_NAMES,
     LUNAR_SUPPLEMENT_END,
     LUNAR_SUPPLEMENT_START,
+    LUNAR_SUPPORTED_SOLAR_END,
     LUNAR_SUPPORTED_SOLAR_START,
     LunarDate,
     fast_lunar_dict,
@@ -21,6 +22,7 @@ from fatebridge.core.almanac import (
     get_bazi_year,
     get_solar_terms_for_year,
     localize_datetime,
+    lunar_supported_range_message,
 )
 from fatebridge.core.bazi.calendar import LATE_ZI_HOUR, BaZiCalendar
 from fatebridge.core.metaphysics.common import MetaphysicsSeed
@@ -295,7 +297,14 @@ def build_ziwei_person_seed(
     clock = NominalClockLabel.from_local_datetime(normalized.corrected_datetime)
     y, m, d = clock.date_parts
     hour = clock.time_parts[0]
-    lunar = fast_lunar_dict(date(y, m, d))
+    target_date = date(y, m, d)
+    if not (LUNAR_SUPPORTED_SOLAR_START <= target_date <= LUNAR_SUPPORTED_SOLAR_END):
+        raise ParameterError(
+            f"{lunar_supported_range_message()} 收到 {target_date.isoformat()}",
+            [{"path": "birth_date", "code": "out_of_supported_range"}],
+            status_code=400,
+        )
+    lunar = fast_lunar_dict(target_date)
     lunar["display"] = lunar_display_from_dict(lunar)
     day_pillar = BaZiCalendar.calculate_day_pillar(y, m, d, hour=hour)
     hour_pillar = BaZiCalendar.calculate_hour_pillar(y, m, d, hour)
@@ -376,7 +385,14 @@ def build_ziwei_analysis_seed(
     clock = NominalClockLabel.from_local_datetime(civil)
     y, m, d = clock.date_parts
     hour = clock.time_parts[0]
-    lunar = fast_lunar_dict(date(y, m, d))
+    target_date = date(y, m, d)
+    if not (LUNAR_SUPPORTED_SOLAR_START <= target_date <= LUNAR_SUPPORTED_SOLAR_END):
+        raise ParameterError(
+            f"{lunar_supported_range_message()} 收到 {target_date.isoformat()}",
+            [{"path": "birth_date", "code": "out_of_supported_range"}],
+            status_code=400,
+        )
+    lunar = fast_lunar_dict(target_date)
     lunar["display"] = lunar_display_from_dict(lunar)
     day_pillar = BaZiCalendar.calculate_day_pillar(y, m, d, hour=hour)
     hour_pillar = BaZiCalendar.calculate_hour_pillar(y, m, d, hour)
@@ -478,7 +494,16 @@ def resolve_ziwei_clock_state(
     if rollover:
         placement_label = NominalClockLabel(seed.clock.ordinal + 1, 0)
         py, pm, pd = placement_label.date_parts
-        lunar = fast_lunar_dict(date(py, pm, pd))
+        rollover_date = date(py, pm, pd)
+        if not (
+            LUNAR_SUPPORTED_SOLAR_START <= rollover_date <= LUNAR_SUPPORTED_SOLAR_END
+        ):
+            raise ParameterError(
+                f"{lunar_supported_range_message()} 收到 {rollover_date.isoformat()}",
+                [{"path": "birth_date", "code": "out_of_supported_range"}],
+                status_code=400,
+            )
+        lunar = fast_lunar_dict(rollover_date)
     else:
         cached = seed.calendar_context.get("lunar_calendar")
         if cached is not None:

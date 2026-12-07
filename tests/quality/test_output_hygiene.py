@@ -145,7 +145,7 @@ def test_output_models_recursive_keys_are_snake_case() -> None:
 
 
 def test_runtime_outputs_are_snake_case_without_cjk_keys_and_truthful_summary() -> None:
-    """All 82 tools emit snake_case keys (plus documented entity/code maps), zero CJK keys, and truthful post-prune summary."""
+    """All registered tools emit snake_case keys (plus documented entity/code maps), zero CJK keys, and truthful post-prune summary."""
     snake_violations: dict[str, list[str]] = {}
     cjk_violations: dict[str, list[str]] = {}
     summary_violations: list[str] = []
@@ -273,6 +273,13 @@ _FORBIDDEN_DEFAULT_OUTPUT_KEYS = frozenset(
         "perfected",
         "topic_reading",
         "interpretations",
+        "advice",
+        "suggestion",
+        "recommendation",
+        "probability",
+        "likelihood",
+        "overall_score",
+        "lucky_score",
     }
 )
 
@@ -471,3 +478,91 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
         "liuyao", liuyao_args, include=["classical_and_calendar"]
     )
     assert "moving_text" in liuyao_texts["liuyao_evidence"]
+
+
+def test_unknown_birth_time_invariants_across_all_supported_tools() -> None:
+    """All birth_time_unknown-enabled tools report partial status/coverage without fabricating noon."""
+    base_person = {
+        "birth_date": "1992-05-15",
+        "birth_time_unknown": True,
+        "birth_place": "北京",
+        "gender": "male",
+    }
+    cases: list[tuple[str, dict[str, object], set[str]]] = [
+        ("bazi_birth_chart", dict(base_person), {"partial"}),
+        (
+            "bazi_timing",
+            {
+                **base_person,
+                "scope": "comprehensive",
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+            },
+            {"partial"},
+        ),
+        ("ziwei_birth_chart", dict(base_person), {"partial"}),
+        (
+            "ziwei_timing",
+            {
+                **base_person,
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+            },
+            {"partial"},
+        ),
+        ("astrology_chart", dict(base_person), {"partial"}),
+        (
+            "transit_chart",
+            {
+                **base_person,
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+            },
+            {"partial"},
+        ),
+        ("vedic_chart", dict(base_person), {"partial"}),
+        (
+            "vimshottari_dasha",
+            {
+                **base_person,
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+            },
+            {"partial"},
+        ),
+        ("human_design", dict(base_person), {"partial"}),
+        (
+            "liuren",
+            {
+                **base_person,
+                "mode": "yearly_timing",
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+                "analysis_hour": 10,
+                "analysis_place": "北京",
+            },
+            {"partial"},
+        ),
+        (
+            "sukuyo_compatibility",
+            {
+                "person1_birth_date": "1992-05-15",
+                "person1_birth_time_unknown": True,
+                "person1_birth_timezone": "Asia/Shanghai",
+                "person2_birth_date": "1993-08-20",
+                "person2_birth_hour": 14,
+                "person2_birth_timezone": "Asia/Shanghai",
+            },
+            {"complete", "partial"},
+        ),
+    ]
+    for tool_name, payload, allowed_statuses in cases:
+        out = run_tool_api(tool_name, payload)
+        assert out.get("status") in allowed_statuses, (tool_name, out)
+        assert isinstance(out.get("coverage"), dict), (tool_name, out)
+        assert not _walk_forbidden_keys(out), (tool_name, _walk_forbidden_keys(out))

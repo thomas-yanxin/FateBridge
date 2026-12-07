@@ -43,7 +43,6 @@ from fatebridge.utils.errors import (
     usage_error_payload,
 )
 from fatebridge.utils.formatting import format_json_response
-from fatebridge.utils.runtime import ensure_runtime_env_loaded
 
 if TYPE_CHECKING:
     from pydantic import JsonValue
@@ -81,7 +80,7 @@ def _cli_example(spec: ToolSpec, inputs: ServiceResult) -> str:
         ):
             parts.append(json.dumps(value, ensure_ascii=False))
         elif isinstance(value, list):
-            parts.extend(str(item) for item in value)
+            parts.extend("null" if item is None else str(item) for item in value)
         else:
             parts.append(str(value))
     return shlex.join(parts)
@@ -551,7 +550,9 @@ def run(argv: list[str] | None = None) -> int:
             unknown_tool_error(command, known_tool_names()).as_result(), 2
         )
     request_data: dict[str, object] | None = None
-    if command not in BUILTIN_CLI_COMMANDS:
+    tokens = sys.argv[1:] if argv is None else argv
+    wants_help = any(token in {"-h", "--help"} for token in tokens)
+    if command not in BUILTIN_CLI_COMMANDS and not wants_help:
         try:
             request_data = preload_request(argv)
         except ValueError as error:

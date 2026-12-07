@@ -306,55 +306,57 @@ def _planet_motion(
     _require_swe()
     flags = swe.FLG_SWIEPH | swe.FLG_SPEED
     if sidereal:
-        fast_swe_call("set_sid_mode", swe.SIDM_LAHIRI, 0.0, 0.0)
         flags |= swe.FLG_SIDEREAL
-    try:
-        result, returned = fast_swe_call("calc", jd, planet_id, flags)
-    except native_ephemeris_errors() as exc:
-        raw_message = str(exc)
-        missing_match = re.search(r"'([^']+\.se1)'", raw_message)
-        if missing_match is not None:
+    with EPHEMERIS_LOCK:
+        if sidereal:
+            fast_swe_call("set_sid_mode", swe.SIDM_LAHIRI, 0.0, 0.0)
+        try:
+            result, returned = fast_swe_call("calc", jd, planet_id, flags)
+        except native_ephemeris_errors() as exc:
+            raw_message = str(exc)
+            missing_match = re.search(r"'([^']+\.se1)'", raw_message)
+            if missing_match is not None:
+                raise EphemerisUnavailableError(
+                    f"Ephemeris data file '{missing_match.group(1)}' unavailable for body {planet_id}"
+                ) from exc
+            safe_message = raw_message.split(" in PATH ")[0]
             raise EphemerisUnavailableError(
-                f"Ephemeris data file '{missing_match.group(1)}' unavailable for body {planet_id}"
+                f"Swiss Ephemeris failed for body {planet_id}: {safe_message}"
             ) from exc
-        safe_message = raw_message.split(" in PATH ")[0]
-        raise EphemerisUnavailableError(
-            f"Swiss Ephemeris failed for body {planet_id}: {safe_message}"
-        ) from exc
-    disallowed = (
-        swe.FLG_TRUEPOS
-        | swe.FLG_NOABERR
-        | swe.FLG_NOGDEFL
-        | swe.FLG_BARYCTR
-        | swe.FLG_HELCTR
-        | getattr(swe, "FLG_CENTER_BODY", 1048576)
-    )
-    if (
-        returned < 0
-        or not (returned & swe.FLG_SPEED)
-        or bool(returned & swe.FLG_SIDEREAL) != sidereal
-        or bool(returned & disallowed)
-        or not all(math.isfinite(result[index]) for index in (0, 3))
-    ):
-        raise EphemerisUnavailableError(
-            f"Astronomical event ephemeris returned unexpected coordinate flags ({returned}) for body {planet_id}"
+        disallowed = (
+            swe.FLG_TRUEPOS
+            | swe.FLG_NOABERR
+            | swe.FLG_NOGDEFL
+            | swe.FLG_BARYCTR
+            | swe.FLG_HELCTR
+            | getattr(swe, "FLG_CENTER_BODY", 1048576)
         )
-    contexts: tuple[tuple[str, float, float, int], ...] = ()
-    if (
-        collect_files
-        and planet_id != swe.MEAN_NODE
-        and (returned & (swe.FLG_SWIEPH | swe.FLG_JPLEPH))
-    ):
-        slots: tuple[int, ...]
-        if returned & swe.FLG_JPLEPH:
-            slots = (0, 2) if _is_asteroid_body(planet_id) else (0,)
-        else:
-            slots = (0, 1, 2) if _is_asteroid_body(planet_id) else (0, 1)
-        items: list[tuple[str, float, float, int]] = []
-        for slot in slots:
-            filename, start, end, edition = swe.get_current_file_data(slot)
-            items.append((str(filename), float(start), float(end), int(edition)))
-        contexts = tuple(items)
+        if (
+            returned < 0
+            or not (returned & swe.FLG_SPEED)
+            or bool(returned & swe.FLG_SIDEREAL) != sidereal
+            or bool(returned & disallowed)
+            or not all(math.isfinite(result[index]) for index in (0, 3))
+        ):
+            raise EphemerisUnavailableError(
+                f"Astronomical event ephemeris returned unexpected coordinate flags ({returned}) for body {planet_id}"
+            )
+        contexts: tuple[tuple[str, float, float, int], ...] = ()
+        if (
+            collect_files
+            and planet_id != swe.MEAN_NODE
+            and (returned & (swe.FLG_SWIEPH | swe.FLG_JPLEPH))
+        ):
+            slots: tuple[int, ...]
+            if returned & swe.FLG_JPLEPH:
+                slots = (0, 2) if _is_asteroid_body(planet_id) else (0,)
+            else:
+                slots = (0, 1, 2) if _is_asteroid_body(planet_id) else (0, 1)
+            items: list[tuple[str, float, float, int]] = []
+            for slot in slots:
+                filename, start, end, edition = swe.get_current_file_data(slot)
+                items.append((str(filename), float(start), float(end), int(edition)))
+            contexts = tuple(items)
     return float(result[0] % 360.0), float(result[3]), int(returned), contexts
 
 
@@ -453,12 +455,25 @@ def _longitude_crossings(
             raise EphemerisSourceError("model_changed")
         return value
 
-    lock_ctx = EPHEMERIS_LOCK if fast_direct else _NULL_LOCK
-    with lock_ctx:
-        if fast_direct:
+    locked = False
+
+    def _acquire_ephem() -> None:
+        nonlocal locked
+        if fast_direct and not locked:
+            EPHEMERIS_LOCK.acquire()
+            locked = True
             _ensure_thread_ephemeris_path()
             if sidereal:
                 swe_mod.set_sid_mode(swe_mod.SIDM_LAHIRI, 0.0, 0.0)
+
+    def _release_ephem() -> None:
+        nonlocal locked
+        if locked:
+            locked = False
+            EPHEMERIS_LOCK.release()
+
+    try:
+        _acquire_ephem()
         sample = _motion_fast(cursor, with_files=bool(expected_source))
         expected_ret = expected_source[0] if expected_source is not None else None
         if expected_source is not None and _motion_source(sample) != expected_source:
@@ -787,10 +802,14 @@ def _longitude_crossings(
                             "Civil crossing instant could not preserve its crossing side"
                         )
                     last_point = point
+                    _release_ephem()
                     yield LongitudeCrossing(
                         point, moment, label, leap, source_identity=source_id
                     )
+                    _acquire_ephem()
             cursor, sample, sample_diff = following, next_sample, next_diff
+    finally:
+        _release_ephem()
 
 
 def resolve_longitude_crossing(

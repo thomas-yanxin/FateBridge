@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from itertools import product
 from typing import Literal, cast
@@ -48,13 +48,15 @@ from fatebridge.core.ziwei.tables import (
     sihua_rules_for,
     validate_sihua_source,
 )
+from fatebridge.services._eastern_window import (
+    apply_candidate_clock,
+    resolve_dst_safe_shichen_candidates,
+    resolve_eastern_birth_time_window,
+)
 from fatebridge.services.birth_context import build_birth_computation_context
 from fatebridge.services.birth_payload import build_destiny_payload
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
-from fatebridge.utils.birth_time_window import (
-    sample_window_times,
-    shichen_candidates_for_window,
-)
+from fatebridge.utils.birth_time_window import sample_window_times
 from fatebridge.utils.civil_clock import (
     local_interval_preimages,
     resolve_civil_day_probes,
@@ -144,13 +146,8 @@ def _bazi_window_shichen_candidates(
 ) -> list[dict[str, JsonValue]]:
     rows: list[dict[str, JsonValue]] = []
     for cand in win_cands:
-        cand_person = person.model_copy(
-            update={
-                "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
-                "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
-                "birth_second": None,
-                "birth_time_unknown": False,
-            }
+        cand_person = apply_candidate_clock(
+            person, cand, fallback_offset=person.birth_utc_offset
         )
         ctx = build_birth_computation_context(
             cand_person,
@@ -205,16 +202,17 @@ def calculate_compatibility_analysis(
     ):
         base_person = eff_persons[role]
         if win is not None:
-            cands = shichen_candidates_for_window(win[0], win[1])
-            if len(cands) == 1:
+            win_res = resolve_eastern_birth_time_window(
+                base_person,
+                win,
+                birth_utc_offset=base_person.birth_utc_offset,
+                check_solar_terms=True,
+            )
+            cands = win_res.candidates
+            if win_res.is_single_invariant:
                 cand = cands[0]
-                eff_persons[role] = base_person.model_copy(
-                    update={
-                        "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
-                        "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
-                        "birth_second": None,
-                        "birth_time_unknown": False,
-                    }
+                eff_persons[role] = apply_candidate_clock(
+                    base_person, cand, fallback_offset=base_person.birth_utc_offset
                 )
                 window_meta[role] = {
                     "window": list(win),
@@ -509,7 +507,9 @@ def _resolve_vedic_person_inputs(
         h: int,
         m: int,
         s: int,
+        use_explicit_offset: bool = True,
     ) -> AstroBirthInfo | GeocentricBirthInfo:
+        offset_arg = birth_utc_offset if use_explicit_offset else None
         if eff_lon is not None and eff_lat is not None:
             return build_astro_birth_info(
                 birth_year=birth_year,
@@ -521,7 +521,7 @@ def _resolve_vedic_person_inputs(
                 name=name,
                 birth_place=birth_place,
                 birth_timezone=birth_timezone,
-                birth_utc_offset=birth_utc_offset,
+                birth_utc_offset=offset_arg,
                 birth_longitude=eff_lon,
                 birth_latitude=eff_lat,
                 use_true_solar_time=False,
@@ -537,7 +537,7 @@ def _resolve_vedic_person_inputs(
             name=name,
             birth_place=birth_place,
             birth_timezone=birth_timezone,
-            birth_utc_offset=birth_utc_offset,
+            birth_utc_offset=offset_arg,
             require_resolved_timezone=True,
         )
 
@@ -551,7 +551,7 @@ def _resolve_vedic_person_inputs(
         if len(pts) == 1:
             birth_hour, birth_minute, birth_second = pts[0]
         else:
-            ref_birth = _build_vedic_carrier(h=12, m=0, s=0)
+            ref_birth = _build_vedic_carrier(h=12, m=0, s=0, use_explicit_offset=False)
             probes = resolve_civil_day_probes(
                 birth_year,
                 birth_month,
@@ -669,7 +669,7 @@ def _resolve_vedic_person_inputs(
                     }
                 ],
             )
-        ref_birth = _build_vedic_carrier(h=12, m=0, s=0)
+        ref_birth = _build_vedic_carrier(h=12, m=0, s=0, use_explicit_offset=False)
         tzinfo = parse_timezone_name(ref_birth.timezone)
         day_start_naive = datetime(birth_year, birth_month, birth_day, 0, 0, 0)
         next_day_naive = day_start_naive + timedelta(days=1)
@@ -999,6 +999,11 @@ def calculate_vedic_compatibility(
             )
             out: dict[str, JsonValue] = {
                 "status": out_status,
+                **(
+                    {"unavailable_fields": ["doshas.manglik_dosha"]}
+                    if out_status == "partial"
+                    else {}
+                ),
                 "person_info": {
                     "person1": p1.person_info,
                     "person2": p2.person_info,
@@ -1014,9 +1019,21 @@ def calculate_vedic_compatibility(
             return out
 
     boundary_persons: list[JsonValue] = []
-    if len(p1.lunar_states) > 1:
+    p1_ambig_pada = (
+        len(p1.lunar_states) == 1
+        and len(p2.lunar_states) == 1
+        and p1.lunar_states[0].nakshatra_index == p2.lunar_states[0].nakshatra_index
+        and len(p1.candidate_padas_by_group[0]) > 1
+    )
+    p2_ambig_pada = (
+        len(p1.lunar_states) == 1
+        and len(p2.lunar_states) == 1
+        and p1.lunar_states[0].nakshatra_index == p2.lunar_states[0].nakshatra_index
+        and len(p2.candidate_padas_by_group[0]) > 1
+    )
+    if len(p1.lunar_states) > 1 or p1_ambig_pada:
         boundary_persons.append("person1")
-    if len(p2.lunar_states) > 1:
+    if len(p2.lunar_states) > 1 or p2_ambig_pada:
         boundary_persons.append("person2")
 
     candidates: list[JsonValue] = []
@@ -1027,25 +1044,44 @@ def calculate_vedic_compatibility(
         zip(p1.lunar_states, p1.candidate_padas_by_group),
         zip(p2.lunar_states, p2.candidate_padas_by_group),
     ):
-        c_res = compute_ashtakoota(
-            s1,
-            s2,
-            person1_gender=p1.gender,
-            person2_gender=p2.gender,
-            manglik_dosha=manglik_dosha,
-        )
-        total_val = cast(float, c_res["koota_points_total"])
-        totals.append(total_val)
-        c_doshas = cast(dict[str, JsonValue], c_res["doshas"])
-        nadi_flags.add(bool(c_doshas["nadi_dosha"]))
-        bhakoot_flags.add(bool(c_doshas["bhakoot_dosha"]))
-        candidates.append(
-            {
-                "person1_lunar": _lunar_signature_with_padas(s1, padas1),
-                "person2_lunar": _lunar_signature_with_padas(s2, padas2),
-                **c_res,
-            }
-        )
+        pada_pairs: list[tuple[int, int]]
+        if s1.nakshatra_index == s2.nakshatra_index and (
+            len(padas1) > 1 or len(padas2) > 1
+        ):
+            equal_pair = next(
+                ((pa, pb) for pa in padas1 for pb in padas2 if pa == pb),
+                None,
+            )
+            diff_pair = next(
+                ((pa, pb) for pa in padas1 for pb in padas2 if pa != pb),
+                None,
+            )
+            pada_pairs = [pair for pair in (equal_pair, diff_pair) if pair is not None]
+        else:
+            pada_pairs = [(s1.pada, s2.pada)]
+
+        for pa, pb in pada_pairs:
+            cand_s1 = replace(s1, pada=pa)
+            cand_s2 = replace(s2, pada=pb)
+            c_res = compute_ashtakoota(
+                cand_s1,
+                cand_s2,
+                person1_gender=p1.gender,
+                person2_gender=p2.gender,
+                manglik_dosha=manglik_dosha,
+            )
+            total_val = cast(float, c_res["koota_points_total"])
+            totals.append(total_val)
+            c_doshas = cast(dict[str, JsonValue], c_res["doshas"])
+            nadi_flags.add(bool(c_doshas["nadi_dosha"]))
+            bhakoot_flags.add(bool(c_doshas["bhakoot_dosha"]))
+            candidates.append(
+                {
+                    "person1_lunar": _lunar_signature_with_padas(cand_s1, padas1),
+                    "person2_lunar": _lunar_signature_with_padas(cand_s2, padas2),
+                    **c_res,
+                }
+            )
 
     p1_cands: list[JsonValue] = [
         _lunar_signature_with_padas(s, padas)
@@ -1055,8 +1091,22 @@ def calculate_vedic_compatibility(
         _lunar_signature_with_padas(s, padas)
         for s, padas in zip(p2.lunar_states, p2.candidate_padas_by_group)
     ]
+    unavail_fields: list[JsonValue] = ["kootas"]
+    if len(p1.lunar_states) != 1:
+        unavail_fields.append("person1_lunar")
+    if len(p2.lunar_states) != 1:
+        unavail_fields.append("person2_lunar")
+    if len(set(totals)) != 1:
+        unavail_fields.append("koota_points_total")
+    if len(nadi_flags) != 1:
+        unavail_fields.append("doshas.nadi_dosha")
+    if len(bhakoot_flags) != 1:
+        unavail_fields.append("doshas.bhakoot_dosha")
+    if manglik_dosha is None or str(manglik_dosha).startswith("unavailable_"):
+        unavail_fields.append("doshas.manglik_dosha")
     out_partial: dict[str, JsonValue] = {
         "status": "partial",
+        "unavailable_fields": unavail_fields,
         "person_info": {
             "person1": p1.person_info,
             "person2": p2.person_info,
@@ -1165,38 +1215,46 @@ def _ziwei_unknown_compat_bundle(
     birth_time_window: list[str] | None = None,
 ) -> tuple[dict[str, JsonValue], list[dict[str, JsonValue]], dict[str, object]]:
     if cands is None:
-        cands = shichen_candidates_for_window(
-            "00:00", "23:59" if day_divide == "forward" else "22:59"
+        cands = resolve_dst_safe_shichen_candidates(
+            person,
+            "00:00",
+            "23:59" if day_divide == "forward" else "22:59",
+            birth_utc_offset=birth_utc_offset,
         )
     cand_rows: list[dict[str, JsonValue]] = []
     ref_chart: dict[str, object] | None = None
     year_stems: set[str] = set()
     lunar_keys: set[tuple[object, ...]] = set()
     for cand in cands:
-        cand_person = person.model_copy(
-            update={
-                "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
-                "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
-                "birth_second": None,
-                "birth_time_unknown": False,
-            }
+        cand_person = apply_candidate_clock(
+            person, cand, fallback_offset=birth_utc_offset
         )
-        cand_seed = build_ziwei_person_seed(
-            cand_person, birth_utc_offset=birth_utc_offset
-        )
-        chart = build_ziwei_chart(
-            cand_seed,
-            cand_person.gender or "unknown",
-            school=school,
-            astro_type=astro_type,
-            rule_profile=rule_profile,
-            sihua_source=sihua_source,
-            brightness_source=brightness_source,
-            day_divide=day_divide,
-            year_divide=year_boundary_policy,
-            natal_leap_month_policy=natal_leap_month_policy,
-            include_calendar_basis=False,
-        )
+        try:
+            cand_seed = build_ziwei_person_seed(
+                cand_person, birth_utc_offset=cand_person.birth_utc_offset
+            )
+            chart = build_ziwei_chart(
+                cand_seed,
+                cand_person.gender or "unknown",
+                school=school,
+                astro_type=astro_type,
+                rule_profile=rule_profile,
+                sihua_source=sihua_source,
+                brightness_source=brightness_source,
+                day_divide=day_divide,
+                year_divide=year_boundary_policy,
+                natal_leap_month_policy=natal_leap_month_policy,
+                include_calendar_basis=False,
+            )
+        except (ValueError, ParameterError) as exc:
+            if (
+                isinstance(exc, ParameterError)
+                and any(
+                    iss.get("code") == "out_of_supported_range" for iss in exc.issues
+                )
+            ) or "仅支持公历" in str(exc):
+                continue
+            raise
         ming = chart["ming_gong"]
         shen = chart["shen_gong"]
         by_name = {p["palace_name"]: p for p in chart["palaces"]}
@@ -1227,9 +1285,10 @@ def _ziwei_unknown_compat_bundle(
                 "birth_minute": 0,
                 "birth_second": None,
                 "birth_time_unknown": False,
+                "birth_utc_offset": None,
             }
         ),
-        birth_utc_offset=birth_utc_offset,
+        birth_utc_offset=None,
     )
     summary: dict[str, JsonValue] = {
         "name": person.name or "未提供",
@@ -1305,13 +1364,37 @@ def calculate_ziwei_compatibility(
     p1_win_cands: list[dict[str, object]] | None = None
     p2_win_cands: list[dict[str, object]] | None = None
     if person1_birth_time_window is not None:
-        cands = shichen_candidates_for_window(
-            person1_birth_time_window[0], person1_birth_time_window[1]
+        p1_probe = _build_ziwei_person_info(
+            name=person1_name,
+            birth_year=person1_birth_year,
+            birth_month=person1_birth_month,
+            birth_day=person1_birth_day,
+            birth_hour=None,
+            birth_time_unknown=True,
+            birth_time_window=person1_birth_time_window,
+            birth_minute=0,
+            birth_second=None,
+            gender=person1_gender,
+            birth_place=person1_birth_place,
+            birth_timezone=person1_birth_timezone,
+            birth_utc_offset=person1_birth_utc_offset,
+            birth_longitude=person1_birth_longitude,
+            use_true_solar_time=person1_use_true_solar_time,
+            true_solar_explicit=person1_true_solar_explicit,
         )
-        if len(cands) == 1:
+        p1_res = resolve_eastern_birth_time_window(
+            p1_probe,
+            person1_birth_time_window,
+            birth_utc_offset=person1_birth_utc_offset,
+            check_solar_terms=(year_boundary_policy == "lichun"),
+        )
+        cands = p1_res.candidates
+        if p1_res.is_single_invariant:
             person1_birth_hour = int(cands[0]["representative_hour"])  # type: ignore[call-overload]
             person1_birth_minute = int(cands[0]["representative_minute"])  # type: ignore[call-overload]
             person1_birth_second = None
+            if isinstance(cands[0].get("birth_utc_offset"), str):
+                person1_birth_utc_offset = str(cands[0]["birth_utc_offset"])
             ziwei_win_meta["person1"] = {
                 "window": list(person1_birth_time_window),
                 "shichen_count": 1,
@@ -1325,13 +1408,37 @@ def calculate_ziwei_compatibility(
                 "shichen_count": len(cands),
             }
     if person2_birth_time_window is not None:
-        cands = shichen_candidates_for_window(
-            person2_birth_time_window[0], person2_birth_time_window[1]
+        p2_probe = _build_ziwei_person_info(
+            name=person2_name,
+            birth_year=person2_birth_year,
+            birth_month=person2_birth_month,
+            birth_day=person2_birth_day,
+            birth_hour=None,
+            birth_time_unknown=True,
+            birth_time_window=person2_birth_time_window,
+            birth_minute=0,
+            birth_second=None,
+            gender=person2_gender,
+            birth_place=person2_birth_place,
+            birth_timezone=person2_birth_timezone,
+            birth_utc_offset=person2_birth_utc_offset,
+            birth_longitude=person2_birth_longitude,
+            use_true_solar_time=person2_use_true_solar_time,
+            true_solar_explicit=person2_true_solar_explicit,
         )
-        if len(cands) == 1:
+        p2_res = resolve_eastern_birth_time_window(
+            p2_probe,
+            person2_birth_time_window,
+            birth_utc_offset=person2_birth_utc_offset,
+            check_solar_terms=(year_boundary_policy == "lichun"),
+        )
+        cands = p2_res.candidates
+        if p2_res.is_single_invariant:
             person2_birth_hour = int(cands[0]["representative_hour"])  # type: ignore[call-overload]
             person2_birth_minute = int(cands[0]["representative_minute"])  # type: ignore[call-overload]
             person2_birth_second = None
+            if isinstance(cands[0].get("birth_utc_offset"), str):
+                person2_birth_utc_offset = str(cands[0]["birth_utc_offset"])
             ziwei_win_meta["person2"] = {
                 "window": list(person2_birth_time_window),
                 "shichen_count": 1,

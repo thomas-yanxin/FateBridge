@@ -28,7 +28,10 @@ from fatebridge.core.astro.profiles import (
 )
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.ut1_epoch import UT1Instant
-from fatebridge.core.ephemeris_runtime import configured_ephemeris_path
+from fatebridge.core.ephemeris_runtime import (
+    EPHEMERIS_LOCK,
+    configured_ephemeris_path,
+)
 from fatebridge.core.fixed_star_paths import fixed_star_catalogue
 from fatebridge.utils.errors import EphemerisSourceError
 
@@ -265,10 +268,11 @@ def reference_geometry(
 
     ayanamsha = 0.0
     if sidereal:
-        swe.set_sid_mode(swe.SIDM_LAHIRI, 0, 0)
-        flag, ayanamsha = runtime.ephemeris_call(
-            "get_ayanamsa_ex", tt.as_float(), swe.FLG_SWIEPH
-        )
+        with EPHEMERIS_LOCK:
+            swe.set_sid_mode(swe.SIDM_LAHIRI, 0, 0)
+            flag, ayanamsha = runtime.ephemeris_call(
+                "get_ayanamsa_ex", tt.as_float(), swe.FLG_SWIEPH
+            )
         if flag < 0 or not math.isfinite(ayanamsha):
             raise EphemerisSourceError("ayanamsha_unavailable")
 

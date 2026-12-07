@@ -7,6 +7,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from datetime import datetime, timezone
+from threading import Lock
 from typing import Annotated, Any, Literal, cast
 
 from pydantic import (
@@ -99,7 +100,7 @@ class _NullToEmptyDict:
 class BatchCall(BaseModel):
     """Batch call."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", revalidate_instances="never")
 
     id: str | None = None
     tool: str = Field(min_length=1)
@@ -499,13 +500,15 @@ def _resolve_value_references(
 
 
 _LunarConverterFn = Callable[..., Mapping[str, object]]
+_LUNAR_CONVERTER_LOCK = Lock()
 _LUNAR_CONVERTER: _LunarConverterFn | None = None
 
 
 def register_lunar_converter(converter: _LunarConverterFn) -> None:
     """Register the domain lunar-to-solar converter used when batching subset catalogs."""
     global _LUNAR_CONVERTER
-    _LUNAR_CONVERTER = converter
+    with _LUNAR_CONVERTER_LOCK:
+        _LUNAR_CONVERTER = converter
 
 
 def _resolve_lunar_subjects(
@@ -514,6 +517,7 @@ def _resolve_lunar_subjects(
     *,
     shared_as_of: str,
     business_cache: BusinessCache,
+    defaults: Mapping[str, object] | None = None,
 ) -> tuple[dict[str, SubjectProfile], dict[str, ParameterError]]:
     """Expand any lunar SubjectProfile into solar Y/M/D without importing domain code."""
     if not any(p.birth_calendar == "lunar" for p in subjects.values()):
@@ -526,13 +530,20 @@ def _resolve_lunar_subjects(
         ),
         None,
     )
-    converter = _LUNAR_CONVERTER
+    with _LUNAR_CONVERTER_LOCK:
+        converter = _LUNAR_CONVERTER
     _issue_path_map = {
         "lunar_year": "birth_year",
         "lunar_month": "birth_month",
         "lunar_day": "birth_day",
         "is_leap_month": "birth_is_leap_month",
     }
+    default_tz = defaults.get("birth_timezone") if defaults else None
+    default_tz_str = (
+        default_tz.strip()
+        if isinstance(default_tz, str) and default_tz.strip()
+        else None
+    )
     resolved_subjects = dict(subjects)
     subject_errors: dict[str, ParameterError] = {}
     for key, profile in subjects.items():
@@ -545,6 +556,8 @@ def _resolve_lunar_subjects(
                 if profile._resolved_place is not None
                 else None
             )
+            or profile.birth_utc_offset
+            or default_tz_str
             or "Asia/Shanghai"
         )
         assert (
@@ -597,14 +610,26 @@ def _resolve_lunar_subjects(
                 business_cache=business_cache,
             )
             if outcome.failed:
+                raw_issues = outcome.payload.get("issues")
+                remapped_issues = [
+                    {
+                        **issue,
+                        "path": (
+                            f"subjects.{key}.{_issue_path_map.get(str(issue.get('path') or ''), str(issue.get('path') or 'birth_calendar'))}"
+                        ),
+                    }
+                    for issue in (raw_issues if isinstance(raw_issues, list) else [])
+                    if isinstance(issue, Mapping)
+                ]
                 subject_errors[key] = ParameterError(
                     str(outcome.payload.get("error") or "农历生日换算失败"),
-                    list(
-                        cast(
-                            list[dict[str, object]],
-                            outcome.payload.get("issues") or [],
-                        )
-                    ),
+                    remapped_issues
+                    or [
+                        {
+                            "path": f"subjects.{key}.birth_calendar",
+                            "code": "invalid_lunar_options",
+                        }
+                    ],
                 )
                 continue
             converted = outcome.payload
@@ -686,6 +711,7 @@ def execute_batch(
             request.subjects,
             shared_as_of=shared_as_of,
             business_cache=business_cache,
+            defaults=request.defaults,
         )
         for call, call_id in zip(request.calls, call_ids, strict=True):
             spec = specs_by_name.get(call.tool)

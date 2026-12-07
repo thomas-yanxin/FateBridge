@@ -52,8 +52,9 @@ class AstroMundaneRequest(
         default=None,
         description="起盘地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
     )
-    analysis_timezone: str = Field(
-        default="+08:00", description="Observation timezone (IANA name or UTC offset)"
+    analysis_timezone: str | None = Field(
+        default=None,
+        description="Observation timezone (IANA name or UTC offset; auto-resolved when analysis_place is given)",
     )
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
         default="error",
@@ -69,6 +70,12 @@ class AstroMundaneRequest(
             lat_field="analysis_latitude",
             tz_field="analysis_timezone",
         )
+        if not (self.analysis_timezone and self.analysis_timezone.strip()):
+            raise PydanticCustomError(
+                "missing_timezone",
+                "需要 analysis_timezone（IANA 时区或 UTC 偏移），或提供 FateBridge 支持的 analysis_place 自动补全时区",
+                {"path": "analysis_timezone"},
+            )
         if self.analysis_longitude is None or self.analysis_latitude is None:
             missing_path = (
                 "analysis_longitude"
@@ -629,11 +636,6 @@ class WesternEventChartRequest(WesternChartSystemFields, FateBridgeBaseRequest):
         self.house_system = effective_house
 
         if self.event_kind == "mundane_ingress":
-            tz = (
-                self.analysis_timezone
-                if self.analysis_timezone is not None
-                else "+08:00"
-            )
             mreq = AstroMundaneRequest(
                 name=self.name,
                 analysis_year=self.analysis_year,
@@ -641,7 +643,7 @@ class WesternEventChartRequest(WesternChartSystemFields, FateBridgeBaseRequest):
                 analysis_longitude=self.analysis_longitude,
                 analysis_latitude=self.analysis_latitude,
                 analysis_place=self.analysis_place,
-                analysis_timezone=tz,
+                analysis_timezone=self.analysis_timezone,
                 house_system=effective_house,
                 zodiac_type=self.zodiac_type,
                 high_latitude_fallback=self.high_latitude_fallback,

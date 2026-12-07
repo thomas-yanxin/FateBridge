@@ -1,0 +1,405 @@
+"""Shared DST-safe, true-solar-time and solar-term aware Eastern window resolution."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+
+from fatebridge.core.almanac import get_solar_terms_for_year
+from fatebridge.core.solar_time import normalize_birth_time
+from fatebridge.utils.birth_input import PersonInfo
+from fatebridge.utils.birth_time_window import (
+    _SHICHEN_SLICES,
+    parse_hhmm_minutes,
+    shichen_candidates_for_window,
+)
+from fatebridge.utils.civil_clock import resolve_civil_clock
+from fatebridge.utils.errors import LocalClockError
+from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_birth_place_context
+from fatebridge.utils.timezones import (
+    format_utc_offset,
+    is_unspecified_local_time,
+    parse_timezone_name,
+    validate_local_clock,
+)
+
+
+@dataclass(frozen=True)
+class EasternWindowResolution:
+    candidates: list[dict[str, object]]
+    is_single_invariant: bool
+    crosses_solar_term: bool
+    solar_term_names: tuple[str, ...]
+
+
+def _resolve_tz_name(person: PersonInfo) -> str:
+    if isinstance(person.birth_timezone, str) and person.birth_timezone.strip():
+        return person.birth_timezone.strip()
+    place_ctx = resolve_birth_place_context(person.birth_place)
+    return place_ctx.timezone or DEFAULT_BIRTH_TIMEZONE
+
+
+def _resolve_minute_on_date(
+    year: int,
+    month: int,
+    day: int,
+    minute_of_day: int,
+    tz_name: str,
+    *,
+    explicit_offset: str | None = None,
+    prefer_fold: int = 0,
+) -> datetime | None:
+    hour, minute = divmod(minute_of_day, 60)
+    wall = datetime(year, month, day, hour, minute, 0)
+    try:
+        return resolve_civil_clock(
+            wall,
+            tz_name,
+            explicit_offset=explicit_offset,
+            offset_field="birth_utc_offset",
+            timezone_field="birth_timezone",
+        )
+    except LocalClockError as exc:
+        if exc.code == "ambiguous_local_time" and explicit_offset is None:
+            zone = parse_timezone_name(tz_name, issue_path="birth_timezone")
+            candidate = wall.replace(tzinfo=zone, fold=prefer_fold)
+            if not is_unspecified_local_time(candidate):
+                validate_local_clock(candidate, allow_ambiguous=True)
+                return candidate
+        return None
+
+
+def _pick_dst_safe_slot(
+    year: int,
+    month: int,
+    day: int,
+    tz_name: str,
+    cand: dict[str, object],
+    *,
+    explicit_offset: str | None = None,
+) -> dict[str, object] | None:
+    rep_min = int(cand["representative_hour"]) * 60 + int(cand["representative_minute"])  # type: ignore[call-overload]
+    ov_parts = str(cand["overlap_range"]).split("-")
+    ov_start = parse_hhmm_minutes(ov_parts[0])
+    ov_end = parse_hhmm_minutes(ov_parts[1])
+
+    dt = _resolve_minute_on_date(
+        year, month, day, rep_min, tz_name, explicit_offset=explicit_offset
+    )
+    if dt is None:
+        # Search outward from midpoint inside the overlap range for a valid local instant.
+        for delta in range(1, max(rep_min - ov_start, ov_end - rep_min) + 1):
+            for probe_min in (rep_min - delta, rep_min + delta):
+                if ov_start <= probe_min <= ov_end:
+                    dt = _resolve_minute_on_date(
+                        year,
+                        month,
+                        day,
+                        probe_min,
+                        tz_name,
+                        explicit_offset=explicit_offset,
+                    )
+                    if dt is not None:
+                        break
+            if dt is not None:
+                break
+    if dt is None:
+        return None
+    off = dt.utcoffset()
+    offset_str = format_utc_offset(off) if off is not None else explicit_offset
+    updated = dict(cand)
+    updated["representative_hour"] = dt.hour
+    updated["representative_minute"] = dt.minute
+    updated["birth_utc_offset"] = offset_str
+    return updated
+
+
+def resolve_dst_safe_shichen_candidates(
+    person: PersonInfo,
+    start_hm: str,
+    end_hm: str,
+    *,
+    birth_utc_offset: str | None = None,
+) -> list[dict[str, object]]:
+    """Filter shichen candidates to physically existing DST-safe instants with explicit offsets."""
+    tz_name = _resolve_tz_name(person)
+    raw_cands = shichen_candidates_for_window(start_hm, end_hm)
+    safe: list[dict[str, object]] = []
+    for cand in raw_cands:
+        resolved = _pick_dst_safe_slot(
+            person.birth_year,
+            person.birth_month,
+            person.birth_day,
+            tz_name,
+            cand,
+            explicit_offset=birth_utc_offset,
+        )
+        if resolved is not None:
+            safe.append(resolved)
+    if not safe:
+        start_min = parse_hhmm_minutes(start_hm)
+        sh, sm = divmod(start_min, 60)
+        resolve_civil_clock(
+            datetime(
+                person.birth_year, person.birth_month, person.birth_day, sh, sm, 0
+            ),
+            tz_name,
+            explicit_offset=birth_utc_offset,
+            offset_field="birth_utc_offset",
+            timezone_field="birth_timezone",
+        )
+    return safe
+
+
+def _solar_slice_for_dt(moment: datetime) -> tuple[str, str, str, int, int]:
+    total_min = moment.hour * 60 + moment.minute
+    for slot_id, label, _branch_en, slot_start, slot_end, _late in _SHICHEN_SLICES:
+        if slot_start <= total_min <= slot_end:
+            return (
+                slot_id,
+                label,
+                f"{slot_start // 60:02d}:{slot_start % 60:02d}-{slot_end // 60:02d}:{slot_end % 60:02d}",
+                slot_start,
+                slot_end,
+            )
+    raise AssertionError(f"Unreachable minute of day: {total_min}")
+
+
+def _solar_terms_in_utc_span(
+    start_utc: datetime,
+    end_utc: datetime,
+    tz_name: str,
+) -> list[tuple[str, datetime]]:
+    if end_utc <= start_utc:
+        return []
+    hits: list[tuple[str, datetime]] = []
+    years = {start_utc.year - 1, start_utc.year, start_utc.year + 1, end_utc.year}
+    for y in sorted(years):
+        for term in get_solar_terms_for_year(y, tz_name):
+            term_utc = term.calendar.utc.as_datetime()
+            if term_utc is None:
+                continue
+            if start_utc < term_utc <= end_utc:
+                hits.append((term.name, term_utc))
+    hits.sort(key=lambda item: item[1])
+    return hits
+
+
+def _probe_person_at(
+    person: PersonInfo,
+    local_dt: datetime,
+    *,
+    explicit_offset: str | None = None,
+) -> PersonInfo:
+    off = local_dt.utcoffset()
+    offset_str = format_utc_offset(off) if off is not None else explicit_offset
+    return person.model_copy(
+        update={
+            "birth_year": local_dt.year,
+            "birth_month": local_dt.month,
+            "birth_day": local_dt.day,
+            "birth_hour": local_dt.hour,
+            "birth_minute": local_dt.minute,
+            "birth_second": None,
+            "birth_time_unknown": False,
+            "birth_utc_offset": offset_str,
+        }
+    )
+
+
+def resolve_eastern_birth_time_window(
+    person: PersonInfo,
+    birth_time_window: Sequence[str],
+    *,
+    birth_utc_offset: str | None = None,
+    check_solar_terms: bool = True,
+) -> EasternWindowResolution:
+    """Resolve an Eastern birth_time_window with DST, true solar time, and solar-term honesty."""
+    start_hm, end_hm = birth_time_window[0], birth_time_window[1]
+    tz_name = _resolve_tz_name(person)
+    safe_cands = resolve_dst_safe_shichen_candidates(
+        person,
+        start_hm,
+        end_hm,
+        birth_utc_offset=birth_utc_offset,
+    )
+
+    start_min = parse_hhmm_minutes(start_hm)
+    end_min = parse_hhmm_minutes(end_hm)
+    start_dt: datetime | None = None
+    end_dt: datetime | None = None
+    for m in range(start_min, end_min + 1):
+        dt = _resolve_minute_on_date(
+            person.birth_year,
+            person.birth_month,
+            person.birth_day,
+            m,
+            tz_name,
+            explicit_offset=birth_utc_offset,
+            prefer_fold=0,
+        )
+        if dt is not None:
+            start_dt = dt
+            break
+    for m in range(end_min, start_min - 1, -1):
+        dt = _resolve_minute_on_date(
+            person.birth_year,
+            person.birth_month,
+            person.birth_day,
+            m,
+            tz_name,
+            explicit_offset=birth_utc_offset,
+            prefer_fold=1,
+        )
+        if dt is not None:
+            end_dt = dt
+            break
+
+    if start_dt is None or end_dt is None:
+        return EasternWindowResolution(
+            candidates=safe_cands,
+            is_single_invariant=len(safe_cands) == 1,
+            crosses_solar_term=False,
+            solar_term_names=(),
+        )
+
+    start_utc = start_dt.astimezone(timezone.utc)
+    end_utc = end_dt.astimezone(timezone.utc)
+    term_hits = (
+        _solar_terms_in_utc_span(start_utc, end_utc, tz_name)
+        if check_solar_terms
+        else []
+    )
+
+    if len(safe_cands) > 1:
+        return EasternWindowResolution(
+            candidates=safe_cands,
+            is_single_invariant=False,
+            crosses_solar_term=bool(term_hits),
+            solar_term_names=tuple(name for name, _ in term_hits),
+        )
+
+    # Single civil shichen candidate: verify effective solar clock and intra-shichen solar terms.
+    only_cand = dict(safe_cands[0])
+    nbt_start = normalize_birth_time(
+        _probe_person_at(person, start_dt, explicit_offset=birth_utc_offset),
+        birth_utc_offset=_probe_person_at(
+            person, start_dt, explicit_offset=birth_utc_offset
+        ).birth_utc_offset,
+    )
+    nbt_end = normalize_birth_time(
+        _probe_person_at(person, end_dt, explicit_offset=birth_utc_offset),
+        birth_utc_offset=_probe_person_at(
+            person, end_dt, explicit_offset=birth_utc_offset
+        ).birth_utc_offset,
+    )
+
+    solar_start = nbt_start.corrected_datetime
+    solar_end = nbt_end.corrected_datetime
+    s_slice_start = _solar_slice_for_dt(solar_start)
+    s_slice_end = _solar_slice_for_dt(solar_end)
+    solar_spans_multiple = nbt_start.applied and (
+        solar_start.date() != solar_end.date() or s_slice_start[0] != s_slice_end[0]
+    )
+
+    if not solar_spans_multiple and not term_hits:
+        if nbt_start.applied:
+            only_cand["slot_id"] = s_slice_start[0]
+            only_cand["shichen"] = s_slice_start[1]
+            only_cand["time_range"] = s_slice_start[2]
+        return EasternWindowResolution(
+            candidates=[only_cand],
+            is_single_invariant=True,
+            crosses_solar_term=False,
+            solar_term_names=(),
+        )
+
+    # Build distinct effective-clock / solar-term regime probes inside [start_dt, end_dt].
+    probe_dts: list[datetime] = []
+    cur_m = start_min
+    while cur_m < end_min:
+        dt = _resolve_minute_on_date(
+            person.birth_year,
+            person.birth_month,
+            person.birth_day,
+            cur_m,
+            tz_name,
+            explicit_offset=birth_utc_offset,
+        )
+        if dt is not None:
+            probe_dts.append(dt)
+        cur_m += 10
+    probe_dts.append(end_dt)
+
+    if term_hits:
+        zone = parse_timezone_name(tz_name, issue_path="birth_timezone")
+        for _tname, tutc in term_hits:
+            for delta_sec in (-30, 30):
+                cand_utc = tutc + timedelta(seconds=delta_sec)
+                if start_utc <= cand_utc <= end_utc:
+                    probe_dts.append(cand_utc.astimezone(zone))
+        probe_dts.sort(key=lambda d: d.astimezone(timezone.utc))
+
+    groups: dict[
+        tuple[date, str, int],
+        list[tuple[datetime, datetime, tuple[str, str, str, int, int]]],
+    ] = {}
+    for dt in probe_dts:
+        p_probe = _probe_person_at(person, dt, explicit_offset=birth_utc_offset)
+        nbt = normalize_birth_time(p_probe, birth_utc_offset=p_probe.birth_utc_offset)
+        sol_dt = nbt.corrected_datetime
+        sl = _solar_slice_for_dt(sol_dt)
+        dt_utc = dt.astimezone(timezone.utc)
+        term_regime = sum(1 for _, tutc in term_hits if dt_utc >= tutc)
+        gkey = (sol_dt.date(), sl[0], term_regime)
+        groups.setdefault(gkey, []).append((dt, sol_dt, sl))
+
+    resolved_cands: list[dict[str, object]] = []
+    for (_sol_date, _slot_id, _regime), items in groups.items():
+        mid_dt, mid_sol, sl = items[len(items) // 2]
+        first_sol = items[0][1]
+        last_sol = items[-1][1]
+        off = mid_dt.utcoffset()
+        off_str = format_utc_offset(off) if off is not None else birth_utc_offset
+        slot_id = sl[0] if len(groups) == 1 or not term_hits else f"{sl[0]}_{_regime}"
+        resolved_cands.append(
+            {
+                "slot_id": slot_id,
+                "shichen": sl[1],
+                "branch_en": only_cand.get("branch_en"),
+                "time_range": sl[2],
+                "overlap_range": f"{first_sol.strftime('%H:%M')}-{last_sol.strftime('%H:%M')}",
+                "representative_hour": mid_dt.hour,
+                "representative_minute": mid_dt.minute,
+                "birth_utc_offset": off_str,
+                "is_late_zi": sl[0] == "late_zi",
+            }
+        )
+
+    return EasternWindowResolution(
+        candidates=resolved_cands,
+        is_single_invariant=len(resolved_cands) == 1 and not term_hits,
+        crosses_solar_term=bool(term_hits),
+        solar_term_names=tuple(name for name, _ in term_hits),
+    )
+
+
+def apply_candidate_clock(
+    person: PersonInfo,
+    cand: dict[str, object],
+    *,
+    fallback_offset: str | None = None,
+) -> PersonInfo:
+    """Return a PersonInfo updated with a resolved candidate's civil clock and offset."""
+    cand_offset = cand.get("birth_utc_offset")
+    eff_offset = cand_offset if isinstance(cand_offset, str) else fallback_offset
+    return person.model_copy(
+        update={
+            "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
+            "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
+            "birth_second": None,
+            "birth_time_unknown": False,
+            "birth_utc_offset": eff_offset,
+        }
+    )

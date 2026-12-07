@@ -162,13 +162,19 @@ def _metrics_route_path(request: Request) -> str:
     return partial_route_path or "/unknown"
 
 
+def _scope_metrics_route_path(request: Request) -> str:
+    route = request.scope.get("route")
+    if isinstance(route, (Route, Mount, WebSocketRoute)):
+        return route.path
+    return _metrics_route_path(request)
+
+
 @app.middleware("http")
 async def instrument_request_lifecycle(
     request: Request,
     call_next: RequestResponseEndpoint,
 ) -> Response:
     method = request.method.upper()
-    metrics_path = _metrics_route_path(request)
     metrics_method = method if method in HTTP_METHODS else "OTHER"
 
     root_path = str(request.scope.get("root_path") or "").rstrip("/")
@@ -190,7 +196,7 @@ async def instrument_request_lifecycle(
         if authenticated_key_id is None:
             REQUEST_METRICS.observe(
                 method=metrics_method,
-                path=metrics_path,
+                path=_scope_metrics_route_path(request),
                 status_code=401,
                 duration_seconds=0.0,
             )
@@ -215,13 +221,13 @@ async def instrument_request_lifecycle(
         response = JSONResponse(
             status_code=500,
             content=_build_error_detail(
-                handle_calculation_error(failure, metrics_path)
+                handle_calculation_error(failure, _scope_metrics_route_path(request))
             ),
         )
 
     REQUEST_METRICS.observe(
         method=metrics_method,
-        path=metrics_path,
+        path=_scope_metrics_route_path(request),
         status_code=response.status_code,
         duration_seconds=time.perf_counter() - started_at,
     )
@@ -234,8 +240,16 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=parse_allowed_origins(),
     allow_credentials=False,
-    allow_methods=["POST", "GET", "OPTIONS"],
-    allow_headers=["Content-Type", "Accept", API_KEY_AUTHENTICATOR.header_name],
+    allow_methods=["POST", "GET", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Content-Type",
+        "Accept",
+        API_KEY_AUTHENTICATOR.header_name,
+        "Mcp-Session-Id",
+        "MCP-Protocol-Version",
+        "Last-Event-ID",
+    ],
+    expose_headers=["Mcp-Session-Id"],
 )
 
 
@@ -411,7 +425,8 @@ async def list_tools(
     _: None = Depends(DISCOVER_QUERY_GUARD),
 ) -> ServiceResult:
     try:
-        return discover_specs(
+        return await run_in_threadpool(
+            discover_specs,
             exposed_rest_specs,
             family=family,
             intent=intent,

@@ -255,9 +255,7 @@ def dayun_is_forward(gender: str | None, year_stem: str) -> bool:
     is_yang_year = HEAVENLY_STEMS.index(year_stem) % 2 == 0
     resolved_gender = canonical_gender(gender)
     if resolved_gender not in ("male", "female"):
-        raise ValueError(
-            "大运方向需要明确性别（male/female）；请提供 gender，或显式传入 dayun_pillar。"
-        )
+        raise ValueError("大运方向需要明确性别（male/female）；请提供 gender。")
     return resolved_gender == "male" if is_yang_year else resolved_gender == "female"
 
 

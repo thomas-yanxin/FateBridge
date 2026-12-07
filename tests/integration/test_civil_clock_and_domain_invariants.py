@@ -720,7 +720,7 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
     assert st["solar_terms"] == []
     assert any("未识别" in w for w in st["run_metadata"]["warnings"])
 
-    lt = fatebridge.run(
+    lt_err = fatebridge.run(
         "lunar_calendar_time",
         {
             "analysis_year": 2026,
@@ -731,7 +731,22 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
         },
         fields=["year_ganzhi"],
     )
-    assert any("analysis_longitude" in w for w in lt["run_metadata"]["warnings"])
+    assert lt_err["error_code"] == "validation_error"
+    assert any(
+        issue["code"] == "longitude_required_for_true_solar_time"
+        for issue in lt_err["issues"]
+    )
+    lt_ok = fatebridge.run(
+        "lunar_calendar_time",
+        {
+            "analysis_year": 2026,
+            "analysis_month": 4,
+            "analysis_day": 4,
+            "analysis_hour": 12,
+        },
+        fields=["year_ganzhi"],
+    )
+    assert "error_code" not in lt_ok and "year_ganzhi" in lt_ok
 
     # Place lookup truncation honesty
     sp = lookup_place("Springfield", limit=1)

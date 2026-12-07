@@ -384,6 +384,7 @@ SPECS: list[ToolSpec] = [
         "西占行运盘",
         "TransitChartOutput",
         request_model_name="WesternTransitRequest",
+        input_modes=("birth_timed", "birth_date_only"),
         keywords=(
             "行运",
             "行运盘",

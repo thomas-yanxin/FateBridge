@@ -33,7 +33,7 @@ from fatebridge.core.astro.time_scales import (
 )
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.ut1_epoch import UT1Instant
-from fatebridge.core.ephemeris_runtime import configured_ephemeris_path
+from fatebridge.core.ephemeris_runtime import EPHEMERIS_LOCK, configured_ephemeris_path
 from fatebridge.utils.civil_time import CivilPoint, utc_calendar
 from fatebridge.utils.errors import EphemerisSourceError
 
@@ -184,7 +184,8 @@ def solar_clock_components(
             raise ValueError("Solar clock display requires an aware physical instant")
         scales = ephemeris_time(moment)
     assert runtime.swe is not None
-    runtime.swe.set_ephe_path(configured_ephemeris_path() or "")
+    with EPHEMERIS_LOCK:
+        runtime.swe.set_ephe_path(configured_ephemeris_path() or "")
     label = scales.ut1.days + Fraction(longitude) / 360
     sun = None
     if basis == "local_apparent_solar":

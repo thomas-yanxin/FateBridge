@@ -21,6 +21,7 @@ from fatebridge.utils.civil_clock import resolve_civil_day_probes
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import canonical_house_system_name
 from fatebridge.utils.places import resolve_birth_place_context
+from fatebridge.utils.timezones import format_utc_offset
 
 
 def calculate_western_timing_analysis(
@@ -153,7 +154,8 @@ def _run_transit_window_tool(
     birth_year: int,
     birth_month: int,
     birth_day: int,
-    birth_time_window: list[str],
+    birth_time_window: list[str] | None,
+    birth_time_unknown: bool = False,
     birth_timezone: str | None,
     birth_longitude: float,
     birth_latitude: float,
@@ -162,37 +164,43 @@ def _run_transit_window_tool(
     name: str | None,
     common_kwargs: dict[str, Any],
 ) -> dict[str, Any]:
-    pts = sample_window_times(
-        birth_time_window[0], birth_time_window[1], step_minutes=30
-    )
-    if len(pts) == 1:
-        single_out = _run_timing_tool(
-            "transit_chart",
-            birth_year=birth_year,
-            birth_month=birth_month,
-            birth_day=birth_day,
-            birth_hour=pts[0][0],
-            birth_minute=pts[0][1],
-            birth_second=0,
-            birth_timezone=birth_timezone or "",
-            birth_longitude=birth_longitude,
-            birth_latitude=birth_latitude,
-            birth_utc_offset=birth_utc_offset,
-            birth_place=birth_place,
-            name=name,
-            **common_kwargs,
+    if birth_time_window is not None:
+        pts = sample_window_times(
+            birth_time_window[0], birth_time_window[1], step_minutes=30
         )
-        single_out["status"] = "complete"
-        single_out["birth_time_window"] = {
-            "window": list(birth_time_window),
-            "sample_count": 1,
-        }
-        single_out["coverage"] = {
-            "mode": "birth_time_window",
-            "window": list(birth_time_window),
-            "sample_count": 1,
-        }
-        return single_out
+        if len(pts) == 1:
+            single_out = _run_timing_tool(
+                "transit_chart",
+                birth_year=birth_year,
+                birth_month=birth_month,
+                birth_day=birth_day,
+                birth_hour=pts[0][0],
+                birth_minute=pts[0][1],
+                birth_second=0,
+                birth_timezone=birth_timezone or "",
+                birth_longitude=birth_longitude,
+                birth_latitude=birth_latitude,
+                birth_utc_offset=birth_utc_offset,
+                birth_place=birth_place,
+                name=name,
+                **common_kwargs,
+            )
+            single_out["status"] = "complete"
+            single_out["birth_time_window"] = {
+                "window": list(birth_time_window),
+                "sample_count": 1,
+            }
+            single_out["coverage"] = {
+                "mode": "birth_time_window",
+                "window": list(birth_time_window),
+                "sample_count": 1,
+            }
+            return single_out
+        endpoint_pts = ((pts[0][0], pts[0][1], 0), (pts[-1][0], pts[-1][1], 0))
+        sample_count = len(pts)
+    else:
+        endpoint_pts = ((0, 0, 0), (23, 59, 59))
+        sample_count = 2
 
     place_ctx = resolve_birth_place_context(birth_place)
     tz_name = birth_timezone or place_ctx.timezone or "UTC"
@@ -201,10 +209,12 @@ def _run_transit_window_tool(
         birth_month,
         birth_day,
         tz_name,
-        ((pts[0][0], pts[0][1], 0), (pts[-1][0], pts[-1][1], 0)),
+        endpoint_pts,
         explicit_offset=birth_utc_offset,
     )
     dt_start, dt_end = probes[0][1], probes[-1][1]
+    start_off = dt_start.utcoffset()
+    end_off = dt_end.utcoffset()
     r_start = _run_timing_tool(
         "transit_chart",
         birth_year=birth_year,
@@ -214,7 +224,9 @@ def _run_transit_window_tool(
         birth_minute=dt_start.minute,
         birth_second=dt_start.second,
         birth_timezone=tz_name,
-        birth_utc_offset=None,
+        birth_utc_offset=(
+            format_utc_offset(start_off) if start_off is not None else birth_utc_offset
+        ),
         birth_longitude=birth_longitude,
         birth_latitude=birth_latitude,
         birth_place=birth_place,
@@ -230,7 +242,9 @@ def _run_transit_window_tool(
         birth_minute=dt_end.minute,
         birth_second=dt_end.second,
         birth_timezone=tz_name,
-        birth_utc_offset=None,
+        birth_utc_offset=(
+            format_utc_offset(end_off) if end_off is not None else birth_utc_offset
+        ),
         birth_longitude=birth_longitude,
         birth_latitude=birth_latitude,
         birth_place=birth_place,
@@ -259,16 +273,23 @@ def _run_transit_window_tool(
 
     out = dict(r_start)
     out["status"] = "partial"
-    out["birth_time_window"] = {
-        "window": list(birth_time_window),
-        "sample_count": len(pts),
-    }
-    out["coverage"] = {
-        "mode": "birth_time_window",
-        "window": list(birth_time_window),
-        "sample_count": len(pts),
-        "omitted": ["natal_angles", "natal_houses", "natal_moon_aspects"],
-    }
+    if birth_time_window is not None:
+        out["birth_time_window"] = {
+            "window": list(birth_time_window),
+            "sample_count": sample_count,
+        }
+        out["coverage"] = {
+            "mode": "birth_time_window",
+            "window": list(birth_time_window),
+            "sample_count": sample_count,
+            "omitted": ["natal_angles", "natal_houses", "natal_moon_aspects"],
+        }
+    else:
+        out["coverage"] = {
+            "mode": "birth_time_unknown" if birth_time_unknown else "birth_time_window",
+            "sample_count": sample_count,
+            "omitted": ["natal_angles", "natal_houses", "natal_moon_aspects"],
+        }
     out["unavailable_fields"] = [
         "house_emphasis",
         "natal_angles",
@@ -311,6 +332,7 @@ def _run_timing_tool(
     birth_month: int,
     birth_day: int,
     birth_hour: int | None = None,
+    birth_time_unknown: bool = False,
     birth_time_window: list[str] | None = None,
     birth_timezone: str,
     birth_longitude: float,
@@ -353,12 +375,15 @@ def _run_timing_tool(
     decennial_order_type: str = "zodiacal",
     decennial_calendar_type: str = "calendar_360",
 ) -> dict[str, Any]:
-    if tool_name == "transit_chart" and birth_time_window is not None:
+    if tool_name == "transit_chart" and (
+        birth_time_window is not None or birth_time_unknown
+    ):
         return _run_transit_window_tool(
             birth_year=birth_year,
             birth_month=birth_month,
             birth_day=birth_day,
             birth_time_window=birth_time_window,
+            birth_time_unknown=birth_time_unknown,
             birth_timezone=birth_timezone,
             birth_longitude=birth_longitude,
             birth_latitude=birth_latitude,

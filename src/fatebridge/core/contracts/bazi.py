@@ -683,7 +683,7 @@ class BaziTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: str | None = None
     birth_time_window: Object | None = None
-    birth_time_window_candidates: Object | None = None
+    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
     unavailable_fields: list[str] | None = None
     analysis_calendar: Object | None = None
     analysis_context: AnalysisReference | None = None
@@ -773,7 +773,7 @@ class BaziLuckCyclesOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: str | None = None
     birth_time_window: Object | None = None
-    birth_time_window_candidates: Object | None = None
+    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
     coverage: Object | None = None
     unavailable_fields: list[str] | None = None
     dayun_boundary_ranges: list[Object] | None = None
@@ -793,7 +793,7 @@ class BaziYearlyTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: str | None = None
     birth_time_window: Object | None = None
-    birth_time_window_candidates: Object | None = None
+    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
     coverage: Object | None = None
     unavailable_fields: list[str] | None = None
     analysis_context: AnalysisReference | None = None
@@ -810,7 +810,7 @@ class BaziMonthlyTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: str | None = None
     birth_time_window: Object | None = None
-    birth_time_window_candidates: Object | None = None
+    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
     unavailable_fields: list[str] | None = None
     analysis_calendar: Object | None = None
     analysis_context: AnalysisReference | None = None
@@ -831,7 +831,7 @@ class BaziDailyTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: str | None = None
     birth_time_window: Object | None = None
-    birth_time_window_candidates: Object | None = None
+    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
     coverage: Object | None = None
     unavailable_fields: list[str] | None = None
     analysis_calendar: Object | None = None
@@ -849,7 +849,7 @@ class BaziHourlyTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: str | None = None
     birth_time_window: Object | None = None
-    birth_time_window_candidates: Object | None = None
+    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
     coverage: Object | None = None
     unavailable_fields: list[str] | None = None
     analysis_calendar: Object | None = None
@@ -869,7 +869,7 @@ class BaziTimingUnifiedOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: str | None = None
     birth_time_window: Object | None = None
-    birth_time_window_candidates: Object | None = None
+    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
     dayun_boundary_ranges: list[Object] | None = None
     analysis_calendar: Object | None = None
     analysis_context: Annotated[AnalysisReference | None, FULL_FACT] = None

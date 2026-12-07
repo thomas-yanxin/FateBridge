@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, StrictBool, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.bazi.policies import ZiHourPolicy
@@ -296,7 +296,11 @@ class SukuyoCompatibilityRequest(
         default=None,
         ge=0,
         le=23,
-        description="已知出生小时 (0-23)；未知可省略，按当地日期保留所选宿主历法的全部可能日期，不猜生时",
+        description="已知出生小时 (0-23)；未知可省略或传 person1_birth_time_unknown=True，按当地日期保留所选宿主历法的全部可能日期，不猜生时",
+    )
+    person1_birth_time_unknown: StrictBool = Field(
+        default=False,
+        description="显式声明第一人出生时辰未知；为 True 时须省略 person1_birth_hour/person1_birth_minute/person1_birth_time_window",
     )
     person1_birth_minute: int = Field(
         default=0,
@@ -322,7 +326,11 @@ class SukuyoCompatibilityRequest(
         default=None,
         ge=0,
         le=23,
-        description="已知出生小时 (0-23)；未知可省略，按当地日期保留所选宿主历法的全部可能日期，不猜生时",
+        description="已知出生小时 (0-23)；未知可省略或传 person2_birth_time_unknown=True，按当地日期保留所选宿主历法的全部可能日期，不猜生时",
+    )
+    person2_birth_time_unknown: StrictBool = Field(
+        default=False,
+        description="显式声明第二人出生时辰未知；为 True 时须省略 person2_birth_hour/person2_birth_minute/person2_birth_time_window",
     )
     person2_birth_minute: int = Field(
         default=0,
@@ -350,6 +358,24 @@ class SukuyoCompatibilityRequest(
                     "原典日序半日只适用于明确选择的Hinoo研究档案",
                     {"path": "person2_calendar_day_part"},
                 )
+        if self.person1_birth_time_unknown and (
+            self.person1_birth_hour is not None
+            or "person1_birth_minute" in self.model_fields_set
+        ):
+            raise PydanticCustomError(
+                "conflicting_unknown_birth_time",
+                "person1_birth_time_unknown=True 时不能同时提供 person1_birth_hour / person1_birth_minute",
+                {"path": "person1_birth_hour"},
+            )
+        if self.person2_birth_time_unknown and (
+            self.person2_birth_hour is not None
+            or "person2_birth_minute" in self.model_fields_set
+        ):
+            raise PydanticCustomError(
+                "conflicting_unknown_birth_time",
+                "person2_birth_time_unknown=True 时不能同时提供 person2_birth_hour / person2_birth_minute",
+                {"path": "person2_birth_hour"},
+            )
         return self
 
 

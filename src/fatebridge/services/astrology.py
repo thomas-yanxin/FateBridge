@@ -518,6 +518,11 @@ def _calculate_unknown_birth_time_astro_chart(
             "window": list(birth_time_window),
             "sample_count": len(charts),
         }
+    else:
+        payload["coverage"] = {
+            "mode": "birth_time_unknown",
+            "sample_count": len(charts),
+        }
     return payload
 
 

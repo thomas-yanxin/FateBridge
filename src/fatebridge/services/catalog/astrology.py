@@ -651,7 +651,7 @@ SPECS: list[ToolSpec] = [
         operation_label_zh="印占 Vimshottari 分期",
         tradition="vedic",
         intent=("timing",),
-        input_modes=("birth_timed",),
+        input_modes=("birth_timed", "birth_date_only"),
         keywords=(
             "印占",
             "印度占星",

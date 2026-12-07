@@ -670,8 +670,8 @@ class NumerologyBirthRequest(BirthDateShorthandMixin, FateBridgeBaseRequest):
         description="出生地点名称（支持离线地名库自动补全 birth_longitude / birth_latitude / birth_timezone）",
     )
     birth_timezone: str | None = Field(
-        default=NUMEROLOGY_DEFAULT_TIMEZONE,
-        description="IANA zone or UTC offset; omitted/null means fixed +08:00, not historical Asia/Shanghai. Blank/invalid zones and nonexistent clocks are rejected. Repeated clocks require a confirmed birth_utc_offset; the IANA zone remains in use for later boundaries.",
+        default=None,
+        description="IANA zone or UTC offset; when birth_longitude is omitted, omitted/null defaults to fixed +08:00. Blank/invalid zones and nonexistent clocks are rejected. Repeated clocks require a confirmed birth_utc_offset; the IANA zone remains in use for later boundaries.",
     )
     birth_utc_offset: str | None = Field(
         default=None, description=BIRTH_OFFSET_DESCRIPTION
@@ -731,6 +731,17 @@ class NumerologyBirthRequest(BirthDateShorthandMixin, FateBridgeBaseRequest):
             lat_field="birth_latitude",
             tz_field="birth_timezone",
         )
+        if self.birth_timezone is None and self.birth_longitude is not None:
+            raise PydanticCustomError(
+                "timezone_required_with_longitude",
+                "提供了 birth_longitude 时必须同时提供 birth_timezone（或 birth_place）",
+                {"path": "birth_timezone"},
+            )
+        if (
+            self.birth_longitude is None
+            and "use_true_solar_time" not in self.model_fields_set
+        ):
+            self.use_true_solar_time = False
         self.birth_timezone = resolve_numerology_timezone(self.birth_timezone)
         resolve_numerology_longitude(self.birth_longitude, self.use_true_solar_time)
         return self

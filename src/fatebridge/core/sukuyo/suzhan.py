@@ -209,6 +209,17 @@ def build_suzhan_result(
         }
         return {
             "analysis_type": "宿占 / 宿盘",
+            "status": "partial",
+            "unavailable_fields": (
+                ["chart", "astronomy"]
+                if clock_known
+                else ["birth_hour", "chart", "astronomy"]
+            ),
+            "coverage": {
+                "mode": layer_status,
+                "birth_time_known": clock_known,
+                "coordinates_applied": False,
+            },
             "analysis_context": input_normalized,
             "params": params,
             "chart": {},
@@ -294,6 +305,7 @@ def build_suzhan_result(
         )
     return {
         "analysis_type": "宿占 / 宿盘",
+        "status": "complete",
         "analysis_context": input_normalized,
         "params": params,
         "chart": chart,

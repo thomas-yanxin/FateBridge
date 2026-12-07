@@ -35,6 +35,8 @@ class GeoCoordinateInput(FateBridgeBaseRequest):
 class AstrocartographyRequest(_AstroChartFields):
     """Request model for deterministic Astrocartography, Local Space, and Parans."""
 
+    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
+
     use_true_solar_time: bool = Field(
         default=False,
         description=(

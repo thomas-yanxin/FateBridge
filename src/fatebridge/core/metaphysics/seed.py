@@ -23,6 +23,7 @@ from fatebridge.core.ziwei.calendar import birth_clock_receipt
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_clock import parse_local_datetime, resolve_civil_clock
 from fatebridge.utils.civil_time import NominalClockLabel
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_coordinates
 
 
@@ -186,6 +187,13 @@ def build_analysis_seed(
     true_solar_explicit: bool = True,
 ) -> MetaphysicsSeed:
     """Resolve numeric analysis input at its boundary, then use the domain owner."""
+    if analysis_timezone is None and analysis_longitude is not None:
+        raise ParameterError(
+            "提供了 analysis_longitude 时必须同时提供 analysis_timezone（或 analysis_place），"
+            "不能按默认 Asia/Shanghai 推算真太阳时。",
+            [{"path": timezone_field, "code": "timezone_required_with_longitude"}],
+            status_code=400,
+        )
     timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
     civil = resolve_civil_clock(
         datetime(

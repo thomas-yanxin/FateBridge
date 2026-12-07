@@ -271,8 +271,10 @@ def calculate_liunian_analysis(
     liunian_info = liunian_result["liunian_info"]
     element_effects = liunian_result["element_effects"]
 
+    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
     result: dict[str, Any] = {
         "analysis_type": "bazi_yearly_timing",
+        "status": "partial" if unknown_hour else "complete",
         "person_info": build_bazi_person_info(birth_context),
         "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
@@ -280,6 +282,20 @@ def calculate_liunian_analysis(
         "element_effects": serialize_element_effects(element_effects),
         "analysis_context": resolution.reference,
     }
+    if unknown_hour:
+        result["coverage"] = build_unknown_hour_coverage(
+            normalized_birth_time.input_datetime.date(),
+            timezone_name,
+            mode="three_pillars_hour_unknown",
+            omitted_components=["hour_pillar"],
+            zi_hour_policy=zi_hour_policy,
+            longitude=normalized_birth_time.longitude,
+            use_true_solar_time=bool(person.use_true_solar_time),
+            solar_time_strategy=(
+                normalized_birth_time.solar_time_strategy or "apparent"
+            ),
+        )
+        result["unavailable_fields"] = ["hour_pillar", "hour_pillar_interactions"]
 
     def _year_bounds(yr: int, yr_result: dict[str, Any]) -> tuple[datetime, datetime]:
         if year_boundary_policy == "gregorian":
@@ -416,8 +432,16 @@ def calculate_liuyue_analysis(
     element_effects = liuyue_analysis["element_effects"]
     liunian_info = liunian_analysis["liunian_info"]
 
+    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    missing_gender_dayun = dayun_status == "unavailable_missing_gender"
+    unavailable_liuyue: list[str] = []
+    if unknown_hour:
+        unavailable_liuyue.extend(["hour_pillar", "xiaoyun", "dayun_exact_onset_hour"])
+    if missing_gender_dayun and "dayun" not in unavailable_liuyue:
+        unavailable_liuyue.append("dayun")
     result: dict[str, Any] = {
         "analysis_type": "bazi_monthly_timing",
+        "status": "partial" if unavailable_liuyue else "complete",
         "person_info": build_bazi_person_info(birth_context),
         "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
@@ -439,7 +463,9 @@ def calculate_liuyue_analysis(
         "liunian": liunian_info,
         "analysis_context": resolution.reference,
     }
-    if bool(getattr(person, "birth_time_unknown", False)):
+    if unavailable_liuyue:
+        result["unavailable_fields"] = unavailable_liuyue
+    if unknown_hour:
         result["coverage"] = build_unknown_hour_coverage(
             normalized_birth_time.input_datetime.date(),
             timezone_name,
@@ -657,8 +683,10 @@ def calculate_liuri_analysis(
     liuri_info = liuri_result["liuri_info"]
     detailed = liuri_result["detailed_analysis"]
 
+    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
     result: dict[str, Any] = {
         "analysis_type": "bazi_daily_timing",
+        "status": "partial" if unknown_hour else "complete",
         "person_info": build_bazi_person_info(birth_context),
         "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
@@ -680,6 +708,20 @@ def calculate_liuri_analysis(
         "element_effects": serialize_element_effects(liuri_result["element_effects"]),
         "analysis_context": resolution.reference,
     }
+    if unknown_hour:
+        result["coverage"] = build_unknown_hour_coverage(
+            normalized_birth_time.input_datetime.date(),
+            timezone_name,
+            mode="three_pillars_hour_unknown",
+            omitted_components=["hour_pillar"],
+            zi_hour_policy=zi_hour_policy,
+            longitude=normalized_birth_time.longitude,
+            use_true_solar_time=bool(person.use_true_solar_time),
+            solar_time_strategy=(
+                normalized_birth_time.solar_time_strategy or "apparent"
+            ),
+        )
+        result["unavailable_fields"] = ["hour_pillar", "hour_pillar_interactions"]
 
     def _day_bounds(target_day: date) -> tuple[datetime, datetime]:
         if zi_hour_policy == "day_rollover_at_23":

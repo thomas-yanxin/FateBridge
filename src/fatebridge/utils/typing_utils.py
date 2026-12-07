@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import UnionType
-from typing import Annotated, get_args, get_origin
+from typing import Annotated, Union, get_args, get_origin
 
 from pydantic import BaseModel
 
@@ -18,12 +18,14 @@ def unwrap_annotated(annotation: object) -> object:
 
 
 def unwrap_optional(annotation: object) -> object:
-    """Return the first non-null union member (unwrapping Annotated) for inspection."""
+    """Unwrap T | None to T, and strip None from multi-branch unions without dropping members."""
     unwrapped = unwrap_annotated(annotation)
     if get_origin(unwrapped) in UNION_ORIGINS:
         non_none = [a for a in get_args(unwrapped) if a is not type(None)]
-        if non_none:
+        if len(non_none) == 1:
             return unwrap_annotated(non_none[0])
+        if non_none:
+            return Union[tuple(non_none)]
     return unwrapped
 
 

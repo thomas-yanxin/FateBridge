@@ -381,7 +381,8 @@ def test_timing_discovery_covers_all_timing_traditions_within_brief_budget() -> 
     assert expected_timing_tools <= {row["tool"] for row in summary["tools"]}
 
     brief = fatebridge.discover(intent="timing", detail="brief")
-    assert _compact_bytes(brief) <= 130_000
+    # Preserving multi-branch union shapes, inline status enums, and symmetric birth_time_unknown across 27 timing tools adds ~739 B over 130 KB.
+    assert _compact_bytes(brief) <= 132_000
     assert expected_timing_tools <= {row["tool"] for row in brief["tools"]}
     assert "shared_profiles" in brief
     referenced_profiles = {
@@ -513,7 +514,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     """brief closes all 5 blind-guess holes: 100% inline enums (<=64), defaults, nested input_models, divergence-safe shared_profiles, and 0 +N output truncation."""
     by_name = {spec.name: describe_brief_spec(spec) for spec in all_catalog()}
 
-    # Hole #4 & #5 & #3: Zero lossy "omit", zero "+N" in output_shape, zero opaque obj()/list[obj]/union/:enum(N) across all 86 tools
+    # Hole #4 & #5 & #3: Zero lossy "omit", zero "+N" in output_shape, zero opaque obj()/list[obj]/union/:enum(N) across all registered tools
     for spec_name, brief_rec in by_name.items():
         for field_key, shape_val in brief_rec["output_shape"].items():
             assert shape_val != "omit", (spec_name, field_key)

@@ -217,7 +217,7 @@ def _calculate_unknown_birth_time_human_design(
     type_candidates: list[str] = []
     authority_candidates: list[str] = []
     profile_candidates: list[str] = []
-    subtype_candidates: list[str] = []
+    subtype_candidates: list[str | None] = []
     definition_candidates: list[str] = []
     cross_sigs: list[tuple[tuple[int, ...], str | None]] = []
     for c in sample_charts:
@@ -229,8 +229,9 @@ def _calculate_unknown_birth_time_human_design(
         if auth not in authority_candidates:
             authority_candidates.append(auth)
         sub = bg.get("subtype")
-        if sub is not None and str(sub) not in subtype_candidates:
-            subtype_candidates.append(str(sub))
+        sub_val = str(sub) if sub is not None else None
+        if sub_val not in subtype_candidates:
+            subtype_candidates.append(sub_val)
         defn = str(bg["definition"]["kind"])
         if defn not in definition_candidates:
             definition_candidates.append(defn)
@@ -308,7 +309,12 @@ def _calculate_unknown_birth_time_human_design(
                 },
             }
             if birth_time_window is not None
-            else {}
+            else {
+                "coverage": {
+                    "mode": "birth_time_unknown",
+                    "sample_count": len(sample_charts),
+                }
+            }
         ),
         "unavailable_fields": unavailable_fields,
         "invariant_gates": invariant_gates,
@@ -328,7 +334,11 @@ def _calculate_unknown_birth_time_human_design(
         "depth_evidence": None,
         "bodygraph": {
             "type": type_candidates[0] if len(type_candidates) == 1 else None,
-            "subtype": subtype_candidates[0] if len(subtype_candidates) == 1 else None,
+            "subtype": (
+                subtype_candidates[0]
+                if len(subtype_candidates) == 1 and subtype_candidates[0] is not None
+                else None
+            ),
             "authority": (
                 authority_candidates[0] if len(authority_candidates) == 1 else None
             ),

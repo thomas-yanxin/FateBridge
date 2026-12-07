@@ -18,6 +18,7 @@ from fractions import Fraction
 from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
+from threading import Lock
 from typing import Any, Callable, TypedDict
 
 from fatebridge.core.analytic_solar import (
@@ -255,13 +256,17 @@ def _profile(profile_id: str = MODEL_ID) -> _Profile:
     )
 
 
+_CACHE_LOCK = Lock()
+
+
 def cache_clear() -> None:
     """Clear cached DE440 coefficient arrays and profile manifests."""
     global _CACHE_GENERATION
-    _CACHE_GENERATION += 1
-    _load_profile.cache_clear()
-    _coefficient_data.cache_clear()
-    _atlas_manifest.cache_clear()
+    with _CACHE_LOCK:
+        _CACHE_GENERATION += 1
+        _load_profile.cache_clear()
+        _coefficient_data.cache_clear()
+        _atlas_manifest.cache_clear()
 
 
 def _selected_profile(profile_id: str) -> _Profile:

@@ -10,7 +10,12 @@ from fatebridge.core.astro.earth_attitude import earth_attitude
 from fatebridge.core.astro.geometry import normalize_angle
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.ut1_epoch import UT1Instant
-from fatebridge.core.ephemeris_runtime import native_ephemeris_errors, swe
+from fatebridge.core.ephemeris_runtime import (
+    EPHEMERIS_LOCK,
+    _ensure_thread_ephemeris_path,
+    native_ephemeris_errors,
+    swe,
+)
 
 PRIMARY_DIRECTION_TIME_KEY_RATES: dict[str, float] = {
     "ptolemy": 1.0,
@@ -69,22 +74,24 @@ def primary_direction_houses_armc(
         )
     code = house_code.upper()
     query_code = b"E" if code == b"W" else house_code
-    try:
-        cusp_values, angle_values = swe.houses_armc(
-            armc % 360.0,
-            latitude,
-            obliquity,
-            query_code,
-            0.0,
-        )
-    except native_ephemeris_errors(swe):
-        cusp_values, angle_values = swe.houses_armc(
-            armc % 360.0,
-            latitude,
-            obliquity,
-            b"O",
-            0.0,
-        )
+    with EPHEMERIS_LOCK:
+        _ensure_thread_ephemeris_path()
+        try:
+            cusp_values, angle_values = swe.houses_armc(
+                armc % 360.0,
+                latitude,
+                obliquity,
+                query_code,
+                0.0,
+            )
+        except native_ephemeris_errors(swe):
+            cusp_values, angle_values = swe.houses_armc(
+                armc % 360.0,
+                latitude,
+                obliquity,
+                b"O",
+                0.0,
+            )
     asc_lon = normalize_angle(float(angle_values[0]) + longitude_origin - zodiac_offset)
     mc_lon = normalize_angle(float(angle_values[1]) + longitude_origin - zodiac_offset)
     if code == b"W":

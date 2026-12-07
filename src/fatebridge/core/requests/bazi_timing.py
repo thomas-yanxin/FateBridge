@@ -10,9 +10,9 @@ from pydantic_core import PydanticCustomError
 from fatebridge.core.bazi.policies import YearBoundaryPolicy
 from fatebridge.core.requests.base import OptionalAnalysisClockFields
 from fatebridge.core.requests.birth import (
-    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
     BaziClockRequest,
     BirthTimeWindowMixin,
+    OptionalUnknownBirthHour,
     OptionalUnknownBirthHourMixin,
 )
 from fatebridge.core.time_window import (
@@ -52,7 +52,7 @@ class TimingAnalysisRequest(
         conditional_note="yearly<=50y; monthly<=36m; daily<=90d; hourly<=7d",
     )
 
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
 
     scope: BaziTimingScope = Field(
         default="comprehensive",
@@ -181,7 +181,7 @@ class DayunAnalysisRequest(
         "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second; otherwise birth_hour is required",
     )
 
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
@@ -249,7 +249,7 @@ class LiunianAnalysisRequest(
 ):
     """Request model for liunian analysis."""
 
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=20,
@@ -279,7 +279,7 @@ class LiuriAnalysisRequest(
 ):
     """Request model for liuri analysis."""
 
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_days=31,
@@ -302,7 +302,7 @@ class LiushiAnalysisRequest(
 ):
     """Request model for liushi analysis."""
 
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_hours=72,
@@ -325,6 +325,7 @@ class JieqiTimelineRequest(TimeWindowMixin, BaziClockRequest):
         reject_mixed_timezone=True,
     )
 
+    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
     analysis_year: int | None = Field(default=None, description="Target year")
 
 
@@ -336,7 +337,7 @@ class LiuyueAnalysisRequest(
 ):
     """Request model for liuyue analysis."""
 
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_hour: OptionalUnknownBirthHour = None
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_months=36,
