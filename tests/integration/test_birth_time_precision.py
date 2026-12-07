@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -923,6 +923,14 @@ def test_strict_iso_offset_validation_accepts_valid_seconds_and_suffix_z_only() 
     assert dt.utcoffset() == timedelta(hours=8, minutes=5, seconds=43)
     dt_basic = parse_iso_datetime("2024-05-15T10:30:00+080543")
     assert dt_basic == dt
+    dt_utc_z = parse_iso_datetime("2025-02-03T14:10:28.729347Z")
+    assert dt_utc_z == datetime(2025, 2, 3, 14, 10, 28, 729347, tzinfo=timezone.utc)
+    assert parse_iso_datetime("2025-02-03T14:10:28Z") == datetime(
+        2025, 2, 3, 14, 10, 28, tzinfo=timezone.utc
+    )
+    for bad_z in ("2025-02-03Z", "2025-02-03TZ", "2025-02-03T14:10:28z"):
+        with pytest.raises(ValueError):
+            parse_iso_datetime(bad_z)
     parsed_date, clock, offset_s = parse_strict_datetime_text(
         "2024-05-15T10:30:00+08:05:43"
     )
