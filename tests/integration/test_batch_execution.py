@@ -1376,3 +1376,59 @@ def test_batch_null_mappings_and_discriminated_response_schema_across_surfaces(
             BatchResponse.model_validate(invalid)
         with pytest.raises(SchemaError):
             out_validator.validate(invalid)
+
+
+def test_batch_caches_natal_subject_and_ziwei_chart_across_tools(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import fatebridge
+    import fatebridge.core.predictive._common as pred_common
+    import fatebridge.core.ziwei.chart as zw_chart
+
+    natal_calls = 0
+    ziwei_calls = 0
+    orig_build_subject = pred_common.build_subject
+    orig_resolve_zw_state = zw_chart.resolve_ziwei_clock_state
+
+    def _counting_build_subject(*args, **kwargs):
+        nonlocal natal_calls
+        ldt = kwargs.get("local_datetime")
+        if ldt is not None and ldt.year == 1990 and ldt.month == 5 and ldt.day == 15:
+            natal_calls += 1
+        return orig_build_subject(*args, **kwargs)
+
+    def _counting_zw_state(*args, **kwargs):
+        nonlocal ziwei_calls
+        ziwei_calls += 1
+        return orig_resolve_zw_state(*args, **kwargs)
+
+    monkeypatch.setattr(pred_common, "build_subject", _counting_build_subject)
+    monkeypatch.setattr(zw_chart, "resolve_ziwei_clock_state", _counting_zw_state)
+
+    res = fatebridge.batch(
+        subjects={"alice": ALICE_PROFILE},
+        context={
+            "analysis_year": 2026,
+            "analysis_month": 5,
+            "analysis_day": 15,
+            "analysis_hour": 12,
+            "analysis_timezone": "Asia/Shanghai",
+            "analysis_place": "北京",
+        },
+        as_of="2026-10-12T04:00:00Z",
+        calls=[
+            {"id": "wt", "tool": "western_timing", "subject": "alice"},
+            {"id": "tr", "tool": "transit_chart", "subject": "alice"},
+            {
+                "id": "wr",
+                "tool": "western_return",
+                "subject": "alice",
+                "arguments": {"return_type": "solar"},
+            },
+            {"id": "zw1", "tool": "ziwei_birth_chart", "subject": "alice"},
+            {"id": "zw2", "tool": "ziwei_timing", "subject": "alice"},
+        ],
+    )
+    assert res["status"] == "ok", res
+    assert natal_calls == 1
+    assert ziwei_calls == 1

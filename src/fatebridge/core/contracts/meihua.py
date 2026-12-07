@@ -160,13 +160,6 @@ class MeihuaCalendarPolicy(AuditOutput):
     rule_kind: str | None = None
 
 
-class MeihuaTraceStep(PartialOutput):
-    rule_id: str | None = None
-    operation: str | None = None
-    inputs: dict[str, JsonValue] | None = None
-    result: JsonValue | None = None
-
-
 class MeihuaStageRelation(PartialOutput):
     role: str | None = None
     stage: str | None = None
@@ -196,17 +189,6 @@ class MeihuaSeasonalStrength(PartialOutput):
     rule_id: str | None = None
     convention_rule_id: str | None = None
     trigrams: list[MeihuaSeasonalTrigram] | None = None
-
-
-class MeihuaEvidenceScope(PartialOutput):
-    calculation_status: str | None = None
-    text_count_basis: dict[str, JsonValue] | None = None
-    text_tone_basis: dict[str, JsonValue] | None = None
-    missing_context: list[str] | None = None
-    classical_coverage: str | None = None
-    implemented: list[str] | None = None
-    not_implemented: list[str] | None = None
-    interpretation_basis: str | None = None
 
 
 class MeihuaCountingVariant(PartialOutput):

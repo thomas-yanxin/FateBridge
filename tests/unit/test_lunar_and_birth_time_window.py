@@ -402,3 +402,522 @@ def test_unknown_birth_time_hourly_ziwei_compat_and_relationship() -> None:
     assert rel_comp["status"] == "partial"
     assert "chart" in rel_comp
     assert all(p["id"] != "moon" for p in rel_comp["chart"]["planets"])
+
+
+def test_lunar_batch_subset_catalog_and_timezone_validation() -> None:
+    from fatebridge.application.batch import BatchRequest, execute_batch
+    from fatebridge.services.tool_catalog import get_spec
+
+    bazi_spec = get_spec("bazi_birth_chart")
+    assert bazi_spec is not None
+    subset = {"bazi_birth_chart": bazi_spec}
+    solar_direct = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_date": "1990-05-15",
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_place": "北京",
+            "gender": "male",
+        },
+    )
+    req = BatchRequest.model_validate(
+        {
+            "subjects": {
+                "p1": {
+                    "birth_calendar": "lunar",
+                    "birth_date": "1990-04-21",
+                    "birth_hour": 10,
+                    "birth_minute": 30,
+                    "birth_place": "北京",
+                    "gender": "male",
+                }
+            },
+            "calls": [{"id": "bz", "tool": "bazi_birth_chart", "subject": "p1"}],
+        }
+    )
+    batch_res = execute_batch(subset, req)
+    assert batch_res["status"] == "ok"
+    assert batch_res["results"][0]["ok"] is True
+    assert (
+        batch_res["results"][0]["result"]["four_pillars"]
+        == solar_direct["four_pillars"]
+    )
+
+    bad_tz = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_calendar": "lunar",
+            "birth_date": "1990-04-21",
+            "birth_hour": 10,
+            "birth_timezone": "Mars/Olympus",
+        },
+    )
+    assert "error" in bad_tz
+    assert bad_tz["error_code"] == "validation_error"
+    assert bad_tz["issues"][0]["path"] == "birth_timezone"
+
+    # Non-Asia/Shanghai place timezone (e.g. 纽约 -> America/New_York) must be honored during lunar conversion.
+    ny_lunar = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_calendar": "lunar",
+            "birth_date": "1990-04-01",
+            "birth_hour": 8,
+            "birth_place": "纽约",
+            "gender": "male",
+        },
+        include=["calendar_basis"],
+    )
+    assert ny_lunar["calendar_context"]["timezone"] == "America/New_York"
+
+
+def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
+    # 1. birth_time shorthand on BirthClockBase tools (with and without birth_second)
+    bz_time = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time": "10:30:15",
+            "birth_place": "北京",
+            "gender": "male",
+        },
+    )
+    bz_explicit = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_date": "1990-05-15",
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_second": 15,
+            "birth_place": "北京",
+            "gender": "male",
+        },
+    )
+    assert bz_time["four_pillars"] == bz_explicit["four_pillars"]
+    assert (
+        bz_time["person_info"]["birth_datetime"]
+        == bz_explicit["person_info"]["birth_datetime"]
+    )
+
+    as_time = fatebridge.run(
+        "astrology_chart",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time": "10:30",
+            "birth_place": "北京",
+        },
+    )
+    assert "error" not in as_time
+    assert as_time["person_info"]["birth_datetime"].startswith("1990-05-15T10:30:00")
+
+    conflict_time = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time": "10:30",
+            "birth_hour": 11,
+            "birth_place": "北京",
+        },
+    )
+    assert conflict_time["error_code"] == "validation_error"
+    assert conflict_time["issues"][0]["code"] == "conflicting_birth_time"
+
+    # 2. Pair tools support native lunar dates on both sides
+    compat_lunar = fatebridge.run(
+        "bazi_compatibility",
+        {
+            "person1_birth_calendar": "lunar",
+            "person1_birth_date": "1990-04-21",
+            "person1_birth_hour": 10,
+            "person1_birth_place": "北京",
+            "person1_gender": "male",
+            "person2_birth_calendar": "lunar",
+            "person2_birth_date": "1992-01-28",
+            "person2_birth_hour": 8,
+            "person2_birth_place": "上海",
+            "person2_gender": "female",
+        },
+    )
+    assert "error" not in compat_lunar
+    assert compat_lunar["natal_contexts"]["person1"]["four_pillars"]["day"] == {
+        "stem": "庚",
+        "branch": "辰",
+    }
+
+    rel_lunar = fatebridge.run(
+        "relationship_chart",
+        {
+            "inner_birth_calendar": "lunar",
+            "inner_birth_date": "1990-04-21",
+            "inner_birth_hour": 10,
+            "inner_birth_place": "北京",
+            "outer_birth_calendar": "lunar",
+            "outer_birth_date": "1992-01-28",
+            "outer_birth_hour": 8,
+            "outer_birth_place": "上海",
+            "relative_mode": "compare",
+        },
+    )
+    assert "error" not in rel_lunar
+
+    # 3. Remaining birth tools: fengshui_minggua, canping, heluo support lunar dates
+    mg_lunar = fatebridge.run(
+        "fengshui_minggua",
+        {"birth_calendar": "lunar", "birth_date": "1990-01-01", "gender": "male"},
+    )
+    mg_solar = fatebridge.run(
+        "fengshui_minggua",
+        {"birth_date": "1990-01-27", "gender": "male"},
+    )
+    assert (
+        mg_lunar["layers"]["minggua"]["candidates"]
+        == mg_solar["layers"]["minggua"]["candidates"]
+    )
+    assert mg_lunar["layers"]["minggua"]["time_context"]["effective_year"] == 1989
+    assert mg_lunar["layers"]["minggua"]["time_context"]["birth_date"] == "1990-01-27"
+
+    cp_lunar = fatebridge.run(
+        "canping",
+        {
+            "birth_calendar": "lunar",
+            "birth_date": "1990-04-21",
+            "birth_hour": 10,
+            "birth_place": "北京",
+            "gender": "male",
+        },
+    )
+    assert "error" not in cp_lunar
+
+    hl_lunar = fatebridge.run(
+        "heluo",
+        {
+            "birth_calendar": "lunar",
+            "birth_date": "1990-04-21",
+            "birth_hour": 10,
+            "birth_place": "北京",
+            "gender": "male",
+        },
+    )
+    assert "error" not in hl_lunar
+
+    # 4. Every registered tool has a valid executable example in agent_examples.json
+    import json
+    from pathlib import Path
+
+    from fatebridge.services.tool_catalog import known_tool_names
+
+    examples = json.loads(
+        Path("src/fatebridge/data/agent_examples.json").read_text(encoding="utf-8")
+    )["tools"]
+    for tool_name in known_tool_names():
+        assert tool_name in examples, tool_name
+
+
+def test_birth_time_window_across_compatibility_tools() -> None:
+    # 1. bazi_compatibility single-shichen complete vs multi-shichen partial + candidates
+    bz_single = fatebridge.run(
+        "bazi_compatibility",
+        {
+            "person1_birth_date": "1990-05-15",
+            "person1_birth_time_window": ["07:15", "08:45"],
+            "person1_birth_place": "北京",
+            "person1_gender": "male",
+            "person2_birth_date": "1992-08-20",
+            "person2_birth_hour": 14,
+            "person2_birth_place": "上海",
+            "person2_gender": "female",
+        },
+        include=["coverage"],
+    )
+    assert bz_single["status"] == "complete"
+    assert bz_single["coverage"]["mode"] == "birth_time_window"
+    assert bz_single["birth_time_window"]["person1"]["shichen_count"] == 1
+
+    bz_multi = fatebridge.run(
+        "bazi_compatibility",
+        {
+            "person1_birth_date": "1990-05-15",
+            "person1_birth_time_window": ["07:00", "10:00"],
+            "person1_birth_place": "北京",
+            "person1_gender": "male",
+            "person2_birth_date": "1992-08-20",
+            "person2_birth_hour": 14,
+            "person2_birth_place": "上海",
+            "person2_gender": "female",
+        },
+        include=["coverage"],
+    )
+    assert bz_multi["status"] == "partial"
+    assert len(bz_multi["birth_time_window_candidates"]["person1"]) == 2
+
+    # 2. ziwei_compatibility single-shichen -> exact complete overlay
+    zw_single = fatebridge.run(
+        "ziwei_compatibility",
+        {
+            "person1_birth_date": "1990-05-15",
+            "person1_birth_time_window": ["07:15", "08:45"],
+            "person1_birth_place": "北京",
+            "person1_gender": "male",
+            "person2_birth_date": "1992-08-20",
+            "person2_birth_time_window": ["13:15", "14:45"],
+            "person2_birth_place": "上海",
+            "person2_gender": "female",
+        },
+    )
+    assert zw_single["status"] == "complete"
+    assert zw_single["person1_to_person2_flying_sihua"] is not None
+
+    zw_multi = fatebridge.run(
+        "ziwei_compatibility",
+        {
+            "person1_birth_date": "1990-05-15",
+            "person1_birth_time_window": ["07:00", "10:00"],
+            "person1_birth_place": "北京",
+            "person1_gender": "male",
+            "person2_birth_date": "1992-08-20",
+            "person2_birth_hour": 14,
+            "person2_birth_place": "上海",
+            "person2_gender": "female",
+        },
+    )
+    assert zw_multi["status"] == "partial"
+    assert zw_multi["coverage"]["mode"] == "birth_time_window"
+    assert len(zw_multi["person1_candidates"]) == 2
+
+    # 3. vedic_compatibility window sampling
+    vd_compat = fatebridge.run(
+        "vedic_compatibility",
+        {
+            "person1_birth_date": "1995-01-15",
+            "person1_birth_time_window": ["08:00", "10:00"],
+            "person1_birth_place": "北京",
+            "person1_gender": "male",
+            "person2_birth_date": "1992-08-20",
+            "person2_birth_hour": 14,
+            "person2_birth_place": "上海",
+            "person2_gender": "female",
+        },
+    )
+    assert "error" not in vd_compat
+    assert vd_compat["coverage"]["windowed_persons"] == ["person1"]
+    assert isinstance(vd_compat["koota_points_total"], float)
+
+    # 4. relationship_chart & sukuyo_compatibility
+    rel_win = fatebridge.run(
+        "relationship_chart",
+        {
+            "inner_birth_date": "1990-05-15",
+            "inner_birth_time_window": ["08:00", "10:00"],
+            "inner_birth_place": "北京",
+            "outer_birth_date": "1992-08-20",
+            "outer_birth_hour": 14,
+            "outer_birth_place": "上海",
+            "relative_mode": "compare",
+        },
+    )
+    assert rel_win["status"] == "partial"
+    assert rel_win["coverage"]["mode"] == "birth_time_window"
+    assert rel_win["birth_time_window"]["inner"]["sample_count"] == 5
+
+    sk_win = fatebridge.run(
+        "sukuyo_compatibility",
+        {
+            "person1_birth_date": "1990-05-15",
+            "person1_birth_time_window": ["08:00", "10:00"],
+            "person1_birth_timezone": "Asia/Shanghai",
+            "person2_birth_date": "1992-08-20",
+            "person2_birth_hour": 14,
+            "person2_birth_timezone": "Asia/Shanghai",
+        },
+    )
+    assert sk_win["status"] == "computed"
+    assert sk_win["birth_time_window"]["person1"]["host_date_invariant"] is True
+
+
+def test_birth_time_window_across_timing_tools_and_batch() -> None:
+    # 1. bazi_timing single-shichen yearly -> complete; luck_cycles non-zero -> partial with onset_interval
+    bt_yearly = fatebridge.run(
+        "bazi_timing",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time_window": ["07:15", "08:45"],
+            "birth_place": "北京",
+            "gender": "male",
+            "scope": "yearly",
+            "analysis_year": 2026,
+        },
+    )
+    assert bt_yearly["status"] == "complete"
+    assert bt_yearly["birth_time_window"]["shichen_count"] == 1
+
+    bt_luck = fatebridge.run(
+        "bazi_timing",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time_window": ["07:15", "08:45"],
+            "birth_place": "北京",
+            "gender": "male",
+            "scope": "luck_cycles",
+            "analysis_year": 2026,
+        },
+    )
+    assert bt_luck["status"] == "partial"
+    assert "dayun_exact_onset_hour" in bt_luck["unavailable_fields"]
+    assert bt_luck["dayun"]["onset_interval"] is not None
+
+    # 2. ziwei_timing single-shichen complete vs multi-shichen candidates
+    zw_single = fatebridge.run(
+        "ziwei_timing",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time_window": ["07:15", "08:45"],
+            "birth_place": "北京",
+            "gender": "male",
+            "analysis_year": 2026,
+            "analysis_month": 5,
+            "analysis_day": 15,
+        },
+    )
+    assert zw_single["status"] == "complete"
+    zw_multi = fatebridge.run(
+        "ziwei_timing",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time_window": ["07:00", "10:00"],
+            "birth_place": "北京",
+            "gender": "male",
+            "analysis_year": 2026,
+            "analysis_month": 5,
+            "analysis_day": 15,
+        },
+    )
+    assert zw_multi["status"] == "partial"
+    assert len(zw_multi["candidates"]) == 2
+
+    # 3. vimshottari_dasha & transit_chart & birth_time_rectification
+    vim_win = fatebridge.run(
+        "vimshottari_dasha",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time_window": ["08:00", "10:00"],
+            "birth_place": "北京",
+            "analysis_year": 2026,
+            "analysis_month": 5,
+            "analysis_day": 15,
+        },
+        include=["coverage"],
+    )
+    assert vim_win["status"] == "partial"
+    assert vim_win["coverage"]["mode"] == "birth_time_window"
+
+    tr_win = fatebridge.run(
+        "transit_chart",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time_window": ["08:00", "10:00"],
+            "birth_place": "北京",
+            "analysis_year": 2026,
+            "analysis_month": 5,
+            "analysis_day": 15,
+        },
+    )
+    assert tr_win["status"] == "partial"
+    assert tr_win["house_emphasis"] is None
+    assert all(
+        a["target"] not in {"ascendant", "midheaven", "moon"} for a in tr_win["aspects"]
+    )
+
+    rect_win = fatebridge.run(
+        "birth_time_rectification",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time_window": ["07:00", "10:30"],
+            "birth_place": "北京",
+            "traditions": ["bazi"],
+        },
+        include=["candidates"],
+    )
+    assert "error" not in rect_win
+    assert len(rect_win["candidates"]) == 2
+
+    # 4. cross_tradition_timeline single-shichen unlocks ziwei while keeping window honest
+    ct_win = fatebridge.run(
+        "cross_tradition_timeline",
+        {
+            "birth_date": "1990-05-15",
+            "birth_time_window": ["07:15", "08:45"],
+            "birth_place": "北京",
+            "gender": "male",
+            "window_start": "2026-01-01",
+            "window_end": "2027-01-01",
+            "traditions": ["bazi", "ziwei", "western"],
+        },
+    )
+    assert ct_win["birth_time_window"]["window"] == ["07:15", "08:45"]
+    assert "ziwei" in ct_win["coverage"]["included_traditions"]
+
+    # 5. Batch execution across window-enabled timing + compat tools AND rejecting unknown on window-only tools
+    batch_win = fatebridge.batch(
+        [
+            {
+                "id": "bt",
+                "tool": "bazi_timing",
+                "subject": "p1",
+                "arguments": {"scope": "yearly", "analysis_year": 2026},
+            },
+            {
+                "id": "zt",
+                "tool": "ziwei_timing",
+                "subject": "p1",
+                "arguments": {
+                    "analysis_year": 2026,
+                    "analysis_month": 5,
+                    "analysis_day": 15,
+                },
+            },
+            {
+                "id": "tr",
+                "tool": "transit_chart",
+                "subject": "p1",
+                "arguments": {
+                    "analysis_year": 2026,
+                    "analysis_month": 5,
+                    "analysis_day": 15,
+                },
+            },
+            {"id": "zc", "tool": "ziwei_compatibility", "subjects": ["p1", "p2"]},
+        ],
+        subjects={
+            "p1": {
+                "birth_date": "1990-05-15",
+                "birth_time_window": ["07:15", "08:45"],
+                "birth_place": "北京",
+                "gender": "male",
+            },
+            "p2": {
+                "birth_date": "1992-08-20",
+                "birth_hour": 14,
+                "birth_place": "上海",
+                "gender": "female",
+            },
+        },
+    )
+    assert batch_win["status"] == "ok", batch_win
+
+    batch_unk_err = fatebridge.batch(
+        [{"id": "zt", "tool": "ziwei_timing", "subject": "unk"}],
+        subjects={
+            "unk": {
+                "birth_date": "1990-05-15",
+                "birth_time_unknown": True,
+                "birth_place": "北京",
+                "gender": "male",
+            }
+        },
+    )
+    assert batch_unk_err["status"] == "error"
+    assert (
+        batch_unk_err["results"][0]["error"]["issues"][0]["code"]
+        == "birth_time_unknown_unsupported"
+    )

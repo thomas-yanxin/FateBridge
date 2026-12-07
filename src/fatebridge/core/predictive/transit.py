@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -98,6 +98,77 @@ def _format_tt_utc(jd_tt: float) -> str:
     return label.split(".", 1)[0].removesuffix("+00:00") + "Z"
 
 
+def _brent_root(
+    eval_fn: Callable[[float], float],
+    a: float,
+    b: float,
+    *,
+    tol: float = 1e-8,
+    max_iter: int = 32,
+) -> float:
+    """Solve eval_fn(t) = 0 on [a, b] via Brent's method with bisection fallback."""
+    fa = eval_fn(a)
+    if fa == 0.0:
+        return a
+    fb = eval_fn(b)
+    if fb == 0.0 or abs(b - a) <= tol:
+        return b if fb == 0.0 else 0.5 * (a + b)
+    if (fa < 0.0 and fb < 0.0) or (fa > 0.0 and fb > 0.0):
+        for _ in range(max_iter):
+            mid = 0.5 * (a + b)
+            fm = eval_fn(mid)
+            if fm == 0.0 or abs(b - a) <= tol:
+                return mid
+            if (fa < 0.0 and fm < 0.0) or (fa > 0.0 and fm > 0.0):
+                a, fa = mid, fm
+            else:
+                b, fb = mid, fm
+        return 0.5 * (a + b)
+
+    c, fc = a, fa
+    d = e = b - a
+    for _ in range(max_iter):
+        if (fb > 0.0 and fc > 0.0) or (fb < 0.0 and fc < 0.0):
+            c, fc = a, fa
+            d = e = b - a
+        if abs(fc) < abs(fb):
+            a, b, c = b, c, b
+            fa, fb, fc = fb, fc, fb
+        tol1 = 2.0 * 2.220446049250313e-16 * abs(b) + 0.5 * tol
+        xm = 0.5 * (c - b)
+        if abs(xm) <= tol1 or fb == 0.0:
+            return b
+        if abs(e) >= tol1 and abs(fa) > abs(fb):
+            s = fb / fa
+            if a == c:
+                p = 2.0 * xm * s
+                q = 1.0 - s
+            else:
+                q = fa / fc
+                r = fb / fc
+                p = s * (2.0 * xm * q * (q - r) - (b - a) * (r - 1.0))
+                q = (q - 1.0) * (r - 1.0) * (s - 1.0)
+            if p > 0.0:
+                q = -q
+            p = abs(p)
+            if 2.0 * p < min(3.0 * xm * q - abs(tol1 * q), abs(e * q)):
+                e = d
+                d = p / q
+            else:
+                d = xm
+                e = d
+        else:
+            d = xm
+            e = d
+        a, fa = b, fb
+        if abs(d) > tol1:
+            b += d
+        else:
+            b += tol1 if xm > 0.0 else -tol1
+        fb = eval_fn(b)
+    return b
+
+
 def _bisect_target_crossing(
     body: str,
     target_lon: float,
@@ -108,31 +179,18 @@ def _bisect_target_crossing(
     iterations: int = 32,
     observed_models: set[str] | None = None,
 ) -> float:
-    f_low = math.remainder(
-        _body_lon_speed_tt(
-            body, t_low, sidereal=sidereal, observed_models=observed_models
-        )[0]
-        - target_lon,
-        360.0,
-    )
-    if abs(f_low) == 0.0:
-        return t_low
-    for _ in range(iterations):
-        mid = 0.5 * (t_low + t_high)
-        f_mid = math.remainder(
+    return _brent_root(
+        lambda t: math.remainder(
             _body_lon_speed_tt(
-                body, mid, sidereal=sidereal, observed_models=observed_models
+                body, t, sidereal=sidereal, observed_models=observed_models
             )[0]
             - target_lon,
             360.0,
-        )
-        if f_mid == 0.0:
-            return mid
-        if (f_low < 0.0 and f_mid < 0.0) or (f_low > 0.0 and f_mid > 0.0):
-            t_low, f_low = mid, f_mid
-        else:
-            t_high = mid
-    return 0.5 * (t_low + t_high)
+        ),
+        t_low,
+        t_high,
+        max_iter=iterations,
+    )
 
 
 def _bisect_orb_boundary(
@@ -146,16 +204,13 @@ def _bisect_orb_boundary(
     iterations: int = 24,
     observed_models: set[str] | None = None,
 ) -> float:
-    for _ in range(iterations):
-        mid = 0.5 * (t_in + t_out)
+    def _eval(t: float) -> float:
         lon_m, _ = _body_lon_speed_tt(
-            body, mid, sidereal=sidereal, observed_models=observed_models
+            body, t, sidereal=sidereal, observed_models=observed_models
         )
-        if abs(math.remainder(lon_m - target_lon, 360.0)) <= orb_limit:
-            t_in = mid
-        else:
-            t_out = mid
-    return 0.5 * (t_in + t_out)
+        return abs(math.remainder(lon_m - target_lon, 360.0)) - orb_limit
+
+    return _brent_root(_eval, t_in, t_out, max_iter=iterations)
 
 
 def _bisect_station(
@@ -348,17 +403,43 @@ def _build_transit_range_scan(
                     )
                     stations[i] = (t_stat, lon_stat, spd_stat)
 
+        grid_houses = [_house_at(lon) for lon, _ in states] if houses_resolved else []
+
         for i in range(steps):
             if i in stations:
                 t_stat, lon_stat, _ = stations[i]
+                h_stat = _house_at(lon_stat) if houses_resolved else 0
                 sub_segs = [
-                    (ts[i], states[i][0], t_stat, lon_stat),
-                    (t_stat, lon_stat, ts[i + 1], states[i + 1][0]),
+                    (
+                        ts[i],
+                        states[i][0],
+                        grid_houses[i] if houses_resolved else 0,
+                        t_stat,
+                        lon_stat,
+                        h_stat,
+                    ),
+                    (
+                        t_stat,
+                        lon_stat,
+                        h_stat,
+                        ts[i + 1],
+                        states[i + 1][0],
+                        grid_houses[i + 1] if houses_resolved else 0,
+                    ),
                 ]
             else:
-                sub_segs = [(ts[i], states[i][0], ts[i + 1], states[i + 1][0])]
+                sub_segs = [
+                    (
+                        ts[i],
+                        states[i][0],
+                        grid_houses[i] if houses_resolved else 0,
+                        ts[i + 1],
+                        states[i + 1][0],
+                        grid_houses[i + 1] if houses_resolved else 0,
+                    )
+                ]
 
-            for t_a, lon0, t_b, lon1 in sub_segs:
+            for t_a, lon0, h0, t_b, lon1, h1 in sub_segs:
                 s0 = int(lon0 // 30.0) % 12
                 s1 = int(lon1 // 30.0) % 12
                 if s0 != s1 and t_b > t_a:
@@ -390,8 +471,6 @@ def _build_transit_range_scan(
                         )
 
                 if houses_resolved and t_b > t_a:
-                    h0 = _house_at(lon0)
-                    h1 = _house_at(lon1)
                     if h0 != h1:
                         if is_prograde and ((h1 - h0) % 12 == 1 or (h0 - h1) % 12 == 1):
                             cusp_idx = (h1 - 1) if (h1 - h0) % 12 == 1 else (h0 - 1)

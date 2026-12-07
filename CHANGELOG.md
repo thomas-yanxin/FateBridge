@@ -9,6 +9,10 @@
 - **全流派未知生时与 `birth_time_window` 区间评估**：将 `birth_time_unknown=True` 覆盖至 `bazi_birth_chart`、`bazi_timing`（含时柱推运）、`ziwei_birth_chart`、`ziwei_compatibility`、`relationship_chart`、`astrology_chart`、`vedic_chart`、`human_design` 与 `cross_tradition_timeline`，并统一本命与八字/紫微/西占/印占/人类图原生生时区间 `birth_time_window=["HH:MM", "HH:MM"]` 与生时校对 `birth_time_rectification`。
 - **合盘对称补齐与跨流派时间轴**：新增印占八合 `vedic_compatibility`（Ashtakoota 0–36 分、Nadi/Bhakoot/Manglik 煞星与 Parihara 化解，支持未知生时）、紫微双人叠宫飞星 `ziwei_compatibility`、心理量表双人维度对比 `psychometrics_compare`，以及纯事实 UTC 跨流派时间轴对齐工具 `cross_tradition_timeline`。
 - **MCP Streamable HTTP 与 Agent 技能**：新增带 `ApiKeyAuthenticator` 鉴权对称的 MCP Streamable HTTP（`fatebridge-mcp --transport streamable-http` 及 REST `/mcp` 挂载）与 [skills/fatebridge/SKILL.md](skills/fatebridge/SKILL.md)。
+- **契约对称、鲁棒性与零损性能提升**：修复批处理子目录裁剪时 `SubjectProfile` 农历静默透传、未知生时跨午夜 DST 跳变崩溃与重复钟时 fold-1 丢弃、可选小时工具误报 `missing_birth_hour` 及 `suzhan`/`human_design` 批处理路由偏差；为 `BirthClockBase` 补齐 `birth_time` 简写，为合盘与 `canping`/`heluo`/`fengshui_minggua` 补齐原生 `birth_calendar="lunar"`；增强 `$from` 省略视图/局部上游提示与 `defaults` 校验；开启单工具 `output_shape` 内部公共子模式提取与 `almanac_window` 三组可按需展开的 `omit_views`；将 `@batch_cached` 扩展至 `build_natal_subject` 与 `build_ziwei_chart`，并以零精度损失的 Brent 求根与预计算宫位网格加速 `transit_chart` 区间扫描。
+- **跨流派择日反查与黄历十年扫描（60 项能力）**：新增第 60 项公开工具 `date_window_search`（支持 `day`/`shichen`/`hour` 三档粒度与三阶段短路求值，联合过滤传统黄历干支/建除/二十八宿/农历、热带行星宫位/逆行/月相/相位/真 TT 空亡与印占 Panchanga/恒星宫位），并扩展 `almanac_window` 支持日柱/日干/日支/节气月支/二十八宿/农历月日反查与最长 3,660 天区间扫描。
+- **印占坐标缺省零猜填与全系列 `birth_time_window` 扩展**：移除 `vedic_chart`、`vimshottari_dasha` 与 `vedic_compatibility` 的静默新德里默认经纬度兜底，无坐标时明确按地心历元分层标示 `location_source="omitted"` 与 `status="partial"`；将 `birth_time_window`（含 `person1_`/`person2_` 及 `inner_`/`outer_` 配对形式）完整覆盖至 5 项合盘工具与 6 项推运/对齐/定盘工具。
+- **三式输出契约共享验证收敛**：新增零 `Any` 的 `core/contracts/_sanshi_validation.py` 收敛 `jinkou`、`liuren` 与 `sanshi` 契约中的重复递归树比对、十二宫行检验及布尔/干支前置规范化逻辑，删除无操作验证器并补充篡改拒绝单测。
 
 ## [0.1.3] - 2026-12-03
 

@@ -70,7 +70,11 @@ def bind_relationship_chart(
                 "use_true_solar_time",
             )
         }
-        for optional_field in ("birth_second", "birth_utc_offset"):
+        for optional_field in (
+            "birth_second",
+            "birth_utc_offset",
+            "birth_time_window",
+        ):
             key = f"{prefix}_{optional_field}"
             if key in arguments and arguments[key] is not None:
                 payload[optional_field] = arguments[key]

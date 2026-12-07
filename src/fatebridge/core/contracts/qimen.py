@@ -20,16 +20,6 @@ from fatebridge.core.contracts.common import (
 from fatebridge.core.receipt_models import Object, RunMetadata
 
 
-class QimenRuleset(AuditOutput):
-    id: str | None = None
-    version: str | None = None
-    title: str | None = None
-    author: str | None = None
-    classical_author: str | None = None
-    classical_conformance: str | None = None
-    ju_method: str | None = None
-
-
 class QimenCalendarPolicy(AuditOutput):
     timezone: str | None = None
     timezone_rules: Object | None = None

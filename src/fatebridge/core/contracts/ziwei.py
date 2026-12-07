@@ -537,6 +537,9 @@ class ZiweiHoroscopeCoverage(PartialOutput):
     supported_calendar_end: str | None = None
     truncated_sections: list[str] | None = None
     unverified_bounds: list[dict[str, OpenJsonValue]] | None = None
+    mode: str | None = None
+    window: list[str] | None = None
+    shichen_count: int | None = None
 
 
 class ZiweiHoroscope(PartialOutput):
@@ -657,14 +660,47 @@ class ZiweiBirthChartOutput(ProjectedOutput, ZiweiBirth):
         return self
 
 
+_ZIWEI_TIMING_PARTIAL_OPTIONAL_FIELDS = frozenset(
+    {"annual_cycles", "nominal_age", "scopes"}
+)
+
+
 class ZiweiTimingOutput(ProjectedOutput, ZiweiHoroscope):
     run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
+    birth_time_window: dict[str, OpenJsonValue] | None = None
+    unavailable_fields: list[str] | None = None
+    candidates: list[dict[str, OpenJsonValue]] | None = None
     analysis_context: ZiweiAnalysisContext | None = None
     analysis_type: str | None = None
     birth_context: ZiweiAnalysisContext | None = None
     nominal_age: Annotated[int | None, FULL_FACT] = None
     person_info: PersonInfo | None = None
     scopes: Annotated[dict[ZiweiScopeName, ZiweiScope] | None, FULL_FACT] = None
+
+    @model_validator(mode="after")
+    def require_complete_facts(self, info: ValidationInfo) -> ZiweiTimingOutput:
+        """Allow omitting hour-dependent FULL_FACT fields when status='partial'."""
+        if not info.context or not info.context.get("full_result"):
+            return self
+        skip_fields = (
+            _ZIWEI_TIMING_PARTIAL_OPTIONAL_FIELDS
+            if self.status == "partial"
+            else frozenset()
+        )
+        for name, field in type(self).model_fields.items():
+            if name in skip_fields:
+                continue
+            metadata = field.json_schema_extra
+            if not isinstance(metadata, dict):
+                continue
+            requirement = metadata.get("x-fatebridge-full-result")
+            if requirement and (
+                name not in self.model_fields_set
+                or (requirement == "non_null" and getattr(self, name) is None)
+            ):
+                raise ValueError(f"完整结果缺少必要事实：{name}")
+        return self
 
 
 class ZiweiRulesOutput(ProjectedOutput):

@@ -116,13 +116,13 @@ class VedicChartRequest(
         default=None,
         ge=-180,
         le=180,
-        description="出生地经度（未提供且无 birth_place 时默认新德里 77.2090）",
+        description="出生地经度（定时排盘须提供经纬度或可识别 birth_place）",
     )
     birth_latitude: float | None = Field(
         default=None,
         ge=-90,
         le=90,
-        description="出生地纬度（未提供且无 birth_place 时默认新德里 28.6139）",
+        description="出生地纬度（定时排盘须提供经纬度或可识别 birth_place）",
     )
     ayanamsa: Literal["lahiri", "true_citra", "raman", "kp", "true_pushya"] = Field(
         default="lahiri", description="恒星岁差体系"
@@ -184,7 +184,10 @@ class VedicChartRequest(
 
 
 class VimshottariDashaRequest(
-    TimeWindowMixin, CanonicalBirthPersonMixin, FateBridgeBaseRequest
+    BirthTimeWindowMixin,
+    TimeWindowMixin,
+    CanonicalBirthPersonMixin,
+    FateBridgeBaseRequest,
 ):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
@@ -194,7 +197,7 @@ class VimshottariDashaRequest(
     birth_year: int = Field(ge=1800, le=2399, description="公历出生年")
     birth_month: int = Field(ge=1, le=12, description="公历出生月")
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
-    birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
     birth_second: int = Field(
         default=0,
@@ -212,13 +215,13 @@ class VimshottariDashaRequest(
         default=None,
         ge=-180,
         le=180,
-        description="出生地经度（未提供且无 birth_place 时默认新德里 77.2090）",
+        description="出生地经度（省略时仍计算月宿大运，但降级 omit Chara Dasha 与 Ashtottari 适用性）",
     )
     birth_latitude: float | None = Field(
         default=None,
         ge=-90,
         le=90,
-        description="出生地纬度（未提供且无 birth_place 时默认新德里 28.6139）",
+        description="出生地纬度（省略时仍计算月宿大运，但降级 omit Chara Dasha 与 Ashtottari 适用性）",
     )
     ayanamsa: Literal["lahiri", "true_citra", "raman", "kp", "true_pushya"] = Field(
         default="lahiri", description="恒星岁差体系"
@@ -259,5 +262,11 @@ class VimshottariDashaRequest(
 
     @model_validator(mode="after")
     def _resolve_birth_location(self) -> "VimshottariDashaRequest":
+        if self.birth_hour is None and self.birth_time_window is None:
+            raise PydanticCustomError(
+                "missing_birth_hour",
+                "缺少出生时辰 birth_hour；如仅知大概时段请提供 birth_time_window",
+                {"path": "birth_hour"},
+            )
         _resolve_jyotish_birth_location(self)
         return self

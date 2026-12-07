@@ -132,7 +132,12 @@ _TECHNICAL_SYNONYMS: tuple[_TechnicalSynonym, ...] = (
         intents=frozenset({"natal"}),
     ),
     _TechnicalSynonym(
-        terms=frozenset({"合盘", "配对", "合婚", "synastry"}),
+        terms=frozenset({"合盘", "配对", "合婚"}),
+        intents=frozenset({"compatibility"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset({"synastry"}),
+        traditions=frozenset({"western"}),
         intents=frozenset({"compatibility"}),
     ),
     _TechnicalSynonym(
@@ -546,7 +551,7 @@ def _factor_shared_output_shapes(
     records: list[ServiceResult],
 ) -> tuple[list[ServiceResult], dict[str, str]]:
     """Hoist repeated top-level (#sN) and nested (#mN) output_shape blocks losslessly when bytes shrink."""
-    if len(records) < 2:
+    if not records:
         return records, {}
 
     occ_counts: Counter[str] = Counter()

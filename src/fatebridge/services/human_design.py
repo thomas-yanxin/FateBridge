@@ -6,8 +6,6 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 from typing import Any, Literal, TypedDict, cast
 
-from dateutil.tz import resolve_imaginary
-
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.human_design.cycles import calculate_cycle_context, cycle_summary
@@ -30,10 +28,9 @@ from fatebridge.core.human_design.time import (
 )
 from fatebridge.core.requests.human_design import HumanDesignPartner
 from fatebridge.utils.birth_time_window import parse_hhmm_minutes, sample_window_times
-from fatebridge.utils.civil_clock import resolve_civil_clock
-from fatebridge.utils.errors import LocalClockError, ParameterError
+from fatebridge.utils.civil_clock import resolve_civil_day_probes
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import resolve_place_location
-from fatebridge.utils.timezones import parse_timezone_name
 
 
 def _resolve_timezone(
@@ -138,7 +135,6 @@ def _calculate_unknown_birth_time_human_design(
     probe_times: Sequence[tuple[int, int, int]] | None = None,
     birth_time_window: list[str] | None = None,
 ) -> dict[str, object]:
-    zone = parse_timezone_name(resolved_timezone)
     sample_clocks = (
         list(probe_times)
         if probe_times is not None
@@ -147,22 +143,17 @@ def _calculate_unknown_birth_time_human_design(
             (23, 59, 59),
         ]
     )
+    probes = resolve_civil_day_probes(
+        birth_year,
+        birth_month,
+        birth_day,
+        resolved_timezone,
+        sample_clocks,
+        explicit_offset=birth_utc_offset,
+    )
     sample_charts: list[_HDChartSample] = []
     seen_utc: set[datetime] = set()
-    for hour, minute, second in sample_clocks:
-        wall = datetime(birth_year, birth_month, birth_day, hour, minute, second)
-        try:
-            local_dt = resolve_civil_clock(
-                wall,
-                resolved_timezone,
-                explicit_offset=birth_utc_offset,
-                offset_field="birth_utc_offset",
-                timezone_field="birth_timezone",
-            )
-        except LocalClockError:
-            resolved = resolve_imaginary(wall.replace(tzinfo=zone))
-            assert isinstance(resolved, datetime)
-            local_dt = resolved
+    for _, local_dt in probes:
         utc_dt = local_dt.astimezone(timezone.utc)
         if utc_dt in seen_utc:
             continue

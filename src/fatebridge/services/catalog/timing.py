@@ -44,6 +44,9 @@ calculate_lunar_to_solar = service_ref(
 calculate_almanac_window = service_ref(
     "fatebridge.services.calendar_tools", "calculate_almanac_window"
 )
+calculate_date_window_search = service_ref(
+    "fatebridge.services.date_window_search", "calculate_date_window_search"
+)
 calculate_birth_time_rectification = service_ref(
     "fatebridge.services.rectification", "calculate_birth_time_rectification"
 )
@@ -348,6 +351,34 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/calendar/almanac-window",
         cpu_bound=True,
+        omit_views={
+            "flying_star_grid": OmitView(
+                paths=("days.*.daily_flying_star.palace_stars",),
+                purpose="展开每日九宫紫白飞星完整宫位分布。",
+            ),
+            "pillar_details": OmitView(
+                paths=(
+                    "days.*.day_pillar.nayin",
+                    "days.*.day_pillar.xunkong",
+                    "days.*.month_pillar.nayin",
+                    "days.*.month_pillar.xunkong",
+                    "days.*.year_pillar.nayin",
+                    "days.*.year_pillar.xunkong",
+                ),
+                purpose="展开每日干支纳音与旬空明细。",
+            ),
+            "jie_transition_details": OmitView(
+                paths=(
+                    "days.*.intra_day_jie_transition.before_month_pillar",
+                    "days.*.intra_day_jie_transition.after_month_pillar",
+                    "days.*.intra_day_jie_transition.before_jianchu_12",
+                    "days.*.intra_day_jie_transition.after_jianchu_12",
+                    "days.*.intra_day_jie_transition.before_huangdao_12",
+                    "days.*.intra_day_jie_transition.after_huangdao_12",
+                ),
+                purpose="展开交节日交节前后月柱、建除与黄黑道完整对照。",
+            ),
+        },
     ),
     ToolSpec(
         name="birth_time_rectification",
@@ -416,5 +447,26 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/timing/cross-tradition-timeline",
         cpu_bound=True,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+    ),
+    ToolSpec(
+        name="date_window_search",
+        bind=bind_kwargs(calculate_date_window_search),
+        request_model_loader=request_model_ref(_CAL_REQ, "DateWindowSearchRequest"),
+        output_model_loader=request_model_ref(_CAL_OUT, "DateWindowSearchOutput"),
+        summary="跨流派确定性日期与窗口反查：组合黄历干支/建除/星宿/农历、热带行星宫位/逆行/相位/月相/空亡与Panchanga扫描窗口。",
+        operation_label_zh="跨流派择日反查",
+        tradition="reference",
+        intent=("reference", "timing"),
+        input_modes=("reference_lookup",),
+        keywords=(
+            "择日反查",
+            "星历反查",
+            "跨流派",
+            "panchanga",
+            "void_of_course",
+            "date_window_search",
+        ),
+        rest_path="/api/timing/date-window-search",
+        cpu_bound=True,
     ),
 ]

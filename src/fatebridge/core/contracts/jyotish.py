@@ -620,15 +620,6 @@ class Vimshottari(PartialOutput):
     ephemeris_models: list[str] | None = AUDIT_FACT
 
 
-class JyotishAnalysisContext(PartialOutput):
-    analysis_datetime: str | None = None
-    ayanamsa: str | None = None
-    timezone: str | None = None
-    latitude: float | None = None
-    longitude: float | None = None
-    birth_datetime: str | None = None
-
-
 class VedicChartOutput(JyotishIndia, ProjectedOutput):
     run_metadata: RunMetadata | None = None
     ayanamsa: Annotated[str | None, FULL_FACT] = None
@@ -640,6 +631,10 @@ class VedicChartOutput(JyotishIndia, ProjectedOutput):
 
 class VimshottariDashaOutput(Vimshottari, ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
+    unavailable_fields: list[str] | None = None
+    coverage: Object | None = None
+    birth_time_window: Object | None = None
     ephemeris_model: str | None = None
     ephemeris_models: list[str] | None = None
     clock_precision_note: str | None = None

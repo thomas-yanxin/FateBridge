@@ -33,7 +33,12 @@ SPECS: list[ToolSpec] = [
         name="bazi_compatibility",
         bind=bind_pair(
             calculate_compatibility_analysis,
-            extra_fields=("person1_zi_hour_policy", "person2_zi_hour_policy"),
+            extra_fields=(
+                "person1_zi_hour_policy",
+                "person2_zi_hour_policy",
+                "person1_birth_time_window",
+                "person2_birth_time_window",
+            ),
         ),
         request_model_loader=request_model_ref(
             "fatebridge.core.requests.compatibility", "TwoPersonCompatibilityRequest"

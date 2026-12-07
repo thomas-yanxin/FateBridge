@@ -1,0 +1,172 @@
+"""Unit tests for almanac_window reverse lookup and cross-tradition date_window_search."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from pydantic import ValidationError
+
+import fatebridge
+from fatebridge.core.requests.calendar import (
+    AlmanacWindowRequest,
+    DateWindowSearchRequest,
+)
+from fatebridge.utils.errors import ParameterError
+
+
+def test_almanac_window_ten_year_reverse_lookup_by_day_pillar_and_lunar_date() -> None:
+    pillar_res = fatebridge.run(
+        "almanac_window",
+        {
+            "start_date": "2020-01-01",
+            "end_date": "2029-12-31",
+            "day_pillar_in": ["甲子"],
+            "max_days": 80,
+        },
+    )
+    assert pillar_res["status"] == "complete"
+    assert pillar_res["scanned_days_count"] == 3653
+    assert pillar_res["total_matched_count"] >= 60
+    assert all(day["day_pillar"]["ganzhi"] == "甲子" for day in pillar_res["days"])
+    assert pillar_res["filters_applied"]["day_pillar_in"] == ["甲子"]
+
+    lunar_res = fatebridge.run(
+        "almanac_window",
+        {
+            "start_date": "2020-01-01",
+            "end_date": "2029-12-31",
+            "lunar_month": 8,
+            "lunar_day": 15,
+            "max_days": 20,
+        },
+    )
+    assert lunar_res["total_matched_count"] >= 10
+    assert all(
+        day["lunar_date"]["month"] == 8 and day["lunar_date"]["day"] == 15
+        for day in lunar_res["days"]
+    )
+
+
+def test_almanac_window_mansion_stem_branch_and_span_rejection() -> None:
+    filtered = fatebridge.run(
+        "almanac_window",
+        {
+            "start_date": "2026-01-01",
+            "end_date": "2026-04-30",
+            "day_stem_in": ["jia"],
+            "month_branch_in": ["yin"],
+            "mansion_28_in": ["角", "心宿", "斗木獬"],
+        },
+    )
+    assert filtered["status"] == "complete"
+    assert filtered["filters_applied"]["day_stem_in"] == ["甲"]
+    assert filtered["filters_applied"]["month_branch_in"] == ["寅"]
+    assert filtered["filters_applied"]["mansion_28_in"] == ["角", "心", "斗"]
+    for day in filtered["days"]:
+        assert day["day_pillar"]["stem"] == "甲"
+        assert day["month_pillar"]["branch"] == "寅"
+        assert day["lunar_mansion_28"]["mansion"] in {"角", "心", "斗"}
+
+    with pytest.raises(ValidationError):
+        AlmanacWindowRequest(
+            start_date="2020-01-01",
+            end_date="2022-01-01",
+            day_stem_in=["jia"],
+        )
+
+
+def test_date_window_search_cross_tradition_conjunction_and_voc() -> None:
+    base = fatebridge.run(
+        "date_window_search",
+        {
+            "start_date": "2026-02-01",
+            "end_date": "2026-02-28",
+            "almanac": {"huangdao_only": True, "jianchu_in": ["cheng", "kai"]},
+            "western": {"planet_in_sign": {"sun": ["aquarius", "pisces"]}},
+            "vedic": {"paksha_in": ["shukla"]},
+        },
+    )
+    assert base["status"] == "complete"
+    assert base["returned_count"] >= 1
+    assert (
+        len(json.dumps(base, ensure_ascii=False, separators=(",", ":")).encode())
+        <= 10_240
+    )
+    for row in base["matches"]:
+        assert row["almanac"]["is_huangdao"] is True
+        assert row["almanac"]["jianchu"] in {"cheng", "kai"}
+        assert row["western"]["signs"]["sun"] in {"aquarius", "pisces"}
+        assert row["vedic"]["panchanga"]["paksha"] == "shukla"
+
+    voc_filtered = fatebridge.run(
+        "date_window_search",
+        {
+            "start_date": "2026-02-01",
+            "end_date": "2026-02-28",
+            "western": {
+                "exclude_moon_void_of_course": True,
+                "moon_phase_in": ["waxing_gibbous", "full_moon"],
+            },
+        },
+    )
+    assert voc_filtered["returned_count"] >= 1
+    for row in voc_filtered["matches"]:
+        assert row["western"]["moon_void_of_course"] is False
+        assert row["western"]["moon_phase"] in {"waxing_gibbous", "full_moon"}
+
+
+def test_date_window_search_granularity_and_ten_year_outer_planets() -> None:
+    shichen_res = fatebridge.run(
+        "date_window_search",
+        {
+            "start_date": "2026-02-04",
+            "end_date": "2026-02-06",
+            "granularity": "shichen",
+            "almanac": {"hour_branch_in": ["si"], "huangdao_only": True},
+        },
+    )
+    assert shichen_res["granularity"] == "shichen"
+    assert shichen_res["returned_count"] >= 1
+    assert all(row["shichen"] == "巳" for row in shichen_res["matches"])
+
+    hour_res = fatebridge.run(
+        "date_window_search",
+        {
+            "start_date": "2026-02-04",
+            "end_date": "2026-02-04",
+            "granularity": "hour",
+            "almanac": {"hour_branch_in": ["wu"]},
+            "max_results": 5,
+        },
+    )
+    assert hour_res["granularity"] == "hour"
+    assert hour_res["total_matched_count"] == 2  # 11:00 and 12:00
+
+    outer_res = fatebridge.run(
+        "date_window_search",
+        {
+            "start_date": "2022-01-01",
+            "end_date": "2026-12-31",
+            "western": {"planet_in_sign": {"jupiter": ["aries"]}},
+            "max_results": 10,
+        },
+    )
+    assert outer_res["scanned_count"] > 1000
+    assert outer_res["returned_count"] == 10
+    assert outer_res["truncated"] is True
+
+
+def test_date_window_search_validation_guards() -> None:
+    with pytest.raises(ValidationError):
+        DateWindowSearchRequest(start_date="2026-02-01", end_date="2026-02-10")
+
+    with pytest.raises(ParameterError) as exc_info:
+        from fatebridge.core.date_window_search import search_date_window
+
+        search_date_window(
+            start_date="2026-02-01",
+            end_date="2026-02-10",
+            granularity="day",
+        )
+    assert exc_info.value.issues[0]["code"] == "missing_search_predicates"

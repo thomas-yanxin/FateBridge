@@ -28,6 +28,7 @@ from fatebridge.core.requests.birth import (
     AstroBirthBase,
     BirthTimeWindowMixin,
     RelativePairBirthDateShorthandMixin,
+    RelativePairBirthTimeWindowMixin,
     RequiredBirthLocationMixin,
 )
 from fatebridge.utils.astro_vocab import ExtraBodyName, ZodiacType
@@ -499,6 +500,7 @@ class AstroNatalChartRequest(AstroChartRequest):
 
 class AstroRelativeFlatRequest(
     OfflineHouseValidatorMixin,
+    RelativePairBirthTimeWindowMixin,
     RelativePairBirthDateShorthandMixin,
     FateBridgeBaseRequest,
 ):
@@ -659,7 +661,10 @@ class AstroRelativeFlatRequest(
                         f"{prefix}_birth_time_unknown=True 时不能同时提供 {prefix}_birth_hour / {prefix}_birth_minute",
                         {"path": f"{prefix}_birth_hour"},
                     )
-            elif hour is None:
+            elif (
+                hour is None
+                and getattr(self, f"{prefix}_birth_time_window", None) is None
+            ):
                 raise PydanticCustomError(
                     "missing_birth_hour",
                     f"缺少 {prefix}_birth_hour；如确实未知请显式设置 {prefix}_birth_time_unknown=True",

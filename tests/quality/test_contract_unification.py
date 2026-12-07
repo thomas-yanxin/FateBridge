@@ -180,7 +180,7 @@ def _walk_json_schema(
 def test_input_schemas_strict_snake_case_keys_enums_and_no_legacy_fields() -> None:
     """Every registered ToolSpec input schema uses strict snake_case properties & enums and zero legacy fields."""
     catalog = all_catalog()
-    assert len(catalog) == 59
+    assert len(catalog) == 60
 
     non_snake_properties: list[tuple[str, str, str]] = []
     non_snake_enums: list[tuple[str, str, str]] = []

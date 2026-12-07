@@ -129,7 +129,12 @@ class VedicDoshas(PartialOutput):
     bhakoot_dosha: bool | None = None
     manglik_dosha: (
         ManglikDoshaDetails
-        | Literal["unavailable_unknown_birth_time", "unavailable_unresolved_ascendant"]
+        | Literal[
+            "unavailable_unknown_birth_time",
+            "unavailable_birth_time_window",
+            "unavailable_missing_coordinates",
+            "unavailable_unresolved_ascendant",
+        ]
         | None
     ) = None
 
@@ -150,10 +155,17 @@ class KootaPointsRange(PartialOutput):
 
 class VedicCompatibilityCoverage(PartialOutput):
     mode: (
-        Literal["timed", "untimed_lunar_invariant", "untimed_lunar_boundary_crossing"]
+        Literal[
+            "timed",
+            "birth_time_window",
+            "untimed_lunar_invariant",
+            "untimed_lunar_boundary_crossing",
+        ]
         | None
     ) = None
     unknown_birth_time_persons: list[Literal["person1", "person2"]] | None = None
+    windowed_persons: list[Literal["person1", "person2"]] | None = None
+    missing_coordinates_persons: list[Literal["person1", "person2"]] | None = None
     boundary_crossing_persons: list[Literal["person1", "person2"]] | None = None
     person1_lunar_candidates: list[VedicLunarPlacement] | None = None
     person2_lunar_candidates: list[VedicLunarPlacement] | None = None
@@ -180,6 +192,7 @@ class VedicCompatibilityOutput(ProjectedOutput):
     doshas: VedicDoshas | None = None
     parihara_cancellations: list[str] | None = None
     candidates: list[AshtakootaCandidate] | None = None
+    birth_time_window: dict[str, JsonValue] | None = None
     coverage: VedicCompatibilityCoverage | None = None
     provenance: VedicCompatibilityProvenance | None = AUDIT_FACT
 

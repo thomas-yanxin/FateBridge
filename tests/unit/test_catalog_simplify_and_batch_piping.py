@@ -537,3 +537,203 @@ def test_pair_birth_date_shorthand_end_to_end_and_batch_from_discovery() -> None
     assert "$from" in batch_full["summary"]
     call_props = batch_full["input_schema"]["$defs"]["BatchCall"]["properties"]
     assert "$from" in call_props["arguments"]["description"]
+
+
+def test_subject_mapping_window_suzhan_override_and_hd_partner_guards() -> None:
+    # 1. Optional-hour tools without birth_time_window support must return birth_time_window_unsupported
+    win_subj = {
+        "p1": {
+            "birth_date": "1990-02-04",
+            "birth_time_window": ["07:00", "09:00"],
+            "birth_place": "北京",
+            "gender": "male",
+        }
+    }
+    res_unsupported = fatebridge.batch(
+        [
+            {"id": "cp", "tool": "canping", "subject": "p1"},
+            {"id": "mg", "tool": "fengshui_minggua", "subject": "p1"},
+        ],
+        subjects=win_subj,
+    )
+    assert res_unsupported["status"] == "error"
+    for item in res_unsupported["results"]:
+        assert item["ok"] is False
+        assert item["error"]["issues"][0]["code"] == "birth_time_window_unsupported"
+
+    # 2. suzhan (optional analysis_hour, birth_date_only) must accept birth_time_unknown=True subject
+    unk_subj = {
+        "p1": {
+            "birth_date": "1990-05-15",
+            "birth_time_unknown": True,
+            "birth_place": "北京",
+            "gender": "male",
+        }
+    }
+    res_suzhan = fatebridge.batch(
+        [{"id": "sz", "tool": "suzhan", "subject": "p1"}],
+        subjects=unk_subj,
+    )
+    assert res_suzhan["status"] == "ok", res_suzhan
+
+    # 3. call.arguments birth_date cleanly overrides subject birth_year/month/day
+    base_subj = {
+        "p1": {
+            "birth_date": "1990-05-15",
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_place": "北京",
+            "gender": "male",
+        }
+    }
+    res_override = fatebridge.batch(
+        [
+            {
+                "id": "bz",
+                "tool": "bazi_birth_chart",
+                "subject": "p1",
+                "arguments": {"birth_date": "1991-06-20"},
+            }
+        ],
+        subjects=base_subj,
+    )
+    assert res_override["status"] == "ok", res_override
+    assert (
+        "1991年06月20日"
+        in res_override["results"][0]["result"]["person_info"]["birth_datetime"]
+    )
+
+    # 4. human_design partner with unknown/window time raises structured subjects.1 error
+    hd_err = fatebridge.batch(
+        [{"id": "hd", "tool": "human_design", "subjects": ["timed", "unk"]}],
+        subjects={
+            "timed": {
+                "birth_date": "1990-05-15",
+                "birth_hour": 10,
+                "birth_place": "北京",
+            },
+            "unk": {
+                "birth_date": "1992-03-02",
+                "birth_time_unknown": True,
+                "birth_place": "北京",
+            },
+        },
+    )
+    assert hd_err["status"] == "error"
+    issue = hd_err["results"][0]["error"]["issues"][0]
+    assert issue["path"] == "subjects.1"
+    assert issue["code"] == "birth_time_unknown_unsupported"
+
+
+def test_batch_from_omitted_view_partial_defaults_and_explicit_seed_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import fatebridge.application.execution as exec_mod
+
+    # 1. $from referencing an omitted view gives omitted_view + required_include hint
+    omitted_ref = fatebridge.batch(
+        [
+            {
+                "id": "bz",
+                "tool": "bazi_birth_chart",
+                "arguments": {
+                    "birth_date": "1990-05-15",
+                    "birth_hour": 10,
+                    "birth_place": "北京",
+                },
+            },
+            {
+                "id": "lt",
+                "tool": "lunar_calendar_time",
+                "arguments": {
+                    "analysis_datetime": {
+                        "$from": "bz",
+                        "path": "calendar_context.solar_datetime",
+                    }
+                },
+            },
+        ]
+    )
+    assert omitted_ref["failed"] == 1
+    omitted_issue = omitted_ref["results"][1]["error"]["issues"][0]
+    assert omitted_issue["constraints"]["omitted_view"] == "calendar_basis"
+    assert omitted_issue["constraints"]["required_include"] == ["calendar_basis"]
+
+    # 2. $from reading null from a status="partial" upstream reports partial_dependency_value
+    partial_ref = fatebridge.batch(
+        [
+            {
+                "id": "l2s",
+                "tool": "lunar_to_solar",
+                "arguments": {"lunar_year": 1995, "lunar_month": 8, "lunar_day": 15},
+            },
+            {
+                "id": "bz",
+                "tool": "bazi_birth_chart",
+                "arguments": {
+                    "birth_date": {"$from": "l2s", "path": "solar_date"},
+                    "birth_hour": 9,
+                },
+            },
+        ]
+    )
+    assert partial_ref["failed"] == 1
+    partial_issue = partial_ref["results"][1]["error"]["issues"][0]
+    assert partial_issue["code"] == "partial_dependency_value"
+    assert len(partial_issue["constraints"]["candidates"]) == 2
+
+    # 3. $from in defaults is rejected clearly
+    bad_defaults = fatebridge.batch(
+        [{"id": "bz", "tool": "bazi_birth_chart"}],
+        defaults={"birth_date": {"$from": "other", "path": "solar_date"}},
+    )
+    assert bad_defaults["error_code"] == "validation_error"
+    assert bad_defaults["issues"][0]["code"] == "unsupported_reference_in_defaults"
+
+    # 4. Explicit deterministic seed hits business_cache in execute_batch
+    call_count = 0
+    orig_invoke = exec_mod.invoke_validated_service
+
+    def _counting_invoke(spec, request, **kwargs):
+        nonlocal call_count
+        if spec.name == "liuyao":
+            call_count += 1
+        return orig_invoke(spec, request, **kwargs)
+
+    monkeypatch.setattr(exec_mod, "invoke_validated_service", _counting_invoke)
+    seeded = fatebridge.batch(
+        [
+            {
+                "id": "ly1",
+                "tool": "liuyao",
+                "arguments": {
+                    "seed": 42,
+                    "analysis_year": 2026,
+                    "analysis_month": 5,
+                    "analysis_day": 15,
+                    "analysis_hour": 10,
+                    "analysis_minute": 0,
+                    "analysis_timezone": "+08:00",
+                    "analysis_latitude": 39.9042,
+                    "analysis_longitude": 116.4074,
+                },
+            },
+            {
+                "id": "ly2",
+                "tool": "liuyao",
+                "arguments": {
+                    "seed": 42,
+                    "analysis_year": 2026,
+                    "analysis_month": 5,
+                    "analysis_day": 15,
+                    "analysis_hour": 10,
+                    "analysis_minute": 0,
+                    "analysis_timezone": "+08:00",
+                    "analysis_latitude": 39.9042,
+                    "analysis_longitude": 116.4074,
+                },
+            },
+        ]
+    )
+    assert seeded["status"] == "ok", seeded
+    assert call_count == 1

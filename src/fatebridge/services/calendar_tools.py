@@ -2,7 +2,6 @@
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta
-from typing import Any
 
 from fatebridge.core.almanac import build_calendar_context, get_jieqi_year_grid
 from fatebridge.core.bazi.calendar import BaZiCalendar
@@ -29,7 +28,7 @@ def calculate_jieqi_year(
     analysis_latitude: float | str | None = None,
     analysis_longitude: float | str | None = None,
     jieqis: list[str] | None = None,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """
     全年节气辅助工具 - 生成全年 24 节气列表，并可筛选重点节气。
     """
@@ -47,7 +46,7 @@ def calculate_jieqi_year(
     )
     missing_terms = [name for name in requested_terms if name not in by_name]
 
-    result: dict[str, Any] = {
+    result: dict[str, object] = {
         "analysis_type": "solar_terms_for_year",
         "analysis_context": {
             "analysis_year": normalized_year,
@@ -78,7 +77,7 @@ def calculate_nongli_time(
     analysis_latitude: float | str | None = None,
     analysis_longitude: float | str | None = None,
     use_true_solar_time: bool = True,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """
     农历换算辅助工具 - 输出农历、节气与干支上下文。
     """
@@ -157,7 +156,7 @@ def calculate_nongli_time(
         f"{lunar_calendar.get('day_cn', '')}"
     ).strip() or lunar_calendar.get("display", "")
 
-    analysis_ctx: dict[str, Any] = {
+    analysis_ctx: dict[str, object] = {
         "analysis_year": analysis_year,
         "analysis_month": analysis_month,
         "analysis_day": analysis_day,
@@ -176,7 +175,7 @@ def calculate_nongli_time(
         "total_correction_minutes": round(total_correction_minutes, 2),
     }
 
-    result: dict[str, Any] = {
+    result: dict[str, object] = {
         "analysis_type": "lunar_calendar_time",
         "analysis_context": analysis_ctx,
         "nongli": nongli_display,
@@ -230,6 +229,13 @@ def calculate_almanac_window(
     exclude_clash_branches: Sequence[str] | None = None,
     only_solar_term_days: bool = False,
     huangdao_only: bool = False,
+    day_pillar_in: Sequence[str] | None = None,
+    day_stem_in: Sequence[str] | None = None,
+    day_branch_in: Sequence[str] | None = None,
+    month_branch_in: Sequence[str] | None = None,
+    mansion_28_in: Sequence[str] | None = None,
+    lunar_month: int | None = None,
+    lunar_day: int | None = None,
     max_days: int = DEFAULT_ALMANAC_MAX_DAYS,
 ) -> AlmanacWindowResult:
     """Deterministic Traditional Chinese Almanac & Zeji range scanner."""
@@ -244,5 +250,12 @@ def calculate_almanac_window(
         exclude_clash_branches=exclude_clash_branches,
         only_solar_term_days=only_solar_term_days,
         huangdao_only=huangdao_only,
+        day_pillar_in=day_pillar_in,
+        day_stem_in=day_stem_in,
+        day_branch_in=day_branch_in,
+        month_branch_in=month_branch_in,
+        mansion_28_in=mansion_28_in,
+        lunar_month=lunar_month,
+        lunar_day=lunar_day,
         max_days=max_days,
     )

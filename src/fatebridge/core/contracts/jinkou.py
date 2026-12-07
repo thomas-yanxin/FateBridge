@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StrictBool,
@@ -18,13 +19,21 @@ from pydantic import (
     model_validator,
 )
 
+from fatebridge.core.contracts._sanshi_validation import (
+    Branch,
+)
+from fatebridge.core.contracts._sanshi_validation import as_mapping as _as_dict
+from fatebridge.core.contracts._sanshi_validation import (
+    coerce_bool_or_false,
+    compare_trees,
+    valid_ganzhi,
+)
 from fatebridge.core.contracts.base import FULL_FACT, PRESENT_FACT, PartialOutput
 from fatebridge.core.contracts.common import BranchName
 from fatebridge.core.contracts.liuren import (
     RenCalendarPolicy,
     RenDiurnalEvidence,
     RenRuleset,
-    compare_selection,
 )
 from fatebridge.core.metaphysics.jinkou.board import (
     STEM_PAIRS,
@@ -76,7 +85,6 @@ from fatebridge.utils.data import (
     SEXAGENARY_INDEX,
     STEM_ELEMENTS,
     branch_element_text,
-    sexagenary_index_for,
     stem_element_text,
     xun_head_for_ganzhi,
 )
@@ -126,7 +134,8 @@ _STEM_COMBINE_MAP = {
     frozenset(pair): (list(pair), element) for pair, element in STEM_PAIRS
 }
 
-Branch = Literal["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
+UnadjudicatedBool = Annotated[StrictBool | None, BeforeValidator(coerce_bool_or_false)]
+UnadjudicatedAnyBool = Annotated[bool | None, BeforeValidator(coerce_bool_or_false)]
 Stem = Literal["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 Phase = Literal["木", "火", "土", "金", "水"]
 Position = Literal["人元", "贵神", "将神", "地分"]
@@ -163,38 +172,31 @@ StemRuleId = Literal[
 
 def compare_present(actual: object, expected: object, path: str = "") -> None:
     """Preserve projections and free prose, reject incompatible computed facts."""
-    if isinstance(actual, dict) and isinstance(expected, dict):
-        if path.endswith("powers") and set(actual) - set(expected):
-            raise ValueError("课内旺衰不能添加不存在的位置")
-        for key in actual.keys() & expected.keys():
-            if key not in TEXT_FIELDS:
-                compare_present(actual[key], expected[key], path + "." + key)
-    elif isinstance(actual, list) and isinstance(expected, list):
-        if len(actual) != len(expected):
-            raise ValueError("金口诀旺衰或取用条件的完整队列不一致")
-        for a, b in zip(actual, expected):
-            compare_present(a, b, path)
-    elif type(actual) is not type(expected) or actual != expected:
-        raise ValueError("金口诀旺衰、得气或用位条件与本次四位不一致")
+    compare_trees(
+        actual,
+        expected,
+        strict_types=True,
+        reject_extra_at_suffix=("powers",),
+        extra_message="课内旺衰不能添加不存在的位置",
+        skip_keys=TEXT_FIELDS,
+        list_message="金口诀旺衰或取用条件的完整队列不一致",
+        message="金口诀旺衰、得气或用位条件与本次四位不一致",
+        path=path,
+    )
 
 
 def _compare_breaks(
     actual: object, expected: object, *, complete: bool = False
 ) -> None:
-    if isinstance(expected, dict):
-        if not isinstance(actual, dict) or (
-            complete and expected.keys() - actual.keys()
-        ):
-            raise ValueError("完整破支事实缺少原文或同课依据")
-        for key in actual.keys() & expected.keys():
-            _compare_breaks(actual[key], expected[key], complete=complete)
-    elif isinstance(expected, list):
-        if not isinstance(actual, list) or len(actual) != len(expected):
-            raise ValueError("破支事实须保留所列完整队列")
-        for a, b in zip(actual, expected):
-            _compare_breaks(a, b, complete=complete)
-    elif type(actual) is not type(expected) or actual != expected:
-        raise ValueError("破支事实与所选原文或本课本支不一致")
+    compare_trees(
+        actual,
+        expected,
+        complete=complete,
+        strict_types=True,
+        missing_message="完整破支事实缺少原文或同课依据",
+        list_message="破支事实须保留所列完整队列",
+        message="破支事实与所选原文或本课本支不一致",
+    )
 
 
 def _pair_facts(a: str, b: str) -> dict[str, object]:
@@ -204,14 +206,6 @@ def _pair_facts(a: str, b: str) -> dict[str, object]:
 
 def _breaks_metadata() -> dict[str, str]:
     return {"ruleset_id": "jinkou_jingben_printed_break_pairs_v1"}
-
-
-def _as_dict(value: object) -> dict[str, object]:
-    if isinstance(value, BaseModel):
-        return value.model_dump(exclude_unset=True)
-    if isinstance(value, dict):
-        return dict(value)
-    return {}
 
 
 class BreakPairWitness(PartialOutput):
@@ -531,13 +525,8 @@ class JinkouBranchStars(PartialOutput):
     checks: list[JinkouBranchStarCheck] | None = None
     yima_anchor: Literal["month_building_branch"] | None = None
     comprehensive_effect: None = None
-    complete_classical_conformance: StrictBool | None = None
+    complete_classical_conformance: UnadjudicatedBool = None
     scope: str | None = None
-
-    @field_validator("complete_classical_conformance", mode="before")
-    @classmethod
-    def no_false_certification(cls, v: object) -> bool | None:
-        return v if v is None or type(v) is bool else False
 
     @model_validator(mode="after")
     def compatible_facts(self) -> JinkouBranchStars:
@@ -688,7 +677,7 @@ class JinkouPositionInteractions(PartialOutput):
     )
     matched_rule_ids: list[InteractionRuleId] | None = None
     has_any_control: StrictBool | None = None
-    complete_classical_conformance: StrictBool | None = None
+    complete_classical_conformance: UnadjudicatedBool = None
     scope: str | None = None
 
     @field_validator("position_order")
@@ -735,11 +724,6 @@ class JinkouPositionInteractions(PartialOutput):
         ):
             raise ValueError("四位关系须保留十四条不同来源规则")
         return value
-
-    @field_validator("complete_classical_conformance", mode="before")
-    @classmethod
-    def no_full_book_claim(cls, value: object) -> bool | None:
-        return value if value is None or type(value) is bool else False
 
     @model_validator(mode="after")
     def summary_matches_facts(self) -> JinkouPositionInteractions:
@@ -927,17 +911,13 @@ class JinkouDefinitionEvidence(PartialOutput):
 
 def compare_present_definition_facts(actual: object, expected: object) -> None:
     """Allow arbitrary projections; reject contradictory facts that are present."""
-    if isinstance(actual, dict) and isinstance(expected, dict):
-        for key, value in actual.items():
-            if key in expected:
-                compare_present_definition_facts(value, expected[key])
-    elif isinstance(actual, list) and isinstance(expected, list):
-        if len(actual) != len(expected):
-            raise ValueError("课钤疑义依据的队列与本课不一致")
-        for a, b in zip(actual, expected):
-            compare_present_definition_facts(a, b)
-    elif actual != expected:
-        raise ValueError("课钤疑义依据与本课四位、日干或昼夜条件不一致")
+    compare_trees(
+        actual,
+        expected,
+        strict_types=False,
+        list_message="课钤疑义依据的队列与本课不一致",
+        message="课钤疑义依据与本课四位、日干或昼夜条件不一致",
+    )
 
 
 def require_complete_chapter_witness(board: Mapping[str, object]) -> None:
@@ -1059,16 +1039,13 @@ def qi_basis(month: str, general: str, day: str) -> str:
 
 
 def _compare_qi(actual: object, expected: object) -> None:
-    if isinstance(actual, dict) and isinstance(expected, dict):
-        for key in actual.keys() & expected.keys():
-            _compare_qi(actual[key], expected[key])
-    elif isinstance(actual, list) and isinstance(expected, list):
-        if len(actual) != len(expected):
-            raise ValueError("月建日辰得气队列不一致")
-        for a, b in zip(actual, expected):
-            _compare_qi(a, b)
-    elif type(actual) is not type(expected) or actual != expected:
-        raise ValueError("月建日辰得气说明或事实与实际依据不一致")
+    compare_trees(
+        actual,
+        expected,
+        strict_types=True,
+        list_message="月建日辰得气队列不一致",
+        message="月建日辰得气说明或事实与实际依据不一致",
+    )
 
 
 def validate_qi_fields(value: Mapping[str, object]) -> None:
@@ -1242,55 +1219,38 @@ def calendar_check(rid: str, position: str, a: str, b: str) -> dict[str, object]
     }
 
 
+def _relations_list_selector(
+    path: str, expected: list[object]
+) -> tuple[str, ...] | None:
+    if not path.endswith(".checks") or not expected:
+        return None
+    first = expected[0]
+    if not isinstance(first, Mapping):
+        return None
+    if "left_position" in first:
+        return ("left_position", "right_position")
+    if "rule_id" in first:
+        return ("rule_id", "position")
+    if path.endswith(".si_bai.checks") and "position" in first:
+        return ("position",)
+    return None
+
+
 def _compare_relations(
     actual: object, expected: object, path: str = "", *, complete: bool = False
 ) -> None:
-    if isinstance(expected, dict):
-        if not isinstance(actual, dict) or (
-            complete and expected.keys() - actual.keys()
-        ):
-            raise ValueError("完整京本结构关系缺少原始依据或判定")
-        for key in actual.keys() & expected.keys():
-            _compare_relations(
-                actual[key], expected[key], path + "." + key, complete=complete
-            )
-    elif isinstance(expected, list):
-        if not isinstance(actual, list) or len(actual) != len(expected):
-            raise ValueError("京本结构关系须保留所选完整队列")
-        if path.endswith(".checks") and expected:
-            first = expected[0]
-            keys: tuple[str, ...] | None = (
-                ("left_position", "right_position")
-                if isinstance(first, dict) and "left_position" in first
-                else (
-                    ("rule_id", "position")
-                    if isinstance(first, dict) and "rule_id" in first
-                    else (
-                        ("position",)
-                        if path.endswith(".si_bai.checks")
-                        and isinstance(first, dict)
-                        and "position" in first
-                        else None
-                    )
-                )
-            )
-            if keys is not None and all(
-                isinstance(r, dict) and all(isinstance(r.get(k), str) for k in keys)
-                for r in actual
-            ):
-                observed = {tuple(r[k] for k in keys): r for r in actual}
-                canonical = {tuple(r[k] for k in keys): r for r in expected}
-                if len(observed) != len(actual) or observed.keys() != canonical.keys():
-                    raise ValueError("京本结构关系的角色／规则不可重复或替换")
-                for identity, row in observed.items():
-                    _compare_relations(
-                        row, canonical[identity], path, complete=complete
-                    )
-                return
-        for a, e in zip(actual, expected, strict=True):
-            _compare_relations(a, e, path, complete=complete)
-    elif type(actual) is not type(expected) or actual != expected:
-        raise ValueError("京本四绝、四败或岁日关系与同次原始依据不一致")
+    compare_trees(
+        actual,
+        expected,
+        complete=complete,
+        strict_types=True,
+        missing_message="完整京本结构关系缺少原始依据或判定",
+        list_message="京本结构关系须保留所选完整队列",
+        keyed_list_selector=_relations_list_selector,
+        keyed_list_message="京本结构关系的角色／规则不可重复或替换",
+        message="京本四绝、四败或岁日关系与同次原始依据不一致",
+        path=path,
+    )
 
 
 def _same_rel(value: Mapping[str, object], key: str, expected: object) -> None:
@@ -1726,13 +1686,8 @@ class JinkouRelations(PartialOutput):
     si_bai: JinkouBai | None = None
     calendar: JinkouCalendarRelations | None = None
     transcription_variants: list[JinkouRelationVariant] | None = None
-    complete_classical_conformance: bool | None = None
+    complete_classical_conformance: UnadjudicatedAnyBool = None
     scope: str | None = None
-
-    @field_validator("complete_classical_conformance", mode="before")
-    @classmethod
-    def no_unearned_full_conformance(cls, value: object) -> bool | None:
-        return value if value is None or type(value) is bool else False
 
     @model_validator(mode="after")
     def source_and_selected_facts_agree(self) -> JinkouRelations:
@@ -1782,10 +1737,6 @@ class JinkouStrengthSource(PartialOutput):
     witness_difference: JinkouStrengthDifference | None = None
     scope: str | None = None
 
-    @model_validator(mode="after")
-    def source_binding(self) -> JinkouStrengthSource:
-        return self
-
 
 class JinkouUseSource(PartialOutput):
     scan_source_url: str | None = None
@@ -1814,13 +1765,6 @@ def ganzhi_pair_facts(left: str, right: str) -> dict[str, object]:
     }
 
 
-def _valid_ganzhi(value: str) -> None:
-    try:
-        sexagenary_index_for(value)
-    except KeyError as exc:
-        raise ValueError("神将干支须属于六十甲子") from exc
-
-
 class JinkouDunStemNode(PartialOutput):
     position: Literal["贵神", "将神"] | None = None
     name: str | None = None
@@ -1835,7 +1779,7 @@ class JinkouDunStemNode(PartialOutput):
     @model_validator(mode="after")
     def compound_matches_its_parts(self) -> JinkouDunStemNode:
         if self.dun_ganzhi is not None:
-            _valid_ganzhi(self.dun_ganzhi)
+            valid_ganzhi(self.dun_ganzhi, message="神将干支须属于六十甲子")
         if (
             self.branch is not None
             and self.branch_element is not None
@@ -1888,7 +1832,7 @@ class JinkouGanzhiPairFacts(PartialOutput):
             (self.right_ganzhi, self.right_ganzhi_xun_head),
         ):
             if value is not None:
-                _valid_ganzhi(value)
+                valid_ganzhi(value, message="神将干支须属于六十甲子")
                 if head is not None and xun_head_for_ganzhi(value) != head:
                     raise ValueError("所列自身旬首须来自该遁干支")
         if self.left_ganzhi is not None and self.right_ganzhi is not None:
@@ -1947,10 +1891,6 @@ class JinkouStemRule(PartialOutput):
     matched: Annotated[StrictBool | None, FULL_FACT] = None
     original_pdf_pages: list[int] | None = None
 
-    @model_validator(mode="after")
-    def clause_metadata_matches_identifier(self) -> JinkouStemRule:
-        return self
-
 
 class JinkouStemRelations(PartialOutput):
     ruleset_id: Literal["jinkou_jingben_dun_stem_relations_v1"] | None = None
@@ -1970,20 +1910,8 @@ class JinkouStemRelations(PartialOutput):
     pair_facts: JinkouGanzhiPairFacts | None = None
     fenzu_heju_status: str | None = None
     named_wuhe_position_status: str | None = None
-    complete_classical_conformance: StrictBool | None = None
+    complete_classical_conformance: UnadjudicatedBool = None
     scope: str | None = None
-
-    @field_validator("rule_evaluations")
-    @classmethod
-    def keep_all_four_rules(
-        cls, value: list[JinkouStemRule] | None
-    ) -> list[JinkouStemRule] | None:
-        return value
-
-    @field_validator("complete_classical_conformance", mode="before")
-    @classmethod
-    def no_full_book_claim(cls, value: object) -> bool | None:
-        return value if value is None or type(value) is bool else False
 
     @model_validator(mode="after")
     def role_and_summary_consistency(self) -> JinkouStemRelations:
@@ -2007,7 +1935,9 @@ class JinkouStemRelations(PartialOutput):
                     ):
                         raise ValueError("当日遁干须符合所列日干与神将本支")
         if self.guishen_intrinsic_ganzhi is not None:
-            _valid_ganzhi(self.guishen_intrinsic_ganzhi)
+            valid_ganzhi(
+                self.guishen_intrinsic_ganzhi, message="神将干支须属于六十甲子"
+            )
             if (
                 self.god is not None
                 and self.god.branch is not None
@@ -2114,10 +2044,6 @@ class JinkouPatternFact(PartialOutput):
     ) = None
     reference: list[StrictStr] | None = None
     matched: StrictBool | None = None
-
-    @model_validator(mode="after")
-    def validate_present_atomic_calculation(self) -> JinkouPatternFact:
-        return self
 
 
 class JinkouPatternRequirement(PartialOutput):
@@ -2235,15 +2161,8 @@ class JinkouPatterns(PartialOutput):
     matched: list[JinkouPatternMatch] | None = None
     unresolved: list[JinkouUnresolvedPattern] | None = None
     day_robbery_branch: str | None = None
-    complete_classical_conformance: StrictBool | None = None
+    complete_classical_conformance: UnadjudicatedBool = None
     scope: str | None = None
-
-    @field_validator("complete_classical_conformance", mode="before")
-    @classmethod
-    def partial_excerpt_cannot_certify_full_conformance(
-        cls, value: object
-    ) -> bool | None:
-        return value if value is None or type(value) is bool else False
 
     @model_validator(mode="after")
     def preserve_ledger_integrity(self) -> JinkouPatterns:
@@ -2302,29 +2221,25 @@ def expected_patterns(board: Mapping[str, object]) -> dict[str, object] | None:
     )
 
 
+def _pattern_id_selector(_path: str, expected: list[object]) -> tuple[str, ...] | None:
+    if expected and all(
+        isinstance(row, Mapping) and isinstance(row.get("id"), str) for row in expected
+    ):
+        return ("id",)
+    return None
+
+
 def compare_present_patterns(actual: object, expected: object) -> None:
     """Sparse views may omit fields; present statements must still be true."""
-    if isinstance(actual, dict) and isinstance(expected, dict):
-        for key in actual.keys() & expected.keys():
-            compare_present_patterns(actual[key], expected[key])
-    elif isinstance(actual, list) and isinstance(expected, list):
-        if len(actual) != len(expected):
-            raise ValueError("课钤判定队列与本课四位不一致")
-        if actual and all(
-            isinstance(row, dict) and isinstance(row.get("id"), str)
-            for row in actual + expected
-        ):
-            observed = {row["id"]: row for row in actual}
-            canonical = {row["id"]: row for row in expected}
-            if len(observed) != len(actual) or observed.keys() != canonical.keys():
-                raise ValueError("课钤判定ID与本课实际结构不一致")
-            for pid, row in observed.items():
-                compare_present_patterns(row, canonical[pid])
-            return
-        for a, e in zip(actual, expected, strict=True):
-            compare_present_patterns(a, e)
-    elif type(actual) is not type(expected) or actual != expected:
-        raise ValueError("课钤判定、条件或原典来源与本课四位及占日不一致")
+    compare_trees(
+        actual,
+        expected,
+        strict_types=True,
+        list_message="课钤判定队列与本课四位不一致",
+        keyed_list_selector=_pattern_id_selector,
+        keyed_list_message="课钤判定ID与本课实际结构不一致",
+        message="课钤判定、条件或原典来源与本课四位及占日不一致",
+    )
 
 
 def validate_pattern_anchors(board: Mapping[str, object]) -> None:
@@ -2336,29 +2251,17 @@ def validate_pattern_anchors(board: Mapping[str, object]) -> None:
 
 
 def _require_complete_pattern(actual: object, expected: object) -> None:
-    if isinstance(expected, dict):
-        if not isinstance(actual, dict) or expected.keys() - actual.keys():
-            raise ValueError("完整金口诀须保留六十四课钤全部可空事实与依据")
-        for key, value in expected.items():
-            _require_complete_pattern(actual[key], value)
-    elif isinstance(expected, list):
-        if not isinstance(actual, list) or len(actual) != len(expected):
-            raise ValueError("完整金口诀须保留六十四课钤完整队列")
-        if actual and all(
-            isinstance(row, dict) and isinstance(row.get("id"), str)
-            for row in actual + expected
-        ):
-            observed = {row["id"]: row for row in actual}
-            canonical = {row["id"]: row for row in expected}
-            if len(observed) != len(actual) or observed.keys() != canonical.keys():
-                raise ValueError("完整课钤ID队列与本课四位不一致")
-            for pid, row in observed.items():
-                _require_complete_pattern(row, canonical[pid])
-            return
-        for a, e in zip(actual, expected, strict=True):
-            _require_complete_pattern(a, e)
-    else:
-        compare_present_patterns(actual, expected)
+    compare_trees(
+        actual,
+        expected,
+        complete=True,
+        strict_types=True,
+        missing_message="完整金口诀须保留六十四课钤全部可空事实与依据",
+        list_message="完整金口诀须保留六十四课钤完整队列",
+        keyed_list_selector=_pattern_id_selector,
+        keyed_list_message="完整课钤ID队列与本课四位不一致",
+        message="课钤判定、条件或原典来源与本课四位及占日不一致",
+    )
 
 
 def require_complete_pattern_anchors(board: Mapping[str, object]) -> None:
@@ -2500,22 +2403,16 @@ def validate_strength_evidence(
 
 def _require_present_strength(actual: object, expected: object) -> None:
     """Full output retains nullable facts; views are not passed through this gate."""
-    if isinstance(expected, dict):
-        if not isinstance(actual, dict) or set(expected) - set(actual):
-            raise ValueError("完整金口诀缺少旺衰或用位依据字段")
-        for key, value in expected.items():
-            _require_present_strength(actual[key], value)
-    elif isinstance(expected, list):
-        if not isinstance(actual, list) or len(actual) != len(expected):
-            raise ValueError("完整金口诀缺少旺衰或用位依据条目")
-        for a, b in zip(actual, expected):
-            _require_present_strength(a, b)
-    elif expected is not None and actual is None:
-        raise ValueError("完整金口诀不可将已知旺衰或取用依据置空")
-    elif isinstance(expected, str) and (
-        not isinstance(actual, str) or not actual.strip()
-    ):
-        raise ValueError("完整金口诀不可将旺衰或取用说明置空")
+    compare_trees(
+        actual,
+        expected,
+        complete=True,
+        shape_only=True,
+        require_non_blank_strings=True,
+        missing_message="完整金口诀缺少旺衰或用位依据字段",
+        list_message="完整金口诀缺少旺衰或用位依据条目",
+        message="完整金口诀缺少旺衰或用位依据字段",
+    )
 
 
 def require_complete_strength_evidence(board: Mapping[str, object]) -> None:
@@ -2836,16 +2733,13 @@ class JinkouCourse(PartialOutput):
 
 
 def shared_compare(a: object, b: object) -> None:
-    if isinstance(a, dict) and isinstance(b, dict):
-        for k in a.keys() & b.keys():
-            shared_compare(a[k], b[k])
-    elif isinstance(a, list) and isinstance(b, list):
-        if len(a) != len(b):
-            raise ValueError("本命另课须保留同次分析队列")
-        for x, y in zip(a, b):
-            shared_compare(x, y)
-    elif type(a) is not type(b) or a != b:
-        raise ValueError("本命另课与本次占时、本命来源或课盘依据不一致")
+    compare_trees(
+        a,
+        b,
+        strict_types=True,
+        list_message="本命另课须保留同次分析队列",
+        message="本命另课与本次占时、本命来源或课盘依据不一致",
+    )
 
 
 def expected_natal_metadata(value: Mapping[str, object]) -> dict[str, object] | None:
@@ -2880,7 +2774,13 @@ def validate_natal_course(parent: Mapping[str, object]) -> None:
         raise ValueError("本命另课须为资料对象")
     expected = expected_natal_metadata(value)
     if expected is not None:
-        compare_selection({k: v for k, v in value.items() if k != "course"}, expected)
+        compare_trees(
+            {k: v for k, v in value.items() if k != "course"},
+            expected,
+            strict_types=True,
+            reject_extra_keys=True,
+            message="本命另课与本次占时、本命来源或课盘依据不一致",
+        )
     child = value.get("course")
     if child is not None and not isinstance(child, dict):
         raise ValueError("本命另课课盘须为对象或未知")
@@ -2930,8 +2830,12 @@ def validate_natal_course(parent: Mapping[str, object]) -> None:
             if "di_fen" in overview and "natal_branch" in value:
                 shared_compare(overview["di_fen"], value["natal_branch"])
             if "di_fen_source" in overview:
-                compare_selection(
-                    overview["di_fen_source"], "natal_branch_derived_course"
+                compare_trees(
+                    overview["di_fen_source"],
+                    "natal_branch_derived_course",
+                    strict_types=True,
+                    reject_extra_keys=True,
+                    message="本命另课与本次占时、本命来源或课盘依据不一致",
                 )
             main = parent.get("overview")
             if isinstance(main, dict):
@@ -3015,7 +2919,7 @@ class JinkouYearFate(PartialOutput):
     )
     @classmethod
     def no_unverified_year_fate_certification(cls, value: object) -> bool | None:
-        return value if value is None or type(value) is bool else False
+        return coerce_bool_or_false(value)
 
     @model_validator(mode="after")
     def ordinal_and_course_agree(self) -> JinkouYearFate:
@@ -3097,7 +3001,7 @@ class JinkouNatalCourse(PartialOutput):
     )
     @classmethod
     def no_unverified_natal_certification(cls, value: object) -> bool | None:
-        return value if value is None or type(value) is bool else False
+        return coerce_bool_or_false(value)
 
     @model_validator(mode="after")
     def natal_course_follows_confirmed_input(self) -> JinkouNatalCourse:
@@ -3154,17 +3058,13 @@ class Jinkou(JinkouCourse):
             return self
         child = self.year_fate.course
 
-        def agree(a: object, b: object) -> bool:
-            if isinstance(a, dict) and isinstance(b, dict):
-                return all(agree(a[k], b[k]) for k in a.keys() & b.keys())
-            return bool(a == b)
-
         if self.calendar_policy is not None and child.calendar_policy is not None:
-            if not agree(
+            compare_trees(
                 self.calendar_policy.model_dump(exclude_unset=True),
                 child.calendar_policy.model_dump(exclude_unset=True),
-            ):
-                raise ValueError("行年另课须保留同次分析历法口径")
+                strict_types=False,
+                message="行年另课须保留同次分析历法口径",
+            )
         if self.overview is not None and child.overview is not None:
             a = self.overview.model_dump(exclude_unset=True)
             b = child.overview.model_dump(exclude_unset=True)
@@ -3174,6 +3074,11 @@ class Jinkou(JinkouCourse):
                 "diurnal_basis",
                 "diurnal_evidence",
             ):
-                if key in a and key in b and not agree(a[key], b[key]):
-                    raise ValueError("行年另课须保留本次月将与显式昼夜选择")
+                if key in a and key in b:
+                    compare_trees(
+                        a[key],
+                        b[key],
+                        strict_types=False,
+                        message="行年另课须保留本次月将与显式昼夜选择",
+                    )
         return self

@@ -17,6 +17,18 @@ from pydantic import (
     model_validator,
 )
 
+from fatebridge.core.contracts._sanshi_validation import (
+    BRANCHES,
+    Branch,
+)
+from fatebridge.core.contracts._sanshi_validation import (
+    canonical_json as _canonical_json,
+)
+from fatebridge.core.contracts._sanshi_validation import compare_trees
+from fatebridge.core.contracts._sanshi_validation import get_dict as _get_dict
+from fatebridge.core.contracts._sanshi_validation import get_nested as _get
+from fatebridge.core.contracts._sanshi_validation import get_str as _get_str
+from fatebridge.core.contracts._sanshi_validation import validate_twelve_rows
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
     FULL_FACT,
@@ -74,9 +86,6 @@ from fatebridge.utils.data import (
     xun_head_for_ganzhi,
 )
 
-BRANCHES = EARTHLY_BRANCHES
-
-Branch = Literal["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
 BranchSlug = Literal[
     "zi", "chou", "yin", "mao", "chen", "si", "wu", "wei", "shen", "you", "xu", "hai"
 ]
@@ -151,82 +160,47 @@ _TRINE_COMPONENTS = {
 }
 
 
-def _get(obj: object, key: str) -> object:
-    if obj is None:
-        return None
-    return obj.get(key) if isinstance(obj, Mapping) else getattr(obj, key, None)
-
-
-def _get_dict(obj: object, key: str) -> Mapping[str, object]:
-    val = _get(obj, key)
-    return val if isinstance(val, Mapping) else {}
-
-
-def _get_str(obj: object, key: str) -> str | None:
-    val = _get(obj, key)
-    return val if isinstance(val, str) else None
-
-
-def _canonical_json(value: object) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False)
-
-
 def compare_present_branches(actual: object, expected: object) -> None:
-    if isinstance(actual, Mapping) and isinstance(expected, Mapping):
-        for k, v in actual.items():
-            if k in expected:
-                compare_present_branches(v, expected[k])
-    elif isinstance(actual, list) and isinstance(expected, list):
-        if len(actual) != len(expected):
-            raise ValueError("六壬支位关系队列缺项或重复")
-        for a, b in zip(actual, expected):
-            compare_present_branches(a, b)
-    elif actual != expected:
-        raise ValueError("六壬支位关系与同次支位或并存关系不一致")
+    compare_trees(
+        actual,
+        expected,
+        strict_types=False,
+        list_message="六壬支位关系队列缺项或重复",
+        message="六壬支位关系与同次支位或并存关系不一致",
+    )
 
 
 def compare_present_empty(actual: object, expected: object) -> None:
-    if isinstance(actual, Mapping) and isinstance(expected, Mapping):
-        for key, value in actual.items():
-            if key in expected:
-                compare_present_empty(value, expected[key])
-    elif isinstance(actual, list) and isinstance(expected, list):
-        if len(actual) != len(expected):
-            raise ValueError("六壬空亡依据队列与本课不一致")
-        for left, right in zip(actual, expected):
-            compare_present_empty(left, right)
-    elif actual != expected:
-        raise ValueError("六壬空亡依据与本课四柱、月将或天地盘不一致")
+    compare_trees(
+        actual,
+        expected,
+        strict_types=False,
+        list_message="六壬空亡依据队列与本课不一致",
+        message="六壬空亡依据与本课四柱、月将或天地盘不一致",
+    )
 
 
 def compare_present_relations(actual: object, expected: object) -> None:
-    if isinstance(actual, Mapping) and isinstance(expected, Mapping):
-        for k, v in actual.items():
-            if k in expected:
-                compare_present_relations(v, expected[k])
-    elif isinstance(actual, list) and isinstance(expected, list):
-        if len(actual) != len(expected):
-            raise ValueError("三传关系的队列与本课不一致")
-        for a, b in zip(actual, expected):
-            compare_present_relations(a, b)
-    elif actual != expected:
-        raise ValueError("三传关系与本课日干支、支神、天将或四课不一致")
+    compare_trees(
+        actual,
+        expected,
+        strict_types=False,
+        list_message="三传关系的队列与本课不一致",
+        message="三传关系与本课日干支、支神、天将或四课不一致",
+    )
 
 
 def compare_selection(actual: object, expected: object) -> None:
     """Check present facts without manufacturing projected-out keys."""
-    if isinstance(actual, Mapping) and isinstance(expected, Mapping):
-        if actual.keys() - expected.keys():
-            raise ValueError("九宗门证据含本次推导中不存在的字段")
-        for key in actual.keys() & expected.keys():
-            compare_selection(actual[key], expected[key])
-    elif isinstance(actual, list) and isinstance(expected, list):
-        if len(actual) != len(expected):
-            raise ValueError("九宗门证据队列与同次计算不一致")
-        for a, e in zip(actual, expected):
-            compare_selection(a, e)
-    elif type(actual) is not type(expected) or actual != expected:
-        raise ValueError("九宗门选课、三传、细名或推导轨迹与日干支天地盘不一致")
+    compare_trees(
+        actual,
+        expected,
+        strict_types=True,
+        reject_extra_keys=True,
+        extra_message="九宗门证据含本次推导中不存在的字段",
+        list_message="九宗门证据队列与同次计算不一致",
+        message="九宗门选课、三传、细名或推导轨迹与日干支天地盘不一致",
+    )
 
 
 def layout_compatibility_basis() -> dict[str, str]:
@@ -707,13 +681,6 @@ class LiurenCourseConditions(PartialOutput):
     complete_classical_conformance: StrictBool | None = None
     scope: str | None = None
 
-    @model_validator(mode="before")
-    @classmethod
-    def conformance_is_false(
-        cls, value: JsonValue | BaseModel
-    ) -> JsonValue | BaseModel:
-        return value
-
     @model_validator(mode="after")
     def present_facts_agree(self) -> LiurenCourseConditions:
         if self.day_ganzhi is not None and self.day_ganzhi not in SEXAGENARY_INDEX:
@@ -872,13 +839,6 @@ class LiurenCrossHarmony(PartialOutput):
     comprehensive_judgement: None = None
     complete_classical_conformance: StrictBool | None = None
     scope: str | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def no_false_certificate(
-        cls, value: JsonValue | BaseModel
-    ) -> JsonValue | BaseModel:
-        return value
 
     @model_validator(mode="after")
     def present_facts_agree(self) -> LiurenCrossHarmony:
@@ -1062,13 +1022,6 @@ class LiurenDayPlacements(PartialOutput):
     complete_classical_conformance: StrictBool | None = None
     scope: str | None = None
 
-    @model_validator(mode="before")
-    @classmethod
-    def no_false_conformance(
-        cls, value: JsonValue | BaseModel
-    ) -> JsonValue | BaseModel:
-        return value
-
     @model_validator(mode="after")
     def present_facts_agree(self) -> LiurenDayPlacements:
         expected = placement_metadata()
@@ -1201,18 +1154,11 @@ class LiurenEmptinessEvidence(PartialOutput):
 
     @model_validator(mode="after")
     def empty_facts_match_context(self) -> "LiurenEmptinessEvidence":
-        if (
-            self.rows is not None
-            and all(r.earth_branch is not None for r in self.rows)
-            and [r.earth_branch for r in self.rows] != list(EARTHLY_BRANCHES)
-        ):
-            raise ValueError("六壬空亡依据必须保留十二地盘位，不得删减或调序")
-        if (
-            self.rows is not None
-            and all(r.sky_branch is not None for r in self.rows)
-            and {r.sky_branch for r in self.rows} != set(EARTHLY_BRANCHES)
-        ):
-            raise ValueError("六壬空亡依据的天盘须含十二个不同支位")
+        if self.rows is not None:
+            validate_twelve_rows(
+                self.rows,
+                message="六壬空亡依据必须保留十二地盘位，天盘须含十二个不同支位",
+            )
         if (
             self.role_conditions is not None
             and all(r.role is not None for r in self.role_conditions)
@@ -1430,13 +1376,6 @@ class LiurenSeasonalEvidence(PartialOutput):
     complete_classical_conformance: StrictBool | None = None
     scope: str | None = None
 
-    @model_validator(mode="before")
-    @classmethod
-    def strict_unresolved_flags(
-        cls, value: JsonValue | BaseModel
-    ) -> JsonValue | BaseModel:
-        return value
-
     @model_validator(mode="after")
     def same_seasonal_facts(self) -> "LiurenSeasonalEvidence":
         present = self.model_dump(exclude_unset=True)
@@ -1491,21 +1430,11 @@ class LiurenSeasonalEvidence(PartialOutput):
         if self.empty_branches is not None and len(self.empty_branches) != 2:
             raise ValueError("季节条件须保留两支本空")
         if self.rows is not None:
-            if (
-                (
-                    all(r.earth_branch is not None for r in self.rows)
-                    and [r.earth_branch for r in self.rows] != list(EARTHLY_BRANCHES)
-                )
-                or (
-                    all(r.sky_branch is not None for r in self.rows)
-                    and len({r.sky_branch for r in self.rows}) != 12
-                )
-                or (
-                    all(r.god is not None for r in self.rows)
-                    and len({r.god for r in self.rows}) != 12
-                )
-            ):
-                raise ValueError("季节条件须保留十二地盘顺序与完整支神天将")
+            validate_twelve_rows(
+                self.rows,
+                check_gods=True,
+                message="季节条件须保留十二地盘顺序与完整支神天将",
+            )
             for row in self.rows:
                 if known_powers is not None:
                     for elem, power in [
@@ -1685,13 +1614,6 @@ class LiurenGodYin(PartialOutput):
     rows: list[LiurenGodYinRow] | None = None
     complete_classical_conformance: StrictBool | None = None
     scope: str | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def no_false_conformance(
-        cls, value: JsonValue | BaseModel
-    ) -> JsonValue | BaseModel:
-        return value
 
     @model_validator(mode="after")
     def values_follow_this_context(self) -> "LiurenGodYin":
@@ -1908,13 +1830,6 @@ class LiurenOrderedPatterns(PartialOutput):
     complete_classical_conformance: StrictBool | None = None
     scope: str | None = None
 
-    @model_validator(mode="before")
-    @classmethod
-    def conformance_is_boolean_false(
-        cls, value: JsonValue | BaseModel
-    ) -> JsonValue | BaseModel:
-        return value
-
     @model_validator(mode="after")
     def literal_ledger_and_order_agree(self) -> "LiurenOrderedPatterns":
         actual = self.model_dump(exclude_unset=True)
@@ -1977,13 +1892,6 @@ class LiurenProgression(PartialOutput):
     comprehensive_judgement: None = None
     complete_classical_conformance: StrictBool | None = None
     scope: str | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def boolean_false_conformance(
-        cls, value: JsonValue | BaseModel
-    ) -> JsonValue | BaseModel:
-        return value
 
     @model_validator(mode="after")
     def consistent_progression(self) -> "LiurenProgression":
@@ -2110,16 +2018,15 @@ def expected_selection(
 
 
 def require_shape(actual: object, expected: object) -> None:
-    if isinstance(expected, Mapping):
-        if not isinstance(actual, Mapping) or set(expected) - set(actual):
-            raise ValueError("完整九宗门输出缺少选课计算依据")
-        for key, value in expected.items():
-            require_shape(actual[key], value)
-    elif isinstance(expected, list):
-        if not isinstance(actual, list) or len(actual) != len(expected):
-            raise ValueError("完整九宗门输出缺少完整队列")
-        for a, e in zip(actual, expected):
-            require_shape(a, e)
+    compare_trees(
+        actual,
+        expected,
+        complete=True,
+        shape_only=True,
+        missing_message="完整九宗门输出缺少选课计算依据",
+        list_message="完整九宗门输出缺少完整队列",
+        message="完整九宗门输出缺少选课计算依据",
+    )
 
 
 def validate_selection(
@@ -2184,13 +2091,6 @@ class LiurenNominalTrineSeasonal(PartialOutput):
     full_named_course_adjudicated: bool | None = None
     transformation_confirmed: None = None
     scope: str | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def no_certificate_coercion(
-        cls, value: JsonValue | BaseModel
-    ) -> JsonValue | BaseModel:
-        return value
 
     @model_validator(mode="after")
     def keep_selected_nominal_facts(self) -> "LiurenNominalTrineSeasonal":

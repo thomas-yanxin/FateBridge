@@ -25,8 +25,9 @@ FateBridge is a deterministic calculation engine. It outputs compact structured 
 3. **Birth time unknown or uncertain:**
    - Need natal/timing facts without hour -> set `birth_time_unknown=true` (or narrow range via `birth_time_window`) on `bazi_birth_chart`, `bazi_timing`, `ziwei_birth_chart`, `ziwei_compatibility`, `relationship_chart`, `astrology_chart`, `vedic_chart`, `human_design`, or `cross_tradition_timeline` (`birth_time_unknown=true` across all 8 single/pair tools; time-window ranges across natal BaZi/Ziwei/Western/Vedic/HD).
    - Need to compare candidate birth hours -> `birth_time_rectification` (`traditions`: `bazi`/`ziwei`/`western`/`vedic`/`human_design`, optional `start_hour`/`end_hour`, optional `life_events`).
-4. **Date selection / Almanac window:**
-   - `almanac_window` (`start_date`, `end_date` up to 366 days, `jianchu_in`, `exclude_jianchu`, `huangdao_only`, `exclude_clash_branches`, `only_solar_term_days`, optional `subject_year_branch`/`subject_day_branch`).
+4. **Date selection / Almanac window / Reverse search:**
+   - `almanac_window` (`start_date`, `end_date` up to 366 days, or up to 3,660 days when filtering by `day_pillar_in` or `lunar_month`+`lunar_day`; supports `jianchu_in`, `exclude_jianchu`, `huangdao_only`, `exclude_clash_branches`, `only_solar_term_days`, `day_pillar_in`, `day_stem_in`, `day_branch_in`, `month_branch_in`, `mansion_28_in`, `lunar_month`, `lunar_day`, `subject_year_branch`/`subject_day_branch`).
+   - `date_window_search` (cross-tradition `day`/`shichen`/`hour` reverse lookup combining `almanac`, `western` signs/retrograde/moon phases/aspects/lunar void-of-course, and `vedic` Panchanga/sidereal signs).
 5. **Timing & multi-tradition alignment:**
    - Cross-tradition chronological timeline (<= 10 years) -> `cross_tradition_timeline`.
    - Single-tradition timing -> `bazi_timing` (`scope`: `comprehensive`/`luck_cycles`/`yearly`/`monthly`/`daily`/`hourly`), `ziwei_timing`, `western_timing`, `western_lifespan_technique`, `hellenistic_timing` (`profection`/`zodiacal_releasing`/`firdaria`/`decennials`), `western_return` (`solar`/`lunar`/`planetary`), `western_progression` (`solar_arc`/`secondary_progression`), `primary_directions` (`table`/`chart`), `transit_chart`, `vimshottari_dasha`.

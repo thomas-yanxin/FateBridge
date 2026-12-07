@@ -6,11 +6,16 @@ from datetime import datetime
 from fractions import Fraction
 from typing import Any, Literal, TypedDict
 
-from dateutil.tz import resolve_imaginary
 from typing_extensions import Required, Unpack
 
 from fatebridge.core.astro.astrology_tables import SIGN_LABELS_ZH, SIGNS
-from fatebridge.core.astro.birth import AstroBirthInfo, build_astro_birth_info
+from fatebridge.core.astro.birth import (
+    AstroBirthInfo,
+    GeocentricBirthInfo,
+    build_astro_birth_info,
+    build_geocentric_birth_info,
+    require_resolved_birth_timezone,
+)
 from fatebridge.core.astro.geometry import normalize_angle
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.profiles import summarize_observed_models
@@ -33,32 +38,39 @@ from fatebridge.core.jyotish.jyotish import RULESET, build_india
 from fatebridge.core.jyotish.vargas import GRAHAS
 from fatebridge.core.solar_model_policy import is_downgraded_ephemeris_model
 from fatebridge.utils.birth_time_window import sample_window_times
-from fatebridge.utils.civil_clock import resolve_civil_clock
-from fatebridge.utils.errors import LocalClockError, ParameterError
+from fatebridge.utils.civil_clock import resolve_civil_clock, resolve_civil_day_probes
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
     resolve_offline_house_code,
 )
-from fatebridge.utils.timezones import (
-    is_unspecified_local_time,
-    parse_timezone_name,
-    validate_local_clock,
+from fatebridge.utils.places import (
+    DEFAULT_BIRTH_TIMEZONE,
+    resolve_birth_place_context,
 )
-
-_DEFAULT_DELHI_LONGITUDE = 77.2090
-_DEFAULT_DELHI_LATITUDE = 28.6139
+from fatebridge.utils.timezones import parse_timezone_name
 
 
-def _default_delhi_if_no_place(
+def _resolve_jyotish_location(
     birth_place: str | None,
     birth_longitude: float | None,
     birth_latitude: float | None,
+    *,
+    require_coordinates: bool,
 ) -> tuple[float | None, float | None, str]:
     place_text = (birth_place or "").strip()
     has_place = bool(place_text and place_text != "未提供")
     if (birth_longitude is None) != (birth_latitude is None):
         if has_place:
-            return birth_longitude, birth_latitude, "birth_place"
+            place_ctx = resolve_birth_place_context(birth_place)
+            eff_lon = (
+                birth_longitude if birth_longitude is not None else place_ctx.longitude
+            )
+            eff_lat = (
+                birth_latitude if birth_latitude is not None else place_ctx.latitude
+            )
+            if eff_lon is not None and eff_lat is not None:
+                return eff_lon, eff_lat, "birth_place"
         missing = "birth_latitude" if birth_longitude is not None else "birth_longitude"
         raise ParameterError(
             f"提供了单轴坐标时必须成对提供经纬度，缺少 {missing}。",
@@ -70,9 +82,75 @@ def _default_delhi_if_no_place(
             birth_latitude,
             "birth_place" if has_place else "explicit_coordinates",
         )
-    if not has_place:
-        return _DEFAULT_DELHI_LONGITUDE, _DEFAULT_DELHI_LATITUDE, "default_new_delhi"
-    return birth_longitude, birth_latitude, "birth_place"
+    if has_place:
+        place_ctx = resolve_birth_place_context(birth_place)
+        if place_ctx.longitude is not None and place_ctx.latitude is not None:
+            return place_ctx.longitude, place_ctx.latitude, "birth_place"
+    if require_coordinates:
+        msg = "印占星盘需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以自动补全坐标。"
+        raise ParameterError(
+            msg,
+            [
+                {
+                    "path": "birth_longitude",
+                    "code": "missing_coordinates",
+                    "message": msg,
+                }
+            ],
+        )
+    return None, None, "omitted"
+
+
+def _build_jyotish_carrier(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int,
+    birth_minute: int = 0,
+    birth_second: int | None = 0,
+    name: str | None = None,
+    birth_place: str | None = None,
+    birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
+    eff_lon: float | None = None,
+    eff_lat: float | None = None,
+    solar_clock_ephemeris_policy: str = "auto",
+    resolved_local_datetime: datetime | None = None,
+) -> AstroBirthInfo | GeocentricBirthInfo:
+    if eff_lon is not None and eff_lat is not None:
+        return build_astro_birth_info(
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            birth_hour=birth_hour,
+            birth_minute=birth_minute,
+            birth_second=birth_second,
+            name=name,
+            birth_place=birth_place,
+            birth_timezone=birth_timezone,
+            birth_utc_offset=birth_utc_offset,
+            birth_longitude=eff_lon,
+            birth_latitude=eff_lat,
+            use_true_solar_time=False,
+            solar_clock_ephemeris_policy=solar_clock_ephemeris_policy,
+            require_resolved_timezone=True,
+            resolved_local_datetime=resolved_local_datetime,
+        )
+    return build_geocentric_birth_info(
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=birth_hour,
+        birth_minute=birth_minute,
+        birth_second=birth_second,
+        name=name,
+        birth_place=birth_place,
+        birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
+        require_resolved_timezone=True,
+        resolved_local_datetime=resolved_local_datetime,
+    )
 
 
 def _jyotish_longitude_range(longitudes: list[float]) -> dict[str, float]:
@@ -111,41 +189,28 @@ def _calculate_unknown_birth_time_vedic_chart(
     ),
     birth_time_window: list[str] | None = None,
 ) -> dict[str, object]:
-    anchor_birth = build_astro_birth_info(
-        birth_year=birth_year,
-        birth_month=birth_month,
-        birth_day=birth_day,
-        birth_hour=0,
-        birth_minute=0,
-        birth_second=0,
-        name=name,
-        birth_place=birth_place,
-        birth_timezone=birth_timezone,
-        birth_utc_offset=birth_utc_offset,
-        birth_longitude=eff_lon,
-        birth_latitude=eff_lat,
-        use_true_solar_time=False,
-        require_resolved_timezone=True,
+    place_ctx = resolve_birth_place_context(birth_place)
+    tz_name = birth_timezone or place_ctx.timezone or "UTC"
+    tz_source = (
+        "birth_timezone"
+        if birth_timezone
+        else "birth_place" if place_ctx.timezone else "default_utc"
     )
-    tz_name = anchor_birth.timezone
-    zone = parse_timezone_name(tz_name)
-    sample_births: list[AstroBirthInfo] = []
+    require_resolved_birth_timezone(tz_source)
+    resolved_lon = eff_lon if eff_lon is not None else place_ctx.longitude
+    resolved_lat = eff_lat if eff_lat is not None else place_ctx.latitude
+    probes = resolve_civil_day_probes(
+        birth_year,
+        birth_month,
+        birth_day,
+        tz_name,
+        probe_times,
+        explicit_offset=birth_utc_offset,
+    )
+    sample_births: list[AstroBirthInfo | GeocentricBirthInfo] = []
     sample_positions: list[dict[str, object]] = []
-    for hour, minute, second in probe_times:
-        wall = datetime(birth_year, birth_month, birth_day, hour, minute, second)
-        try:
-            local_dt = resolve_civil_clock(
-                wall,
-                tz_name,
-                explicit_offset=birth_utc_offset,
-                offset_field="birth_utc_offset",
-                timezone_field="birth_timezone",
-            )
-        except LocalClockError:
-            resolved = resolve_imaginary(wall.replace(tzinfo=zone))
-            assert isinstance(resolved, datetime)
-            local_dt = resolved
-        b_info = build_astro_birth_info(
+    for _, local_dt in probes:
+        b_info = _build_jyotish_carrier(
             birth_year=birth_year,
             birth_month=birth_month,
             birth_day=birth_day,
@@ -156,10 +221,8 @@ def _calculate_unknown_birth_time_vedic_chart(
             birth_place=birth_place,
             birth_timezone=tz_name,
             birth_utc_offset=None,
-            birth_longitude=anchor_birth.longitude,
-            birth_latitude=anchor_birth.latitude,
-            use_true_solar_time=False,
-            require_resolved_timezone=True,
+            eff_lon=resolved_lon,
+            eff_lat=resolved_lat,
             resolved_local_datetime=local_dt,
         )
         pos = positions(
@@ -336,16 +399,16 @@ def _calculate_unknown_birth_time_vedic_chart(
         "upagrahas": None,
         "panchanga": None,
         "person_info": {
-            "name": anchor_birth.name,
+            "name": sample_births[0].name,
             "birth_datetime": (
                 f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} "
                 f"({f'{birth_time_window[0]}-{birth_time_window[1]}' if birth_time_window is not None else 'birth_time_unknown'})"
             ),
             "utc_datetime": None,
-            "birth_timezone": anchor_birth.timezone,
-            "birth_longitude": anchor_birth.longitude,
-            "birth_latitude": anchor_birth.latitude,
-            "birth_place": anchor_birth.birth_place,
+            "birth_timezone": sample_births[0].timezone,
+            "birth_longitude": resolved_lon,
+            "birth_latitude": resolved_lat,
+            "birth_place": sample_births[0].birth_place,
             "location_source": location_source,
         },
     }
@@ -377,10 +440,8 @@ def calculate_vedic_chart(
     birth_time_uncertainty_minutes: float | None = None,
 ) -> dict[str, Any]:
     """Standalone Vedic Chart calculation without 135 KB Western natal payload (<10 ms)."""
-    eff_lon, eff_lat, location_source = _default_delhi_if_no_place(
-        birth_place, birth_longitude, birth_latitude
-    )
-    exact_window_meta: dict[str, Any] | None = None
+    pts: tuple[tuple[int, int, int], ...] = ()
+    exact_window_meta: dict[str, object] | None = None
     if birth_time_window is not None:
         if birth_time_uncertainty_minutes is not None:
             raise ParameterError(
@@ -398,6 +459,13 @@ def calculate_vedic_chart(
                 birth_time_window[0], birth_time_window[1], step_minutes=30
             )
         )
+    eff_lon, eff_lat, location_source = _resolve_jyotish_location(
+        birth_place,
+        birth_longitude,
+        birth_latitude,
+        require_coordinates=not birth_time_unknown and len(pts) <= 1,
+    )
+    if birth_time_window is not None:
         if len(pts) > 1:
             return _calculate_unknown_birth_time_vedic_chart(
                 birth_year=birth_year,
@@ -505,9 +573,9 @@ class VimshottariBirthArguments(TypedDict, total=False):
     birth_year: Required[int]
     birth_month: Required[int]
     birth_day: Required[int]
-    birth_hour: Required[int]
+    birth_hour: int | None
     birth_minute: int
-    birth_second: int
+    birth_second: int | None
     birth_microsecond: int
     birth_clock_basis: str
     birth_timezone: str | None
@@ -520,6 +588,7 @@ class VimshottariBirthArguments(TypedDict, total=False):
     solar_clock_ephemeris_policy: str
     require_resolved_timezone: bool
     allow_native_solar_epoch: bool
+    birth_time_window: list[str] | None
 
 
 def calculate_vimshottari(
@@ -570,18 +639,311 @@ def calculate_vimshottari(
         for k, v in birth_kwargs.items()
         if k in VimshottariBirthArguments.__annotations__
     }
-    birth_args["solar_clock_ephemeris_policy"] = ephemeris_policy
-    birth_args["require_resolved_timezone"] = True
-    eff_lon, eff_lat, location_source = _default_delhi_if_no_place(
+    eff_lon, eff_lat, location_source = _resolve_jyotish_location(
         birth_args.get("birth_place"),
         birth_args.get("birth_longitude"),
         birth_args.get("birth_latitude"),
+        require_coordinates=False,
     )
-    birth_args["birth_longitude"] = eff_lon
-    birth_args["birth_latitude"] = eff_lat
-    if birth_args.get("birth_clock_basis", "civil") == "civil":
-        birth_args["use_true_solar_time"] = False
-    birth = build_astro_birth_info(**birth_args)
+    window = birth_args.get("birth_time_window")
+    if window is not None:
+        if birth_time_uncertainty_minutes is not None:
+            raise ParameterError(
+                "birth_time_window 不能同时指定 birth_time_uncertainty_minutes",
+                [
+                    {
+                        "path": "birth_time_window",
+                        "code": "conflicting_birth_time_window",
+                    }
+                ],
+            )
+        pts = tuple(
+            (h, m, 0)
+            for h, m in sample_window_times(window[0], window[1], step_minutes=30)
+        )
+        if len(pts) == 1:
+            single_args: dict[str, Any] = {
+                k: v for k, v in birth_args.items() if k != "birth_time_window"
+            }
+            single_args["birth_hour"] = pts[0][0]
+            single_args["birth_minute"] = pts[0][1]
+            single_args["birth_second"] = 0
+            out_single = calculate_vimshottari(
+                analysis_timezone=analysis_timezone,
+                analysis_utc_offset=analysis_utc_offset,
+                analysis_year=analysis_year,
+                analysis_month=analysis_month,
+                analysis_day=analysis_day,
+                analysis_hour=analysis_hour,
+                analysis_minute=analysis_minute,
+                year_basis=year_basis,
+                dasha_depth=dasha_depth,
+                ayanamsa=ayanamsa,
+                node_mode=node_mode,
+                ephemeris_policy=ephemeris_policy,
+                window_start=window_start,
+                window_end=window_end,
+                birth_time_uncertainty_minutes=None,
+                house_system=house_system,
+                zodiac_type=zodiac_type,
+                gender=gender,
+                **single_args,
+            )
+            out_single["birth_time_window"] = {
+                "window": list(window),
+                "sample_count": 1,
+            }
+            if out_single.get("coverage") is None:
+                out_single["coverage"] = {
+                    "mode": "birth_time_window",
+                    "window": list(window),
+                    "sample_count": 1,
+                }
+            return out_single
+
+        place_ctx = resolve_birth_place_context(birth_args.get("birth_place"))
+        tz_name = birth_args.get("birth_timezone") or place_ctx.timezone or "UTC"
+        tz_src = (
+            "birth_timezone"
+            if birth_args.get("birth_timezone")
+            else "birth_place" if place_ctx.timezone else "default_utc"
+        )
+        require_resolved_birth_timezone(tz_src)
+        probes = resolve_civil_day_probes(
+            int(birth_args["birth_year"]),
+            int(birth_args["birth_month"]),
+            int(birth_args["birth_day"]),
+            tz_name,
+            pts,
+            explicit_offset=birth_args.get("birth_utc_offset"),
+        )
+        probe_carriers: list[AstroBirthInfo | GeocentricBirthInfo] = []
+        probe_positions: list[dict[str, Any]] = []
+        for _, local_dt in probes:
+            carrier = _build_jyotish_carrier(
+                birth_year=int(birth_args["birth_year"]),
+                birth_month=int(birth_args["birth_month"]),
+                birth_day=int(birth_args["birth_day"]),
+                birth_hour=local_dt.hour,
+                birth_minute=local_dt.minute,
+                birth_second=local_dt.second,
+                name=birth_args.get("name"),
+                birth_place=birth_args.get("birth_place"),
+                birth_timezone=tz_name,
+                birth_utc_offset=None,
+                eff_lon=eff_lon,
+                eff_lat=eff_lat,
+                solar_clock_ephemeris_policy=ephemeris_policy,
+                resolved_local_datetime=local_dt,
+            )
+            probe_carriers.append(carrier)
+            probe_positions.append(
+                positions(
+                    carrier,
+                    ayanamsa=ayanamsa,
+                    node_mode=node_mode,
+                    ephemeris_policy=ephemeris_policy,
+                    cheshta_model="unadjudicated",
+                )
+            )
+        mid_idx = len(probe_carriers) // 2
+        mid_carrier = probe_carriers[mid_idx]
+        target_timezone = (
+            mid_carrier.timezone if analysis_timezone is None else analysis_timezone
+        )
+        zone = parse_timezone_name(target_timezone)
+        need_now = (
+            analysis_year is None
+            or (analysis_month is None and analysis_year is None)
+            or (
+                analysis_day is None
+                and analysis_year is None
+                and analysis_month is None
+            )
+        )
+        now = (
+            current_datetime(zone, target_timezone, issue_path="analysis_timezone")
+            if need_now
+            else None
+        )
+        y_val = now.year if analysis_year is None else analysis_year  # type: ignore[union-attr]
+        m_val = (
+            analysis_month
+            if analysis_month is not None
+            else (1 if analysis_year is not None else now.month)  # type: ignore[union-attr]
+        )
+        d_val = (
+            analysis_day
+            if analysis_day is not None
+            else (
+                1
+                if analysis_year is not None or analysis_month is not None
+                else now.day  # type: ignore[union-attr]
+            )
+        )
+        analysis_dt = resolve_civil_clock(
+            datetime(y_val, m_val, d_val, analysis_hour or 0, analysis_minute or 0),
+            target_timezone,
+            explicit_offset=analysis_utc_offset,
+            offset_field="analysis_utc_offset",
+            timezone_field="analysis_timezone",
+        )
+        probe_dashas = [
+            vimshottari(
+                c.effective_utc_calendar,
+                float(p["longitudes"]["moon"]),
+                analysis_dt,
+                year_basis=year_basis,
+                dasha_depth=dasha_depth,
+                window_start=window_start,
+                window_end=window_end,
+            )
+            for c, p in zip(probe_carriers, probe_positions)
+        ]
+        mid_res = probe_dashas[mid_idx]
+        mid_pos = probe_positions[mid_idx]
+        major_lords = list(
+            dict.fromkeys(
+                str((d.get("current_major") or {}).get("lord"))
+                for d in probe_dashas
+                if d.get("current_major")
+            )
+        )
+        sub_lords = list(
+            dict.fromkeys(
+                f"{(d.get('current_major') or {}).get('lord')}/{(d.get('current_sub') or {}).get('lord')}"
+                for d in probe_dashas
+                if d.get("current_sub")
+            )
+        )
+        birth_lords = list(
+            dict.fromkeys(str(d["birth_balance"]["lord"]) for d in probe_dashas)
+        )
+        asc_signs = {
+            int(float(p["ascendant"]) // 30.0)
+            for p in probe_positions
+            if p.get("ascendant") is not None
+        }
+        chara_invariant = (
+            eff_lon is not None and eff_lat is not None and len(asc_signs) == 1
+        )
+        all_models: set[str] = set()
+        for p in probe_positions:
+            for mod in p.get("ephemeris_models") or ():
+                if isinstance(mod, str) and mod:
+                    all_models.add(mod)
+        sum_model, sorted_mods = summarize_observed_models(list(all_models))
+        down_mods = [m for m in sorted_mods if is_downgraded_ephemeris_model(m)]
+        eff_mod = down_mods[0] if down_mods else sum_model
+        unavailable: list[str] = ["birth_balance.remaining_years"]
+        if len(major_lords) > 1:
+            unavailable.append("current_major")
+        if len(sub_lords) > 1:
+            unavailable.append("current_sub")
+        if not chara_invariant:
+            unavailable.extend(["chara", "ashtottari.applicable"])
+        return {
+            **mid_res,
+            "status": "partial",
+            "unavailable_fields": unavailable,
+            "birth_time_window": {
+                "window": list(window),
+                "sample_count": len(probe_carriers),
+            },
+            "coverage": {
+                "mode": "birth_time_window",
+                "window": list(window),
+                "sample_count": len(probe_carriers),
+                "birth_lord_invariant": len(birth_lords) == 1,
+                "birth_lord_candidates": birth_lords,
+                "current_major_invariant": len(major_lords) <= 1,
+                "current_major_candidates": major_lords,
+                "current_sub_invariant": len(sub_lords) <= 1,
+                "current_sub_candidates": sub_lords,
+            },
+            "birth_time_sensitivity": {
+                "status": "assessed",
+                "mode": "birth_time_window",
+                "window": list(window),
+                "sample_count": len(probe_carriers),
+                "birth_lord_candidates": birth_lords,
+                "current_major_candidates": major_lords,
+                "current_sub_candidates": sub_lords,
+            },
+            "ephemeris_model": eff_mod,
+            "ephemeris_models": sorted_mods,
+            "analysis_context": {
+                "analysis_datetime": analysis_dt.isoformat(),
+                "timezone": target_timezone,
+                "ayanamsa": ayanamsa,
+            },
+            "person_info": {
+                "name": mid_carrier.name,
+                "birth_datetime": (
+                    f"{int(birth_args['birth_year']):04d}-{int(birth_args['birth_month']):02d}-{int(birth_args['birth_day']):02d} "
+                    f"({window[0]}-{window[1]})"
+                ),
+                "utc_datetime": None,
+                "birth_timezone": mid_carrier.timezone,
+                "birth_longitude": eff_lon,
+                "birth_latitude": eff_lat,
+                "birth_place": mid_carrier.birth_place,
+                "location_source": location_source,
+            },
+            "yogini": yogini_dasha(
+                mid_carrier.effective_utc_calendar,
+                float(mid_pos["longitudes"]["moon"]),
+                analysis_dt,
+                year_basis=year_basis,
+                window_start=window_start,
+                window_end=window_end,
+            ),
+            "ashtottari": ashtottari_dasha(
+                mid_carrier.effective_utc_calendar,
+                float(mid_pos["longitudes"]["moon"]),
+                analysis_dt,
+                year_basis=year_basis,
+                window_start=window_start,
+                window_end=window_end,
+                longitudes=mid_pos["longitudes"],
+                ascendant=mid_pos["ascendant"] if chara_invariant else None,
+            ),
+            "chara": (
+                chara_dasha(
+                    mid_carrier.effective_utc_calendar,
+                    mid_pos["longitudes"],
+                    mid_pos["ascendant"],
+                    analysis_dt,
+                    year_basis=year_basis,
+                    window_start=window_start,
+                    window_end=window_end,
+                )
+                if chara_invariant and mid_pos["ascendant"] is not None
+                else None
+            ),
+        }
+
+    raw_hour = birth_args.get("birth_hour")
+    if raw_hour is None:
+        raise ParameterError(
+            "缺少出生时辰 birth_hour；如仅知大概时段请提供 birth_time_window",
+            [{"path": "birth_hour", "code": "missing_birth_hour"}],
+        )
+    birth: AstroBirthInfo | GeocentricBirthInfo = _build_jyotish_carrier(
+        birth_year=int(birth_args["birth_year"]),
+        birth_month=int(birth_args["birth_month"]),
+        birth_day=int(birth_args["birth_day"]),
+        birth_hour=int(raw_hour),
+        birth_minute=int(birth_args.get("birth_minute", 0)),
+        birth_second=birth_args.get("birth_second", 0),
+        name=birth_args.get("name"),
+        birth_place=birth_args.get("birth_place"),
+        birth_timezone=birth_args.get("birth_timezone"),
+        birth_utc_offset=birth_args.get("birth_utc_offset"),
+        eff_lon=eff_lon,
+        eff_lat=eff_lat,
+        solar_clock_ephemeris_policy=ephemeris_policy,
+    )
 
     target_timezone = birth.timezone if analysis_timezone is None else analysis_timezone
     zone = parse_timezone_name(target_timezone)
@@ -683,10 +1045,23 @@ def calculate_vimshottari(
     )
     downgraded_models = [m for m in sorted_models if is_downgraded_ephemeris_model(m)]
     effective_model = downgraded_models[0] if downgraded_models else summary_model
-    output: dict[str, Any] = {
+    has_coords = isinstance(birth, AstroBirthInfo)
+    output: dict[str, object] = {
         **result,
+        "status": "complete" if has_coords else "partial",
         "ephemeris_model": effective_model,
         "ephemeris_models": sorted_models,
+        **(
+            {
+                "unavailable_fields": ["chara", "ashtottari.applicable"],
+                "coverage": {
+                    "mode": "missing_coordinates",
+                    "omitted": ["chara", "ashtottari.applicable"],
+                },
+            }
+            if not has_coords
+            else {}
+        ),
         **(
             {
                 "clock_precision_note": "analysis_hour_and_minute_omitted_using_local_midnight_anchor"
@@ -706,8 +1081,12 @@ def calculate_vimshottari(
             "birth_datetime": birth.local_isoformat,
             "utc_datetime": birth.utc_isoformat,
             "birth_timezone": birth.timezone,
-            "birth_longitude": birth.longitude,
-            "birth_latitude": birth.latitude,
+            "birth_longitude": (
+                birth.longitude if isinstance(birth, AstroBirthInfo) else None
+            ),
+            "birth_latitude": (
+                birth.latitude if isinstance(birth, AstroBirthInfo) else None
+            ),
             "birth_place": birth.birth_place,
             "location_source": location_source,
         },
@@ -730,13 +1109,17 @@ def calculate_vimshottari(
         longitudes=pos["longitudes"],
         ascendant=pos["ascendant"],
     )
-    output["chara"] = chara_dasha(
-        birth.effective_utc_calendar,
-        pos["longitudes"],
-        pos["ascendant"],
-        analysis,
-        year_basis=year_basis,
-        window_start=window_start,
-        window_end=window_end,
+    output["chara"] = (
+        chara_dasha(
+            birth.effective_utc_calendar,
+            pos["longitudes"],
+            pos["ascendant"],
+            analysis,
+            year_basis=year_basis,
+            window_start=window_start,
+            window_end=window_end,
+        )
+        if pos["ascendant"] is not None
+        else None
     )
     return output

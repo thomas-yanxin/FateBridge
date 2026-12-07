@@ -13,7 +13,11 @@ from fatebridge.core.requests.base import (
     OptionalAnalysisClockFields,
     WesternChartSystemFields,
 )
-from fatebridge.core.requests.birth import AstroBirthRequest
+from fatebridge.core.requests.birth import (
+    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
+    AstroBirthRequest,
+    BirthTimeWindowMixin,
+)
 from fatebridge.core.time_window import (
     TimeWindowMixin,
     WindowPolicy,
@@ -534,9 +538,14 @@ class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
 
 
 class WesternTransitRequest(
-    AnalysisLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
+    BirthTimeWindowMixin,
+    AnalysisLocationMixin,
+    WesternAspectHitsFields,
+    WesternTimingBaseRequest,
 ):
     """Request model for transit chart and optional multi-day or windowed transit scanning."""
+
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "window >366d (up to 5y) requires transit_bodies restricted to jupiter..pluto",
@@ -563,6 +572,12 @@ class WesternTransitRequest(
 
     @model_validator(mode="after")
     def _validate_transit_mode_options(self) -> WesternTransitRequest:
+        if self.birth_hour is None and self.birth_time_window is None:
+            raise PydanticCustomError(
+                "missing_birth_hour",
+                "缺少出生时辰 birth_hour；如仅知大概时段请提供 birth_time_window",
+                {"path": "birth_hour"},
+            )
         if self.window_start is not None and self.window_end is not None:
             outer_only = self.transit_bodies is not None and all(
                 body in _OUTER_TRANSIT_BODIES for body in self.transit_bodies

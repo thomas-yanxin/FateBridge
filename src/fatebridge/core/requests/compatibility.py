@@ -10,7 +10,10 @@ from pydantic_core import PydanticCustomError
 from fatebridge.core.bazi.policies import ZiHourPolicy
 from fatebridge.core.jyotish.ephemeris import AyanamsaMode
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
-from fatebridge.core.requests.birth import PersonPairBirthDateShorthandMixin
+from fatebridge.core.requests.birth import (
+    PersonPairBirthDateShorthandMixin,
+    PersonPairBirthTimeWindowMixin,
+)
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
 from fatebridge.core.sukuyo.sukuyo_calendar_basis import SukuyoCalendarBasis
 from fatebridge.core.ziwei.tables import (
@@ -38,7 +41,9 @@ from fatebridge.utils.places import resolve_place_location
 
 
 class TwoPersonCompatibilityRequest(
-    PersonPairBirthDateShorthandMixin, FateBridgeBaseRequest
+    PersonPairBirthTimeWindowMixin,
+    PersonPairBirthDateShorthandMixin,
+    FateBridgeBaseRequest,
 ):
     """Request model for two-person compatibility analysis."""
 
@@ -204,7 +209,10 @@ class TwoPersonCompatibilityRequest(
                         {"path": f"{prefix}birth_hour"},
                     )
             else:
-                if hour is None:
+                if (
+                    hour is None
+                    and getattr(self, f"{prefix}birth_time_window", None) is None
+                ):
                     raise PydanticCustomError(
                         "missing_birth_hour",
                         f"缺少 {prefix}birth_hour；如确实未知请显式设置 {prefix}birth_time_unknown=True",
@@ -223,7 +231,9 @@ class TwoPersonCompatibilityRequest(
 
 
 class SukuyoCompatibilityRequest(
-    PersonPairBirthDateShorthandMixin, FateBridgeBaseRequest
+    PersonPairBirthTimeWindowMixin,
+    PersonPairBirthDateShorthandMixin,
+    FateBridgeBaseRequest,
 ):
     """T1299望日定宿及三九法；宿主历法另选，经纬度不定宿。"""
 
@@ -407,7 +417,7 @@ def _validate_pair_birth_clock(
                 {"path": f"{prefix}birth_hour"},
             )
     else:
-        if hour is None:
+        if hour is None and getattr(model, f"{prefix}birth_time_window", None) is None:
             raise PydanticCustomError(
                 "missing_birth_hour",
                 f"缺少 {prefix}birth_hour；如确实未知请显式设置 {prefix}birth_time_unknown=True",
@@ -425,7 +435,9 @@ def _validate_pair_birth_clock(
 
 
 class VedicCompatibilityRequest(
-    PersonPairBirthDateShorthandMixin, FateBridgeBaseRequest
+    PersonPairBirthTimeWindowMixin,
+    PersonPairBirthDateShorthandMixin,
+    FateBridgeBaseRequest,
 ):
     """Request contract for Vedic Ashtakoota (8-Koota) + Manglik compatibility."""
 
@@ -484,13 +496,13 @@ class VedicCompatibilityRequest(
         default=None,
         ge=-180,
         le=180,
-        description="First person birth longitude (defaults to New Delhi 77.2090 when omitted without place)",
+        description="First person birth longitude (when omitted without place, Ashtakoota computes while Manglik degrades cleanly)",
     )
     person1_birth_latitude: float | None = Field(
         default=None,
         ge=-90,
         le=90,
-        description="First person birth latitude (defaults to New Delhi 28.6139 when omitted without place)",
+        description="First person birth latitude (when omitted without place, Ashtakoota computes while Manglik degrades cleanly)",
     )
 
     person2_name: str | None = Field(default=None, description="Second person name")
@@ -542,13 +554,13 @@ class VedicCompatibilityRequest(
         default=None,
         ge=-180,
         le=180,
-        description="Second person birth longitude (defaults to New Delhi 77.2090 when omitted without place)",
+        description="Second person birth longitude (when omitted without place, Ashtakoota computes while Manglik degrades cleanly)",
     )
     person2_birth_latitude: float | None = Field(
         default=None,
         ge=-90,
         le=90,
-        description="Second person birth latitude (defaults to New Delhi 28.6139 when omitted without place)",
+        description="Second person birth latitude (when omitted without place, Ashtakoota computes while Manglik degrades cleanly)",
     )
 
     ayanamsa: AyanamsaMode = Field(
@@ -574,7 +586,9 @@ class VedicCompatibilityRequest(
 
 
 class ZiweiCompatibilityRequest(
-    PersonPairBirthDateShorthandMixin, FateBridgeBaseRequest
+    PersonPairBirthTimeWindowMixin,
+    PersonPairBirthDateShorthandMixin,
+    FateBridgeBaseRequest,
 ):
     """Request contract for Ziwei Doushu dual-chart overlay compatibility."""
 

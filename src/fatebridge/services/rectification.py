@@ -22,6 +22,7 @@ from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.human_design.time import chart_at
 from fatebridge.core.rectification import (
+    ShichenSlot,
     build_shichen_slots,
     compute_marker_diff,
     match_angle_transits,
@@ -48,6 +49,7 @@ from fatebridge.core.ziwei.tables import (
 )
 from fatebridge.services.jyotish import calculate_vedic_chart
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
+from fatebridge.utils.birth_time_window import shichen_candidates_for_window
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import parse_strict_date_text
 from fatebridge.utils.data import BRANCH_HIDDEN_STEMS, get_shishen
@@ -205,6 +207,7 @@ def calculate_birth_time_rectification(
     gender: Gender = "unknown",
     start_hour: int = 0,
     end_hour: int = 23,
+    birth_time_window: list[str] | None = None,
     traditions: Sequence[RectificationTradition] = ("bazi", "western"),
     life_events: Sequence[RectificationEvent | Mapping[str, object]] = (),
     use_true_solar_time: bool = False,
@@ -241,7 +244,21 @@ def calculate_birth_time_rectification(
     )
     resolved_gender = canonical_gender(gender)
     gender_known = resolved_gender in {"male", "female"}
-    slots = build_shichen_slots(start_hour, end_hour)
+    if birth_time_window is not None:
+        win_cands = shichen_candidates_for_window(
+            birth_time_window[0], birth_time_window[1]
+        )
+        slots: list[ShichenSlot] = [
+            {
+                "slot_id": str(c["slot_id"]),
+                "hour": int(c["representative_hour"]),  # type: ignore[call-overload]
+                "minute": int(c["representative_minute"]),  # type: ignore[call-overload]
+                "shichen": str(c["shichen"]),
+            }
+            for c in win_cands
+        ]
+    else:
+        slots = build_shichen_slots(start_hour, end_hour)
     events = _normalize_events(life_events)
 
     candidates_out: list[dict[str, object]] = []

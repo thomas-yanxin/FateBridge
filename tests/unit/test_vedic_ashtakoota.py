@@ -195,3 +195,29 @@ def test_vedic_compatibility_request_validation() -> None:
             person2_birth_day=20,
             person2_birth_hour=14,
         )
+
+
+def test_vedic_compatibility_timed_omitted_coordinates_degrades_manglik() -> None:
+    req = VedicCompatibilityRequest(
+        person1_birth_year=1990,
+        person1_birth_month=5,
+        person1_birth_day=15,
+        person1_birth_hour=10,
+        person1_birth_timezone="Asia/Shanghai",
+        person2_birth_year=1992,
+        person2_birth_month=8,
+        person2_birth_day=20,
+        person2_birth_hour=14,
+        person2_birth_timezone="Asia/Shanghai",
+    )
+    res = calculate_vedic_compatibility(**req.service_inputs())
+    validated = VedicCompatibilityOutput.model_validate(
+        res, context={"full_result": True}
+    )
+    assert validated.status == "partial"
+    assert res["person_info"]["person1"]["location_source"] == "omitted"
+    assert res["person_info"]["person1"]["birth_longitude"] is None
+    assert res["person_info"]["person2"]["location_source"] == "omitted"
+    assert res["doshas"]["manglik_dosha"] == "unavailable_missing_coordinates"
+    assert res["coverage"]["missing_coordinates_persons"] == ["person1", "person2"]
+    assert isinstance(res["koota_points_total"], float)

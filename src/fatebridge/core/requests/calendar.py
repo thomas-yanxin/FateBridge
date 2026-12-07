@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field, StrictBool, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
@@ -15,9 +17,14 @@ from fatebridge.core.requests.base import (
 from fatebridge.core.zeji import (
     BRANCH_ZH_TO_EN,
     DEFAULT_ALMANAC_MAX_DAYS,
+    MAX_ALMANAC_REVERSE_WINDOW_DAYS,
     MAX_ALMANAC_WINDOW_DAYS,
     JianchuSlug,
+    normalize_branch_zh,
+    normalize_ganzhi_zh,
     normalize_jianchu_slug,
+    normalize_mansion_28_zh,
+    normalize_stem_zh,
 )
 from fatebridge.utils.civil_time import parse_strict_date_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
@@ -153,6 +160,30 @@ class LunarToSolarRequest(FateBridgeBaseRequest):
         return value
 
 
+def _normalize_str_list(
+    value: object,
+    normalizer: object,
+    *,
+    path: str,
+) -> object:
+    if not isinstance(value, (list, tuple)):
+        return value
+    if not callable(normalizer):
+        return value
+    out: list[object] = []
+    for item in value:
+        if isinstance(item, str):
+            try:
+                out.append(normalizer(item, path=path))
+            except ParameterError as error:
+                raw_code = error.issues[0].get("code") if error.issues else None
+                code = str(raw_code) if raw_code else "invalid_parameter"
+                raise PydanticCustomError(code, str(error), {"path": path}) from error
+        else:
+            out.append(item)
+    return out
+
+
 class AlmanacWindowRequest(FateBridgeBaseRequest):
     """Request model for deterministic Traditional Chinese Almanac & Zeji range scanning."""
 
@@ -163,7 +194,7 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
     end_date: str | None = Field(
         default=None,
         pattern=r"^\d{4}-\d{2}-\d{2}$",
-        description="结束公历日期（YYYY-MM-DD，含当日）；省略时默认 7 天（start_date + 6 天）；最大跨度 366 天",
+        description="结束公历日期（含当日）；省略时默认7天；常规上限366天，指定 day_pillar_in 或农历月+日反查时上限3660天",
     )
     timezone: str = Field(
         default="Asia/Shanghai",
@@ -196,6 +227,38 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
     huangdao_only: StrictBool = Field(
         default=False,
         description="是否仅保留青龙/明堂/金匮/天德/玉堂/司命六黄道日（十二建神青龙起例）",
+    )
+    day_pillar_in: list[str] | None = Field(
+        default=None,
+        description="日柱干支反查过滤（六十甲子，如 ['甲子']）",
+    )
+    day_stem_in: list[str] | None = Field(
+        default=None,
+        description="日干过滤（'甲'..'癸' 或 'jia'..'gui'）",
+    )
+    day_branch_in: list[str] | None = Field(
+        default=None,
+        description="日支过滤（'子'..'亥' 或 'zi'..'hai'）",
+    )
+    month_branch_in: list[str] | None = Field(
+        default=None,
+        description="节气月支过滤（'子'..'亥' 或 'zi'..'hai'）",
+    )
+    mansion_28_in: list[str] | None = Field(
+        default=None,
+        description="二十八宿过滤（'角'..'轸' / '角宿' / '角木蛟'）",
+    )
+    lunar_month: int | None = Field(
+        default=None,
+        ge=1,
+        le=12,
+        description="农历月过滤（1–12）",
+    )
+    lunar_day: int | None = Field(
+        default=None,
+        ge=1,
+        le=30,
+        description="农历日过滤（1–30）",
     )
     max_days: int = Field(
         default=DEFAULT_ALMANAC_MAX_DAYS,
@@ -246,6 +309,31 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
             return normalized
         return value
 
+    @field_validator("day_pillar_in", mode="before")
+    @classmethod
+    def _normalize_day_pillars(cls, value: object) -> object:
+        return _normalize_str_list(value, normalize_ganzhi_zh, path="day_pillar_in")
+
+    @field_validator("day_stem_in", mode="before")
+    @classmethod
+    def _normalize_day_stems(cls, value: object) -> object:
+        return _normalize_str_list(value, normalize_stem_zh, path="day_stem_in")
+
+    @field_validator("day_branch_in", "month_branch_in", mode="before")
+    @classmethod
+    def _normalize_filter_branches(cls, value: object, info) -> object:  # type: ignore[no-untyped-def]
+        field_path = str(getattr(info, "field_name", None) or "day_branch_in")
+        return _normalize_str_list(
+            value,
+            lambda item, *, path: normalize_branch_zh(item, path=path),
+            path=field_path,
+        )
+
+    @field_validator("mansion_28_in", mode="before")
+    @classmethod
+    def _normalize_mansions_28(cls, value: object) -> object:
+        return _normalize_str_list(value, normalize_mansion_28_zh, path="mansion_28_in")
+
     @model_validator(mode="after")
     def _validate_date_window(self) -> "AlmanacWindowRequest":
         try:
@@ -271,10 +359,18 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
                     f"结束日期 {self.end_date} 早于起始日期 {self.start_date}",
                     {"path": "end_date"},
                 )
-            if (end - start).days + 1 > MAX_ALMANAC_WINDOW_DAYS:
+            has_reverse = bool(self.day_pillar_in) or (
+                self.lunar_month is not None and self.lunar_day is not None
+            )
+            max_span = (
+                MAX_ALMANAC_REVERSE_WINDOW_DAYS
+                if has_reverse
+                else MAX_ALMANAC_WINDOW_DAYS
+            )
+            if (end - start).days + 1 > max_span:
                 raise PydanticCustomError(
                     "window_span_exceeded",
-                    f"日期窗口跨度不能超过 {MAX_ALMANAC_WINDOW_DAYS} 天",
+                    f"日期窗口跨度不能超过 {max_span} 天",
                     {"path": "end_date"},
                 )
         if self.jianchu_in and self.exclude_jianchu:
@@ -285,4 +381,187 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
                     f"jianchu_in 与 exclude_jianchu 存在交集: {', '.join(overlap)}",
                     {"path": "exclude_jianchu"},
                 )
+        return self
+
+
+class AlmanacSearchFilter(FateBridgeBaseRequest):
+    """Almanac predicate group for date_window_search."""
+
+    day_pillar_in: list[str] | None = None
+    day_stem_in: list[str] | None = None
+    day_branch_in: list[str] | None = None
+    month_branch_in: list[str] | None = None
+    hour_pillar_in: list[str] | None = None
+    hour_branch_in: list[str] | None = None
+    jianchu_in: list[str] | None = None
+    exclude_jianchu: list[str] | None = None
+    exclude_clash_branches: list[str] | None = None
+    mansion_28_in: list[str] | None = None
+    huangdao_only: StrictBool = False
+    only_solar_term_days: StrictBool = False
+    lunar_month: int | None = Field(default=None, ge=1, le=12)
+    lunar_day: int | None = Field(default=None, ge=1, le=30)
+
+    @field_validator("day_pillar_in", "hour_pillar_in", mode="before")
+    @classmethod
+    def _norm_pillars(cls, value: object, info) -> object:  # type: ignore[no-untyped-def]
+        field_path = str(getattr(info, "field_name", None) or "day_pillar_in")
+        return _normalize_str_list(
+            value, normalize_ganzhi_zh, path=f"almanac.{field_path}"
+        )
+
+    @field_validator("day_stem_in", mode="before")
+    @classmethod
+    def _norm_stems(cls, value: object) -> object:
+        return _normalize_str_list(value, normalize_stem_zh, path="almanac.day_stem_in")
+
+    @field_validator(
+        "day_branch_in",
+        "month_branch_in",
+        "hour_branch_in",
+        "exclude_clash_branches",
+        mode="before",
+    )
+    @classmethod
+    def _norm_branches(cls, value: object, info) -> object:  # type: ignore[no-untyped-def]
+        field_path = str(getattr(info, "field_name", None) or "day_branch_in")
+        return _normalize_str_list(
+            value,
+            lambda item, *, path: normalize_branch_zh(item, path=path),
+            path=f"almanac.{field_path}",
+        )
+
+    @field_validator("mansion_28_in", mode="before")
+    @classmethod
+    def _norm_mansions(cls, value: object) -> object:
+        return _normalize_str_list(
+            value, normalize_mansion_28_zh, path="almanac.mansion_28_in"
+        )
+
+
+class WesternAspectPredicate(FateBridgeBaseRequest):
+    """Orb-constrained longitudinal aspect condition between two bodies."""
+
+    body_a: str
+    body_b: str
+    aspect: Literal["conjunction", "sextile", "square", "trine", "opposition"]
+    max_orb: float = Field(default=3.0, gt=0.0, le=15.0)
+
+
+class WesternSearchFilter(FateBridgeBaseRequest):
+    """Western tropical ephemeris predicate group for date_window_search."""
+
+    planet_in_sign: dict[str, list[str]] | None = None
+    retrograde_in: list[str] | None = None
+    exclude_retrograde: list[str] | None = None
+    moon_phase_in: list[str] | None = None
+    aspects: list[WesternAspectPredicate] | None = None
+    exclude_moon_void_of_course: StrictBool = False
+
+
+class VedicSearchFilter(FateBridgeBaseRequest):
+    """Vedic sidereal & Panchanga predicate group for date_window_search."""
+
+    paksha_in: list[Literal["shukla", "krishna"]] | None = None
+    tithi_in: list[int] | None = None
+    nakshatra_in: list[str] | None = None
+    yoga_in: list[str] | None = None
+    karana_in: list[str] | None = None
+    sidereal_planet_in_sign: dict[str, list[str]] | None = None
+
+
+class DateWindowSearchRequest(FateBridgeBaseRequest):
+    """Request model for cross-tradition deterministic date & window reverse lookup."""
+
+    start_date: str = Field(
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="起始公历日期（YYYY-MM-DD）",
+    )
+    end_date: str = Field(
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="结束公历日期（YYYY-MM-DD，含当日）",
+    )
+    timezone: str = Field(
+        default="Asia/Shanghai",
+        description="参考时区（默认 Asia/Shanghai）",
+    )
+    granularity: Literal["day", "shichen", "hour"] = Field(
+        default="day",
+        description="扫描粒度：day（默认，366/3660天）/ shichen（<=31天）/ hour（<=14天）",
+    )
+    reference_clock: str = Field(
+        default="12:00:00",
+        description="day 粒度采样时刻 HH:MM:SS（默认 12:00:00）",
+    )
+    almanac: AlmanacSearchFilter | None = Field(
+        default=None,
+        description="黄历与干支条件",
+    )
+    western: WesternSearchFilter | None = Field(
+        default=None,
+        description="热带星历行星与月相/相位/空亡条件",
+    )
+    vedic: VedicSearchFilter | None = Field(
+        default=None,
+        description="恒星黄道 Panchanga 与宫位条件",
+    )
+    ayanamsa: Literal["lahiri", "true_citra", "raman", "kp", "true_pushya"] = Field(
+        default="lahiri",
+        description="印占岁差体系（默认 lahiri）",
+    )
+    max_results: int = Field(
+        default=50,
+        ge=1,
+        le=200,
+        description="最大返回命中条数（1–200，默认 50）",
+    )
+
+    @field_validator("timezone")
+    @classmethod
+    def _validate_search_timezone(cls, value: str) -> str:
+        try:
+            parse_timezone_name(value)
+        except ValueError as error:
+            raise PydanticCustomError(
+                "invalid_timezone",
+                f"无效时区: {value!r}",
+                {"path": "timezone"},
+            ) from error
+        return value
+
+    @model_validator(mode="after")
+    def _validate_search_window(self) -> "DateWindowSearchRequest":
+        try:
+            start = parse_strict_date_text(self.start_date)
+        except ValueError as error:
+            raise PydanticCustomError(
+                "invalid_calendar_date",
+                f"无效起始公历日期: {self.start_date!r}",
+                {"path": "start_date"},
+            ) from error
+        try:
+            end = parse_strict_date_text(self.end_date)
+        except ValueError as error:
+            raise PydanticCustomError(
+                "invalid_calendar_date",
+                f"无效结束公历日期: {self.end_date!r}",
+                {"path": "end_date"},
+            ) from error
+        if end < start:
+            raise PydanticCustomError(
+                "invalid_date_window",
+                f"结束日期 {self.end_date} 早于起始日期 {self.start_date}",
+                {"path": "end_date"},
+            )
+        has_predicates = bool(
+            (self.almanac and self.almanac.model_dump(exclude_defaults=True))
+            or (self.western and self.western.model_dump(exclude_defaults=True))
+            or (self.vedic and self.vedic.model_dump(exclude_defaults=True))
+        )
+        if not has_predicates:
+            raise PydanticCustomError(
+                "missing_search_predicates",
+                "至少须在 almanac、western 或 vedic 中提供一项过滤条件",
+                {"path": "almanac"},
+            )
         return self

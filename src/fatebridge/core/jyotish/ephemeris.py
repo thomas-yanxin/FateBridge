@@ -13,7 +13,11 @@ from fatebridge.core.astro.angle_definitions import (
     is_ascendant_resolved,
     native_ecliptic_horizon_angle_definition,
 )
-from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
+from fatebridge.core.astro.birth import (
+    AstroBirthInfo,
+    GeocentricBirthInfo,
+    require_resolved_birth_timezone,
+)
 from fatebridge.core.astro.earth_attitude import physical_equator
 from fatebridge.core.astro.geometry import combine_longitudes
 from fatebridge.core.astro.iers_ut1 import active_ut1
@@ -88,7 +92,7 @@ def simon1994_mean_longitudes(jd_tt: float) -> dict[str, float] | None:
     return {planet: float(lon) for planet, lon in result.items()}
 
 
-def _require_recorded_instant(birth: AstroBirthInfo) -> None:
+def _require_recorded_instant(birth: AstroBirthInfo | GeocentricBirthInfo) -> None:
     require_resolved_birth_timezone(birth.timezone_source)
     recorded = birth.recorded_datetime or birth.local_datetime
     physical = (
@@ -125,7 +129,7 @@ def uncertainty_sample_offsets(minutes: float) -> list[float]:
 
 
 def moon_longitude(
-    birth: AstroBirthInfo,
+    birth: AstroBirthInfo | GeocentricBirthInfo,
     *,
     moment: datetime | PhysicalEpoch | None = None,
     ayanamsa: str = "lahiri",
@@ -173,7 +177,7 @@ def moon_longitude(
 
 
 def positions(
-    birth: AstroBirthInfo,
+    birth: AstroBirthInfo | GeocentricBirthInfo,
     moment: datetime | PhysicalEpoch | None = None,
     node_mode: str = "mean",
     ephemeris_policy: str = "auto",
@@ -291,48 +295,59 @@ def positions(
         speeds["ketu"] = speeds["rahu"]
         body_models["ketu"] = body_models["rahu"]
 
-        # Sidereal Ascendant & Midheaven + local apparent sidereal meridian
-        cusps, ascmc = runtime.ephemeris_call(
-            "houses_ex",
-            jd_ut1,
-            birth.latitude,
-            birth.longitude,
-            b"W",
-            swe.FLG_SIDEREAL,
-            _julian_day_tt=tt,
-        )
-        ascendant = float(ascmc[0]) % 360.0
-        midheaven = float(ascmc[1]) % 360.0
-        armc = float(ascmc[2]) % 360.0
-        pole_frame = (
-            terrestrial_frame(
-                physical_equator(swe, jd_ut1, julian_day_tt=tt),
-                longitude=birth.longitude,
-                latitude=birth.latitude,
+        # Sidereal Ascendant & Midheaven + local apparent sidereal meridian (when coordinates exist)
+        ascendant: float | None = None
+        midheaven: float | None = None
+        armc: float | None = None
+        angle_definition: dict[str, Any] | None = None
+        house_cusps: list[float] | None = None
+        if isinstance(birth, AstroBirthInfo):
+            cusps, ascmc = runtime.ephemeris_call(
+                "houses_ex",
+                jd_ut1,
+                birth.latitude,
+                birth.longitude,
+                b"W",
+                swe.FLG_SIDEREAL,
+                _julian_day_tt=tt,
             )
-            if abs(birth.latitude) == 90.0 and active_ut1.get() is not None
-            else None
-        )
-        angle_definition = geographic_pole_angle_definition(
-            birth.latitude, frame=pole_frame
-        ) or native_ecliptic_horizon_angle_definition(
-            julian_day_ut1=jd_ut1,
-            latitude=birth.latitude,
-            longitude=birth.longitude,
-            armc=armc,
-            julian_day_tt=tt,
-        )
-        ascendant_resolved = is_ascendant_resolved(angle_definition)
-        if (
-            angle_definition is not None
-            and angle_definition.get("status") == "geographic_pole_meridian_convention"
-        ):
+            ascendant = float(ascmc[0]) % 360.0
+            midheaven = float(ascmc[1]) % 360.0
+            armc = float(ascmc[2]) % 360.0
+            pole_frame = (
+                terrestrial_frame(
+                    physical_equator(swe, jd_ut1, julian_day_tt=tt),
+                    longitude=birth.longitude,
+                    latitude=birth.latitude,
+                )
+                if abs(birth.latitude) == 90.0 and active_ut1.get() is not None
+                else None
+            )
+            angle_definition = geographic_pole_angle_definition(
+                birth.latitude, frame=pole_frame
+            ) or native_ecliptic_horizon_angle_definition(
+                julian_day_ut1=jd_ut1,
+                latitude=birth.latitude,
+                longitude=birth.longitude,
+                armc=armc,
+                julian_day_tt=tt,
+            )
+            ascendant_resolved = is_ascendant_resolved(angle_definition)
+            if (
+                angle_definition is not None
+                and angle_definition.get("status")
+                == "geographic_pole_meridian_convention"
+            ):
+                ascendant_resolved = False
+            ascendant_status = (
+                str(angle_definition["status"])
+                if angle_definition is not None
+                else "resolved"
+            )
+            house_cusps = [float(c) % 360.0 for c in cusps[:12]]
+        else:
             ascendant_resolved = False
-        ascendant_status = (
-            str(angle_definition["status"])
-            if angle_definition is not None
-            else "resolved"
-        )
+            ascendant_status = "missing_coordinates"
 
     physical_source = next(iter(models)) if len(models) == 1 else "mixed"
     return {
@@ -350,7 +365,7 @@ def positions(
             if angle_definition is not None
             else {}
         ),
-        "house_cusps": [float(c) % 360.0 for c in cusps[:12]],
+        "house_cusps": house_cusps,
         "longitudes": values,
         "speeds": speeds,
         "equatorial": equatorial,

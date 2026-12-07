@@ -395,10 +395,10 @@ def test_pinda_equal_count_none_cascade_fixed_and_aiyar_profile() -> None:
     assert isinstance(pinda["sodhya_pinda"], int)
 
 
-def test_birth_place_resolves_beijing_not_new_delhi_and_empty_place_falls_back() -> (
+def test_birth_place_resolves_beijing_and_missing_location_is_rejected_for_timed() -> (
     None
 ):
-    """Regression: birth_place='北京' must resolve Beijing coords/tz, never silent New Delhi."""
+    """Regression: birth_place='北京' resolves Beijing coords/tz; timed vedic_chart without coords rejects."""
     base = {
         "birth_year": 1990,
         "birth_month": 5,
@@ -412,7 +412,7 @@ def test_birth_place_resolves_beijing_not_new_delhi_and_empty_place_falls_back()
     assert vedic_bj["person_info"]["birth_timezone"] == "Asia/Shanghai"
     assert 116.0 < vedic_bj["person_info"]["birth_longitude"] < 117.0
     assert 39.5 < vedic_bj["person_info"]["birth_latitude"] < 40.5
-    assert vedic_bj["person_info"]["birth_longitude"] != pytest.approx(77.2090)
+    assert vedic_bj["person_info"]["location_source"] == "birth_place"
 
     dasha_bj = fatebridge.run(
         "vimshottari_dasha",
@@ -428,8 +428,8 @@ def test_birth_place_resolves_beijing_not_new_delhi_and_empty_place_falls_back()
     assert 116.0 < direct_bj["person_info"]["birth_longitude"] < 117.0
     assert 39.5 < direct_bj["person_info"]["birth_latitude"] < 40.5
 
-    # Omitting birth_place and coordinates falls back to New Delhi when timezone is supplied
-    delhi_fallback = fatebridge.run(
+    # Omitting birth_place and coordinates on timed vedic_chart must never fall back to New Delhi
+    missing_loc = fatebridge.run(
         "vedic_chart",
         {
             "birth_year": 1990,
@@ -440,8 +440,8 @@ def test_birth_place_resolves_beijing_not_new_delhi_and_empty_place_falls_back()
             "birth_timezone": "+05:30",
         },
     )
-    assert delhi_fallback["person_info"]["birth_longitude"] == pytest.approx(77.2090)
-    assert delhi_fallback["person_info"]["birth_latitude"] == pytest.approx(28.6139)
+    assert missing_loc["error_code"] == "validation_error"
+    assert missing_loc["issues"][0]["code"] == "missing_coordinates"
 
 
 @pytest.mark.parametrize("year,month,day,hour", [(2024, 3, 10, 2), (2024, 11, 3, 1)])

@@ -240,14 +240,6 @@ class GuolaoBoundary(PartialOutput):
     longitude: float | None = None
 
 
-class GuolaoRuleset(PartialOutput):
-    id: str | None = None
-    edition_id: str | None = None
-    title: str | None = None
-    source_url: str | None = None
-    verified_subset: str | None = None
-
-
 class GuolaoValidation(PartialOutput):
     classical_acceptance_passed: bool | None = None
     full_marks_established: bool | None = None

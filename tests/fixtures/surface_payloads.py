@@ -465,6 +465,12 @@ REST_POST_CASES = {
         "end_date": "2026-02-06",
         "subject_year_branch": "wu",
     },
+    "/api/timing/date-window-search": lambda: {
+        "start_date": "2026-02-01",
+        "end_date": "2026-03-01",
+        "almanac": {"jianchu_in": ["cheng"], "huangdao_only": True},
+        "vedic": {"paksha_in": ["shukla"]},
+    },
     "/api/timing/birth-time-rectification": lambda: {
         "birth_year": 1990,
         "birth_month": 5,
@@ -865,6 +871,15 @@ MCP_CASES = {
             "start_date": "2026-02-04",
             "end_date": "2026-02-06",
             "subject_year_branch": "wu",
+        },
+    ),
+    "date_window_search": (
+        "date_window_search",
+        lambda: {
+            "start_date": "2026-02-01",
+            "end_date": "2026-03-01",
+            "almanac": {"jianchu_in": ["cheng"], "huangdao_only": True},
+            "vedic": {"paksha_in": ["shukla"]},
         },
     ),
     "birth_time_rectification": (

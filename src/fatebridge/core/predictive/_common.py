@@ -42,6 +42,7 @@ from fatebridge.core.astro.western_points import (
     point_attribute_name,
     point_to_dict,
 )
+from fatebridge.core.batch_cache import batch_cached, freeze_cache_value
 from fatebridge.core.ephemeris_runtime import swe
 from fatebridge.core.execution_context import current_datetime
 from fatebridge.utils.astro_vocab import canonical_body_id
@@ -403,6 +404,26 @@ def build_subject(
     )
 
 
+@batch_cached(
+    "astro.natal_subject",
+    lambda birth_info, *, house_system="placidus", zodiac_type="tropical", high_latitude_fallback="error": (
+        birth_info.name,
+        (
+            birth_info.local_datetime.isoformat()
+            if birth_info.local_datetime is not None
+            else None
+        ),
+        birth_info.longitude,
+        birth_info.latitude,
+        birth_info.timezone,
+        birth_info.timezone_source,
+        freeze_cache_value(birth_info.native_epoch),
+        house_system,
+        zodiac_type,
+        high_latitude_fallback,
+    ),
+    copy_result=True,
+)
 def build_natal_subject(
     birth_info: AstroBirthInfo,
     *,

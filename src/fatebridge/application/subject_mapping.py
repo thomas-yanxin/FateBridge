@@ -597,6 +597,7 @@ def _enforce_unknown_birth_time(
     prefix: str = "",
     subject_key: str | None = None,
     date_clock: bool = False,
+    input_modes: tuple[str, ...] = (),
 ) -> None:
     is_unknown = profile.birth_time_unknown is True
     has_window = profile.birth_time_window is not None
@@ -611,7 +612,11 @@ def _enforce_unknown_birth_time(
         ):
             if ck not in call_args:
                 resolved.pop(ck, None)
-        if call_args.get("analysis_hour") is None:
+        if (
+            "analysis_hour" in model_fields
+            and model_fields["analysis_hour"].is_required()
+            and call_args.get("analysis_hour") is None
+        ):
             mode_label = (
                 "birth_time_unknown=True" if is_unknown else "birth_time_window"
             )
@@ -648,7 +653,10 @@ def _enforce_unknown_birth_time(
         is_unknown
         and unknown_key not in model_fields
         and hour_key in model_fields
-        and model_fields[hour_key].is_required()
+        and (
+            model_fields[hour_key].is_required()
+            or (win_key in model_fields and "birth_date_only" not in input_modes)
+        )
         and call_args.get(hour_key) is None
     ):
         raise _param_error(
@@ -660,8 +668,8 @@ def _enforce_unknown_birth_time(
         has_window
         and win_key not in model_fields
         and hour_key in model_fields
-        and model_fields[hour_key].is_required()
         and call_args.get(hour_key) is None
+        and call_args.get(unknown_key) is not True
     ):
         raise _param_error(
             f"工具 {spec_name} 不支持 birth_time_window，且不能由 defaults 补填 {hour_key}",
@@ -725,32 +733,43 @@ def _map_subject_with_prefix(
         f"{prefix}full_name": None if is_analysis else profile.full_name,
         f"{prefix}gender": profile.gender,
     }
+    overrides_date = not is_analysis and (
+        args.get(f"{prefix}birth_date") is not None
+        or args.get(f"{prefix}birth_calendar") is not None
+    )
+    overrides_time = not is_analysis and args.get(f"{prefix}birth_time") is not None
     if not skip_clock:
         for k in _CLK_PARTS:
+            if overrides_date and k in {"year", "month", "day"}:
+                continue
+            if overrides_time and k in {"hour", "minute", "second"}:
+                continue
             candidates[f"{clk_prefix}{k}"] = (
                 None
                 if (k == "year" and partial_ymd and not allow_partial)
                 else getattr(profile, f"birth_{k}")
             )
         if not is_analysis:
-            candidates[f"{prefix}birth_date"] = _date_string(
-                profile.birth_date,
-                profile.birth_year,
-                profile.birth_month,
-                profile.birth_day,
-            )
-            candidates[f"{prefix}birth_time_unknown"] = profile.birth_time_unknown
-            if (
-                profile.birth_time_window is not None
-                and f"{prefix}birth_time_unknown" not in args
-                and not any(
-                    f"{prefix}birth_{k}" in args
-                    for k in ("hour", "minute", "second", "time")
+            if not overrides_date:
+                candidates[f"{prefix}birth_date"] = _date_string(
+                    profile.birth_date,
+                    profile.birth_year,
+                    profile.birth_month,
+                    profile.birth_day,
                 )
-            ):
-                candidates[f"{prefix}birth_time_window"] = list(
-                    profile.birth_time_window
-                )
+            if not overrides_time:
+                candidates[f"{prefix}birth_time_unknown"] = profile.birth_time_unknown
+                if (
+                    profile.birth_time_window is not None
+                    and f"{prefix}birth_time_unknown" not in args
+                    and not any(
+                        f"{prefix}birth_{k}" in args
+                        for k in ("hour", "minute", "second", "time")
+                    )
+                ):
+                    candidates[f"{prefix}birth_time_window"] = list(
+                        profile.birth_time_window
+                    )
     if include_true_solar_time:
         candidates[f"{prefix}use_true_solar_time"] = profile.use_true_solar_time
     candidates.update(
@@ -1071,6 +1090,26 @@ def _map_multi_subjects(
                 p2_key, p2, pf, include_true_solar_time=False
             )
             if p2.birth_time_unknown or p2.birth_time_window is not None:
+                if (
+                    "birth_hour" in pf
+                    and pf["birth_hour"].is_required()
+                    and "birth_hour" not in pmap
+                ):
+                    mode_code = (
+                        "birth_time_unknown_unsupported"
+                        if p2.birth_time_unknown
+                        else "birth_time_window_unsupported"
+                    )
+                    mode_label = (
+                        "birth_time_unknown=True"
+                        if p2.birth_time_unknown
+                        else "birth_time_window"
+                    )
+                    raise _param_error(
+                        f"工具 {spec.name} 的第二个对象 ({policy.partner_field}) 不支持 {mode_label}",
+                        "subjects.1",
+                        mode_code,
+                    )
                 for ck in ("birth_hour", "birth_minute", "birth_second"):
                     pmap.pop(ck, None)
             elif p2.birth_hour is not None and "birth_minute" not in pmap:
@@ -1252,6 +1291,7 @@ def resolve_call_with_clock(
             spec_name=spec.name,
             profile=profile,
             prefix=prefix,
+            input_modes=spec.input_modes,
         )
 
     is_date_clock = call.subject is not None and _is_date_clock_target(

@@ -326,7 +326,12 @@ def compute_ashtakoota(
     person2_gender: Gender = "unknown",
     manglik_dosha: (
         dict[str, JsonValue]
-        | Literal["unavailable_unknown_birth_time", "unavailable_unresolved_ascendant"]
+        | Literal[
+            "unavailable_unknown_birth_time",
+            "unavailable_birth_time_window",
+            "unavailable_missing_coordinates",
+            "unavailable_unresolved_ascendant",
+        ]
     ),
 ) -> dict[str, JsonValue]:
     """Compute full 8-Koota points, classical doshas, and parihara cancellations."""

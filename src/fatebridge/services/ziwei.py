@@ -5,7 +5,7 @@ from __future__ import annotations
 from calendar import monthrange
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from fatebridge.core.almanac import GAN
 from fatebridge.core.execution_context import current_datetime
@@ -548,6 +548,7 @@ def calculate_ziwei_horoscope(
     analysis_timezone: str = "Asia/Shanghai",
     analysis_utc_offset: str | None = None,
     birth_utc_offset: str | None = None,
+    birth_time_window: list[str] | None = None,
     school: str = DEFAULT_ZIWEI_SCHOOL,
     astro_type: str = DEFAULT_ZIWEI_ASTRO_TYPE,
     natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
@@ -562,6 +563,130 @@ def calculate_ziwei_horoscope(
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
+    if birth_time_window is not None:
+        win_cands = shichen_candidates_for_window(
+            birth_time_window[0], birth_time_window[1]
+        )
+        if len(win_cands) == 1:
+            cand = win_cands[0]
+            resolved_person = person.model_copy(
+                update={
+                    "birth_hour": cast(int, cand["representative_hour"]),
+                    "birth_minute": cast(int, cand["representative_minute"]),
+                    "birth_second": None,
+                    "birth_time_unknown": False,
+                }
+            )
+            single_res = calculate_ziwei_horoscope(
+                resolved_person,
+                analysis_year=analysis_year,
+                analysis_month=analysis_month,
+                analysis_day=analysis_day,
+                analysis_hour=analysis_hour,
+                analysis_minute=analysis_minute,
+                analysis_timezone=analysis_timezone,
+                analysis_utc_offset=analysis_utc_offset,
+                birth_utc_offset=birth_utc_offset,
+                school=school,
+                astro_type=astro_type,
+                natal_leap_month_policy=natal_leap_month_policy,
+                rule_profile=rule_profile,
+                sihua_source=sihua_source,
+                brightness_source=brightness_source,
+                day_divide=day_divide,
+                year_boundary_policy=year_boundary_policy,
+                horoscope_divide=horoscope_divide,
+                age_divide=age_divide,
+                scopes=scopes,
+                window_start=window_start,
+                window_end=window_end,
+            )
+            single_res["status"] = "complete"
+            single_res["birth_time_window"] = {
+                "window": list(birth_time_window),
+                "shichen_count": 1,
+                "resolved_shichen": cand["shichen"],
+                "slot_id": cand["slot_id"],
+                "time_range": cand["time_range"],
+            }
+            single_res["coverage"] = {
+                "mode": "birth_time_window",
+                "window": list(birth_time_window),
+                "shichen_count": 1,
+            }
+            return single_res
+
+        cand_entries: list[dict[str, Any]] = []
+        ref_res: dict[str, Any] | None = None
+        for cand in win_cands:
+            cand_person = person.model_copy(
+                update={
+                    "birth_hour": cast(int, cand["representative_hour"]),
+                    "birth_minute": cast(int, cand["representative_minute"]),
+                    "birth_second": None,
+                    "birth_time_unknown": False,
+                }
+            )
+            cand_res = calculate_ziwei_horoscope(
+                cand_person,
+                analysis_year=analysis_year,
+                analysis_month=analysis_month,
+                analysis_day=analysis_day,
+                analysis_hour=analysis_hour,
+                analysis_minute=analysis_minute,
+                analysis_timezone=analysis_timezone,
+                analysis_utc_offset=analysis_utc_offset,
+                birth_utc_offset=birth_utc_offset,
+                school=school,
+                astro_type=astro_type,
+                natal_leap_month_policy=natal_leap_month_policy,
+                rule_profile=rule_profile,
+                sihua_source=sihua_source,
+                brightness_source=brightness_source,
+                day_divide=day_divide,
+                year_boundary_policy=year_boundary_policy,
+                horoscope_divide=horoscope_divide,
+                age_divide=age_divide,
+                scopes=scopes,
+                window_start=window_start,
+                window_end=window_end,
+            )
+            if ref_res is None:
+                ref_res = cand_res
+            cand_entries.append(
+                {
+                    "slot_id": cand["slot_id"],
+                    "shichen": cand["shichen"],
+                    "time_range": cand["time_range"],
+                    "overlap_range": cand["overlap_range"],
+                    "nominal_age": cand_res.get("nominal_age"),
+                    "scopes": cand_res.get("scopes"),
+                }
+            )
+        assert ref_res is not None
+        return {
+            "analysis_type": "紫微斗数运限",
+            "status": "partial",
+            "person_info": {
+                **ref_res["person_info"],
+                "birth_datetime": (
+                    f"{person.birth_year:04d}-{person.birth_month:02d}-{person.birth_day:02d} "
+                    f"({birth_time_window[0]}-{birth_time_window[1]})"
+                ),
+            },
+            "analysis_context": ref_res["analysis_context"],
+            "birth_time_window": {
+                "window": list(birth_time_window),
+                "shichen_count": len(win_cands),
+            },
+            "coverage": {
+                "mode": "birth_time_window",
+                "window": list(birth_time_window),
+                "shichen_count": len(win_cands),
+            },
+            "unavailable_fields": ["nominal_age", "scopes"],
+            "candidates": cand_entries,
+        }
     is_windowed = window_start is not None or window_end is not None
     eff_window_start = window_start
     eff_window_end = window_end

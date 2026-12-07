@@ -29,26 +29,12 @@ def require_resolved_birth_timezone(source: str) -> None:
         )
 
 
-@dataclass(frozen=True)
-class AstroBirthInfo:
-    name: str
-    birth_place: str
-    timezone: str
-    longitude: float
-    latitude: float
+class _AstroInstantMixin:
+    """Shared time-scale and formatting properties for birth clock carriers."""
+
     local_datetime: datetime
     utc_datetime: datetime | None
-    applied_true_solar: bool = False
-    solar_correction_minutes: float = 0.0
-    solar_datetime: datetime | None = None
-    recorded_datetime: datetime | None = None
-    clock_conversion: dict[str, Any] | None = None
-    timezone_source: Literal[
-        "birth_timezone", "birth_place", "default_utc", "solar_clock_conversion"
-    ] = "birth_timezone"
-    coordinate_source: Literal["explicit", "birth_place", "none"] = "explicit"
-    place_resolution: BirthPlaceResolution | None = None
-    native_epoch: PhysicalEpoch | None = None
+    native_epoch: PhysicalEpoch | None
 
     @property
     def time_scales(self) -> EphemerisTime:
@@ -119,6 +105,50 @@ class AstroBirthInfo:
         return self.utc_datetime
 
 
+@dataclass(frozen=True)
+class GeocentricBirthInfo(_AstroInstantMixin):
+    """Birth clock carrier without geographic coordinates (horizon angles excluded)."""
+
+    name: str
+    birth_place: str
+    timezone: str
+    local_datetime: datetime
+    utc_datetime: datetime | None
+    applied_true_solar: bool = False
+    solar_correction_minutes: float = 0.0
+    solar_datetime: datetime | None = None
+    recorded_datetime: datetime | None = None
+    clock_conversion: dict[str, Any] | None = None
+    timezone_source: Literal[
+        "birth_timezone", "birth_place", "default_utc", "solar_clock_conversion"
+    ] = "birth_timezone"
+    coordinate_source: Literal["explicit", "birth_place", "none"] = "none"
+    place_resolution: BirthPlaceResolution | None = None
+    native_epoch: PhysicalEpoch | None = None
+
+
+@dataclass(frozen=True)
+class AstroBirthInfo(_AstroInstantMixin):
+    name: str
+    birth_place: str
+    timezone: str
+    longitude: float
+    latitude: float
+    local_datetime: datetime
+    utc_datetime: datetime | None
+    applied_true_solar: bool = False
+    solar_correction_minutes: float = 0.0
+    solar_datetime: datetime | None = None
+    recorded_datetime: datetime | None = None
+    clock_conversion: dict[str, Any] | None = None
+    timezone_source: Literal[
+        "birth_timezone", "birth_place", "default_utc", "solar_clock_conversion"
+    ] = "birth_timezone"
+    coordinate_source: Literal["explicit", "birth_place", "none"] = "explicit"
+    place_resolution: BirthPlaceResolution | None = None
+    native_epoch: PhysicalEpoch | None = None
+
+
 @dataclass(frozen=True, kw_only=True)
 class NativeSolarBirthInfo(AstroBirthInfo):
     """Opt-in primary TT/UT1, with an ordinal solar-label reference only.
@@ -154,6 +184,127 @@ class NativeSolarBirthInfo(AstroBirthInfo):
         if self.native_epoch is not None and self.native_epoch.utc_datetime is None:
             raise ValueError("Physical TT/UT1 epoch has no UTC datetime carrier")
         return super().physical_datetime
+
+
+def _resolve_civil_birth_instant(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int,
+    birth_minute: int,
+    resolved_second: int,
+    birth_microsecond: int,
+    birth_timezone: str | None,
+    birth_utc_offset: str | None,
+    place_context: BirthPlaceResolution,
+    require_resolved_timezone: bool,
+    resolved_local_datetime: datetime | None,
+) -> tuple[
+    str,
+    Literal["birth_timezone", "birth_place", "default_utc"],
+    datetime,
+    datetime | None,
+    PhysicalEpoch | None,
+]:
+    timezone_name = birth_timezone or place_context.timezone or "UTC"
+    timezone_source: Literal["birth_timezone", "birth_place", "default_utc"] = (
+        "birth_timezone"
+        if birth_timezone
+        else "birth_place" if place_context.timezone else "default_utc"
+    )
+    if require_resolved_timezone:
+        require_resolved_birth_timezone(timezone_source)
+    carrier_second = 59 if resolved_second == 60 else resolved_second
+    if resolved_local_datetime is not None:
+        local_datetime = resolved_local_datetime
+    else:
+        wall_local = datetime(
+            birth_year,
+            birth_month,
+            birth_day,
+            birth_hour,
+            birth_minute,
+            carrier_second,
+            birth_microsecond,
+        )
+        local_datetime = resolve_civil_clock(
+            wall_local,
+            timezone_name,
+            birth_utc_offset,
+            offset_field="birth_utc_offset",
+            timezone_field="birth_timezone",
+        )
+    native_epoch: PhysicalEpoch | None = None
+    utc_datetime: datetime | None
+    if resolved_second == 60:
+        utc_anchor = local_datetime.astimezone(timezone.utc)
+        leap = ConfirmedLeapSecond.from_utc_anchor(utc_anchor)
+        native_epoch = PhysicalEpoch.from_tt(leap.tt)
+        utc_datetime = None
+    else:
+        utc_datetime = utc_calendar(local_datetime).as_datetime()
+    return timezone_name, timezone_source, local_datetime, utc_datetime, native_epoch
+
+
+def build_geocentric_birth_info(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int,
+    birth_minute: int = 0,
+    birth_second: int | None = 0,
+    birth_microsecond: int = 0,
+    birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
+    name: str | None = None,
+    birth_place: str | None = None,
+    require_resolved_timezone: bool = True,
+    resolved_local_datetime: datetime | None = None,
+) -> GeocentricBirthInfo:
+    """Resolve civil birth clock without fabricating geographic coordinates."""
+    resolved_second = 0 if birth_second is None else int(birth_second)
+    if not 0 <= resolved_second <= 60:
+        raise ValueError("出生秒须为0至60的整数；60仅用于已公布UTC闰秒")
+    place_context = resolve_birth_place_context(birth_place)
+    (
+        timezone_name,
+        timezone_source,
+        local_datetime,
+        utc_datetime,
+        native_epoch,
+    ) = _resolve_civil_birth_instant(
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=birth_hour,
+        birth_minute=birth_minute,
+        resolved_second=resolved_second,
+        birth_microsecond=birth_microsecond,
+        birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
+        place_context=place_context,
+        require_resolved_timezone=require_resolved_timezone,
+        resolved_local_datetime=resolved_local_datetime,
+    )
+    return GeocentricBirthInfo(
+        name=(name or "未提供").strip() or "未提供",
+        birth_place=(birth_place or "未提供").strip() or "未提供",
+        timezone=timezone_name,
+        local_datetime=local_datetime,
+        utc_datetime=utc_datetime,
+        recorded_datetime=local_datetime,
+        timezone_source=timezone_source,
+        coordinate_source="none",
+        place_resolution=(
+            place_context
+            if place_context.canonical_name is not None
+            and timezone_source == "birth_place"
+            else None
+        ),
+        native_epoch=native_epoch,
+    )
 
 
 def build_astro_birth_info(
@@ -283,35 +434,28 @@ def build_astro_birth_info(
             native_epoch=epoch,
         )
     carrier_second = 59 if resolved_second == 60 else resolved_second
-    if resolved_local_datetime is not None:
-        local_datetime = resolved_local_datetime
-    else:
-        wall_local = datetime(
-            birth_year,
-            birth_month,
-            birth_day,
-            birth_hour,
-            birth_minute,
-            carrier_second,
-            birth_microsecond,
-        )
-        local_datetime = resolve_civil_clock(
-            wall_local,
-            timezone_name,
-            birth_utc_offset,
-            offset_field="birth_utc_offset",
-            timezone_field="birth_timezone",
-        )
+    (
+        timezone_name,
+        timezone_source,
+        local_datetime,
+        utc_datetime,
+        native_epoch,
+    ) = _resolve_civil_birth_instant(
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=birth_hour,
+        birth_minute=birth_minute,
+        resolved_second=resolved_second,
+        birth_microsecond=birth_microsecond,
+        birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
+        place_context=place_context,
+        require_resolved_timezone=require_resolved_timezone,
+        resolved_local_datetime=resolved_local_datetime,
+    )
     recorded_datetime = local_datetime
-    native_epoch: PhysicalEpoch | None = None
-    utc_datetime: datetime | None
-    if resolved_second == 60:
-        utc_anchor = local_datetime.astimezone(timezone.utc)
-        leap = ConfirmedLeapSecond.from_utc_anchor(utc_anchor)
-        native_epoch = PhysicalEpoch.from_tt(leap.tt)
-        utc_datetime = None
-    else:
-        utc_datetime = utc_calendar(local_datetime).as_datetime()
+    _ = carrier_second
     # Always preserve the physical civil instant; solar_datetime is a wall-clock
     # label only, never a shifted zone timestamp.
     correction_minutes = 0.0

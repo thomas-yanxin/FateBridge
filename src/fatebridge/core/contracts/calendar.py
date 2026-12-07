@@ -196,6 +196,13 @@ class AlmanacFiltersApplied(PartialOutput):
     exclude_clash_branches: list[str] | None = None
     only_solar_term_days: bool | None = None
     huangdao_only: bool | None = None
+    day_pillar_in: list[str] | None = None
+    day_stem_in: list[str] | None = None
+    day_branch_in: list[str] | None = None
+    month_branch_in: list[str] | None = None
+    mansion_28_in: list[str] | None = None
+    lunar_month: int | None = None
+    lunar_day: int | None = None
     max_days: int | None = None
 
 
@@ -224,3 +231,29 @@ class AlmanacWindowOutput(ProjectedOutput):
     days: Annotated[list[AlmanacDayEntry] | None, FULL_FACT] = None
     filters_applied: AlmanacFiltersApplied | None = None
     audit_provenance: AlmanacAuditProvenance | None = AUDIT_FACT
+
+
+class DateWindowMatch(PartialOutput):
+    date: str | None = None
+    datetime_local: str | None = None
+    shichen: str | None = None
+    almanac: dict[str, OpenJsonValue] | None = None
+    western: dict[str, OpenJsonValue] | None = None
+    vedic: dict[str, OpenJsonValue] | None = None
+
+
+class DateWindowSearchOutput(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_type: str | None = None
+    status: Annotated[Literal["complete"] | None, FULL_FACT] = None
+    start_date: Annotated[str | None, FULL_FACT] = None
+    end_date: Annotated[str | None, FULL_FACT] = None
+    timezone: Annotated[str | None, FULL_FACT] = None
+    granularity: Annotated[str | None, FULL_FACT] = None
+    scanned_count: Annotated[int | None, FULL_FACT] = None
+    total_matched_count: Annotated[int | None, FULL_FACT] = None
+    returned_count: Annotated[int | None, FULL_FACT] = None
+    truncated: Annotated[bool | None, FULL_FACT] = None
+    matches: Annotated[list[DateWindowMatch] | None, FULL_FACT] = None
+    filters_applied: dict[str, OpenJsonValue] | None = None
+    audit_provenance: dict[str, OpenJsonValue] | None = AUDIT_FACT

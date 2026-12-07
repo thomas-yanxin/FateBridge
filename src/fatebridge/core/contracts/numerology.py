@@ -77,15 +77,6 @@ _ClockPolicy = Literal[
 NominalModel = Literal["continuous_yao_from_yi_four", "six_days_per_gua_caption_first"]
 
 
-class NumerologyRuleset(AuditOutput):
-    ruleset_id: str | None = None
-    version: str | None = None
-    source_title: str | None = None
-    source_url: str | None = None
-    source_status: str | None = None
-    authorship_status: str | None = None
-
-
 class NumerologyValidation(PartialOutput):
     calendar: str | None = None
     classical: str | None = None

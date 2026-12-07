@@ -588,6 +588,17 @@
       "end_date": "2026-02-06",
       "subject_year_branch": "wu"
     },
+    "date_window_search": {
+      "start_date": "2026-02-01",
+      "end_date": "2026-03-01",
+      "almanac": {
+        "jianchu_in": ["cheng"],
+        "huangdao_only": true
+      },
+      "vedic": {
+        "paksha_in": ["shukla"]
+      }
+    },
     "birth_time_rectification": {
       "birth_year": 1990,
       "birth_month": 5,

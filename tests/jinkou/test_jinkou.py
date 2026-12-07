@@ -238,3 +238,44 @@ def test_jinkou_english_keys_empty_collections_and_branch_slug_requests() -> Non
     jinkou_spec = next(entry for entry in all_catalog() if entry.name == "jinkou")
     views = evidence_views(jinkou_spec) or {}
     assert not any(k.startswith("liuren_") for k in views)
+
+
+def test_jinkou_contract_rejects_tampered_facts() -> None:
+    import copy
+
+    import pytest
+    from pydantic import ValidationError
+
+    from fatebridge.core.requests.sanshi import JinkouAnalysisRequest
+    from fatebridge.services.sanshi import calculate_jinkou_analysis
+
+    req = JinkouAnalysisRequest(
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=4,
+        analysis_hour=12,
+        analysis_timezone="Asia/Shanghai",
+        use_true_solar_time=False,
+        di_fen="you",
+    )
+    baseline = calculate_jinkou_analysis(**req.service_inputs())
+    Jinkou.model_validate(baseline)
+
+    bad_power = copy.deepcopy(baseline)
+    bad_power["internal_strength"]["powers"]["extra_seat"] = "旺"
+    with pytest.raises(ValidationError):
+        Jinkou.model_validate(bad_power)
+
+    bad_breaks = copy.deepcopy(baseline)
+    bad_breaks["branch_breaks"]["rows"][0]["source_pair_present"] = not bool(
+        bad_breaks["branch_breaks"]["rows"][0]["source_pair_present"]
+    )
+    with pytest.raises(ValidationError):
+        Jinkou.model_validate(bad_breaks)
+
+    bad_pattern = copy.deepcopy(baseline)
+    bad_pattern["patterns"]["evaluations"][0]["matched"] = not bool(
+        bad_pattern["patterns"]["evaluations"][0]["matched"]
+    )
+    with pytest.raises(ValidationError):
+        Jinkou.model_validate(bad_pattern)

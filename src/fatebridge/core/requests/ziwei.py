@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from pydantic import Field
+from pydantic import Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest
 from fatebridge.core.requests.birth import (
@@ -85,8 +86,10 @@ class ZiweiBirthRequest(
     birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
 
-class ZiweiHoroscopeRequest(ZiweiSharedOptions, TimeWindowMixin):
+class ZiweiHoroscopeRequest(BirthTimeWindowMixin, ZiweiSharedOptions, TimeWindowMixin):
     """Request model for 紫微斗数 horoscope (运限) at an analysis date-time."""
+
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=10,
@@ -133,6 +136,16 @@ class ZiweiHoroscopeRequest(ZiweiSharedOptions, TimeWindowMixin):
         min_length=1,
         description="Optional horoscope scope filter: subset of decadal, minor_limit, yearly, monthly, daily, hourly.",
     )
+
+    @model_validator(mode="after")
+    def _require_hour_or_window(self) -> "ZiweiHoroscopeRequest":
+        if self.birth_hour is None and self.birth_time_window is None:
+            raise PydanticCustomError(
+                "missing_birth_hour",
+                "缺少出生时辰 birth_hour；如仅知大概时段请提供 birth_time_window",
+                {"path": "birth_hour"},
+            )
+        return self
 
 
 class ZiweiRulesRequest(FateBridgeBaseRequest):

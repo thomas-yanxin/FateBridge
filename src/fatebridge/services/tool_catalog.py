@@ -142,6 +142,10 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
             TimeInput,
         )
     )
+    from fatebridge.application.batch import register_lunar_converter
+    from fatebridge.core.lunar_converter import lunar_to_solar
+
+    register_lunar_converter(lunar_to_solar)
     return plugins, catalog
 
 

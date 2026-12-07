@@ -16,7 +16,11 @@ from fatebridge.core.predictive.western_timing import (
     build_western_timing_payload,
     build_western_timing_tool_payload,
 )
+from fatebridge.utils.birth_time_window import sample_window_times
+from fatebridge.utils.civil_clock import resolve_civil_day_probes
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import canonical_house_system_name
+from fatebridge.utils.places import resolve_birth_place_context
 
 
 def calculate_western_timing_analysis(
@@ -126,13 +130,188 @@ def calculate_western_timing_analysis(
     )
 
 
+_NATAL_SLOW_BODIES = frozenset(
+    {
+        "sun",
+        "mercury",
+        "venus",
+        "mars",
+        "jupiter",
+        "saturn",
+        "uranus",
+        "neptune",
+        "pluto",
+        "north_node",
+        "south_node",
+        "chiron",
+    }
+)
+
+
+def _run_transit_window_tool(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_time_window: list[str],
+    birth_timezone: str | None,
+    birth_longitude: float,
+    birth_latitude: float,
+    birth_utc_offset: str | None,
+    birth_place: str | None,
+    name: str | None,
+    common_kwargs: dict[str, Any],
+) -> dict[str, Any]:
+    pts = sample_window_times(
+        birth_time_window[0], birth_time_window[1], step_minutes=30
+    )
+    if len(pts) == 1:
+        single_out = _run_timing_tool(
+            "transit_chart",
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            birth_hour=pts[0][0],
+            birth_minute=pts[0][1],
+            birth_second=0,
+            birth_timezone=birth_timezone or "",
+            birth_longitude=birth_longitude,
+            birth_latitude=birth_latitude,
+            birth_utc_offset=birth_utc_offset,
+            birth_place=birth_place,
+            name=name,
+            **common_kwargs,
+        )
+        single_out["status"] = "complete"
+        single_out["birth_time_window"] = {
+            "window": list(birth_time_window),
+            "sample_count": 1,
+        }
+        single_out["coverage"] = {
+            "mode": "birth_time_window",
+            "window": list(birth_time_window),
+            "sample_count": 1,
+        }
+        return single_out
+
+    place_ctx = resolve_birth_place_context(birth_place)
+    tz_name = birth_timezone or place_ctx.timezone or "UTC"
+    probes = resolve_civil_day_probes(
+        birth_year,
+        birth_month,
+        birth_day,
+        tz_name,
+        ((pts[0][0], pts[0][1], 0), (pts[-1][0], pts[-1][1], 0)),
+        explicit_offset=birth_utc_offset,
+    )
+    dt_start, dt_end = probes[0][1], probes[-1][1]
+    r_start = _run_timing_tool(
+        "transit_chart",
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=dt_start.hour,
+        birth_minute=dt_start.minute,
+        birth_second=dt_start.second,
+        birth_timezone=tz_name,
+        birth_utc_offset=None,
+        birth_longitude=birth_longitude,
+        birth_latitude=birth_latitude,
+        birth_place=birth_place,
+        name=name,
+        **common_kwargs,
+    )
+    r_end = _run_timing_tool(
+        "transit_chart",
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=dt_end.hour,
+        birth_minute=dt_end.minute,
+        birth_second=dt_end.second,
+        birth_timezone=tz_name,
+        birth_utc_offset=None,
+        birth_longitude=birth_longitude,
+        birth_latitude=birth_latitude,
+        birth_place=birth_place,
+        name=name,
+        **common_kwargs,
+    )
+
+    def _aspect_key(row: dict[str, Any]) -> tuple[str, str, str]:
+        return (str(row.get("source")), str(row.get("target")), str(row.get("aspect")))
+
+    def _filter_invariant(key: str) -> list[dict[str, Any]] | None:
+        if key not in r_start or not isinstance(r_start[key], list):
+            return None
+        end_keys = {
+            _aspect_key(row)
+            for row in (r_end.get(key) or [])
+            if isinstance(row, dict) and str(row.get("target")) in _NATAL_SLOW_BODIES
+        }
+        return [
+            row
+            for row in r_start[key]
+            if isinstance(row, dict)
+            and str(row.get("target")) in _NATAL_SLOW_BODIES
+            and _aspect_key(row) in end_keys
+        ]
+
+    out = dict(r_start)
+    out["status"] = "partial"
+    out["birth_time_window"] = {
+        "window": list(birth_time_window),
+        "sample_count": len(pts),
+    }
+    out["coverage"] = {
+        "mode": "birth_time_window",
+        "window": list(birth_time_window),
+        "sample_count": len(pts),
+        "omitted": ["natal_angles", "natal_houses", "natal_moon_aspects"],
+    }
+    out["unavailable_fields"] = [
+        "house_emphasis",
+        "natal_angles",
+        "natal_moon_aspects",
+    ]
+    out["house_emphasis"] = None
+    if isinstance(out.get("transit_reference"), dict):
+        cleaned_ref = {}
+        for k, val in out["transit_reference"].items():
+            if isinstance(val, dict):
+                entry = dict(val)
+                entry["house"] = None
+                entry["house_label"] = None
+                cleaned_ref[k] = entry
+            else:
+                cleaned_ref[k] = val
+        out["transit_reference"] = cleaned_ref
+    for list_key in ("aspects", "exact_aspects", "aspect_events", "grazing_events"):
+        filtered = _filter_invariant(list_key)
+        if filtered is not None:
+            out[list_key] = filtered
+            count_key = f"{list_key}_total_count"
+            if count_key in out:
+                out[count_key] = len(filtered)
+    if isinstance(out.get("ingresses"), list):
+        sign_ingresses = [
+            row
+            for row in out["ingresses"]
+            if isinstance(row, dict) and row.get("kind") != "house"
+        ]
+        out["ingresses"] = sign_ingresses
+        out["ingresses_total_count"] = len(sign_ingresses)
+    return out
+
+
 def _run_timing_tool(
     tool_name: str,
     *,
     birth_year: int,
     birth_month: int,
     birth_day: int,
-    birth_hour: int,
+    birth_hour: int | None = None,
+    birth_time_window: list[str] | None = None,
     birth_timezone: str,
     birth_longitude: float,
     birth_latitude: float,
@@ -174,6 +353,43 @@ def _run_timing_tool(
     decennial_order_type: str = "zodiacal",
     decennial_calendar_type: str = "calendar_360",
 ) -> dict[str, Any]:
+    if tool_name == "transit_chart" and birth_time_window is not None:
+        return _run_transit_window_tool(
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            birth_time_window=birth_time_window,
+            birth_timezone=birth_timezone,
+            birth_longitude=birth_longitude,
+            birth_latitude=birth_latitude,
+            birth_utc_offset=birth_utc_offset,
+            birth_place=birth_place,
+            name=name,
+            common_kwargs={
+                "analysis_year": analysis_year,
+                "analysis_month": analysis_month,
+                "analysis_day": analysis_day,
+                "analysis_hour": analysis_hour,
+                "analysis_minute": analysis_minute,
+                "analysis_datetime": analysis_datetime,
+                "analysis_longitude": analysis_longitude,
+                "analysis_latitude": analysis_latitude,
+                "analysis_timezone": analysis_timezone,
+                "house_system": house_system,
+                "zodiac_type": zodiac_type,
+                "high_latitude_fallback": high_latitude_fallback,
+                "orb_limit": orb_limit,
+                "max_hits": max_hits,
+                "window_start": window_start,
+                "window_end": window_end,
+                "transit_bodies": transit_bodies,
+            },
+        )
+    if birth_hour is None:
+        raise ParameterError(
+            "缺少出生时辰 birth_hour",
+            [{"path": "birth_hour", "code": "missing_birth_hour"}],
+        )
     house_system = canonical_house_system_name(house_system)
     birth_info = build_predictive_birth_info(
         birth_year=birth_year,

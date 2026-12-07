@@ -9,8 +9,6 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from dateutil.tz import resolve_imaginary
-
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.aspects import (
     _build_aspects,
@@ -44,17 +42,15 @@ from fatebridge.core.astro.solar_arc import enrich_solar_arc
 from fatebridge.core.astro.time_scales import fallback_julian_day_tt
 from fatebridge.core.classical_western import HERMETIC_LOT_ORDER
 from fatebridge.utils.birth_time_window import sample_window_times
-from fatebridge.utils.civil_clock import resolve_civil_clock
+from fatebridge.utils.civil_clock import resolve_civil_day_probes
 from fatebridge.utils.errors import (
     EphemerisSourceError,
-    LocalClockError,
     ParameterError,
 )
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
     resolve_offline_house_code,
 )
-from fatebridge.utils.timezones import parse_timezone_name
 
 SUPPORTED_CHART_VARIANTS = {
     "chart",
@@ -245,23 +241,16 @@ def _resolve_civil_day_birth_samples(
         }
     )
     tz_name = str(resolved["birth_timezone"])
-    zone = parse_timezone_name(tz_name)
+    probes = resolve_civil_day_probes(
+        birth_year,
+        birth_month,
+        birth_day,
+        tz_name,
+        hm_points,
+        explicit_offset=birth_utc_offset,
+    )
     samples: list[tuple[str, AstroBirthInfo]] = []
-    for hour, minute, second in hm_points:
-        label = f"{hour:02d}:{minute:02d}:{second:02d}"
-        wall = datetime(birth_year, birth_month, birth_day, hour, minute, second)
-        try:
-            local_dt = resolve_civil_clock(
-                wall,
-                tz_name,
-                explicit_offset=birth_utc_offset,
-                offset_field="birth_utc_offset",
-                timezone_field="birth_timezone",
-            )
-        except LocalClockError:
-            aware = wall.replace(tzinfo=zone)
-            local_dt = resolve_imaginary(aware)
-            assert isinstance(local_dt, datetime)
+    for label, local_dt in probes:
         info = build_astro_birth_info(
             birth_year=birth_year,
             birth_month=birth_month,
@@ -1022,49 +1011,86 @@ def calculate_relative_chart_analysis(
     zodiacal = normalize_offline_zodiac_code(zodiac_type)
     inner_unknown = bool(inner_payload.get("birth_time_unknown", False))
     outer_unknown = bool(outer_payload.get("birth_time_unknown", False))
-    if inner_unknown or outer_unknown:
-        probe_pts = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
-        if inner_unknown:
-            inner_samples = [
+    inner_window = inner_payload.get("birth_time_window")
+    outer_window = outer_payload.get("birth_time_window")
+
+    def _resolve_relative_party(
+        payload: dict[str, Any], unknown: bool, window: Any
+    ) -> tuple[list[AstroBirthInfo], bool, dict[str, Any] | None]:
+        if unknown:
+            probe_pts = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
+            samples = [
                 info
                 for _, info in _resolve_civil_day_birth_samples(
-                    birth_year=inner_payload["birth_year"],
-                    birth_month=inner_payload["birth_month"],
-                    birth_day=inner_payload["birth_day"],
-                    birth_longitude=inner_payload.get("birth_longitude"),
-                    birth_latitude=inner_payload.get("birth_latitude"),
-                    birth_timezone=inner_payload.get("birth_timezone"),
-                    birth_utc_offset=inner_payload.get("birth_utc_offset"),
-                    name=inner_payload.get("name"),
-                    birth_place=inner_payload.get("birth_place"),
+                    birth_year=payload["birth_year"],
+                    birth_month=payload["birth_month"],
+                    birth_day=payload["birth_day"],
+                    birth_longitude=payload.get("birth_longitude"),
+                    birth_latitude=payload.get("birth_latitude"),
+                    birth_timezone=payload.get("birth_timezone"),
+                    birth_utc_offset=payload.get("birth_utc_offset"),
+                    name=payload.get("name"),
+                    birth_place=payload.get("birth_place"),
                     hm_points=probe_pts,
                 )
             ]
-        else:
-            inner_samples = [_build_birth_info(inner_payload)]
-        if outer_unknown:
-            outer_samples = [
-                info
-                for _, info in _resolve_civil_day_birth_samples(
-                    birth_year=outer_payload["birth_year"],
-                    birth_month=outer_payload["birth_month"],
-                    birth_day=outer_payload["birth_day"],
-                    birth_longitude=outer_payload.get("birth_longitude"),
-                    birth_latitude=outer_payload.get("birth_latitude"),
-                    birth_timezone=outer_payload.get("birth_timezone"),
-                    birth_utc_offset=outer_payload.get("birth_utc_offset"),
-                    name=outer_payload.get("name"),
-                    birth_place=outer_payload.get("birth_place"),
-                    hm_points=probe_pts,
+            return samples, True, None
+        if isinstance(window, list) and len(window) == 2:
+            pts = tuple(
+                (h, m, 0)
+                for h, m in sample_window_times(
+                    str(window[0]), str(window[1]), step_minutes=30
                 )
-            ]
-        else:
-            outer_samples = [_build_birth_info(outer_payload)]
-        return build_unknown_time_relative_payload(
+            )
+            if len(pts) > 1:
+                samples = [
+                    info
+                    for _, info in _resolve_civil_day_birth_samples(
+                        birth_year=payload["birth_year"],
+                        birth_month=payload["birth_month"],
+                        birth_day=payload["birth_day"],
+                        birth_longitude=payload.get("birth_longitude"),
+                        birth_latitude=payload.get("birth_latitude"),
+                        birth_timezone=payload.get("birth_timezone"),
+                        birth_utc_offset=payload.get("birth_utc_offset"),
+                        name=payload.get("name"),
+                        birth_place=payload.get("birth_place"),
+                        hm_points=pts,
+                    )
+                ]
+                return (
+                    samples,
+                    True,
+                    {"window": list(window), "sample_count": len(samples)},
+                )
+            resolved_payload = dict(payload)
+            resolved_payload["birth_hour"] = pts[0][0]
+            resolved_payload["birth_minute"] = pts[0][1]
+            resolved_payload["birth_second"] = 0
+            return (
+                [_build_birth_info(resolved_payload)],
+                False,
+                {"window": list(window), "sample_count": 1},
+            )
+        return [_build_birth_info(payload)], False, None
+
+    inner_samples, inner_multi, inner_win_meta = _resolve_relative_party(
+        inner_payload, inner_unknown, inner_window
+    )
+    outer_samples, outer_multi, outer_win_meta = _resolve_relative_party(
+        outer_payload, outer_unknown, outer_window
+    )
+    window_meta = {
+        k: v
+        for k, v in (("inner", inner_win_meta), ("outer", outer_win_meta))
+        if v is not None
+    }
+    if inner_multi or outer_multi:
+        res = build_unknown_time_relative_payload(
             inner_samples=inner_samples,
             outer_samples=outer_samples,
-            inner_unknown=inner_unknown,
-            outer_unknown=outer_unknown,
+            inner_unknown=inner_multi,
+            outer_unknown=outer_multi,
             relative_mode=relative_mode,
             hsys=house_system,
             zodiacal=zodiacal,
@@ -1072,11 +1098,18 @@ def calculate_relative_chart_analysis(
             composite_house_method=composite_house_method,
             high_latitude_fallback=high_latitude_fallback,
         )
-    inner_birth = _build_birth_info(inner_payload)
-    outer_birth = _build_birth_info(outer_payload)
-    return build_relative_payload(
-        inner_birth=inner_birth,
-        outer_birth=outer_birth,
+        if window_meta:
+            res["birth_time_window"] = window_meta
+            cov = dict(res.get("coverage") or {})
+            if not inner_unknown and not outer_unknown:
+                cov["mode"] = "birth_time_window"
+            cov["inner_birth_time_window"] = inner_win_meta
+            cov["outer_birth_time_window"] = outer_win_meta
+            res["coverage"] = cov
+        return res
+    res = build_relative_payload(
+        inner_birth=inner_samples[0],
+        outer_birth=outer_samples[0],
         relative_mode=relative_mode,
         hsys=house_system,
         zodiacal=zodiacal,
@@ -1084,3 +1117,12 @@ def calculate_relative_chart_analysis(
         composite_house_method=composite_house_method,
         high_latitude_fallback=high_latitude_fallback,
     )
+    if window_meta:
+        res["status"] = "complete"
+        res["birth_time_window"] = window_meta
+        res["coverage"] = {
+            "mode": "birth_time_window",
+            "inner_birth_time_window": inner_win_meta,
+            "outer_birth_time_window": outer_win_meta,
+        }
+    return res

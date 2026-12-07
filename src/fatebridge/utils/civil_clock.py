@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from functools import lru_cache
-from typing import Iterable, Literal
+from typing import Literal
 from zoneinfo import ZoneInfo
 
+from dateutil.tz import resolve_imaginary
 from pydantic_core import PydanticCustomError
 
 from fatebridge.utils.civil_time import (
@@ -24,6 +26,7 @@ from fatebridge.utils.civil_time import (
 from fatebridge.utils.errors import (
     UNRESOLVED_OFFSET_MESSAGE,
     EphemerisSourceError,
+    LocalClockError,
     ParameterError,
 )
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
@@ -174,6 +177,47 @@ def resolve_civil_clock(
         ],
         status_code=400,
     )
+
+
+def resolve_civil_day_probes(
+    year: int,
+    month: int,
+    day: int,
+    tz_name: str,
+    probe_times: Sequence[tuple[int, int, int]],
+    *,
+    explicit_offset: str | None = None,
+    offset_field: str = "birth_utc_offset",
+    timezone_field: str = "birth_timezone",
+) -> list[tuple[str, datetime]]:
+    """Resolve civil-day sample clocks, displacing DST gaps and preserving both folds."""
+    zone = parse_timezone_name(tz_name, issue_path=timezone_field)
+    resolved_probes: list[tuple[str, datetime]] = []
+    for hour, minute, second in probe_times:
+        label = f"{hour:02d}:{minute:02d}:{second:02d}"
+        wall = datetime(year, month, day, hour, minute, second)
+        try:
+            local_dt = resolve_civil_clock(
+                wall,
+                tz_name,
+                explicit_offset=explicit_offset,
+                offset_field=offset_field,
+                timezone_field=timezone_field,
+            )
+            resolved_probes.append((label, local_dt))
+        except LocalClockError as exc:
+            if exc.code == "ambiguous_local_time" and explicit_offset is None:
+                for fold in (0, 1):
+                    candidate = wall.replace(tzinfo=zone, fold=fold)
+                    if not is_unspecified_local_time(candidate):
+                        validate_local_clock(candidate, allow_ambiguous=True)
+                        resolved_probes.append((label, candidate))
+            else:
+                resolved = resolve_imaginary(wall.replace(tzinfo=zone))
+                assert isinstance(resolved, datetime)
+                validate_local_clock(resolved, allow_ambiguous=True)
+                resolved_probes.append((label, resolved))
+    return resolved_probes
 
 
 def _rule_utc(zone: ZoneInfo, point: UTCCalendar) -> datetime:

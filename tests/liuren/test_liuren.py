@@ -331,3 +331,50 @@ def test_liuren_removes_overview_and_promotes_guiren_branches_across_tools() -> 
         assert default_board["guiren_start_branch"]
         assert default_board["guiren_earth_branch"]
         require_complete_ren_anchors(tool_name, full_out)
+
+
+def test_liuren_contract_rejects_tampered_facts() -> None:
+    import copy
+
+    from pydantic import ValidationError
+
+    from fatebridge.application.examples import example_input
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.execution_context import ExecutionOptions
+    from fatebridge.services.tool_catalog import get_spec
+
+    spec = get_spec("liuren")
+    assert spec is not None
+    req = spec.request_model.model_validate(
+        {**dict(example_input(spec) or {}), "mode": "chart"}
+    )
+    raw = execute_with_receipt(
+        spec, req, options=ExecutionOptions(as_of="2026-10-22T12:00:00+08:00")
+    )
+    full_board = deliver_response(raw, spec=spec, request=req, include=["*"])
+    Liuren.model_validate(full_board, context={"full_result": True})
+
+    bad_selection = copy.deepcopy(full_board)
+    orig = bad_selection["three_transmissions"]["initial"]["branch"]
+    bad_selection["three_transmissions"]["initial"]["branch"] = (
+        "子" if orig != "子" else "丑"
+    )
+    with pytest.raises(ValidationError):
+        Liuren.model_validate(bad_selection, context={"full_result": True})
+
+    bad_empty = copy.deepcopy(full_board)
+    rows = bad_empty["emptiness_evidence"]["rows"]
+    rows[0]["sky_branch"], rows[1]["sky_branch"] = (
+        rows[1]["sky_branch"],
+        rows[0]["sky_branch"],
+    )
+    with pytest.raises(ValidationError):
+        Liuren.model_validate(bad_empty, context={"full_result": True})
+
+    bad_rel = copy.deepcopy(full_board)
+    bad_rel["branch_relations"]["sky_by_earth"]["zi"] = (
+        "丑" if bad_rel["branch_relations"]["sky_by_earth"]["zi"] != "丑" else "寅"
+    )
+    with pytest.raises(ValidationError):
+        Liuren.model_validate(bad_rel, context={"full_result": True})

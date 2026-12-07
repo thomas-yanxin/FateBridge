@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, TypedDict
 
+from fatebridge.core.batch_cache import batch_cached, metaphysics_seed_key
 from fatebridge.core.metaphysics.common import MetaphysicsSeed
 from fatebridge.core.ziwei.calendar import calendar_basis, resolve_ziwei_clock_state
 from fatebridge.core.ziwei.flying import build_flying_sihua
@@ -174,6 +175,23 @@ def natal_reading_view(palaces: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+@batch_cached(
+    "ziwei.chart",
+    lambda seed, gender, *, school=DEFAULT_ZIWEI_SCHOOL, astro_type=DEFAULT_ZIWEI_ASTRO_TYPE, rule_profile=DEFAULT_ZIWEI_PROFILE, sihua_source="rule_profile", brightness_source="rule_profile", day_divide=DEFAULT_ZIWEI_DAY_DIVIDE, year_divide=DEFAULT_ZIWEI_YEAR_DIVIDE, natal_leap_month_policy=None, include_calendar_basis=False: (
+        metaphysics_seed_key(seed),
+        gender,
+        school,
+        astro_type,
+        rule_profile,
+        sihua_source,
+        brightness_source,
+        day_divide,
+        year_divide,
+        natal_leap_month_policy,
+        include_calendar_basis,
+    ),
+    copy_result=True,
+)
 def build_ziwei_chart(
     seed: MetaphysicsSeed,
     gender: str,

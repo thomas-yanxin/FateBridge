@@ -355,6 +355,8 @@ def test_leap_second_60_and_location_source_across_surfaces(
         "birth_minute": 59,
         "birth_second": 60,
         "birth_timezone": "UTC",
+        "birth_longitude": 0.0,
+        "birth_latitude": 51.5,
     }
     res = call_surfaces(
         monkeypatch,
@@ -364,7 +366,18 @@ def test_leap_second_60_and_location_source_across_surfaces(
         ["person_info", "panchanga"],
     )
     assert ":60" in res["person_info"]["birth_datetime"]
-    assert res["person_info"]["location_source"] == "default_new_delhi"
+    assert res["person_info"]["location_source"] == "explicit_coordinates"
+
+    no_coords_payload = {
+        k: v
+        for k, v in leap_payload.items()
+        if k not in {"birth_longitude", "birth_latitude"}
+    }
+    rest_no_coords = TestClient(api.app).post(
+        SPECS["vedic_chart"].rest_path, json=no_coords_payload
+    )
+    assert rest_no_coords.status_code == 422
+    assert rest_no_coords.json()["issues"][0]["code"] == "missing_coordinates"
 
     bad_leap = {**leap_payload, "birth_year": 2020, "birth_month": 5, "birth_day": 15}
     rest_bad = TestClient(api.app).post(SPECS["vedic_chart"].rest_path, json=bad_leap)

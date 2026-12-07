@@ -413,3 +413,29 @@ def test_human_design_unknown_birth_time_strict_validation(
     assert c23["bodygraph"]["type"] in raw["type_candidates"]
     assert c0["profile"] in raw["profile_candidates"]
     assert c23["profile"] in raw["profile_candidates"]
+
+
+def test_vedic_and_astro_unknown_birth_time_on_midnight_dst_and_fallback() -> None:
+    # 2018-11-04 America/Sao_Paulo skips 00:00 -> 01:00 (midnight spring-forward gap).
+    vedic_gap = calculate_vedic_chart(
+        birth_year=2018,
+        birth_month=11,
+        birth_day=4,
+        birth_time_unknown=True,
+        birth_timezone="America/Sao_Paulo",
+    )
+    assert vedic_gap["status"] == "partial"
+    assert len(vedic_gap["evaluated_instants"]) == 5
+    assert vedic_gap["evaluated_instants"][0].startswith("2018-11-04T01:00:00")
+
+    # 2024-11-03 America/New_York repeats 01:00-02:00; 2h HD probes hit 01:00? (odd hours) vs 00:00..22:00.
+    # Test resolve_civil_day_probes directly for fold=0 and fold=1 preservation.
+    from fatebridge.utils.civil_clock import resolve_civil_day_probes
+
+    fold_probes = resolve_civil_day_probes(
+        2024, 11, 3, "America/New_York", [(1, 30, 0)]
+    )
+    assert [dt.utcoffset().total_seconds() for _, dt in fold_probes] == [
+        -14400.0,
+        -18000.0,
+    ]

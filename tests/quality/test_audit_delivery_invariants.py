@@ -80,7 +80,7 @@ def _business_body(payload: dict[str, Any]) -> dict[str, Any]:
 def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() -> None:
     """Clock-free/seed-free tools are byte-identical without as_of; all seed-free tools are byte-identical with pinned as_of."""
     catalog = all_catalog()
-    assert len(catalog) == 59
+    assert len(catalog) == 60
 
     nondeterministic_unpinned: list[str] = []
     nondeterministic_pinned: list[str] = []
@@ -151,9 +151,9 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() ->
 def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tools() -> (
     None
 ):
-    """All 59 tools stay telemetry/audit-free by default, round-trip losslessly via audit/*, and meet budgets."""
+    """All 60 tools stay telemetry/audit-free by default, round-trip losslessly via audit/*, and meet budgets."""
+    assert len(all_catalog()) == 60
     catalog = all_catalog()
-    assert len(catalog) == 59
     options = ExecutionOptions(as_of=PINNED_AS_OF)
 
     telemetry_leaks: dict[str, list[str]] = {}
@@ -245,7 +245,7 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tool
     assert not budget_breaches, f"Tools exceeding 10 KiB default cap: {budget_breaches}"
     assert (
         total_default_bytes <= 355_000
-    ), f"Aggregate 59-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
+    ), f"Aggregate 60-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
     assert (
         total_default_bytes < total_audit_bytes
     ), f"Default ({total_default_bytes}) should be smaller than audit ({total_audit_bytes})"

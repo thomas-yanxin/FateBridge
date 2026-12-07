@@ -37,6 +37,7 @@ from fatebridge.utils.data import (
     BRANCH_THREE_PUNISHMENTS,
     BRANCH_TRIPLE_COMBINATIONS,
     EARTHLY_BRANCHES,
+    HEAVENLY_STEMS,
     TRIPLE_COMBINATION_PEAK,
     get_nayin,
     kongwang_for_ganzhi,
@@ -46,6 +47,7 @@ from fatebridge.utils.timezones import parse_timezone_name
 
 ALMANAC_WINDOW_METHOD_ID = "almanac_zeji_deterministic_v1"
 MAX_ALMANAC_WINDOW_DAYS = 366
+MAX_ALMANAC_REVERSE_WINDOW_DAYS = 3660
 DEFAULT_ALMANAC_SPAN_DAYS = 7
 DEFAULT_ALMANAC_MAX_DAYS = 60
 
@@ -210,6 +212,27 @@ _MANSION_TABLE_28: tuple[tuple[str, str], ...] = (
     ("轸", "蚓"),
 )
 
+STEM_EN_TO_ZH: dict[str, str] = {
+    "jia": "甲",
+    "yi": "乙",
+    "bing": "丙",
+    "ding": "丁",
+    "wu": "戊",
+    "ji": "己",
+    "geng": "庚",
+    "xin": "辛",
+    "ren": "壬",
+    "gui": "癸",
+}
+STEM_ZH_TO_EN: dict[str, str] = {zh: en for en, zh in STEM_EN_TO_ZH.items()}
+
+_MANSION_INPUT_TO_ZH: dict[str, str] = {}
+for _m_idx, (_m_zh, _m_animal) in enumerate(_MANSION_TABLE_28):
+    _m_lum_zh = _SEVEN_LUMINARIES[_m_idx % 7][1]
+    _MANSION_INPUT_TO_ZH[_m_zh] = _m_zh
+    _MANSION_INPUT_TO_ZH[f"{_m_zh}宿"] = _m_zh
+    _MANSION_INPUT_TO_ZH[f"{_m_zh}{_m_lum_zh}{_m_animal}"] = _m_zh
+
 
 class PillarFact(TypedDict):
     stem: str
@@ -328,6 +351,13 @@ class AlmanacFiltersApplied(TypedDict):
     exclude_clash_branches: list[str] | None
     only_solar_term_days: bool
     huangdao_only: bool
+    day_pillar_in: list[str] | None
+    day_stem_in: list[str] | None
+    day_branch_in: list[str] | None
+    month_branch_in: list[str] | None
+    mansion_28_in: list[str] | None
+    lunar_month: int | None
+    lunar_day: int | None
     max_days: int
 
 
@@ -381,6 +411,54 @@ def normalize_branch_zh(value: str, *, path: str = "branch") -> str:
         f"无效地支名称: {value!r}",
         [{"path": path, "code": "invalid_earthly_branch"}],
     )
+
+
+def normalize_stem_zh(value: str, *, path: str = "stem") -> str:
+    """Normalize English pinyin ('jia'..'gui') or Chinese ('甲'..'癸') stem to Chinese."""
+    cleaned = value.strip()
+    if cleaned in STEM_ZH_TO_EN:
+        return cleaned
+    lowered = cleaned.lower()
+    if lowered in STEM_EN_TO_ZH:
+        return STEM_EN_TO_ZH[lowered]
+    raise ParameterError(
+        f"无效天干名称: {value!r}",
+        [{"path": path, "code": "invalid_heavenly_stem"}],
+    )
+
+
+def normalize_ganzhi_zh(value: str, *, path: str = "day_pillar_in") -> str:
+    """Normalize and validate a 60 Jiazi stem-branch pair."""
+    cleaned = value.strip()
+    if (
+        len(cleaned) != 2
+        or cleaned[0] not in HEAVENLY_STEMS
+        or cleaned[1] not in EARTHLY_BRANCHES
+    ):
+        raise ParameterError(
+            f"无效六十甲子干支: {value!r}",
+            [{"path": path, "code": "invalid_ganzhi"}],
+        )
+    stem_idx = HEAVENLY_STEMS.index(cleaned[0])
+    branch_idx = EARTHLY_BRANCHES.index(cleaned[1])
+    if stem_idx % 2 != branch_idx % 2:
+        raise ParameterError(
+            f"非法干支阴阳组合（不在六十甲子内）: {value!r}",
+            [{"path": path, "code": "invalid_ganzhi"}],
+        )
+    return cleaned
+
+
+def normalize_mansion_28_zh(value: str, *, path: str = "mansion_28_in") -> str:
+    """Normalize 28-mansion name ('角', '角宿', '角木蛟') to canonical 1-char Chinese."""
+    cleaned = value.strip()
+    canonical = _MANSION_INPUT_TO_ZH.get(cleaned)
+    if canonical is None:
+        raise ParameterError(
+            f"无效二十八宿名称: {value!r}",
+            [{"path": path, "code": "invalid_lunar_mansion_28"}],
+        )
+    return canonical
 
 
 def _pillar_fact(stem: str, branch: str) -> PillarFact:
@@ -636,6 +714,13 @@ def scan_almanac_window(
     exclude_clash_branches: Sequence[str] | None = None,
     only_solar_term_days: bool = False,
     huangdao_only: bool = False,
+    day_pillar_in: Sequence[str] | None = None,
+    day_stem_in: Sequence[str] | None = None,
+    day_branch_in: Sequence[str] | None = None,
+    month_branch_in: Sequence[str] | None = None,
+    mansion_28_in: Sequence[str] | None = None,
+    lunar_month: int | None = None,
+    lunar_day: int | None = None,
     max_days: int = DEFAULT_ALMANAC_MAX_DAYS,
 ) -> AlmanacWindowResult:
     """Scan deterministic daily Chinese almanac and Zeji facts over [start_date, end_date]."""
@@ -672,10 +757,65 @@ def scan_almanac_window(
             [{"path": "end_date", "code": "invalid_date_window"}],
         )
 
-    span_days = (end - start).days + 1
-    if span_days > MAX_ALMANAC_WINDOW_DAYS:
+    if lunar_month is not None and not 1 <= lunar_month <= 12:
         raise ParameterError(
-            f"查询窗口跨度为 {span_days} 天，超过最大限制 {MAX_ALMANAC_WINDOW_DAYS} 天",
+            f"lunar_month 须在 1–12 之间，收到 {lunar_month}",
+            [{"path": "lunar_month", "code": "invalid_lunar_month"}],
+        )
+    if lunar_day is not None and not 1 <= lunar_day <= 30:
+        raise ParameterError(
+            f"lunar_day 须在 1–30 之间，收到 {lunar_day}",
+            [{"path": "lunar_day", "code": "invalid_lunar_day"}],
+        )
+
+    norm_day_pillars: list[str] | None = (
+        [normalize_ganzhi_zh(item, path="day_pillar_in") for item in day_pillar_in]
+        if day_pillar_in
+        else None
+    )
+    day_pillar_set = set(norm_day_pillars) if norm_day_pillars else None
+
+    norm_day_stems: list[str] | None = (
+        [normalize_stem_zh(item, path="day_stem_in") for item in day_stem_in]
+        if day_stem_in
+        else None
+    )
+    day_stem_set = set(norm_day_stems) if norm_day_stems else None
+
+    norm_day_branches: list[str] | None = (
+        [normalize_branch_zh(item, path="day_branch_in") for item in day_branch_in]
+        if day_branch_in
+        else None
+    )
+    day_branch_set = set(norm_day_branches) if norm_day_branches else None
+
+    norm_month_branches: list[str] | None = (
+        [normalize_branch_zh(item, path="month_branch_in") for item in month_branch_in]
+        if month_branch_in
+        else None
+    )
+    month_branch_set = set(norm_month_branches) if norm_month_branches else None
+
+    norm_mansions_28: list[str] | None = (
+        [normalize_mansion_28_zh(item, path="mansion_28_in") for item in mansion_28_in]
+        if mansion_28_in
+        else None
+    )
+    mansion_28_set = set(norm_mansions_28) if norm_mansions_28 else None
+
+    has_reverse_filter = bool(day_pillar_set) or (
+        lunar_month is not None and lunar_day is not None
+    )
+    allowed_span_days = (
+        MAX_ALMANAC_REVERSE_WINDOW_DAYS
+        if has_reverse_filter
+        else MAX_ALMANAC_WINDOW_DAYS
+    )
+    span_days = (end - start).days + 1
+    if span_days > allowed_span_days:
+        raise ParameterError(
+            f"查询窗口跨度为 {span_days} 天，超过当前模式限制 {allowed_span_days} 天"
+            "（指定 day_pillar_in 或同时指定 lunar_month+lunar_day 时可扫描最长 3660 天）",
             [{"path": "end_date", "code": "window_span_exceeded"}],
         )
 
@@ -747,31 +887,64 @@ def scan_almanac_window(
     )
     exclude_clash_set = set(norm_exclude_clash) if norm_exclude_clash else None
 
-    # Pre-index solar terms across relevant years using cached almanac grids.
-    terms_by_date: dict[date, SolarTerm] = {}
-    for year in range(start.year - 1, end.year + 2):
-        for term in get_solar_terms_for_year(year, timezone):
-            term_date = _term_local_date(term)
-            if start <= term_date <= end and term_date not in terms_by_date:
-                terms_by_date[term_date] = term
+    # Lazy per-year solar-term index so selective reverse scans skip untouched years.
+    terms_by_year: dict[int, dict[date, SolarTerm]] = {}
+
+    def _term_on_date(civil_date: date) -> SolarTerm | None:
+        year = civil_date.year
+        cached = terms_by_year.get(year)
+        if cached is None:
+            year_map: dict[date, SolarTerm] = {}
+            for scan_year in (year - 1, year, year + 1):
+                for term in get_solar_terms_for_year(scan_year, timezone):
+                    term_date = _term_local_date(term)
+                    if term_date.year == year and term_date not in year_map:
+                        year_map[term_date] = term
+            terms_by_year[year] = year_map
+            cached = year_map
+        return cached.get(civil_date)
 
     matched_days: list[AlmanacDayFact] = []
     for offset in range(span_days):
         cur = start + timedelta(days=offset)
-        day_term: SolarTerm | None = terms_by_date.get(cur)
-        if only_solar_term_days and day_term is None:
-            continue
-
         day_gz = get_day_ganzhi(cur.year, cur.month, cur.day)
         day_stem, day_branch = day_gz[0], day_gz[1]
+        if day_pillar_set is not None and day_gz not in day_pillar_set:
+            continue
+        if day_stem_set is not None and day_stem not in day_stem_set:
+            continue
+        if day_branch_set is not None and day_branch not in day_branch_set:
+            continue
+
         clash_branch = BRANCH_CONFLICTS[day_branch]
         if exclude_clash_set is not None and clash_branch in exclude_clash_set:
             continue
 
+        mansion_fact: LunarMansionFact | None = None
+        if mansion_28_set is not None:
+            mansion_fact = compute_lunar_mansion_28(cur)
+            if mansion_fact["mansion"] not in mansion_28_set:
+                continue
+
+        lunar_raw: dict[str, object] | None = None
+        if lunar_month is not None or lunar_day is not None:
+            lunar_raw = dict(fast_lunar_dict(cur))
+            cur_lunar_month = int(str(lunar_raw["month"]))
+            cur_lunar_day = int(str(lunar_raw["day"]))
+            if lunar_month is not None and cur_lunar_month != lunar_month:
+                continue
+            if lunar_day is not None and cur_lunar_day != lunar_day:
+                continue
+
+        day_term: SolarTerm | None = _term_on_date(cur)
+        if only_solar_term_days and day_term is None:
+            continue
+
         noon = _resolve_local_noon(cur, timezone)
-        bazi_year = get_bazi_year(noon, timezone)
         month_ctx = get_bazi_month_context(noon, timezone)
         month_branch = str(month_ctx["branch"])
+        if month_branch_set is not None and month_branch not in month_branch_set:
+            continue
 
         jianchu = _compute_jianchu(day_branch, month_branch)
         if jianchu_filter_set is not None and jianchu["slug"] not in jianchu_filter_set:
@@ -783,18 +956,22 @@ def scan_almanac_window(
         if huangdao_only and not huangdao["is_huangdao"]:
             continue
 
+        bazi_year = get_bazi_year(noon, timezone)
         year_stem, year_branch = BaZiCalendar.calculate_year_pillar(bazi_year)
         month_stem, _ = BaZiCalendar.calculate_month_pillar_by_branch(
             bazi_year, month_branch
         )
 
-        lunar_raw = fast_lunar_dict(cur)
-        l_year = int(lunar_raw["year"])
-        l_month = int(lunar_raw["month"])
-        l_day = int(lunar_raw["day"])
+        if lunar_raw is None:
+            lunar_raw = dict(fast_lunar_dict(cur))
+        l_year = int(str(lunar_raw["year"]))
+        l_month = int(str(lunar_raw["month"]))
+        l_day = int(str(lunar_raw["day"]))
         l_leap = bool(lunar_raw["is_leap_month"])
         month_cn = f"{'闰' if l_leap else ''}{LUNAR_MONTH_NAMES[l_month]}"
         day_cn = LUNAR_DAY_NAMES[l_day]
+        if mansion_fact is None:
+            mansion_fact = compute_lunar_mansion_28(cur)
 
         star_res = daily_stars(noon, timezone)
         center_num = star_res["center_star_number"]
@@ -836,7 +1013,7 @@ def scan_almanac_window(
                 "intra_day_jie_transition": jie_transition,
                 "jianchu_12": jianchu,
                 "huangdao_12": huangdao,
-                "lunar_mansion_28": compute_lunar_mansion_28(cur),
+                "lunar_mansion_28": mansion_fact,
                 "daily_flying_star": {
                     "center_star_number": center_num,
                     "center_star_name": center_info["name"],
@@ -877,6 +1054,13 @@ def scan_almanac_window(
             "exclude_clash_branches": norm_exclude_clash,
             "only_solar_term_days": only_solar_term_days,
             "huangdao_only": huangdao_only,
+            "day_pillar_in": norm_day_pillars,
+            "day_stem_in": norm_day_stems,
+            "day_branch_in": norm_day_branches,
+            "month_branch_in": norm_month_branches,
+            "mansion_28_in": norm_mansions_28,
+            "lunar_month": lunar_month,
+            "lunar_day": lunar_day,
             "max_days": max_days,
         },
         "audit_provenance": {

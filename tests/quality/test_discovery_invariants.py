@@ -55,7 +55,7 @@ def _resolve_shared_input_props(
 
 def test_brief_never_hides_optional_params_or_omit_views_across_all_tools() -> None:
     """Zero (+N) input folding and zero _more_views view truncation across the entire catalog."""
-    assert len(all_catalog()) == 59
+    assert len(all_catalog()) == 60
     for spec in all_catalog():
         brief = describe_brief_spec(spec)
         input_sig = brief["input"]
@@ -294,7 +294,7 @@ def test_all_tools_declare_valid_input_modes_keywords_and_model_consistency() ->
     """Every tool declares non-empty valid input_modes/keywords consistent with request_model."""
     valid_modes = set(get_args(InputMode))
     catalog = all_catalog()
-    assert len(catalog) == 59
+    assert len(catalog) == 60
 
     for spec in catalog:
         assert spec.input_modes, f"{spec.name} missing input_modes"
@@ -745,6 +745,32 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         resolved = {k: _expand_shape(v) for k, v in rec["output_shape"].items()}
         assert resolved == by_name[rec["tool"]]["output_shape"], rec["tool"]
 
+    # Single-tool discovery also factors repeated internal sub-schemas losslessly
+    rel_brief = fatebridge.discover(tool="relationship_chart", detail="brief")
+    rel_shared = rel_brief.get("shared_output_shapes") or {}
+    assert rel_shared
+    assert _compact_bytes(rel_brief) < 25_000
+
+    def _expand_single(val: str) -> str:
+        while True:
+            nxt = ref_re.sub(lambda m: rel_shared.get(m.group(0), m.group(0)), val)
+            if nxt == val:
+                return nxt
+            val = nxt
+
+    assert {
+        k: _expand_single(v) for k, v in rel_brief["tools"][0]["output_shape"].items()
+    } == by_name["relationship_chart"]["output_shape"]
+
+    # Discovery recall & precision for return, profection, and synastry queries
+    sr_names = {r["tool"] for r in fatebridge.discover(q="solar_return")["tools"]}
+    assert "western_return" in sr_names
+    pr_names = {r["tool"] for r in fatebridge.discover(q="profections")["tools"]}
+    assert "hellenistic_timing" in pr_names
+    syn_names = {r["tool"] for r in fatebridge.discover(q="synastry")["tools"]}
+    assert "relationship_chart" in syn_names
+    assert "psychometrics_compare" not in syn_names
+
 
 def _unwrap_request_annotation(annotation: object) -> object:
     while get_origin(annotation) is Annotated:
@@ -1072,9 +1098,20 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
     assert "responses:dict[str,int(1..5)|null]" in ipip_opt
     assert "ratings:list[int(1..5)|null]" in ipip_opt
 
-    num_shape = fatebridge.discover(tool="numerology")["tools"][0]["output_shape"]
-    assert "innate_digit_counts: {digit_1" in num_shape["natal_grid"]
-    assert "codes: {i_code" in num_shape["life_code_triangle"]
+    num_res = fatebridge.discover(tool="numerology")
+    num_shared = num_res.get("shared_output_shapes") or {}
+    num_shape = num_res["tools"][0]["output_shape"]
+
+    def _expand_num(val: str) -> str:
+        ref_pat = re.compile(r"#(?:s|m)\d+\b")
+        while True:
+            nxt = ref_pat.sub(lambda m: num_shared.get(m.group(0), m.group(0)), val)
+            if nxt == val:
+                return nxt
+            val = nxt
+
+    assert "innate_digit_counts: {digit_1" in _expand_num(num_shape["natal_grid"])
+    assert "codes: {i_code" in _expand_num(num_shape["life_code_triangle"])
 
     # CanpingRow.segments self-recursion hits cycle guard cleanly
     canping_shape = fatebridge.discover(tool="canping")["tools"][0]["output_shape"]

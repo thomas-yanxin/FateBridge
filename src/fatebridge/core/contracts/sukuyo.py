@@ -123,12 +123,6 @@ class SukuyoSpecialWitness(PartialOutput):
     source_reference: dict[str, OpenJsonValue] | None = None
 
 
-class SukuyoSpecialCandidate(PartialOutput):
-    mansion: str | None = None
-    matched_labels: list[str] | None = None
-    applied_to_primary: bool | None = None
-
-
 class SukuyoSpecialDays(PartialOutput):
     ruleset_id: str | None = None
     selected_primary: str | None = None
@@ -870,6 +864,8 @@ class SuzhanOutput(ProjectedOutput):
 class SukuyoCompatibilityOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_type: str | None = None
+    birth_time_window: Object | None = None
+    coverage: Object | None = None
     candidate_relation_analysis: SukuyoCandidateAnalysis | None = None
     pair: str | None = None
     person1: Annotated[SukuyoPerson | None, FULL_FACT] = None

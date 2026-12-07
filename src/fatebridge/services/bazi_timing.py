@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from dateutil.tz import resolve_imaginary
 
@@ -68,6 +68,7 @@ from fatebridge.services.timing_uncertainty import (
     analyze_birth_time_range,
 )
 from fatebridge.utils.birth_input import PersonInfo
+from fatebridge.utils.birth_time_window import shichen_candidates_for_window
 from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.civil_time import (
     datetime_fromisoformat_preserving_offset as parse_iso_datetime,
@@ -90,6 +91,156 @@ __all__ = [
 ]
 
 
+def _collect_dayun_boundary_ranges_for_instants(
+    person: PersonInfo,
+    *,
+    instants: list[datetime],
+    timezone_name: str,
+    zi_hour_policy: ZiHourPolicy,
+    longitude: float | None,
+    solar_time_strategy: str,
+) -> tuple[
+    list[DayunBoundaryRange],
+    list[str],
+    set[Literal["forward", "backward"]],
+    bool,
+    list[str],
+]:
+    deduped: dict[datetime, datetime] = {}
+    for dt in instants:
+        deduped.setdefault(dt.astimezone(timezone.utc), dt)
+    ordered_samples = [deduped[k] for k in sorted(deduped)]
+    starts: dict[tuple[Literal["forward", "backward"], int, str], list[datetime]] = {}
+    ends: dict[tuple[Literal["forward", "backward"], int, str], list[datetime]] = {}
+    directions: set[Literal["forward", "backward"]] = set()
+    timeline_sigs: set[tuple[str, tuple[tuple[int, str], ...]]] = set()
+
+    for sample_dt in ordered_samples:
+        if bool(person.use_true_solar_time) and longitude is not None:
+            adj = calculate_solar_time_adjustment(
+                sample_dt, timezone_name, longitude, strategy=solar_time_strategy
+            )
+            solar_naive = sample_dt.replace(tzinfo=None) + timedelta(
+                minutes=adj["total_correction_minutes"]
+            )
+            pillars = BaZiCalendar.get_four_pillars(
+                solar_naive,
+                timezone_name=timezone_name,
+                civil_datetime=sample_dt,
+                zi_hour_policy=zi_hour_policy,
+            )
+        else:
+            pillars = BaZiCalendar.get_four_pillars(
+                sample_dt,
+                timezone_name=timezone_name,
+                civil_datetime=sample_dt,
+                zi_hour_policy=zi_hour_policy,
+            )
+        res = TimingAnalysis.resolve_dayun_start(
+            sample_dt, person.gender, timezone_name
+        )
+        tl = TimingAnalysis.build_dayun_timeline(
+            res, person.gender, pillars["month"], timezone_name
+        )
+        direction: Literal["forward", "backward"] = (
+            "forward" if res.forward_direction else "backward"
+        )
+        directions.add(direction)
+        sig_periods: list[tuple[int, str]] = []
+        for period in tl["periods"]:
+            period_num = int(period["period"])
+            pillar_str = str(period["pillar"])
+            sig_periods.append((period_num, pillar_str))
+            key = (direction, period_num, pillar_str)
+            starts.setdefault(key, []).append(
+                parse_iso_datetime(str(period["start"])).astimezone(timezone.utc)
+            )
+            ends.setdefault(key, []).append(
+                parse_iso_datetime(str(period["end"])).astimezone(timezone.utc)
+            )
+        timeline_sigs.add((direction, tuple(sig_periods)))
+
+    ranges: list[DayunBoundaryRange] = [
+        {
+            "direction": key[0],
+            "period": key[1],
+            "pillar": key[2],
+            "earliest_start_at": localize_datetime(
+                min(values, key=utc_ordering_key), timezone_name
+            ).isoformat(),
+            "latest_start_at": localize_datetime(
+                max(values, key=utc_ordering_key), timezone_name
+            ).isoformat(),
+            "earliest_end_at": localize_datetime(
+                min(ends[key], key=utc_ordering_key), timezone_name
+            ).isoformat(),
+            "latest_end_at": localize_datetime(
+                max(ends[key], key=utc_ordering_key), timezone_name
+            ).isoformat(),
+        }
+        for key, values in starts.items()
+    ]
+    return (
+        ranges,
+        [dt.isoformat() for dt in ordered_samples],
+        directions,
+        len(timeline_sigs) > 1,
+        [str(r["earliest_start_at"]) for r in ranges if r["period"] == 1],
+    )
+
+
+def _window_shichen_timing_candidates(
+    person: PersonInfo,
+    win_cands: list[dict[str, object]],
+    *,
+    zi_hour_policy: ZiHourPolicy,
+    changsheng_school: ChangshengSchool,
+    duty_profile: DutyProfile,
+) -> list[dict[str, object]]:
+    out: list[dict[str, object]] = []
+    for cand in win_cands:
+        cand_person = person.model_copy(
+            update={
+                "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
+                "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
+                "birth_second": None,
+                "birth_time_unknown": False,
+            }
+        )
+        ctx = build_birth_computation_context(
+            cand_person,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+        pillars = create_pillar_dict(ctx.birth_pillars)
+        nbt = ctx.normalized_birth_time
+        dayun_res = TimingAnalysis.resolve_dayun_start(
+            nbt.input_datetime, person.gender, nbt.timezone
+        )
+        dayun_tl = TimingAnalysis.build_dayun_timeline(
+            dayun_res,
+            person.gender,
+            ctx.birth_pillars["month"],
+            nbt.timezone,
+            periods=1,
+        )
+        out.append(
+            {
+                "slot_id": cand["slot_id"],
+                "shichen": cand["shichen"],
+                "time_range": cand["time_range"],
+                "overlap_range": cand["overlap_range"],
+                "hour_pillar": pillars["hour"],
+                "dayun_direction": (
+                    "forward" if dayun_res.forward_direction else "backward"
+                ),
+                "first_dayun": dayun_tl["periods"][0]["pillar"],
+            }
+        )
+    return out
+
+
 def calculate_bazi_timing_unified(
     person: PersonInfo,
     *,
@@ -103,6 +254,7 @@ def calculate_bazi_timing_unified(
     window_start: str | None = None,
     window_end: str | None = None,
     birth_time_uncertainty_minutes: int | None = None,
+    birth_time_window: list[str] | None = None,
     max_age_years: int | None = None,
     max_age_explicit: bool = False,
     year_boundary_policy: YearBoundaryPolicy = "lichun",
@@ -111,6 +263,177 @@ def calculate_bazi_timing_unified(
     duty_profile: DutyProfile = "sanming",
 ) -> dict[str, object]:
     """Dispatch unified bazi_timing calls across comprehensive, luck_cycles, yearly, monthly, daily, and hourly scopes."""
+    if birth_time_window is not None:
+        start_hm, end_hm = birth_time_window[0], birth_time_window[1]
+        win_cands = shichen_candidates_for_window(start_hm, end_hm)
+        if len(win_cands) == 1:
+            cand = win_cands[0]
+            resolved_person = person.model_copy(
+                update={
+                    "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
+                    "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
+                    "birth_second": None,
+                    "birth_time_unknown": False,
+                }
+            )
+            res = calculate_bazi_timing_unified(
+                resolved_person,
+                scope=scope,
+                analysis_year=analysis_year,
+                analysis_month=analysis_month,
+                analysis_age=analysis_age,
+                analysis_day=analysis_day,
+                analysis_hour=analysis_hour,
+                analysis_minute=analysis_minute,
+                window_start=window_start,
+                window_end=window_end,
+                birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+                max_age_years=max_age_years,
+                max_age_explicit=max_age_explicit,
+                year_boundary_policy=year_boundary_policy,
+                zi_hour_policy=zi_hour_policy,
+                changsheng_school=changsheng_school,
+                duty_profile=duty_profile,
+            )
+            win_info: dict[str, object] = {
+                "window": [start_hm, end_hm],
+                "shichen_count": 1,
+                "resolved_shichen": cand["shichen"],
+                "slot_id": cand["slot_id"],
+                "time_range": cand["time_range"],
+            }
+            if scope in {"comprehensive", "luck_cycles"} and start_hm != end_hm:
+                bctx = build_birth_computation_context(
+                    resolved_person,
+                    zi_hour_policy=zi_hour_policy,
+                    changsheng_school=changsheng_school,
+                    duty_profile=duty_profile,
+                )
+                nbt = bctx.normalized_birth_time
+                b_date = nbt.input_datetime.date()
+                sh, sm = int(start_hm[:2]), int(start_hm[3:5])
+                eh, em = int(end_hm[:2]), int(end_hm[3:5])
+                ep_dts = [
+                    dt
+                    for dt in (
+                        resolve_imaginary(
+                            localize_datetime(
+                                datetime(
+                                    b_date.year, b_date.month, b_date.day, sh, sm, 0
+                                ),
+                                nbt.timezone,
+                            )
+                        ),
+                        resolve_imaginary(
+                            localize_datetime(
+                                datetime(
+                                    b_date.year, b_date.month, b_date.day, eh, em, 59
+                                ),
+                                nbt.timezone,
+                            )
+                        ),
+                    )
+                    if isinstance(dt, datetime)
+                ]
+                boundary_ranges, _, _, _, _ = (
+                    _collect_dayun_boundary_ranges_for_instants(
+                        resolved_person,
+                        instants=ep_dts,
+                        timezone_name=nbt.timezone,
+                        zi_hour_policy=zi_hour_policy,
+                        longitude=nbt.longitude,
+                        solar_time_strategy=nbt.solar_time_strategy or "apparent",
+                    )
+                )
+                p1_ranges = [r for r in boundary_ranges if r["period"] == 1]
+                onset_interval: dict[str, str] | None = None
+                if p1_ranges:
+                    onset_interval = {
+                        "earliest_start_at": min(
+                            (
+                                parse_iso_datetime(r["earliest_start_at"])
+                                for r in p1_ranges
+                            ),
+                            key=utc_ordering_key,
+                        ).isoformat(),
+                        "latest_start_at": max(
+                            (
+                                parse_iso_datetime(r["latest_start_at"])
+                                for r in p1_ranges
+                            ),
+                            key=utc_ordering_key,
+                        ).isoformat(),
+                    }
+                if isinstance(res.get("dayun"), dict):
+                    dayun_d = dict(cast(dict[str, object], res["dayun"]))
+                    dayun_d["onset_interval"] = onset_interval
+                    res["dayun"] = dayun_d
+                if scope == "luck_cycles":
+                    res["dayun_boundary_ranges"] = boundary_ranges
+                res["status"] = "partial"
+                res["unavailable_fields"] = ["dayun_exact_onset_hour"]
+                res["coverage"] = {
+                    "mode": "birth_time_window",
+                    "window": [start_hm, end_hm],
+                    "shichen_count": 1,
+                    "resolved_shichen": cand["shichen"],
+                }
+            else:
+                res["status"] = "complete"
+                res["coverage"] = {
+                    "mode": "birth_time_window",
+                    "window": [start_hm, end_hm],
+                    "shichen_count": 1,
+                }
+            res["birth_time_window"] = win_info
+            return res
+
+        unknown_person = person.model_copy(
+            update={
+                "birth_hour": None,
+                "birth_minute": 0,
+                "birth_second": None,
+                "birth_time_unknown": True,
+            }
+        )
+        res = calculate_bazi_timing_unified(
+            unknown_person,
+            scope=scope,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_age=analysis_age,
+            analysis_day=analysis_day,
+            analysis_hour=analysis_hour,
+            analysis_minute=analysis_minute,
+            window_start=window_start,
+            window_end=window_end,
+            birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+            max_age_years=max_age_years,
+            max_age_explicit=max_age_explicit,
+            year_boundary_policy=year_boundary_policy,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+        res["status"] = "partial"
+        res["birth_time_window"] = {
+            "window": [start_hm, end_hm],
+            "shichen_count": len(win_cands),
+        }
+        cov = dict(cast(dict[str, object], res.get("coverage") or {}))
+        cov["mode"] = "birth_time_window"
+        cov["window"] = [start_hm, end_hm]
+        cov["shichen_count"] = len(win_cands)
+        res["coverage"] = cov
+        res["birth_time_window_candidates"] = _window_shichen_timing_candidates(
+            person,
+            win_cands,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+        return res
+
     del max_age_explicit
     if scope == "comprehensive":
         return calculate_comprehensive_timing(
@@ -461,88 +784,14 @@ def _unknown_hour_dayun_boundary_ranges(
                 sample_candidates.append(before)
             sample_candidates.append(term.moment)
 
-    deduped: dict[datetime, datetime] = {}
-    for dt in sample_candidates:
-        utc_key = dt.astimezone(timezone.utc)
-        deduped.setdefault(utc_key, dt)
-    ordered_samples = [deduped[k] for k in sorted(deduped)]
-
-    starts: dict[tuple[Literal["forward", "backward"], int, str], list[datetime]] = {}
-    ends: dict[tuple[Literal["forward", "backward"], int, str], list[datetime]] = {}
-    directions: set[Literal["forward", "backward"]] = set()
-    timeline_sigs: set[tuple[str, tuple[tuple[int, str], ...]]] = set()
-
-    for sample_dt in ordered_samples:
-        if bool(person.use_true_solar_time) and longitude is not None:
-            adj = calculate_solar_time_adjustment(
-                sample_dt, timezone_name, longitude, strategy=solar_time_strategy
-            )
-            solar_naive = sample_dt.replace(tzinfo=None) + timedelta(
-                minutes=adj["total_correction_minutes"]
-            )
-            pillars = BaZiCalendar.get_four_pillars(
-                solar_naive,
-                timezone_name=timezone_name,
-                civil_datetime=sample_dt,
-                zi_hour_policy=zi_hour_policy,
-            )
-        else:
-            pillars = BaZiCalendar.get_four_pillars(
-                sample_dt,
-                timezone_name=timezone_name,
-                civil_datetime=sample_dt,
-                zi_hour_policy=zi_hour_policy,
-            )
-        res = TimingAnalysis.resolve_dayun_start(
-            sample_dt, person.gender, timezone_name
-        )
-        tl = TimingAnalysis.build_dayun_timeline(
-            res, person.gender, pillars["month"], timezone_name
-        )
-        direction: Literal["forward", "backward"] = (
-            "forward" if res.forward_direction else "backward"
-        )
-        directions.add(direction)
-        sig_periods: list[tuple[int, str]] = []
-        for period in tl["periods"]:
-            period_num = int(period["period"])
-            pillar_str = str(period["pillar"])
-            sig_periods.append((period_num, pillar_str))
-            key = (direction, period_num, pillar_str)
-            starts.setdefault(key, []).append(
-                parse_iso_datetime(str(period["start"])).astimezone(timezone.utc)
-            )
-            ends.setdefault(key, []).append(
-                parse_iso_datetime(str(period["end"])).astimezone(timezone.utc)
-            )
-        timeline_sigs.add((direction, tuple(sig_periods)))
-
-    ranges: list[DayunBoundaryRange] = [
-        {
-            "direction": key[0],
-            "period": key[1],
-            "pillar": key[2],
-            "earliest_start_at": localize_datetime(
-                min(values, key=utc_ordering_key), timezone_name
-            ).isoformat(),
-            "latest_start_at": localize_datetime(
-                max(values, key=utc_ordering_key), timezone_name
-            ).isoformat(),
-            "earliest_end_at": localize_datetime(
-                min(ends[key], key=utc_ordering_key), timezone_name
-            ).isoformat(),
-            "latest_end_at": localize_datetime(
-                max(ends[key], key=utc_ordering_key), timezone_name
-            ).isoformat(),
-        }
-        for key, values in starts.items()
-    ]
-    return (
-        ranges,
-        [dt.isoformat() for dt in ordered_samples],
-        directions,
-        len(timeline_sigs) > 1,
-        [str(r["earliest_start_at"]) for r in ranges if r["period"] == 1],
+    ordered_samples = sample_candidates
+    return _collect_dayun_boundary_ranges_for_instants(
+        person,
+        instants=ordered_samples,
+        timezone_name=timezone_name,
+        zi_hour_policy=zi_hour_policy,
+        longitude=longitude,
+        solar_time_strategy=solar_time_strategy,
     )
 
 

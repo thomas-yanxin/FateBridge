@@ -138,11 +138,7 @@ def execute_with_receipt(
 
     with call_clock(controls.as_of) as clock, batch_cache_scope():
         clock_iso = clock.instant.isoformat().replace("+00:00", "Z")
-        cacheable = (
-            business_cache is not None
-            and not seed_was_generated
-            and not (seed_policy is not None and seed_policy.needs_seed(request))
-        )
+        cacheable = business_cache is not None and not seed_was_generated
         cache_key = (
             (spec.name, _request_cache_fingerprint(request), clock_iso)
             if cacheable

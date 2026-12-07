@@ -11,7 +11,10 @@ from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     apply_place_location,
 )
-from fatebridge.core.requests.birth import BirthDateShorthandMixin
+from fatebridge.core.requests.birth import (
+    BirthDateShorthandMixin,
+    BirthTimeWindowMixin,
+)
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.birth_input import (
     MAX_PERSON_BIRTH_YEAR,
@@ -28,7 +31,10 @@ def _default_traditions() -> list[TimelineTradition]:
 
 
 class CrossTraditionTimelineRequest(
-    TimeWindowMixin, BirthDateShorthandMixin, FateBridgeBaseRequest
+    BirthTimeWindowMixin,
+    TimeWindowMixin,
+    BirthDateShorthandMixin,
+    FateBridgeBaseRequest,
 ):
     """Request contract for chronological event alignment across requested traditions."""
 
@@ -152,10 +158,10 @@ class CrossTraditionTimelineRequest(
                     {"path": "birth_hour"},
                 )
         else:
-            if self.birth_hour is None:
+            if self.birth_hour is None and self.birth_time_window is None:
                 raise PydanticCustomError(
                     "missing_birth_hour",
-                    "缺少出生时辰 birth_hour；如确实未知请显式设置 birth_time_unknown=True",
+                    "缺少出生时辰 birth_hour；如确实未知请显式设置 birth_time_unknown=True 或提供 birth_time_window",
                     {"path": "birth_hour"},
                 )
             if (

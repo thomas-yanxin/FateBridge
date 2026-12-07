@@ -22,7 +22,7 @@
 
 FateBridge provides local Chinese metaphysics, astrology, and psychometrics calculations for AI applications through **MCP, REST API, CLI, and Python SDK**. Results include structured facts, time conventions, and execution receipts. No LLM API key is required.
 
-The current source exposes **59 business REST routes** (plus `POST /api/batch` and mounted Streamable HTTP MCP at `/mcp`). Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **59 capabilities** across **13 families**. The central catalog contains 59 entries, with 59 available through the CLI. Query live schemas via `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`; see [skills/fatebridge/SKILL.md](skills/fatebridge/SKILL.md) for agent consumption guidance.
+The current source exposes **60 business REST routes** (plus `POST /api/batch` and mounted Streamable HTTP MCP at `/mcp`). Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **60 capabilities** across **13 families**. The central catalog contains 60 entries, with 60 available through the CLI. Query live schemas via `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`; see [skills/fatebridge/SKILL.md](skills/fatebridge/SKILL.md) for agent consumption guidance.
 
 ## 60-second quick start
 

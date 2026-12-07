@@ -36,6 +36,7 @@ from fatebridge.core.fengshui.directions import (
     sitting_from_mountain,
     sitting_support,
 )
+from fatebridge.core.lunar_birth import resolve_lunar_birth_inputs
 from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.civil_clock import resolve_civil_clock
@@ -390,7 +391,15 @@ class MingguaRequest(_AwareClockInput):
     )
     birth_date: date | None = Field(
         default=None,
-        description="公历出生日期 YYYY-MM-DD；可改传 birth_year/month/day，与 effective_birth_year 互斥",
+        description="出生日期 YYYY-MM-DD（默认公历；若 birth_calendar='lunar' 则按农历日期自动换算公历）；可改传 birth_year/month/day，与 effective_birth_year 互斥",
+    )
+    birth_calendar: Literal["solar", "lunar"] | None = Field(
+        default=None,
+        description="出生日历体系：solar（默认公历）| lunar（农历，自动换算公历年月日）。",
+    )
+    birth_is_leap_month: bool | None = Field(
+        default=None,
+        description="农历闰月标志（仅 birth_calendar='lunar' 时有效）。",
     )
     birth_year: Year | None = Field(default=None, ge=1801, le=2199)
     birth_month: StrictInt | None = Field(default=None, ge=1, le=12)
@@ -410,6 +419,11 @@ class MingguaRequest(_AwareClockInput):
     year_boundary: Literal["lichun", "january_1"] = Field(
         default="lichun", description="命卦换年约定"
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _resolve_lunar_birth(cls, data: object) -> object:
+        return resolve_lunar_birth_inputs(data)
 
     @field_validator("birth_timezone")
     @classmethod

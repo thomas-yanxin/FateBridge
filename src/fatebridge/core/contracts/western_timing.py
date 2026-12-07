@@ -11,6 +11,7 @@ from fatebridge.core.contracts.base import (
     AUDIT_FACT,
     FULL_FACT,
     AuditOutput,
+    OpenJsonValue,
     PartialOutput,
     ProjectedOutput,
 )
@@ -641,6 +642,10 @@ class LunarReturnOutput(ReturnChart, ProjectedOutput):
 
 class TransitChartOutput(TransitChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
+    birth_time_window: dict[str, OpenJsonValue] | None = None
+    coverage: dict[str, OpenJsonValue] | None = None
+    unavailable_fields: list[str] | None = None
     analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     engine: str | None = None

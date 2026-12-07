@@ -308,3 +308,32 @@ def test_huangdao_12_and_exclude_jianchu_filters() -> None:
         assert day["jianchu_12"]["slug"] not in {"po", "wei"}
         assert day["huangdao_12"]["is_huangdao"] is True
         assert day["huangdao_12"]["category"] == "yellow"
+
+
+def test_almanac_window_omit_views_lossless_expansion() -> None:
+    import fatebridge
+
+    compact = fatebridge.run(
+        "almanac_window", {"start_date": "2026-02-01", "end_date": "2026-02-05"}
+    )
+    omitted = set(compact["run_metadata"]["omitted_views"])
+    assert {"flying_star_grid", "pillar_details", "jie_transition_details"} <= omitted
+    d0 = compact["days"][0]
+    assert "palace_stars" not in d0["daily_flying_star"]
+    assert "nayin" not in d0["day_pillar"]
+
+    full = fatebridge.run(
+        "almanac_window",
+        {"start_date": "2026-02-01", "end_date": "2026-02-05"},
+        include=["flying_star_grid", "pillar_details", "jie_transition_details"],
+    )
+    df0 = full["days"][0]
+    assert "palace_stars" in df0["daily_flying_star"]
+    assert "nayin" in df0["day_pillar"]
+    assert "xunkong" in df0["day_pillar"]
+    lichun = next(
+        d
+        for d in full["days"]
+        if d["solar_term_event"] and d["solar_term_event"]["name"] == "立春"
+    )
+    assert "before_month_pillar" in lichun["intra_day_jie_transition"]

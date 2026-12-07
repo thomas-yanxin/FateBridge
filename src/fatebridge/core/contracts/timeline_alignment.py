@@ -42,6 +42,7 @@ class TimelineCoverage(PartialOutput):
     window_start_utc: str | None = None
     window_end_utc: str | None = None
     birth_time_unknown: bool | None = None
+    birth_time_window: dict[str, JsonValue] | None = None
     gender: str | None = None
 
 
@@ -49,6 +50,7 @@ class TimelineSubjectProfile(PartialOutput):
     name: str | None = None
     birth_date: str | None = None
     birth_time_unknown: bool | None = None
+    birth_time_window: dict[str, JsonValue] | None = None
     gender: str | None = None
     birth_place: str | None = None
     birth_timezone: str | None = None
@@ -67,6 +69,7 @@ class CrossTraditionTimelineOutput(ProjectedOutput):
     status: Annotated[
         Literal["complete", "partial", "unavailable"] | None, FULL_FACT
     ] = None
+    birth_time_window: dict[str, JsonValue] | None = None
     subject_profile: TimelineSubjectProfile | None = None
     events: list[TimelineEvent] | None = None
     coverage: TimelineCoverage | None = None

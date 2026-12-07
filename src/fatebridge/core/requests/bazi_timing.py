@@ -12,6 +12,7 @@ from fatebridge.core.requests.base import OptionalAnalysisClockFields
 from fatebridge.core.requests.birth import (
     OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
     BaziClockRequest,
+    BirthTimeWindowMixin,
     OptionalUnknownBirthHourMixin,
 )
 from fatebridge.core.time_window import (
@@ -32,6 +33,7 @@ BaziTimingScope = Literal[
 
 
 class TimingAnalysisRequest(
+    BirthTimeWindowMixin,
     OptionalUnknownBirthHourMixin,
     TimeWindowMixin,
     OptionalAnalysisClockFields,

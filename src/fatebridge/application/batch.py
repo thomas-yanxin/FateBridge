@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import difflib
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Annotated, Any, Literal, cast
@@ -168,11 +168,32 @@ class BatchRequest(BaseModel):
         return self
 
 
+def _contains_from_reference(value: object) -> bool:
+    if isinstance(value, Mapping):
+        if "$from" in value:
+            return True
+        return any(_contains_from_reference(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_contains_from_reference(item) for item in value)
+    return False
+
+
 def _validate_defaults(
     specs_by_name: Mapping[str, ToolSpec], request: BatchRequest
 ) -> None:
     if not request.defaults:
         return
+    ref_issues: list[dict[str, object]] = [
+        {
+            "path": f"defaults.{key}",
+            "code": "unsupported_reference_in_defaults",
+            "message": f"defaults.{key} 不支持使用 $from 引用，请将 $from 放入 calls[].arguments",
+        }
+        for key, value in request.defaults.items()
+        if _contains_from_reference(value)
+    ]
+    if ref_issues:
+        raise ParameterError("defaults 不支持 $from 跨调用引用", ref_issues)
     known = [specs_by_name[c.tool] for c in request.calls if c.tool in specs_by_name]
     if not known:
         return
@@ -281,8 +302,46 @@ def _resolve_batch_call_ids(calls: Sequence[BatchCall]) -> list[str]:
     return resolved
 
 
+def _path_matches_omit_pattern(path: str, pattern: str) -> bool:
+    path_parts = path.split(".")
+    pat_parts = pattern.split(".")
+    if len(path_parts) < len(pat_parts):
+        return False
+    return all(
+        pat == "*" or seg == pat
+        for seg, pat in zip(path_parts, pat_parts, strict=False)
+    )
+
+
+def _omitted_view_hint(
+    root: JsonValue,
+    path: str,
+    prior_spec: ToolSpec | None,
+) -> str | None:
+    if prior_spec is not None:
+        for view_name, view in prior_spec.omit_views.items():
+            if any(_path_matches_omit_pattern(path, p) for p in view.paths):
+                return view_name
+    if isinstance(root, Mapping):
+        meta = root.get("run_metadata")
+        if isinstance(meta, Mapping):
+            omitted_views = meta.get("omitted_views")
+            if (
+                isinstance(omitted_views, list)
+                and AUDIT_VIEW_NAME in omitted_views
+                and (path == "run_metadata" or path.startswith("run_metadata."))
+            ):
+                return AUDIT_VIEW_NAME
+    return None
+
+
 def _resolve_dot_path(
-    root: JsonValue, path: str, *, arg_path: str, ref_id: str
+    root: JsonValue,
+    path: str,
+    *,
+    arg_path: str,
+    ref_id: str,
+    prior_spec: ToolSpec | None = None,
 ) -> JsonValue:
     segments = path.split(".")
     if not path or any(not seg or seg.strip() != seg for seg in segments):
@@ -296,6 +355,17 @@ def _resolve_dot_path(
     for seg in segments:
         if isinstance(cur, Mapping):
             if seg not in cur:
+                hint_view = _omitted_view_hint(root, path, prior_spec)
+                if hint_view is not None:
+                    raise _ref_error(
+                        f"引用调用 {ref_id!r} 的路径 {path!r} 默认已被省略（视图 {hint_view!r}），请在该前置调用添加 include=[{hint_view!r}]",
+                        arg_path,
+                        reference_id=ref_id,
+                        reference_path=path,
+                        missing_segment=seg,
+                        omitted_view=hint_view,
+                        required_include=[hint_view],
+                    )
                 raise _ref_error(
                     f"引用调用 {ref_id!r} 的结果中不存在路径 {path!r}",
                     arg_path,
@@ -341,6 +411,7 @@ def _resolve_value_references(
     arg_path: str,
     executed: Mapping[str, tuple[bool, JsonValue]],
     known_ids: frozenset[str],
+    executed_specs: Mapping[str, ToolSpec] | None = None,
 ) -> object:
     if isinstance(value, Mapping):
         if "$from" in value:
@@ -376,21 +447,65 @@ def _resolve_value_references(
                     dependency_id=ref_id,
                     reference_path=ref_path,
                 )
-            return _resolve_dot_path(prior, ref_path, arg_path=arg_path, ref_id=ref_id)
+            prior_spec = executed_specs.get(ref_id) if executed_specs else None
+            resolved_val = _resolve_dot_path(
+                prior,
+                ref_path,
+                arg_path=arg_path,
+                ref_id=ref_id,
+                prior_spec=prior_spec,
+            )
+            if (
+                resolved_val is None
+                and isinstance(prior, Mapping)
+                and prior.get("status") == "partial"
+            ):
+                extra: dict[str, object] = {
+                    "dependency_id": ref_id,
+                    "reference_path": ref_path,
+                    "upstream_status": "partial",
+                }
+                if isinstance(prior.get("candidates"), list):
+                    extra["candidates"] = prior["candidates"]
+                raise _ref_error(
+                    f"依赖调用 {ref_id!r} 返回 status='partial'，路径 {ref_path!r} 为 null（需先根据候选结果消歧）",
+                    arg_path,
+                    code="partial_dependency_value",
+                    **extra,
+                )
+            return resolved_val
         return {
             k: _resolve_value_references(
-                v, arg_path=f"{arg_path}.{k}", executed=executed, known_ids=known_ids
+                v,
+                arg_path=f"{arg_path}.{k}",
+                executed=executed,
+                known_ids=known_ids,
+                executed_specs=executed_specs,
             )
             for k, v in value.items()
         }
     if isinstance(value, list):
         return [
             _resolve_value_references(
-                item, arg_path=f"{arg_path}.{i}", executed=executed, known_ids=known_ids
+                item,
+                arg_path=f"{arg_path}.{i}",
+                executed=executed,
+                known_ids=known_ids,
+                executed_specs=executed_specs,
             )
             for i, item in enumerate(value)
         ]
     return deepcopy(value)
+
+
+_LunarConverterFn = Callable[..., Mapping[str, object]]
+_LUNAR_CONVERTER: _LunarConverterFn | None = None
+
+
+def register_lunar_converter(converter: _LunarConverterFn) -> None:
+    """Register the domain lunar-to-solar converter used when batching subset catalogs."""
+    global _LUNAR_CONVERTER
+    _LUNAR_CONVERTER = converter
 
 
 def _resolve_lunar_subjects(
@@ -400,7 +515,7 @@ def _resolve_lunar_subjects(
     shared_as_of: str,
     business_cache: BusinessCache,
 ) -> tuple[dict[str, SubjectProfile], dict[str, ParameterError]]:
-    """Expand any lunar SubjectProfile into solar Y/M/D using the catalog converter tool."""
+    """Expand any lunar SubjectProfile into solar Y/M/D without importing domain code."""
     if not any(p.birth_calendar == "lunar" for p in subjects.values()):
         return subjects, {}
     lunar_spec = next(
@@ -411,8 +526,13 @@ def _resolve_lunar_subjects(
         ),
         None,
     )
-    if lunar_spec is None:
-        return subjects, {}
+    converter = _LUNAR_CONVERTER
+    _issue_path_map = {
+        "lunar_year": "birth_year",
+        "lunar_month": "birth_month",
+        "lunar_day": "birth_day",
+        "is_leap_month": "birth_is_leap_month",
+    }
     resolved_subjects = dict(subjects)
     subject_errors: dict[str, ParameterError] = {}
     for key, profile in subjects.items():
@@ -427,28 +547,80 @@ def _resolve_lunar_subjects(
             )
             or "Asia/Shanghai"
         )
-        outcome = run_tool(
-            lunar_spec,
-            {
-                "lunar_year": profile.birth_year,
-                "lunar_month": profile.birth_month,
-                "lunar_day": profile.birth_day,
-                "is_leap_month": profile.birth_is_leap_month,
-                "timezone": tz,
-            },
-            as_of=shared_as_of,
-            business_cache=business_cache,
+        assert (
+            profile.birth_year is not None
+            and profile.birth_month is not None
+            and profile.birth_day is not None
         )
-        if outcome.failed:
+        converted: Mapping[str, object]
+        if converter is not None:
+            try:
+                converted = converter(
+                    profile.birth_year,
+                    profile.birth_month,
+                    profile.birth_day,
+                    is_leap_month=profile.birth_is_leap_month,
+                    timezone=tz,
+                )
+            except ParameterError as err:
+                remapped_issues = [
+                    {
+                        **issue,
+                        "path": (
+                            f"subjects.{key}.{_issue_path_map.get(str(issue.get('path') or ''), str(issue.get('path') or 'birth_calendar'))}"
+                        ),
+                    }
+                    for issue in (err.issues or [])
+                ]
+                subject_errors[key] = ParameterError(
+                    str(err),
+                    remapped_issues
+                    or [
+                        {
+                            "path": f"subjects.{key}.birth_calendar",
+                            "code": "invalid_lunar_options",
+                        }
+                    ],
+                )
+                continue
+        elif lunar_spec is not None:
+            outcome = run_tool(
+                lunar_spec,
+                {
+                    "lunar_year": profile.birth_year,
+                    "lunar_month": profile.birth_month,
+                    "lunar_day": profile.birth_day,
+                    "is_leap_month": profile.birth_is_leap_month,
+                    "timezone": tz,
+                },
+                as_of=shared_as_of,
+                business_cache=business_cache,
+            )
+            if outcome.failed:
+                subject_errors[key] = ParameterError(
+                    str(outcome.payload.get("error") or "农历生日换算失败"),
+                    list(
+                        cast(
+                            list[dict[str, object]],
+                            outcome.payload.get("issues") or [],
+                        )
+                    ),
+                )
+                continue
+            converted = outcome.payload
+        else:
             subject_errors[key] = ParameterError(
-                str(outcome.payload.get("error") or "农历生日换算失败"),
-                list(
-                    cast(list[dict[str, object]], outcome.payload.get("issues") or [])
-                ),
+                "当前工具目录未加载农历换算器，无法自动换算 birth_calendar='lunar'",
+                [
+                    {
+                        "path": f"subjects.{key}.birth_calendar",
+                        "code": "lunar_converter_unavailable",
+                    }
+                ],
             )
             continue
-        if outcome.payload.get("status") == "partial":
-            candidates = outcome.payload.get("candidates")
+        if converted.get("status") == "partial":
+            candidates = converted.get("candidates")
             subject_errors[key] = ParameterError(
                 "出生农历日期位于闰月年份且未指定 birth_is_leap_month，存在多个同名日期候选",
                 [
@@ -460,12 +632,22 @@ def _resolve_lunar_subjects(
                 ],
             )
             continue
+        solar_year = converted["solar_year"]
+        solar_month = converted["solar_month"]
+        solar_day = converted["solar_day"]
+        solar_date = converted["solar_date"]
+        assert (
+            isinstance(solar_year, int)
+            and isinstance(solar_month, int)
+            and isinstance(solar_day, int)
+            and isinstance(solar_date, str)
+        )
         updated = profile.model_copy(
             update={
-                "birth_year": int(cast(int, outcome.payload["solar_year"])),
-                "birth_month": int(cast(int, outcome.payload["solar_month"])),
-                "birth_day": int(cast(int, outcome.payload["solar_day"])),
-                "birth_date": str(outcome.payload["solar_date"]),
+                "birth_year": solar_year,
+                "birth_month": solar_month,
+                "birth_day": solar_day,
+                "birth_date": solar_date,
                 "birth_calendar": "solar",
                 "birth_is_leap_month": None,
             }
@@ -496,6 +678,7 @@ def execute_batch(
     call_ids = _resolve_batch_call_ids(request.calls)
     known_ids = frozenset(call_ids)
     executed: dict[str, tuple[bool, JsonValue]] = {}
+    executed_specs: dict[str, ToolSpec] = {}
 
     with batch_cache_scope():
         effective_subjects, subject_errors = _resolve_lunar_subjects(
@@ -536,6 +719,7 @@ def execute_batch(
                         arg_path=f"arguments.{k}",
                         executed=executed,
                         known_ids=known_ids,
+                        executed_specs=executed_specs,
                     )
                     for k, v in call.arguments.items()
                 }
@@ -618,6 +802,7 @@ def execute_batch(
 
             succeeded += 1
             executed[call_id] = (True, outcome.payload)
+            executed_specs[call_id] = spec
             results.append(
                 {
                     "id": call_id,

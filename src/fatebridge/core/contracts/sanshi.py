@@ -7,6 +7,17 @@ from typing import Annotated
 
 from pydantic import BaseModel, JsonValue, ValidationInfo, model_validator
 
+from fatebridge.core.contracts._sanshi_validation import (
+    as_mapping,
+    assert_same_field,
+)
+from fatebridge.core.contracts._sanshi_validation import get_nested as _get
+from fatebridge.core.contracts._sanshi_validation import has_field as _has
+from fatebridge.core.contracts._sanshi_validation import (
+    require_branch,
+    require_stem,
+    valid_ganzhi,
+)
 from fatebridge.core.contracts.base import (
     FULL_FACT,
     AuditOutput,
@@ -196,41 +207,16 @@ class SanshiSynthesis(PartialOutput):
     noble_source_assessment: NobleSourceAssessment | None = None
 
 
-def _get(obj: object, *parts: str) -> object:
-    cur: object = obj
-    for part in parts:
-        cur = cur.get(part) if isinstance(cur, Mapping) else getattr(cur, part, None)
-        if cur is None:
-            break
-    return cur
-
-
-def _has(obj: object, name: str) -> bool:
-    if isinstance(obj, BaseModel):
-        return name in obj.model_fields_set
-    return isinstance(obj, Mapping) and name in obj
-
-
 def _same(obj: object, field: str, expected: object) -> None:
-    actual = _get(obj, *field.split("."))
-    if actual is not None and actual != expected:
-        raise ValueError(f"六壬金口诀同次计算依据不一致：{field}")
+    assert_same_field(obj, field, expected, message="六壬金口诀同次计算依据不一致")
 
 
 def _branch(value: object) -> str | None:
-    if value is None:
-        return None
-    if not isinstance(value, str) or value not in EARTHLY_BRANCHES:
-        raise ValueError("六壬金口诀支位须为十二地支")
-    return value
+    return require_branch(value, message="六壬金口诀支位须为十二地支")
 
 
 def _stem(value: object) -> str | None:
-    if value is None:
-        return None
-    if not isinstance(value, str) or value not in HEAVENLY_STEMS:
-        raise ValueError("六壬金口诀日干须为十天干")
-    return value
+    return require_stem(value, message="六壬金口诀日干须为十天干")
 
 
 def _day(pillars: object) -> str | None:
@@ -239,10 +225,7 @@ def _day(pillars: object) -> str | None:
     if a is None or b is None:
         return None
     value = a + b
-    try:
-        sexagenary_index_for(value)
-    except KeyError as exc:
-        raise ValueError("六壬金口诀占日须为有效六十甲子") from exc
+    valid_ganzhi(value, message="六壬金口诀占日须为有效六十甲子")
     return value
 
 
@@ -447,12 +430,7 @@ def _liuren(
             ("emptiness_evidence", "day_ganzhi"),
         )
     ):
-        board_dict = (
-            board.model_dump(exclude_unset=True)
-            if isinstance(board, BaseModel)
-            else dict(board) if isinstance(board, Mapping) else {}
-        )
-        validate_selection(board_dict, _day(pillars))
+        validate_selection(as_mapping(board), _day(pillars))
 
     align_branch_relations(board, pillars)
     align_day_placements(board, _day(pillars))

@@ -1846,6 +1846,7 @@ class HamburgMidpointChartOutput(ProjectedOutput):
 class RelationshipChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: Literal["complete", "partial"] | None = None
+    birth_time_window: dict[str, OpenJsonValue] | None = None
     coverage: dict[str, OpenJsonValue] | None = None
     unavailable_fields: list[str] | None = None
     time_sensitive_aspects: list[ChartAspect] | None = None

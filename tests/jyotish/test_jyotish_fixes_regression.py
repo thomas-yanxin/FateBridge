@@ -664,7 +664,7 @@ def test_jyotish_leap_second_60_and_location_provenance_ssot() -> None:
         "moon_longitude"
     ] == pytest.approx(moon_longitude(birth_prev_min)["moon_longitude"], abs=1e-9)
 
-    # Location provenance SSOT: default_new_delhi vs explicit_coordinates vs birth_place
+    # Location provenance SSOT: missing_coordinates vs explicit_coordinates vs birth_place vs omitted
     base_tz = {
         "birth_year": 1990,
         "birth_month": 5,
@@ -673,8 +673,9 @@ def test_jyotish_leap_second_60_and_location_provenance_ssot() -> None:
         "birth_minute": 30,
         "birth_timezone": "+05:30",
     }
-    vc_default = fatebridge.run("vedic_chart", base_tz)
-    assert vc_default["person_info"]["location_source"] == "default_new_delhi"
+    vc_missing = fatebridge.run("vedic_chart", base_tz)
+    assert vc_missing["error_code"] == "validation_error"
+    assert vc_missing["issues"][0]["code"] == "missing_coordinates"
     vc_explicit = fatebridge.run(
         "vedic_chart",
         {**base_tz, "birth_longitude": 77.2090, "birth_latitude": 28.6139},
@@ -693,5 +694,17 @@ def test_jyotish_leap_second_60_and_location_provenance_ssot() -> None:
     )
     assert vc_place["person_info"]["location_source"] == "birth_place"
 
-    vd_default = fatebridge.run("vimshottari_dasha", {**base_tz, "analysis_year": 2026})
-    assert vd_default["person_info"]["location_source"] == "default_new_delhi"
+    vd_omitted = fatebridge.run(
+        "vimshottari_dasha",
+        {**base_tz, "analysis_year": 2026},
+        include=["coverage", "chara", "ashtottari"],
+    )
+    assert "error" not in vd_omitted
+    assert vd_omitted["status"] == "partial"
+    assert vd_omitted["person_info"]["location_source"] == "omitted"
+    assert vd_omitted["person_info"]["birth_longitude"] is None
+    assert vd_omitted["person_info"]["birth_latitude"] is None
+    assert vd_omitted["chara"] is None
+    assert vd_omitted["ashtottari"]["applicable"] is None
+    assert vd_omitted["coverage"]["mode"] == "missing_coordinates"
+    assert vd_omitted["timeline"]

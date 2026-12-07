@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any, Literal
 
 from fatebridge.core.sukuyo.calendar import _basis_parameters as basis_parameters
@@ -13,6 +14,8 @@ from fatebridge.core.sukuyo.sanjiu import (
 )
 from fatebridge.core.sukuyo.suzhan import build_suzhan_result
 from fatebridge.core.sukuyo.texts import palace_reference
+from fatebridge.utils.birth_time_window import sample_window_times
+from fatebridge.utils.civil_clock import resolve_civil_day_probes
 from fatebridge.utils.house_systems import OfflineHouseSystem
 
 
@@ -80,6 +83,46 @@ def calculate_suzhan_analysis(
     )
 
 
+def _resolve_sukuyo_window_time(
+    *,
+    year: int,
+    month: int,
+    day: int,
+    hour: int | None,
+    minute: int,
+    tz: str | None,
+    window: list[str] | None,
+    offset_hours: int,
+) -> tuple[str | None, dict[str, Any] | None]:
+    if window is None:
+        return (f"{hour:02d}:{minute:02d}:00" if hour is not None else None), None
+    pts = tuple(
+        (h, m, 0) for h, m in sample_window_times(window[0], window[1], step_minutes=30)
+    )
+    probes = resolve_civil_day_probes(year, month, day, tz or "+08:00", pts)
+    host_dates = {
+        (
+            dt.replace(tzinfo=None)
+            + timedelta(hours=offset_hours)
+            - (dt.utcoffset() or timedelta(0))
+        ).date()
+        for _, dt in probes
+    }
+    if len(host_dates) == 1:
+        h0, m0, _ = pts[0]
+        return f"{h0:02d}:{m0:02d}:00", {
+            "window": list(window),
+            "sample_count": len(probes),
+            "host_date_invariant": True,
+        }
+    return None, {
+        "window": list(window),
+        "sample_count": len(probes),
+        "host_date_invariant": False,
+        "possible_host_dates": [d.isoformat() for d in sorted(host_dates)],
+    }
+
+
 def calculate_sukuyo_compatibility(
     *,
     person1_name: str | None = None,
@@ -87,6 +130,7 @@ def calculate_sukuyo_compatibility(
     person1_birth_month: int,
     person1_birth_day: int,
     person1_birth_hour: int | None = None,
+    person1_birth_time_window: list[str] | None = None,
     person1_birth_minute: int = 0,
     person1_birth_timezone: str | None = None,
     person2_name: str | None = None,
@@ -94,6 +138,7 @@ def calculate_sukuyo_compatibility(
     person2_birth_month: int,
     person2_birth_day: int,
     person2_birth_hour: int | None = None,
+    person2_birth_time_window: list[str] | None = None,
     person2_birth_minute: int = 0,
     person2_birth_timezone: str | None = None,
     leap_month_policy: str = "unresolved",
@@ -108,21 +153,32 @@ def calculate_sukuyo_compatibility(
     """按显式宿主历法月日定本命宿，依T1299三九法返回双向关系。"""
     p1_name = person1_name or "甲方"
     p2_name = person2_name or "乙方"
+    basis_offset, _, _, _ = basis_parameters(calendar_basis)
     p1_date = (
         f"{person1_birth_year:04d}-{person1_birth_month:02d}-{person1_birth_day:02d}"
     )
-    p1_time = (
-        f"{person1_birth_hour:02d}:{person1_birth_minute:02d}:00"
-        if person1_birth_hour is not None
-        else None
+    p1_time, p1_win_meta = _resolve_sukuyo_window_time(
+        year=person1_birth_year,
+        month=person1_birth_month,
+        day=person1_birth_day,
+        hour=person1_birth_hour,
+        minute=person1_birth_minute,
+        tz=person1_birth_timezone,
+        window=person1_birth_time_window,
+        offset_hours=basis_offset,
     )
     p2_date = (
         f"{person2_birth_year:04d}-{person2_birth_month:02d}-{person2_birth_day:02d}"
     )
-    p2_time = (
-        f"{person2_birth_hour:02d}:{person2_birth_minute:02d}:00"
-        if person2_birth_hour is not None
-        else None
+    p2_time, p2_win_meta = _resolve_sukuyo_window_time(
+        year=person2_birth_year,
+        month=person2_birth_month,
+        day=person2_birth_day,
+        hour=person2_birth_hour,
+        minute=person2_birth_minute,
+        tz=person2_birth_timezone,
+        window=person2_birth_time_window,
+        offset_hours=basis_offset,
     )
     contexts = [
         calendar_mansion(
@@ -188,4 +244,12 @@ def calculate_sukuyo_compatibility(
     }
     if calendar_basis != "chinese_hko_utc08":
         result["calendar_basis"] = calendar_basis
+    win_meta = {
+        k: v
+        for k, v in (("person1", p1_win_meta), ("person2", p2_win_meta))
+        if v is not None
+    }
+    if win_meta:
+        result["birth_time_window"] = win_meta
+        result["coverage"] = {"mode": "birth_time_window", "persons": win_meta}
     return result

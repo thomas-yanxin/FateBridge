@@ -55,15 +55,6 @@ class RelationEvidence(PartialOutput):
     tomb_branch: str | None = None
 
 
-class GroupEvidence(PartialOutput):
-    kind: GroupKind | None = None
-    positions: list[str] | None = None
-    branches: list[str] | None = None
-    bureau: str | None = None
-    arched: str | None = None
-    effect_status: Literal["relation_only"] | None = None
-
-
 class DominantStructure(PartialOutput):
     key: str | None = None
     label: str | None = None
@@ -665,6 +656,10 @@ class BaziBirthChartOutput(_BaziUnifiedNatalBase):
 
 class BaziCompatibilityOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
+    birth_time_window: Object | None = None
+    birth_time_window_candidates: Object | None = None
+    unavailable_fields: list[str] | None = None
     coverage: Object | None = None
     relationship_type: (
         Literal["general", "marriage", "friendship", "business", "family"] | None
@@ -686,6 +681,10 @@ class BaziCompatibilityOutput(ProjectedOutput):
 
 class BaziTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: str | None = None
+    birth_time_window: Object | None = None
+    birth_time_window_candidates: Object | None = None
+    unavailable_fields: list[str] | None = None
     analysis_calendar: Object | None = None
     analysis_context: AnalysisReference | None = None
     analysis_type: str | None = None
@@ -772,6 +771,12 @@ class BaziHourlyTimelineItem(BaziTimelineItemBase):
 
 class BaziLuckCyclesOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: str | None = None
+    birth_time_window: Object | None = None
+    birth_time_window_candidates: Object | None = None
+    coverage: Object | None = None
+    unavailable_fields: list[str] | None = None
+    dayun_boundary_ranges: list[Object] | None = None
     analysis_context: AnalysisReference | None = None
     analysis_type: str | None = None
     birth_time_sensitivity: BirthTimeSensitivity | None = None
@@ -786,6 +791,11 @@ class BaziLuckCyclesOutput(ProjectedOutput):
 
 class BaziYearlyTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: str | None = None
+    birth_time_window: Object | None = None
+    birth_time_window_candidates: Object | None = None
+    coverage: Object | None = None
+    unavailable_fields: list[str] | None = None
     analysis_context: AnalysisReference | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
@@ -798,6 +808,10 @@ class BaziYearlyTimingOutput(ProjectedOutput):
 
 class BaziMonthlyTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: str | None = None
+    birth_time_window: Object | None = None
+    birth_time_window_candidates: Object | None = None
+    unavailable_fields: list[str] | None = None
     analysis_calendar: Object | None = None
     analysis_context: AnalysisReference | None = None
     analysis_type: str | None = None
@@ -815,6 +829,11 @@ class BaziMonthlyTimingOutput(ProjectedOutput):
 
 class BaziDailyTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: str | None = None
+    birth_time_window: Object | None = None
+    birth_time_window_candidates: Object | None = None
+    coverage: Object | None = None
+    unavailable_fields: list[str] | None = None
     analysis_calendar: Object | None = None
     analysis_context: AnalysisReference | None = None
     analysis_type: str | None = None
@@ -829,6 +848,8 @@ class BaziDailyTimingOutput(ProjectedOutput):
 class BaziHourlyTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: str | None = None
+    birth_time_window: Object | None = None
+    birth_time_window_candidates: Object | None = None
     coverage: Object | None = None
     unavailable_fields: list[str] | None = None
     analysis_calendar: Object | None = None
@@ -847,6 +868,9 @@ class BaziTimingUnifiedOutput(ProjectedOutput):
 
     run_metadata: RunMetadata | None = None
     status: str | None = None
+    birth_time_window: Object | None = None
+    birth_time_window_candidates: Object | None = None
+    dayun_boundary_ranges: list[Object] | None = None
     analysis_calendar: Object | None = None
     analysis_context: Annotated[AnalysisReference | None, FULL_FACT] = None
     analysis_type: str | None = None

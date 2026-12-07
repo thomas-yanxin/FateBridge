@@ -8,7 +8,10 @@ from pydantic import ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
-from fatebridge.core.requests.birth import BirthDateShorthandMixin
+from fatebridge.core.requests.birth import (
+    BirthDateShorthandMixin,
+    BirthTimeWindowMixin,
+)
 from fatebridge.utils.birth_input import (
     MAX_PERSON_BIRTH_YEAR,
     MIN_PERSON_BIRTH_YEAR,
@@ -57,7 +60,9 @@ class RectificationEvent(StrictNumericBaseModel):
         return self
 
 
-class BirthTimeRectificationRequest(BirthDateShorthandMixin, FateBridgeBaseRequest):
+class BirthTimeRectificationRequest(
+    BirthTimeWindowMixin, BirthDateShorthandMixin, FateBridgeBaseRequest
+):
     """Request contract for deterministic cross-tradition birth-time candidate diff & rectification."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
@@ -125,6 +130,18 @@ class BirthTimeRectificationRequest(BirthDateShorthandMixin, FateBridgeBaseReque
 
     @model_validator(mode="after")
     def _validate_rectification_inputs(self) -> BirthTimeRectificationRequest:
+        if self.birth_time_window is not None:
+            if (
+                "start_hour" in self.model_fields_set
+                or "end_hour" in self.model_fields_set
+            ):
+                raise PydanticCustomError(
+                    "conflicting_birth_time_window",
+                    "birth_time_window 不能与 start_hour / end_hour 同时提供",
+                    {"path": "birth_time_window"},
+                )
+            self.start_hour = int(self.birth_time_window[0][:2])
+            self.end_hour = int(self.birth_time_window[1][:2])
         if self.start_hour > self.end_hour:
             raise PydanticCustomError(
                 "invalid_hour_range",

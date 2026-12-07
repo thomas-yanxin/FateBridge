@@ -294,12 +294,6 @@ class MeihuaTimeCastAnalysisContext(PartialOutput):
     question: JsonValue | str | None = None
 
 
-class MeihuaCastAnalysisContext(PartialOutput):
-    casting: str | None = None
-    interpretation_topic: str | None = None
-    question: JsonValue | str | None = None
-
-
 class FourGuaAnalysisContext(PartialOutput):
     taiyang: str | None = None
     shaoyin: str | None = None
