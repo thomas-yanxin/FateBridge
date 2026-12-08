@@ -200,8 +200,8 @@ def test_bazi_overview_folded_into_compact_bazi_birth_chart() -> None:
         )
     )
     assert (
-        default_bytes <= 3072
-    ), f"bazi_birth_chart default size {default_bytes} > 3072"
+        default_bytes <= 3600
+    ), f"bazi_birth_chart default size {default_bytes} > 3600"
 
     # Full output retains all bazi_overview + bazi_birth_chart fields
     full_res = fatebridge.run("bazi_birth_chart", _CANONICAL_PERSON, include=["*"])

@@ -561,6 +561,53 @@ def run(argv: list[str] | None = None) -> int:
                 2,
             )
     relaxed = set(request_data) if request_data is not None else set()
+    if command not in BUILTIN_CLI_COMMANDS and not wants_help:
+        flag_names = {
+            t.split("=", 1)[0].lstrip("-").replace("-", "_")
+            for t in tokens
+            if t.startswith("--") and t != "--"
+        }
+        for prefix in ("", "person1_", "person2_", "inner_", "outer_"):
+            if f"{prefix}birth_date" in flag_names:
+                relaxed.update(
+                    {
+                        f"{prefix}birth_year",
+                        f"{prefix}birth_month",
+                        f"{prefix}birth_day",
+                    }
+                )
+            if any(
+                f"{prefix}{k}" in flag_names
+                for k in ("birth_time", "birth_time_unknown", "birth_time_window")
+            ):
+                relaxed.update(
+                    {
+                        f"{prefix}birth_hour",
+                        f"{prefix}birth_minute",
+                        f"{prefix}birth_second",
+                    }
+                )
+        if "analysis_datetime" in flag_names:
+            relaxed.update(
+                {
+                    "analysis_year",
+                    "analysis_month",
+                    "analysis_day",
+                    "analysis_hour",
+                    "analysis_minute",
+                    "analysis_second",
+                }
+            )
+        if "analysis_date" in flag_names:
+            relaxed.update({"analysis_year", "analysis_month", "analysis_day"})
+        if "analysis_time" in flag_names:
+            relaxed.update({"analysis_hour", "analysis_minute", "analysis_second"})
+        if "lunar_date" in flag_names:
+            relaxed.update({"lunar_year", "lunar_month", "lunar_day"})
+        if "target_date" in flag_names:
+            relaxed.update({"target_year", "target_month", "target_day"})
+        if "action" in flag_names:
+            relaxed.update({"ratings", "responses"})
     parser = build_parser(
         relaxed,
         command=command,
@@ -692,10 +739,10 @@ def run(argv: list[str] | None = None) -> int:
                 output_bytes=len(serialized_bytes),
             )
             _emit_json(receipt, pretty=args.pretty)
-            return 0
+            return 1 if outcome.payload.get("status") == "error" else 0
 
         print(serialized)
-        return 0
+        return 1 if outcome.payload.get("status") == "error" else 0
 
     if args.command in {"list", "discover"}:
         from fatebridge.application.discovery import (

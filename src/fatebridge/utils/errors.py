@@ -277,16 +277,61 @@ class LocalClockError(ValueError):
         self.issues = issues
 
 
+_SEMANTIC_TOOL_ALIASES: dict[str, tuple[str, ...]] = {
+    "western_chart": ("astrology_chart", "western_specialized_chart"),
+    "natal_chart": (
+        "astrology_chart",
+        "bazi_birth_chart",
+        "ziwei_birth_chart",
+        "vedic_chart",
+    ),
+    "birth_chart": (
+        "bazi_birth_chart",
+        "astrology_chart",
+        "ziwei_birth_chart",
+        "vedic_chart",
+    ),
+    "bazi": ("bazi_birth_chart", "bazi_timing", "bazi_compatibility"),
+    "ziwei": ("ziwei_birth_chart", "ziwei_timing", "ziwei_compatibility"),
+    "vedic": ("vedic_chart", "vimshottari_dasha", "vedic_compatibility"),
+    "vedic_natal": ("vedic_chart",),
+    "mbti": ("jungian_type",),
+    "big_five": ("ipip_big_five",),
+    "synastry": ("relationship_chart", "bazi_compatibility"),
+    "composite": ("relationship_chart",),
+    "almanac": ("almanac_window",),
+    "zeji": ("almanac_window", "date_window_search"),
+    "fengshui": (
+        "fengshui_assess",
+        "fengshui_school_analysis",
+        "fengshui_flying_stars",
+    ),
+    "horary": ("western_event_chart",),
+    "lunar": ("lunar_to_solar",),
+    "rectification": ("birth_time_rectification",),
+    "birth_rectification": ("birth_time_rectification",),
+    "timeline": ("cross_tradition_timeline", "solar_term_timeline"),
+    "numerology": ("life_numerology_profile", "life_numerology_timing"),
+}
+
+
 def unknown_tool_issue(
     tool: str,
     candidates: Iterable[str],
     *,
     path: str = "tool",
 ) -> dict[str, object]:
-    """Build the shared unknown-tool diagnostic issue with fuzzy suggestions."""
-    suggestions = difflib.get_close_matches(
-        tool, sorted(set(candidates)), n=5, cutoff=0.4
-    )
+    """Build the shared unknown-tool diagnostic issue with semantic + fuzzy suggestions."""
+    candidate_set = set(candidates)
+    candidate_list = sorted(candidate_set)
+    normalized = tool.strip().lower().replace("-", "_").replace(" ", "_")
+    semantic = [
+        item
+        for item in _SEMANTIC_TOOL_ALIASES.get(normalized, ())
+        if item in candidate_set
+    ]
+    fuzzy = difflib.get_close_matches(tool, candidate_list, n=5, cutoff=0.4)
+    suggestions = list(dict.fromkeys([*semantic, *fuzzy]))[:5]
     issue: dict[str, object] = {"path": path, "code": UNKNOWN_TOOL_ERROR_CODE}
     if suggestions:
         issue["constraints"] = {"suggestions": suggestions}
@@ -317,6 +362,22 @@ _EXTRA_FIELD_SYNONYMS: dict[str, tuple[str, ...]] = {
     "birth_place_name": ("birth_place",),
     "place_name": ("analysis_place", "birth_place"),
     "place": ("analysis_place", "birth_place"),
+    "dob": ("birth_date",),
+    "birthdate": ("birth_date",),
+    "birthday": ("birth_date",),
+    "birth_time_range": ("birth_time_window",),
+    "window": ("birth_time_window",),
+    "sex": ("gender",),
+    "question": ("topic",),
+    "query": ("q", "topic"),
+    "q_text": ("q",),
+    "date": ("birth_date", "analysis_date", "target_date"),
+    "time": ("birth_time", "analysis_time"),
+    "datetime": ("analysis_datetime",),
+    "start_date": ("window_start", "start_year"),
+    "end_date": ("window_end", "end_year"),
+    "person1": ("person1_birth_date", "inner_birth_date"),
+    "person2": ("person2_birth_date", "outer_birth_date"),
     "return_place": ("analysis_place",),
     "return_longitude": ("analysis_longitude",),
     "return_latitude": ("analysis_latitude",),
@@ -711,12 +772,19 @@ def handle_calculation_error(
             504,
             True,
         )
-    else:
+    elif type(error).__name__ == "OutputContractError":
         message, code, status, retryable = (
-            "暂时不可用，请稍后重试",
+            "输出契约校验失败，非暂时性故障，请检查输入或联系维护者",
             INTERNAL_ERROR_CODE,
             500,
-            True,
+            False,
+        )
+    else:
+        message, code, status, retryable = (
+            "内部计算错误，非暂时性故障",
+            INTERNAL_ERROR_CODE,
+            500,
+            False,
         )
     return {
         "error": f"{operation}{message}",

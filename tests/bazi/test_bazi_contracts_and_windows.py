@@ -360,11 +360,19 @@ def test_bazi_and_calendar_evidence_views_work_for_both_include_and_fields(
     canonical = execute_with_receipt(spec, spec.request_model(**payload))
 
     for view_name in views:
-        view_payload = (
-            {**payload, "birth_time_uncertainty_minutes": 30}
-            if tool_name == "bazi_timing" and view_name == "birth_time_sensitivity"
-            else payload
-        )
+        if tool_name == "bazi_timing" and view_name == "birth_time_sensitivity":
+            view_payload = {**payload, "birth_time_uncertainty_minutes": 30}
+        elif tool_name == "bazi_timing" and view_name == "dayun_boundary_ranges":
+            view_payload = {
+                **{
+                    k: v
+                    for k, v in payload.items()
+                    if k not in {"birth_hour", "birth_minute", "birth_time"}
+                },
+                "birth_time_unknown": True,
+            }
+        else:
+            view_payload = payload
         view_canonical = (
             execute_with_receipt(spec, spec.request_model(**view_payload))
             if view_payload is not payload
@@ -388,7 +396,7 @@ def test_solar_terms_for_year_filtered_supports_audit_view() -> None:
     canonical = execute_with_receipt(spec, req)
 
     default_out = deliver_response(canonical, spec=spec, request=req)
-    assert default_out["run_metadata"]["omitted_views"] == ["audit"]
+    assert list(default_out["run_metadata"]["omitted_views"]) == ["audit"]
     assert all("civil_point" not in term for term in default_out["solar_terms"])
 
     included = deliver_response(canonical, spec=spec, include=["audit"], request=req)

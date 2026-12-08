@@ -235,10 +235,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                     ),
                     purpose="各住户命卦换年时序与候选八方星宫生克详情。",
                 ),
-                "conflicts": OmitView(
-                    paths=("conflicts",),
-                    purpose="宅盘与住户、住户之间八方吉凶分歧对照。",
-                ),
                 "twenty_four_mountains": OmitView(
                     paths=("layers.jinsuo.twenty_four_mountains",),
                     purpose="金锁玉关二十四山砂水偏好完整对照表。",
@@ -345,11 +341,8 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             ),
             {
                 "layout_details": OmitView(
-                    paths=(
-                        "conflicts",
-                        "layout_analysis.element_relationships",
-                    ),
-                    purpose="五行生克关系与宅盘/住户八方极性分歧对照。",
+                    paths=("layout_analysis.element_relationships",),
+                    purpose="五行生克关系与布局细节推导明细。",
                 ),
                 "bazhai_details": OmitView(
                     paths=(
@@ -359,15 +352,17 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                         "layers.bazhai.occupants.*.time_context.timing",
                         "layers.bazhai.occupants.*.candidates.*.sectors",
                         "layers.bazhai.placement_findings",
+                        "layers.bazhai.yangzhai_sanyao",
                     ),
-                    purpose="八宅宅盘八方星宫、住户命卦盘及摆位明细。",
+                    purpose="八宅宅盘八方星宫、住户命卦盘、摆位明细与阳宅三要。",
                 ),
                 "jinsuo_details": OmitView(
                     paths=(
                         "layers.jinsuo.twenty_four_mountains",
                         "layers.jinsuo.feature_findings",
+                        "layers.jinsuo.preferences",
                     ),
-                    purpose="金锁玉关二十四山偏好表与逐项特征判定。",
+                    purpose="金锁玉关二十四山偏好表、八方砂水偏好与逐项特征判定。",
                 ),
                 "annual_stars_details": OmitView(
                     paths=(

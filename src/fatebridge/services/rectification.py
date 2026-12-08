@@ -248,8 +248,6 @@ def _inject_jie_crossing_slots(
     tz_name: str,
     min_min: int,
     max_min: int,
-    eff_lon: float | None = None,
-    use_true_solar_time: bool = False,
 ) -> list[ShichenSlot]:
     """Split any candidate shichen crossed by a 节 solar term into pre/post-term slots."""
     target_date = date(birth_year, birth_month, birth_day)
@@ -266,27 +264,9 @@ def _inject_jie_crossing_slots(
     for term in get_solar_terms_for_year(birth_year, tz_name):
         if not term.has_defined_local_clock or term.name not in _JIE_NAMES:
             continue
+        # BaZiCalendar evaluates solar-term crossings against the physical civil instant,
+        # never a true-solar-time-shifted clock.
         crossing_local = term.moment
-        if use_true_solar_time and eff_lon is not None:
-            ref_off = crossing_local.utcoffset()
-            ref_person = PersonInfo(
-                name="未提供",
-                birth_year=crossing_local.year,
-                birth_month=crossing_local.month,
-                birth_day=crossing_local.day,
-                birth_hour=crossing_local.hour,
-                birth_minute=crossing_local.minute,
-                gender="male",
-                birth_place="未提供",
-                birth_timezone=tz_name,
-                birth_utc_offset=format_utc_offset(ref_off) if ref_off else None,
-                birth_longitude=eff_lon,
-                use_true_solar_time=True,
-                true_solar_explicit=True,
-            )
-            ref_nbt = normalize_birth_time(ref_person)
-            shift = ref_nbt.input_datetime - ref_nbt.corrected_datetime
-            crossing_local = crossing_local + shift
         if crossing_local.date() != target_date:
             continue
         cross_min = crossing_local.hour * 60 + crossing_local.minute
@@ -404,24 +384,69 @@ def calculate_birth_time_rectification(
     resolved_gender = canonical_gender(gender)
     gender_known = resolved_gender in {"male", "female"}
     if birth_time_window is not None:
-        win_cands = shichen_candidates_for_window(
-            birth_time_window[0], birth_time_window[1]
-        )
-        slots: list[ShichenSlot] = [
-            {
-                "slot_id": str(c["slot_id"]),
-                "hour": int(c["representative_hour"]),  # type: ignore[call-overload]
-                "minute": int(c["representative_minute"]),  # type: ignore[call-overload]
-                "shichen": str(c["shichen"]),
-            }
-            for c in win_cands
-        ]
-        min_min = parse_hhmm_minutes(birth_time_window[0])
-        max_min = parse_hhmm_minutes(birth_time_window[1])
+        win_start, win_end = birth_time_window[0], birth_time_window[1]
+        min_min = parse_hhmm_minutes(win_start)
+        max_min = parse_hhmm_minutes(win_end)
     else:
-        slots = build_shichen_slots(start_hour, end_hour)
+        win_start = f"{start_hour:02d}:00"
+        win_end = f"{end_hour:02d}:59"
         min_min = start_hour * 60
         max_min = end_hour * 60 + 59
+
+    if use_true_solar_time:
+        from fatebridge.services._eastern_window import (
+            resolve_eastern_birth_time_window,
+        )
+
+        probe_person = PersonInfo(
+            name=name or "未提供",
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            birth_hour=None,
+            birth_minute=0,
+            birth_time_unknown=True,
+            gender=resolved_gender,
+            birth_place=birth_place or "未提供",
+            birth_timezone=tz_name,
+            birth_longitude=eff_lon,
+            use_true_solar_time=True,
+            true_solar_explicit=True,
+        )
+        ew = resolve_eastern_birth_time_window(
+            probe_person,
+            [win_start, win_end],
+            check_solar_terms=("bazi" in deduped_traditions),
+        )
+        slots = []
+        used_slot_ids: set[str] = set()
+        for c in ew.candidates:
+            ch = int(c["representative_hour"])  # type: ignore[call-overload]
+            cm = int(c["representative_minute"])  # type: ignore[call-overload]
+            sid = f"{ch:02d}:{cm:02d}"
+            if sid in used_slot_ids:
+                sid = f"{sid}_{c['slot_id']}"
+            used_slot_ids.add(sid)
+            slot_item: ShichenSlot = {
+                "slot_id": sid,
+                "hour": ch,
+                "minute": cm,
+                "shichen": str(c["shichen"]),
+            }
+            slots.append(slot_item)
+    elif birth_time_window is not None:
+        win_cands = shichen_candidates_for_window(win_start, win_end)
+        slots = [
+            ShichenSlot(
+                slot_id=str(c["slot_id"]),
+                hour=int(c["representative_hour"]),  # type: ignore[call-overload]
+                minute=int(c["representative_minute"]),  # type: ignore[call-overload]
+                shichen=str(c["shichen"]),
+            )
+            for c in win_cands
+        ]
+    else:
+        slots = build_shichen_slots(start_hour, end_hour)
     if "bazi" in deduped_traditions:
         slots = _inject_jie_crossing_slots(
             slots,
@@ -431,8 +456,6 @@ def calculate_birth_time_rectification(
             tz_name=tz_name,
             min_min=min_min,
             max_min=max_min,
-            eff_lon=eff_lon,
-            use_true_solar_time=use_true_solar_time,
         )
     events = _normalize_events(life_events)
 

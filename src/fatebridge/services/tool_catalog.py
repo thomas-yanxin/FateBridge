@@ -117,6 +117,13 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         _plugin("psychometrics", PSYCHOMETRICS_SPECS),
     )
     catalog = assemble_catalog(plugins)
+    known_names = {spec.name for spec in catalog}
+    for spec in catalog:
+        invalid_next = [n for n in spec.next_tools if n not in known_names]
+        if invalid_next:
+            raise ValueError(
+                f"ToolSpec {spec.name!r} declares unknown next_tools: {invalid_next}"
+            )
     from fatebridge.application.description import register_canonical_profile_models
     from fatebridge.core.fengshui.models import TimeInput
     from fatebridge.core.requests.base import (

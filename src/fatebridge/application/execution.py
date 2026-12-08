@@ -337,6 +337,53 @@ def run_tool(
                 arguments.model_dump(exclude_unset=True)
             )
         else:
+            if isinstance(arguments, Mapping):
+                model_fields = spec.request_model.model_fields
+                unsupported_issues: list[dict[str, object]] = []
+                for arg_key, arg_val in arguments.items():
+                    if not isinstance(arg_key, str) or arg_key in model_fields:
+                        continue
+                    if (
+                        arg_key == "birth_time_unknown"
+                        or arg_key.endswith("_birth_time_unknown")
+                    ) and arg_val is True:
+                        unsupported_issues.append(
+                            {
+                                "path": arg_key,
+                                "code": "birth_time_unknown_unsupported",
+                                "message": f"工具 {spec.name} 仅支持已知出生时刻（birth_timed），不支持 {arg_key}=True",
+                                "constraints": {
+                                    "hint": "请先用 birth_time_rectification 定盘，或用 discover_tools(input_mode='birth_date_only') 查找支持未知生时的工具",
+                                    "next_tools": ["birth_time_rectification"],
+                                    "discover_filter": {
+                                        "input_mode": "birth_date_only"
+                                    },
+                                },
+                            }
+                        )
+                    elif (
+                        arg_key == "birth_time_window"
+                        or arg_key.endswith("_birth_time_window")
+                    ) and arg_val is not None:
+                        unsupported_issues.append(
+                            {
+                                "path": arg_key,
+                                "code": "birth_time_window_unsupported",
+                                "message": f"工具 {spec.name} 不支持 {arg_key} 时间窗口",
+                                "constraints": {
+                                    "hint": "请先用 birth_time_rectification 收窄时刻，或用 discover_tools(input_mode='birth_date_only') 查找支持时间窗口的工具",
+                                    "next_tools": ["birth_time_rectification"],
+                                    "discover_filter": {
+                                        "input_mode": "birth_date_only"
+                                    },
+                                },
+                            }
+                        )
+                if unsupported_issues:
+                    raise ParameterError(
+                        f"工具 {spec.name} 不支持未知出生时刻或出生时间窗口",
+                        unsupported_issues,
+                    )
             request = spec.request_model.model_validate(
                 dict(arguments) if arguments else {}
             )

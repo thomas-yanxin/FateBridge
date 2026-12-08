@@ -73,5 +73,6 @@ class CrossTraditionTimelineOutput(ProjectedOutput):
     subject_profile: TimelineSubjectProfile | None = None
     events: list[TimelineEvent] | None = None
     coverage: TimelineCoverage | None = None
+    unavailable_fields: list[str] | None = None
     unavailable_traditions: list[UnavailableTradition] | None = None
     provenance: TimelineAlignmentProvenance | None = AUDIT_FACT

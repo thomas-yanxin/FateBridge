@@ -25,7 +25,7 @@ def test_native_extension_is_explained_without_rewriting_the_dice(
     inputs = dict(
         planet="mars",
         sign="aries",
-        house=0,
+        house=1,
         analysis_year=2022,
         analysis_month=11,
         analysis_day=8,
@@ -73,7 +73,7 @@ def test_native_extension_is_explained_without_rewriting_the_dice(
         assert (result["planet"], result["sign"], result["house"]) == (
             "mars",
             "aries",
-            0,
+            1,
         )
         policy = result["chart"]["params"]["chart_profile"]["apparent_position_policy"]
         assert policy["bodies"]["mercury"]["unbent_ray_domain"] == "behind_solar_disc"
@@ -117,7 +117,7 @@ def test_astrodice_service_snake_case_params_empty_values_and_view() -> None:
         assert snake_re.match(k), k
 
     outside_seven = run_tool(
-        SPEC, {"planet": "north_node", "sign": "aries", "house": 0}, include=["*"]
+        SPEC, {"planet": "north_node", "sign": "aries", "house": 1}, include=["*"]
     ).payload
     assert outside_seven["planet"] == "north_node"
     assert outside_seven["sign"] == "aries"

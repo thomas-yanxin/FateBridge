@@ -85,7 +85,7 @@ SPECS: list[ToolSpec] = [
         omit_views={
             "palaces": OmitView(
                 paths=("palaces",),
-                purpose="展开十二宫星曜、庙旺亮度与三方四正明细。",
+                purpose="展开十二宫完整原始星曜与庙旺字段（默认含 reading_view.palaces 简表）。",
             ),
             "flying_sihua": OmitView(
                 paths=("flying_sihua",),
@@ -105,6 +105,7 @@ SPECS: list[ToolSpec] = [
             ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        next_tools=("ziwei_timing", "ziwei_compatibility"),
     ),
     ToolSpec(
         name="ziwei_timing",

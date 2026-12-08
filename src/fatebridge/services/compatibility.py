@@ -196,6 +196,10 @@ def calculate_compatibility_analysis(
         "person1": person1_zi_hour_policy,
         "person2": person2_zi_hour_policy,
     }
+    window_bounds_by_role: dict[str, tuple[str, str] | None] = {
+        "person1": None,
+        "person2": None,
+    }
     for role, win in (
         ("person1", person1_birth_time_window),
         ("person2", person2_birth_time_window),
@@ -223,6 +227,7 @@ def calculate_compatibility_analysis(
                 }
             else:
                 window_roles.add(role)
+                window_bounds_by_role[role] = (win[0], win[1])
                 eff_persons[role] = base_person.model_copy(
                     update={
                         "birth_hour": None,
@@ -252,11 +257,13 @@ def calculate_compatibility_analysis(
             eff_persons["person1"],
             field_prefix="person1_",
             zi_hour_policy=person1_zi_hour_policy,
+            window_bounds=window_bounds_by_role["person1"],
         ),
         "person2": build_birth_computation_context(
             eff_persons["person2"],
             field_prefix="person2_",
             zi_hour_policy=person2_zi_hour_policy,
+            window_bounds=window_bounds_by_role["person2"],
         ),
     }
     natal_charts = {
@@ -998,7 +1005,10 @@ def calculate_vedic_compatibility(
                 "partial"
                 if (
                     (not unknown_persons and bool(missing_coords_persons))
-                    or manglik_dosha == "unavailable_birth_time_window"
+                    or (
+                        isinstance(manglik_dosha, str)
+                        and manglik_dosha.startswith("unavailable_")
+                    )
                 )
                 else "complete"
             )

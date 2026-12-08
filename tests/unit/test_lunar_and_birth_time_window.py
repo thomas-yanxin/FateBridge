@@ -205,12 +205,25 @@ def test_birth_time_window_bazi_and_ziwei_single_vs_multi_and_late_zi() -> None:
             "birth_time_window": ["07:30", "08:30"],
             "birth_place": "上海",
             "use_true_solar_time": False,
+            "gender": "male",
         },
         include=["palaces"],
     )
     assert single_zw["status"] == "complete"
     assert single_zw["birth_time_window"]["shichen_count"] == 1
     assert len(single_zw["palaces"]) == 12
+
+    single_zw_unknown_gender = fatebridge.run(
+        "ziwei_birth_chart",
+        {
+            "birth_date": "1992-04-12",
+            "birth_time_window": ["07:30", "08:30"],
+            "birth_place": "上海",
+            "use_true_solar_time": False,
+        },
+    )
+    assert single_zw_unknown_gender["status"] == "partial"
+    assert "daxian_direction" in single_zw_unknown_gender["unavailable_fields"]
 
     multi_zw = fatebridge.run(
         "ziwei_birth_chart",

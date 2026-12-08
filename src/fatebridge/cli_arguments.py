@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import re
 from collections.abc import Sequence
@@ -18,7 +19,7 @@ from fatebridge.core.ephemeris_download import parse_auto_download_policy
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.fetch_data import build_fetch_data_parser
 from fatebridge.services.tool_catalog import all_catalog, get_spec
-from fatebridge.utils.errors import usage_error_payload
+from fatebridge.utils.errors import _EXTRA_FIELD_SYNONYMS, usage_error_payload
 from fatebridge.utils.typing_utils import (
     UNION_ORIGINS,
     is_model_field,
@@ -77,7 +78,51 @@ class _JsonErrorParser(argparse.ArgumentParser):
         )
 
     def error(self, message: str) -> NoReturn:
-        raise SystemExit(emit_error(usage_error_payload(message), 2))
+        issues: list[dict[str, object]] | None = None
+        if "unrecognized arguments:" in message:
+            raw_tail = message.split("unrecognized arguments:", 1)[1].strip()
+            active_actions = (
+                getattr(self, "_active_command_actions", None) or self._actions
+            )
+            allowed_fields = sorted(
+                {
+                    action.dest
+                    for action in active_actions
+                    if action.dest and action.dest not in {"help", "SUPPRESS"}
+                }
+            )
+            allowed_set = set(allowed_fields)
+            parsed_issues: list[dict[str, object]] = []
+            for tok in raw_tail.split():
+                if not tok.startswith("-"):
+                    continue
+                field_name = tok.lstrip("-").replace("-", "_")
+                synonym_hits = [
+                    candidate
+                    for candidate in _EXTRA_FIELD_SYNONYMS.get(field_name.lower(), ())
+                    if candidate in allowed_set
+                ]
+                fuzzy_hits = difflib.get_close_matches(
+                    field_name, allowed_fields, n=5, cutoff=0.5
+                )
+                suggestions = list(dict.fromkeys([*synonym_hits, *fuzzy_hits]))[:5]
+                constraints: dict[str, object] = {}
+                if suggestions:
+                    constraints["suggestions"] = suggestions
+                    constraints["suggested_flags"] = [
+                        "--" + s.replace("_", "-") for s in suggestions
+                    ]
+                issue: dict[str, object] = {
+                    "path": field_name or tok,
+                    "code": "extra_forbidden",
+                    "message": f"未知命令行参数: {tok}",
+                }
+                if constraints:
+                    issue["constraints"] = constraints
+                parsed_issues.append(issue)
+            if parsed_issues:
+                issues = parsed_issues
+        raise SystemExit(emit_error(usage_error_payload(message, issues=issues), 2))
 
 
 class _BooleanFlagAction(argparse.Action):
@@ -503,6 +548,8 @@ def build_parser(
         )
         _add_transport_flags(sp)
         sp.set_defaults(_spec=spec)
+        if command == spec.name:
+            parser._active_command_actions = sp._actions  # type: ignore[attr-defined]
     return parser
 
 

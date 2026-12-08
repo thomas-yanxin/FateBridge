@@ -310,7 +310,13 @@ def _calculate_unknown_birth_time_astro_chart(
     high_latitude_fallback: str,
     max_aspects: int | None,
     extra_bodies: list[str] | tuple[str, ...],
-    hm_points: Sequence[tuple[int, int, int]] = ((0, 0, 0), (12, 0, 0), (23, 59, 59)),
+    hm_points: Sequence[tuple[int, int, int]] = (
+        (0, 0, 0),
+        (6, 0, 0),
+        (12, 0, 0),
+        (18, 0, 0),
+        (23, 59, 59),
+    ),
     birth_time_window: list[str] | None = None,
 ) -> dict[str, object]:
     samples = _resolve_civil_day_birth_samples(
@@ -456,6 +462,33 @@ def _calculate_unknown_birth_time_astro_chart(
     else:
         aspects_truncated = False
 
+    minor_aspect_map: dict[tuple[str, str, str], list[dict[str, object]]] = {}
+    for _, _, chart in charts:
+        for asp in chart.get("minor_aspects") or []:
+            src = str(asp["source"])
+            tgt = str(asp["target"])
+            if "moon" in (src, tgt):
+                continue
+            minor_aspect_map.setdefault((src, tgt, str(asp["aspect"])), []).append(asp)
+    invariant_minor_aspects: list[dict[str, object]] = []
+    for (source, target, asp_name), minor_hits in minor_aspect_map.items():
+        if len(minor_hits) != total_samples:
+            continue
+        orbs = [_as_float(hit["orb"]) for hit in minor_hits]
+        invariant_minor_aspects.append(
+            {
+                "source": source,
+                "target": target,
+                "aspect": asp_name,
+                "orb": min(orbs),
+                "orb_range": {"min": min(orbs), "max": max(orbs)},
+                "invariant": True,
+            }
+        )
+    invariant_minor_aspects.sort(
+        key=lambda row: (_as_float(row["orb"]), str(row["source"]), str(row["target"]))
+    )
+
     first_chart = charts[0][2]
     first_info = charts[0][1]
     base_profile = dict(first_chart["chart_profile"])
@@ -496,7 +529,7 @@ def _calculate_unknown_birth_time_astro_chart(
         "sampling_policy": (
             f"birth_time_window_{birth_time_window[0]}_{birth_time_window[1]}"
             if birth_time_window is not None
-            else "civil_day_00_12_2359"
+            else "civil_day_5point_grid"
         ),
         "evaluated_instants": [info.local_isoformat for _, info, _ in charts],
         "unavailable_fields": [
@@ -520,6 +553,7 @@ def _calculate_unknown_birth_time_astro_chart(
         "houses": None,
         "planets": planets_out,
         "aspects": invariant_aspects,
+        "minor_aspects": invariant_minor_aspects,
         "time_sensitive_aspects": time_sensitive_aspects,
         "aspect_evidence": invariant_evidence,
         "aspects_truncated": aspects_truncated if aspects_truncated else None,
@@ -899,6 +933,7 @@ def calculate_western_specialized_chart(
             chart_variant="chart13",
             house_system=house_system,
             zodiac_type=zodiac_type,
+            high_latitude_fallback=high_latitude_fallback,
             birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
         )
     if chart_kind == "hellenistic":
@@ -917,6 +952,7 @@ def calculate_western_specialized_chart(
             chart_variant="hellen_chart",
             house_system=house_system,
             zodiac_type=zodiac_type,
+            high_latitude_fallback=high_latitude_fallback,
             use_true_solar_time=use_true_solar_time,
         )
     if chart_kind == "hamburg_midpoint":
@@ -961,6 +997,7 @@ def calculate_western_specialized_chart(
         birth_place=birth_place,
         house_system=house_system or "placidus",
         zodiac_type=zodiac_type or "tropical",
+        high_latitude_fallback=high_latitude_fallback,
         harmonic=harmonic,
         orb_limit=orb_limit,
     )

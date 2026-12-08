@@ -245,7 +245,7 @@ SPECS: list[ToolSpec] = [
         cpu_bound=True,
         rest_path="/api/divination/liuyao",
         omit_views={
-            "lines": OmitView(
+            "line_diagnostics": OmitView(
                 paths=(
                     "liuyao_evidence.lines",
                     "liuyao_evidence.fanfu",
@@ -487,7 +487,7 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.astrodice", "InterpretAstrologyDiceOutput"
         ),
-        summary="占星骰解读：解读已掷出的 planet/sign/house(0..11) 符号与喜乐关系；可选时间地点仅作独立天象背景。",
+        summary="占星骰解读：解读已掷出的 planet/sign/house(1..12) 符号与喜乐关系；可选时间地点仅作独立天象背景。",
         operation_label_zh="占星骰解读",
         tradition="western",
         intent=("event_divination",),

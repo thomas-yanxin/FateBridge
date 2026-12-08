@@ -114,7 +114,7 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
     assert "solar_terms" in unfiltered_default
     assert len(unfiltered_default["solar_terms"]) == 24
     assert "selected_jieqi" not in unfiltered_default
-    assert unfiltered_default["run_metadata"]["omitted_views"] == [
+    assert list(unfiltered_default["run_metadata"]["omitted_views"]) == [
         "audit",
     ]
     assert "omitted_fields" not in unfiltered_default["run_metadata"]
@@ -130,7 +130,7 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
         "冬至",
     ]
     assert "selected_jieqi" not in filtered_default
-    assert filtered_default["run_metadata"]["omitted_views"] == [
+    assert list(filtered_default["run_metadata"]["omitted_views"]) == [
         "audit",
     ]
     assert "omitted_fields" not in filtered_default["run_metadata"]
@@ -352,7 +352,7 @@ def test_solar_term_timeline_historical_and_future_years_isomorphic_budget(
     ), f"solar_term_timeline {analysis_year} {birth_timezone} exceeded 10 KiB: {default_bytes}"
     _assert_isomorphic_subset(_business(default_payload), _business(full_payload))
     omitted_views = default_payload["run_metadata"]["omitted_views"]
-    assert isinstance(omitted_views, list) and len(omitted_views) > 0
+    assert isinstance(omitted_views, dict) and len(omitted_views) > 0
     assert all(name in spec.omit_views or name == "audit" for name in omitted_views)
 
 

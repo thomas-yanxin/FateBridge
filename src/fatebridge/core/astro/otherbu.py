@@ -102,7 +102,9 @@ def build_otherbu_result(
     evidence = build_symbolic_evidence(
         normalized_planet, normalized_sign, normalized_house
     )
-    first_longitude = ((SIGNS.index(normalized_sign) - normalized_house) % 12) * 30.0
+    first_longitude = (
+        (SIGNS.index(normalized_sign) - (normalized_house - 1)) % 12
+    ) * 30.0
     # A die encodes a sign, not an exact longitude. Never copy sky bodies into it.
     dice_chart = {
         "params": {
@@ -111,7 +113,7 @@ def build_otherbu_result(
             "engine_backend": "symbolic_rules",
             "engine_precision": "sign_and_house_only",
             "dice_house1_longitude": first_longitude,
-            "dice_target_house": f"house_{normalized_house + 1}",
+            "dice_target_house": f"house_{normalized_house}",
             "longitude_meaning": "宫首经度仅为假设整宫轮坐标；非观测宫头或真实上升点。",
         },
         "chart": {
@@ -121,7 +123,7 @@ def build_otherbu_result(
                 {
                     "id": normalized_planet,
                     "sign": normalized_sign,
-                    "house": normalized_house + 1,
+                    "house": normalized_house,
                 }
             ],
             "angles": {},

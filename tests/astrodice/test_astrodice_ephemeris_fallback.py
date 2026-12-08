@@ -15,7 +15,7 @@ from fatebridge.core.astro.otherbu import build_otherbu_result
 from fatebridge.core.astro.reference import PLANET_SEQUENCE
 from fatebridge.utils.astro_vocab import canonical_body_id
 
-FACES = {"planet": "jupiter", "sign": "aries", "house": 0}
+FACES = {"planet": "jupiter", "sign": "aries", "house": 1}
 SKY = {
     "date": "2024-03-20",
     "time": "06:30",

@@ -188,6 +188,132 @@ def _three_pillars_at_local_instant(
     return {pos: raw[pos] for pos in ("year", "month", "day")}
 
 
+def _window_civil_probes(
+    birth_date_obj: date,
+    timezone_name: str,
+    window_bounds: tuple[str, str],
+    *,
+    zi_hour_policy: ZiHourPolicy,
+    longitude: float | None,
+    use_true_solar_time: bool,
+    solar_time_strategy: str,
+    jie_moments: list[datetime],
+) -> tuple[list[datetime], datetime, list[datetime], list[tuple[str, str, str]] | None]:
+    """Build DST-safe probe instants strictly inside [start_hm, end_hm]."""
+    from fatebridge.utils.birth_time_window import parse_hhmm_minutes
+
+    tzinfo = parse_timezone_name(timezone_name)
+    start_hm, end_hm = window_bounds
+    start_min = parse_hhmm_minutes(start_hm)
+    end_min = parse_hhmm_minutes(end_hm)
+    sh, sm = divmod(start_min, 60)
+    eh, em = divmod(end_min, 60)
+    win_start_naive = datetime(
+        birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, sh, sm, 0
+    )
+    win_end_naive = datetime(
+        birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, eh, em, 59
+    )
+    preimages = local_interval_preimages(win_start_naive, win_end_naive, tzinfo)
+    probes: list[datetime] = []
+    for utc_start, utc_end in preimages:
+        s_dt = utc_start.as_datetime()
+        e_dt = utc_end.as_datetime()
+        assert s_dt is not None and e_dt is not None
+        probes.append(s_dt.astimezone(tzinfo))
+        probes.append(e_dt.astimezone(tzinfo))
+
+    mid_min = (start_min + end_min) // 2
+    mh, mm = divmod(mid_min, 60)
+    anchor_local = localize_datetime(
+        datetime(
+            birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, mh, mm, 0
+        ),
+        timezone_name,
+    )
+    if probes:
+        min_utc = min(p.astimezone(timezone.utc) for p in probes)
+        max_utc = max(p.astimezone(timezone.utc) for p in probes)
+        if not (min_utc <= anchor_local.astimezone(timezone.utc) <= max_utc):
+            anchor_local = probes[len(probes) // 2]
+        filtered_jie = [
+            jm
+            for jm in jie_moments
+            if min_utc <= jm.astimezone(timezone.utc) <= max_utc
+        ]
+    else:
+        probes.append(anchor_local)
+        filtered_jie = list(jie_moments)
+    probes.append(anchor_local)
+
+    for jm in filtered_jie:
+        before = jm - timedelta(seconds=1)
+        if (
+            start_min <= before.hour * 60 + before.minute <= end_min
+            and before.date() == birth_date_obj
+        ):
+            probes.append(before)
+        probes.append(jm)
+
+    if use_true_solar_time and longitude is not None:
+        cur_m = start_min
+        while cur_m <= end_min:
+            ch, cm = divmod(cur_m, 60)
+            probes.append(
+                localize_datetime(
+                    datetime(
+                        birth_date_obj.year,
+                        birth_date_obj.month,
+                        birth_date_obj.day,
+                        ch,
+                        cm,
+                        0,
+                    ),
+                    timezone_name,
+                )
+            )
+            cur_m += 10
+    else:
+        for hh, mm, ss in ((22, 59, 59), (23, 0, 0)):
+            tot = hh * 60 + mm
+            if start_min <= tot <= end_min:
+                probes.append(
+                    localize_datetime(
+                        datetime(
+                            birth_date_obj.year,
+                            birth_date_obj.month,
+                            birth_date_obj.day,
+                            hh,
+                            mm,
+                            ss,
+                        ),
+                        timezone_name,
+                    )
+                )
+
+    probes.sort(key=lambda dt: dt.astimezone(timezone.utc))
+    solar_segments: list[tuple[str, str, str]] | None = None
+    if use_true_solar_time and longitude is not None:
+        solar_segments = []
+        for dt in probes:
+            cand = _three_pillars_at_local_instant(
+                dt,
+                timezone_name,
+                zi_hour_policy=zi_hour_policy,
+                longitude=longitude,
+                use_true_solar_time=True,
+                solar_time_strategy=solar_time_strategy,
+            )
+            dp = "".join(cand["day"])
+            lbl = dt.strftime("%H:%M")
+            if not solar_segments or solar_segments[-1][2] != dp:
+                solar_segments.append((lbl, lbl, dp))
+            else:
+                s_lbl, _, _ = solar_segments[-1]
+                solar_segments[-1] = (s_lbl, lbl, dp)
+    return probes, anchor_local, filtered_jie, solar_segments
+
+
 def _collect_three_pillar_candidates(
     birth_date_obj: date,
     timezone_name: str,
@@ -198,6 +324,8 @@ def _collect_three_pillar_candidates(
     solar_time_strategy: str,
     jie_moments: list[datetime],
     solar_segments: list[tuple[str, str, str]] | None,
+    explicit_probes: list[datetime] | None = None,
+    explicit_anchor: datetime | None = None,
 ) -> tuple[
     tuple[dict[str, tuple[str, str]], ...],
     dict[str, tuple[str, str]],
@@ -205,39 +333,58 @@ def _collect_three_pillar_candidates(
     list[dict[str, Any]],
     list[dict[str, Any]],
 ]:
-    tzinfo = parse_timezone_name(timezone_name)
-    day_start_naive = datetime(
-        birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 0, 0, 0
-    )
-    preimages = local_interval_preimages(
-        day_start_naive, day_start_naive + timedelta(days=1), tzinfo
-    )
-    probes: list[datetime] = []
-    for utc_start, utc_end in preimages:
-        s_dt = utc_start.as_datetime()
-        e_dt = utc_end.as_datetime()
-        assert s_dt is not None and e_dt is not None
-        probes.append(s_dt.astimezone(tzinfo))
-        probes.append((e_dt - timedelta(seconds=1)).astimezone(tzinfo))
+    if explicit_probes is not None and explicit_anchor is not None:
+        probes = list(explicit_probes)
+        anchor_local = explicit_anchor
+    else:
+        tzinfo = parse_timezone_name(timezone_name)
+        day_start_naive = datetime(
+            birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 0, 0, 0
+        )
+        preimages = local_interval_preimages(
+            day_start_naive, day_start_naive + timedelta(days=1), tzinfo
+        )
+        probes = []
+        for utc_start, utc_end in preimages:
+            s_dt = utc_start.as_datetime()
+            e_dt = utc_end.as_datetime()
+            assert s_dt is not None and e_dt is not None
+            probes.append(s_dt.astimezone(tzinfo))
+            probes.append((e_dt - timedelta(seconds=1)).astimezone(tzinfo))
 
-    anchor_local = localize_datetime(
-        datetime(
-            birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 12, 0, 0
-        ),
-        timezone_name,
-    )
-    probes.append(anchor_local)
+        anchor_local = localize_datetime(
+            datetime(
+                birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 12, 0, 0
+            ),
+            timezone_name,
+        )
+        probes.append(anchor_local)
 
-    for jm in jie_moments:
-        before = jm - timedelta(seconds=1)
-        if before.date() == birth_date_obj:
-            probes.append(before)
-        probes.append(jm)
+        for jm in jie_moments:
+            before = jm - timedelta(seconds=1)
+            if before.date() == birth_date_obj:
+                probes.append(before)
+            probes.append(jm)
 
-    if solar_segments:
-        for start_label, end_label, _ in solar_segments:
-            for hhmm in (start_label, end_label):
-                hh, mm = (int(part) for part in hhmm.split(":"))
+        if solar_segments:
+            for start_label, end_label, _ in solar_segments:
+                for hhmm in (start_label, end_label):
+                    hh, mm = (int(part) for part in hhmm.split(":"))
+                    probes.append(
+                        localize_datetime(
+                            datetime(
+                                birth_date_obj.year,
+                                birth_date_obj.month,
+                                birth_date_obj.day,
+                                hh,
+                                mm,
+                                0,
+                            ),
+                            timezone_name,
+                        )
+                    )
+        else:
+            for hh, mm, ss in ((22, 59, 59), (23, 0, 0)):
                 probes.append(
                     localize_datetime(
                         datetime(
@@ -246,26 +393,11 @@ def _collect_three_pillar_candidates(
                             birth_date_obj.day,
                             hh,
                             mm,
-                            0,
+                            ss,
                         ),
                         timezone_name,
                     )
                 )
-    else:
-        for hh, mm, ss in ((22, 59, 59), (23, 0, 0)):
-            probes.append(
-                localize_datetime(
-                    datetime(
-                        birth_date_obj.year,
-                        birth_date_obj.month,
-                        birth_date_obj.day,
-                        hh,
-                        mm,
-                        ss,
-                    ),
-                    timezone_name,
-                )
-            )
 
     probes.sort(key=lambda dt: dt.astimezone(timezone.utc))
 
@@ -344,21 +476,58 @@ def _build_unknown_hour_coverage_and_candidates(
     longitude: float | None = None,
     use_true_solar_time: bool = False,
     solar_time_strategy: str = SOLAR_TIME_STRATEGY_APPARENT,
+    window_bounds: tuple[str, str] | None = None,
 ) -> tuple[dict[str, Any], tuple[dict[str, tuple[str, str]], ...]]:
     """Build honest coverage plus reachable candidate 3-pillars from one sweep."""
     boundary_warnings: list[str] = []
     boundary_sensitive: list[str] = []
-    jie_moments: list[datetime] = []
+    all_jie_moments: list[datetime] = []
+    all_jie_terms: list[tuple[str, datetime]] = []
     for term in get_solar_terms_for_year(birth_date_obj.year, timezone_name):
         if not term.has_defined_local_clock:
             continue
         if term.moment.date() == birth_date_obj and term.name in _JIE_NAMES:
-            jie_moments.append(term.moment)
-            boundary_warnings.append(
-                f"出生公历日 {birth_date_obj.isoformat()} 当日交节「{term.name}」（{term.moment.strftime('%H:%M:%S')}），"
-                f"因出生时辰未知，{'年/月柱' if term.name == '立春' else '月柱'}归属存在跨节边界敏感性。"
+            all_jie_moments.append(term.moment)
+            all_jie_terms.append((term.name, term.moment))
+
+    explicit_probes: list[datetime] | None = None
+    explicit_anchor: datetime | None = None
+    solar_segments: list[tuple[str, str, str]] | None = None
+    if window_bounds is not None:
+        explicit_probes, explicit_anchor, jie_moments, solar_segments = (
+            _window_civil_probes(
+                birth_date_obj,
+                timezone_name,
+                window_bounds,
+                zi_hour_policy=zi_hour_policy,
+                longitude=longitude,
+                use_true_solar_time=use_true_solar_time,
+                solar_time_strategy=solar_time_strategy,
+                jie_moments=all_jie_moments,
             )
-            if term.name == "立春":
+        )
+        active_jie_set = set(jie_moments)
+        for tname, tmom in all_jie_terms:
+            if tmom not in active_jie_set:
+                continue
+            boundary_warnings.append(
+                f"出生公历日 {birth_date_obj.isoformat()} 当日交节「{tname}」（{tmom.strftime('%H:%M:%S')}），"
+                f"在窗口 {window_bounds[0]}–{window_bounds[1]} 内{'年/月柱' if tname == '立春' else '月柱'}归属存在跨节边界敏感性。"
+            )
+            if tname == "立春":
+                for p in ("year", "month"):
+                    if p not in boundary_sensitive:
+                        boundary_sensitive.append(p)
+            elif "month" not in boundary_sensitive:
+                boundary_sensitive.append("month")
+    else:
+        jie_moments = all_jie_moments
+        for tname, tmom in all_jie_terms:
+            boundary_warnings.append(
+                f"出生公历日 {birth_date_obj.isoformat()} 当日交节「{tname}」（{tmom.strftime('%H:%M:%S')}），"
+                f"因出生时辰未知，{'年/月柱' if tname == '立春' else '月柱'}归属存在跨节边界敏感性。"
+            )
+            if tname == "立春":
                 for p in ("year", "month"):
                     if p not in boundary_sensitive:
                         boundary_sensitive.append(p)
@@ -393,8 +562,48 @@ def _build_unknown_hour_coverage_and_candidates(
         return payload, ()
 
     day_pillar_candidates: list[dict[str, Any]] | None = None
-    solar_segments: list[tuple[str, str, str]] | None = None
-    if use_true_solar_time and longitude is not None:
+    if window_bounds is not None:
+        if explicit_probes is not None:
+            win_day_pillars: list[tuple[str, str, str]] = []
+            for dt in explicit_probes:
+                cand = _three_pillars_at_local_instant(
+                    dt,
+                    timezone_name,
+                    zi_hour_policy=zi_hour_policy,
+                    longitude=longitude,
+                    use_true_solar_time=use_true_solar_time,
+                    solar_time_strategy=solar_time_strategy,
+                )
+                dp = "".join(cand["day"])
+                lbl = dt.strftime("%H:%M")
+                if not win_day_pillars or win_day_pillars[-1][2] != dp:
+                    win_day_pillars.append((lbl, lbl, dp))
+                else:
+                    s_lbl, _, _ = win_day_pillars[-1]
+                    win_day_pillars[-1] = (s_lbl, lbl, dp)
+            if len({p for _, _, p in win_day_pillars}) > 1:
+                if "day" not in boundary_sensitive:
+                    boundary_sensitive.append("day")
+                assert explicit_anchor is not None
+                anchor_dp = "".join(
+                    _three_pillars_at_local_instant(
+                        explicit_anchor,
+                        timezone_name,
+                        zi_hour_policy=zi_hour_policy,
+                        longitude=longitude,
+                        use_true_solar_time=use_true_solar_time,
+                        solar_time_strategy=solar_time_strategy,
+                    )["day"]
+                )
+                day_pillar_candidates = [
+                    {
+                        "pillar": pillar,
+                        "clock_window": f"{s_lbl}-{e_lbl}",
+                        "selected_as_anchor": pillar == anchor_dp,
+                    }
+                    for s_lbl, e_lbl, pillar in win_day_pillars
+                ]
+    elif use_true_solar_time and longitude is not None:
         segments, anchor_pillar = _solar_day_pillar_segments(
             birth_date_obj,
             timezone_name,
@@ -478,6 +687,8 @@ def _build_unknown_hour_coverage_and_candidates(
         solar_time_strategy=solar_time_strategy,
         jie_moments=jie_moments,
         solar_segments=solar_segments,
+        explicit_probes=explicit_probes,
+        explicit_anchor=explicit_anchor,
     )
     if len(year_pillar_candidates) > 1 and "year" not in boundary_sensitive:
         boundary_sensitive.append("year")
@@ -485,23 +696,27 @@ def _build_unknown_hour_coverage_and_candidates(
         boundary_sensitive.append("month")
 
     utc8_zone = timezone(timedelta(hours=8))
-    day_start_utc8 = localize_datetime(
-        datetime(
-            birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 0, 0, 0
-        ),
-        timezone_name,
-    ).astimezone(utc8_zone)
-    day_end_utc8 = localize_datetime(
-        datetime(
-            birth_date_obj.year,
-            birth_date_obj.month,
-            birth_date_obj.day,
-            23,
-            59,
-            59,
-        ),
-        timezone_name,
-    ).astimezone(utc8_zone)
+    if explicit_probes:
+        day_start_utc8 = explicit_probes[0].astimezone(utc8_zone)
+        day_end_utc8 = explicit_probes[-1].astimezone(utc8_zone)
+    else:
+        day_start_utc8 = localize_datetime(
+            datetime(
+                birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 0, 0, 0
+            ),
+            timezone_name,
+        ).astimezone(utc8_zone)
+        day_end_utc8 = localize_datetime(
+            datetime(
+                birth_date_obj.year,
+                birth_date_obj.month,
+                birth_date_obj.day,
+                23,
+                59,
+                59,
+            ),
+            timezone_name,
+        ).astimezone(utc8_zone)
     lunar_date_candidates: list[dict[str, Any]] | None = None
     if day_start_utc8.date() != day_end_utc8.date():
         lunar_start = get_lunar_context(
@@ -594,6 +809,7 @@ def _birth_context_cache_key(
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     changsheng_school: ChangshengSchool = "fire_earth_same_palace",
     duty_profile: DutyProfile = "sanming",
+    window_bounds: tuple[str, str] | None = None,
 ) -> tuple[object, ...]:
     return (
         freeze_cache_value(person.model_dump(mode="json")),
@@ -602,6 +818,7 @@ def _birth_context_cache_key(
         zi_hour_policy,
         changsheng_school,
         duty_profile,
+        window_bounds,
     )
 
 
@@ -648,9 +865,25 @@ def build_birth_computation_context(
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     changsheng_school: ChangshengSchool = "fire_earth_same_palace",
     duty_profile: DutyProfile = "sanming",
+    window_bounds: tuple[str, str] | None = None,
 ) -> BirthComputationContext:
     """Build the shared birth context once so downstream services can reuse it."""
-    normalized_birth_time = normalize_birth_time(person, field_prefix=field_prefix)
+    eff_person = person
+    if window_bounds is not None and bool(getattr(person, "birth_time_unknown", False)):
+        from fatebridge.utils.birth_time_window import parse_hhmm_minutes
+
+        s_min = parse_hhmm_minutes(window_bounds[0])
+        e_min = parse_hhmm_minutes(window_bounds[1])
+        mh, mm = divmod((s_min + e_min) // 2, 60)
+        eff_person = person.model_copy(
+            update={
+                "birth_hour": mh,
+                "birth_minute": mm,
+                "birth_second": None,
+                "birth_time_unknown": False,
+            }
+        )
+    normalized_birth_time = normalize_birth_time(eff_person, field_prefix=field_prefix)
     corrected_birth_datetime = normalized_birth_time.corrected_datetime
     raw_pillars = BaZiCalendar.get_four_pillars(
         corrected_birth_datetime,
@@ -714,6 +947,7 @@ def build_birth_computation_context(
             solar_time_strategy=(
                 normalized_birth_time.solar_time_strategy or "apparent"
             ),
+            window_bounds=window_bounds,
         )
         if not candidate_three_pillars:
             candidate_three_pillars = (birth_pillars,)

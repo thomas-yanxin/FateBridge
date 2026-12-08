@@ -830,7 +830,7 @@ def calculate_vimshottari(
             )
             for c, p in zip(probe_carriers, probe_positions)
         ]
-        mid_res = probe_dashas[mid_idx]
+        mid_res = dict(probe_dashas[mid_idx])
         mid_pos = probe_positions[mid_idx]
         major_lords = list(
             dict.fromkeys(
@@ -849,6 +849,11 @@ def calculate_vimshottari(
         birth_lords = list(
             dict.fromkeys(str(d["birth_balance"]["lord"]) for d in probe_dashas)
         )
+        seed_naks = list(dict.fromkeys(str(d["seed"]["name"]) for d in probe_dashas))
+        timeline_lord_seqs = {
+            tuple(str(m.get("lord")) for m in (d.get("timeline") or []))
+            for d in probe_dashas
+        }
         asc_signs = {
             int(float(p["ascendant"]) // 30.0)
             for p in probe_positions
@@ -865,13 +870,181 @@ def calculate_vimshottari(
         sum_model, sorted_mods = summarize_observed_models(list(all_models))
         down_mods = [m for m in sorted_mods if is_downgraded_ephemeris_model(m)]
         eff_mod = down_mods[0] if down_mods else sum_model
+
         unavailable: list[str] = ["birth_balance.remaining_years"]
+        seed_out = dict(mid_res["seed"])
+        seed_out["fraction_elapsed"] = None
+        seed_out["moon_longitude"] = None
+        if len(seed_naks) > 1:
+            seed_out["index"] = None
+            seed_out["name"] = None
+            seed_out["lord"] = None
+            seed_out["pada"] = None
+            unavailable.append("seed")
+        mid_res["seed"] = seed_out
+
+        balance_out = dict(mid_res["birth_balance"])
+        balance_out["elapsed_years"] = None
+        balance_out["remaining_years"] = None
+        balance_out["elapsed_microseconds"] = None
+        balance_out["remaining_microseconds"] = None
+        balance_out["major_start"] = None
+        balance_out["major_end"] = None
+        if len(birth_lords) > 1:
+            balance_out["lord"] = None
+            unavailable.append("birth_balance.lord")
+        mid_res["birth_balance"] = balance_out
+
         if len(major_lords) > 1:
+            mid_res["current_major"] = None
             unavailable.append("current_major")
+        elif isinstance(mid_res.get("current_major"), dict):
+            mid_res["current_major"] = {
+                **mid_res["current_major"],
+                "start": None,
+                "end": None,
+            }
+            unavailable.append("current_major.dates")
+
         if len(sub_lords) > 1:
+            mid_res["current_sub"] = None
             unavailable.append("current_sub")
+        elif isinstance(mid_res.get("current_sub"), dict):
+            mid_res["current_sub"] = {
+                **mid_res["current_sub"],
+                "start": None,
+                "end": None,
+            }
+            unavailable.append("current_sub.dates")
+
+        if mid_res.get("subdivisions") is not None:
+            mid_res["subdivisions"] = None
+            unavailable.append("subdivisions")
+
+        if len(timeline_lord_seqs) > 1:
+            mid_res["timeline"] = None
+            unavailable.append("timeline")
+        elif isinstance(mid_res.get("timeline"), list):
+            mid_res["timeline"] = [
+                {
+                    "lord": m.get("lord"),
+                    "duration_years": m.get("duration_years"),
+                    "start": None,
+                    "end": None,
+                    "antardashas": None,
+                }
+                for m in mid_res["timeline"]
+            ]
+            unavailable.append("timeline.dates")
+
+        probe_yoginis = [
+            yogini_dasha(
+                c.effective_utc_calendar,
+                float(p["longitudes"]["moon"]),
+                analysis_dt,
+                year_basis=year_basis,
+                window_start=window_start,
+                window_end=window_end,
+            )
+            for c, p in zip(probe_carriers, probe_positions)
+        ]
+        yogini_out = dict(probe_yoginis[mid_idx])
+        y_majors = {(y.get("current_major") or {}).get("lord") for y in probe_yoginis}
+        y_subs = {
+            (
+                f"{(y.get('current_major') or {}).get('lord')}/{(y.get('current_sub') or {}).get('lord')}"
+                if y.get("current_sub")
+                else None
+            )
+            for y in probe_yoginis
+        }
+        if len(y_majors) > 1:
+            yogini_out["current_major"] = None
+            unavailable.append("yogini.current_major")
+        elif isinstance(yogini_out.get("current_major"), dict):
+            yogini_out["current_major"] = {
+                **yogini_out["current_major"],
+                "start": None,
+                "end": None,
+            }
+        if len(y_subs) > 1:
+            yogini_out["current_sub"] = None
+            unavailable.append("yogini.current_sub")
+        elif isinstance(yogini_out.get("current_sub"), dict):
+            yogini_out["current_sub"] = {
+                **yogini_out["current_sub"],
+                "start": None,
+                "end": None,
+            }
+        y_seqs = {
+            tuple(str(r.get("lord")) for r in (y.get("timeline") or []))
+            for y in probe_yoginis
+        }
+        if len(y_seqs) > 1:
+            yogini_out["timeline"] = None
+            unavailable.append("yogini.timeline")
+        elif isinstance(yogini_out.get("timeline"), list):
+            yogini_out["timeline"] = [
+                {
+                    "yogini": r.get("yogini"),
+                    "lord": r.get("lord"),
+                    "duration_years": r.get("duration_years"),
+                    "start": None,
+                    "end": None,
+                    "antardashas": None,
+                }
+                for r in yogini_out["timeline"]
+            ]
+
+        probe_ash = [
+            ashtottari_dasha(
+                c.effective_utc_calendar,
+                float(p["longitudes"]["moon"]),
+                analysis_dt,
+                year_basis=year_basis,
+                window_start=window_start,
+                window_end=window_end,
+                longitudes=p["longitudes"],
+                ascendant=p["ascendant"] if chara_invariant else None,
+            )
+            for c, p in zip(probe_carriers, probe_positions)
+        ]
+        ash_out = dict(probe_ash[mid_idx])
+        a_app = {a.get("applicable") for a in probe_ash}
+        a_majors = {(a.get("current_major") or {}).get("lord") for a in probe_ash}
+        if not chara_invariant or len(a_app) > 1:
+            ash_out["applicable"] = None
+            if "ashtottari.applicable" not in unavailable:
+                unavailable.append("ashtottari.applicable")
+        if len(a_majors) > 1:
+            ash_out["current_major"] = None
+            unavailable.append("ashtottari.current_major")
+        elif isinstance(ash_out.get("current_major"), dict):
+            ash_out["current_major"] = {
+                **ash_out["current_major"],
+                "start": None,
+                "end": None,
+            }
+        a_seqs = {
+            tuple(str(r.get("lord")) for r in (a.get("timeline") or []))
+            for a in probe_ash
+        }
+        if len(a_seqs) > 1:
+            ash_out["timeline"] = None
+            unavailable.append("ashtottari.timeline")
+        elif isinstance(ash_out.get("timeline"), list):
+            ash_out["timeline"] = [
+                {
+                    "lord": r.get("lord"),
+                    "duration_years": r.get("duration_years"),
+                    "start": None,
+                    "end": None,
+                }
+                for r in ash_out["timeline"]
+            ]
+
         if not chara_invariant:
-            unavailable.extend(["chara", "ashtottari.applicable"])
+            unavailable.append("chara")
         return {
             **mid_res,
             "status": "partial",
@@ -945,24 +1118,8 @@ def calculate_vimshottari(
                 "birth_place": mid_carrier.birth_place,
                 "location_source": location_source,
             },
-            "yogini": yogini_dasha(
-                mid_carrier.effective_utc_calendar,
-                float(mid_pos["longitudes"]["moon"]),
-                analysis_dt,
-                year_basis=year_basis,
-                window_start=window_start,
-                window_end=window_end,
-            ),
-            "ashtottari": ashtottari_dasha(
-                mid_carrier.effective_utc_calendar,
-                float(mid_pos["longitudes"]["moon"]),
-                analysis_dt,
-                year_basis=year_basis,
-                window_start=window_start,
-                window_end=window_end,
-                longitudes=mid_pos["longitudes"],
-                ascendant=mid_pos["ascendant"] if chara_invariant else None,
-            ),
+            "yogini": yogini_out,
+            "ashtottari": ash_out,
             "chara": (
                 chara_dasha(
                     mid_carrier.effective_utc_calendar,

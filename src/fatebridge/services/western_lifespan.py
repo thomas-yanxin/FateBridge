@@ -110,7 +110,12 @@ def _prepare_chart(
         birth_place=birth_kwargs.get("birth_place"),
     )
     subject = build_natal_subject(
-        birth_info, house_system=house_system, zodiac_type=zodiac_type
+        birth_info,
+        house_system=house_system,
+        zodiac_type=zodiac_type,
+        high_latitude_fallback=str(
+            birth_kwargs.get("high_latitude_fallback") or "error"
+        ),
     )
     natal_reference: dict[str, Any] = dict(extract_reference_points(subject))
     sect = determine_sect(subject)

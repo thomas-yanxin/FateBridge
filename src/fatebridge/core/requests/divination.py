@@ -912,10 +912,10 @@ class OtherBuRequest(_LocalChartSystemFields):
         description="Actual dice sign: canonical snake_case ('aries'..'pisces'), English/Chinese name, or zodiac glyph; never guessed"
     )
     house: int = Field(
-        ge=0,
-        le=11,
+        ge=1,
+        le=12,
         strict=True,
-        description="Actual dice house INDEX (0-11): printed house N must be submitted as N-1",
+        description="Astrology dice house number (1-12)",
     )
     planet: str = Field(
         description="Actual face: sun/moon/mercury/venus/mars/jupiter/saturn/uranus/neptune/pluto/north_node/south_node; Chinese names and glyphs accepted"

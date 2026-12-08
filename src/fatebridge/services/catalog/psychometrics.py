@@ -257,6 +257,13 @@ SPECS: list[ToolSpec] = [
             "tie_candidates": OmitView(
                 paths=("tritype.tritype_candidates", "candidate_profiles"),
                 purpose="展开并列主导型候选侧翼/箭头档案与完整三元组候选组合。",
+                unomit_when_payload=lambda res: bool(
+                    res.get("has_primary_tie")
+                    or (
+                        isinstance((_tr := res.get("tritype")), dict)
+                        and _tr.get("has_tritype_tie")
+                    )
+                ),
             ),
             "item_breakdown": OmitView(
                 paths=("item_breakdown",),

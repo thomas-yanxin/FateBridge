@@ -67,19 +67,19 @@ SPECS: list[ToolSpec] = [
         omit_views={
             "calendar_basis": OmitView(
                 paths=("natal_contexts.*.calendar_context",),
-                purpose="展开双方出生历法、节气与真太阳时上下文。",
+                purpose="双方历法与真太阳时。",
             ),
             "natal_details": OmitView(
                 paths=("natal_contexts.*.day_master",),
-                purpose="展开双方完整日主强弱与十二长生细节。",
+                purpose="日主强弱与十二长生。",
             ),
             "directional_punishments": OmitView(
                 paths=("cross_chart_relations.directional_punishments",),
-                purpose="展开跨盘三刑与子卯刑方向细节。",
+                purpose="跨盘三刑方向细节。",
             ),
             "directional_ten_gods": OmitView(
                 paths=("directional_ten_gods",),
-                purpose="展开双方双向透藏十神映射。",
+                purpose="双向透藏十神映射。",
             ),
         },
         batch_policy=BatchInputPolicy(

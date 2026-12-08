@@ -644,7 +644,7 @@ def test_calculate_otherbu_analysis_supports_classical_planet_set() -> None:
         **_ANALYSIS_GEO,
         planet_set="classical",
         sign="aries",
-        house=0,
+        house=1,
         planet="sun",
         question="合作",
     )
@@ -807,7 +807,7 @@ def test_calculate_otherbu_analysis_rejects_unsupported_offline_modes() -> None:
             house_system=9,
             planet="sun",
             sign="aries",
-            house=0,
+            house=1,
         )
     with pytest.raises(ValueError, match="zodiac_type"):
         calculate_otherbu_analysis(
@@ -815,7 +815,7 @@ def test_calculate_otherbu_analysis_rejects_unsupported_offline_modes() -> None:
             zodiac_type="Invalid",
             planet="sun",
             sign="aries",
-            house=0,
+            house=1,
         )
 
 
@@ -832,9 +832,9 @@ def test_calculate_otherbu_analysis_keeps_dice_chart_house_geometry_consistent()
     dice_sun = next(
         item for item in result["dice_chart"]["chart"]["objects"] if item["id"] == "sun"
     )
-    symbolic_house = result["dice_chart"]["chart"]["houses"][6]
+    symbolic_house = result["dice_chart"]["chart"]["houses"][5]
 
-    assert dice_sun["house"] == 7
+    assert dice_sun["house"] == 6
     assert symbolic_house["sign"] == dice_sun["sign"] == "aries"
     assert "longitude" not in dice_sun
     assert "degree_in_sign" not in dice_sun
@@ -964,10 +964,10 @@ def test_local_offline_golden_samples_match_current_contract() -> None:
             "planet": "sun",
             "sign": "aries",
             "house": 6,
-            "dice_house1_longitude": 180.0,
+            "dice_house1_longitude": 210.0,
             "sun": {
                 "id": "sun",
-                "house": 7,
+                "house": 6,
                 "sign": "aries",
             },
         },

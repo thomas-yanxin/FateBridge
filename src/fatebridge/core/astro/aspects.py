@@ -78,6 +78,22 @@ def _build_aspects_from_candidates(
                 "aspect": matched[0],
                 "orb": float(matched[1]),
             }
+            spd_a = first.get("longitude_speed")
+            spd_b = second.get("longitude_speed")
+            if (
+                isinstance(spd_a, (int, float))
+                and isinstance(spd_b, (int, float))
+                and math.isfinite(float(spd_a))
+                and math.isfinite(float(spd_b))
+            ):
+                from fatebridge.core.astro.western_points import _is_aspect_applying
+
+                fact["applying"] = _is_aspect_applying(
+                    float(first["longitude"]),
+                    float(second["longitude"]),
+                    float(matched[2]),
+                    float(spd_a) - float(spd_b),
+                )
             if include_evidence:
                 fact.update(
                     {
@@ -614,6 +630,8 @@ def compute_lunar_phase(
     if not sun or not moon:
         return None
     elongation = (float(moon["longitude"]) - float(sun["longitude"])) % 360.0
+    if elongation >= 360.0:
+        elongation = 0.0
     phase_key, phase_zh = next(
         (key, label) for upper, key, label in _LUNAR_PHASES if elongation < upper
     )

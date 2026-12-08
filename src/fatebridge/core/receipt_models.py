@@ -20,8 +20,12 @@ class RunMetadata(PartialOutput):
     replay_overrides: Object | None = None
     duration_ms: float | None = audit_field(ge=0)
     warnings: list[str] | None = None
-    omitted_views: list[str] | None = None
+    omitted_views: dict[str, str] | None = None
     omitted_fields: list[str] | None = None
+    result_status: str | None = None
+    has_conflicts: bool | None = None
+    unavailable_fields: list[str] | None = None
+    next_tools: list[str] | None = None
 
 
 RECEIPT_TELEMETRY_KEYS: frozenset[str] = frozenset(

@@ -84,6 +84,13 @@ class PartialOutput(BaseModel):
         """Complete execution and projected public reads share one field contract."""
         if not info.context or not info.context.get("full_result"):
             return self
+        is_partial = getattr(self, "status", None) == "partial"
+        raw_unavailable = getattr(self, "unavailable_fields", None)
+        unavailable_set = (
+            set(raw_unavailable)
+            if isinstance(raw_unavailable, (list, tuple, set))
+            else set()
+        )
         for name, field in type(self).model_fields.items():
             metadata = field.json_schema_extra
             if not isinstance(metadata, dict):
@@ -91,7 +98,11 @@ class PartialOutput(BaseModel):
             requirement = metadata.get("x-fatebridge-full-result")
             if requirement and (
                 name not in self.model_fields_set
-                or (requirement == "non_null" and getattr(self, name) is None)
+                or (
+                    requirement == "non_null"
+                    and getattr(self, name) is None
+                    and not (is_partial and name in unavailable_set)
+                )
             ):
                 raise ValueError(f"完整结果缺少必要事实：{name}")
             identity_field = metadata.get("x-fatebridge-full-result-unique-by")

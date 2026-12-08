@@ -1516,7 +1516,8 @@ def test_cli_read_audit_and_as_of_parity_with_online(
                 "--fields",
                 "b1_aud.audit",
                 "*.run_metadata.as_of",
-                "ac.houses_and_dignity",
+                "ac.houses",
+                "ac.dignity",
             ]
         )
         == 0

@@ -1,7 +1,7 @@
 """Prepare shared output before transport-specific JSON serialization."""
 
 import difflib
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import cast
 
 from pydantic import BaseModel, JsonValue
@@ -22,7 +22,11 @@ from fatebridge.application.projection import (
 )
 from fatebridge.application.run_metadata import receipt_read_clock
 from fatebridge.application.tool_spec import ToolSpec
-from fatebridge.core.public_output import AUDIT_VIEW_NAME, schema_audit_paths
+from fatebridge.core.public_output import (
+    AUDIT_VIEW_NAME,
+    AUDIT_VIEW_PURPOSE,
+    schema_audit_paths,
+)
 from fatebridge.core.receipt_models import RECEIPT_TELEMETRY_KEYS
 from fatebridge.utils.errors import ParameterError
 
@@ -33,23 +37,48 @@ def _segments_overlap(a: str, b: str) -> bool:
     )
 
 
+def _pattern_has_non_null(obj: object, segments: Sequence[str]) -> bool:
+    """Return True if at least one value matching dotted pattern segments is non-None."""
+    if not segments:
+        return obj is not None
+    head, tail = segments[0], segments[1:]
+    if head == "*":
+        if isinstance(obj, Mapping):
+            return any(_pattern_has_non_null(v, tail) for v in obj.values())
+        if isinstance(obj, list):
+            return any(_pattern_has_non_null(v, tail) for v in obj)
+        return False
+    if isinstance(obj, Mapping):
+        if head not in obj:
+            return False
+        return _pattern_has_non_null(obj[head], tail)
+    return False
+
+
 def _summarize_omitted(
     spec: ToolSpec | None,
     omitted: list[str],
     unomit_patterns: list[str],
-) -> tuple[list[str], list[str]]:
-    """Collapse omitted paths into compact OmitView names plus exact ungrouped/partial paths."""
+    *,
+    payload: Mapping[str, JsonValue] | None = None,
+) -> tuple[dict[str, str], list[str]]:
+    """Collapse omitted paths into self-describing OmitView descriptions plus exact remaining paths."""
     if not omitted:
-        return [], []
+        return {}, []
     if spec is None or not spec.omit_views:
-        return [], list(omitted)
+        remaining = [
+            p
+            for p in omitted
+            if payload is None or _pattern_has_non_null(payload, p.split("."))
+        ]
+        return {}, remaining
 
     omitted_set = set(omitted)
     indexed_views = list(enumerate(spec.omit_views.items()))
     ordered_views = sorted(
         indexed_views, key=lambda item: (len(item[1][1].paths), item[0])
     )
-    selected: list[tuple[int, str]] = []
+    selected: list[tuple[int, str, str]] = []
     covered: set[str] = set()
 
     for orig_idx, (view_name, view) in ordered_views:
@@ -67,12 +96,21 @@ def _summarize_omitted(
         if partially_kept:
             continue
         if any(p not in covered for p in matched):
-            selected.append((orig_idx, view_name))
+            has_data = payload is None or any(
+                _pattern_has_non_null(payload, p.split(".")) for p in matched
+            )
+            if has_data:
+                selected.append((orig_idx, view_name, view.purpose))
             covered.update(matched)
 
     selected.sort(key=lambda item: item[0])
-    omitted_views = [name for _, name in selected]
-    remaining_fields = [p for p in omitted if p not in covered]
+    omitted_views = {name: purpose for _, name, purpose in selected}
+    remaining_fields = [
+        p
+        for p in omitted
+        if p not in covered
+        and (payload is None or _pattern_has_non_null(payload, p.split(".")))
+    ]
     return omitted_views, remaining_fields
 
 
@@ -113,19 +151,56 @@ def _build_slim_run_metadata(
     return cleaned, receipt_slimmed
 
 
+def _partial_unknown_time_next_tools(
+    spec: ToolSpec | None,
+    payload: Mapping[str, JsonValue],
+    request: BaseModel | None,
+) -> list[str] | None:
+    if spec is None or spec.name == "birth_time_rectification":
+        return None
+    if payload.get("status") != "partial":
+        return None
+    cov = payload.get("coverage")
+    has_cov_mode = isinstance(cov, Mapping) and cov.get("mode") in {
+        "birth_time_unknown",
+        "birth_time_window",
+    }
+    has_req_flag = request is not None and (
+        bool(getattr(request, "birth_time_unknown", False))
+        or bool(getattr(request, "birth_time_window", None))
+        or any(
+            k.endswith("birth_time_unknown") and getattr(request, k, None) is True
+            for k in type(request).model_fields
+        )
+        or any(
+            k.endswith("birth_time_window") and getattr(request, k, None) is not None
+            for k in type(request).model_fields
+        )
+    )
+    if has_cov_mode or has_req_flag:
+        return ["birth_time_rectification"]
+    return None
+
+
 def _slim_run_metadata(
     payload: dict[str, JsonValue],
     *,
-    omitted_views: Iterable[str] = (),
+    omitted_views: Mapping[str, str] | None = None,
     omitted_fields: Iterable[str] = (),
     include_receipt: bool = False,
     include_audit: bool = False,
     extra_receipt_keys: Iterable[str] = (),
     audit_fields_pruned: bool = False,
     suppress_default_metadata_keys: Collection[str] = (),
+    extra_next_tools: list[str] | None = None,
 ) -> dict[str, JsonValue]:
     metadata = payload.get("run_metadata")
     if not isinstance(metadata, dict):
+        if extra_next_tools:
+            return {
+                **payload,
+                "run_metadata": {"next_tools": cast(JsonValue, extra_next_tools)},
+            }
         return payload
     cleaned, receipt_slimmed = _build_slim_run_metadata(
         metadata,
@@ -133,17 +208,19 @@ def _slim_run_metadata(
         extra_receipt_keys=extra_receipt_keys,
         suppress_default_metadata_keys=suppress_default_metadata_keys,
     )
-    final_views: list[JsonValue] = list(omitted_views)
+    final_views: dict[str, JsonValue] = dict(omitted_views or {})
     if (
         not include_audit
         and (audit_fields_pruned or receipt_slimmed)
         and AUDIT_VIEW_NAME not in final_views
     ):
-        final_views.append(AUDIT_VIEW_NAME)
+        final_views[AUDIT_VIEW_NAME] = AUDIT_VIEW_PURPOSE
     if final_views:
         cleaned["omitted_views"] = final_views
     if omitted_fields:
         cleaned["omitted_fields"] = list(omitted_fields)
+    if extra_next_tools:
+        cleaned["next_tools"] = cast(JsonValue, extra_next_tools)
     if not cleaned:
         return {k: v for k, v in payload.items() if k != "run_metadata"}
     return {**payload, "run_metadata": cleaned}
@@ -182,6 +259,12 @@ def deliver_response(
 
     include_audit = ("*" in include_items) or (AUDIT_VIEW_NAME in include_items)
     unomit_patterns: list[str] = []
+    if spec is not None and spec.omit_views:
+        for view in spec.omit_views.values():
+            if view.unomit_when_payload is not None and view.unomit_when_payload(
+                payload
+            ):
+                unomit_patterns.extend(view.paths)
 
     output_model = spec.output_model if spec is not None else None
     if include_items:
@@ -214,6 +297,7 @@ def deliver_response(
         field_items = [item for item in field_items if item != AUDIT_VIEW_NAME]
         requested_audit_only = not field_items
 
+    extra_next_tools = _partial_unknown_time_next_tools(spec, payload, request)
     if requested_audit_only:
         projected = extract_audit_fields(payload, schema_paths=audit_schema)
         raw_meta = payload.get("run_metadata")
@@ -303,12 +387,37 @@ def deliver_response(
                 if isinstance(picked, dict):
                     selected_meta = picked
             meta_out: dict[str, JsonValue] = {**baseline_meta, **selected_meta}
-            if meta_out:
-                projected = {**projected, "run_metadata": meta_out}
+        else:
+            meta_out = {}
+        if payload.get("status") == "partial" and "status" not in projected:
+            meta_out["result_status"] = "partial"
+        raw_conflicts = payload.get("conflicts")
+        if (
+            isinstance(raw_conflicts, list)
+            and raw_conflicts
+            and "conflicts" not in projected
+        ):
+            meta_out["has_conflicts"] = True
+        raw_unavailable = payload.get("unavailable_fields")
+        if (
+            isinstance(raw_unavailable, list)
+            and raw_unavailable
+            and "unavailable_fields" not in projected
+        ):
+            meta_out["unavailable_fields"] = cast(JsonValue, list(raw_unavailable))
+        if extra_next_tools:
+            meta_out["next_tools"] = cast(JsonValue, extra_next_tools)
+        if meta_out:
+            projected = {**projected, "run_metadata": meta_out}
         return projected
 
     if include_items and "*" in include_items:
-        return _slim_run_metadata(payload, include_receipt=True, include_audit=True)
+        return _slim_run_metadata(
+            payload,
+            include_receipt=True,
+            include_audit=True,
+            extra_next_tools=extra_next_tools,
+        )
 
     if omit_patterns:
         pruned, omitted_domain = prune_omitted_paths(
@@ -327,7 +436,7 @@ def deliver_response(
         )
 
     omitted_views, omitted_fields = _summarize_omitted(
-        spec, omitted_domain, unomit_patterns
+        spec, omitted_domain, unomit_patterns, payload=payload
     )
     include_receipt = (
         include_audit
@@ -348,6 +457,7 @@ def deliver_response(
         extra_receipt_keys=extra_receipt_keys,
         audit_fields_pruned=audit_fields_pruned,
         suppress_default_metadata_keys=suppress_default_metadata_keys,
+        extra_next_tools=extra_next_tools,
     )
 
 

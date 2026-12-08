@@ -88,6 +88,7 @@ class OmitView:
     purpose: str
     unomit_when: Callable[[BaseModel], bool] | None = None
     omit_when: Callable[[BaseModel], bool] | None = None
+    unomit_when_payload: Callable[[Mapping[str, object]], bool] | None = None
 
 
 def has_time_window(request: BaseModel) -> bool:
@@ -206,6 +207,7 @@ class ToolSpec:
     random_seed_policy: RandomSeedPolicy | None = None
     omit_views: Mapping[str, OmitView] = field(default_factory=dict)
     batch_policy: BatchInputPolicy = field(default_factory=BatchInputPolicy)
+    next_tools: tuple[str, ...] = ()
 
     @property
     def default_omit(self) -> tuple[str, ...]:

@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Literal
 
-from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
 from fatebridge.core.predictive._common import (
     build_analysis_datetime,
     build_predictive_birth_info,
@@ -69,7 +69,7 @@ def calculate_western_timing_analysis(
     decennial_start_mode: str = "sect_light",
     decennial_order_type: str = "zodiacal",
     decennial_calendar_type: str = "calendar_360",
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """
     Build a western astrology predictive package with returns, progressions,
     and time-lord systems around a target analysis date.
@@ -165,7 +165,7 @@ def _run_transit_window_tool(
     birth_place: str | None,
     name: str | None,
     common_kwargs: dict[str, Any],
-) -> dict[str, Any]:
+) -> dict[str, object]:
     if birth_time_window is not None:
         pts = sample_window_times(
             birth_time_window[0], birth_time_window[1], step_minutes=30
@@ -209,7 +209,14 @@ def _run_transit_window_tool(
         sample_count = 2
 
     place_ctx = resolve_birth_place_context(birth_place)
-    tz_name = birth_timezone or place_ctx.timezone or "UTC"
+    tz_source = (
+        "birth_timezone"
+        if birth_timezone
+        else ("birth_place" if place_ctx.timezone else "default_timezone")
+    )
+    require_resolved_birth_timezone(tz_source)
+    tz_name = birth_timezone or place_ctx.timezone
+    assert isinstance(tz_name, str) and tz_name
     probes = resolve_civil_day_probes(
         birth_year,
         birth_month,
@@ -258,24 +265,46 @@ def _run_transit_window_tool(
         **common_kwargs,
     )
 
-    def _aspect_key(row: dict[str, Any]) -> tuple[str, str, str]:
+    def _aspect_key(row: dict[str, object]) -> tuple[str, str, str]:
         return (str(row.get("source")), str(row.get("target")), str(row.get("aspect")))
 
-    def _filter_invariant(key: str) -> list[dict[str, Any]] | None:
-        if key not in r_start or not isinstance(r_start[key], list):
+    def _filter_invariant(key: str) -> list[dict[str, object]] | None:
+        r_start_list = r_start.get(key)
+        if not isinstance(r_start_list, list):
             return None
-        end_keys = {
-            _aspect_key(row)
-            for row in (r_end.get(key) or [])
+        r_end_list = r_end.get(key)
+        end_by_key = {
+            _aspect_key(row): row
+            for row in (r_end_list if isinstance(r_end_list, list) else ())
             if isinstance(row, dict) and str(row.get("target")) in _NATAL_SLOW_BODIES
         }
-        return [
-            row
-            for row in r_start[key]
-            if isinstance(row, dict)
-            and str(row.get("target")) in _NATAL_SLOW_BODIES
-            and _aspect_key(row) in end_keys
-        ]
+        kept: list[dict[str, object]] = []
+        for row in r_start_list:
+            if (
+                not isinstance(row, dict)
+                or str(row.get("target")) not in _NATAL_SLOW_BODIES
+            ):
+                continue
+            akey = _aspect_key(row)
+            end_row = end_by_key.get(akey)
+            if end_row is None:
+                continue
+            entry = dict(row)
+            if key in {"aspect_events", "grazing_events"}:
+                for t_field in ("peak_at", "entry_at", "exit_at"):
+                    s_val = entry.get(t_field)
+                    e_val = end_row.get(t_field)
+                    if (
+                        isinstance(s_val, str)
+                        and isinstance(e_val, str)
+                        and s_val != e_val
+                    ):
+                        earliest, latest = sorted((s_val, e_val))
+                        entry[t_field] = None
+                        entry[f"{t_field}_earliest"] = earliest
+                        entry[f"{t_field}_latest"] = latest
+            kept.append(entry)
+        return kept
 
     out = dict(r_start)
     out["status"] = "partial"
@@ -302,9 +331,10 @@ def _run_transit_window_tool(
         "natal_moon_aspects",
     ]
     out["house_emphasis"] = None
-    if isinstance(out.get("transit_reference"), dict):
+    transit_ref = out.get("transit_reference")
+    if isinstance(transit_ref, dict):
         cleaned_ref = {}
-        for k, val in out["transit_reference"].items():
+        for k, val in transit_ref.items():
             if isinstance(val, dict):
                 entry = dict(val)
                 entry["house"] = None
@@ -320,10 +350,11 @@ def _run_transit_window_tool(
             count_key = f"{list_key}_total_count"
             if count_key in out:
                 out[count_key] = len(filtered)
-    if isinstance(out.get("ingresses"), list):
+    raw_ingresses = out.get("ingresses")
+    if isinstance(raw_ingresses, list):
         sign_ingresses = [
             row
-            for row in out["ingresses"]
+            for row in raw_ingresses
             if isinstance(row, dict) and row.get("kind") != "house"
         ]
         out["ingresses"] = sign_ingresses
@@ -380,7 +411,7 @@ def _run_timing_tool(
     decennial_start_mode: str = "sect_light",
     decennial_order_type: str = "zodiacal",
     decennial_calendar_type: str = "calendar_360",
-) -> dict[str, Any]:
+) -> dict[str, object]:
     if tool_name == "transit_chart" and (
         birth_time_window is not None or birth_time_unknown
     ):

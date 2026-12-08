@@ -199,6 +199,12 @@ SPECS: list[ToolSpec] = [
                 ),
                 purpose="展开出生时间敏感性采样策略及跳变事件探针原始轨迹明细。",
             ),
+            "dayun_boundary_ranges": OmitView(
+                paths=("dayun_boundary_ranges",),
+                purpose="展开未知生时下各步大运起止边界区间。",
+                omit_when=lambda req: getattr(req, "scope", "comprehensive")
+                == "comprehensive",
+            ),
             "calendar_basis": _CALENDAR_BASIS_VIEW,
             "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
         },
@@ -330,6 +336,7 @@ SPECS: list[ToolSpec] = [
             "calendar",
         ),
         rest_path="/api/calendar/lunar-to-solar",
+        next_tools=("bazi_birth_chart", "ziwei_birth_chart"),
     ),
     ToolSpec(
         name="almanac_window",
@@ -425,6 +432,7 @@ SPECS: list[ToolSpec] = [
             ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        next_tools=("bazi_birth_chart", "ziwei_birth_chart", "astrology_chart"),
     ),
     ToolSpec(
         name="cross_tradition_timeline",

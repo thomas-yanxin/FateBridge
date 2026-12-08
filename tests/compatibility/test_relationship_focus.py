@@ -107,7 +107,7 @@ def test_bazi_compatibility_dense_cross_chart_adversarial_budget_and_isomorphism
         {k: v for k, v in default_payload.items() if k != "run_metadata"},
         {k: v for k, v in full_payload.items() if k != "run_metadata"},
     )
-    assert default_payload["run_metadata"]["omitted_views"] == [
+    assert list(default_payload["run_metadata"]["omitted_views"]) == [
         "calendar_basis",
         "natal_details",
         "directional_punishments",

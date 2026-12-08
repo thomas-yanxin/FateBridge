@@ -29,6 +29,7 @@ from fatebridge.application.subject_mapping import (
     AnalysisContext,
     SubjectProfile,
     _parse_context_aware_datetime,
+    _strip_schema_titles,
     resolve_call_arguments,
     resolve_call_with_clock,
 )
@@ -92,15 +93,19 @@ class _NullToEmptyDict:
         cls, core_schema_: core_schema.CoreSchema, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
         s = handler(core_schema_)
-        if s.get("type") == "object":
-            return {**s, "type": ["object", "null"]}
+        if "anyOf" in s:
+            return s
         return {"anyOf": [s, {"type": "null"}]}
 
 
 class BatchCall(BaseModel):
     """Batch call."""
 
-    model_config = ConfigDict(extra="forbid", revalidate_instances="never")
+    model_config = ConfigDict(
+        extra="forbid",
+        revalidate_instances="never",
+        json_schema_extra=_strip_schema_titles,
+    )
 
     id: str | None = None
     tool: str = Field(min_length=1)
@@ -148,6 +153,7 @@ class BatchRequest(BaseModel):
     calls: list[BatchCall] = Field(min_length=1, max_length=MAX_BATCH_CALLS)
     as_of: str | None = None
     stop_on_error: bool = False
+    hoist_shared: bool = True
 
     @field_validator("as_of")
     @classmethod
@@ -328,7 +334,7 @@ def _omitted_view_hint(
         if isinstance(meta, Mapping):
             omitted_views = meta.get("omitted_views")
             if (
-                isinstance(omitted_views, list)
+                isinstance(omitted_views, Mapping)
                 and AUDIT_VIEW_NAME in omitted_views
                 and (path == "run_metadata" or path.startswith("run_metadata."))
             ):
@@ -343,6 +349,7 @@ def _resolve_dot_path(
     arg_path: str,
     ref_id: str,
     prior_spec: ToolSpec | None = None,
+    prior_fields: Sequence[str] | None = None,
 ) -> JsonValue:
     segments = path.split(".")
     if not path or any(not seg or seg.strip() != seg for seg in segments):
@@ -367,22 +374,57 @@ def _resolve_dot_path(
                         omitted_view=hint_view,
                         required_include=[hint_view],
                     )
-                raise _ref_error(
-                    f"引用调用 {ref_id!r} 的结果中不存在路径 {path!r}",
-                    arg_path,
-                    reference_id=ref_id,
-                    reference_path=path,
-                    missing_segment=seg,
+                available = sorted(str(k) for k in cur.keys())
+                suggestions = difflib.get_close_matches(seg, available, n=5, cutoff=0.4)
+                extra_kw: dict[str, object] = {
+                    "reference_id": ref_id,
+                    "reference_path": path,
+                    "missing_segment": seg,
+                }
+                msg = f"引用调用 {ref_id!r} 的结果中不存在路径 {path!r}"
+                if available:
+                    extra_kw["available"] = available
+                if suggestions:
+                    extra_kw["suggestions"] = suggestions
+                if prior_fields:
+                    extra_kw["prior_fields"] = list(prior_fields)
+                    msg += "（前置调用使用了 fields 投影，可能裁掉了该字段）"
+                raise ParameterError(
+                    msg,
+                    [
+                        {
+                            "path": arg_path,
+                            "code": "unresolved_call_reference",
+                            "constraints": extra_kw,
+                        }
+                    ],
                 )
             cur = cur[seg]
         elif isinstance(cur, list):
             if not seg.isdigit() or (len(seg) > 1 and seg.startswith("0")):
-                raise _ref_error(
-                    f"列表索引段 {seg!r} 无效（路径 {path!r}）",
-                    arg_path,
-                    reference_id=ref_id,
-                    reference_path=path,
-                    invalid_index=seg,
+                hint = (
+                    "列表索引应使用纯数字点号段（如 '.0.id'，不要使用 '[0]' 方括号）"
+                    if "[" in seg or "]" in seg
+                    else "列表路径应使用纯数字点号索引（如 '.0.field'）"
+                )
+                extra_list_kw: dict[str, object] = {
+                    "reference_id": ref_id,
+                    "reference_path": path,
+                    "invalid_index": seg,
+                    "length": len(cur),
+                    "hint": hint,
+                }
+                if cur and isinstance(cur[0], Mapping):
+                    extra_list_kw["item_keys"] = sorted(str(k) for k in cur[0].keys())
+                raise ParameterError(
+                    f"列表索引段 {seg!r} 无效（路径 {path!r}；{hint}）",
+                    [
+                        {
+                            "path": arg_path,
+                            "code": "unresolved_call_reference",
+                            "constraints": extra_list_kw,
+                        }
+                    ],
                 )
             idx = int(seg)
             if not 0 <= idx < len(cur):
@@ -413,6 +455,7 @@ def _resolve_value_references(
     executed: Mapping[str, tuple[bool, JsonValue]],
     known_ids: frozenset[str],
     executed_specs: Mapping[str, ToolSpec] | None = None,
+    executed_fields: Mapping[str, Sequence[str] | None] | None = None,
 ) -> object:
     if isinstance(value, Mapping):
         if "$from" in value:
@@ -449,12 +492,14 @@ def _resolve_value_references(
                     reference_path=ref_path,
                 )
             prior_spec = executed_specs.get(ref_id) if executed_specs else None
+            prior_fields = executed_fields.get(ref_id) if executed_fields else None
             resolved_val = _resolve_dot_path(
                 prior,
                 ref_path,
                 arg_path=arg_path,
                 ref_id=ref_id,
                 prior_spec=prior_spec,
+                prior_fields=prior_fields,
             )
             if (
                 resolved_val is None
@@ -482,6 +527,7 @@ def _resolve_value_references(
                 executed=executed,
                 known_ids=known_ids,
                 executed_specs=executed_specs,
+                executed_fields=executed_fields,
             )
             for k, v in value.items()
         }
@@ -493,6 +539,7 @@ def _resolve_value_references(
                 executed=executed,
                 known_ids=known_ids,
                 executed_specs=executed_specs,
+                executed_fields=executed_fields,
             )
             for i, item in enumerate(value)
         ]
@@ -704,6 +751,7 @@ def execute_batch(
     known_ids = frozenset(call_ids)
     executed: dict[str, tuple[bool, JsonValue]] = {}
     executed_specs: dict[str, ToolSpec] = {}
+    executed_fields: dict[str, Sequence[str] | None] = {}
 
     with batch_cache_scope():
         effective_subjects, subject_errors = _resolve_lunar_subjects(
@@ -714,6 +762,7 @@ def execute_batch(
             defaults=request.defaults,
         )
         for call, call_id in zip(request.calls, call_ids, strict=True):
+            executed_fields[call_id] = call.fields
             spec = specs_by_name.get(call.tool)
             if spec is None:
                 failed += 1
@@ -746,6 +795,7 @@ def execute_batch(
                         executed=executed,
                         known_ids=known_ids,
                         executed_specs=executed_specs,
+                        executed_fields=executed_fields,
                     )
                     for k, v in call.arguments.items()
                 }
@@ -841,12 +891,15 @@ def execute_batch(
     status: Literal["ok", "partial_error", "error"] = (
         "ok" if failed == 0 else ("error" if succeeded == 0 else "partial_error")
     )
-    shared = _hoist_shared_blocks(results) if hoist_shared else {}
+    skipped = max(0, len(request.calls) - len(results))
+    effective_hoist = hoist_shared and request.hoist_shared
+    shared = _hoist_shared_blocks(results) if effective_hoist else {}
     return {
         "status": status,
         **({"as_of": shared_as_of} if emit_as_of else {}),
         "succeeded": succeeded,
         "failed": failed,
+        **({"skipped": skipped} if skipped > 0 else {}),
         "results": results,
         **({"shared": shared} if shared else {}),
     }

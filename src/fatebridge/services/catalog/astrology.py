@@ -219,9 +219,13 @@ SPECS: list[ToolSpec] = [
         cpu_bound=True,
         rest_path="/api/astrology/chart",
         omit_views={
-            "houses_and_dignity": OmitView(
-                paths=("houses", "planets.*.dignity"),
-                purpose="展开十二宫宫头与行星本质尊贵（dignity）。",
+            "houses": OmitView(
+                paths=("houses",),
+                purpose="展开十二宫宫头坐标。",
+            ),
+            "dignity": OmitView(
+                paths=("planets.*.dignity",),
+                purpose="展开行星本质尊贵（dignity）。",
             ),
             "classical_details": OmitView(
                 paths=("classical", "classical_patterns"),
@@ -255,6 +259,7 @@ SPECS: list[ToolSpec] = [
             ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        next_tools=("transit_chart", "western_timing", "relationship_chart"),
     ),
     ToolSpec(
         name="western_specialized_chart",
@@ -638,6 +643,7 @@ SPECS: list[ToolSpec] = [
             ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        next_tools=("vimshottari_dasha", "vedic_compatibility"),
     ),
     ToolSpec(
         name="vimshottari_dasha",
@@ -684,6 +690,10 @@ SPECS: list[ToolSpec] = [
             "birth_time_sensitivity": OmitView(
                 paths=("birth_time_sensitivity",),
                 purpose="展开月宿交界与出生时间敏感度摘要。",
+                unomit_when=lambda req: bool(
+                    getattr(req, "birth_time_unknown", False)
+                    or getattr(req, "birth_time_window", None)
+                ),
             ),
             "yogini": OmitView(
                 paths=("yogini",),

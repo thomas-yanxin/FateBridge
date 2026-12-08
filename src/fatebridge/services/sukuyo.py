@@ -116,8 +116,8 @@ def _resolve_sukuyo_window_time(
         for _, dt in probes
     }
     if len(host_dates) == 1:
-        h0, m0, _ = pts[0]
-        return f"{h0:02d}:{m0:02d}:00", {
+        dt0 = probes[0][1]
+        return f"{dt0.hour:02d}:{dt0.minute:02d}:00", {
             **mode_meta,
             "sample_count": len(probes),
             "host_date_invariant": True,

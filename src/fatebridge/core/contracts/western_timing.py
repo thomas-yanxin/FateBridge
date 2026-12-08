@@ -271,8 +271,14 @@ class TransitAspectEvent(PartialOutput):
     retrograde: bool | None = None
     applying: bool | None = None
     peak_at: str | None = None
+    peak_at_earliest: str | None = None
+    peak_at_latest: str | None = None
     entry_at: str | None = None
+    entry_at_earliest: str | None = None
+    entry_at_latest: str | None = None
     exit_at: str | None = None
+    exit_at_earliest: str | None = None
+    exit_at_latest: str | None = None
 
 
 class ReturnMuntha(PartialOutput):

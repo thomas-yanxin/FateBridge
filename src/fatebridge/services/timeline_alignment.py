@@ -153,7 +153,24 @@ def _append_bazi_events(
             if not isinstance(start_raw, str):
                 continue
             pillar = str(row.get("pillar") or "")
-            age_range = str(row.get("age_range") or "")
+            raw_age_range = row.get("age_range")
+            if isinstance(raw_age_range, dict):
+                a_start = raw_age_range.get("start")
+                a_end = raw_age_range.get("end")
+                age_label = (
+                    f"{a_start}-{a_end}"
+                    if a_start is not None and a_end is not None
+                    else ""
+                )
+            elif raw_age_range is None:
+                age_label = ""
+            else:
+                age_label = str(raw_age_range)
+            title_fact = (
+                f"BaZi Dayun {pillar} ({age_label})".strip()
+                if age_label
+                else f"BaZi Dayun {pillar}".strip()
+            )
             events.append(
                 {
                     "at": _to_utc_iso(start_raw),
@@ -162,7 +179,7 @@ def _append_bazi_events(
                     ),
                     "tradition": "bazi",
                     "event_kind": "dayun_period",
-                    "title_fact": f"BaZi Dayun {pillar} ({age_range})".strip(),
+                    "title_fact": title_fact,
                     "facts": {
                         "period": row.get("period"),
                         "pillar": pillar,
@@ -170,7 +187,7 @@ def _append_bazi_events(
                         "branch": row.get("branch"),
                         "stem_ten_god": row.get("stem_ten_god"),
                         "nayin": row.get("nayin"),
-                        "age_range": age_range,
+                        "age_range": raw_age_range,
                     },
                 }
             )
@@ -754,17 +771,38 @@ def calculate_cross_tradition_timeline(
     events: list[dict[str, JsonValue]] = []
     included: list[TimelineTradition] = []
     unavailable: list[dict[str, JsonValue]] = []
+    unavailable_fields: list[str] = []
 
     for trad in requested:
         if trad == "bazi":
+            bz_person = person
+            bz_unknown = birth_time_unknown
+            if birth_time_window is not None:
+                bz_win_res = resolve_eastern_birth_time_window(
+                    person,
+                    birth_time_window,
+                    birth_utc_offset=birth_utc_offset,
+                    check_solar_terms=True,
+                )
+                if bz_win_res.is_single_invariant:
+                    bz_person = apply_candidate_clock(
+                        person,
+                        bz_win_res.candidates[0],
+                        fallback_offset=birth_utc_offset,
+                    )
+                    bz_unknown = False
+                else:
+                    bz_unknown = True
             _append_bazi_events(
                 events,
-                person=person,
+                person=bz_person,
                 gender=resolved_gender,
-                birth_time_unknown=birth_time_unknown or birth_time_window is not None,
+                birth_time_unknown=bz_unknown,
                 window_start=window_start,
                 window_end=window_end,
             )
+            if bz_unknown or resolved_gender not in {"male", "female"}:
+                unavailable_fields.append("bazi.dayun")
             included.append(trad)
             continue
 
@@ -961,6 +999,7 @@ def calculate_cross_tradition_timeline(
                         window_start=window_start,
                         window_end=window_end,
                     )
+                    unavailable_fields.append("western.solar_return")
                     included.append(trad)
                     continue
             unavailable.append(
@@ -1091,7 +1130,7 @@ def calculate_cross_tradition_timeline(
         tr = str(ev["tradition"])
         events_by_tradition[tr] = int(cast(int, events_by_tradition.get(tr, 0))) + 1
 
-    if not unavailable:
+    if not unavailable and not unavailable_fields:
         status: Literal["complete", "partial", "unavailable"] = "complete"
     elif included:
         status = "partial"
@@ -1137,6 +1176,11 @@ def calculate_cross_tradition_timeline(
             ),
             "gender": resolved_gender,
         },
+        **(
+            {"unavailable_fields": list[JsonValue](unavailable_fields)}
+            if unavailable_fields
+            else {}
+        ),
         "unavailable_traditions": unavailable_json,
         "provenance": {
             "method_id": "cross_tradition_timeline_alignment_v1",

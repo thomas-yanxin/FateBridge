@@ -361,7 +361,10 @@ def calculate_ziwei_birth(
                 birth_utc_offset=cand_person.birth_utc_offset,
                 natal_leap_month_policy=natal_leap_month_policy,
             )
-            single["status"] = "complete"
+            if single.get("status") != "partial" and not single.get(
+                "unavailable_fields"
+            ):
+                single["status"] = "complete"
             single["birth_time_window"] = {
                 "window": [start_hm, end_hm],
                 "shichen_count": 1,
@@ -369,11 +372,19 @@ def calculate_ziwei_birth(
                 "slot_id": cand["slot_id"],
                 "time_range": cand["time_range"],
             }
-            single["coverage"] = {
-                "mode": "birth_time_window",
-                "window": [start_hm, end_hm],
-                "shichen_count": 1,
-            }
+            existing_cov = single.get("coverage")
+            if isinstance(existing_cov, dict) and existing_cov.get("mode"):
+                single["coverage"] = {
+                    **existing_cov,
+                    "window": [start_hm, end_hm],
+                    "shichen_count": 1,
+                }
+            else:
+                single["coverage"] = {
+                    "mode": "birth_time_window",
+                    "window": [start_hm, end_hm],
+                    "shichen_count": 1,
+                }
             return single
         mode_cands = win_candidates
         cov_mode = "birth_time_window"
@@ -646,7 +657,10 @@ def calculate_ziwei_horoscope(
                 window_start=window_start,
                 window_end=window_end,
             )
-            single_res["status"] = "complete"
+            if single_res.get("status") != "partial" and not single_res.get(
+                "unavailable_fields"
+            ):
+                single_res["status"] = "complete"
             single_res["birth_time_window"] = {
                 "window": list(birth_time_window),
                 "shichen_count": 1,
@@ -654,11 +668,19 @@ def calculate_ziwei_horoscope(
                 "slot_id": cand["slot_id"],
                 "time_range": cand["time_range"],
             }
-            single_res["coverage"] = {
-                "mode": "birth_time_window",
-                "window": list(birth_time_window),
-                "shichen_count": 1,
-            }
+            existing_cov = single_res.get("coverage")
+            if isinstance(existing_cov, dict) and existing_cov.get("mode"):
+                single_res["coverage"] = {
+                    **existing_cov,
+                    "window": list(birth_time_window),
+                    "shichen_count": 1,
+                }
+            else:
+                single_res["coverage"] = {
+                    "mode": "birth_time_window",
+                    "window": list(birth_time_window),
+                    "shichen_count": 1,
+                }
             return single_res
 
         cand_entries: list[dict[str, Any]] = []

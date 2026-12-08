@@ -6,8 +6,9 @@ import warnings
 from collections.abc import AsyncIterator, Collection
 from contextlib import asynccontextmanager
 from copy import deepcopy
+from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
@@ -207,6 +208,13 @@ async def instrument_request_lifecycle(
                     "error": "缺少或无效的 API key",
                     "error_code": AUTH_ERROR_CODE,
                     "retryable": False,
+                    "issues": [
+                        {
+                            "path": f"header.{API_KEY_AUTHENTICATOR.header_name}",
+                            "code": AUTH_ERROR_CODE,
+                            "message": f"请在请求头 {API_KEY_AUTHENTICATOR.header_name} 提供有效的 API key",
+                        }
+                    ],
                 },
                 headers={"WWW-Authenticate": "APIKey"},
             )
@@ -421,10 +429,18 @@ async def list_tools(
     input_mode: str | None = None,
     q: str | None = None,
     tool: str | None = None,
-    tools: str | None = None,
+    tools: Annotated[list[str] | None, Query()] = None,
     detail: DiscoveryDetail | None = None,
     _: None = Depends(DISCOVER_QUERY_GUARD),
 ) -> ServiceResult:
+    normalized_tools: list[str] | str | None
+    if tools is None:
+        normalized_tools = None
+    else:
+        flattened = [
+            part.strip() for item in tools for part in item.split(",") if part.strip()
+        ]
+        normalized_tools = flattened or ""
     try:
         return await run_in_threadpool(
             discover_specs,
@@ -435,7 +451,7 @@ async def list_tools(
             input_mode=input_mode,
             q=q,
             tool=tool,
-            tools=tools,
+            tools=normalized_tools,
             detail=detail,
         )
     except ParameterError as exception:

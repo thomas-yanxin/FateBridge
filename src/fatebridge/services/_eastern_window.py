@@ -331,9 +331,24 @@ def resolve_eastern_birth_time_window(
             cur_m,
             tz_name,
             explicit_offset=birth_utc_offset,
+            prefer_fold=0,
         )
         if dt is not None:
             probe_dts.append(dt)
+        if birth_utc_offset is None:
+            dt_fold1 = _resolve_minute_on_date(
+                person.birth_year,
+                person.birth_month,
+                person.birth_day,
+                cur_m,
+                tz_name,
+                explicit_offset=None,
+                prefer_fold=1,
+            )
+            if dt_fold1 is not None and (
+                dt is None or dt_fold1.utcoffset() != dt.utcoffset()
+            ):
+                probe_dts.append(dt_fold1)
         cur_m += 10
     probe_dts.append(end_dt)
 
@@ -344,7 +359,7 @@ def resolve_eastern_birth_time_window(
                 cand_utc = tutc + timedelta(seconds=delta_sec)
                 if start_utc <= cand_utc <= end_utc:
                     probe_dts.append(cand_utc.astimezone(zone))
-        probe_dts.sort(key=lambda d: d.astimezone(timezone.utc))
+    probe_dts.sort(key=lambda d: d.astimezone(timezone.utc))
 
     groups: dict[
         tuple[date, str, int],
@@ -360,10 +375,15 @@ def resolve_eastern_birth_time_window(
         gkey = (sol_dt.date(), sl[0], term_regime)
         groups.setdefault(gkey, []).append((dt, sol_dt, sl))
 
+    slot_dates: dict[str, set[date]] = {}
+    slot_regimes: dict[str, set[int]] = {}
     slot_occurrences: dict[str, int] = {}
     for _sol_date, _slot_id, _regime in groups:
         slot_occurrences[_slot_id] = slot_occurrences.get(_slot_id, 0) + 1
+        slot_dates.setdefault(_slot_id, set()).add(_sol_date)
+        slot_regimes.setdefault(_slot_id, set()).add(_regime)
 
+    birth_date_obj = date(person.birth_year, person.birth_month, person.birth_day)
     resolved_cands: list[dict[str, object]] = []
     for (_sol_date, _slot_id, _regime), items in groups.items():
         mid_dt, mid_sol, sl = items[len(items) // 2]
@@ -371,9 +391,16 @@ def resolve_eastern_birth_time_window(
         last_sol = items[-1][1]
         off = mid_dt.utcoffset()
         off_str = format_utc_offset(off) if off is not None else birth_utc_offset
-        slot_id = (
-            sl[0] if slot_occurrences.get(_slot_id, 0) <= 1 else f"{sl[0]}_{_regime}"
-        )
+        if slot_occurrences.get(_slot_id, 0) <= 1:
+            slot_id = sl[0]
+        else:
+            parts = [sl[0]]
+            if len(slot_dates.get(_slot_id, set())) > 1:
+                day_delta = (_sol_date - birth_date_obj).days
+                parts.append(f"d{day_delta:+d}")
+            if len(slot_regimes.get(_slot_id, set())) > 1 or len(parts) == 1:
+                parts.append(str(_regime))
+            slot_id = "_".join(parts)
         resolved_cands.append(
             {
                 "slot_id": slot_id,

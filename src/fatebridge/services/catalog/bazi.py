@@ -126,7 +126,7 @@ SPECS: list[ToolSpec] = [
                     "structure_profile.tongguan_elements",
                     "structure_profile.useful_ten_gods",
                 ),
-                purpose="展开工程加权身强模型参数、扶抑/通关/喜用忌神裁定及阈值特殊格局。",
+                purpose="展开身强弱、格局喜用忌神、调候与通关裁定及工程加权参数。",
             ),
             "shensha": OmitView(
                 paths=("shensha", "shensha_triggered", "three_origins_shensha"),
@@ -155,6 +155,7 @@ SPECS: list[ToolSpec] = [
             ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        next_tools=("bazi_timing", "bazi_compatibility"),
     ),
     ToolSpec(
         name="bazi_source_comparison",

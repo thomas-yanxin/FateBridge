@@ -212,7 +212,7 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     assert birth_resp.status_code == 200
     assert len(birth_resp.content) <= 10240
     birth_json = birth_resp.json()
-    assert birth_json["run_metadata"]["omitted_views"] == [
+    assert list(birth_json["run_metadata"]["omitted_views"]) == [
         *by_name["ziwei_birth_chart"].omit_views.keys(),
         "audit",
     ]
@@ -300,7 +300,10 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     assert rules_resp.status_code == 200
     assert len(rules_resp.content) <= 10240
     rules_json = rules_resp.json()
-    assert rules_json["run_metadata"]["omitted_views"] == ["named_patterns", "audit"]
+    assert list(rules_json["run_metadata"]["omitted_views"]) == [
+        "named_patterns",
+        "audit",
+    ]
     assert "omitted_fields" not in rules_json["run_metadata"]
     rules_full = client.post(
         "/api/ziwei/rules", json={"year_stem": "壬"}, params=[("include", "*")]

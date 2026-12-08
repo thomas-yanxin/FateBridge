@@ -190,7 +190,6 @@ class LiuyaoLine(PartialOutput):
     element: str | None = None
     god: str | None = None
     liuqin: str | None = None
-    liushen: str | None = None
     name: str | None = None
     position: int | None = None
     shi_ying: str | None = None

@@ -18,10 +18,7 @@ INTEGRITY_FIELD = re.compile(
 PDF_PAGE_FIELD = re.compile(r"(?:^|_)pdf_pages?(?:_|$)")
 
 AUDIT_VIEW_NAME = "audit"
-AUDIT_VIEW_PURPOSE = (
-    "学术溯源、规则版本、历法/星历工程依据与完整执行回执"
-    "（含 run_id、generated_at、duration_ms、engine、as_of）"
-)
+AUDIT_VIEW_PURPOSE = "学术溯源、规则版本与完整回执"
 AUDIT_TIER_EXTRA_KEY = "x-fatebridge-tier"
 AUDIT_TIER_VALUE = "audit"
 
@@ -97,6 +94,21 @@ AUDIT_EXACT_KEYS: frozenset[str] = frozenset(
         "label_precision",
         "precision_status",
         "engine",
+        "julian_day_tt",
+        "julian_day_ut1",
+        "time_scale",
+        "coordinate_precision",
+        "engine_precision",
+        "engine_backend",
+        "horizon_method",
+        "angle_method",
+        "sect_convention",
+        "equation_of_time_method",
+        "equation_of_time_time_scale",
+        "end_method",
+        "end_source",
+        "changed_line_mask",
+        "operation_count",
     }
 )
 

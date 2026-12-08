@@ -483,38 +483,61 @@ def yogini_dasha(
     first_offset = -elapsed_frac * first_years * year_us
     start = origin.shifted(timedelta(microseconds=round(first_offset)))
     cycle_dur = timedelta(microseconds=36 * year_us)
-    cycle_index = max(0, target.elapsed_since(start) // cycle_dur)
-    active_offset = first_offset + cycle_index * 36 * year_us
+    target_cycle_index = max(0, target.elapsed_since(start) // cycle_dur)
+    is_windowed = window_start is not None or window_end is not None
+    if is_windowed:
+        ws_cal = (
+            utc_calendar(parse_window_bound(window_start, is_end=False))
+            if window_start is not None
+            else None
+        )
+        we_cal = (
+            utc_calendar(parse_window_bound(window_end, is_end=True))
+            if window_end is not None
+            else None
+        )
+        if ws_cal is not None and we_cal is not None and ws_cal > we_cal:
+            window_cycles: list[int] = []
+        else:
+            min_cycle = (
+                max(0, ws_cal.elapsed_since(start) // cycle_dur)
+                if ws_cal is not None
+                else 0
+            )
+            max_cycle = (
+                max(-1, we_cal.elapsed_since(start) // cycle_dur)
+                if we_cal is not None
+                else max(min_cycle, target_cycle_index)
+            )
+            window_cycles = (
+                list(range(min_cycle, max_cycle + 1)) if max_cycle >= min_cycle else []
+            )
+    else:
+        window_cycles = [target_cycle_index]
+
+    window_cycle_set = set(window_cycles)
+    eval_cycles = sorted({target_cycle_index, *window_cycles})
 
     timeline: list[dict[str, Any]] = []
-    cum = 0
     current_major = current_sub = None
-    for step in range(8):
-        name, lord, yrs = YOGINI_ORDER[(first_idx + step) % 8]
-        m_start = origin.shifted(
-            timedelta(microseconds=round(active_offset + cum * year_us))
-        )
-        m_end = origin.shifted(
-            timedelta(microseconds=round(active_offset + (cum + yrs) * year_us))
-        )
-        subs: list[dict[str, Any]] = []
-        sub_cum = 0
-        for sstep in range(8):
-            sname, slord, syrs = YOGINI_ORDER[(first_idx + step + sstep) % 8]
-            s_start = origin.shifted(
-                timedelta(
-                    microseconds=round(
-                        active_offset
-                        + cum * year_us
-                        + Fraction(yrs * sub_cum * year_us, 36)
-                    )
-                )
+    for c_idx in eval_cycles:
+        active_offset = first_offset + c_idx * 36 * year_us
+        in_window_cycles = c_idx in window_cycle_set
+        is_target_cycle = c_idx == target_cycle_index
+        cum = 0
+        for step in range(8):
+            name, lord, yrs = YOGINI_ORDER[(first_idx + step) % 8]
+            m_start = origin.shifted(
+                timedelta(microseconds=round(active_offset + cum * year_us))
             )
-            sub_cum += syrs
-            s_end = (
-                m_end
-                if sstep == 7
-                else origin.shifted(
+            m_end = origin.shifted(
+                timedelta(microseconds=round(active_offset + (cum + yrs) * year_us))
+            )
+            subs: list[dict[str, Any]] = []
+            sub_cum = 0
+            for sstep in range(8):
+                sname, slord, syrs = YOGINI_ORDER[(first_idx + step + sstep) % 8]
+                s_start = origin.shifted(
                     timedelta(
                         microseconds=round(
                             active_offset
@@ -523,35 +546,48 @@ def yogini_dasha(
                         )
                     )
                 )
-            )
-            sub: dict[str, Any] = {
-                "yogini": sname,
-                "lord": slord,
-                "start": s_start.isoformat(),
-                "end": s_end.isoformat(),
-            }
-            subs.append(sub)
-            if s_start <= target < s_end:
-                current_sub = dict(sub)
-        row: dict[str, Any] = {
-            "yogini": name,
-            "lord": lord,
-            "duration_years": yrs,
-            "start": m_start.isoformat(),
-            "end": m_end.isoformat(),
-            "antardashas": subs,
-        }
-        if m_start <= target < m_end:
-            current_major = {
+                sub_cum += syrs
+                s_end = (
+                    m_end
+                    if sstep == 7
+                    else origin.shifted(
+                        timedelta(
+                            microseconds=round(
+                                active_offset
+                                + cum * year_us
+                                + Fraction(yrs * sub_cum * year_us, 36)
+                            )
+                        )
+                    )
+                )
+                sub: dict[str, Any] = {
+                    "yogini": sname,
+                    "lord": slord,
+                    "start": s_start.isoformat(),
+                    "end": s_end.isoformat(),
+                }
+                subs.append(sub)
+                if is_target_cycle and s_start <= target < s_end:
+                    current_sub = dict(sub)
+            row: dict[str, Any] = {
                 "yogini": name,
                 "lord": lord,
                 "duration_years": yrs,
                 "start": m_start.isoformat(),
                 "end": m_end.isoformat(),
+                "antardashas": subs,
             }
-        timeline.append(row)
-        cum += yrs
-    is_windowed = window_start is not None or window_end is not None
+            if is_target_cycle and m_start <= target < m_end:
+                current_major = {
+                    "yogini": name,
+                    "lord": lord,
+                    "duration_years": yrs,
+                    "start": m_start.isoformat(),
+                    "end": m_end.isoformat(),
+                }
+            if in_window_cycles:
+                timeline.append(row)
+            cum += yrs
     if is_windowed:
         filtered_timeline: list[dict[str, Any]] = []
         for row in timeline:
@@ -645,31 +681,68 @@ def ashtottari_dasha(
     first_offset = -elapsed_frac * first_years * year_us
     start = origin.shifted(timedelta(microseconds=round(first_offset)))
     cycle_dur = timedelta(microseconds=108 * year_us)
-    cycle_index = max(0, target.elapsed_since(start) // cycle_dur)
-    active_offset = first_offset + cycle_index * 108 * year_us
+    target_cycle_index = max(0, target.elapsed_since(start) // cycle_dur)
+    is_windowed = window_start is not None or window_end is not None
+    if is_windowed:
+        ws_cal = (
+            utc_calendar(parse_window_bound(window_start, is_end=False))
+            if window_start is not None
+            else None
+        )
+        we_cal = (
+            utc_calendar(parse_window_bound(window_end, is_end=True))
+            if window_end is not None
+            else None
+        )
+        if ws_cal is not None and we_cal is not None and ws_cal > we_cal:
+            window_cycles_a: list[int] = []
+        else:
+            min_cycle = (
+                max(0, ws_cal.elapsed_since(start) // cycle_dur)
+                if ws_cal is not None
+                else 0
+            )
+            max_cycle = (
+                max(-1, we_cal.elapsed_since(start) // cycle_dur)
+                if we_cal is not None
+                else max(min_cycle, target_cycle_index)
+            )
+            window_cycles_a = (
+                list(range(min_cycle, max_cycle + 1)) if max_cycle >= min_cycle else []
+            )
+    else:
+        window_cycles_a = [target_cycle_index]
+
+    window_cycle_set_a = set(window_cycles_a)
+    eval_cycles_a = sorted({target_cycle_index, *window_cycles_a})
 
     timeline: list[dict[str, Any]] = []
-    cum = 0
     current_major = None
-    for step in range(8):
-        lord, yrs = ASHTOTTARI_ORDER[(first_idx + step) % 8]
-        m_start = origin.shifted(
-            timedelta(microseconds=round(active_offset + cum * year_us))
-        )
-        m_end = origin.shifted(
-            timedelta(microseconds=round(active_offset + (cum + yrs) * year_us))
-        )
-        row: dict[str, Any] = {
-            "lord": lord,
-            "duration_years": yrs,
-            "start": m_start.isoformat(),
-            "end": m_end.isoformat(),
-        }
-        if m_start <= target < m_end:
-            current_major = row
-        timeline.append(row)
-        cum += yrs
-    if window_start is not None or window_end is not None:
+    for c_idx in eval_cycles_a:
+        active_offset = first_offset + c_idx * 108 * year_us
+        in_window_cycles = c_idx in window_cycle_set_a
+        is_target_cycle = c_idx == target_cycle_index
+        cum = 0
+        for step in range(8):
+            lord, yrs = ASHTOTTARI_ORDER[(first_idx + step) % 8]
+            m_start = origin.shifted(
+                timedelta(microseconds=round(active_offset + cum * year_us))
+            )
+            m_end = origin.shifted(
+                timedelta(microseconds=round(active_offset + (cum + yrs) * year_us))
+            )
+            row: dict[str, Any] = {
+                "lord": lord,
+                "duration_years": yrs,
+                "start": m_start.isoformat(),
+                "end": m_end.isoformat(),
+            }
+            if is_target_cycle and m_start <= target < m_end:
+                current_major = row
+            if in_window_cycles:
+                timeline.append(row)
+            cum += yrs
+    if is_windowed:
         timeline = [
             row
             for row in timeline
@@ -753,30 +826,76 @@ def chara_dasha(
         return picked, signs[picked]
 
     year_us = YEAR_MICROSECONDS[year_basis]
-    periods: list[dict[str, Any]] = []
-    cum_years = 0
-    current_major = None
+    sign_durations: list[tuple[int, str, int]] = []
+    cycle_years = 0
     for s_idx in sign_order:
         lord, lord_sign = _effective_lord_sign(s_idx)
         forward = s_idx in {0, 1, 2, 6, 7, 8}
         raw_dist = (lord_sign - s_idx) % 12 if forward else (s_idx - lord_sign) % 12
         yrs = 12 if raw_dist == 0 else raw_dist
-        m_start = origin.shifted(timedelta(microseconds=cum_years * year_us))
-        m_end = origin.shifted(timedelta(microseconds=(cum_years + yrs) * year_us))
-        row: dict[str, Any] = {
-            "sign": SIGNS[s_idx],
-            "sign_index": s_idx,
-            "lord": lord,
-            "duration_years": yrs,
-            "start": m_start.isoformat(),
-            "end": m_end.isoformat(),
-        }
-        if m_start <= target < m_end:
-            current_major = row
-        periods.append(row)
-        cum_years += yrs
+        sign_durations.append((s_idx, lord, yrs))
+        cycle_years += yrs
 
-    if window_start is not None or window_end is not None:
+    cycle_dur = timedelta(microseconds=cycle_years * year_us)
+    target_cycle_index = max(0, target.elapsed_since(origin) // cycle_dur)
+    is_windowed = window_start is not None or window_end is not None
+    if is_windowed:
+        ws_cal = (
+            utc_calendar(parse_window_bound(window_start, is_end=False))
+            if window_start is not None
+            else None
+        )
+        we_cal = (
+            utc_calendar(parse_window_bound(window_end, is_end=True))
+            if window_end is not None
+            else None
+        )
+        if ws_cal is not None and we_cal is not None and ws_cal > we_cal:
+            window_cycles_c: list[int] = []
+        else:
+            min_cycle = (
+                max(0, ws_cal.elapsed_since(origin) // cycle_dur)
+                if ws_cal is not None
+                else 0
+            )
+            max_cycle = (
+                max(-1, we_cal.elapsed_since(origin) // cycle_dur)
+                if we_cal is not None
+                else max(min_cycle, target_cycle_index)
+            )
+            window_cycles_c = (
+                list(range(min_cycle, max_cycle + 1)) if max_cycle >= min_cycle else []
+            )
+    else:
+        window_cycles_c = [target_cycle_index]
+
+    window_cycle_set_c = set(window_cycles_c)
+    eval_cycles_c = sorted({target_cycle_index, *window_cycles_c})
+
+    periods: list[dict[str, Any]] = []
+    current_major = None
+    for c_idx in eval_cycles_c:
+        cum_years = c_idx * cycle_years
+        in_window_cycles = c_idx in window_cycle_set_c
+        is_target_cycle = c_idx == target_cycle_index
+        for s_idx, lord, yrs in sign_durations:
+            m_start = origin.shifted(timedelta(microseconds=cum_years * year_us))
+            m_end = origin.shifted(timedelta(microseconds=(cum_years + yrs) * year_us))
+            row: dict[str, Any] = {
+                "sign": SIGNS[s_idx],
+                "sign_index": s_idx,
+                "lord": lord,
+                "duration_years": yrs,
+                "start": m_start.isoformat(),
+                "end": m_end.isoformat(),
+            }
+            if is_target_cycle and m_start <= target < m_end:
+                current_major = row
+            if in_window_cycles:
+                periods.append(row)
+            cum_years += yrs
+
+    if is_windowed:
         periods = [
             row
             for row in periods

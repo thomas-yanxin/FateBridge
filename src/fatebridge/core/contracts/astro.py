@@ -176,6 +176,7 @@ class ChartAspect(PartialOutput):
     exact_angle: float | None = Field(default=None, ge=0, le=180)
     orb_limit: float | None = Field(default=None, ge=0, le=180)
     separation: float | None = Field(default=None, ge=0, le=180)
+    applying: bool | None = None
     rule_id: str | None = None
 
 
@@ -1464,8 +1465,10 @@ class RelativeAntiscia(PartialOutput):
 class SynastryAspect(PartialOutput):
     aspect: str | None = None
     source: str | None = None
+    source_chart: str | None = None
     orb: float | None = None
     target: str | None = None
+    target_chart: str | None = None
 
 
 class BirthClockConversion(PartialOutput):

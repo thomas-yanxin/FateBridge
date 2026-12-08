@@ -190,8 +190,50 @@ def build_india(
             },
         }
 
+    if not asc_resolved:
+        d1_asc = charts["d1"].get("ascendant")
+        if isinstance(d1_asc, dict):
+            d1_asc["longitude"] = None
+            d1_asc["sign"] = None
+            d1_asc["sign_zh"] = None
+            d1_asc["degree_in_sign"] = None
+        charts["d1"]["houses"] = None
+        for pt in charts["d1"].get("planets") or ():
+            if isinstance(pt, dict):
+                pt["house"] = None
+        for d in SHODASHAVARGA_DIVISIONS:
+            div_key = f"d{d}"
+            if div_key == "d1" or div_key not in charts:
+                continue
+            vc = charts[div_key]
+            if isinstance(vc, dict):
+                vc["ascendant_status"] = asc_status
+                vc["ascendant_resolved"] = asc_resolved
+                if isinstance(vc.get("ascendant"), dict):
+                    vc["ascendant"]["longitude"] = None
+                    vc["ascendant"]["sign"] = None
+                    vc["ascendant"]["sign_zh"] = None
+                    vc["ascendant"]["degree_in_sign"] = None
+                vc["houses"] = None
+                for pt in vc.get("planets") or ():
+                    if isinstance(pt, dict):
+                        pt["house"] = None
+
     return {
-        "status": "complete",
+        "status": "complete" if asc_resolved else "partial",
+        **(
+            {
+                "unavailable_fields": [
+                    "rising_nakshatra",
+                    "ascendant",
+                    "houses",
+                    "bhava_chalit",
+                    "arudha_padas",
+                ]
+            }
+            if not asc_resolved
+            else {}
+        ),
         "ruleset_id": RULESET,
         "ayanamsa": ayanamsa,
         "ayanamsa_degrees": raw["ayanamsa_degrees"],
@@ -239,7 +281,7 @@ def build_india(
         "ashtakavarga": ashtakavarga,
         "yogas": yogas,
         "chara_karakas": karakas,
-        "arudha_padas": arudhas,
+        "arudha_padas": arudhas if asc_resolved else None,
         "upagrahas": upagrahas,
         "birth_time_sensitivity": sensitivity,
     }

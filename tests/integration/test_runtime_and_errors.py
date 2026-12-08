@@ -293,6 +293,13 @@ def test_api_key_auth_rejects_missing_key_when_configured(
         "error": "缺少或无效的 API key",
         "error_code": "authentication_required",
         "retryable": False,
+        "issues": [
+            {
+                "path": "header.X-API-Key",
+                "code": "authentication_required",
+                "message": "请在请求头 X-API-Key 提供有效的 API key",
+            }
+        ],
     }
 
 

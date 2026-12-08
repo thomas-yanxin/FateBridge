@@ -83,16 +83,41 @@ class _ToolValidationFeedback(Middleware):
         try:
             return await call_next(context)
         except MCPNotFoundError:
-            from fatebridge.utils.errors import unknown_tool_error
+            from fatebridge.services.tool_catalog import get_spec
+            from fatebridge.utils.errors import (
+                UNKNOWN_TOOL_ERROR_CODE,
+                ParameterError,
+                unknown_tool_error,
+            )
 
             tool_name = context.message.name
-            return _render_protocol_error(
-                unknown_tool_error(
+            if get_spec(tool_name) is not None:
+                err = ParameterError(
+                    f"计算工具 {tool_name} 需通过 run_calculation 或 run_batch 调用，不能作为顶层 MCP 工具直接调用",
+                    [
+                        {
+                            "path": "tool",
+                            "code": UNKNOWN_TOOL_ERROR_CODE,
+                            "message": f"请改用 run_calculation(tool='{tool_name}', arguments={{...}})",
+                            "constraints": {
+                                "suggestions": [
+                                    "run_calculation",
+                                    "run_batch",
+                                    "discover_tools",
+                                ],
+                                "hint": f"请调用 run_calculation(tool='{tool_name}', arguments={{...}})；未知入参请先调用 discover_tools(tool='{tool_name}')",
+                            },
+                        }
+                    ],
+                    status_code=404,
+                    error_code=UNKNOWN_TOOL_ERROR_CODE,
+                ).as_result()
+            else:
+                err = unknown_tool_error(
                     tool_name,
                     ("discover_tools", "run_calculation", "run_batch"),
-                ).as_result(),
-                tool_name,
-            )
+                ).as_result()
+            return _render_protocol_error(err, tool_name)
         except (MCPValidationError, ValidationError) as exc:
             from pydantic_core import ErrorDetails
 
@@ -189,14 +214,18 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         tags={"meta"},
     )
     def discover_tools(
-        family: str | None = None,
+        family: str | None = Field(default=None, description="Category CSV"),
         intent: str | None = Field(default=None, description=_INTENT_HINT),
         tradition: str | None = Field(default=None, description=_TRADITION_HINT),
         input_mode: str | None = Field(default=None, description=_INPUT_MODE_HINT),
         q: str | None = Field(default=None, description="Keywords (CN/EN)"),
-        tool: str | None = None,
-        tools: str | list[str] | None = None,
-        detail: DiscoveryDetail | None = None,
+        tool: str | None = Field(default=None, description="Exact tool name"),
+        tools: str | list[str] | None = Field(
+            default=None, description="Tool list or CSV"
+        ),
+        detail: DiscoveryDetail | None = Field(
+            default=None, description="brief|summary|full"
+        ),
     ) -> ToolResult:
         outcome = run_guarded_operation(
             "discover_tools",
@@ -226,11 +255,13 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         tags={"meta"},
     )
     def run_calculation(
-        tool: str,
-        arguments: dict[str, object] | None = None,
+        tool: str = Field(description="Catalog tool name"),
+        arguments: dict[str, object] | None = Field(
+            default=None, description="Tool input args"
+        ),
         include: list[str] | None = Field(default=None, description=INCLUDE_FLAG_DESC),
         fields: list[str] | None = Field(default=None, description=FIELDS_FLAG_DESC),
-        as_of: str | None = None,
+        as_of: str | None = Field(default=None, description="ISO-8601 tz clock"),
     ) -> ToolResult:
         spec = exposed_by_name.get(tool)
         if spec is None:
@@ -256,17 +287,27 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     def run_batch(
         calls: Annotated[
             list[BatchCall],
-            Field(min_length=1, max_length=MAX_BATCH_CALLS),
+            Field(
+                min_length=1, max_length=MAX_BATCH_CALLS, description="Ordered calls"
+            ),
         ],
-        subjects: dict[str, SubjectProfile] | None = None,
-        context: AnalysisContext | None = None,
-        defaults: dict[str, object] | None = None,
-        as_of: str | None = None,
-        stop_on_error: bool = False,
+        subjects: dict[str, SubjectProfile] | None = Field(
+            default=None, description="Shared subjects"
+        ),
+        context: AnalysisContext | None = Field(
+            default=None, description="Shared time/place"
+        ),
+        defaults: dict[str, object] | None = Field(
+            default=None, description="Shared default args"
+        ),
+        as_of: str | None = Field(default=None, description="ISO-8601 tz clock"),
+        stop_on_error: bool = Field(default=False, description="Halt on failure"),
+        hoist_shared: bool = Field(default=True, description="Hoist $ref blocks"),
     ) -> ToolResult:
         batch_input: dict[str, object] = {
             "calls": calls,
             "stop_on_error": stop_on_error,
+            "hoist_shared": hoist_shared,
         }
         if subjects is not None:
             batch_input["subjects"] = subjects
@@ -341,6 +382,13 @@ class _McpApiKeyMiddleware:
                     "error": "缺少或无效的 API key",
                     "error_code": AUTH_ERROR_CODE,
                     "retryable": False,
+                    "issues": [
+                        {
+                            "path": f"header.{self.authenticator.header_name}",
+                            "code": AUTH_ERROR_CODE,
+                            "message": f"请在请求头 {self.authenticator.header_name} 提供有效的 API key",
+                        }
+                    ],
                 },
                 headers={"WWW-Authenticate": "APIKey"},
             )

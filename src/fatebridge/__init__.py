@@ -163,6 +163,7 @@ def batch(
     defaults: Mapping[str, object] | None = None,
     as_of: str | None = None,
     stop_on_error: bool = False,
+    hoist_shared: bool = True,
 ) -> ServiceResult:
     """Validate and execute a stateless multi-subject, multi-tool batch calculation."""
     from fatebridge.utils.runtime import ensure_runtime_env_loaded
@@ -181,6 +182,7 @@ def batch(
                 "calls": calls,
                 "as_of": as_of,
                 "stop_on_error": stop_on_error,
+                "hoist_shared": hoist_shared,
             }
         )
         tool_names = [call.tool for call in batch_request.calls]

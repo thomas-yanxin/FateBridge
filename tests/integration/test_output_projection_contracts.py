@@ -329,18 +329,24 @@ def test_each_coverage_and_layer_field_projects_on_native_mcp_rest_and_cli(
         cli = json.loads(capsys.readouterr().out)
         assert http.status_code == 200 and not protocol.is_error and code == 0
         has_precise_solar = de440_solar.atlas_available() or has_swiss_data_files()
+        has_approx = (
+            isinstance(body.get("run_metadata"), dict)
+            and body["run_metadata"].get("engine_is_approximate") is True
+        )
         for result in (http.json(), protocol.structured_content, cli):
             assert {k: v for k, v in result.items() if k != "run_metadata"} == expected
             spec.output_model.model_validate(result)
             Draft202012Validator(native_schema).validate(result)
-            if has_precise_solar:
-                assert "run_metadata" not in result
+            if has_precise_solar and not has_approx:
+                assert set(result.get("run_metadata") or {}) <= {"has_conflicts"}
             elif "run_metadata" in result:
-                assert result["run_metadata"]["engine_is_approximate"] is True
+                if has_approx:
+                    assert result["run_metadata"]["engine_is_approximate"] is True
                 assert set(result["run_metadata"]) <= {
                     "engine_is_approximate",
                     "ephemeris_model",
                     "warnings",
+                    "has_conflicts",
                 }
 
 

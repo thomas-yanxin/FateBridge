@@ -132,8 +132,8 @@ def normalize_planet(value: Any) -> str:
 
 
 def normalize_house(value: Any) -> int:
-    if type(value) is not int or not 0 <= value <= 11:
-        raise ValueError("house必须为0..11的整数索引；实际第N宫传N-1，不可截断或钳制")
+    if type(value) is not int or not 1 <= value <= 12:
+        raise ValueError("house必须为1..12的整数宫位序号")
     return value
 
 
@@ -239,7 +239,7 @@ def house_condition(planet: str, house: int) -> dict[str, Any]:
             else "outside_seven_planet_scope"
         ),
         "joy_house_number": joy,
-        "in_joy": house + 1 == joy if joy is not None else None,
+        "in_joy": house == joy if joy is not None else None,
         "ruleset_id": HOUSE_RULESET,
         "scope": "Dice house label only; symbolic joy check rather than observed planetary placement",
     }
@@ -324,8 +324,8 @@ def planet_sect_condition(planet: str) -> dict[str, Any]:
 
 def build_symbolic_evidence(planet: str, sign: str, house: int) -> dict[str, Any]:
     condition = sign_condition(planet, sign)
-    house_number = house + 1
-    start = (SIGNS.index(sign) - house) % 12
+    house_number = house
+    start = (SIGNS.index(sign) - (house - 1)) % 12
     ring: list[dict[str, Any]] = [
         {
             "house": i + 1,
@@ -347,7 +347,7 @@ def build_symbolic_evidence(planet: str, sign: str, house: int) -> dict[str, Any
         ),
         "element": ELEMENT_BY_SIGN[sign],
         "modality": MODALITY_BY_SIGN[sign],
-        "house_group": ("angular", "succedent", "cadent")[house % 3],
+        "house_group": ("angular", "succedent", "cadent")[(house - 1) % 3],
         "sign_condition": condition,
         "house_condition": house_condition(planet, house),
         "triplicity_condition": triplicity_condition(planet, sign),

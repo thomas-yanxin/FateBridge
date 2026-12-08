@@ -179,11 +179,13 @@ async def test_new_psychometrics_tools_parity_across_sdk_mcp_and_rest(
     assert "item_breakdown" not in sdk_default
     assert "provenance" not in sdk_default
     expected_omitted = (
-        ["tie_candidates", "item_breakdown", "audit"]
+        ["item_breakdown", "audit"]
         if tool_name == "enneagram"
         else ["engineering_indices", "item_breakdown", "audit"]
     )
-    assert sdk_default["run_metadata"]["omitted_views"] == expected_omitted
+    assert list(sdk_default["run_metadata"]["omitted_views"]) == expected_omitted
+    if tool_name == "enneagram":
+        assert "tritype_candidates" in sdk_default["tritype"]
 
     rest_client = _rest_client(monkeypatch)
     rest_resp = rest_client.post(rest_path, json=score_args, params={"as_of": as_of})

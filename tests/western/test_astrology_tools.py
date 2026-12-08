@@ -327,7 +327,7 @@ def test_house_system_offline_defaults_are_consistent() -> None:
         == "equal_mc"
     )
     assert (
-        OtherBuRequest(planet="sun", sign="aries", house=0).house_system == "equal_mc"
+        OtherBuRequest(planet="sun", sign="aries", house=1).house_system == "equal_mc"
     )
     flat = AstroRelativeFlatRequest(
         inner_birth_year=2000,
@@ -566,7 +566,7 @@ def test_relative_compare_and_composite_modes_expose_different_primary_layers() 
     assert (
         composite_result["relationship_profile"]["primary_layer"] == "composite_chart"
     )
-    assert compare_result["chart"] == {}
+    assert "chart" not in compare_result
     assert composite_result["chart"]["planets"]
     assert compare_result["inner"]["chart"]["planets"]
     assert composite_result["inner"]["chart"]["planets"]
@@ -634,7 +634,7 @@ def test_relative_influence_timespace_and_marks_modes_expose_distinct_primary_la
         influence_result["outer"]["chart"]["chart_profile"]["chart_type"]
         == "influence_outer"
     )
-    assert influence_result["chart"] == {}
+    assert "chart" not in influence_result
 
     assert (
         timespace_result["relationship_profile"]["relative_mode_normalized"]
@@ -1045,7 +1045,7 @@ def test_relative_chart_computes_only_selected_single_chart(
     assert not any(key.startswith(("inToOut", "outToIn")) for key in result)
     assert "relationship_mode" not in result["relationship_profile"]
     if mode in {"compare", "influence"}:
-        assert result["chart"] == {}
+        assert "chart" not in result
         assert "marks_charts" not in result
     elif mode == "marks":
         assert "chart" not in result
@@ -1143,7 +1143,8 @@ def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None
     rel_default = deliver_response(deepcopy(rel_raw), spec=rel_spec)
     assert "summary" not in rel_default
     assert all(
-        set(item) == {"source", "target", "aspect", "orb"}
+        set(item)
+        == {"source", "source_chart", "target", "target_chart", "aspect", "orb"}
         for item in rel_raw["synastry_aspects"]
     )
     assert all(

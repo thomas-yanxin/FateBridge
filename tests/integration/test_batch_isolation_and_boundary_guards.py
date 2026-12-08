@@ -119,6 +119,7 @@ def test_batch_place_override_invalidates_old_coords_and_timezone() -> None:
                         "tool": "astrology_chart",
                         "subject": "p1",
                         "arguments": {"birth_place": "London"},
+                        "include": ["audit"],
                     },
                     {
                         "id": "bazi_london",
@@ -141,6 +142,7 @@ def test_batch_place_override_invalidates_old_coords_and_timezone() -> None:
         birth_hour=10,
         birth_minute=30,
         birth_place="London",
+        include=["audit"],
     )
     assert out["chart_profile"]["julian_day_ut1"] == pytest.approx(
         standalone["chart_profile"]["julian_day_ut1"], abs=1e-9

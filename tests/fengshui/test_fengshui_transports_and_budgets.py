@@ -69,7 +69,7 @@ def _spec_and_inputs(name: str) -> tuple[Any, dict[str, Any]]:
 TARGETED_INCLUDES: dict[str, list[str]] = {
     "directions": ["layers.directions.directions"],
     "minggua": ["layers.minggua.time_context"],
-    "bazhai": ["conflicts"],
+    "bazhai": ["layers.bazhai.occupants.*.candidates.*.sectors"],
     "jinsuo": ["layers.jinsuo.twenty_four_mountains"],
     "annual_stars": ["layers.annual_stars.time_context.timing"],
     "monthly_stars": ["layers.monthly_stars.daily_stars.palaces"],
@@ -478,6 +478,7 @@ def test_latency_and_payload_and_schema_budgets() -> None:
                 "layers",
                 "palace_overlay",
                 "layout_analysis",
+                "conflicts",
                 "run_metadata",
             }
             audit_out = deliver_response(raw, spec=spec, include=["audit"])

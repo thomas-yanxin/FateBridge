@@ -1166,6 +1166,21 @@ _BRIEF_SPEC_CACHE_LOCK = Lock()
 _BRIEF_SPEC_CACHE: dict[tuple[int, str], ServiceResult] = {}
 
 
+def _batch_binding_label(spec: ToolSpec) -> str:
+    policy = spec.batch_policy
+    if policy.subject_mode == "none":
+        return "none"
+    if policy.subject_mode == "pair":
+        return "subjects(2)"
+    if policy.subject_mode == "date_clock":
+        return "subject(date_clock)"
+    if policy.subject_mode == "subject_list":
+        return "subject|subjects(1+)"
+    if policy.partner_field is not None or policy.optional_pair_prefix is not None:
+        return "subject|subjects(1-2)"
+    return "subject"
+
+
 def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
     """Minimal call contract: typed inputs, input_models, output_shape, and all omit_views."""
     key = (id(spec), spec.name)
@@ -1180,6 +1195,7 @@ def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
         "tradition": spec.tradition,
         "intent": list(spec.intent),
         "input_modes": list(spec.input_modes),
+        "batch_binding": _batch_binding_label(spec),
         "summary": spec.summary,
         "input": input_sig,
         **({"input_models": input_models} if input_models else {}),
@@ -1187,6 +1203,8 @@ def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
     }
     if not spec.rest_path:
         record["surfaces"] = _surfaces(spec)
+    if spec.next_tools:
+        record["next_tools"] = list(spec.next_tools)
     compact_views = _compact_evidence_views(spec)
     if compact_views is not None:
         record["evidence_views"] = compact_views

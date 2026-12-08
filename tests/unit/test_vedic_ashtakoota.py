@@ -130,7 +130,8 @@ def test_vedic_compatibility_unknown_birth_time_invariant_lunar_day() -> None:
     validated = VedicCompatibilityOutput.model_validate(
         res, context={"full_result": True}
     )
-    assert validated.status == "complete"
+    assert validated.status == "partial"
+    assert "doshas.manglik_dosha" in (validated.unavailable_fields or [])
     assert res["doshas"]["manglik_dosha"] == "unavailable_unknown_birth_time"
     assert res["person1_lunar"]["nakshatra"] == "Ardra"
     assert res["coverage"]["mode"] == "untimed_lunar_invariant"

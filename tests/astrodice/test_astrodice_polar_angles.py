@@ -28,7 +28,7 @@ TT = fallback_julian_day_tt(JD, None)
 ATTITUDE = analytic_earth_attitude(JD, TT)
 EPS = ATTITUDE.true_obliquity
 LATITUDES = [-89.9999, -80, -66.6, -40, 0, 40, 66.6, 80, 89.9999]
-FACES = {"planet": "jupiter", "sign": "aries", "house": 0}
+FACES = {"planet": "jupiter", "sign": "aries", "house": 1}
 SKY = {"date": "2024-06-21", "time": "12:00", "timezone": "UTC", "longitude": 0}
 
 

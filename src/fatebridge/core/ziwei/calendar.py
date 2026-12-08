@@ -653,6 +653,15 @@ def _date_fields(lunar: dict[str, Any] | None) -> dict[str, Any] | None:
     return {key: lunar[key] for key in ("year", "month", "day", "is_leap_month")}
 
 
+def _safe_fast_lunar_dict(solar_date: date) -> dict[str, Any] | None:
+    if (
+        solar_date < LUNAR_SUPPORTED_SOLAR_START
+        or solar_date > LUNAR_SUPPORTED_SOLAR_END
+    ):
+        return None
+    return fast_lunar_dict(solar_date)
+
+
 def calendar_basis(
     seed: MetaphysicsSeed,
     *,
@@ -663,13 +672,13 @@ def calendar_basis(
     """Build compact, non-redundant calendar receipt for a Ziwei clock."""
     civil_ordinal = seed.input_datetime.toordinal()
     if civil_ordinal == placement_label.ordinal:
-        civil_context = placement_context
+        civil_context: dict[str, Any] | None = placement_context
     elif civil_ordinal == seed.clock.ordinal and seed.calendar_context.get(
         "lunar_calendar"
     ):
         civil_context = seed.calendar_context["lunar_calendar"]
     else:
-        civil_context = fast_lunar_dict(seed.input_datetime.date())
+        civil_context = _safe_fast_lunar_dict(seed.input_datetime.date())
 
     instant = utc_calendar(seed.input_datetime)
     reference = ZonedCalendar(instant, parse_timezone_name("+08:00"))
@@ -683,7 +692,7 @@ def calendar_basis(
     elif reference_label.ordinal == placement_label.ordinal:
         reference_context = placement_context
     else:
-        reference_context = fast_lunar_dict(date(ry, rm, rd))
+        reference_context = _safe_fast_lunar_dict(date(ry, rm, rd))
 
     result: dict[str, Any] = {
         "method_id": "ziwei_calendar_basis_v2",

@@ -77,7 +77,10 @@ _CALC_QUERY_GUARD = _require_allowed_query_params(
 )
 _BATCH_QUERY_GUARD = _require_allowed_query_params(())
 DISCOVER_ALLOWED_QUERY_PARAMS = tuple(DiscoveryQuery.model_fields)
-DISCOVER_QUERY_GUARD = _require_allowed_query_params(DISCOVER_ALLOWED_QUERY_PARAMS)
+DISCOVER_QUERY_GUARD = _require_allowed_query_params(
+    DISCOVER_ALLOWED_QUERY_PARAMS,
+    multi_value_fields=("tools",),
+)
 
 
 class RestCalculationExecutor(Protocol):

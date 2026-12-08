@@ -9,6 +9,7 @@ from datetime import date, datetime
 from typing import Literal, Protocol, TypeVar, get_args, get_origin
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
+from pydantic.config import JsonDict
 from pydantic.fields import FieldInfo
 from pydantic_core import PydanticCustomError
 
@@ -183,10 +184,27 @@ def _effective_place_location(
     )
 
 
+def _strip_schema_titles(schema: JsonDict) -> None:
+    """Strip redundant JSON Schema metadata from nested batch $defs to keep MCP wire size compact."""
+    schema.pop("title", None)
+    schema.pop("description", None)
+    props = schema.get("properties")
+    if isinstance(props, dict):
+        for prop_schema in props.values():
+            if isinstance(prop_schema, dict):
+                prop_schema.pop("title", None)
+                if "default" in prop_schema and prop_schema["default"] is None:
+                    prop_schema.pop("default", None)
+
+
 class AnalysisContext(StrictNumericBaseModel):
     """Shared context."""
 
-    model_config = ConfigDict(extra="forbid", revalidate_instances="never")
+    model_config = ConfigDict(
+        extra="forbid",
+        revalidate_instances="never",
+        json_schema_extra=_strip_schema_titles,
+    )
 
     analysis_datetime: str | None = None
     analysis_year: int | None = None
@@ -336,7 +354,11 @@ class AnalysisContext(StrictNumericBaseModel):
 class SubjectProfile(StrictNumericBaseModel):
     """Subject profile."""
 
-    model_config = ConfigDict(extra="forbid", revalidate_instances="never")
+    model_config = ConfigDict(
+        extra="forbid",
+        revalidate_instances="never",
+        json_schema_extra=_strip_schema_titles,
+    )
 
     name: str | None = None
     full_name: str | None = None
@@ -637,6 +659,9 @@ def _enforce_unknown_birth_time(
                 f"对象 {subject_key!r} 声明了 {mode_label}，但工具 {spec_name} 需要确定的小时信息",
                 "analysis_hour",
                 code,
+                hint="请先用 birth_time_rectification 定盘，或用 discover_tools(input_mode='birth_date_only') 查找支持未知生时的工具",
+                next_tools=["birth_time_rectification"],
+                discover_filter={"input_mode": "birth_date_only"},
             )
         return
     unknown_key = f"{prefix}birth_time_unknown"
@@ -671,6 +696,9 @@ def _enforce_unknown_birth_time(
             f"工具 {spec_name} 不支持未知时辰（birth_time_unknown=True），且不能由 defaults 补填 {hour_key}",
             hour_key,
             "birth_time_unknown_unsupported",
+            hint="请先用 birth_time_rectification 定盘，或用 discover_tools(input_mode='birth_date_only') 查找支持未知生时的工具",
+            next_tools=["birth_time_rectification"],
+            discover_filter={"input_mode": "birth_date_only"},
         )
     if (
         has_window
@@ -683,6 +711,9 @@ def _enforce_unknown_birth_time(
             f"工具 {spec_name} 不支持 birth_time_window，且不能由 defaults 补填 {hour_key}",
             hour_key,
             "birth_time_window_unsupported",
+            hint="请先用 birth_time_rectification 收窄时刻，或用 discover_tools(input_mode='birth_date_only') 查找支持时间窗口的工具",
+            next_tools=["birth_time_rectification"],
+            discover_filter={"input_mode": "birth_date_only"},
         )
 
 
@@ -947,21 +978,37 @@ def _map_analysis_context(
             loc.pop("analysis_timezone", None)
             loc.pop("analysis_utc_offset", None)
 
-    candidates: dict[str, object | None] = dict(loc)
-    if not skip_clock and explicit_args.get("analysis_datetime") is None:
-        candidates.update(
-            {f"analysis_{k}": getattr(context, f"analysis_{k}") for k in _CLK_PARTS}
-        )
     has_ymd = any(
         explicit_args.get(f"analysis_{k}") is not None
         for k in ("year", "month", "day", "hour", "minute", "second")
     )
+    overrides_analysis_date = explicit_args.get("analysis_date") is not None
+    overrides_analysis_time = explicit_args.get("analysis_time") is not None
+    overrides_analysis_dt = explicit_args.get("analysis_datetime") is not None
+    candidates: dict[str, object | None] = dict(loc)
+    if not skip_clock and not overrides_analysis_dt:
+        for k in _CLK_PARTS:
+            if (overrides_analysis_date or has_ymd) and k in {"year", "month", "day"}:
+                if explicit_args.get(f"analysis_{k}") is not None:
+                    continue
+                if overrides_analysis_date:
+                    continue
+            if (overrides_analysis_time or has_ymd) and k in {
+                "hour",
+                "minute",
+                "second",
+            }:
+                if overrides_analysis_time:
+                    continue
+            candidates[f"analysis_{k}"] = getattr(context, f"analysis_{k}")
     if (
         "analysis_datetime" in target_fields
         and explicit_args.get("analysis_datetime") is None
         and explicit_args.get("effective_year") is None
         and not skip_clock
         and not has_ymd
+        and not overrides_analysis_date
+        and not overrides_analysis_time
     ):
         exp_place = _nonblank_str(explicit_args.get("analysis_place"))
         exp_tz = _nonblank_str(explicit_args.get("analysis_timezone")) or (
@@ -1068,10 +1115,20 @@ def _map_multi_subjects(
         policy.subject_mode != "birth_fields"
         or (policy.partner_field is None and policy.optional_pair_prefix is None)
     ):
+        extra_kw: dict[str, object] = {}
+        if (
+            policy.subject_mode in {"birth_fields", "date_clock", "subject_list"}
+            and subject_keys
+        ):
+            extra_kw = {
+                "hint": f"工具 {spec.name} 为单对象工具，请改用单数 'subject': '{subject_keys[0]}' 代替 'subjects'",
+                "suggested_field": "subject",
+            }
         raise _param_error(
             f"工具 {spec.name} 不支持多对象 subjects 映射",
             "subjects",
             "unsupported_subjects",
+            **extra_kw,
         )
     if not is_pair and len(subject_keys) not in {1, 2}:
         raise _param_error(
@@ -1135,6 +1192,8 @@ def _map_multi_subjects(
                         f"工具 {spec.name} 的第二个对象 ({policy.partner_field}) 不支持 {mode_label}",
                         "subjects.1",
                         mode_code,
+                        hint="请先用 birth_time_rectification 定盘，或为第二个对象提供确定的出生时刻",
+                        next_tools=["birth_time_rectification"],
                     )
                 for ck in ("birth_hour", "birth_minute", "birth_second"):
                     pmap.pop(ck, None)
@@ -1363,6 +1422,93 @@ def resolve_call_with_clock(
         _strip_overridden_location_fields(
             resolved, call_args, prefix="analysis_", place_filled=context._place_filled
         )
+    _strip_overridden_location_fields(
+        resolved, call_args, prefix="analysis_", clear_all_axes=True
+    )
+
+    # Clear inherited defaults/subject/context date/time fields when call_args provides an alternate form
+    for prefix in dict.fromkeys(
+        (
+            "",
+            *policy.pair_prefixes,
+            *((policy.optional_pair_prefix,) if policy.optional_pair_prefix else ()),
+        )
+    ):
+        if call_args.get(f"{prefix}birth_date") is not None:
+            for part in ("year", "month", "day"):
+                if f"{prefix}birth_{part}" not in call_args:
+                    resolved.pop(f"{prefix}birth_{part}", None)
+        elif any(
+            call_args.get(f"{prefix}birth_{part}") is not None
+            for part in ("year", "month", "day")
+        ):
+            resolved.pop(f"{prefix}birth_date", None)
+        if call_args.get(f"{prefix}birth_time") is not None:
+            for part in ("hour", "minute", "second"):
+                if f"{prefix}birth_{part}" not in call_args:
+                    resolved.pop(f"{prefix}birth_{part}", None)
+            if f"{prefix}birth_time_unknown" not in call_args:
+                resolved.pop(f"{prefix}birth_time_unknown", None)
+            if f"{prefix}birth_time_window" not in call_args:
+                resolved.pop(f"{prefix}birth_time_window", None)
+        elif any(
+            call_args.get(f"{prefix}birth_{part}") is not None
+            for part in ("hour", "minute", "second")
+        ):
+            for k in ("birth_time", "birth_time_unknown", "birth_time_window"):
+                if f"{prefix}{k}" not in call_args:
+                    resolved.pop(f"{prefix}{k}", None)
+        elif call_args.get(f"{prefix}birth_time_unknown") is True:
+            for k in (
+                "birth_hour",
+                "birth_minute",
+                "birth_second",
+                "birth_time",
+                "birth_time_window",
+            ):
+                if f"{prefix}{k}" not in call_args:
+                    resolved.pop(f"{prefix}{k}", None)
+        elif call_args.get(f"{prefix}birth_time_window") is not None:
+            for k in (
+                "birth_hour",
+                "birth_minute",
+                "birth_second",
+                "birth_time",
+                "birth_time_unknown",
+            ):
+                if f"{prefix}{k}" not in call_args:
+                    resolved.pop(f"{prefix}{k}", None)
+    if call_args.get("analysis_datetime") is not None:
+        for k in (
+            "analysis_year",
+            "analysis_month",
+            "analysis_day",
+            "analysis_hour",
+            "analysis_minute",
+            "analysis_second",
+            "analysis_date",
+            "analysis_time",
+        ):
+            if k not in call_args:
+                resolved.pop(k, None)
+    else:
+        if call_args.get("analysis_date") is not None:
+            for k in ("analysis_year", "analysis_month", "analysis_day"):
+                if k not in call_args:
+                    resolved.pop(k, None)
+        elif any(
+            call_args.get(f"analysis_{k}") is not None for k in ("year", "month", "day")
+        ):
+            resolved.pop("analysis_date", None)
+        if call_args.get("analysis_time") is not None:
+            for k in ("analysis_hour", "analysis_minute", "analysis_second"):
+                if k not in call_args:
+                    resolved.pop(k, None)
+        elif any(
+            call_args.get(f"analysis_{k}") is not None
+            for k in ("hour", "minute", "second")
+        ):
+            resolved.pop("analysis_time", None)
 
     for key, value in call_args.items():
         resolved[key] = deepcopy(value)
@@ -1372,6 +1518,8 @@ def resolve_call_with_clock(
         k in call_args
         for k in (
             *(f"analysis_{c}" for c in _CLK_PARTS),
+            "analysis_date",
+            "analysis_time",
             "analysis_datetime",
             "analysis_age",
         )

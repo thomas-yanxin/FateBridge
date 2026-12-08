@@ -288,7 +288,6 @@ def build_liuyao_result(
         line_dict["branch"] = extra["branch"]
         line_dict["element"] = extra["element"]
         line_dict["liuqin"] = extra["liuqin"]
-        line_dict["liushen"] = extra["liushen"]
         line_dict["shi_ying"] = extra["shi_ying"]
         if line_dict["change"]:
             line_dict["changed_stem"] = extra["changed_stem"]

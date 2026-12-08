@@ -45,6 +45,7 @@ class BatchResponse(BaseModel):
     )
     succeeded: int = Field(description="成功调用数")
     failed: int = Field(description="失败调用数")
+    skipped: int = Field(default=0, description="因止错策略而未执行的跳过调用数")
     results: list[BatchCallResult] = Field(description="按调用顺序排列的结果列表")
     shared: dict[str, JsonValue] | None = Field(
         default=None, description="跨调用无损提升的共享块（由 #/shared/ 引用）"

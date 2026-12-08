@@ -105,9 +105,9 @@ async def test_divination_views_keep_palaces_and_line_cast_facts(name: str) -> N
         assert payload["four_pillars"]["day"]
     else:
         assert len(payload["lines"]) == 6
-        assert {"branch", "element", "liuqin", "liushen", "shi_ying"} <= payload[
-            "lines"
-        ][0].keys()
+        assert {"branch", "element", "liuqin", "god", "shi_ying"} <= payload["lines"][
+            0
+        ].keys()
         assert any(line["shi_ying"] == "世" for line in payload["lines"])
         assert any(line["shi_ying"] == "应" for line in payload["lines"])
         assert payload["hexagram_info"]["shi_line"]

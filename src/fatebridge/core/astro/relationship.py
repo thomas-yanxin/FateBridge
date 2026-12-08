@@ -95,9 +95,12 @@ def build_relative_payload(
     outer_to_inner_aspects = _build_directional_relative_aspects(
         outer_synastry_points, inner_synastry_points
     )
-    synastry_aspects = _flatten_directional_relative_aspects(
-        inner_to_outer_aspects, source_key="source", target_key="target"
-    )
+    synastry_aspects = [
+        {**item, "source_chart": "inner", "target_chart": "outer"}
+        for item in _flatten_directional_relative_aspects(
+            inner_to_outer_aspects, source_key="source", target_key="target"
+        )
+    ]
     synastry_aspects = sorted(
         synastry_aspects,
         key=lambda item: (item["orb"], item["source"], item["target"]),
@@ -235,7 +238,7 @@ def build_relative_payload(
     }
     if normalized_mode == "marks":
         payload["marks_charts"] = marks_charts
-    else:
+    elif normalized_mode != "compare" and primary_chart:
         payload["chart"] = primary_chart
     if normalized_mode == "composite" and primary_chart.get("planets"):
         primary_synastry_points = _synastry_points(primary_chart)
@@ -388,7 +391,9 @@ def build_unknown_time_relative_payload(
         orbs = [float(h["orb"]) for h in hits]
         entry = {
             "source": src,
+            "source_chart": "inner",
             "target": tgt,
+            "target_chart": "outer",
             "aspect": asp,
             "orb": min(orbs),
             "orb_range": {"min": min(orbs), "max": max(orbs)},
@@ -449,31 +454,49 @@ def build_unknown_time_relative_payload(
     if normalized_mode in {"timespace", "marks"}:
         relationship_profile["davison_variant"] = davison_variant
 
+    def _aggregate_slow_samples(samples: list[dict[str, Any]]) -> dict[str, Any]:
+        if not samples:
+            return {"status": "partial", "planets": [], "angles": None, "houses": None}
+        by_id = [{str(p["id"]): p for p in c["planets"]} for c in samples]
+        agg_planets: list[dict[str, Any]] = []
+        for p in samples[0]["planets"]:
+            pid = str(p["id"])
+            if pid == "moon":
+                continue
+            lons = [float(m[pid]["longitude"]) for m in by_id]
+            base = lons[0]
+            rel = [((lon - base + 180.0) % 360.0) - 180.0 for lon in lons]
+            signs = list(dict.fromkeys(str(m[pid]["sign"]) for m in by_id))
+            inv_sign = signs[0] if len(signs) == 1 else None
+            agg_planets.append(
+                {
+                    "id": pid,
+                    "longitude": None,
+                    "longitude_range": {
+                        "min": normalize_angle(base + min(rel)),
+                        "max": normalize_angle(base + max(rel)),
+                        "span_degrees": round(max(rel) - min(rel), 6),
+                    },
+                    "sign": inv_sign,
+                    "sign_invariant": len(signs) == 1,
+                    "sign_candidates": signs,
+                    "house": None,
+                }
+            )
+        return {
+            "status": "partial",
+            "planets": agg_planets,
+            "angles": None,
+            "houses": None,
+        }
+
     unavailable = ["angles", "houses", "in_to_out_midpoint", "out_to_in_midpoint"]
     mode_extras: dict[str, Any] = {}
     if normalized_mode in {"composite", "timespace", "marks"}:
         unavailable.extend(["chart.angles", "chart.houses", "moon_exact_longitude"])
-        slow_samples: list[dict[str, Any]] = []
-        if normalized_mode == "composite":
-            inner_lat = getattr(inner_samples[0], "latitude", None)
-            outer_lat = getattr(outer_samples[0], "latitude", None)
-            mid_lat = (
-                (inner_lat + outer_lat) / 2.0
-                if inner_lat is not None and outer_lat is not None
-                else None
-            )
-            for ic, oc in product(inner_charts, outer_charts):
-                comp = _composite_chart(
-                    ic,
-                    oc,
-                    house_system=relative_house_system["key"],
-                    zodiacal_info=zodiacal_info,
-                    composite_house_method="mc_latitude",
-                    midpoint_latitude=mid_lat,
-                    high_latitude_fallback=high_latitude_fallback,
-                )
-                slow_samples.append(comp)
-        else:
+        if normalized_mode == "marks":
+            inner_mark_samples: list[dict[str, Any]] = []
+            outer_mark_samples: list[dict[str, Any]] = []
             for ib, ob in product(inner_samples, outer_samples):
                 if not isinstance(ib, AstroBirthInfo) or not isinstance(
                     ob, AstroBirthInfo
@@ -482,52 +505,68 @@ def build_unknown_time_relative_payload(
                         f"relative_mode={normalized_mode!r} 需要双方经纬度坐标"
                     )
                 rb, _ = davison_birth(ib, ob, variant=davison_variant)
-                ts = _build_relative_base_chart(
-                    rb,
-                    house_system_info=relative_house_system,
-                    zodiacal_info=zodiacal_info,
-                    high_latitude_fallback=high_latitude_fallback,
+                inner_mb, _ = davison_birth(ib, rb, variant=davison_variant)
+                outer_mb, _ = davison_birth(ob, rb, variant=davison_variant)
+                inner_mark_samples.append(
+                    _build_relative_base_chart(
+                        inner_mb,
+                        house_system_info=relative_house_system,
+                        zodiacal_info=zodiacal_info,
+                        high_latitude_fallback=high_latitude_fallback,
+                    )
                 )
-                slow_samples.append(ts)
-        if slow_samples:
-            by_id = [{str(p["id"]): p for p in c["planets"]} for c in slow_samples]
-            agg_planets: list[dict[str, Any]] = []
-            for p in slow_samples[0]["planets"]:
-                pid = str(p["id"])
-                if pid == "moon":
-                    continue
-                lons = [float(m[pid]["longitude"]) for m in by_id]
-                base = lons[0]
-                rel = [((lon - base + 180.0) % 360.0) - 180.0 for lon in lons]
-                signs = list(dict.fromkeys(str(m[pid]["sign"]) for m in by_id))
-                inv_sign = signs[0] if len(signs) == 1 else None
-                agg_planets.append(
-                    {
-                        "id": pid,
-                        "longitude": None,
-                        "longitude_range": {
-                            "min": normalize_angle(base + min(rel)),
-                            "max": normalize_angle(base + max(rel)),
-                            "span_degrees": round(max(rel) - min(rel), 6),
-                        },
-                        "sign": inv_sign,
-                        "sign_invariant": len(signs) == 1,
-                        "sign_candidates": signs,
-                        "house": None,
-                    }
+                outer_mark_samples.append(
+                    _build_relative_base_chart(
+                        outer_mb,
+                        house_system_info=relative_house_system,
+                        zodiacal_info=zodiacal_info,
+                        high_latitude_fallback=high_latitude_fallback,
+                    )
                 )
-            chart_summary: dict[str, Any] = {
-                "status": "partial",
-                "planets": agg_planets,
-                "angles": None,
-                "houses": None,
-            }
-            if normalized_mode == "marks":
+            if inner_mark_samples and outer_mark_samples:
                 mode_extras["marks_charts"] = {
-                    "shared_slow_planet_bounds": chart_summary
+                    "inner": _aggregate_slow_samples(inner_mark_samples),
+                    "outer": _aggregate_slow_samples(outer_mark_samples),
                 }
+        else:
+            slow_samples: list[dict[str, Any]] = []
+            if normalized_mode == "composite":
+                inner_lat = getattr(inner_samples[0], "latitude", None)
+                outer_lat = getattr(outer_samples[0], "latitude", None)
+                mid_lat = (
+                    (inner_lat + outer_lat) / 2.0
+                    if inner_lat is not None and outer_lat is not None
+                    else None
+                )
+                for ic, oc in product(inner_charts, outer_charts):
+                    comp = _composite_chart(
+                        ic,
+                        oc,
+                        house_system=relative_house_system["key"],
+                        zodiacal_info=zodiacal_info,
+                        composite_house_method="mc_latitude",
+                        midpoint_latitude=mid_lat,
+                        high_latitude_fallback=high_latitude_fallback,
+                    )
+                    slow_samples.append(comp)
             else:
-                mode_extras["chart"] = chart_summary
+                for ib, ob in product(inner_samples, outer_samples):
+                    if not isinstance(ib, AstroBirthInfo) or not isinstance(
+                        ob, AstroBirthInfo
+                    ):
+                        raise ValueError(
+                            f"relative_mode={normalized_mode!r} 需要双方经纬度坐标"
+                        )
+                    rb, _ = davison_birth(ib, ob, variant=davison_variant)
+                    ts = _build_relative_base_chart(
+                        rb,
+                        house_system_info=relative_house_system,
+                        zodiacal_info=zodiacal_info,
+                        high_latitude_fallback=high_latitude_fallback,
+                    )
+                    slow_samples.append(ts)
+            if slow_samples:
+                mode_extras["chart"] = _aggregate_slow_samples(slow_samples)
 
     return {
         "status": "partial",

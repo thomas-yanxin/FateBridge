@@ -812,11 +812,13 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
         assert "provenance" not in default_body
         assert "engineering_indices" not in default_body
         expected_omitted = (
-            ["tie_candidates", "item_breakdown", "audit"]
+            ["item_breakdown", "audit"]
             if tool_name == "enneagram"
             else ["engineering_indices", "item_breakdown", "audit"]
         )
-        assert default_body["run_metadata"]["omitted_views"] == expected_omitted
+        assert list(default_body["run_metadata"]["omitted_views"]) == expected_omitted
+        if tool_name == "enneagram":
+            assert "tritype_candidates" in default_body["tritype"]
 
         if tool_name in {"jungian_type", "romantic_competence"}:
             rest_eng = client.post(
