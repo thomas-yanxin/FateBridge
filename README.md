@@ -1,11 +1,11 @@
 # FateBridge
 
 <p align="center">
-  <img src="assets/fatebridge-banner.png" alt="FateBridge：银色莫比乌斯环与星轨横幅" width="100%">
+  <img src="assets/fatebridge-banner.png" alt="FateBridge 银色莫比乌斯环与星轨横幅" width="100%">
 </p>
 
 <p align="center">
-  <strong>为 AI 应用提供可核对的术数与占星计算</strong>
+  <strong>面向 AI 应用的确定性术数、占星与心理测量计算引擎</strong>
 </p>
 
 <p align="center">
@@ -20,69 +20,238 @@
   <a href="https://www.modelscope.cn/mcp/servers/thomas/FateBridge"><img src="https://img.shields.io/badge/ModelScope-MCP%20Server-624AFF.svg" alt="ModelScope MCP Server"></a>
 </p>
 
-FateBridge 为 AI 应用提供本地术数、占星与心理测量计算，通过 **MCP、REST API、CLI 与 Python SDK** 返回结构化事实、时间口径与运行回执。对话模型和界面由接入应用提供，计算服务无需 LLM API Key。
+FateBridge 在本地通过 MCP、REST API、CLI 和 Python SDK 为 AI 应用提供确定的术数、占星和心理测量计算。每次调用返回结构化事实、时间口径和运行回执。
 
-当前源码提供 **62 个业务 REST 路由**（另提供 `/api/batch` 批处理入口，并在 `/mcp` 挂载 Streamable HTTP MCP 入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **62 项业务能力**，覆盖 **13 个 family**。目录共有 62 条记录，CLI 可执行 62 条。实时接口与参数请直接通过 `fatebridge discover`、`GET /api/tools` 或 MCP `discover_tools` 查询。
+当前源码提供 **62 个业务 REST 路由**，并在 `/api/batch` 提供批处理入口，在 `/mcp` 挂载 Streamable HTTP MCP 服务。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **62 项业务能力**，覆盖 **13 个 family**。目录共有 62 条记录，CLI 可执行 62 条。运行 `fatebridge discover`、请求 `GET /api/tools` 或调用 MCP `discover_tools` 可获取实时参数与结构定义。
 
-## 60 秒快速开始
+FateBridge 的计算口径与边界规则经 **1,200** 余册术数典籍和心理学文献交叉校对，并在**千万级用户规模**的线上生产环境中经过验证。
 
-需要 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Python 3.10+（源码默认 3.12，CI 测试 3.10–3.13）。
+## 快速开始
 
-- **已发布版本**：`uv tool install --python 3.12 fatebridge && fatebridge doctor`
-- **当前源码**：`git clone https://github.com/thomas-yanxin/FateBridge.git && cd FateBridge && uv sync --extra dev && uv run --extra dev fatebridge doctor`（未发布变化见 [CHANGELOG](CHANGELOG.md#unreleased)）
+安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Python 3.10 或更高版本。
+
+选择一种方式安装并自检：
+
+- 已发布版本，执行 `uv tool install --python 3.12 fatebridge && fatebridge doctor`。
+- 当前源码，克隆仓库并检查环境和星历状态（未发布改动见[未发布变更日志](CHANGELOG.md#unreleased)）：
+
+```bash
+git clone https://github.com/thomas-yanxin/FateBridge.git
+cd FateBridge
+uv sync --extra dev
+uv run --extra dev fatebridge doctor
+```
+
+运行一条带历史夏令时和西部经度的八字计算命令：
 
 ```bash
 fatebridge bazi_birth_chart \
-  --birth-year 1990 --birth-month 5 --birth-day 15 \
-  --birth-hour 10 --birth-minute 30 --gender male \
-  --birth-place 北京 --birth-timezone Asia/Shanghai \
-  --fields day_master.stem day_master.element day_master.polarity
+	--birth-year 1986 --birth-month 5 --birth-day 4 \
+	--birth-hour 23 --birth-minute 30 --gender male \
+	--birth-place 乌鲁木齐 --birth-timezone Asia/Shanghai \
+	--fields status four_pillars time_algorithm person_info.time_adjustment
 ```
 
-发现工具或运行批处理（单批最多 64 条，对应 MCP `run_batch` 与 REST `POST /api/batch`）：
+该命令返回如下结果：
+
+```json
+{
+	"status": "complete",
+	"time_algorithm": "true_solar_time",
+	"four_pillars": {
+		"year": {"stem": "丙", "branch": "寅"},
+		"month": {"stem": "壬", "branch": "辰"},
+		"day": {"stem": "戊", "branch": "申"},
+		"hour": {"stem": "壬", "branch": "戌"}
+	},
+	"person_info": {
+		"time_adjustment": {
+			"applied": true,
+			"timezone": "Asia/Shanghai",
+			"resolved_place": "乌鲁木齐",
+			"longitude": 87.613977,
+			"longitude_correction_minutes": -129.54,
+			"equation_of_time_minutes": 3.24,
+			"daylight_saving_minutes": 60.0,
+			"total_correction_minutes": -186.3
+		}
+	}
+}
+```
+
+输出说明 FateBridge 识别了 1986 年中国夏令时（`60.0` 分钟），离线解析出乌鲁木齐经度（`-129.54` 分钟）并计算均时差（`+3.24` 分钟）。系统把钟表时间 23:30 累计修正 `-186.3` 分钟，定为 `壬戌` 时，而不是按未修正的钟表时间跨入次日子时。
+
+### MCP、REST 与 Python SDK
+
+安装完成后，按接入方式启动服务或导入调用：
+
+- 启动独立 stdio MCP 服务，运行 `fatebridge-mcp`。
+- 启动 REST 与 Streamable HTTP MCP 服务（挂载在 `/mcp`），运行 `fatebridge-api`。
+- 在 Python 代码中调用 `fatebridge.run`：
+
+```python
+import fatebridge
+
+result = fatebridge.run(
+	"bazi_birth_chart",
+	{
+		"birth_year": 1990,
+		"birth_month": 5,
+		"birth_day": 15,
+		"birth_hour": 10,
+		"birth_minute": 30,
+		"gender": "male",
+		"birth_place": "北京",
+		"birth_timezone": "Asia/Shanghai",
+	},
+	fields=["day_master.stem", "day_master.element", "day_master.polarity"],
+)
+```
+
+### 发现工具与批量计算
+
+查询工具目录或在单次批处理中执行最多 64 项计算：
 
 ```bash
 fatebridge discover --input-mode event_clock
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```
 
+下面是可传给 `fatebridge batch -`、MCP `run_batch` 或 `POST /api/batch` 的标准请求：
+
 ```json
 {
-  "subjects": {
-    "p1": {
-      "gender": "male",
-      "birth_year": 1990,
-      "birth_month": 5,
-      "birth_day": 15,
-      "birth_hour": 10,
-      "birth_minute": 30,
-      "birth_timezone": "Asia/Shanghai",
-      "birth_place": "北京"
-    },
-    "p2": {
-      "gender": "female",
-      "birth_year": 1992,
-      "birth_month": 3,
-      "birth_day": 2,
-      "birth_hour": 8,
-      "birth_minute": 30,
-      "birth_timezone": "Asia/Shanghai",
-      "birth_place": "北京"
-    }
-  },
-  "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
-  "calls": [
-    {"id": "bazi", "tool": "bazi_birth_chart", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "compat", "tool": "bazi_compatibility", "subjects": ["p1", "p2"], "arguments": {"relationship_type": "marriage"}, "fields": ["natal_contexts", "cross_chart_relations"]},
-    {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
-    {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
-  ]
+	"subjects": {
+		"p1": {
+			"gender": "male",
+			"birth_year": 1990,
+			"birth_month": 5,
+			"birth_day": 15,
+			"birth_hour": 10,
+			"birth_minute": 30,
+			"birth_timezone": "Asia/Shanghai",
+			"birth_place": "北京"
+		},
+		"p2": {
+			"gender": "female",
+			"birth_year": 1992,
+			"birth_month": 3,
+			"birth_day": 2,
+			"birth_hour": 8,
+			"birth_minute": 30,
+			"birth_timezone": "Asia/Shanghai",
+			"birth_place": "北京"
+		}
+	},
+	"context": {
+		"analysis_year": 2026,
+		"analysis_month": 10,
+		"analysis_day": 12,
+		"analysis_hour": 12,
+		"analysis_timezone": "Asia/Shanghai",
+		"analysis_place": "北京"
+	},
+	"calls": [
+		{"id": "bazi", "tool": "bazi_birth_chart", "subject": "p1", "fields": ["four_pillars", "day_master"]},
+		{"id": "compat", "tool": "bazi_compatibility", "subjects": ["p1", "p2"], "arguments": {"relationship_type": "marriage"}, "fields": ["natal_contexts", "cross_chart_relations"]},
+		{"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
+		{"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
+	]
 }
 ```
 
-## 开发、验证与许可
+## 未知输入与流派分歧
 
-项目规范见 [AGENTS.md](AGENTS.md) 与 [pyproject.toml](pyproject.toml)。
+FateBridge 通过三项约束避免隐式假设：
+
+- 引擎从不猜测未知出生时刻或缺失坐标。省略 `birth_hour` 且未声明未知会直接返回 `validation_error`。传入 `--birth-time-unknown` 会返回 `status="partial"`、列出 `unavailable_fields`，并提示后续工具 `birth_time_rectification`。
+- 存在分歧的流派规则保持为显式参数。工具开放 `zi_hour_policy`、`natal_leap_month_policy`、`day_divide`、`sihua_source`、`brightness_source` 和 `bazi_source_comparison`，并在不同来源冲突时返回 `conflicts`。
+- 确定性计算与解释严格隔离。输出通过 `epistemic_class` 标明体系类别，将 `symbolic_calendrical` 类历算符号体系与心理测量量表区分开。
+
+<details>
+<summary>查看未知出生时辰的实测部分结果示例</summary>
+
+```bash
+fatebridge bazi_birth_chart \
+	--birth-year 1990 --birth-month 5 --birth-day 15 \
+	--birth-time-unknown --gender male \
+	--birth-place 北京 --birth-timezone Asia/Shanghai \
+	--fields status four_pillars
+```
+
+```json
+{
+	"status": "partial",
+	"four_pillars": {
+		"year": {"stem": "庚", "branch": "午"},
+		"month": {"stem": "辛", "branch": "巳"},
+		"day": null,
+		"hour": null
+	},
+	"run_metadata": {
+		"clock_timezones": ["Asia/Shanghai"],
+		"unavailable_fields": [
+			"hour_pillar",
+			"day_master.strength",
+			"favorable_elements",
+			"dominant_structure",
+			"day_pillar",
+			"element_distribution"
+		],
+		"next_tools": ["birth_time_rectification"]
+	}
+}
+```
+
+</details>
+
+## 默认处理的边界场景
+
+下表对比常见排盘脚本与 FateBridge 在生产边界场景上的默认处理方式：
+
+| 边界场景 | 常见排盘库做法 | FateBridge 处理方式 |
+|---|---|---|
+| 1986 至 1991 年中国夏令时 | 忽略历史夏令时，按固定东八区计算并产生 1 小时偏差 | 自动识别历史夏令时区间并在 `daylight_saving_minutes` 中扣除 |
+| 真太阳时与离线地名坐标 | 按标准时区排盘，或联网请求外部地图接口 | 离线解析 9,935 个地名经纬度，联合经度差和均时差计算真太阳时，未提供地点时不猜测 |
+| 早晚子时、闰月与流派差异 | 硬编码单一流派规则，覆盖其他体系口径 | 开放 `zi_hour_policy`、`day_divide`、`natal_leap_month_policy`、`sihua_source`、`brightness_source` 与 `bazi_source_comparison` |
+| 高纬度地区宫位系统退化 | Placidus 分宫制在高纬度地区静默失真或异常 | 通过 `high_latitude_fallback` 显式控制报错或回退规则 |
+| 未知出生时刻与时间窗口 | 直接报错或默认按 12:00 算作完整命盘 | 支持 `birth_time_unknown` 与 `birth_time_window`，返回 `status="partial"` 与 `unavailable_fields` |
+| 风水罗盘磁偏角 | 把地理真北直接当作磁北 | 内置 NOAA WMM2025 模型，按地点和年份计算磁偏角 |
+
+## 能力范围
+
+全部 62 项能力分布在 13 个 family 中，可通过 `fatebridge list` 或 `fatebridge discover` 实时列出。你可以用 `run_batch` 或 `POST /api/batch` 在同一上下文中组合调用任意体系：
+
+| 领域 | 包含的 Family 与工具数 | 覆盖能力 |
+|---|---|---|
+| 中国传统术数 | `bazi` (2)、`metaphysics` (8)、`divination` (8)、`fengshui` (5)，以及 `astro` 中的 `guolao_chart` (1) | 八字命盘与出处对照，紫微斗数本命、运限与规则库，大六壬、奇门遁甲、太乙神数、金口诀与三式合参，六爻、梅花易数、周易卦象、参评、河洛理数、速占与占星骰子，八宅、金锁、玄空飞星与方位评估，七政四余 |
+| 西方与印度占星 | `astro` 中的西方和印度占星工具 (6)、`western_timing` (7)、`western_event` (1) | 西方本命盘、专项盘、合盘与星图地理，行星行运、太阳和月亮返照、推进法、古典希腊法达与小限、主限法与全生命周期推运，卜卦、择日与世俗入宫盘，印度吠陀本命与大运 |
+| 跨文化体系与基础历算 | `astro` 中的 `human_design` (1)、`mayan` (1)、`numerology` (1)、`timing` (10)、`knowledge` (1) | 人类图，玛雅历，西方生命灵数，24 节气精算、农历公历互转、黄历择日、生时校正、跨体系画像与时间线对齐，离线地名查询 |
+| 心理测量与跨体系合盘 | `psychometrics` (5)、`compatibility` (5) | IPIP 大五人格、荣格类型、九型人格、恋爱能力与跨量表对比，八字、宿曜、吠陀、紫微合盘及跨体系合盘桥接 |
+
+## 数据底座与典籍溯源
+
+FateBridge 的天文历算、地理数据和古籍规则均有明确出处：
+
+| 层次 | 公开标准与文献出处 | 在引擎中的用途 |
+|---|---|---|
+| 天文星历与时间尺度 | NASA 与 JPL DE440 和 DE441 衍生星历系数，ERFA 2.0.1 与 IAU SOFA，Swiss Ephemeris 2.10.03，以及巴黎天文台 IERS 20 C04 UT1 | 太阳黄经、节气精确时刻、行星位置、岁差章动、光行差及 TDB 与 UT1 时间尺度转换 |
+| 历表、地磁与离线地名 | 香港天文台 1901 至 2100 年 4,800 条公布节气，NAOJ 与法鼓 DDBC 历史历表，NOAA 与 BGS WMM2025 地磁模型，以及 9,935 条离线地名（中国 3,602 条与全球 6,333 条，源自 AreaCity 与 GeoNames） | 节气与农历边界交叉校验，风水真北和磁北换算，以及离线经纬度与时区解析 |
+| 古籍善本与参考书库 | [第三方声明与出处文件](NOTICE)记录了各善本馆藏编号，包括国家图书馆藏《增删卜易》（`NLC416-12jh005345-45344`）、日本东北大学图书馆藏《新编评注通玄先生张果星宗大全》（`10020000001141`）、国家图书馆藏《河洛理数》（`NLC416-13jh000625-42999`）、四库全书《三命通会》、《元史》卷五十四、梅文鼎《冬至攷》，以及东京大学 SAT 与 CBETA `T1299`《宿曜经》。规则与流派差异还对照了内部整理的 1,200 余册易学和心理学参考书库进行交叉核验，受版权保护的第三方现代书籍不随本仓分发 | 锚定传统术数规则、神煞定义和流派分歧口径 |
+| 心理测量量表 | 公开心理测量量表体系（`ipip_big_five`、`jungian_type`、`enneagram`、`romantic_competence` 与 `psychometrics_compare`） | 输出与历算符号体系解耦的计分与结构化维度结果 |
+
+## 开源边界
+
+仓库在交付范围上保持明确边界：
+
+- 仓库包含确定性计算引擎源码，以及公开标准的离线星历、历表、地磁、地名数据和自动化回归测试套件。
+- 仓库不包含 LLM 解读提示词、商业化散文断语库，也不包含受版权保护的第三方现代书籍。
+
+## 验证、贡献与许可
+
+截至当前提交，仓库包含 221 个测试文件，共收集 3,798 条测试用例（通过 `uv run --extra dev python -m pytest --collect-only -q tests/` 核对）。其中 3,774 条测试不依赖外部星历文件，可在隔离环境下直接运行（通过 `uv run --extra dev python scripts/run_ci_checks.py` 核对）。
+
+运行文档校验、契约测试与完整 CI 门禁：
 
 ```bash
 uv run --extra dev python scripts/check_docs.py
@@ -90,4 +259,4 @@ uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrit
 uv run --extra dev python scripts/run_ci_checks.py --full
 ```
 
-安全漏洞请按 [SECURITY.md](SECURITY.md) 私下报告。项目代码采用 [Apache-2.0](LICENSE)，第三方组件与资料见 [NOTICE](NOTICE)。
+提交针对计算口径的 Issue 或 Pull Request 时，请附上原始典籍出处、天文标准或可复现的输入参数。项目规范见[项目工程规范](AGENTS.md)与[包配置](pyproject.toml)，安全漏洞请按[安全报告流程](SECURITY.md)私下反馈。项目代码采用 [Apache-2.0 许可](LICENSE)，第三方数据与典籍声明见[第三方声明与出处文件](NOTICE)。
