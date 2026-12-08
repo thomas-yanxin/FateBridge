@@ -1,6 +1,6 @@
 ---
 name: fatebridge-timing-and-choices
-description: "Life-stage timing, transits, luck cycles, returns, solar terms, and date selection using FateBridge. Use when the user asks about the current year, upcoming months, 3 to 10 year transitions, Saturn or Solar returns, picking a low-friction date for moving, interviews, contracts, or travel, or aligning timelines across BaZi, Zi Wei, Western, and Vedic astrology."
+description: "今年运势、水逆、上岸跳槽、桃花窗口、生日年运、土星回归、择日搬家领证。Life-stage timing, transits, luck cycles, returns, solar terms, and date selection using FateBridge. Use when the user asks about the current year, upcoming months, 3 to 10 year transitions, Saturn or Solar returns, picking a low-friction date for moving, interviews, contracts, or travel, or aligning timelines across BaZi, Zi Wei, Western, and Vedic astrology."
 display_name: 流年桃花事业窗口与避水逆择日
 display_name_en: Year Ahead Windows and Smart Date Picking
 description_zh: "觉得最近事事卡壳，想知道什么时候适合往前冲、什么时候该先稳住？结合八字大运流年、紫微大限、生日太阳返照与 28 岁前后的土星回归，标出未来半年到 10 年的事业切换与感情窗口。还能叠合传统黄历与星象筛选日期，签合同、搬家或领证前自动避开冲属相和水星逆行。"
@@ -13,7 +13,7 @@ examples_en:
   - "My 25th birthday is next month. Read my Solar Return and annual cycles to show my main focus and dating windows for the year ahead"
   - "I am 28 and right in my Saturn Return. Check the next 12 months to see if I should switch jobs or stay put and save"
   - "I am moving apartments and signing a new job offer next month. Filter a few dates that avoid Mercury retrograde and my zodiac clash"
-version: 1.0.0
+version: 1.1.0
 author: "FateBridge"
 agent_created: true
 ---
@@ -62,6 +62,8 @@ agent_created: true
 3. 读取 `almanac_window` 与 `date_window_search` 时，先检查 `scanned_days_count`、`total_matched_count` 和 `truncated`。命中数量较多时，收敛为 3 到 5 个推荐候选窗口。
 
 ## 面向用户的表达结构
+
+出现自伤、严重焦虑或把重大决定完全押在流年与择日上时停止解读，按 [情绪安全与转介指南](../fatebridge-core/references/emotional-safety-guide.md) 回应。
 
 面对 "我最近是不是特别背" 或 "到底什么时候才能顺起来" 这类焦虑提问时，先接住压力再给节奏感，例如 "这一段确实容易让人觉得事情堆在一起推进不动，我们按时间节点拆开看，哪些时段适合清理收尾、哪些窗口更适合往前推"。
 

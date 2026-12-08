@@ -1,6 +1,6 @@
 ---
 name: fatebridge-relationships
-description: "Dyadic relationship, synastry, and compatibility analysis using FateBridge. Use when the user asks about romantic chemistry, crush dynamics, communication friction, attachment mismatch, or interpersonal compatibility across Western synastry, composite, and Marks charts, Sukuyo 27 mansions, BaZi, Zi Wei, Vedic Ashtakoota, Human Design, Mayan, Numerology, or psychometric comparison. Do not use for single-person natal reading (use fatebridge-self-profile) or general event divination (use fatebridge-divination)."
+description: "暧昧、冷战、已读不回、断联、合盘、正缘、闺蜜与上下级相处。Dyadic relationship, synastry, and compatibility analysis using FateBridge. Use when the user asks about romantic chemistry, crush dynamics, communication friction, attachment mismatch, or interpersonal compatibility across Western synastry, composite, and Marks charts, Sukuyo 27 mansions, BaZi, Zi Wei, Vedic Ashtakoota, Human Design, Mayan, Numerology, or psychometric comparison. Do not use for single-person natal reading (use fatebridge-self-profile) or general event divination (use fatebridge-divination)."
 display_name: 拆穿暧昧与冷战的双人合盘
 display_name_en: Synastry for Crushes and Mixed Signals
 description_zh: "暧昧期忽冷忽热，或一有分歧就陷入冷战回避？结合宿曜二十七宿、西占比较盘与马盘、八字和紫微飞星，拆清你们的双向吸引力与情绪节奏差。只知道对方生日、不知道出生几点也能合盘，除了恋爱与断联复盘，也能看闺蜜或直属领导的相处模式。"
@@ -13,7 +13,7 @@ examples_en:
   - "I am crushing hard on someone and only know their birthday. Check our Sukuyo and synastry to see if the chemistry is mutual"
   - "Every time I try to talk about my feelings, my partner shuts down. Read our compatibility to explain this silent treatment loop"
   - "We went no contact two months ago and I still cannot let go. Read our charts to unpack why this relationship drained me so much"
-version: 1.0.0
+version: 1.1.0
 author: "FateBridge"
 agent_created: true
 ---
@@ -94,6 +94,8 @@ agent_created: true
 3. 不要编造合盘打分。`ziwei_compatibility` 与 `cross_tradition_compatibility` 不输出主观总分；`vedic_compatibility` 输出的 Ashtakoota 点数（0 至 36 分）必须结合 `kootas` 分项与 `parihara_cancellations` 解释，不换算成配对成功率。
 
 ## 面向用户的关系解读框架
+
+出现自伤、跟踪、家暴、被胁迫或用合盘决定人身安全时停止解读，按 [情绪安全与转介指南](../fatebridge-core/references/emotional-safety-guide.md) 回应。
 
 只知道对方出生日期时，先用轻松话术稳住预期，例如 "只有他的出生日期完全够用，我们可以先用宿曜、八字三柱和行星落座看清你们的相处节奏，不猜他不知道的时辰"。解读过程禁止替用户下 "他不爱你" 或 "一定要分或合" 的结论。
 

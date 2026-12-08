@@ -1,6 +1,6 @@
 ---
 name: fatebridge-psychometrics
-description: "Standardized psychometric questionnaire administration, scoring, and dyadic comparison using FateBridge. Use when the user asks to take or score Jungian 16 types (jungian_type), Big Five personality (ipip_big_five), romantic competence and attachment style (romantic_competence), Enneagram (enneagram), or compare two people's psychometric scores (psychometrics_compare). Always fetch live items via action='list_items' instead of inventing questions, and keep empirical psychometrics separate from symbolic astrology or metaphysics."
+description: "MBTI 测不准、INFP 与 INFJ、荣格八维、大五人格、九型人格、恋爱依恋、双人量表对比。Standardized psychometric questionnaire administration, scoring, and dyadic comparison using FateBridge. Use when the user asks to take or score Jungian 16 types (jungian_type), Big Five personality (ipip_big_five), romantic competence and attachment style (romantic_competence), Enneagram (enneagram), or compare two people's psychometric scores (psychometrics_compare). Always fetch live items via action='list_items' instead of inventing questions, and keep empirical psychometrics separate from symbolic astrology or metaphysics."
 display_name: 测准你的 MBTI 八维与恋爱依恋
 display_name_en: Pin Down Your MBTI and Attachment Style
 description_zh: "总在 INFP 和 INFJ 之间反复摇摆，或者想知道自己在亲密关系里是不是偏向焦虑或回避依恋？通过 4 套标准化自评量表分轮作答，每轮只要 8 到 12 题，直接算出你的荣格八维认知功能、恋爱依恋象限、大五人格与九型人格。它不给你硬贴死标签，只呈现连续分差与关系边界，还能和伴侣或朋友做双人作答对比。"
@@ -13,7 +13,7 @@ examples_en:
   - "I always flip between INFP and INFJ on online quizzes. Run the 32-item Jungian scale in rounds to check my 8 cognitive functions and exact margins"
   - "I crave closeness and still pull away in relationships. Start the 30-item romantic competence scale to check my attachment quadrant and boundaries"
   - "My partner and I keep talking past each other. Run a two-person comparison on our Jungian 16-type or Big Five answers to spot the gap"
-version: 1.0.0
+version: 1.1.0
 author: "FateBridge"
 agent_created: true
 ---
@@ -50,6 +50,8 @@ agent_created: true
 4. 严守认识论边界。在 `cross_tradition_profile` 与 `cross_tradition_compatibility` 等跨体系场景中，`empirical_psychometrics` 反映当下自评行为偏好且可随经历改变，传统历算与占星属于符号体系，不得表述成星盘决定 MBTI 类型。
 
 ## 面向用户的表达框架
+
+出现自伤、严重失控、被胁迫作答或把量表结果当成临床诊断时停止施测，按 [情绪安全与转介指南](../fatebridge-core/references/emotional-safety-guide.md) 回应。
 
 开始分轮问答前，用轻松明确的开场降低用户压力，例如 "这套问卷一共 32 题，我分 3 轮发给你，每轮大约一分钟。按 1 到 5 打分，直接回我一串数字就行，不确定也可以填跳过"。
 

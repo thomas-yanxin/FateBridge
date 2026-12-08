@@ -254,7 +254,9 @@ def _resolve_location_mapping(
     lat = getattr(source, f"{source_prefix}latitude")
     tz = getattr(source, f"{source_prefix}timezone")
     place = getattr(source, f"{source_prefix}place")
-    resolved_place: BirthPlaceResolution | None = getattr(source, "_resolved_place", None)
+    resolved_place: BirthPlaceResolution | None = getattr(
+        source, "_resolved_place", None
+    )
     place_filled: set[str] = getattr(source, "_place_filled", set())
     if (
         explicit_args.get(f"{field_prefix}longitude") is not None
@@ -277,12 +279,12 @@ def _resolve_location_mapping(
             f"{field_prefix}longitude": (
                 None if defer and "longitude" in place_filled else eff_lon
             ),
-            f"{field_prefix}latitude": None
-            if defer and "latitude" in place_filled
-            else eff_lat,
-            f"{field_prefix}timezone": None
-            if defer and "timezone" in place_filled
-            else eff_tz,
+            f"{field_prefix}latitude": (
+                None if defer and "latitude" in place_filled else eff_lat
+            ),
+            f"{field_prefix}timezone": (
+                None if defer and "timezone" in place_filled else eff_tz
+            ),
         }
     if include_utc_offset:
         result[f"{field_prefix}utc_offset"] = getattr(
@@ -343,9 +345,7 @@ def _context_aware_datetime_string(
         utc_offset_override
         if utc_offset_override is not None
         else (
-            None
-            if has_location_override
-            else getattr(context, "analysis_utc_offset")
+            None if has_location_override else getattr(context, "analysis_utc_offset")
         )
     )
     no_ovr = (
@@ -359,7 +359,9 @@ def _context_aware_datetime_string(
         and resolved_instant is not None
         and (uo := resolved_instant.utcoffset()) is not None
     ):
-        return f"{resolved_instant.strftime('%Y-%m-%dT%H:%M:%S')}{format_utc_offset(uo)}"
+        return (
+            f"{resolved_instant.strftime('%Y-%m-%dT%H:%M:%S')}{format_utc_offset(uo)}"
+        )
     dstr = _date_string(
         None,
         getattr(context, "analysis_year"),

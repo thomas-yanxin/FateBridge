@@ -1,6 +1,6 @@
 ---
 name: fatebridge-city-and-space
-description: "City relocation, travel energy (Astrocartography or ACG), and residential or workspace Feng Shui analysis using FateBridge. Use when the user asks which city fits their career, study abroad, or relocation via ACG planetary lines, parans, and relocated charts, or asks about apartment layout, desk or bed orientation, Ming Gua, BaZhai, Xuan Kong flying stars, Jin Suo Yu Guan, and true vs magnetic compass bearings."
+description: "选城市、秋招去留、留学旅居、幸运地图、出租屋风水、工位床头朝向、指南针度数换算。City relocation, travel energy (Astrocartography or ACG), and residential or workspace Feng Shui analysis using FateBridge. Use when the user asks which city fits their career, study abroad, or relocation via ACG planetary lines, parans, and relocated charts, or asks about apartment layout, desk or bed orientation, Ming Gua, BaZhai, Xuan Kong flying stars, Jin Suo Yu Guan, and true vs magnetic compass bearings."
 display_name: 选对幸运城市与租房工位风水
 display_name_en: Astrocartography Cities and Rental Feng Shui
 description_zh: "纠结毕业去上海、深圳还是出国留学，或者总觉得现在的出租屋越住越累？用城市幸运地图对比候选城市的行星线，看清不同城市在事业推进与生活松弛感上的真实差异。同时给租房党提供不用拆改的微调方案，结合个人命卦、流年飞星与手机指南针真北换算，直接帮你定好工位和床头朝向。"
@@ -13,7 +13,7 @@ examples_en:
   - "I have job offers in Shanghai, Shenzhen, and Hangzhou. Compare all three on my Astrocartography map for career growth"
   - "I rent a small studio and only know my birth date. Suggest zero-cost ways to position my desk and bed with Ming Gua and annual stars"
   - "I am touring an apartment and my phone compass reads 165 degrees at the balcony. Convert it to true north and check this year's flying stars"
-version: 1.0.0
+version: 1.1.0
 author: "FateBridge"
 agent_created: true
 ---
@@ -85,6 +85,8 @@ agent_created: true
 3. 读取风水结果时检查 `status`、`coverage` 和 `conflicts`。缺少建成年份或精确测量度数时，明确说明当前结论仅覆盖个人命卦和流年方位。
 
 ## 面向用户的表达方式
+
+出现自伤、被胁迫迁居或把人身安全押在风水判断上时停止解读，按 [情绪安全与转介指南](../fatebridge-core/references/emotional-safety-guide.md) 回应。
 
 - 对比多个城市时，先列一张对比表（城市、主要行星线、体验侧重、需要注意的压力点），再用 2 到 3 句把四轴翻译成具体城市生活体感，例如 "上海更容易在工作能见度和人脉上推你一把，但土星靠近也意味节奏偏紧，需要自己守住下班后的休息边界；杭州则更偏居住松弛感"。
 - 租房和工位场景先用一句话打消改造焦虑，例如 "租来的房子不用做大改动，也完全不用买高价摆件，我们只看一两个不伤押金的日常小调整"。随后只给具体可挪动的动作，例如工位或床头朝向微调、保持特定方位采光和动线通畅、减少杂物堆积。

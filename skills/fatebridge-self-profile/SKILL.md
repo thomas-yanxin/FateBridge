@@ -1,6 +1,6 @@
 ---
 name: fatebridge-self-profile
-description: "Self-exploration, natal chart analysis, and birth-time rectification using FateBridge. Use when the user asks about personality, inner tension, emotional patterns, career or creative strengths, cross-tradition natal profiles (BaZi, Zi Wei, Western, Vedic, Human Design, Mayan, Numerology, Guolao), or narrowing down an unknown birth hour with life events. Do not use for dyadic relationship synastry (use fatebridge-relationships) or validated psychological questionnaires (use fatebridge-psychometrics)."
+description: "自我探索与生时校对：内耗、失眠、裸辞、天赋、工作节奏、不记得几点出生。Self-exploration, natal chart analysis, and birth-time rectification using FateBridge. Use when the user asks about personality, inner tension, emotional patterns, career or creative strengths, cross-tradition natal profiles (BaZi, Zi Wei, Western, Vedic, Human Design, Mayan, Numerology, Guolao), or narrowing down an unknown birth hour with life events. Do not use for dyadic relationship synastry (use fatebridge-relationships) or validated psychological questionnaires (use fatebridge-psychometrics)."
 display_name: 看清你的本命天赋与内耗根源
 display_name_en: Natal Strengths and Why You Burn Out
 description_zh: "为什么你白天情绪稳定、做事靠谱，深夜却总在反复内耗？结合八字、紫微、西方占星、人类图、玛雅历和生命灵数，拆解你的性格反差与真正顺手的工作节奏。忘记出生时辰也能先排不依赖时辰的维度，还能用 2 到 5 件过往大事反推校对生时。"
@@ -13,7 +13,7 @@ examples_en:
   - "I am 26, burned out at my corporate job, and thinking of quitting. Read my BaZi and Human Design to see what work rhythm actually fits me"
   - "Why do I come across as calm and independent to friends while overthinking every text and performance review inside"
   - "I do not know my exact birth hour. Show my core strengths first, then help narrow down my birth time using my graduation and career change dates"
-version: 1.0.0
+version: 1.1.0
 author: "FateBridge"
 agent_created: true
 ---
@@ -90,6 +90,8 @@ agent_created: true
 3. 跨体系解读时，先读取 `cross_tradition_profile` 中的 `structural_index` 找出共同主题，再用各体系细节做补充。存在 `conflicts` 时，如实列出流派口径差异。
 
 ## 面向用户的解读框架
+
+出现自伤、严重失控或被胁迫等信号时停止解读，按 [情绪安全与转介指南](../fatebridge-core/references/emotional-safety-guide.md) 回应。
 
 收集生辰时先打消用户对时间精确度的顾虑，例如可以问 "你把公历或农历生日、出生城市和性别发我就行；如果记得大概几点出生更好，实在不记得也没关系，只用日期一样能先看确定不变的部分"。
 
