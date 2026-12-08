@@ -1,0 +1,114 @@
+---
+name: fatebridge-relationships
+description: >-
+  Dyadic relationship, synastry, and compatibility analysis using FateBridge. Use when
+  the user asks about romantic chemistry, crush dynamics, communication friction,
+  attachment mismatch, or interpersonal compatibility across Western synastry, composite,
+  and Marks charts, Sukuyo 27 mansions, BaZi, Zi Wei, Vedic Ashtakoota, Human Design,
+  Mayan, Numerology, or psychometric comparison. Do not use for single-person natal
+  reading (use fatebridge-self-profile) or general event divination (use
+  fatebridge-divination).
+display_name: 亲密关系与双人合盘
+display_name_en: Relationships and Compatibility
+description_zh: 分析暧昧、恋爱与伴侣关系中的双向吸引、情绪节奏差和磨合方式，兼容只知道对方出生日期的场景。
+description_en: Analyze dyadic attraction, emotional pacing, and communication friction across Western synastry, Sukuyo, BaZi, Zi Wei, and Vedic compatibility, including unknown birth-time cases.
+examples_zh:
+  - "刚认识一个男生很上头，只知道他生日，能看我们合不合拍吗"
+  - "为什么我们每次一沟通就容易冷战或回避，帮我拆一下双方需求差"
+  - "分手后一直走不出来，或者想看看我和闺蜜、直属领导的相处模式"
+examples_en:
+  - "I only know his birth date, can we check our Sukuyo and Western synastry dynamics"
+  - "Explain why our conversations stall into cold silence using relationship chart dynamics"
+  - "Help me review a past breakup or understand how I get along with a close friend or manager"
+version: 1.0.0
+author: "FateBridge"
+agent_created: true
+---
+
+# 亲密关系与双人合盘
+
+本技能处理暧昧拉扯、恋爱磨合、分手断联复盘，以及闺蜜友情或职场搭档和上下级相处，用于看清双方的吸引力来源、情绪需求差与沟通循环。
+
+## 按双方信息完整度选工具
+
+现实提问里，用户常只知道自己的出生时间，对另一方只知道出生日期。注意在 `bazi_compatibility` 与 `cross_tradition_compatibility` 中按真实场景传 `relationship_type`（如 `marriage`、`friendship`、`business`、`family`）：
+
+| 双方已有信息 | 推荐工具组合 | 使用条件与边界 |
+| :--- | :--- | :--- |
+| 双方仅有出生日期 | `sukuyo_compatibility`、`bazi_compatibility`（三柱合盘）、`mayan_calendar`、`numerology`、`relationship_chart`（仅看行星落座与主要相位） | 宿曜、玛雅和灵数不依赖生时，八字三柱和西占行星仍可反映基础吸引力与性格磨合点。 |
+| 一方有生时，一方只有日期 | `sukuyo_compatibility`、`relationship_chart`（未知方设 `birth_time_unknown: true`）、`bazi_compatibility` | 禁止使用 `timespace` 时空盘。优先解读有生时一方视角的感受与宫位激活。 |
+| 双方均有精确生时与出生地 | `cross_tradition_compatibility`，或批处理组合 `relationship_chart`（`compare`、`composite`、`marks`）、`ziwei_compatibility`、`bazi_compatibility` 与 `sukuyo_compatibility` | 可展开比较盘、组合盘、马盘主观体验、紫微双向飞星与八字喜用互补。 |
+| 双方有心理测评作答 | `psychometrics_compare`（支持 `jungian_type`、`ipip_big_five`、`romantic_competence` 与 `enneagram`） | 拆解现实沟通、依恋安全感与认知偏好差异，与符号合盘分层对照。 |
+
+## 入参规范与批处理示例
+
+1. 未知生时一方必须在 `subjects` 中明确设 `birth_time_unknown: true` 并省略时分秒，或在独立调用中传 `inner_birth_time_unknown` 与 `person2_birth_time_unknown`。
+2. `sukuyo_compatibility` 按农历月日定二十七宿。若生日落在当年闰月且未传 `leap_month_policy`，需读取 `candidate_relation_analysis` 并列说明可能候选。
+
+下面是一方有精确生时、另一方未知生时的批处理示例：
+
+```json
+{
+  "as_of": "2026-12-08T17:00:00+08:00",
+  "subjects": {
+    "me": {
+      "gender": "female",
+      "birth_date": "1998-06-18",
+      "birth_hour": 9,
+      "birth_minute": 30,
+      "birth_place": "上海"
+    },
+    "partner": {
+      "gender": "male",
+      "birth_date": "1996-11-05",
+      "birth_time_unknown": true,
+      "birth_place": "北京"
+    }
+  },
+  "calls": [
+    {
+      "id": "sukuyo",
+      "tool": "sukuyo_compatibility",
+      "subjects": ["me", "partner"]
+    },
+    {
+      "id": "synastry",
+      "tool": "relationship_chart",
+      "subjects": ["me", "partner"],
+      "arguments": {"relative_mode": "compare"},
+      "include": ["directional_synastry_groups"]
+    },
+    {
+      "id": "bazi_c",
+      "tool": "bazi_compatibility",
+      "subjects": ["me", "partner"],
+      "arguments": {"relationship_type": "marriage"}
+    }
+  ]
+}
+```
+
+## 输出消费与双向视角规则
+
+完整字段对照见 [compatibility-matrix.md](./references/compatibility-matrix.md)，消费结果时重点看三件事：
+
+1. 读出双向互动，不要把关系写成单向叙述：
+   - `sukuyo_compatibility` 区分 `person1_to_person2` 与 `person2_to_person1`，不同位置的主观心理体感不同。
+   - `relationship_chart` 区分 `in_to_out_aspects` 与 `out_to_in_aspects`（可展开 `directional_synastry_groups`）；`relative_mode="marks"` 对应 `marks_charts`。
+   - `ziwei_compatibility` 区分 `person1_to_person2_flying_sihua` 与 `person2_to_person1_flying_sihua`。
+   - `bazi_compatibility` 展开 `include=["directional_ten_gods"]` 查看彼此在对方命局中的角色映射。
+2. 西占合盘含未知生时时，必须检查 `time_sensitive_aspects` 与 `coverage`。不得把受时刻影响的宫位落点或精确月亮相位写成确定事实。
+3. 不要编造合盘打分。`ziwei_compatibility` 与 `cross_tradition_compatibility` 不输出主观总分；`vedic_compatibility` 输出的 Ashtakoota 点数（0 至 36 分）必须结合 `kootas` 分项与 `parihara_cancellations` 解释，不换算成配对成功率。
+
+## 面向用户的关系解读框架
+
+只知道对方出生日期时，先用轻松话术稳住预期，例如 "只有他的出生日期完全够用，我们可以先用宿曜、八字三柱和行星落座看清你们的相处节奏，不猜他不知道的时辰"。解读过程禁止替用户下 "他不爱你" 或 "一定要分或合" 的结论。
+
+1. 关系互动氛围。点出两人最直接的吸引点与相处第一感受，例如轻松同频、镜像互补或张力较强。
+2. 双向视角拆解。用表格或对照短段分别写清你在这段关系里的需求和反应，以及对方在关系里的感知和常见回避方式，例如 "你越在意越想当场说清，他有压力时习惯先沉默退一步"。
+3. 摩擦循环与沟通切入点。把矛盾写成需求错位，给出不卑不亢、可核对的观察点，而不是劝一方单方面隐忍。
+4. 边界说明与延伸入口。说明合盘只呈现互动倾向而不决定关系结果，附上可选的下一步，例如施测 `romantic_competence` 或查看两人近半年行运交集。
+
+## 参考文档
+
+全量 9 大关系工具参数与视图速查见 [compatibility-matrix.md](./references/compatibility-matrix.md)，路径 @references/compatibility-matrix.md。
