@@ -6,11 +6,11 @@ On this page: [Supported Versions](#supported-versions) · [Reporting a Vulnerab
 
 ## Supported Versions
 
-FateBridge is pre-1.0, and security fixes target the latest release (`0.1.2`). Pending development changes appear in [CHANGELOG](CHANGELOG.md#unreleased); check your installed version and corresponding Git tag before reporting.
+FateBridge is pre-1.0, and security fixes target the latest release (`0.1.4`). Pending development changes appear in [CHANGELOG](CHANGELOG.md#unreleased); check your installed version and corresponding Git tag before reporting.
 
 | Version | Supported |
 | --- | --- |
-| `0.1.2` | Yes |
+| `0.1.4` | Yes |
 | Earlier or unpublished development versions | Upgrade to the current release |
 
 ## Reporting a Vulnerability

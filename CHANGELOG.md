@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-08
+
 - **输入契约统一与目录收敛（59 项能力）**：将 81 项目录工具进一步高内聚收敛为 59 项，覆盖 13 个 family 与 14 个体系：`bazi_timing`（`scope` 统一 6 粒度）、`meihua`、`liuren`、`fengshui_flying_stars`、`fengshui_school_analysis`、`western_return`、`hellenistic_timing`、`primary_directions`、`western_progression`、`western_event_chart`、`western_specialized_chart` 与 `western_lifespan_technique`；统一跨工具分析时刻 `analysis_datetime` 与 `year_boundary_policy`，并将批处理主体/地点映射抽离至 `application/subject_mapping.py`（支持 `{"$from": "<call_id>", "path": "..."}` 跨调用管道）。
 - **逆向历法、原生农历与传统择吉**：新增 `lunar_to_solar` 与 `almanac_window`；在 `SubjectProfile` 与 `BirthDateShorthandMixin` 原生支持 `birth_calendar="lunar"` 与可选 `birth_is_leap_month`（闰月歧义明确报错拒绝猜填）。
 - **全流派未知生时与 `birth_time_window` 区间评估**：将 `birth_time_unknown=True` 覆盖至 `bazi_birth_chart`、`bazi_timing`（含时柱推运）、`ziwei_birth_chart`、`ziwei_compatibility`、`relationship_chart`、`astrology_chart`、`vedic_chart`、`human_design` 与 `cross_tradition_timeline`，并统一本命与八字/紫微/西占/印占/人类图原生生时区间 `birth_time_window=["HH:MM", "HH:MM"]` 与生时校对 `birth_time_rectification`。
@@ -13,6 +15,7 @@
 - **跨流派择日反查与黄历十年扫描（60 项能力）**：新增第 60 项公开工具 `date_window_search`（支持 `day`/`shichen`/`hour` 三档粒度与三阶段短路求值，联合过滤传统黄历干支/建除/二十八宿/农历、热带行星宫位/逆行/月相/相位/真 TT 空亡与印占 Panchanga/恒星宫位），并扩展 `almanac_window` 支持日柱/日干/日支/节气月支/二十八宿/农历月日反查与最长 3,660 天区间扫描。
 - **印占坐标缺省零猜填与全系列 `birth_time_window` 扩展**：移除 `vedic_chart`、`vimshottari_dasha` 与 `vedic_compatibility` 的静默新德里默认经纬度兜底，无坐标时明确按地心历元分层标示 `location_source="omitted"` 与 `status="partial"`；将 `birth_time_window`（含 `person1_`/`person2_` 及 `inner_`/`outer_` 配对形式）完整覆盖至 5 项合盘工具与 6 项推运/对齐/定盘工具。
 - **三式输出契约共享验证收敛**：新增零 `Any` 的 `core/contracts/_sanshi_validation.py` 收敛 `jinkou`、`liuren` 与 `sanshi` 契约中的重复递归树比对、十二宫行检验及布尔/干支前置规范化逻辑，删除无操作验证器并补充篡改拒绝单测。
+- **跨流派画像/合盘桥接与契约瘦身（62 项能力）**：新增 `cross_tradition_profile` 与 `cross_tradition_compatibility`（将目录扩展至 62 项能力），拆分统一主体与地点时钟模型（`application/subject_models.py`、`application/location_clock.py`），补充类型化认识论边界（`epistemic_class`、`coverage`、`conflicts`）并彻底清理历史兼容层、死代码与装饰性字段；强化 Swiss Ephemeris 并发锁、Python 3.10 UTC `Z` 后缀解析兼容、Agent 渐进发现与中英双语 README。
 
 ## [0.1.3] - 2026-12-03
 
