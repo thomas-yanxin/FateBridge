@@ -128,21 +128,13 @@ def markdown_paths() -> list[Path]:
         for path in (ROOT / "scripts/README.md", ROOT / "tests/README.md")
         if path.is_file()
     )
-    for root_name, target_name in (("docs", None), ("skills", "SKILL.md")):
-        root_dir = ROOT / root_name
-        if not root_dir.is_dir():
-            continue
+    root_dir = ROOT / "docs"
+    if root_dir.is_dir():
         for current, directories, files in os.walk(root_dir, followlinks=False):
             directories[:] = [
                 name for name in directories if not (Path(current) / name).is_symlink()
             ]
-            paths.update(
-                Path(current) / name
-                for name in files
-                if (
-                    name.endswith(".md") if target_name is None else name == target_name
-                )
-            )
+            paths.update(Path(current) / name for name in files if name.endswith(".md"))
     return sorted(paths)
 
 

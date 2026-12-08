@@ -20,14 +20,44 @@ from fatebridge.utils.typing_utils import (
 
 logger = logging.getLogger(__name__)
 
-AUTH_ERROR_CODE = "authentication_required"
-DEPENDENCY_ERROR_CODE = "dependency_missing"
-EPHEMERIS_DOWNLOAD_ERROR_CODE = "ephemeris_download_failed"
-INTERNAL_ERROR_CODE = "internal_error"
-TIMEOUT_ERROR_CODE = "timeout"
-UNKNOWN_TOOL_ERROR_CODE = "unknown_tool"
-USAGE_ERROR_CODE = "usage_error"
-VALIDATION_ERROR_CODE = "validation_error"
+AUTH_ERROR_CODE: Literal["authentication_required"] = "authentication_required"
+DEPENDENCY_ERROR_CODE: Literal["dependency_missing"] = "dependency_missing"
+EPHEMERIS_CALCULATION_ERROR_CODE: Literal["ephemeris_calculation_failed"] = (
+    "ephemeris_calculation_failed"
+)
+EPHEMERIS_DOWNLOAD_ERROR_CODE: Literal["ephemeris_download_failed"] = (
+    "ephemeris_download_failed"
+)
+EPHEMERIS_SOURCE_ERROR_CODE: Literal["ephemeris_source_inconsistent"] = (
+    "ephemeris_source_inconsistent"
+)
+INTERNAL_ERROR_CODE: Literal["internal_error"] = "internal_error"
+NUMEROLOGY_SOURCE_ERROR_CODE: Literal["numerology_source_inconsistent"] = (
+    "numerology_source_inconsistent"
+)
+TIMEOUT_ERROR_CODE: Literal["timeout"] = "timeout"
+UNKNOWN_TOOL_ERROR_CODE: Literal["unknown_tool"] = "unknown_tool"
+USAGE_ERROR_CODE: Literal["usage_error"] = "usage_error"
+VALIDATION_ERROR_CODE: Literal["validation_error"] = "validation_error"
+
+ErrorCode = Literal[
+    "authentication_required",
+    "dependency_missing",
+    "ephemeris_calculation_failed",
+    "ephemeris_download_failed",
+    "ephemeris_source_inconsistent",
+    "forbidden",
+    "internal_error",
+    "method_not_allowed",
+    "not_found",
+    "numerology_source_inconsistent",
+    "rate_limited",
+    "timeout",
+    "unknown_tool",
+    "usage_error",
+    "validation_error",
+]
+ERROR_CODES: frozenset[str] = frozenset(get_args(ErrorCode))
 UNRESOLVED_OFFSET_MESSAGE = (
     "unresolved local time：该日期的时区规则标记当地UT偏移未知，不能按零偏移计算；"
     "请提供已核实的出生钟时偏移。"
@@ -78,7 +108,7 @@ class NumerologySourceError(DomainSourceError, RuntimeError):
     def as_result(self) -> dict[str, Any]:
         return {
             "error": str(self),
-            "error_code": "numerology_source_inconsistent",
+            "error_code": NUMEROLOGY_SOURCE_ERROR_CODE,
             "status_code": 503,
             "retryable": False,
             "issues": [{"path": "runtime.numerology_sources", "code": self.reason}],
@@ -180,7 +210,7 @@ class EphemerisSourceError(DomainSourceError, ValueError):
     def as_result(self) -> dict[str, Any]:
         return {
             "error": str(self),
-            "error_code": "ephemeris_source_inconsistent",
+            "error_code": EPHEMERIS_SOURCE_ERROR_CODE,
             "status_code": 503,
             "retryable": False,
             "issues": [{"path": "runtime.ephemeris_data", "code": self.reason}],
@@ -198,7 +228,7 @@ class ValidationIssue(BaseModel):
 
 class ErrorEnvelope(BaseModel):
     error: Any
-    error_code: str
+    error_code: ErrorCode
     retryable: bool
     issues: list[ValidationIssue] | None = None
     run_metadata: dict[str, Any] | None = None
@@ -213,7 +243,7 @@ class ParameterError(ValueError):
         issues: list[dict[str, object]],
         *,
         status_code: int = 422,
-        error_code: str = VALIDATION_ERROR_CODE,
+        error_code: ErrorCode = VALIDATION_ERROR_CODE,
     ) -> None:
         super().__init__(message)
         self.issues = issues
@@ -659,10 +689,11 @@ def handle_calculation_error(
         for frame, line in walk_tb(cause.__traceback__)
     )
     logger.error(f"{operation} failed ({type(cause).__name__}) {frames}")
+    code: ErrorCode
     if isinstance(error, EphemerisCalculationError):
         message, code, status, retryable = (
             "原生星历计算失败，请检查运行环境",
-            "ephemeris_calculation_failed",
+            EPHEMERIS_CALCULATION_ERROR_CODE,
             503,
             False,
         )

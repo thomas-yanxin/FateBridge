@@ -22,7 +22,7 @@
 
 FateBridge 为 AI 应用提供本地术数、占星与心理测量计算，通过 **MCP、REST API、CLI 与 Python SDK** 返回结构化事实、时间口径与运行回执。对话模型和界面由接入应用提供，计算服务无需 LLM API Key。
 
-当前源码提供 **60 个业务 REST 路由**（另提供 `/api/batch` 批处理入口，并在 `/mcp` 挂载 Streamable HTTP MCP 入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **60 项业务能力**，覆盖 **13 个 family**。目录共有 60 条记录，CLI 可执行 60 条。实时接口与参数请直接通过 `fatebridge discover`、`GET /api/tools` 或 MCP `discover_tools` 查询；Agent 消费技能见 [skills/fatebridge/SKILL.md](skills/fatebridge/SKILL.md)。
+当前源码提供 **60 个业务 REST 路由**（另提供 `/api/batch` 批处理入口，并在 `/mcp` 挂载 Streamable HTTP MCP 入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **60 项业务能力**，覆盖 **13 个 family**。目录共有 60 条记录，CLI 可执行 60 条。实时接口与参数请直接通过 `fatebridge discover`、`GET /api/tools` 或 MCP `discover_tools` 查询。
 
 ## 60 秒快速开始
 
@@ -39,7 +39,7 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-发现工具或运行批处理（单批最多 64 条，对应 MCP `run_batch` 与 REST `POST /api/batch`，详见 [Agent 协议](docs/agent/protocol.md)）：
+发现工具或运行批处理（单批最多 64 条，对应 MCP `run_batch` 与 REST `POST /api/batch`）：
 
 ```bash
 fatebridge discover --input-mode event_clock
@@ -82,7 +82,7 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
 
 ## 开发、验证与许可
 
-开发指南见 [docs/developer/development-guide.md](docs/developer/development-guide.md)，项目规范见 [AGENTS.md](AGENTS.md) 与 [pyproject.toml](pyproject.toml)。
+项目规范见 [AGENTS.md](AGENTS.md) 与 [pyproject.toml](pyproject.toml)。
 
 ```bash
 uv run --extra dev python scripts/check_docs.py

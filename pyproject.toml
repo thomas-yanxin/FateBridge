@@ -99,7 +99,6 @@ include = [
     "README.md",
     "README.en.md",
     "pyproject.toml",
-    "skills",
     "src/fatebridge",
 ]
 exclude = [

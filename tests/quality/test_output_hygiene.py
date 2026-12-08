@@ -481,71 +481,28 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
 
 
 def test_unknown_birth_time_invariants_across_all_supported_tools() -> None:
-    """All birth_time_unknown-enabled tools report partial status/coverage without fabricating noon."""
+    """All birth_time_unknown-enabled tools report honest status/coverage without fabricating noon."""
     base_person = {
         "birth_date": "1992-05-15",
         "birth_time_unknown": True,
         "birth_place": "北京",
         "gender": "male",
     }
+    pair_person = {
+        "person1_birth_date": "1992-05-15",
+        "person1_birth_time_unknown": True,
+        "person1_birth_place": "北京",
+        "person1_gender": "male",
+        "person2_birth_date": "1993-08-20",
+        "person2_birth_hour": 14,
+        "person2_birth_place": "北京",
+        "person2_gender": "female",
+    }
     cases: list[tuple[str, dict[str, object], set[str]]] = [
         ("bazi_birth_chart", dict(base_person), {"partial"}),
         (
-            "bazi_timing",
-            {
-                **base_person,
-                "scope": "comprehensive",
-                "analysis_year": 2026,
-                "analysis_month": 5,
-                "analysis_day": 15,
-            },
-            {"partial"},
-        ),
-        ("ziwei_birth_chart", dict(base_person), {"partial"}),
-        (
-            "ziwei_timing",
-            {
-                **base_person,
-                "analysis_year": 2026,
-                "analysis_month": 5,
-                "analysis_day": 15,
-            },
-            {"partial"},
-        ),
-        ("astrology_chart", dict(base_person), {"partial"}),
-        (
-            "transit_chart",
-            {
-                **base_person,
-                "analysis_year": 2026,
-                "analysis_month": 5,
-                "analysis_day": 15,
-            },
-            {"partial"},
-        ),
-        ("vedic_chart", dict(base_person), {"partial"}),
-        (
-            "vimshottari_dasha",
-            {
-                **base_person,
-                "analysis_year": 2026,
-                "analysis_month": 5,
-                "analysis_day": 15,
-            },
-            {"partial"},
-        ),
-        ("human_design", dict(base_person), {"partial"}),
-        (
-            "liuren",
-            {
-                **base_person,
-                "mode": "yearly_timing",
-                "analysis_year": 2026,
-                "analysis_month": 5,
-                "analysis_day": 15,
-                "analysis_hour": 10,
-                "analysis_place": "北京",
-            },
+            "bazi_compatibility",
+            dict(pair_person),
             {"partial"},
         ),
         (
@@ -560,7 +517,111 @@ def test_unknown_birth_time_invariants_across_all_supported_tools() -> None:
             },
             {"complete", "partial"},
         ),
+        ("vedic_compatibility", dict(pair_person), {"partial"}),
+        ("ziwei_compatibility", dict(pair_person), {"partial"}),
+        (
+            "bazi_timing",
+            {
+                **base_person,
+                "scope": "comprehensive",
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+            },
+            {"partial"},
+        ),
+        (
+            "cross_tradition_timeline",
+            {
+                **base_person,
+                "window_start": "2026-01-01",
+                "window_end": "2026-12-31",
+            },
+            {"partial"},
+        ),
+        ("ziwei_birth_chart", dict(base_person), {"partial"}),
+        (
+            "ziwei_timing",
+            {
+                **base_person,
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+            },
+            {"partial"},
+        ),
+        (
+            "liuren",
+            {
+                **base_person,
+                "mode": "yearly_timing",
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+                "analysis_hour": 10,
+                "analysis_place": "北京",
+            },
+            {"partial"},
+        ),
+        ("human_design", dict(base_person), {"partial"}),
+        ("astrology_chart", dict(base_person), {"partial"}),
+        ("vedic_chart", dict(base_person), {"partial"}),
+        (
+            "vimshottari_dasha",
+            {
+                **base_person,
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+            },
+            {"partial"},
+        ),
+        (
+            "relationship_chart",
+            {
+                "inner_birth_date": "1992-05-15",
+                "inner_birth_time_unknown": True,
+                "inner_birth_place": "北京",
+                "outer_birth_date": "1993-08-20",
+                "outer_birth_hour": 14,
+                "outer_birth_place": "北京",
+            },
+            {"partial"},
+        ),
+        (
+            "transit_chart",
+            {
+                **base_person,
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+            },
+            {"partial"},
+        ),
+        (
+            "fengshui_minggua",
+            {
+                "birth_date": "1992-05-15",
+                "birth_time_unknown": True,
+                "gender": "male",
+            },
+            {"complete", "partial"},
+        ),
     ]
+    discovered_unknown_tools = {
+        spec.name
+        for spec in all_catalog()
+        if "birth_time_unknown" in spec.request_model.model_fields
+        or any(
+            k.endswith("_birth_time_unknown") for k in spec.request_model.model_fields
+        )
+    }
+    covered_tools = {name for name, _, _ in cases}
+    assert covered_tools == discovered_unknown_tools, (
+        f"Missing unknown-birth-time invariant cases: "
+        f"{sorted(discovered_unknown_tools - covered_tools)}"
+    )
+
     for tool_name, payload, allowed_statuses in cases:
         out = run_tool_api(tool_name, payload)
         assert out.get("status") in allowed_statuses, (tool_name, out)

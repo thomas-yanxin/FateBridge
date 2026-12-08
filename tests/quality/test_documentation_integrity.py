@@ -2,7 +2,6 @@
 
 import json
 import re
-from urllib.parse import unquote, urlsplit
 
 from fatebridge.services.tool_catalog import all_catalog
 from scripts import check_docs
@@ -37,10 +36,6 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
     always_required = ["README.md", "README.en.md"]
     optional_docs = [
         "AGENTS.md",
-        "docs/agent/quickstart.md",
-        "docs/agent/protocol.md",
-        "docs/reference/api-reference.md",
-        "docs/examples/README.md",
     ]
     doc_paths = [
         root / rel
@@ -89,61 +84,3 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
             f"{rel_path} canonical batch JSON example must include a non-empty "
             '`"arguments"` dict on at least one call'
         )
-
-
-def test_docs_readme_indexes_all_maintained_docs() -> None:
-    """Every maintained Markdown doc under docs/ (except contract snapshots) is linked in docs/README.md."""
-    docs_root = check_docs.ROOT / "docs"
-    readme_path = docs_root / "README.md"
-    if not readme_path.is_file():
-        return
-    contracts_dir = (docs_root / "contracts").resolve()
-    contracts_readme = (contracts_dir / "README.md").resolve()
-
-    maintained = {
-        path.resolve()
-        for path in docs_root.rglob("*.md")
-        if path.resolve() != readme_path.resolve()
-        and not (
-            contracts_dir in path.resolve().parents
-            and path.resolve() != contracts_readme
-        )
-    }
-
-    doc = check_docs.inspect_markdown(readme_path.read_text(encoding="utf-8"))
-    linked_targets = {
-        (readme_path.parent / unquote(url.path)).resolve()
-        for _, target in doc.links
-        for url in (urlsplit(target),)
-        if not url.scheme and not url.netloc and url.path
-    }
-    orphans = sorted(
-        path.relative_to(check_docs.ROOT).as_posix()
-        for path in maintained - linked_targets
-    )
-    assert not orphans, f"docs/README.md is missing links to maintained docs: {orphans}"
-
-
-def test_skill_md_tool_names_match_live_catalog() -> None:
-    """Every tool name in skills/fatebridge/SKILL.md decision tree resolves in the live catalog."""
-    skill_path = (check_docs.ROOT / "skills" / "fatebridge" / "SKILL.md").resolve()
-    assert skill_path.is_file()
-    assert skill_path in {path.resolve() for path in check_docs.markdown_paths()}
-
-    text = skill_path.read_text(encoding="utf-8")
-    tree_section = text.split("## Tool Routing Decision Tree", 1)[1].split("\n## ", 1)[
-        0
-    ]
-    items_section = tree_section.split("\n2. ", 1)[1]
-    stripped = re.sub(r"\([^)]*\)", "", items_section)
-    tool_names = {
-        token
-        for token in re.findall(r"`([a-z][a-z0-9_]+)`", stripped)
-        if token != "run_batch"
-    }
-    assert len(tool_names) >= 30, sorted(tool_names)
-    live_catalog = {spec.name for spec in all_catalog()}
-    missing = sorted(tool_names - live_catalog)
-    assert (
-        not missing
-    ), f"skills/fatebridge/SKILL.md references unknown tools: {missing}"

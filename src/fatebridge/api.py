@@ -67,6 +67,7 @@ from fatebridge.transports.rest import (  # noqa: E402
 )
 from fatebridge.utils.errors import (  # noqa: E402
     AUTH_ERROR_CODE,
+    ErrorCode,
     ErrorEnvelope,
     ParameterError,
     handle_calculation_error,
@@ -299,7 +300,7 @@ async def _request_validation_error_envelope(
     )
 
 
-_HTTP_STATUS_ERROR_CODES: dict[int, str] = {
+_HTTP_STATUS_ERROR_CODES: dict[int, ErrorCode] = {
     400: "validation_error",
     401: AUTH_ERROR_CODE,
     403: "forbidden",

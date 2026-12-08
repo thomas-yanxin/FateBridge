@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from pathlib import Path
@@ -14,9 +15,12 @@ from fatebridge.application.examples import evidence_views
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.tool_spec import Intent, OmitView, Tradition
 from fatebridge.core import de440_solar
+from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
 from fatebridge.core.ephemeris_runtime import has_swiss_data_files
 from fatebridge.core.public_output import AUDIT_VIEW_NAME, schema_audit_paths
 from fatebridge.services.tool_catalog import all_catalog, all_plugins
+from fatebridge.utils.errors import ERROR_CODES, ErrorCode, ErrorEnvelope
+from tests.fixtures.surface_payloads import MCP_CASES, REST_POST_CASES
 
 VALID_TRADITIONS = frozenset(get_args(Tradition))
 VALID_INTENTS = frozenset(get_args(Intent))
@@ -778,3 +782,86 @@ def test_omit_views_do_not_duplicate_declarative_audit_paths() -> None:
     assert (
         not duplicates
     ), f"omit_views duplicate AUDIT_FACT/AuditOutput paths: {duplicates}"
+
+
+def test_all_emitted_error_codes_match_typed_error_code_literal() -> None:
+    """Typed ErrorCode Literal is the single source of truth for emitted error_code strings."""
+    assert ErrorEnvelope.model_fields["error_code"].annotation is ErrorCode
+    assert len(ERROR_CODES) == 15
+
+    src_root = Path(__file__).resolve().parents[2] / "src" / "fatebridge"
+    invalid: list[str] = []
+    for path in sorted(src_root.rglob("*.py")):
+        rel = path.relative_to(src_root).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Dict):
+                for k_node, v_node in zip(node.keys, node.values):
+                    if (
+                        isinstance(k_node, ast.Constant)
+                        and k_node.value == "error_code"
+                        and isinstance(v_node, ast.Constant)
+                        and isinstance(v_node.value, str)
+                        and v_node.value not in ERROR_CODES
+                    ):
+                        invalid.append(
+                            f"{rel}:{node.lineno}: error_code={v_node.value!r}"
+                        )
+            elif isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if (
+                        isinstance(target, ast.Name)
+                        and target.id.endswith("_ERROR_CODE")
+                        and isinstance(node.value, ast.Constant)
+                        and isinstance(node.value.value, str)
+                        and node.value.value not in ERROR_CODES
+                    ):
+                        invalid.append(
+                            f"{rel}:{node.lineno}: {target.id}={node.value.value!r}"
+                        )
+    assert not invalid, f"Untyped/unknown error_code literals in src/: {invalid}"
+
+
+def test_every_catalog_tool_uses_projected_output_lazy_loaders_and_surface_fixtures() -> (
+    None
+):
+    """Playbook A invariants: lazy loaders, ProjectedOutput/PartialOutput contracts, and surface fixtures."""
+    catalog = all_catalog()
+    for spec in catalog:
+        assert spec.request_model_loader is not None, spec.name
+        assert spec.output_model_loader is not None, spec.name
+        assert spec.output_model is not None, spec.name
+        assert issubclass(
+            spec.output_model, ProjectedOutput
+        ), f"{spec.name} output_model must inherit ProjectedOutput"
+        req_fields = spec.request_model.model_fields
+        if "birth_time_unknown" in req_fields or any(
+            k.endswith("_birth_time_unknown") for k in req_fields
+        ):
+            assert issubclass(
+                spec.output_model, PartialOutput
+            ), f"{spec.name} accepts birth_time_unknown so output_model must inherit PartialOutput"
+
+    assert set(MCP_CASES) == {spec.name for spec in catalog}
+    assert set(REST_POST_CASES) == {spec.rest_path for spec in catalog}
+
+
+def test_contracts_open_json_value_ratchet() -> None:
+    """Prevent new untyped OpenJsonValue fields in output contracts instead of typed PartialOutput models."""
+    contracts_dir = (
+        Path(__file__).resolve().parents[2] / "src/fatebridge/core/contracts"
+    )
+    count = 0
+    for path in sorted(contracts_dir.rglob("*.py")):
+        if path.name == "base.py":
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id == "OpenJsonValue":
+                count += 1
+            elif isinstance(node, ast.Attribute) and node.attr == "OpenJsonValue":
+                count += 1
+    assert count <= 199, (
+        f"OpenJsonValue usage in core/contracts/ grew to {count} (> 199 ratchet); "
+        "define typed PartialOutput sub-models instead of OpenJsonValue."
+    )

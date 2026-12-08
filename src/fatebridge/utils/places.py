@@ -2,7 +2,6 @@
 
 The catalog contains representative city/admin points, not street geocoding.
 Ambiguous names require a province, parent city, country or state qualifier.
-See docs/reference/place-catalog.md for coverage, sources and coordinate precision.
 """
 
 from __future__ import annotations

@@ -39,4 +39,4 @@ FateBridge provides local calculation interfaces; host applications supply user 
 
 ## Personal Data
 
-Birth inputs may appear in responses, client chat histories, and host logs. FateBridge does not persist a calculation database on disk and returns results directly in each response payload. Always use fictional inputs in Issues and PRs, redact diagnostics before sharing, and use the default core output or targeted `fields` when minimizing payload exposure (see [protocol.md](docs/agent/protocol.md)).
+Birth inputs may appear in responses, client chat histories, and host logs. FateBridge does not persist a calculation database on disk and returns results directly in each response payload. Always use fictional inputs in Issues and PRs, redact diagnostics before sharing, and use the default core output or targeted `fields` when minimizing payload exposure.
