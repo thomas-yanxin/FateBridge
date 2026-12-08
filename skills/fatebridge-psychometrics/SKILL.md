@@ -1,13 +1,6 @@
 ---
 name: fatebridge-psychometrics
-description: >-
-  Standardized psychometric questionnaire administration, scoring, and dyadic comparison
-  using FateBridge. Use when the user asks to take or score Jungian 16 types
-  (jungian_type), Big Five personality (ipip_big_five), romantic competence and
-  attachment style (romantic_competence), Enneagram (enneagram), or compare two people's
-  psychometric scores (psychometrics_compare). Always fetch live items via
-  action='list_items' instead of inventing questions, and keep empirical psychometrics
-  separate from symbolic astrology or metaphysics.
+description: "Standardized psychometric questionnaire administration, scoring, and dyadic comparison using FateBridge. Use when the user asks to take or score Jungian 16 types (jungian_type), Big Five personality (ipip_big_five), romantic competence and attachment style (romantic_competence), Enneagram (enneagram), or compare two people's psychometric scores (psychometrics_compare). Always fetch live items via action='list_items' instead of inventing questions, and keep empirical psychometrics separate from symbolic astrology or metaphysics."
 display_name: MBTI、依恋类型与心理测评
 display_name_en: MBTI, Attachment, and Psychometrics
 description_zh: 用分轮问答完成 MBTI 荣格 16 型、大五人格、恋爱依恋能力与九型人格测评，看清连续维差、八维功能与关系边界。

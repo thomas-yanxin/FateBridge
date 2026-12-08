@@ -1,12 +1,6 @@
 ---
 name: fatebridge-self-profile
-description: >-
-  Self-exploration, natal chart analysis, and birth-time rectification using FateBridge.
-  Use when the user asks about personality, inner tension, emotional patterns, career or
-  creative strengths, cross-tradition natal profiles (BaZi, Zi Wei, Western, Vedic, Human
-  Design, Mayan, Numerology, Guolao), or narrowing down an unknown birth hour with life
-  events. Do not use for dyadic relationship synastry (use fatebridge-relationships) or
-  validated psychological questionnaires (use fatebridge-psychometrics).
+description: "Self-exploration, natal chart analysis, and birth-time rectification using FateBridge. Use when the user asks about personality, inner tension, emotional patterns, career or creative strengths, cross-tradition natal profiles (BaZi, Zi Wei, Western, Vedic, Human Design, Mayan, Numerology, Guolao), or narrowing down an unknown birth hour with life events. Do not use for dyadic relationship synastry (use fatebridge-relationships) or validated psychological questionnaires (use fatebridge-psychometrics)."
 display_name: 本命盘与自我探索
 display_name_en: Natal Profile and Self-Exploration
 description_zh: 结合八字、紫微、西方占星、人类图、玛雅历和生命灵数看清性格模式、工作切换与内耗原因，支持未知生时排盘与校对。

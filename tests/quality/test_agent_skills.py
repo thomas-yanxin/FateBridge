@@ -33,14 +33,15 @@ def _skill_markdown_files() -> list[Path]:
     return sorted(SKILLS_DIR.rglob("*.md"))
 
 
-def _split_frontmatter(text: str) -> tuple[dict[str, object], str]:
+def _split_frontmatter(text: str) -> tuple[str, dict[str, object], str]:
     match = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n(.*)$", text, re.DOTALL)
     assert (
         match is not None
     ), "SKILL.md must begin with YAML frontmatter delimited by ---"
-    loaded = yaml.safe_load(match.group(1))
+    raw_frontmatter = match.group(1)
+    loaded = yaml.safe_load(raw_frontmatter)
     assert isinstance(loaded, dict), "YAML frontmatter must decode to a mapping"
-    return loaded, match.group(2)
+    return raw_frontmatter, loaded, match.group(2)
 
 
 def test_expected_skill_directories_and_frontmatter() -> None:
@@ -56,7 +57,12 @@ def test_expected_skill_directories_and_frontmatter() -> None:
         skill_dir = SKILLS_DIR / skill_name
         skill_md = skill_dir / "SKILL.md"
         assert skill_md.is_file(), f"Missing {skill_md}"
-        frontmatter, body = _split_frontmatter(skill_md.read_text(encoding="utf-8"))
+        raw_frontmatter, frontmatter, body = _split_frontmatter(
+            skill_md.read_text(encoding="utf-8")
+        )
+        assert (
+            "<" not in raw_frontmatter and ">" not in raw_frontmatter
+        ), f"{skill_md} frontmatter must not contain angle brackets (< or >)"
         assert frontmatter.get("name") == skill_name
         assert frontmatter.get("agent_created") is True
         assert re.fullmatch(r"[a-z0-9-]+", str(frontmatter["name"]))
@@ -71,6 +77,10 @@ def test_expected_skill_directories_and_frontmatter() -> None:
         ):
             value = str(frontmatter.get(required_str) or "").strip()
             assert value, f"{skill_md} frontmatter {required_str} must be non-empty"
+            if required_str == "description":
+                assert (
+                    "<" not in value and ">" not in value
+                ), f"{skill_md} description cannot contain angle brackets"
         assert re.fullmatch(
             r"\d+\.\d+\.\d+", str(frontmatter["version"]).strip()
         ), f"{skill_md} version must follow SemVer (e.g. 1.0.0)"

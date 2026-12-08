@@ -1,13 +1,6 @@
 ---
 name: fatebridge-relationships
-description: >-
-  Dyadic relationship, synastry, and compatibility analysis using FateBridge. Use when
-  the user asks about romantic chemistry, crush dynamics, communication friction,
-  attachment mismatch, or interpersonal compatibility across Western synastry, composite,
-  and Marks charts, Sukuyo 27 mansions, BaZi, Zi Wei, Vedic Ashtakoota, Human Design,
-  Mayan, Numerology, or psychometric comparison. Do not use for single-person natal
-  reading (use fatebridge-self-profile) or general event divination (use
-  fatebridge-divination).
+description: "Dyadic relationship, synastry, and compatibility analysis using FateBridge. Use when the user asks about romantic chemistry, crush dynamics, communication friction, attachment mismatch, or interpersonal compatibility across Western synastry, composite, and Marks charts, Sukuyo 27 mansions, BaZi, Zi Wei, Vedic Ashtakoota, Human Design, Mayan, Numerology, or psychometric comparison. Do not use for single-person natal reading (use fatebridge-self-profile) or general event divination (use fatebridge-divination)."
 display_name: 亲密关系与双人合盘
 display_name_en: Relationships and Compatibility
 description_zh: 分析暧昧、恋爱与伴侣关系中的双向吸引、情绪节奏差和磨合方式，兼容只知道对方出生日期的场景。

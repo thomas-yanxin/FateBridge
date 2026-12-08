@@ -1,11 +1,6 @@
 ---
 name: fatebridge-city-and-space
-description: >-
-  City relocation, travel energy (Astrocartography or ACG), and residential or workspace
-  Feng Shui analysis using FateBridge. Use when the user asks which city fits their
-  career, study abroad, or relocation via ACG planetary lines, parans, and relocated
-  charts, or asks about apartment layout, desk or bed orientation, Ming Gua, BaZhai,
-  Xuan Kong flying stars, Jin Suo Yu Guan, and true vs magnetic compass bearings.
+description: "City relocation, travel energy (Astrocartography or ACG), and residential or workspace Feng Shui analysis using FateBridge. Use when the user asks which city fits their career, study abroad, or relocation via ACG planetary lines, parans, and relocated charts, or asks about apartment layout, desk or bed orientation, Ming Gua, BaZhai, Xuan Kong flying stars, Jin Suo Yu Guan, and true vs magnetic compass bearings."
 display_name: 城市幸运地图与居住空间
 display_name_en: City Astrocartography and Space
 description_zh: 对比留学、跳槽或旅居城市的幸运地图行星线体验，并提供租房命卦、流年飞星与真磁北朝向微调参考。

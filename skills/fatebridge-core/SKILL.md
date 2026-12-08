@@ -1,12 +1,6 @@
 ---
 name: fatebridge-core
-description: >-
-  Core routing, execution, output consumption, and readable presentation rules for
-  the FateBridge deterministic metaphysics, astrology, and psychometrics engine.
-  Use when connecting to FateBridge via MCP, REST, CLI, or Python SDK to discover
-  tools, validate birth or clock inputs, run single or batch calls, handle partial
-  results or school conflicts, and turn structured JSON into clear Chinese or English
-  readings.
+description: "Core routing, execution, output consumption, and readable presentation rules for the FateBridge deterministic metaphysics, astrology, and psychometrics engine. Use when connecting to FateBridge via MCP, REST, CLI, or Python SDK to discover tools, validate birth or clock inputs, run single or batch calls, handle partial results or school conflicts, and turn structured JSON into clear Chinese or English readings."
 display_name: FateBridge 命理与心理助手
 display_name_en: FateBridge Astrology and Psychometrics Guide
 description_zh: 按提问自动挑选最贴切的命理、占星或心理测量视角，支持未知出生时刻，输出清晰好懂的个人和关系解读。

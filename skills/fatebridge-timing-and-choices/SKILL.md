@@ -1,11 +1,6 @@
 ---
 name: fatebridge-timing-and-choices
-description: >-
-  Life-stage timing, transits, luck cycles, returns, solar terms, and date selection
-  using FateBridge. Use when the user asks about the current year, upcoming months,
-  3 to 10 year transitions, Saturn or Solar returns, picking a low-friction date for
-  moving, interviews, contracts, or travel, or aligning timelines across BaZi, Zi Wei,
-  Western, and Vedic astrology.
+description: "Life-stage timing, transits, luck cycles, returns, solar terms, and date selection using FateBridge. Use when the user asks about the current year, upcoming months, 3 to 10 year transitions, Saturn or Solar returns, picking a low-friction date for moving, interviews, contracts, or travel, or aligning timelines across BaZi, Zi Wei, Western, and Vedic astrology."
 display_name: 阶段运势与择日窗口
 display_name_en: Timing Cycles and Date Selection
 description_zh: 拆解跳槽考学、桃花感情窗口、生日年运与土星回归节奏，支持传统黄历与跨体系条件择日筛选。

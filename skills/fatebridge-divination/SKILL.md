@@ -1,12 +1,6 @@
 ---
 name: fatebridge-divination
-description: >-
-  Event-specific divination and instant casting interpretation using FateBridge. Use
-  when the user asks about a specific question or immediate decision, such as job offers,
-  exam results, lost items, sudden relationship shifts, or short-term choices, via Liu
-  Yao, Mei Hua Yi Shu, Astrology Dice, Qi Men Dun Jia, Da Liu Ren, Jin Kou Jue, Tai Yi,
-  Horary astrology, or Sukuyo daily omen (suzhan). Do not use for full natal charts (use
-  fatebridge-self-profile) or general annual timelines (use fatebridge-timing-and-choices).
+description: "Event-specific divination and instant casting interpretation using FateBridge. Use when the user asks about a specific question or immediate decision, such as job offers, exam results, lost items, sudden relationship shifts, or short-term choices, via Liu Yao, Mei Hua Yi Shu, Astrology Dice, Qi Men Dun Jia, Da Liu Ren, Jin Kou Jue, Tai Yi, Horary astrology, or Sukuyo daily omen (suzhan). Do not use for full natal charts (use fatebridge-self-profile) or general annual timelines (use fatebridge-timing-and-choices)."
 display_name: 即时起卦与占星骰
 display_name_en: Event Divination and Astrology Dice
 description_zh: 针对具体事件开展六爻、梅花易数、占星骰、奇门、大六壬与西占卜卦解读，严格区分用户实报点数与实时起卦。
