@@ -1,18 +1,18 @@
 ---
 name: fatebridge-self-profile
 description: "Self-exploration, natal chart analysis, and birth-time rectification using FateBridge. Use when the user asks about personality, inner tension, emotional patterns, career or creative strengths, cross-tradition natal profiles (BaZi, Zi Wei, Western, Vedic, Human Design, Mayan, Numerology, Guolao), or narrowing down an unknown birth hour with life events. Do not use for dyadic relationship synastry (use fatebridge-relationships) or validated psychological questionnaires (use fatebridge-psychometrics)."
-display_name: 本命盘与自我探索
-display_name_en: Natal Profile and Self-Exploration
-description_zh: 结合八字、紫微、西方占星、人类图、玛雅历和生命灵数看清性格模式、工作切换与内耗原因，支持未知生时排盘与校对。
-description_en: Analyze natal traits, inner tension, career transitions, and work preferences across BaZi, Zi Wei, Western astrology, Human Design, Mayan calendar, and Numerology.
+display_name: 看清你的本命天赋与内耗根源
+display_name_en: Natal Strengths and Why You Burn Out
+description_zh: "为什么你白天情绪稳定、做事靠谱，深夜却总在反复内耗？结合八字、紫微、西方占星、人类图、玛雅历和生命灵数，拆解你的性格反差与真正顺手的工作节奏。忘记出生时辰也能先排不依赖时辰的维度，还能用 2 到 5 件过往大事反推校对生时。"
+description_en: "Why do you look composed all day and spiral at midnight? This skill reads your chart across BaZi, Zi Wei, Western astrology, Human Design, Mayan calendar, and Numerology to show your inner contradictions and best work rhythm. If you do not know your birth hour, it starts with fixed layers and can narrow down your birth time using 2 to 5 past life events."
 examples_zh:
-  - "我 26 岁想裸辞换个赛道，从本命盘看我适合什么工作节奏"
-  - "为什么我表面很独立，在关系里却特别容易精神内耗"
-  - "我不记得具体几点出生，先帮我用能看的维度聊聊性格和天赋方向"
+  - "我 26 岁在大厂干得特别消耗想裸辞，从八字和人类图看我到底适合什么工作节奏"
+  - "为什么我在朋友眼里很独立清醒，一遇到亲密关系或职场评价就疯狂精神内耗"
+  - "我不记得自己具体几点出生，先帮我看性格和天赋，再用我毕业和换工作的时间反推一下生时"
 examples_en:
-  - "I am 26 and considering a career pivot, what work rhythm fits my natal chart"
-  - "Why do I look independent on the outside yet feel emotionally drained inside"
-  - "I do not know my exact birth hour, analyze the time-invariant parts of my chart first"
+  - "I am 26, burned out at my corporate job, and thinking of quitting. Read my BaZi and Human Design to see what work rhythm actually fits me"
+  - "Why do I come across as calm and independent to friends while overthinking every text and performance review inside"
+  - "I do not know my exact birth hour. Show my core strengths first, then help narrow down my birth time using my graduation and career change dates"
 version: 1.0.0
 author: "FateBridge"
 agent_created: true

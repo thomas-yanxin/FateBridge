@@ -1,18 +1,18 @@
 ---
 name: fatebridge-relationships
 description: "Dyadic relationship, synastry, and compatibility analysis using FateBridge. Use when the user asks about romantic chemistry, crush dynamics, communication friction, attachment mismatch, or interpersonal compatibility across Western synastry, composite, and Marks charts, Sukuyo 27 mansions, BaZi, Zi Wei, Vedic Ashtakoota, Human Design, Mayan, Numerology, or psychometric comparison. Do not use for single-person natal reading (use fatebridge-self-profile) or general event divination (use fatebridge-divination)."
-display_name: 亲密关系与双人合盘
-display_name_en: Relationships and Compatibility
-description_zh: 分析暧昧、恋爱与伴侣关系中的双向吸引、情绪节奏差和磨合方式，兼容只知道对方出生日期的场景。
-description_en: Analyze dyadic attraction, emotional pacing, and communication friction across Western synastry, Sukuyo, BaZi, Zi Wei, and Vedic compatibility, including unknown birth-time cases.
+display_name: 拆穿暧昧与冷战的双人合盘
+display_name_en: Synastry for Crushes and Mixed Signals
+description_zh: "暧昧期忽冷忽热，或一有分歧就陷入冷战回避？结合宿曜二十七宿、西占比较盘与马盘、八字和紫微飞星，拆清你们的双向吸引力与情绪节奏差。只知道对方生日、不知道出生几点也能合盘，除了恋爱与断联复盘，也能看闺蜜或直属领导的相处模式。"
+description_en: "Are you stuck in mixed signals or silent treatment loops? This skill compares charts across Western synastry, Marks charts, Sukuyo 27 mansions, BaZi, and Zi Wei to show where the attraction comes from and where your emotional pacing clashes. It works even when you only know their birthday, and it also reads friendships or manager dynamics."
 examples_zh:
-  - "刚认识一个男生很上头，只知道他生日，能看我们合不合拍吗"
-  - "为什么我们每次一沟通就容易冷战或回避，帮我拆一下双方需求差"
-  - "分手后一直走不出来，或者想看看我和闺蜜、直属领导的相处模式"
+  - "刚认识一个很上头的暧昧对象，只知道他生日，帮我用宿曜和西占看看他是不是真的有感觉"
+  - "每次我想认真聊感受，对象就沉默冷处理，帮我合盘拆一下我们俩到底卡在哪里"
+  - "分手断联快两个月还是反复想他，帮我合盘复盘一下这段关系当初为什么让我这么累"
 examples_en:
-  - "I only know his birth date, can we check our Sukuyo and Western synastry dynamics"
-  - "Explain why our conversations stall into cold silence using relationship chart dynamics"
-  - "Help me review a past breakup or understand how I get along with a close friend or manager"
+  - "I am crushing hard on someone and only know their birthday. Check our Sukuyo and synastry to see if the chemistry is mutual"
+  - "Every time I try to talk about my feelings, my partner shuts down. Read our compatibility to explain this silent treatment loop"
+  - "We went no contact two months ago and I still cannot let go. Read our charts to unpack why this relationship drained me so much"
 version: 1.0.0
 author: "FateBridge"
 agent_created: true

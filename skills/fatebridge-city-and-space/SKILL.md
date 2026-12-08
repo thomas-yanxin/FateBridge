@@ -1,18 +1,18 @@
 ---
 name: fatebridge-city-and-space
 description: "City relocation, travel energy (Astrocartography or ACG), and residential or workspace Feng Shui analysis using FateBridge. Use when the user asks which city fits their career, study abroad, or relocation via ACG planetary lines, parans, and relocated charts, or asks about apartment layout, desk or bed orientation, Ming Gua, BaZhai, Xuan Kong flying stars, Jin Suo Yu Guan, and true vs magnetic compass bearings."
-display_name: 城市幸运地图与居住空间
-display_name_en: City Astrocartography and Space
-description_zh: 对比留学、跳槽或旅居城市的幸运地图行星线体验，并提供租房命卦、流年飞星与真磁北朝向微调参考。
-description_en: Compare career and relocation cities with Astrocartography planetary lines and analyze rental apartments or desk orientations with Ming Gua and flying stars.
+display_name: 选对幸运城市与租房工位风水
+display_name_en: Astrocartography Cities and Rental Feng Shui
+description_zh: "纠结毕业去上海、深圳还是出国留学，或者总觉得现在的出租屋越住越累？用城市幸运地图对比候选城市的行星线，看清不同城市在事业推进与生活松弛感上的真实差异。同时给租房党提供不用拆改的微调方案，结合个人命卦、流年飞星与手机指南针真北换算，直接帮你定好工位和床头朝向。"
+description_en: "Are you torn between cities for a new job or grad school, or feeling drained in your current rental? Use Astrocartography planetary lines and relocated charts to compare how specific cities affect your career momentum and daily ease. For renters, this skill converts your phone compass from magnetic north to true north and pairs Ming Gua with annual flying stars to suggest simple desk and bed adjustments."
 examples_zh:
-  - "我在纠结毕业后去上海、深圳还是留在杭州，帮我用幸运地图对比一下"
-  - "我是租的房子，只知道自己生日和年份，怎么调整工位和床头方位更舒服"
-  - "我用手机指南针量出阳台朝向 165 度，帮我换算真北并看今年飞星"
+  - "秋招拿到上海、深圳和杭州的 offer，帮我用幸运地图对比一下哪座城市最适合我做事业起跳"
+  - "我一个人租在一居室，只知道自己生日和年份，怎么不花钱微调工位和床头朝向住得更舒服"
+  - "刚看中一套朝南的租房，手机指南针量出阳台 165 度，帮我换算真北并看看今年飞星住着顺不顺"
 examples_en:
-  - "Compare Shanghai, Shenzhen, and Hangzhou on my Astrocartography chart for career growth"
-  - "Give low-effort desk and bed orientation suggestions for a rental apartment using Ming Gua and annual stars"
-  - "Convert a 165-degree magnetic phone compass reading to true north and check annual flying stars"
+  - "I have job offers in Shanghai, Shenzhen, and Hangzhou. Compare all three on my Astrocartography map for career growth"
+  - "I rent a small studio and only know my birth date. Suggest zero-cost ways to position my desk and bed with Ming Gua and annual stars"
+  - "I am touring an apartment and my phone compass reads 165 degrees at the balcony. Convert it to true north and check this year's flying stars"
 version: 1.0.0
 author: "FateBridge"
 agent_created: true

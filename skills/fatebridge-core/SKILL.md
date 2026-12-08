@@ -1,18 +1,18 @@
 ---
 name: fatebridge-core
 description: "Core routing, execution, output consumption, and readable presentation rules for the FateBridge deterministic metaphysics, astrology, and psychometrics engine. Use when connecting to FateBridge via MCP, REST, CLI, or Python SDK to discover tools, validate birth or clock inputs, run single or batch calls, handle partial results or school conflicts, and turn structured JSON into clear Chinese or English readings."
-display_name: FateBridge 命理与心理助手
-display_name_en: FateBridge Astrology and Psychometrics Guide
-description_zh: 按提问自动挑选最贴切的命理、占星或心理测量视角，支持未知出生时刻，输出清晰好懂的个人和关系解读。
-description_en: Route user questions to FateBridge astrology, metaphysics, or psychometrics tools, support unknown birth times, and deliver clear, non-fatalistic readings.
+display_name: 一问选对 14 体系命盘与心理
+display_name_en: Ask Anything Across 14 Chart Systems
+description_zh: "感情反复拉扯或工作突然内耗时，直接说出你的困惑，不用自己纠结先看八字、紫微、西占还是 MBTI。它从 14 个命理与心理测量体系里自动挑出最贴合的 1 到 2 个视角，记不清出生几点也能照常排盘，只讲具体结构，不恐吓也不说教。"
+description_en: "Bring a messy crush or a career stall without guessing whether you need BaZi, Western astrology, Zi Wei, or MBTI. This skill picks 1 or 2 fitting lenses from 14 astrology and psychometric systems. Even if you do not know your birth hour, it calculates what stays fixed in your chart with zero fatalism or lectures."
 examples_zh:
-  - "我最近总觉得在感情和工作里内耗，帮我挑一两个适合的角度看看"
-  - "只知道对方生日，怎么看我们俩合不合拍"
-  - "我不记得具体几点出生，可以先看哪些确定不变的盘面"
+  - "最近白天正常上班，晚上一个人就疯狂内耗，帮我挑一两个最准的角度看看我到底在消耗什么"
+  - "刚认识一个很聊得来的男生，但我只知道他生日，帮我选合适的体系看看我们合不合拍"
+  - "我妈只记得我大概是早上出生、具体几点忘了，现在还能帮我排哪些不会错的盘"
 examples_en:
-  - "I feel drained at work and in relationships, pick a couple of fitting angles to read my chart"
-  - "I only know their birth date, can we still check our relationship dynamics"
-  - "I do not know my exact birth hour, which parts of my chart can we still calculate"
+  - "I look fine at work all day and spiral every night, pick 1 or 2 lenses to show what is draining me"
+  - "I just met someone I click with and only know their birthday, pick the best systems to read our chemistry"
+  - "My mom only remembers I was born sometime in the morning, what parts of my chart can you still calculate accurately"
 version: 1.0.0
 author: "FateBridge"
 agent_created: true

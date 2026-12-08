@@ -1,18 +1,18 @@
 ---
 name: fatebridge-timing-and-choices
 description: "Life-stage timing, transits, luck cycles, returns, solar terms, and date selection using FateBridge. Use when the user asks about the current year, upcoming months, 3 to 10 year transitions, Saturn or Solar returns, picking a low-friction date for moving, interviews, contracts, or travel, or aligning timelines across BaZi, Zi Wei, Western, and Vedic astrology."
-display_name: 阶段运势与择日窗口
-display_name_en: Timing Cycles and Date Selection
-description_zh: 拆解跳槽考学、桃花感情窗口、生日年运与土星回归节奏，支持传统黄历与跨体系条件择日筛选。
-description_en: Track career or study timing, romantic transit windows, solar returns, and Saturn returns, alongside structured date selection across Chinese almanac and Western or Vedic cycles.
+display_name: 流年桃花事业窗口与避水逆择日
+display_name_en: Year Ahead Windows and Smart Date Picking
+description_zh: "觉得最近事事卡壳，想知道什么时候适合往前冲、什么时候该先稳住？结合八字大运流年、紫微大限、生日太阳返照与 28 岁前后的土星回归，标出未来半年到 10 年的事业切换与感情窗口。还能叠合传统黄历与星象筛选日期，签合同、搬家或领证前自动避开冲属相和水星逆行。"
+description_en: "Do you wonder when to push ahead and when to hold steady? Track career pivots and relationship windows over the next 6 months to 10 years through BaZi luck cycles, Zi Wei timelines, birthday Solar Returns, and your Saturn Return around age 28. You can also filter dates across the Chinese almanac and Western or Vedic transits to skip Mercury retrograde and zodiac clashes before you move or sign a contract."
 examples_zh:
-  - "快过生日了，帮我结合太阳返照和流年看看新一岁的重心与桃花窗口"
-  - "我 28 岁最近经历土星回归，未来半年到一年适合跳槽、考学还是稳一稳"
-  - "帮我在下个月里挑几天适合搬家或签合同，避开冲我属相和水星逆行"
+  - "下个月就要过 25 岁生日了，帮我用太阳返照和流年看看新一岁的事业重心和桃花窗口"
+  - "我今年 28 岁正赶上土星回归，最近特别迷茫，未来一年适合跳槽换城市还是先稳住攒钱"
+  - "下个月打算搬新家顺便签入职合同，帮我筛几天避开水星逆行又不冲我属相的好日子"
 examples_en:
-  - "My birthday is coming up, check my solar return and annual cycles for focus and relationship windows"
-  - "I am around my Saturn return at 28, should I switch jobs or apply to school over the next year"
-  - "Find low-friction dates next month for moving or signing a contract"
+  - "My 25th birthday is next month. Read my Solar Return and annual cycles to show my main focus and dating windows for the year ahead"
+  - "I am 28 and right in my Saturn Return. Check the next 12 months to see if I should switch jobs or stay put and save"
+  - "I am moving apartments and signing a new job offer next month. Filter a few dates that avoid Mercury retrograde and my zodiac clash"
 version: 1.0.0
 author: "FateBridge"
 agent_created: true

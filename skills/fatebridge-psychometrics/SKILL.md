@@ -1,18 +1,18 @@
 ---
 name: fatebridge-psychometrics
 description: "Standardized psychometric questionnaire administration, scoring, and dyadic comparison using FateBridge. Use when the user asks to take or score Jungian 16 types (jungian_type), Big Five personality (ipip_big_five), romantic competence and attachment style (romantic_competence), Enneagram (enneagram), or compare two people's psychometric scores (psychometrics_compare). Always fetch live items via action='list_items' instead of inventing questions, and keep empirical psychometrics separate from symbolic astrology or metaphysics."
-display_name: MBTI、依恋类型与心理测评
-display_name_en: MBTI, Attachment, and Psychometrics
-description_zh: 用分轮问答完成 MBTI 荣格 16 型、大五人格、恋爱依恋能力与九型人格测评，看清连续维差、八维功能与关系边界。
-description_en: Administer and score Jungian 16-type (MBTI), Big Five, romantic competence, and Enneagram scales in paced rounds to inspect continuous traits, cognitive functions, and attachment styles.
+display_name: 测准你的 MBTI 八维与恋爱依恋
+display_name_en: Pin Down Your MBTI and Attachment Style
+description_zh: "总在 INFP 和 INFJ 之间反复摇摆，或者想知道自己在亲密关系里是不是偏向焦虑或回避依恋？通过 4 套标准化自评量表分轮作答，每轮只要 8 到 12 题，直接算出你的荣格八维认知功能、恋爱依恋象限、大五人格与九型人格。它不给你硬贴死标签，只呈现连续分差与关系边界，还能和伴侣或朋友做双人作答对比。"
+description_en: "Do you keep swinging between INFP and INFJ, or wonder if you lean anxious or avoidant in love? Take 4 standardized scales in quick rounds of 8 to 12 items to score your Jungian 8 cognitive functions, romantic attachment quadrant, Big Five traits, and Enneagram type. Instead of forcing one rigid label, it shows your continuous scores and close ties, and it lets you compare answers directly with a partner or friend."
 examples_zh:
-  - "我总在 INFP 和 INFJ 之间摇摆，帮我用 32 题分轮测一下荣格八维吧"
-  - "想测一下恋爱能力量表，看看自己是不是偏向焦虑或回避依恋"
-  - "对比一下我和伴侣的大五人格或 16 型作答差异"
+  - "每次测 MBTI 都在 INFP 和 INFJ 之间跳来跳去，发我 32 题分轮测一下荣格八维和连续分差"
+  - "我在亲密关系里总是又想靠近又想逃，想做 30 题恋爱依恋量表看看自己的依恋象限和边界"
+  - "我和对象沟通总不在一个频道，帮我们做双人 16 型或大五人格作答对比，看看差距出在哪"
 examples_en:
-  - "I swing between INFP and INFJ, run the 32-item Jungian scale in three rounds for me"
-  - "Take the romantic competence scale to check my attachment style and emotional boundaries"
-  - "Compare Big Five or Jungian type psychometric answers between two people"
+  - "I always flip between INFP and INFJ on online quizzes. Run the 32-item Jungian scale in rounds to check my 8 cognitive functions and exact margins"
+  - "I crave closeness and still pull away in relationships. Start the 30-item romantic competence scale to check my attachment quadrant and boundaries"
+  - "My partner and I keep talking past each other. Run a two-person comparison on our Jungian 16-type or Big Five answers to spot the gap"
 version: 1.0.0
 author: "FateBridge"
 agent_created: true
