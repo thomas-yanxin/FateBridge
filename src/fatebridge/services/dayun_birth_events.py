@@ -163,8 +163,6 @@ class FutureClockScan(TypedDict):
     forward_gap_count: NotRequired[int]
     backward_fold_count: NotRequired[int]
     scan_step_seconds: NotRequired[int]
-    continuous_completeness_certified: NotRequired[bool]
-    physical_precision_certified: NotRequired[bool]
 
 
 def collect_future_dayun_gap_events(
@@ -193,10 +191,7 @@ def collect_future_dayun_gap_events(
         return (
             [],
             [{"reason": "future_clock_window_not_fully_representable"}],
-            {
-                "status": "unavailable_clock_window",
-                "continuous_completeness_certified": False,
-            },
+            {"status": "unavailable_clock_window"},
             (),
         )
     scan: FutureClockScan = {
@@ -208,8 +203,6 @@ def collect_future_dayun_gap_events(
         "forward_gap_count": len(gaps),
         "backward_fold_count": len(folds),
         "scan_step_seconds": 1,
-        "continuous_completeness_certified": False,
-        "physical_precision_certified": False,
     }
     if not gaps and not folds:
         return [], [], scan, ()
@@ -406,8 +399,6 @@ class BoundaryClockScan(TypedDict):
     boundary_count: NotRequired[int]
     scan_step_seconds: NotRequired[int]
     windows: NotRequired[list[BoundaryClockWindow]]
-    continuous_completeness_certified: NotRequired[bool]
-    physical_precision_certified: NotRequired[bool]
 
 
 def projected_wall_image(
@@ -582,8 +573,6 @@ def collect_dayun_boundary_clock_events(
             boundary_count=DEFAULT_DAYUN_PERIODS + 1,
             scan_step_seconds=1,
             windows=windows,
-            continuous_completeness_certified=False,
-            physical_precision_certified=False,
         ),
     )
 
@@ -602,8 +591,6 @@ class DayunBirthEventPayload(TypedDict):
     boundary_clock_scan: BoundaryClockScan
     unresolved_cells: list[UnresolvedBirthEvent]
     unresolved_layers: list[str]
-    continuous_completeness_certified: Literal[False]
-    physical_precision_certified: Literal[False]
     interpretation_scope: str
 
 
@@ -803,8 +790,6 @@ def collect_dayun_birth_event_probes(
                 "continuous_boundary_extrema_and_near_carry_floating_root_order",
                 "birth_record_error_model_and_physical_time_accuracy",
             ],
-            "continuous_completeness_certified": False,
-            "physical_precision_certified": False,
             "interpretation_scope": "补充民用出生日期、名义月进位、分析时刻、十年闰日裁剪、分析日附近回拨及全部配置十年边界墙钟范围的跳时结束逆像探针；跳时范围扫描也适用于显式年龄，三日一年与公历加法政策不变。探针包络不是连续极值，微秒是派生数值位置，不是出生记录或物理精度。",
         },
         probes=tuple(probes),

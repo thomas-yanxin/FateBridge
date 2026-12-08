@@ -570,3 +570,43 @@ def test_direct_swisseph_state_calls_are_confined_to_allowlisted_modules() -> No
         "Direct Swiss Ephemeris global-state/file-data calls found outside allowlisted "
         f"locked modules: {violations}"
     )
+
+
+def _docstring_node_ids(tree: ast.AST) -> set[int]:
+    ids: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(
+            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        ):
+            if (
+                node.body
+                and isinstance(node.body[0], ast.Expr)
+                and isinstance(node.body[0].value, ast.Constant)
+                and isinstance(node.body[0].value.value, str)
+            ):
+                ids.add(id(node.body[0].value))
+    return ids
+
+
+def test_application_layer_has_no_hardcoded_catalog_tool_names() -> None:
+    """Keep application/ orchestration generic: zero concrete catalog tool-name string literals."""
+    from fatebridge.services.tool_catalog import known_tool_names
+
+    tool_names = frozenset(known_tool_names())
+    app_dir = SOURCE / "application"
+    excluded = frozenset({"examples.py", "tool_spec.py"})
+    violations: list[str] = []
+    for path in sorted(app_dir.glob("*.py")):
+        if path.name in excluded:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        doc_ids = _docstring_node_ids(tree)
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and id(node) not in doc_ids
+                and node.value in tool_names
+            ):
+                violations.append(f"{path.name}:{node.lineno}: {node.value!r}")
+    assert not violations, f"Hardcoded catalog tool names in application/: {violations}"

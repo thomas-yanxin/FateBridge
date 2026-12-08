@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -72,11 +71,6 @@ def _loaded(path: Path) -> dict[str, Any]:
     except (OSError, TypeError, ValueError) as exc:
         raise NumerologySourceError("invalid_canping_text_source") from exc
     return data
-
-
-def inherited_corpus() -> dict[str, Any]:
-    """Return a detached comparison corpus without exposing the cached source."""
-    return deepcopy(_loaded(INHERITED_PATH))
 
 
 def text_available(text: str) -> bool:
@@ -371,19 +365,6 @@ def nayin_element(year_gz: str) -> str:
     if not nayin or nayin == "未知纳音":
         return ""
     return nayin[-1]
-
-
-def _branch_from_num(number: int) -> str:
-    return BRANCHES[((number - 1) % 12 + 12) % 12]
-
-
-def _branch_of(ganzhi_or_branch: str) -> str:
-    text = ganzhi_or_branch or ""
-    if len(text) >= 2 and text[1] in BRANCH_NUM:
-        return text[1]
-    if len(text) == 1 and text in BRANCH_NUM:
-        return text
-    return ""
 
 
 def day_palace(month_branch: str, day_branch: str, method: str = "gu") -> str:

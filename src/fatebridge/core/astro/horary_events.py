@@ -783,15 +783,3 @@ def native_planetary_events(
             "events": [],
             "unavailable_reason": str(error),
         }
-
-
-def _sample_longitude(
-    sampler: PlanetMotionSampler, sample: PlanetMotionSampler, planet: str, at: float
-) -> float:
-    fast = getattr(sampler, "_longitude_only", None)
-    if callable(fast):
-        value = fast(planet, at)
-        if not math.isfinite(value):
-            raise ValueError("Event sampler must supply finite longitude and speed")
-        return normalize_angle(value)
-    return sample(planet, at)["longitude"]

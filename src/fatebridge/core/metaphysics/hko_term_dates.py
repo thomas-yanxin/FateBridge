@@ -40,7 +40,6 @@ class PublishedTermDateReference(TypedDict):
     status: PublishedDateStatus
     source_url: str | None
     comparison_scope: str
-    instant_accuracy_certified: bool
 
 
 @lru_cache(maxsize=1)
@@ -106,5 +105,4 @@ def published_date_reference(
         "status": status,
         "source_url": published_term.source_url if published_term else None,
         "comparison_scope": "published_day_only_not_crossing_instant",
-        "instant_accuracy_certified": False,
     }

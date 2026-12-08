@@ -1,12 +1,15 @@
 """Person input validation, gender normalization and civil birth datetime construction."""
 
 from calendar import monthrange
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 from typing_extensions import TypedDict
 
+from fatebridge.utils.civil_time import parse_strict_time_text
 from fatebridge.utils.input_guards import StrictNumericBaseModel
 
 # Existing service limits, shared with the public individual-birth contract.
@@ -45,6 +48,51 @@ def gender_zh(
 ) -> Literal["男", "女", "未知"]:
     """Validate canonical gender strictly and map to Chinese '男' / '女' / '未知'."""
     return _GENDER_TO_ZH[canonical_gender(value, default=default)]
+
+
+def expand_prefixed_birth_time(
+    data: object,
+    *,
+    prefix: str = "",
+    allow_second_field: bool = True,
+) -> object:
+    """Expand a prefixed HH:MM[:SS] birth_time shorthand into numeric clock fields."""
+    if not isinstance(data, Mapping):
+        return data
+    time_field = f"{prefix}birth_time"
+    raw_time = data.get(time_field)
+    if raw_time is None or not isinstance(raw_time, str):
+        return data
+    try:
+        h, m, s = parse_strict_time_text(raw_time, allow_leap_second=True)
+    except ValueError as exc:
+        msg = str(exc)
+        code = "invalid_birth_time_format" if "格式" in msg else "invalid_birth_time"
+        raise PydanticCustomError(code, msg, {"path": time_field}) from exc
+    has_second_part = raw_time.strip().count(":") == 2
+    if has_second_part and s is not None and s > 0 and not allow_second_field:
+        raise PydanticCustomError(
+            "invalid_birth_time",
+            f"该工具不支持秒级字段 {prefix}birth_second（请省略秒或传 HH:MM）",
+            {"path": time_field},
+        )
+    updated = dict(data)
+    parts: list[tuple[str, int]] = [("hour", h), ("minute", m)]
+    if allow_second_field and has_second_part and s is not None:
+        parts.append(("second", s))
+    for component, expected in parts:
+        field_name = f"{prefix}birth_{component}"
+        existing = updated.get(field_name)
+        if existing is None:
+            updated[field_name] = expected
+        elif not isinstance(existing, bool) and isinstance(existing, int):
+            if existing != expected:
+                raise PydanticCustomError(
+                    "conflicting_birth_time",
+                    f"{time_field} 与 {field_name} 不一致",
+                    {"path": time_field},
+                )
+    return updated
 
 
 class _BirthClockComponents(TypedDict, total=False):

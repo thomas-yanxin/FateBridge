@@ -373,7 +373,7 @@ def score_ipip_big_five(
     domains_payload: dict[str, JsonValue] = {
         domain: entry for domain, entry in domain_entries.items()
     }
-    return {
+    result: dict[str, JsonValue] = {
         "mode": raw_result["mode"],
         "scale_id": raw_result["scale_id"],
         "status": raw_result["status"],
@@ -384,6 +384,10 @@ def score_ipip_big_five(
         "domains": domains_payload,
         "neuroticism_mirror": neuroticism_mirror,
         "response_diagnostics": response_diagnostics,
+        "coverage": raw_result["coverage"],
         "item_breakdown": raw_result["item_breakdown"],
         "provenance": raw_result["provenance"],
     }
+    if "unavailable_fields" in raw_result:
+        result["unavailable_fields"] = raw_result["unavailable_fields"]
+    return result

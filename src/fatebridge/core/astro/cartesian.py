@@ -3,25 +3,13 @@
 from __future__ import annotations
 
 import math
-from typing import NamedTuple, Protocol, Sequence, TypeVar
+from typing import NamedTuple, Sequence
 
 from fatebridge.utils.errors import EphemerisSourceError
 
 Vector3 = tuple[float, float, float]
 Vector = tuple[float, ...]
 Matrix = tuple[Vector, ...]
-_Self = TypeVar("_Self")
-
-
-class _AlgebraicScalar(Protocol):
-    def __add__(self: _Self, other: _Self, /) -> _Self: ...
-
-    def __sub__(self: _Self, other: _Self, /) -> _Self: ...
-
-    def __mul__(self: _Self, other: _Self, /) -> _Self: ...
-
-
-_S = TypeVar("_S", bound=_AlgebraicScalar)
 
 
 class CartesianState(NamedTuple):
@@ -124,30 +112,3 @@ def madd(a: Sequence[Sequence[float]], b: Sequence[Sequence[float]]) -> Matrix:
 def rotate_vector(vector: Vector3, matrix: Sequence[Sequence[float]]) -> Vector3:
     x, y, z = mv(matrix, vector)
     return x, y, z
-
-
-def vec_dot(a: Sequence[_S], b: Sequence[_S], zero: _S) -> _S:
-    total = zero
-    for x, y in zip(a, b):
-        total = total + x * y
-    return total
-
-
-def vec_add(a: Sequence[_S], b: Sequence[_S]) -> list[_S]:
-    return [x + y for x, y in zip(a, b)]
-
-
-def vec_sub(a: Sequence[_S], b: Sequence[_S]) -> list[_S]:
-    return [x - y for x, y in zip(a, b)]
-
-
-def vec_scale(a: Sequence[_S], value: _S) -> list[_S]:
-    return [x * value for x in a]
-
-
-def vec_cross(a: Sequence[_S], b: Sequence[_S]) -> list[_S]:
-    return [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]

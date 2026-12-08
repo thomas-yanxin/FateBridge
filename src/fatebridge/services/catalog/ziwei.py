@@ -16,7 +16,6 @@ from fatebridge.application.tool_spec import (
     ToolSpec,
     has_time_window,
 )
-from fatebridge.core.time_window import TimeWindow
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
@@ -30,6 +29,8 @@ def _window_span_months(request: BaseModel) -> int | None:
     window_end = getattr(request, "window_end", None)
     if window_start is None and window_end is None:
         return None
+    from fatebridge.core.time_window import TimeWindow
+
     tz_name = getattr(request, "analysis_timezone", None)
     policy = getattr(type(request), "window_policy", None)
     win = TimeWindow.from_bounds(
@@ -64,6 +65,7 @@ SPECS: list[ToolSpec] = [
         summary="紫微斗数本命盘（支持三合/中州/全书/飞星流派、天地人三盘、12宫飞星四化矩阵、来因宫、子斗及36项古典格局）。",
         operation_label_zh="紫微命盘",
         tradition="ziwei",
+        epistemic_class="symbolic_calendrical",
         intent=("natal",),
         input_modes=("birth_timed", "birth_date_only"),
         keywords=(
@@ -115,6 +117,7 @@ SPECS: list[ToolSpec] = [
         summary="紫微斗数运限（大限/童限/小限/流年/流月/流日/流时、流年斗君、及可选大限/流年/流月批量列表）。",
         operation_label_zh="紫微运限",
         tradition="ziwei",
+        epistemic_class="symbolic_calendrical",
         intent=("timing",),
         input_modes=("birth_timed", "birth_date_only"),
         keywords=(
@@ -206,6 +209,7 @@ SPECS: list[ToolSpec] = [
         summary="紫微斗数规则查表：按年干与流派返回四化及格局目录。",
         operation_label_zh="紫微规则",
         tradition="ziwei",
+        epistemic_class="reference_lookup",
         intent=("reference",),
         input_modes=("reference_lookup",),
         keywords=(

@@ -63,7 +63,6 @@ def solar_time_receipt(
         "apparent_solar_label": corrected_label.isoformat(),
         "correction_basis": "civil_wall_clock_to_solar_label_not_elapsed_time",
         "physical_input_instant_shifted": False,
-        "subsecond_accuracy_certified": False,
         "boundary_distances_seconds": {
             "nearest_double_hour_boundary": min(hour_distance, 7200 - hour_distance),
             "day_boundary_23": min(day_distance, 86400 - day_distance),

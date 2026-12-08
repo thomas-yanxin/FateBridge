@@ -80,7 +80,7 @@ def _business_body(payload: dict[str, Any]) -> dict[str, Any]:
 def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() -> None:
     """Clock-free/seed-free tools are byte-identical without as_of; all seed-free tools are byte-identical with pinned as_of."""
     catalog = all_catalog()
-    assert len(catalog) == 60
+    assert len(catalog) == 62
 
     nondeterministic_unpinned: list[str] = []
     nondeterministic_pinned: list[str] = []
@@ -151,8 +151,8 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() ->
 def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tools() -> (
     None
 ):
-    """All 60 tools stay telemetry/audit-free by default, round-trip losslessly via audit/*, and meet budgets."""
-    assert len(all_catalog()) == 60
+    """All catalog tools stay telemetry/audit-free by default, round-trip losslessly via audit/*, and meet budgets."""
+    assert len(all_catalog()) == 62
     catalog = all_catalog()
     options = ExecutionOptions(as_of=PINNED_AS_OF)
 
@@ -245,7 +245,7 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tool
     assert not budget_breaches, f"Tools exceeding 10 KiB default cap: {budget_breaches}"
     assert (
         total_default_bytes <= 355_000
-    ), f"Aggregate 60-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
+    ), f"Aggregate 62-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
     assert (
         total_default_bytes < total_audit_bytes
     ), f"Default ({total_default_bytes}) should be smaller than audit ({total_audit_bytes})"
@@ -507,3 +507,62 @@ def test_hits_truncated_and_ephemeris_model_metadata_invariants() -> None:
     assert proj_deg["run_metadata"]["engine_is_approximate"] is True
     assert proj_deg["run_metadata"]["ephemeris_model"] == "moshier"
     assert "approximate_engine" in proj_deg["run_metadata"]["warnings"]
+
+
+def test_epistemic_class_declared_for_all_tools_and_projected_cleanly() -> None:
+    """All tools declare EpistemicClass, expose it across discovery tiers, and project cleanly."""
+    allowed_classes = {
+        "empirical_psychometrics",
+        "reference_lookup",
+        "symbolic_astronomical",
+        "symbolic_calendrical",
+        "symbolic_divination",
+        "cross_tradition_composite",
+    }
+    specs = all_catalog()
+    assert len(specs) == 62
+    for spec in specs:
+        assert spec.epistemic_class in allowed_classes, spec.name
+        if spec.tradition == "psychometrics":
+            assert spec.epistemic_class == "empirical_psychometrics", spec.name
+        else:
+            assert spec.epistemic_class != "empirical_psychometrics", spec.name
+
+    summary = fatebridge.discover(family="bazi", detail="summary")
+    assert all(
+        row.get("epistemic_class") in allowed_classes for row in summary["tools"]
+    )
+    brief = fatebridge.discover(tool="bazi_birth_chart", detail="brief")
+    assert brief["tools"][0]["epistemic_class"] == "symbolic_calendrical"
+    full = fatebridge.discover(tool="ipip_big_five", detail="full")
+    assert full["tools"][0]["epistemic_class"] == "empirical_psychometrics"
+
+    bazi_birth = {
+        "gender": "male",
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_minute": 30,
+        "birth_timezone": "Asia/Shanghai",
+        "birth_place": "北京",
+    }
+    default_out = fatebridge.run("bazi_birth_chart", bazi_birth)
+    assert default_out["run_metadata"]["epistemic_class"] == "symbolic_calendrical"
+
+    audit_out = fatebridge.run("bazi_birth_chart", bazi_birth, include=["audit"])
+    assert audit_out["run_metadata"]["epistemic_class"] == "symbolic_calendrical"
+
+    full_out = fatebridge.run("bazi_birth_chart", bazi_birth, include=["*"])
+    assert full_out["run_metadata"]["epistemic_class"] == "symbolic_calendrical"
+
+    epistemic_proj = fatebridge.run(
+        "ziwei_birth_chart", bazi_birth, fields=["run_metadata.epistemic_class"]
+    )
+    assert set(epistemic_proj) == {"run_metadata"}
+    assert epistemic_proj["run_metadata"] == {"epistemic_class": "symbolic_calendrical"}
+
+    run_id_only = fatebridge.run(
+        "ziwei_birth_chart", bazi_birth, fields=["run_metadata.run_id"]
+    )
+    assert set(run_id_only["run_metadata"]) == {"run_id"}

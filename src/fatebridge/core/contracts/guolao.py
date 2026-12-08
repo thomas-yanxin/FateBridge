@@ -14,7 +14,6 @@ from fatebridge.core.contracts.astro import (
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
     FULL_FACT,
-    AuditOutput,
     OpenJsonValue,
     PartialOutput,
     ProjectedOutput,
@@ -151,7 +150,6 @@ class GuolaoApparentSolarClock(PartialOutput):
     longitude: float | None = None
     solar_reference: str | None = None
     earth_rotation_basis: str | None = None
-    physical_time_accuracy_certified: bool | None = None
     changes_physical_instant: bool | None = None
     classical_clock_mapping_accepted: bool | None = None
 
@@ -173,7 +171,6 @@ class GuolaoEphemerisProvenance(PartialOutput):
     fixed_star_observer_return_flags: int | None = None
     fixed_star_native_return_flags: list[int] | None = None
     fixed_star_flag_scope: str | None = None
-    absolute_astronomical_accuracy_certified: bool | None = None
 
 
 class GuolaoLongitudeMotionPolicy(PartialOutput):

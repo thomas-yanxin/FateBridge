@@ -60,7 +60,7 @@ class LunarToSolarOutput(ProjectedOutput):
     solar_day: int | None = None
     candidates: Annotated[list[LunarToSolarCandidate] | None, FULL_FACT] = None
     lunar_calendar_support: LunarSupport | None = None
-    audit_provenance: LunarConverterProvenance | None = AUDIT_FACT
+    provenance: LunarConverterProvenance | None = AUDIT_FACT
 
 
 class AlmanacPillar(PartialOutput):
@@ -230,7 +230,7 @@ class AlmanacWindowOutput(ProjectedOutput):
     truncated: Annotated[bool | None, FULL_FACT] = None
     days: Annotated[list[AlmanacDayEntry] | None, FULL_FACT] = None
     filters_applied: AlmanacFiltersApplied | None = None
-    audit_provenance: AlmanacAuditProvenance | None = AUDIT_FACT
+    provenance: AlmanacAuditProvenance | None = AUDIT_FACT
 
 
 class DateWindowMatch(PartialOutput):
@@ -256,4 +256,4 @@ class DateWindowSearchOutput(ProjectedOutput):
     truncated: Annotated[bool | None, FULL_FACT] = None
     matches: Annotated[list[DateWindowMatch] | None, FULL_FACT] = None
     filters_applied: dict[str, OpenJsonValue] | None = None
-    audit_provenance: dict[str, OpenJsonValue] | None = AUDIT_FACT
+    provenance: dict[str, OpenJsonValue] | None = AUDIT_FACT

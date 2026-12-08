@@ -215,11 +215,22 @@ def _cached_full_specs() -> dict[str, dict[str, Any]]:
     import fatebridge
 
     summary = fatebridge.discover(detail="summary")
+    tool_names = sorted(
+        {
+            name
+            for traditions in summary.get("by_intent", {}).values()
+            if isinstance(traditions, dict)
+            for names in traditions.values()
+            if isinstance(names, list)
+            for name in names
+        }
+    )
     specs: dict[str, dict[str, Any]] = {}
-    for family in sorted(summary.get("families", {})):
+    for name in tool_names:
         manifest = fatebridge.discover(
-            family=family,
+            tool=name,
             detail="full",
+            include_output_schema=True,
         )
         for record in manifest.get("tools", []):
             specs[record["tool"]] = record

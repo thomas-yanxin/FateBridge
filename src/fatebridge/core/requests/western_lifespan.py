@@ -261,14 +261,17 @@ class WesternLifespanTechniqueRequest(
     def batch_context_fields(
         cls, arguments: Mapping[str, object]
     ) -> Collection[str] | None:
-        """Restrict shared batch AnalysisContext clock fields to date-indexed techniques."""
+        """Restrict shared batch AnalysisContext clock and window fields to compatible techniques."""
         technique = arguments.get("technique")
-        if isinstance(technique, str) and technique not in _ANALYSIS_DATE_TECHNIQUES:
-            return tuple(
-                name
-                for name in cls.model_fields
-                if name not in {"analysis_year", "analysis_month", "analysis_day"}
-            )
+        if not isinstance(technique, str):
+            return None
+        excluded: set[str] = set()
+        if technique not in _ANALYSIS_DATE_TECHNIQUES:
+            excluded.update({"analysis_year", "analysis_month", "analysis_day"})
+        if technique not in _WINDOWED_TECHNIQUES:
+            excluded.update({"window_start", "window_end"})
+        if excluded:
+            return tuple(name for name in cls.model_fields if name not in excluded)
         return None
 
     @model_validator(mode="after")

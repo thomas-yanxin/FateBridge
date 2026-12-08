@@ -157,7 +157,7 @@ class DateWindowSearchResult(TypedDict):
     truncated: bool
     matches: list[DateWindowMatchFact]
     filters_applied: dict[str, object]
-    audit_provenance: dict[str, object]
+    provenance: dict[str, object]
 
 
 def _obj_seq(raw: object) -> Sequence[object]:
@@ -1280,7 +1280,7 @@ def search_date_window(
         "truncated": total_matched > len(matches),
         "matches": matches,
         "filters_applied": filters_applied,
-        "audit_provenance": {
+        "provenance": {
             "method_id": DATE_WINDOW_SEARCH_METHOD_ID,
             "granularity": granularity,
             "reference_clock": (

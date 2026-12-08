@@ -1,4 +1,4 @@
-"""Wave 2 first-principles regression tests: zero silent defaults, epistemic status/coverage, and symmetric birth_time_unknown."""
+"""First-principles regression tests: zero silent defaults, epistemic status/coverage, and symmetric birth_time_unknown."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import resolve_coordinates
 
 
-def test_wave2_zero_silent_defaults_and_tst_explicitness() -> None:
+def test_zero_silent_defaults_and_tst_explicitness() -> None:
     # 1. mundane_ingress uses Europe/London for London (no +08:00 overwrite) and rejects omitted timezone
     ingress_ok = fatebridge.run(
         "western_event_chart",
@@ -162,7 +162,7 @@ def test_wave2_zero_silent_defaults_and_tst_explicitness() -> None:
         )
 
 
-def test_wave2_epistemic_partial_status_and_coverage() -> None:
+def test_epistemic_partial_status_and_coverage() -> None:
     # bazi_birth_chart unknown hour -> status="partial" + unavailable_fields
     bz = fatebridge.run(
         "bazi_birth_chart",
@@ -291,7 +291,7 @@ def test_wave2_epistemic_partial_status_and_coverage() -> None:
         assert out["coverage"]["mode"] == "birth_time_unknown"
 
 
-def test_wave2_symmetric_birth_time_unknown_on_four_newly_enabled_tools() -> None:
+def test_symmetric_birth_time_unknown_on_newly_enabled_tools() -> None:
     zt = fatebridge.run(
         "ziwei_timing",
         {

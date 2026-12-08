@@ -1485,7 +1485,6 @@ def _build_astrocartography_payload(
         provenance["orbital_fallback"] = {
             **fallback_prov,
             "approximate_planets": approximate_planets,
-            "accuracy_certified": False,
         }
 
     return {

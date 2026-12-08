@@ -31,7 +31,7 @@ from fatebridge.core.astro.iers_ut1 import active_ut1
 from fatebridge.core.astro.julian_day import _civil_utc_julian_day
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.ut1_epoch import UT1Instant
-from fatebridge.core.astro.utc_policy import default_delta_t_flag, leap_table
+from fatebridge.core.astro.utc_policy import default_delta_t_flag
 from fatebridge.core.ephemeris_runtime import configured_ephemeris_path
 from fatebridge.utils.civil_time import (
     CivilPoint,
@@ -156,11 +156,6 @@ def resolve_ut1_from_tt(julian_day_tt: float | TTInstant) -> UT1Instant:
 def ut1_from_tt(julian_day_tt: float | TTInstant) -> float:
     """Scalar native/display adapter of the selected source's UT1 point."""
     return resolve_ut1_from_tt(julian_day_tt).as_float()
-
-
-def datetime_from_ut1(julian_day_ut1: float | UT1Instant) -> datetime:
-    """UT1 event to civil UTC through TT and the frozen civil-time policy."""
-    return datetime_from_tt(resolve_tt_from_ut1(julian_day_ut1))
 
 
 @dataclass(frozen=True, init=False)

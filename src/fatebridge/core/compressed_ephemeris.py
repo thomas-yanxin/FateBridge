@@ -174,7 +174,6 @@ class PreflightModelProbe(TypedDict):
     returned_flags: int
     coordinates_discarded: bool
     native_context_reset_after_probe: bool
-    physical_source_certified: bool
 
 
 class CoordinateContextEvidence(TypedDict):
@@ -244,69 +243,6 @@ POLICY_ID = "compressed_file_endpoint_context_v5"
 _CONTEXT: ContextVar[_CompressedEndpointState] = ContextVar(
     "compressed_endpoint_context", default=_CompressedEndpointState()
 )
-
-
-@contextmanager
-def preserve_native_observer_sample_context(
-    reception_tt: float, sample_tt: float, model: str, *, native: _NativeEphemeris
-) -> Iterator[None]:
-    """Sample only geometric barycentric Earth in the checked center files.
-
-    Unlike a retarded dependency, an acceleration sample may be in the future.
-    Every nonzero sample must be strictly inside the already selected windows.
-    This never permits apparent Moon/planet calls at another reception epoch.
-    The caller owns the native lock and verifies exact center restoration.
-    """
-    if not all(math.isfinite(t) for t in (reception_tt, sample_tt)) or model not in {
-        "swieph",
-        "jpl",
-    }:
-        raise EphemerisSourceError("observer_source_window_incoherent")
-    before = _windows(native) if model == "swieph" else None
-    previous = _CONTEXT.get()
-    reception = previous.last_coordinate or previous.dependency_reception
-    if model == "swieph":
-        pad = 64 * math.ulp(sample_tt)
-        if (
-            before is None
-            or not _valid(before)
-            or not all(
-                w[1] <= reception_tt <= w[2] and w[1] + pad < sample_tt < w[2] - pad
-                for w in before
-            )
-            or previous.audit is not None
-            and (
-                reception is None
-                or not reception.get("private_native_cache_reset")
-                or reception.get("physical_jd_tt") != reception_tt
-                or reception.get("selected_windows") != _public_windows(before)
-            )
-        ):
-            raise EphemerisSourceError("observer_source_window_incoherent")
-    prev_sample = previous.observer_sample
-    prev_dep = previous.dependency_context
-    prev_rec = previous.dependency_reception
-    _CONTEXT.set(
-        replace(
-            previous,
-            observer_sample=sample_tt,
-            dependency_context=(sample_tt if model == "swieph" else prev_dep),
-            dependency_reception=reception,
-        )
-    )
-    try:
-        yield
-        if model == "swieph" and _windows(native) != before:
-            raise EphemerisSourceError("observer_source_window_incoherent")
-    finally:
-        _CONTEXT.set(
-            replace(
-                _CONTEXT.get(),
-                dependency_reception=prev_rec,
-                dependency_context=prev_dep,
-                observer_sample=prev_sample,
-            )
-        )
 
 
 @contextmanager
@@ -1463,7 +1399,6 @@ def compressed_endpoint_call(
                 "returned_flags": model_probe_flags,
                 "coordinates_discarded": True,
                 "native_context_reset_after_probe": True,
-                "physical_source_certified": False,
             }
     if solar is not None:
         evidence["solar_light_path"] = solar

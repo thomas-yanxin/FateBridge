@@ -442,7 +442,13 @@ def build_parser(
         "--detail",
         choices=("brief", "summary", "full"),
         default=None,
-        help="brief 返回紧凑入参、input_models、output_shape 与视图导航（指定 tool/tools 时默认）；summary 返回分组目录或工具摘要（无筛选时默认）；full 返回完整 input_schema、output_fields 与 output_schema",
+        help="brief 返回紧凑入参、input_models、output_shape 与视图导航（指定 tool/tools 时默认）；summary 返回分组目录或工具摘要（无筛选时默认）；full 返回完整 input_schema 与 output_fields（需显式 --include-output-schema 才附带 output_schema）",
+    )
+    discovery.add_argument(
+        "--include-output-schema",
+        action="store_true",
+        default=False,
+        help="仅配合 --detail full 使用：额外附带完整 output_schema",
     )
     _add_pretty_flag(discovery)
 

@@ -531,6 +531,43 @@ REST_POST_CASES = {
         "person1_answers": {str(i): (i % 5) + 1 for i in range(1, 33)},
         "person2_answers": {str(i): ((i + 2) % 5) + 1 for i in range(1, 33)},
     },
+    "/api/profile/cross-tradition": lambda: {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_minute": 30,
+        "gender": "male",
+        "birth_place": "北京",
+        "psychometrics": {
+            "jungian_type": {"ratings": [(i % 5) + 1 for i in range(1, 33)]},
+        },
+        "traditions": ["bazi", "western", "psychometrics"],
+    },
+    "/api/compatibility/cross-tradition": lambda: {
+        "relationship_type": "marriage",
+        "person1_birth_year": 1990,
+        "person1_birth_month": 5,
+        "person1_birth_day": 15,
+        "person1_birth_hour": 10,
+        "person1_birth_minute": 30,
+        "person1_gender": "male",
+        "person1_birth_place": "北京",
+        "person2_birth_year": 1992,
+        "person2_birth_month": 3,
+        "person2_birth_day": 2,
+        "person2_birth_hour": 8,
+        "person2_birth_minute": 30,
+        "person2_gender": "female",
+        "person2_birth_place": "上海",
+        "person1_psychometrics": {
+            "jungian_type": {"ratings": [(i % 5) + 1 for i in range(1, 33)]},
+        },
+        "person2_psychometrics": {
+            "jungian_type": {"ratings": [((i + 2) % 5) + 1 for i in range(1, 33)]},
+        },
+        "traditions": ["bazi", "western", "psychometrics"],
+    },
 }
 
 REST_GET_CASES = {
@@ -955,6 +992,49 @@ MCP_CASES = {
             "scale": "jungian_type",
             "person1_answers": {str(i): (i % 5) + 1 for i in range(1, 33)},
             "person2_answers": {str(i): ((i + 2) % 5) + 1 for i in range(1, 33)},
+        },
+    ),
+    "cross_tradition_profile": (
+        "cross_tradition_profile",
+        lambda: {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "gender": "male",
+            "birth_place": "北京",
+            "psychometrics": {
+                "jungian_type": {"ratings": [(i % 5) + 1 for i in range(1, 33)]},
+            },
+            "traditions": ["bazi", "western", "psychometrics"],
+        },
+    ),
+    "cross_tradition_compatibility": (
+        "cross_tradition_compatibility",
+        lambda: {
+            "relationship_type": "marriage",
+            "person1_birth_year": 1990,
+            "person1_birth_month": 5,
+            "person1_birth_day": 15,
+            "person1_birth_hour": 10,
+            "person1_birth_minute": 30,
+            "person1_gender": "male",
+            "person1_birth_place": "北京",
+            "person2_birth_year": 1992,
+            "person2_birth_month": 3,
+            "person2_birth_day": 2,
+            "person2_birth_hour": 8,
+            "person2_birth_minute": 30,
+            "person2_gender": "female",
+            "person2_birth_place": "上海",
+            "person1_psychometrics": {
+                "jungian_type": {"ratings": [(i % 5) + 1 for i in range(1, 33)]},
+            },
+            "person2_psychometrics": {
+                "jungian_type": {"ratings": [((i + 2) % 5) + 1 for i in range(1, 33)]},
+            },
+            "traditions": ["bazi", "western", "psychometrics"],
         },
     ),
 }

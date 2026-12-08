@@ -91,6 +91,9 @@ def _resolve_sukuyo_window_time(
     hour: int | None,
     minute: int,
     tz: str | None,
+    utc_offset: str | None = None,
+    offset_field: str = "birth_utc_offset",
+    timezone_field: str = "birth_timezone",
     window: list[str] | None,
     unknown: bool = False,
     offset_hours: int,
@@ -106,7 +109,16 @@ def _resolve_sukuyo_window_time(
     else:
         pts = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
         mode_meta = {"mode": "birth_time_unknown"}
-    probes = resolve_civil_day_probes(year, month, day, tz or "+08:00", pts)
+    probes = resolve_civil_day_probes(
+        year,
+        month,
+        day,
+        tz or "+08:00",
+        pts,
+        explicit_offset=utc_offset,
+        offset_field=offset_field,
+        timezone_field=timezone_field,
+    )
     host_dates = {
         (
             dt.replace(tzinfo=None)
@@ -141,6 +153,7 @@ def calculate_sukuyo_compatibility(
     person1_birth_time_window: list[str] | None = None,
     person1_birth_minute: int = 0,
     person1_birth_timezone: str | None = None,
+    person1_birth_utc_offset: str | None = None,
     person2_name: str | None = None,
     person2_birth_year: int,
     person2_birth_month: int,
@@ -150,6 +163,7 @@ def calculate_sukuyo_compatibility(
     person2_birth_time_window: list[str] | None = None,
     person2_birth_minute: int = 0,
     person2_birth_timezone: str | None = None,
+    person2_birth_utc_offset: str | None = None,
     leap_month_policy: str = "unresolved",
     calendar_profile: str = "t1299_fullmoon27",
     person1_calendar_day_part: str | None = None,
@@ -173,6 +187,9 @@ def calculate_sukuyo_compatibility(
         hour=person1_birth_hour,
         minute=person1_birth_minute,
         tz=person1_birth_timezone,
+        utc_offset=person1_birth_utc_offset,
+        offset_field="person1_birth_utc_offset",
+        timezone_field="person1_birth_timezone",
         window=person1_birth_time_window,
         unknown=person1_birth_time_unknown,
         offset_hours=basis_offset,
@@ -187,6 +204,9 @@ def calculate_sukuyo_compatibility(
         hour=person2_birth_hour,
         minute=person2_birth_minute,
         tz=person2_birth_timezone,
+        utc_offset=person2_birth_utc_offset,
+        offset_field="person2_birth_utc_offset",
+        timezone_field="person2_birth_timezone",
         window=person2_birth_time_window,
         unknown=person2_birth_time_unknown,
         offset_hours=basis_offset,
@@ -196,6 +216,7 @@ def calculate_sukuyo_compatibility(
             p1_date,
             p1_time,
             person1_birth_timezone,
+            utc_offset=person1_birth_utc_offset,
             leap_month_policy=leap_month_policy,
             calendar_profile=calendar_profile,
             calendar_day_part=person1_calendar_day_part,
@@ -205,6 +226,7 @@ def calculate_sukuyo_compatibility(
             p2_date,
             p2_time,
             person2_birth_timezone,
+            utc_offset=person2_birth_utc_offset,
             leap_month_policy=leap_month_policy,
             calendar_profile=calendar_profile,
             calendar_day_part=person2_calendar_day_part,

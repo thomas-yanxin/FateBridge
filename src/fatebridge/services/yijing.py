@@ -6,12 +6,12 @@ from copy import deepcopy
 from typing import Any, Literal
 
 from fatebridge.core.divination import lookup_gua
+from fatebridge.core.fengshui.directions import TRIGRAM_TO_ZH
 from fatebridge.core.liuyao.engine import build_liuyao_result
 from fatebridge.core.meihua.tongshefa import build_tongshefa_result
-from fatebridge.core.requests.base import LIUQIN_TO_ZH, TRIGRAM_TO_ZH
+from fatebridge.core.requests.base import LIUQIN_TO_ZH
 from fatebridge.utils.errors import ParameterError
 
-_TRIGRAM_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in TRIGRAM_TO_ZH.items()}
 _LIUQIN_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in LIUQIN_TO_ZH.items()}
 _ZH_TO_LIUQIN: dict[str, str] = {zh: en for en, zh in LIUQIN_TO_ZH.items()}
 
@@ -60,19 +60,19 @@ def calculate_tongshefa_analysis(
         ("shaoyang", shaoyang),
         ("shaoyin", shaoyin),
     ):
-        if val is None or val not in _TRIGRAM_ZH_BY_SLUG:
+        if val is None or val not in TRIGRAM_TO_ZH:
             raise ParameterError(
-                f"{field}必须为 {', '.join(_TRIGRAM_ZH_BY_SLUG)}",
+                f"{field}必须为 {', '.join(TRIGRAM_TO_ZH)}",
                 [
                     {
                         "path": field,
                         "code": "enum",
-                        "constraints": {"allowed": list(_TRIGRAM_ZH_BY_SLUG)},
+                        "constraints": {"allowed": list(TRIGRAM_TO_ZH)},
                     }
                 ],
             )
         en_trigrams[field] = val
-        zh_trigrams[field] = _TRIGRAM_ZH_BY_SLUG[val]
+        zh_trigrams[field] = TRIGRAM_TO_ZH[val]
     result = dict(
         build_tongshefa_result(
             taiyin=zh_trigrams["taiyin"],

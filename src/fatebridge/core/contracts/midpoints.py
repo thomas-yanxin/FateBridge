@@ -146,9 +146,6 @@ class PhysicalEphemerisFile(PartialOutput):
     )
     de_number: int | None = None
     matches_packaged_filename_and_bytes: bool | None = None
-    content_digest_status: (
-        Literal["not_verified", "not_in_packaged_manifest"] | None
-    ) = None
 
 
 class PhysicalFactorSource(PartialOutput):
@@ -178,8 +175,6 @@ class PhysicalEphemerisSource(AuditOutput):
     files: list[PhysicalEphemerisFile] | None = None
     has_unidentified_sources: bool | None = None
     scope: str | None = None
-    atomic_file_read_proven: bool | None = None
-    accuracy_certified: bool | None = None
     time_scale_policy: EphemerisTimeScalePolicy | None = None
 
 
@@ -311,14 +306,11 @@ class SolarPositionBody(PartialOutput):
     solar_projection_distance_au: float | None = None
     arithmetic_margin_fraction: float | None = None
     position_interpretation: str | None = None
-    observational_accuracy_certified: bool | None = None
     maximum_physical_error_arcseconds: float | None = None
 
 
 class SolarModelRegularity(PartialOutput):
     profile: str | None = None
-    axis_continuity_certified: bool | None = None
-    unique_rate_at_mass_knots_certified: bool | None = None
     scope: str | None = None
 
 
@@ -339,7 +331,6 @@ class ApparentPositionPolicy(PartialOutput):
     excluded_factors: dict[str, str] | None = None
     source_contexts: dict[str, PhysicalFactorSource] | None = None
     displayed_native_positions_changed: bool | None = None
-    observational_accuracy_certified: bool | None = None
     scope: str | None = None
 
 
@@ -347,8 +338,6 @@ class LongtermPhaseAlignment(PartialOutput):
     method: str | None = None
     boundary_tt_jd: float | None = None
     native_longterm_variation_retained: bool | None = None
-    absolute_accuracy_certified: bool | None = None
-    derivative_continuity_certified: bool | None = None
     source_url: str | None = None
     source_section: str | None = None
     attribution: str | None = None
@@ -462,8 +451,6 @@ class SunEphemerisBatch(AuditOutput):
     equal_tt_epochs_reused: bool | None = None
     has_unidentified_sources: bool | None = None
     scope: str | None = None
-    atomic_file_read_proven: bool | None = None
-    accuracy_certified: bool | None = None
 
 
 class PrintedTimeOperation(PartialOutput):

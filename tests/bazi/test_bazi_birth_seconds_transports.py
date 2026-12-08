@@ -61,7 +61,7 @@ def test_seconds_and_component_receipt_on_every_actual_surface(
             receipt["calculation_defaults"] == {}
             and receipt["omitted_components"] == []
         )
-        assert receipt["observed_precision_certified"] is False
+        assert "observed_precision_certified" not in receipt
         spec.output_model.model_validate(data)
         if not project:
             person = data.get("person_info", data.get("personal_info"))

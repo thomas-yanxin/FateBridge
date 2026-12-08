@@ -55,7 +55,6 @@ class Vsop2013SourceProfile(TypedDict):
     lunar_replacement_c: str
     source_identity_scope: str
     qualification_reference: str
-    accuracy_certified: bool
     derived_lichun_scope: dict[str, JsonValue]
 
 
@@ -198,7 +197,6 @@ class _Source(NativeSolarSourceBase):
             working_jd_tt=list(self.profile["working_jd_tt"]),
             derived_lichun_scope=deepcopy(self.profile["derived_lichun_scope"]),
             native_moshier_relabelled=False,
-            accuracy_certified=False,
         )
 
 

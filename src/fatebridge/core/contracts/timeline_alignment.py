@@ -13,24 +13,23 @@ from fatebridge.core.contracts.base import (
     PartialOutput,
     ProjectedOutput,
 )
+from fatebridge.core.contracts.epistemic import UnavailableTraditionEntry
 from fatebridge.core.receipt_models import RunMetadata
 
 TimelineTradition = Literal["bazi", "ziwei", "western", "vedic", "guolao"]
+TimelineEventTradition = Literal[
+    "bazi", "ziwei", "western", "vedic", "guolao", "observation"
+]
+UnavailableTradition = UnavailableTraditionEntry
 
 
 class TimelineEvent(PartialOutput):
     at: Annotated[str | None, FULL_FACT] = None
     end_at: str | None = None
-    tradition: Annotated[TimelineTradition | None, FULL_FACT] = None
+    tradition: Annotated[TimelineEventTradition | None, FULL_FACT] = None
     event_kind: Annotated[str | None, FULL_FACT] = None
     title_fact: Annotated[str | None, FULL_FACT] = None
     facts: dict[str, JsonValue] | None = None
-
-
-class UnavailableTradition(PartialOutput):
-    tradition: Annotated[TimelineTradition | None, FULL_FACT] = None
-    reason: Annotated[str | None, FULL_FACT] = None
-    missing_prerequisites: list[str] | None = None
 
 
 class TimelineCoverage(PartialOutput):

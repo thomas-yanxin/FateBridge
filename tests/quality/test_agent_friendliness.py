@@ -121,16 +121,30 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         assert "input" in brief_contract and "output_shape" in brief_contract
 
         contract_res = await client.call_tool(
-            "discover_tools", {"tool": "hellenistic_timing", "detail": "full"}
+            "discover_tools",
+            {"tool": "hellenistic_timing", "detail": "full"},
         )
         assert not contract_res.is_error
         assert contract_res.structured_content["matched_count"] == 1
         assert contract_res.structured_content["detail"] == "full"
         contract = contract_res.structured_content["tools"][0]
         assert contract["tool"] == "hellenistic_timing"
+        assert "output_schema" not in contract
         example = contract["example_input"]
         validate(example, contract["input_schema"])
-        assert isinstance(contract.get("output_schema"), dict)
+
+        contract_with_out = await client.call_tool(
+            "discover_tools",
+            {
+                "tool": "hellenistic_timing",
+                "detail": "full",
+                "include_output_schema": True,
+            },
+        )
+        assert not contract_with_out.is_error
+        assert isinstance(
+            contract_with_out.structured_content["tools"][0].get("output_schema"), dict
+        )
 
         # 5. Step 4: run_calculation uses default delivery and succeeds inline.
         calc_res = await client.call_tool(
@@ -373,7 +387,7 @@ def _resolve_schema_property(schema: dict[str, object], name: str) -> dict[str, 
 
 def test_catalog_hygiene_across_all_tools() -> None:
     """Single canonical identity, valid examples, lean labels, and no cross-technique leakage."""
-    assert len(all_catalog()) == 60
+    assert len(all_catalog()) == 62
     assert len({spec.family for spec in all_catalog()}) == 13
     assert set(ExecutionOptions.model_fields) == {"as_of"}
 
@@ -534,8 +548,12 @@ def test_catalog_summaries_do_not_self_demote_across_traditions() -> None:
 
 
 def test_discovery_synonyms_contain_no_life_topic_routing() -> None:
-    """Discovery _TECHNICAL_SYNONYMS only map technical/tradition terms, never life-advice topics."""
-    from fatebridge.application.discovery import _TECHNICAL_SYNONYMS
+    """Discovery synonyms only map technical/tradition terms, never life-advice topics."""
+    from fatebridge.application.discovery import _active_discovery_lexicon
+    from fatebridge.services.tool_catalog import all_plugins
+
+    all_plugins()
+    synonyms, _, _ = _active_discovery_lexicon()
 
     forbidden_topics = (
         "分手",
@@ -553,12 +571,12 @@ def test_discovery_synonyms_contain_no_life_topic_routing() -> None:
     )
     hits = [
         (term, topic)
-        for entry in _TECHNICAL_SYNONYMS
+        for entry in synonyms
         for term in entry.terms
         for topic in forbidden_topics
         if topic in term
     ]
-    assert not hits, f"Life-topic routing leaked into _TECHNICAL_SYNONYMS: {hits}"
+    assert not hits, f"Life-topic routing leaked into discovery synonyms: {hits}"
 
 
 @pytest.mark.parametrize(

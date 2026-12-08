@@ -28,6 +28,11 @@ from fatebridge.core.almanac import (
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.relations import BRANCH_BREAKS
 from fatebridge.core.fengshui.zibai import daily_stars
+from fatebridge.core.ziwei.tables import (
+    BRANCH_ZH_TO_EN,
+    STEM_EN_TO_ZH,
+    STEM_ZH_TO_EN,
+)
 from fatebridge.utils.civil_time import parse_strict_date_text
 from fatebridge.utils.data import (
     BRANCH_COMBINATIONS,
@@ -136,21 +141,7 @@ for _slug, _zh in JIANCHU_SEQUENCE:
     _JIANCHU_INPUT_TO_SLUG[_zh] = _slug
     _JIANCHU_INPUT_TO_SLUG[f"{_zh}日"] = _slug
 
-BRANCH_EN_TO_ZH: dict[str, str] = {
-    "zi": "子",
-    "chou": "丑",
-    "yin": "寅",
-    "mao": "卯",
-    "chen": "辰",
-    "si": "巳",
-    "wu": "午",
-    "wei": "未",
-    "shen": "申",
-    "you": "酉",
-    "xu": "戌",
-    "hai": "亥",
-}
-BRANCH_ZH_TO_EN: dict[str, str] = {zh: en for en, zh in BRANCH_EN_TO_ZH.items()}
+BRANCH_EN_TO_ZH: dict[str, str] = {en: zh for zh, en in BRANCH_ZH_TO_EN.items()}
 
 # Continuous 28-mansion daily duty cycle (二十八宿值日) anchored at 1970-01-01 = 斗 (index 7).
 # Cross-checked with 《协纪辨方书》 seven-luminary weekday lock (木=Thu, 金=Fri, 土=Sat,
@@ -211,20 +202,6 @@ _MANSION_TABLE_28: tuple[tuple[str, str], ...] = (
     ("翼", "蛇"),
     ("轸", "蚓"),
 )
-
-STEM_EN_TO_ZH: dict[str, str] = {
-    "jia": "甲",
-    "yi": "乙",
-    "bing": "丙",
-    "ding": "丁",
-    "wu": "戊",
-    "ji": "己",
-    "geng": "庚",
-    "xin": "辛",
-    "ren": "壬",
-    "gui": "癸",
-}
-STEM_ZH_TO_EN: dict[str, str] = {zh: en for en, zh in STEM_EN_TO_ZH.items()}
 
 _MANSION_INPUT_TO_ZH: dict[str, str] = {}
 for _m_idx, (_m_zh, _m_animal) in enumerate(_MANSION_TABLE_28):
@@ -384,7 +361,7 @@ class AlmanacWindowResult(TypedDict):
     truncated: bool
     days: list[AlmanacDayFact]
     filters_applied: AlmanacFiltersApplied
-    audit_provenance: AlmanacAuditProvenance
+    provenance: AlmanacAuditProvenance
 
 
 def normalize_jianchu_slug(value: str, *, path: str = "jianchu_in") -> JianchuSlug:
@@ -1063,7 +1040,7 @@ def scan_almanac_window(
             "lunar_day": lunar_day,
             "max_days": max_days,
         },
-        "audit_provenance": {
+        "provenance": {
             "method_id": ALMANAC_WINDOW_METHOD_ID,
             "primary_reference_clock": "12:00:00",
             "jianchu_rule": "day_branch_minus_jieqi_month_branch_mod_12",

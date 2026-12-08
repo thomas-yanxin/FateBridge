@@ -288,16 +288,6 @@ def longitude_activation(longitude: float) -> dict[str, Any]:
     return _rational_activation(Fraction(longitude) % 360)
 
 
-def opposite_activation(source_longitude: float) -> dict[str, Any]:
-    """Classify exact 180-degree opposition before rounding display float."""
-    if not math.isfinite(source_longitude):
-        raise ValueError("人类图对点来源黄经必须为有限数值")
-    return {
-        **_rational_activation((Fraction(source_longitude) + 180) % 360),
-        "derivation_source_longitude": source_longitude,
-    }
-
-
 def activation_longitude_fraction(activation: dict[str, Any]) -> Fraction:
     """Recover exact rational longitude, handling derived 180-degree oppositions."""
     if activation.get("derived_from") is not None:

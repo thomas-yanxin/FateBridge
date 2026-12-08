@@ -868,6 +868,7 @@ class SukuyoCompatibilityOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_type: str | None = None
     birth_time_window: Object | None = None
+    calendar_basis: str | None = None
     coverage: Object | None = None
     candidate_relation_analysis: SukuyoCandidateAnalysis | None = None
     pair: str | None = None

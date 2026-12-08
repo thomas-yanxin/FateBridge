@@ -1,8 +1,10 @@
 """Provide shared stem, branch, element and Ten God rules."""
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from enum import Enum
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
+
+from pydantic_core import PydanticCustomError
 
 # 天干 (Heavenly Stems)
 HEAVENLY_STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
@@ -120,7 +122,6 @@ BRANCH_HIDDEN_STEMS = {
 }
 
 
-STRUCTURAL_WEIGHT_UNITS_PER_WEIGHT = 10
 VISIBLE_STEM_WEIGHT_UNITS = 10
 BRANCH_ELEMENT_WEIGHT_UNITS = 5
 HIDDEN_STEM_WEIGHT_UNITS = 3
@@ -139,14 +140,94 @@ def count_element_distribution_units(
     return counts
 
 
-def count_element_distribution(
-    pillars: Mapping[str, tuple[str, str]],
-) -> dict[Element, float]:
-    """Convert the exact structural tally to its declared decimal weights."""
-    return {
-        element: units / STRUCTURAL_WEIGHT_UNITS_PER_WEIGHT
-        for element, units in count_element_distribution_units(pillars).items()
-    }
+_T = TypeVar("_T")
+
+
+def dedupe_preserving_order(items: list[_T] | None) -> list[_T] | None:
+    """Deduplicate list items while preserving first-seen order."""
+    if items is None:
+        return None
+    return list(dict.fromkeys(items))
+
+
+def parse_psychometric_item_id(
+    key: object,
+    *,
+    max_items: int | None = None,
+) -> int | None:
+    """Parse a positive canonical integer item key, optionally bounded by max_items."""
+    if isinstance(key, bool):
+        return None
+    if isinstance(key, int):
+        item_id = key
+    elif (
+        isinstance(key, str)
+        and key.isascii()
+        and key.isdigit()
+        and str(int(key)) == key
+    ):
+        item_id = int(key)
+    else:
+        return None
+    if item_id < 1 or (max_items is not None and item_id > max_items):
+        return None
+    return item_id
+
+
+def normalize_psychometric_response_keys(
+    value: object,
+    *,
+    max_items: int | None = None,
+    int_keys: bool = False,
+) -> object:
+    """Validate and normalize Likert response dict keys into str or int item IDs."""
+    if value is None or not isinstance(value, dict):
+        return value
+    normalized: dict[str | int, object] = {}
+    for raw_key, raw_score in value.items():
+        item_id = parse_psychometric_item_id(raw_key, max_items=max_items)
+        if item_id is None:
+            if max_items is not None:
+                raise PydanticCustomError(
+                    "invalid_item_id",
+                    "题号必须为 '1' 到 '{max_items}' 的规范整数：{item_key}",
+                    {"item_key": str(raw_key), "max_items": max_items},
+                )
+            msg = (
+                "题号必须为正整数：{item_key}"
+                if isinstance(raw_key, bool)
+                else "题号必须为规范正整数：{item_key}"
+            )
+            raise PydanticCustomError(
+                "invalid_item_id",
+                msg,
+                {"item_key": str(raw_key)},
+            )
+        canonical_key: str | int = item_id if int_keys else str(item_id)
+        if canonical_key in normalized:
+            raise PydanticCustomError(
+                "duplicate_item_id",
+                "存在重复题号：{item_id}",
+                {"item_id": item_id},
+            )
+        normalized[canonical_key] = raw_score
+    return normalized
+
+
+def psychometric_answer_map(
+    responses: Mapping[str, int | None] | None,
+    ratings: Sequence[int | None] | None,
+) -> dict[int, int]:
+    """Convert validated responses mapping or 1-indexed ratings sequence into {item_id: score}."""
+    if responses is not None:
+        return {
+            int(key): score for key, score in responses.items() if score is not None
+        }
+    if ratings is not None:
+        return {
+            index + 1: score for index, score in enumerate(ratings) if score is not None
+        }
+    return {}
 
 
 # 十神 (Ten Gods) - relationships between day stem and other stems

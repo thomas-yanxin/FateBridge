@@ -118,11 +118,6 @@ class PhysicalEphemerisTrace:
                         "matches_packaged_filename_and_bytes": bool(
                             expected and expected["bytes"] == size
                         ),
-                        "content_digest_status": (
-                            "not_verified"
-                            if expected is not None
-                            else "not_in_packaged_manifest"
-                        ),
                     }
                     self._paths[path] = identity
                     self._path_stats[path] = stat
@@ -178,8 +173,6 @@ class PhysicalEphemerisTrace:
                 if any(row["model"] == "jpl" for row in self._factors.values())
                 else ""
             ),
-            "atomic_file_read_proven": False,
-            "accuracy_certified": False,
         }
         if any(row["model"] == "jpl" for row in self._factors.values()):
             result["time_scale_policy"] = jpl_time_scale_policy()

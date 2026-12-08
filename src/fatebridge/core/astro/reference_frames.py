@@ -494,13 +494,3 @@ def mean_j2000_apparent_ecliptic(
     projected = mv(mean, vector)
     dpsi, _, _, _ = nutation(tt)
     return rotate(projected, "z", -math.radians(dpsi))
-
-
-def native_apparent_ecliptic(vector: Sequence[float], tt: float | TTInstant) -> Vector:
-    """ICRS ray to the inspected native scalar-obliquity true ecliptic.
-
-    This is a coordinate convention, not a physical-accuracy certificate.
-    Frame bias, long-term precession, scalar obliquity and nutation share
-    the same documented convention as file-backed native solar positions.
-    """
-    return mean_j2000_apparent_ecliptic(mv(icrs_to_mean_j2000(), vector), tt)

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from datetime import date, datetime, timedelta, timezone
+from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta, timezone
 from typing import Literal, cast
 
 from pydantic import JsonValue
@@ -13,6 +13,7 @@ from fatebridge.core.almanac import (
     LUNAR_SUPPORTED_SOLAR_START,
 )
 from fatebridge.core.astro.birth import build_astro_birth_info
+from fatebridge.core.contracts.timeline_alignment import TimelineTradition
 from fatebridge.core.lunar_converter import lunar_to_solar
 from fatebridge.core.predictive._common import build_natal_subject
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
@@ -24,6 +25,7 @@ from fatebridge.services.bazi_timing import (
     calculate_dayun_analysis,
     calculate_liunian_analysis,
 )
+from fatebridge.services.birth_context import build_person_info
 from fatebridge.services.guolao import calculate_guolao_chart
 from fatebridge.services.jyotish import calculate_vimshottari
 from fatebridge.services.western_timing import calculate_western_timing_analysis
@@ -36,7 +38,6 @@ from fatebridge.utils.errors import LocalClockError
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_birth_place_context
 from fatebridge.utils.timezones import format_utc_offset
 
-TimelineTradition = Literal["bazi", "ziwei", "western", "vedic", "guolao"]
 DEFAULT_TIMELINE_TRADITIONS: tuple[TimelineTradition, ...] = (
     "bazi",
     "western",
@@ -53,46 +54,6 @@ def _to_utc_dt(value: str) -> datetime:
 
 def _to_utc_iso(value: str) -> str:
     return _to_utc_dt(value).isoformat().replace("+00:00", "Z")
-
-
-def _build_person_info(
-    *,
-    name: str | None,
-    birth_year: int,
-    birth_month: int,
-    birth_day: int,
-    birth_hour: int | None,
-    birth_time_unknown: bool,
-    birth_minute: int,
-    birth_second: int | None,
-    gender: Gender,
-    birth_place: str | None,
-    birth_timezone: str | None,
-    birth_utc_offset: str | None,
-    birth_longitude: float | None,
-    use_true_solar_time: bool,
-    true_solar_explicit: bool,
-) -> PersonInfo:
-    payload: dict[str, object] = {
-        "name": name or "未提供",
-        "birth_year": birth_year,
-        "birth_month": birth_month,
-        "birth_day": birth_day,
-        "birth_hour": None if birth_time_unknown else birth_hour,
-        "birth_time_unknown": birth_time_unknown,
-        "gender": gender or "unknown",
-        "birth_place": birth_place or "未提供",
-        "birth_timezone": birth_timezone,
-        "birth_utc_offset": birth_utc_offset,
-        "birth_longitude": birth_longitude,
-        "use_true_solar_time": use_true_solar_time,
-        "true_solar_explicit": true_solar_explicit,
-    }
-    if not birth_time_unknown:
-        payload["birth_minute"] = birth_minute
-        if birth_second is not None:
-            payload["birth_second"] = birth_second
-    return PersonInfo.model_validate(payload)
 
 
 def _append_bazi_events(
@@ -680,6 +641,7 @@ def calculate_cross_tradition_timeline(
     use_true_solar_time: bool = True,
     true_solar_explicit: bool = False,
     traditions: Sequence[TimelineTradition] = DEFAULT_TIMELINE_TRADITIONS,
+    life_events: Sequence[Mapping[str, object]] = (),
 ) -> dict[str, JsonValue]:
     """Align factual chronological events across requested traditions in [window_start, window_end]."""
     requested: list[TimelineTradition] = []
@@ -722,6 +684,7 @@ def calculate_cross_tradition_timeline(
                 use_true_solar_time=use_true_solar_time,
                 true_solar_explicit=true_solar_explicit,
                 traditions=traditions,
+                life_events=life_events,
             )
             win_meta: JsonValue = {"window": list(birth_time_window), "sample_count": 1}
             single["birth_time_window"] = win_meta
@@ -750,7 +713,7 @@ def calculate_cross_tradition_timeline(
         )
         birth_utc = birth_local.astimezone(timezone.utc)
 
-    person = _build_person_info(
+    person = build_person_info(
         name=name,
         birth_year=birth_year,
         birth_month=birth_month,
@@ -1116,6 +1079,41 @@ def calculate_cross_tradition_timeline(
             )
             included.append(trad)
 
+    observation_added = False
+    for ev in life_events:
+        ev_date_raw = ev.get("date")
+        if not isinstance(ev_date_raw, str) or not ev_date_raw.strip():
+            continue
+        ev_date = parse_strict_date_text(ev_date_raw).isoformat()
+        start_at = f"{ev_date}T00:00:00Z"
+        end_at = f"{ev_date}T23:59:59Z"
+        if not overlaps_window(start_at, end_at, window_start, window_end):
+            continue
+        ev_label_raw = ev.get("label")
+        ev_label = (
+            ev_label_raw.strip()
+            if isinstance(ev_label_raw, str) and ev_label_raw.strip()
+            else None
+        )
+        facts: dict[str, JsonValue] = {"date": ev_date}
+        if ev_label is not None:
+            facts["label"] = ev_label
+        events.append(
+            {
+                "at": start_at,
+                "end_at": end_at,
+                "tradition": "observation",
+                "event_kind": "life_event",
+                "title_fact": (
+                    f"Life Event {ev_date}: {ev_label}"
+                    if ev_label is not None
+                    else f"Life Event {ev_date}"
+                ),
+                "facts": facts,
+            }
+        )
+        observation_added = True
+
     events.sort(
         key=lambda ev: (
             _to_utc_dt(str(ev["at"])),
@@ -1126,6 +1124,8 @@ def calculate_cross_tradition_timeline(
     )
 
     events_by_tradition: dict[str, JsonValue] = {t: 0 for t in included}
+    if observation_added:
+        events_by_tradition["observation"] = 0
     for ev in events:
         tr = str(ev["tradition"])
         events_by_tradition[tr] = int(cast(int, events_by_tradition.get(tr, 0))) + 1

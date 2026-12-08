@@ -72,10 +72,13 @@ async def describe_capability(
     tool: str,
     *,
     detail: str | None = "full",
+    include_output_schema: bool = False,
 ):
     args: dict[str, object] = {"tool": tool}
     if detail is not None:
         args["detail"] = detail
+    if include_output_schema:
+        args["include_output_schema"] = True
     result = await client.call_tool("discover_tools", args)
     assert result.structured_content is not None
     payload = result.structured_content
@@ -106,12 +109,14 @@ async def capability_contracts(
     client: Client,
     *,
     detail: str | None = "full",
+    include_output_schema: bool = False,
 ):
     return {
         name: await describe_capability(
             client,
             name,
             detail=detail,
+            include_output_schema=include_output_schema,
         )
         for name in await discover_capabilities(client)
     }

@@ -199,7 +199,6 @@ def model_details(jd_tt: float) -> dict[str, Any]:
         "position_frame": "BCRS then IAU2006/P03 and IAU2000B true ecliptic of date",
         "light_time_iterations": 3,
         "native_moshier_relabelled": False,
-        "accuracy_certified": False,
     }
 
 

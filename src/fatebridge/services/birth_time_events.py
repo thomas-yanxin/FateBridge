@@ -73,8 +73,6 @@ class NatalEventPayload(TypedDict):
     endpoint_probe_indices: list[int]
     unresolved_event_orders: list[UnresolvedBirthEvent]
     unresolved_layers: list[str]
-    continuous_completeness_certified: Literal[False]
-    physical_precision_certified: Literal[False]
     interpretation_scope: str
 
 
@@ -355,8 +353,6 @@ def collect_natal_event_probes(
                 if template.applied
                 else []
             ),
-            "continuous_completeness_certified": False,
-            "physical_precision_certified": False,
             "interpretation_scope": "派生事件探针补充分钟网格；括区间宽度不是物理精度，有限探针或求根收敛未证明全部连续候选、交运状态与极值。不得将探针频次解释为概率或把派生微秒写回出生档案。",
         },
         probes=tuple(probes),

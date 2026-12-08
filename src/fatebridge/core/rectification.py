@@ -7,6 +7,11 @@ from typing import Mapping, Sequence
 
 from typing_extensions import TypedDict
 
+from fatebridge.core.bazi.relations import (
+    BRANCH_BREAKS,
+    BRANCH_HIDDEN_COMBINATIONS,
+)
+from fatebridge.core.bazi.timing import _STEM_COMB_SETS
 from fatebridge.utils.data import (
     BRANCH_COMBINATIONS,
     BRANCH_CONFLICTS,
@@ -14,28 +19,8 @@ from fatebridge.utils.data import (
     BRANCH_SELF_PUNISHMENTS,
     BRANCH_THREE_PUNISHMENTS,
     DESTRUCTION_CYCLE,
-    STEM_COMBINATIONS,
     STEM_ELEMENTS,
 )
-
-BRANCH_BREAK_PAIRS: tuple[tuple[str, str], ...] = (
-    ("子", "酉"),
-    ("午", "卯"),
-    ("寅", "亥"),
-    ("辰", "丑"),
-    ("巳", "申"),
-    ("戌", "未"),
-)
-BRANCH_BREAKS: dict[str, str] = {
-    left: right for a, b in BRANCH_BREAK_PAIRS for left, right in ((a, b), (b, a))
-}
-
-BRANCH_HIDDEN_COMBINATIONS: dict[frozenset[str], str] = {
-    frozenset({"寅", "丑"}): "甲己合土/丙辛合水/戊癸合火（通禄暗合）",
-    frozenset({"午", "亥"}): "丁壬合木/甲己合土（通禄暗合）",
-    frozenset({"卯", "申"}): "乙庚合金（通禄暗合）",
-    frozenset({"子", "巳"}): "戊癸合火（通禄暗合）",
-}
 
 SHICHEN_MIDPOINTS: tuple[tuple[int, str, str], ...] = (
     (0, "子", "00:00"),
@@ -78,8 +63,6 @@ _BRANCH_BY_HOUR: tuple[str, ...] = (
     "亥",
     "子",
 )
-
-_STEM_COMB_SETS = frozenset(frozenset((a, b)) for a, b, _ in STEM_COMBINATIONS)
 
 MAJOR_TRANSIT_ASPECTS: tuple[tuple[str, float], ...] = (
     ("conjunction", 0.0),

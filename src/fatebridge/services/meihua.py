@@ -17,6 +17,7 @@ from fatebridge.core.almanac import (
 )
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.divination import build_meihua_interpretation
+from fatebridge.core.fengshui.directions import TRIGRAM_TO_ZH
 from fatebridge.core.meihua.casting import (
     MeihuaUnspecifiedClockError,
     cast_explicit_meihua,
@@ -42,7 +43,7 @@ from fatebridge.core.meihua.topics import (
     build_general_casting_readings,
     reported_day_qi_context,
 )
-from fatebridge.core.requests.base import BRANCH_TO_ZH, TRIGRAM_TO_ZH
+from fatebridge.core.requests.base import BRANCH_TO_ZH
 from fatebridge.core.requests.meihua import (
     MeihuaCasting,
     MeihuaDayQiContext,
@@ -55,7 +56,6 @@ from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 _BRANCH_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in BRANCH_TO_ZH.items()}
-_TRIGRAM_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in TRIGRAM_TO_ZH.items()}
 
 
 def _translate_casting_to_zh(casting: dict[str, Any]) -> dict[str, Any]:
@@ -67,7 +67,7 @@ def _translate_casting_to_zh(casting: dict[str, Any]) -> dict[str, Any]:
     for field in ("upper_trigram", "lower_trigram"):
         value = translated.get(field)
         if isinstance(value, str):
-            translated[field] = _TRIGRAM_ZH_BY_SLUG.get(value, value)
+            translated[field] = TRIGRAM_TO_ZH.get(value, value)
     return translated
 
 

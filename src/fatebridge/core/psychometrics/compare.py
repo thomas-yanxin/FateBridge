@@ -372,7 +372,17 @@ def compare_psychometrics(
         if s1.get("status") == "complete" and s2.get("status") == "complete"
         else "partial"
     )
-    return {
+    unscored_dims: list[str] = [
+        key
+        for key, row in dimensions.items()
+        if isinstance(row, Mapping) and row.get("delta") is None
+    ]
+    missing_inputs: list[JsonValue] = []
+    if s1.get("status") != "complete":
+        missing_inputs.append("person1_answers")
+    if s2.get("status") != "complete":
+        missing_inputs.append("person2_answers")
+    out: dict[str, JsonValue] = {
         "status": status,
         "scale": scale,
         "scale_id": s1.get("scale_id"),
@@ -391,5 +401,16 @@ def compare_psychometrics(
         },
         "dimensions": dimensions,
         "structural_pairing": pairing,
+        "coverage": {
+            "mode": "questionnaire_pair",
+            "requested_analysis_status": status,
+            "person1_status": s1.get("status"),
+            "person2_status": s2.get("status"),
+            "unscored_dimensions": list[JsonValue](unscored_dims),
+            "missing_inputs": missing_inputs,
+        },
         "provenance": s1.get("provenance"),
     }
+    if unscored_dims:
+        out["unavailable_fields"] = [f"dimensions.{k}" for k in unscored_dims]
+    return out

@@ -47,12 +47,6 @@ def _not_a_boolean_number(value: object) -> object:
     return value
 
 
-def _uncertified_clock_precision(value: object) -> Literal[False]:
-    if value is not False:
-        raise ValueError("钟时文本分量不能认证出生记录精度。")
-    return value
-
-
 KnownTrue = Annotated[Literal[True], BeforeValidator(_exact_bool)]
 
 
@@ -106,9 +100,6 @@ class NumerologyClockInput(PartialOutput):
         dict[Literal["minute", "second", "microsecond"], int] | None
     ) = None
     uncertainty_interval: None = None
-    observed_precision_certified: (
-        Annotated[Literal[False], BeforeValidator(_uncertified_clock_precision)] | None
-    ) = None
     scope: str | None = None
     statement: str | None = None
 

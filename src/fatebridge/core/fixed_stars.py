@@ -61,7 +61,6 @@ def apparent_positions(
         "space_motion": "catalogue proper motion, radial velocity and parallax; no binary orbit or covariance propagation",
         "astrometry_source": "CDS SIMBAD; individual references in bundled sources.json",
         "nature_ruleset_id": "ptolemy_robbins_1940_i9_regional_twenty_v1",
-        "absolute_sky_accuracy_certified": False,
     }
     if runtime.swe is None:
         profile["unavailable_reason"] = "native_engine_unavailable"

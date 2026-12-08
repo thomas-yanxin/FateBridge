@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 import re
-import types
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -27,7 +26,7 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.contracts.base import FULL_FACT, PartialOutput, ProjectedOutput
-from fatebridge.core.fengshui.calendar import sanyuan_period_number, year_context
+from fatebridge.core.fengshui.calendar import year_context
 from fatebridge.core.fengshui.directions import (
     MOUNTAIN_BY_NAME,
     SLUG_TO_MOUNTAIN,
@@ -39,9 +38,11 @@ from fatebridge.core.fengshui.directions import (
 from fatebridge.core.lunar_birth import resolve_lunar_birth_inputs
 from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
+from fatebridge.utils.birth_input import expand_prefixed_birth_time
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.places import apply_place_location
 from fatebridge.utils.timezones import parse_timezone_name
+from fatebridge.utils.typing_utils import UNION_ORIGINS
 
 Direction = Literal[
     "north",
@@ -84,8 +85,6 @@ Mountain = Literal[
     "ren",
 ]
 Year = int
-
-UNION_ORIGINS = (types.UnionType, get_origin(Annotated[int, "u"] | None))
 
 
 def _unwrap(annotation: Any) -> Any:
@@ -407,6 +406,10 @@ class MingguaRequest(_AwareClockInput):
     birth_hour: StrictInt | None = Field(default=None, ge=0, le=23)
     birth_minute: StrictInt | None = Field(default=None, ge=0, le=59)
     birth_second: StrictInt | None = Field(default=None, ge=0, le=59)
+    birth_time: str | None = Field(
+        default=None,
+        description="出生时刻简写 HH:MM 或 HH:MM:SS（可选；自动补全 birth_hour/minute/second，若同时提供则须一致）。",
+    )
     birth_utc_offset: str | None = None
     birth_time_unknown: StrictBool | None = None
     effective_birth_year: Year | None = Field(
@@ -423,7 +426,11 @@ class MingguaRequest(_AwareClockInput):
     @model_validator(mode="before")
     @classmethod
     def _resolve_lunar_birth(cls, data: object) -> object:
-        return resolve_lunar_birth_inputs(data)
+        return expand_prefixed_birth_time(
+            resolve_lunar_birth_inputs(data),
+            prefix="",
+            allow_second_field=True,
+        )
 
     @field_validator("birth_timezone")
     @classmethod

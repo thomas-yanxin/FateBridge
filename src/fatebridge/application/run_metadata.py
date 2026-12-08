@@ -228,6 +228,7 @@ def build_execution_metadata(
     payload: dict[str, JsonValue],
     *,
     tool_name: str,
+    epistemic_class: str | None = None,
     clock: CallClock,
     elapsed_ms: float,
     generated_seed: bool = False,
@@ -263,6 +264,8 @@ def build_execution_metadata(
         "warnings": warnings,
         "duration_ms": round(elapsed_ms, 3),
     }
+    if epistemic_class is not None:
+        metadata["epistemic_class"] = epistemic_class
     if inspection.ephemeris_model is not None:
         metadata["ephemeris_model"] = inspection.ephemeris_model
     clock_timezones: list[JsonValue] = list(sorted(clock.reads))

@@ -26,6 +26,7 @@ from fatebridge.core.requests.birth import (
     BirthTimeWindowMixin,
     OptionalUnknownBirthHour,
     RelativePairBirthDateShorthandMixin,
+    RelativePairBirthTimeShorthandMixin,
     RelativePairBirthTimeWindowMixin,
     RequiredBirthLocationMixin,
     _AstroBirthBaseFields,
@@ -511,6 +512,7 @@ class AstroNatalChartRequest(AstroChartRequest):
 
 class AstroRelativeFlatRequest(
     OfflineHouseValidatorMixin,
+    RelativePairBirthTimeShorthandMixin,
     RelativePairBirthTimeWindowMixin,
     RelativePairBirthDateShorthandMixin,
     FateBridgeBaseRequest,

@@ -58,6 +58,7 @@ from fatebridge.services.timing_periods import (
 from fatebridge.services.timing_periods import (
     calculate_liushi_analysis,
     calculate_liuyue_analysis,
+    day_bounds,
 )
 from fatebridge.services.timing_state import (
     build_bazi_person_info,
@@ -73,7 +74,6 @@ from fatebridge.services.timing_uncertainty import (
     analyze_birth_time_range,
 )
 from fatebridge.utils.birth_input import PersonInfo, canonical_gender
-from fatebridge.utils.birth_time_window import shichen_candidates_for_window
 from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.civil_time import (
     datetime_fromisoformat_preserving_offset as parse_iso_datetime,
@@ -1548,25 +1548,6 @@ def calculate_liuri_analysis(
         "analysis_context": resolution.reference,
     }
 
-    def _day_bounds(target_day: date) -> tuple[datetime, datetime]:
-        if zi_hour_policy == "day_rollover_at_23":
-            prev_day = target_day - timedelta(days=1)
-            start_wall = datetime(prev_day.year, prev_day.month, prev_day.day, 23, 0, 0)
-            end_wall = datetime(
-                target_day.year, target_day.month, target_day.day, 22, 59, 59, 999999
-            )
-        else:
-            start_wall = datetime(
-                target_day.year, target_day.month, target_day.day, 0, 0, 0
-            )
-            end_wall = datetime(
-                target_day.year, target_day.month, target_day.day, 23, 59, 59, 999999
-            )
-        d_start = resolve_imaginary(localize_datetime(start_wall, timezone_name))
-        d_end = resolve_imaginary(localize_datetime(end_wall, timezone_name))
-        assert isinstance(d_start, datetime) and isinstance(d_end, datetime)
-        return d_start, d_end
-
     if window_start is not None or window_end is not None:
         ws_local, we_local = resolve_local_window_bounds(
             window_start,
@@ -1587,7 +1568,7 @@ def calculate_liuri_analysis(
         base_day = ws_local.date()
         for offset in range(day_count):
             cur_day: date = base_day + timedelta(days=offset)
-            day_start, day_end = _day_bounds(cur_day)
+            day_start, day_end = day_bounds(cur_day, timezone_name, zi_hour_policy)
             if not overlaps_window(day_start, day_end, ws_utc, we_utc):
                 continue
             step_dt = resolve_imaginary(

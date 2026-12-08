@@ -2,11 +2,22 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection, Mapping
 from typing import ClassVar, Literal
 
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
+from fatebridge.core.metaphysics.liuren.transmissions import ShehaiMethod
+from fatebridge.core.metaphysics.taiyi.calendars import (
+    TaiyiHourProfile,
+    TaiyiMonthProfile,
+    TaiyiYearProfile,
+)
+from fatebridge.core.metaphysics.taiyi.core import (
+    TaiyiShijiProfile,
+    TaiyiTablePolicy,
+)
 from fatebridge.core.requests.base import (
     BRANCH_TO_ZH,
     EarthlyBranch,
@@ -15,6 +26,7 @@ from fatebridge.core.requests.base import (
 )
 from fatebridge.core.requests.birth import (
     BirthDateShorthandMixin,
+    BirthTimeShorthandMixin,
     OptionalUnknownBirthHour,
     OptionalUnknownBirthHourMixin,
     _FateBridgeRequestFields,
@@ -22,24 +34,10 @@ from fatebridge.core.requests.birth import (
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.birth_input import Gender
 
-ShehaiMethod = Literal["depth_first", "meng_zhong_first"]
 MonthGeneralMode = Literal["solar_term", "true_solar_longitude"]
 DiurnalMode = Literal["clock", "sunrise_sunset"]
-TaiyiTablePolicy = Literal["computed", "printed_table"]
 GuirenProfile = Literal["liuren_common_v1", "tanyuan_xieji_v1"]
 DEFAULT_GUIREN_PROFILE: GuirenProfile = "liuren_common_v1"
-TaiyiHourProfile = Literal["jinjing_hour_solstice_v1", "key_hour_winter_jiazi_v1"]
-TaiyiMonthProfile = Literal["jinjing_month_jie_360_v1", "key_month_tianzheng_jie_v1"]
-TaiyiYearProfile = Literal[
-    "jinjing_year_lunar_civil_v1",
-    "jinjing_year_historical_table_v1",
-    "jinjing_year_qiliang_table_v1",
-]
-TaiyiShijiProfile = Literal[
-    "jinjing_vol2_rotation_v1",
-    "jinjing_vol3_table_v1",
-    "jinjing_vol3_table_literal_v1",
-]
 
 
 class QimenOptions(FateBridgeBaseRequest):
@@ -226,6 +224,7 @@ class LiurenYearlyTimingRequest(
 
 
 class LiurenUnifiedRequest(
+    BirthTimeShorthandMixin,
     BirthDateShorthandMixin,
     TimeWindowMixin,
     RequiredAnalysisClockFields,
@@ -320,6 +319,19 @@ class LiurenUnifiedRequest(
         description="换年口径：lunar_new_year（正月初一，默认）或 lichun（立春）；跨界时报告分歧",
     )
 
+    @classmethod
+    def batch_context_fields(
+        cls, arguments: Mapping[str, object]
+    ) -> Collection[str] | None:
+        """Omit shared window_start/window_end when mode='chart'."""
+        if arguments.get("mode", "chart") == "chart":
+            return tuple(
+                name
+                for name in cls.model_fields
+                if name not in {"window_start", "window_end"}
+            )
+        return None
+
     @model_validator(mode="after")
     def _validate_mode_inputs(self) -> LiurenUnifiedRequest:
         if self.mode == "chart":
@@ -362,7 +374,7 @@ class LiurenUnifiedRequest(
 
     def service_inputs(self) -> dict[str, object]:
         data = super().service_inputs()
-        for k in ("birth_date", "birth_calendar", "birth_is_leap_month"):
+        for k in ("birth_date", "birth_calendar", "birth_is_leap_month", "birth_time"):
             data.pop(k, None)
         if self.mode == "yearly_timing":
             data["true_solar_explicit"] = "use_true_solar_time" in self.model_fields_set

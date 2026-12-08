@@ -9,44 +9,14 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Any, Literal, Protocol, TypedDict
+from typing import Any, Literal, Protocol
 
-from fatebridge.core.astro.ephemeris import fast_swe_call
 from fatebridge.core.astro.geometry import Angle, angle_fraction
 from fatebridge.core.astro.tt_epoch import TTInstant
-from fatebridge.core.ephemeris_runtime import (
-    ephemeris_model_from_retflag,
-    swe,
-)
-
-KINDS = ("new_moon", "first_quarter", "full_moon", "last_quarter")
-MILLISECONDS_PER_DAY = 86_400_000
 
 
 class PhaseAtJulianDay(Protocol):
     def __call__(self, julian_day_tt: float, /) -> Angle: ...
-
-
-class LunarPhaseEvent(TypedDict):
-    phase_kind: str
-    target_elongation_degrees: int
-    julian_day_tt_millisecond_count: int
-    julian_day_tt_exact: str
-
-
-class LunarPhaseEvents(TypedDict):
-    model_id: str
-    backend: str
-    window_tt_jd: list[float]
-    window_membership: str
-    timescale: Literal["TT"]
-    coordinate_system: str
-    output_resolution_milliseconds: int
-    solver: str
-    events: list[LunarPhaseEvent]
-    source_profile_reconstruction: bool
-    utc_or_local_civil_calendar_assigned: bool
-    physical_accuracy_claimed_from_numerical_resolution: bool
 
 
 @dataclass(frozen=True)
@@ -59,22 +29,6 @@ class PhaseCrossing:
     @property
     def tt(self) -> TTInstant:
         return self.upper_tt
-
-
-def _phase(jd_tt: float) -> Fraction:
-    if swe is None:
-        raise ValueError("现代相位需要pyswisseph")
-    states = []
-    for body in (swe.SUN, swe.MOON):
-        state, flag = fast_swe_call("calc", jd_tt, body, swe.FLG_MOSEPH | swe.FLG_SPEED)
-        if ephemeris_model_from_retflag(flag) != "moshier":
-            raise ValueError("现代相位未使用声明的Moshier模型，不静默降级或改换模型")
-        if not all(math.isfinite(float(state[i])) for i in (0, 3)):
-            raise ValueError("星历经度或速度不是有限数")
-        states.append(state)
-    if states[1][3] <= states[0][3]:
-        raise ValueError("月日视黄经差未递增，不能沿用此搜索方法")
-    return (Fraction(states[1][0]) - Fraction(states[0][0])) % 360
 
 
 def phase_crossings_tt(
@@ -198,50 +152,3 @@ def phase_crossings_tt(
                 )
         left, phase_f = right, next_phase_f
     return rows
-
-
-def phase_events_tt(start_tt: float, end_tt: float) -> LunarPhaseEvents:
-    """Every 90-degree apparent elongation crossing in [start_tt, end_tt).
-
-    Endpoint membership uses the first representable post-crossing JD; output
-    is rounded once to the nearest millisecond, with ties to even. This
-    resolution is not an astronomical accuracy claim or a TT-to-UTC conversion.
-    """
-    if any(type(v) not in (int, float) for v in (start_tt, end_tt)):
-        raise TypeError("TT窗口须为明确的数值JD，不接收布尔、文本或默认时刻")
-    if (
-        not math.isfinite(start_tt)
-        or not math.isfinite(end_tt)
-        or not 0 < end_tt - start_tt <= 3660
-    ):
-        raise ValueError("TT窗口须有限、递增且不超过3660天")
-    rows: list[LunarPhaseEvent] = []
-    for crossing in phase_crossings_tt(
-        TTInstant.from_float(float(start_tt)),
-        TTInstant.from_float(float(end_tt)),
-        _phase,
-        step_degrees=90,
-    ):
-        count = round(crossing.tt.days * MILLISECONDS_PER_DAY)
-        rows.append(
-            {
-                "phase_kind": KINDS[crossing.target_elongation // 90],
-                "target_elongation_degrees": crossing.target_elongation,
-                "julian_day_tt_millisecond_count": count,
-                "julian_day_tt_exact": str(Fraction(count, MILLISECONDS_PER_DAY)),
-            }
-        )
-    return {
-        "model_id": "modern_moshier_apparent_lunar_phases_tt_v1",
-        "backend": "moshier",
-        "window_tt_jd": [start_tt, end_tt],
-        "window_membership": "start_inclusive_end_exclusive_before_millisecond_rounding",
-        "timescale": "TT",
-        "coordinate_system": "apparent_geocentric_tropical_ecliptic_of_date",
-        "output_resolution_milliseconds": 1,
-        "solver": "complete_daily_scan_then_bracketed_bisection_no_almanac_seeds",
-        "events": rows,
-        "source_profile_reconstruction": False,
-        "utc_or_local_civil_calendar_assigned": False,
-        "physical_accuracy_claimed_from_numerical_resolution": False,
-    }

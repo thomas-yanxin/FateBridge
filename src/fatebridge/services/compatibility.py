@@ -53,7 +53,10 @@ from fatebridge.services._eastern_window import (
     resolve_dst_safe_shichen_candidates,
     resolve_eastern_birth_time_window,
 )
-from fatebridge.services.birth_context import build_birth_computation_context
+from fatebridge.services.birth_context import (
+    build_birth_computation_context,
+    build_person_info,
+)
 from fatebridge.services.birth_payload import build_destiny_payload
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
 from fatebridge.utils.birth_time_window import sample_window_times
@@ -1173,47 +1176,6 @@ def calculate_vedic_compatibility(
     return out_partial
 
 
-def _build_ziwei_person_info(
-    *,
-    name: str | None,
-    birth_year: int,
-    birth_month: int,
-    birth_day: int,
-    birth_hour: int | None,
-    birth_time_unknown: bool,
-    birth_time_window: list[str] | None = None,
-    birth_minute: int,
-    birth_second: int | None,
-    gender: Gender,
-    birth_place: str | None,
-    birth_timezone: str | None,
-    birth_utc_offset: str | None,
-    birth_longitude: float | None,
-    use_true_solar_time: bool,
-    true_solar_explicit: bool,
-) -> PersonInfo:
-    payload: dict[str, object] = {
-        "name": name or "未提供",
-        "birth_year": birth_year,
-        "birth_month": birth_month,
-        "birth_day": birth_day,
-        "birth_hour": None if birth_time_unknown else birth_hour,
-        "birth_time_unknown": birth_time_unknown,
-        "gender": gender or "unknown",
-        "birth_place": birth_place or "未提供",
-        "birth_timezone": birth_timezone,
-        "birth_utc_offset": birth_utc_offset,
-        "birth_longitude": birth_longitude,
-        "use_true_solar_time": use_true_solar_time,
-        "true_solar_explicit": true_solar_explicit,
-    }
-    if not birth_time_unknown:
-        payload["birth_minute"] = birth_minute
-        if birth_second is not None:
-            payload["birth_second"] = birth_second
-    return PersonInfo.model_validate(payload)
-
-
 def _ziwei_unknown_compat_bundle(
     person: PersonInfo,
     *,
@@ -1379,14 +1341,13 @@ def calculate_ziwei_compatibility(
     p1_win_cands: list[dict[str, object]] | None = None
     p2_win_cands: list[dict[str, object]] | None = None
     if person1_birth_time_window is not None:
-        p1_probe = _build_ziwei_person_info(
+        p1_probe = build_person_info(
             name=person1_name,
             birth_year=person1_birth_year,
             birth_month=person1_birth_month,
             birth_day=person1_birth_day,
             birth_hour=None,
             birth_time_unknown=True,
-            birth_time_window=person1_birth_time_window,
             birth_minute=0,
             birth_second=None,
             gender=person1_gender,
@@ -1423,14 +1384,13 @@ def calculate_ziwei_compatibility(
                 "shichen_count": len(cands),
             }
     if person2_birth_time_window is not None:
-        p2_probe = _build_ziwei_person_info(
+        p2_probe = build_person_info(
             name=person2_name,
             birth_year=person2_birth_year,
             birth_month=person2_birth_month,
             birth_day=person2_birth_day,
             birth_hour=None,
             birth_time_unknown=True,
-            birth_time_window=person2_birth_time_window,
             birth_minute=0,
             birth_second=None,
             gender=person2_gender,
@@ -1467,14 +1427,13 @@ def calculate_ziwei_compatibility(
                 "shichen_count": len(cands),
             }
 
-    person1 = _build_ziwei_person_info(
+    person1 = build_person_info(
         name=person1_name,
         birth_year=person1_birth_year,
         birth_month=person1_birth_month,
         birth_day=person1_birth_day,
         birth_hour=person1_birth_hour,
         birth_time_unknown=person1_birth_time_unknown or p1_win_cands is not None,
-        birth_time_window=person1_birth_time_window,
         birth_minute=person1_birth_minute,
         birth_second=person1_birth_second,
         gender=person1_gender,
@@ -1485,14 +1444,13 @@ def calculate_ziwei_compatibility(
         use_true_solar_time=person1_use_true_solar_time,
         true_solar_explicit=person1_true_solar_explicit,
     )
-    person2 = _build_ziwei_person_info(
+    person2 = build_person_info(
         name=person2_name,
         birth_year=person2_birth_year,
         birth_month=person2_birth_month,
         birth_day=person2_birth_day,
         birth_hour=person2_birth_hour,
         birth_time_unknown=person2_birth_time_unknown or p2_win_cands is not None,
-        birth_time_window=person2_birth_time_window,
         birth_minute=person2_birth_minute,
         birth_second=person2_birth_second,
         gender=person2_gender,

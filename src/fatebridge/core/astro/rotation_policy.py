@@ -90,8 +90,6 @@ def earth_rotation_policy(
                     else None
                 ),
                 "native_longterm_variation_retained": True,
-                "absolute_accuracy_certified": False,
-                "derivative_continuity_certified": False,
                 "source_section": "6.1",
                 "attribution": "FateBridge window placement and computed constants; Swiss documents the constant-offset continuity method",
             }

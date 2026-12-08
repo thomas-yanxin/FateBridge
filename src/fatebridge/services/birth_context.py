@@ -31,7 +31,7 @@ from fatebridge.core.solar_time import (
     calculate_solar_time_adjustment,
     normalize_birth_time,
 )
-from fatebridge.utils.birth_input import PersonInfo
+from fatebridge.utils.birth_input import Gender, PersonInfo
 from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.data import Element
@@ -54,6 +54,47 @@ class BirthComputationContext:
     intra_month_duty: dict[str, Any] | None = None
     coverage: dict[str, Any] | None = None
     candidate_three_pillars: tuple[dict[str, tuple[str, str]], ...] = ()
+
+
+def build_person_info(
+    *,
+    name: str | None,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int | None,
+    birth_time_unknown: bool,
+    birth_minute: int,
+    birth_second: int | None,
+    gender: Gender,
+    birth_place: str | None,
+    birth_timezone: str | None,
+    birth_utc_offset: str | None,
+    birth_longitude: float | None,
+    use_true_solar_time: bool,
+    true_solar_explicit: bool,
+) -> PersonInfo:
+    """Build a validated PersonInfo from normalized birth clock and location inputs."""
+    payload: dict[str, object] = {
+        "name": name or "未提供",
+        "birth_year": birth_year,
+        "birth_month": birth_month,
+        "birth_day": birth_day,
+        "birth_hour": None if birth_time_unknown else birth_hour,
+        "birth_time_unknown": birth_time_unknown,
+        "gender": gender or "unknown",
+        "birth_place": birth_place or "未提供",
+        "birth_timezone": birth_timezone,
+        "birth_utc_offset": birth_utc_offset,
+        "birth_longitude": birth_longitude,
+        "use_true_solar_time": use_true_solar_time,
+        "true_solar_explicit": true_solar_explicit,
+    }
+    if not birth_time_unknown:
+        payload["birth_minute"] = birth_minute
+        if birth_second is not None:
+            payload["birth_second"] = birth_second
+    return PersonInfo.model_validate(payload)
 
 
 def _solar_day_pillar_segments(

@@ -1184,22 +1184,6 @@ def term_assignment(name: str) -> dict[str, Any]:
     return {**deepcopy(row), **_jiehou_form(row["gua"], row["position"])}
 
 
-def literal_hou_table() -> list[dict[str, Any]]:
-    result = []
-    for row in _jiehou_source()["hou_rows"]:
-        position = 4 if row["raw_yao"] == "六四" else 1
-        form = _jiehou_form(row["gua"], position)
-        result.append(
-            dict(
-                **deepcopy(row),
-                printed_position=position,
-                canonical_yao=form["yao"],
-                yao_polarity_agrees=row["raw_yao"] == form["yao"],
-            )
-        )
-    return result
-
-
 def nominal_hou_day(day_offset: int, *, model: str) -> dict[str, Any]:
     if type(day_offset) is not int or not 0 <= day_offset < 360:
         raise ValueError("候卦名义日序须明确为0至359的整数；不静默进年。")

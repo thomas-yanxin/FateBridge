@@ -58,7 +58,7 @@ def _resolve_batch_refs(value: Any, shared: dict[str, Any]) -> Any:
 
 
 def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
-    assert len(all_catalog()) == 60
+    assert len(all_catalog()) == 62
     for plugin in all_plugins():
         for spec in plugin.specs:
             assert (
@@ -865,3 +865,29 @@ def test_contracts_open_json_value_ratchet() -> None:
         f"OpenJsonValue usage in core/contracts/ grew to {count} (> 199 ratchet); "
         "define typed PartialOutput sub-models instead of OpenJsonValue."
     )
+
+
+def test_catalog_cold_start_does_not_import_contracts_or_heavy_libs() -> None:
+    """Loading all_plugins() must stay lazy: 0 core.contracts.* and 0 numpy/erfa/swisseph/astronomy."""
+    import subprocess
+    import sys
+
+    probe = (
+        "import sys; "
+        "from fatebridge.services.tool_catalog import all_plugins; "
+        "plugins = all_plugins(); "
+        "contracts = sorted(m for m in sys.modules if m.startswith('fatebridge.core.contracts.')); "
+        "requests = sorted(m for m in sys.modules if m.startswith('fatebridge.core.requests.')); "
+        "heavy = sorted(m for m in ('numpy', 'erfa', 'swisseph', 'astronomy') if m in sys.modules); "
+        "assert len(plugins) == 13, len(plugins); "
+        "assert not contracts, f'eager contracts: {contracts}'; "
+        "assert not requests, f'eager requests: {requests}'; "
+        "assert not heavy, f'eager heavy libs: {heavy}'"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout

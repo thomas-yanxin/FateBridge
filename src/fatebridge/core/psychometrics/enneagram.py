@@ -829,7 +829,7 @@ def score_enneagram(
 
     primary_type_candidates: list[JsonValue] = list(primary_candidates)
 
-    return {
+    result: dict[str, JsonValue] = {
         "mode": "score",
         "scale_id": SCALE_ID,
         "status": raw_result["status"],
@@ -851,6 +851,10 @@ def score_enneagram(
         "response_diagnostics": compute_response_diagnostics(
             answers, item_ids=[item.item_id for item in ENNEAGRAM_ITEMS]
         ),
+        "coverage": raw_result["coverage"],
         "item_breakdown": raw_result["item_breakdown"],
         "provenance": raw_result["provenance"],
     }
+    if "unavailable_fields" in raw_result:
+        result["unavailable_fields"] = raw_result["unavailable_fields"]
+    return result

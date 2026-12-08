@@ -85,6 +85,11 @@ class BirthTimeRectificationRequest(
         default=None,
         description="Birth timezone (IANA name or UTC offset); resolved from birth_place if omitted",
     )
+    birth_utc_offset: str | None = Field(
+        default=None,
+        strict=True,
+        description="Confirmed civil UTC offset (±HH:MM or ±HH:MM:SS) for disambiguating repeated DST clocks",
+    )
     birth_longitude: float | None = Field(
         default=None,
         ge=-180,

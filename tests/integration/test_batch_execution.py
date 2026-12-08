@@ -1273,7 +1273,9 @@ def test_batch_null_mappings_and_discriminated_response_schema_across_surfaces(
     import fatebridge.mcp_server as mcp
     from fatebridge.application.batch_models import BatchResponse
 
-    batch_meta = fatebridge.discover(tool="batch", detail="full")["tools"][0]
+    batch_meta = fatebridge.discover(
+        tool="batch", detail="full", include_output_schema=True
+    )["tools"][0]
     in_validator = Draft202012Validator(batch_meta["input_schema"])
     out_validator = Draft202012Validator(batch_meta["output_schema"])
 

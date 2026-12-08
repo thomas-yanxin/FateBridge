@@ -6,7 +6,6 @@ from typing import Any
 
 from fatebridge.core.divination import BAGUA_BY_NAME
 from fatebridge.core.fengshui.calendar import (
-    SANYUAN_EPOCH_YEAR,
     boundary_dates,
     boundary_model_policy,
     lichun_resolution,
@@ -27,26 +26,12 @@ from fatebridge.core.fengshui.directions import (
 )
 from fatebridge.core.fengshui.models import BazhaiRequest, House, MingguaRequest
 
-_FLIPS = (3, 2, 1, 2, 3, 2, 1)
 _MASKS = (0, 4, 6, 7, 5, 1, 3, 2)
 _EAST_TRIGRAMS = frozenset({"坎", "离", "震", "巽"})
 _TRIGRAM_BITS = {
     name: sum(bit << i for i, bit in enumerate(info["lines"]))
     for name, info in BAGUA_BY_NAME.items()
 }
-
-
-def you_nian_trace(base_bits: int, target_bits: int) -> dict[str, Any]:
-    mask = base_bits ^ target_bits
-    step = _MASKS.index(mask)
-    changed = [line for line in (1, 2, 3) if mask & (1 << (line - 1))]
-    return {
-        "operation_count": step,
-        "cumulative_flip_sequence": list(_FLIPS[:step]),
-        "net_changed_lines": changed,
-        "net_changed_line_count": len(changed),
-        "changed_line_mask": mask,
-    }
 
 
 def palace_star_relationship(

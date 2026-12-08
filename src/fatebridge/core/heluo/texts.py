@@ -44,7 +44,6 @@ DATA_PATH = _HELUO_DATA_DIR / "heluoTiaowen.json"
 COLLATION_PATH = _HELUO_DATA_DIR / "yaoci-collation-v1.json"
 COMMENTARY_PATH = _HELUO_DATA_DIR / "commentary-collation-v1.json"
 POEM_COLLATION_PATH = _HELUO_DATA_DIR / "poem-collation-v1.json"
-POEM_REVIEW_PATH = _HELUO_DATA_DIR / "song-independent-review-v1.json"
 
 COMMENTARY_HEXAGRAMS = (
     "乾為天",
@@ -568,21 +567,6 @@ def _collation() -> tuple[dict[str, Any], dict[tuple[str, int], dict[str, Any]]]
     return data, index
 
 
-def collation_summary() -> dict[str, Any]:
-    data, _ = _collation()
-    count = len(data["entries"])
-    return {
-        "corpus_id": data["corpus_id"],
-        "version": data["version"],
-        "review_status": data["review_status"],
-        "scope": data["scope"],
-        "transcription_policy": data["transcription_policy"],
-        "total_line_headers": data["total_line_headers"],
-        "collated_line_headers": count,
-        "pending_line_headers": data["total_line_headers"] - count,
-    }
-
-
 @lru_cache(maxsize=1)
 def _commentary_collation() -> (
     tuple[dict[str, Any], dict[tuple[str, int], dict[str, Any]]]
@@ -656,25 +640,6 @@ def _commentary_collation() -> (
     except (OSError, KeyError, TypeError, ValueError) as exc:
         raise NumerologySourceError("invalid_heluo_commentary_collation") from exc
     return data, index
-
-
-def commentary_collation_summary() -> dict[str, Any]:
-    data, _ = _commentary_collation()
-    count = len(data["entries"])
-    return {
-        "corpus_id": data["corpus_id"],
-        "version": data["version"],
-        "review_status": data["review_status"],
-        "scope": data["scope"],
-        "transcription_policy": data["transcription_policy"],
-        "total_line_commentaries": data["total_line_commentaries"],
-        "collated_line_commentaries": count,
-        "pending_line_commentaries": data["total_line_commentaries"] - count,
-        "collated_poems": 0,
-        "collated_poems_scope": "Reviewed volume-two commentary sections only; separate volume-three poem_collation has its own coverage.",
-        "poem_source_status": data["poem_source_status"],
-        "automatic_branch_selection": False,
-    }
 
 
 @lru_cache(maxsize=1)
@@ -764,54 +729,10 @@ def poem_collation_summary() -> dict[str, Any]:
     }
 
 
-@lru_cache(maxsize=1)
-def _review_supplement() -> dict[str, Any]:
-    try:
-        data = json.loads(POEM_REVIEW_PATH.read_bytes())
-        if [(e["line"], e["poem_index"]) for e in data["entries"]] != [
-            (1, 1),
-            (2, 2),
-            (4, 2),
-            (5, 3),
-            (6, 1),
-        ]:
-            raise ValueError("河洛五首复核内容身份或范围不符。")
-        _, poem_index = _poem_collation()
-        for review in data["entries"]:
-            entry = poem_index.get((review["hexagram"], review["line"]))
-            if (
-                entry is None
-                or entry["poems"][review["poem_index"] - 1]["text"]
-                != review["current_text"]
-            ):
-                raise ValueError("后续读稿复核与当前所录诗文不符。")
-    except (OSError, IndexError, KeyError, TypeError, ValueError) as exc:
-        raise NumerologySourceError("invalid_heluo_poem_collation") from exc
-    return cast(dict[str, Any], data)
-
-
 def poems_for_line(gua: str, pos: int) -> dict[str, Any] | None:
     _, index = _poem_collation()
     entry = index.get((gua, pos))
     return deepcopy(entry) if entry is not None else None
-
-
-def _apply_review_supplement(gua: str, pos: int, result: dict[str, Any]) -> None:
-    if gua != "天水訟" or pos not in (1, 2, 4, 5, 6):
-        return
-    data = _review_supplement()
-    selected = [e for e in data["entries"] if e["line"] == pos]
-    if any(
-        result["poem_sections"][e["poem_index"] - 1]["text"] != e["current_text"]
-        for e in selected
-    ):
-        raise NumerologySourceError("invalid_heluo_poem_collation")
-    result["poem_review_supplement"] = deepcopy(
-        {
-            **{key: value for key, value in data.items() if key != "entries"},
-            "entries": selected,
-        }
-    )
 
 
 def apply_poems(
@@ -846,7 +767,6 @@ def apply_poems(
         "text": first if first.startswith("象曰") else None,
         "status": "inherited_reference_specific_source_unverified_by_poem_witness",
     }
-    _apply_review_supplement(gua, pos, result)
 
 
 def _commentary_cross_references(entry: dict[str, Any]) -> list[dict[str, Any]]:

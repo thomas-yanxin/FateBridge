@@ -185,6 +185,7 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
             params={
                 "tool": spec.name,
                 "detail": "full",
+                "include_output_schema": "true",
             },
         ).json()["tools"][0]["output_schema"]
         for spec in all_catalog()
@@ -202,7 +203,9 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
             return {
                 name: contract["output_schema"]
                 for name, contract in (
-                    await capability_contracts(client, detail="full")
+                    await capability_contracts(
+                        client, detail="full", include_output_schema=True
+                    )
                 ).items()
             }
 
@@ -218,6 +221,7 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
                     spec.name,
                     "--detail",
                     "full",
+                    "--include-output-schema",
                 ]
             )
             == 0

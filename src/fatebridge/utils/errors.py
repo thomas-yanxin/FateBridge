@@ -311,7 +311,9 @@ _SEMANTIC_TOOL_ALIASES: dict[str, tuple[str, ...]] = {
     "rectification": ("birth_time_rectification",),
     "birth_rectification": ("birth_time_rectification",),
     "timeline": ("cross_tradition_timeline", "solar_term_timeline"),
-    "numerology": ("life_numerology_profile", "life_numerology_timing"),
+    "life_numerology": ("numerology",),
+    "life_numerology_profile": ("numerology",),
+    "life_numerology_timing": ("numerology",),
 }
 
 
@@ -516,15 +518,6 @@ def _resolve_loc_and_fields(
             if isinstance(concrete, type) and issubclass(concrete, BaseModel):
                 fields.update(concrete.model_fields.keys())
     return tuple(public_loc), (fields or None)
-
-
-def _resolve_model_fields_at_loc(
-    root_model: type[BaseModel] | None,
-    loc: tuple[str | int, ...],
-) -> set[str] | None:
-    """Walk Pydantic error location path to recover allowed fields of the failing container model."""
-    _, fields = _resolve_loc_and_fields(root_model, loc)
-    return fields
 
 
 def validation_error_result(

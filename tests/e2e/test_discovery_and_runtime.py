@@ -22,7 +22,7 @@ from tests.e2e.conftest import (
 )
 from tests.support.transports import cached_mcp_app
 
-EXPECTED_TOOL_COUNT = 60
+EXPECTED_TOOL_COUNT = 62
 EXPECTED_FAMILY_COUNT = 13
 DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
     "brief",
@@ -36,7 +36,7 @@ DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
 # ---------------------------------------------------------------------------
 
 
-def test_catalog_has_60_tools_13_families_and_clean_output_schemas(
+def test_catalog_has_62_tools_13_families_and_clean_output_schemas(
     all_tool_specs: dict[str, dict[str, Any]],
 ) -> None:
     import fatebridge
@@ -92,7 +92,7 @@ async def test_discovery_detail_levels_across_surfaces(
         assert record["tool"] == "bazi_birth_chart"
         if detail_level == "full":
             assert isinstance(record.get("input_schema"), dict)
-            assert isinstance(record.get("output_schema"), dict)
+            assert "output_schema" not in record
             assert isinstance(record.get("output_fields"), list)
             assert "example_input" in record
         elif detail_level == "brief":
@@ -105,6 +105,47 @@ async def test_discovery_detail_levels_across_surfaces(
             assert "input_schema" not in record
             assert "output_schema" not in record
             assert isinstance(record.get("surfaces"), dict)
+
+    if detail_level == "full":
+        py_out = fatebridge.discover(
+            tool="bazi_birth_chart", detail="full", include_output_schema=True
+        )
+        mcp_with_out = await call_mcp_tool(
+            mcp_client,
+            "discover_tools",
+            {
+                "tool": "bazi_birth_chart",
+                "detail": "full",
+                "include_output_schema": True,
+            },
+        )
+        rest_with_out = call_rest(
+            rest_client,
+            "GET",
+            "/api/tools",
+            params={
+                "tool": "bazi_birth_chart",
+                "detail": "full",
+                "include_output_schema": "true",
+            },
+        )
+        cli_with_out = call_cli(
+            [
+                "discover",
+                "bazi_birth_chart",
+                "--detail",
+                "full",
+                "--include-output-schema",
+            ]
+        )
+        assert mcp_with_out.ok and rest_with_out.ok and cli_with_out.ok
+        for env in (
+            py_out,
+            mcp_with_out.payload,
+            rest_with_out.payload,
+            cli_with_out.payload,
+        ):
+            assert isinstance(env["tools"][0].get("output_schema"), dict)
 
 
 @pytest.mark.asyncio

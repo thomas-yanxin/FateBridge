@@ -48,7 +48,6 @@ class KernelVerification(TypedDict):
     end_julian_day_tdb: float
     de_number: int
     file_content_verified: bool
-    astronomical_accuracy_certified: bool
 
 
 class AcquisitionReceipt(TypedDict, total=False):
@@ -108,7 +107,6 @@ def _verify(path: Path, spec: _KernelSpec) -> KernelVerification:
         "end_julian_day_tdb": spec.end_jd_tdb,
         "de_number": header["de_number"],
         "file_content_verified": True,
-        "astronomical_accuracy_certified": False,
     }
 
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 from datetime import datetime, timedelta
-from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -65,10 +64,6 @@ def _clock_source() -> dict[str, Any]:
     return data
 
 
-def _ratio(value: Fraction) -> dict[str, int]:
-    return dict(numerator=value.numerator, denominator=value.denominator)
-
-
 def source_branch_partition(*, origin_branch: str) -> list[dict[str, Any]]:
     source = _clock_source()
     if (
@@ -96,127 +91,6 @@ def source_branch_partition(*, origin_branch: str) -> list[dict[str, Any]]:
     if cursor != source["day_ke"]:
         raise NumerologySourceError("invalid_heluo_clock_source")
     return rows
-
-
-def source_branch_at_ke(value: int | Fraction, *, origin_branch: str) -> dict[str, Any]:
-    if isinstance(value, bool) or not isinstance(value, (int, Fraction)):
-        raise ValueError("源刻须为整数或精确Fraction，不能用布尔或浮点近似。")
-    value = Fraction(value)
-    source = _clock_source()
-    if not 0 <= value < source["day_ke"]:
-        raise ValueError("单周期源刻须在[0,100)；下一周期不能静默折回。")
-    for row in source_branch_partition(origin_branch=origin_branch):
-        if row["start_ke"] <= value < row["end_ke"]:
-            return {
-                "origin_branch": origin_branch,
-                "source_ke": _ratio(value),
-                "branch": row["branch"],
-                "branch_start_ke": row["start_ke"],
-                "branch_end_ke": row["end_ke"],
-                "offset_in_branch_ke": _ratio(value - row["start_ke"]),
-            }
-    raise NumerologySourceError("invalid_heluo_clock_source")
-
-
-def compare_daily_extra(*, fen_per_ke: int) -> dict[str, Any]:
-    if type(fen_per_ke) is not int or fen_per_ke <= 0:
-        raise ValueError("须明确指定正整数分/刻尺度。")
-    source = _clock_source()
-    daily = Fraction(source["daily_extra_ke"]) + Fraction(
-        source["daily_extra_fen"], fen_per_ke
-    )
-    expected = Fraction(
-        (source["printed_year_days"] - source["nominal_year_days"]) * source["day_ke"],
-        source["nominal_year_days"],
-    )
-    return {
-        "fen_per_ke": fen_per_ke,
-        "daily_extra_ke": _ratio(daily),
-        "year_extra_ke": _ratio(daily * source["nominal_year_days"]),
-        "equal_shi_year_extra_ke": _ratio(expected * source["nominal_year_days"]),
-        "matches_equal_shi_year_closure": daily == expected,
-    }
-
-
-def source_six_day_blocks(*, origin_branch: str, blocks: int) -> list[dict[str, Any]]:
-    if type(blocks) is not int or blocks <= 0:
-        raise ValueError("块数须为正整数。")
-    if origin_branch not in BRANCHES:
-        raise ValueError("须明确指定有效时支原点。")
-    source = _clock_source()
-    start = BRANCHES.index(origin_branch)
-    return [
-        {
-            "block_index": idx + 1,
-            "nominal_day_start": idx * source["block_nominal_days"],
-            "nominal_day_end": (idx + 1) * source["block_nominal_days"],
-            "origin_branch": BRANCHES[(start + idx) % 12],
-        }
-        for idx in range(blocks)
-    ]
-
-
-def source_clock_evidence() -> dict[str, Any]:
-    source = _clock_source()
-    ordinary = source["twelve_base_total_ke"] // 12
-    expected_extra = Fraction(
-        (source["printed_year_days"] - source["nominal_year_days"]) * source["day_ke"],
-        source["nominal_year_days"],
-    )
-    required = Fraction(
-        source["daily_extra_fen"], expected_extra - source["daily_extra_ke"]
-    )
-    return {
-        "ruleset_id": source["ruleset_id"],
-        "version": source["version"],
-        "source_title": source["source_title"],
-        "review_status": source["review_status"],
-        "source_pdf_pages": source["source_pdf_pages"][:],
-        "day_ke": source["day_ke"],
-        "base_ke": source["twelve_base_total_ke"],
-        "extra_ke": source["day_ke"] - source["twelve_base_total_ke"],
-        "branch_lengths": [
-            dict(
-                branch=b,
-                length_ke=source["extra_branch_ke"] if b in LONG_BRANCHES else ordinary,
-            )
-            for b in BRANCHES
-        ],
-        "extra_branches_in_printed_order": list(LONG_BRANCHES),
-        "physical_origin_branch": None,
-        "daily_extra_literal": dict(
-            ke=source["daily_extra_ke"], fen=source["daily_extra_fen"], fen_per_ke=None
-        ),
-        "annual_extra_literal": dict(
-            nominal_days=source["nominal_year_days"],
-            printed_days=source["printed_year_days"],
-            monthly_extra_shi=source["extra_month_shi"],
-            months=source["months"],
-            annual_extra_shi=source["extra_year_shi"],
-        ),
-        "branch_shift_projection": dict(
-            year_blocks=source["nominal_year_days"] // source["block_nominal_days"],
-            extra_shi=source["extra_year_shi"],
-            extra_ke=(source["extra_year_shi"] // 12) * source["day_ke"],
-            total_source_days=_ratio(
-                Fraction(source["nominal_year_days"])
-                + Fraction(source["extra_year_shi"], 12)
-            ),
-            origin_basis="full_cycles_total_invariant; no_physical_origin_selected",
-            branch_start_only=True,
-            derived_only=True,
-            source_fen_scale_selected=False,
-            daily_internal_distribution_resolved=False,
-        ),
-        "equal_shi_projection": dict(
-            extra_ke_per_nominal_day=_ratio(expected_extra),
-            fen_per_ke_required_for_numeric_closure=_ratio(required),
-            derived_only=True,
-            source_fen_scale_verified=False,
-        ),
-        "physical_clock_applied": False,
-        "calendar_mapping_complete": False,
-    }
 
 
 def year_context(chart: dict[str, Any], birth_ganzhi: str) -> dict[str, Any]:

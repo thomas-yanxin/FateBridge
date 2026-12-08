@@ -92,23 +92,6 @@ def _angle(value: float) -> Fraction:
     return Fraction(value) % 360
 
 
-def midpoint_axis(first: float, second: float) -> dict[str, Any]:
-    """The unordered pair of diametrically opposite midpoints.
-
-    A 180-degree pair has no unique shorter-arc midpoint. Its symmetry axis is
-    still defined modulo 180; swapping the input factors cannot change it.
-    """
-    a, b = _angle(first), _angle(second)
-    axis = ((a + b) / 2) % 180
-    return {
-        "axis_longitude": min(float(axis), math.nextafter(180.0, 0.0)),
-        "opposite_longitude": min(float(axis + 180), math.nextafter(360.0, 0.0)),
-        "antipodal_inputs": (a - b) % 360 == 180,
-        "dial_90": min(float(axis % 90), math.nextafter(90.0, 0.0)),
-        "dial_45": min(float(axis % 45), math.nextafter(45.0, 0.0)),
-    }
-
-
 def _residual(
     first: Fraction, second: Fraction, period: int | float | Fraction
 ) -> Fraction:

@@ -2,28 +2,30 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import ClassVar
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from fatebridge.core.contracts.timeline_alignment import TimelineTradition
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     apply_place_location,
 )
 from fatebridge.core.requests.birth import (
     BirthDateShorthandMixin,
+    BirthTimeShorthandMixin,
     BirthTimeWindowMixin,
 )
+from fatebridge.core.requests.rectification import RectificationEvent
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.birth_input import (
     MAX_PERSON_BIRTH_YEAR,
     MIN_PERSON_BIRTH_YEAR,
     Gender,
 )
+from fatebridge.utils.data import dedupe_preserving_order
 from fatebridge.utils.places import resolve_place_location
-
-TimelineTradition = Literal["bazi", "ziwei", "western", "vedic", "guolao"]
 
 
 def _default_traditions() -> list[TimelineTradition]:
@@ -31,6 +33,7 @@ def _default_traditions() -> list[TimelineTradition]:
 
 
 class CrossTraditionTimelineRequest(
+    BirthTimeShorthandMixin,
     BirthTimeWindowMixin,
     TimeWindowMixin,
     BirthDateShorthandMixin,
@@ -108,17 +111,20 @@ class CrossTraditionTimelineRequest(
         min_length=1,
         description="要对齐的流派列表：bazi / ziwei / western / vedic / guolao",
     )
+    life_events: list[RectificationEvent] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Optional dated life observations to overlay on the aligned UTC timeline",
+    )
 
     @field_validator("traditions")
     @classmethod
     def _dedupe_traditions(
         cls, value: list[TimelineTradition]
     ) -> list[TimelineTradition]:
-        seen: list[TimelineTradition] = []
-        for item in value:
-            if item not in seen:
-                seen.append(item)
-        return seen
+        result = dedupe_preserving_order(value)
+        assert result is not None
+        return result
 
     @model_validator(mode="after")
     def _validate_birth_and_location(self) -> CrossTraditionTimelineRequest:
@@ -184,7 +190,12 @@ class CrossTraditionTimelineRequest(
 
     def service_inputs(self) -> dict[str, object]:
         data = self.model_dump(
-            exclude={"birth_date", "birth_calendar", "birth_is_leap_month"}
+            exclude={
+                "birth_date",
+                "birth_calendar",
+                "birth_is_leap_month",
+                "birth_time",
+            }
         )
         data["true_solar_explicit"] = "use_true_solar_time" in self.model_fields_set
         return data

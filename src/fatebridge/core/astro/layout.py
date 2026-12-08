@@ -21,11 +21,6 @@ from fatebridge.core.astro.zodiac import native_lahiri_houses
 from fatebridge.utils.errors import EphemerisSourceError
 
 
-def _unique_midpoint(a: float, b: float) -> float:
-    diff = ((b - a) + 180.0) % 360.0 - 180.0
-    return normalize_angle(a + diff / 2.0)
-
-
 def _house_cusp_values_from_payload(chart_payload: dict[str, Any]) -> list[float]:
     return [
         float(item["cusp_longitude"])

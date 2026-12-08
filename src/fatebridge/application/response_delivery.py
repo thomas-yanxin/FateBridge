@@ -21,7 +21,10 @@ from fatebridge.application.projection import (
     prune_omitted_paths,
 )
 from fatebridge.application.run_metadata import receipt_read_clock
-from fatebridge.application.tool_spec import ToolSpec
+from fatebridge.application.tool_spec import (
+    ToolSpec,
+    birth_time_rectifier_tool_name,
+)
 from fatebridge.core.public_output import (
     AUDIT_VIEW_NAME,
     AUDIT_VIEW_PURPOSE,
@@ -156,7 +159,7 @@ def _partial_unknown_time_next_tools(
     payload: Mapping[str, JsonValue],
     request: BaseModel | None,
 ) -> list[str] | None:
-    if spec is None or spec.name == "birth_time_rectification":
+    if spec is None or spec.is_birth_time_rectifier:
         return None
     if payload.get("status") != "partial":
         return None
@@ -178,7 +181,8 @@ def _partial_unknown_time_next_tools(
         )
     )
     if has_cov_mode or has_req_flag:
-        return ["birth_time_rectification"]
+        rectifier = birth_time_rectifier_tool_name()
+        return [rectifier] if rectifier else None
     return None
 
 
@@ -372,7 +376,10 @@ def deliver_response(
                 raw_meta,
                 include_receipt=include_receipt,
                 extra_receipt_keys=extra_receipt_keys,
-                suppress_default_metadata_keys=suppress_default_metadata_keys,
+                suppress_default_metadata_keys=(
+                    *suppress_default_metadata_keys,
+                    "epistemic_class",
+                ),
             )
             selected_meta: dict[str, JsonValue] = {}
             if meta_selection is True or (
@@ -389,8 +396,13 @@ def deliver_response(
             meta_out: dict[str, JsonValue] = {**baseline_meta, **selected_meta}
         else:
             meta_out = {}
-        if payload.get("status") == "partial" and "status" not in projected:
-            meta_out["result_status"] = "partial"
+        raw_status = payload.get("status")
+        if (
+            isinstance(raw_status, str)
+            and raw_status in {"partial", "unavailable", "insufficient_items"}
+            and "status" not in projected
+        ):
+            meta_out["result_status"] = raw_status
         raw_conflicts = payload.get("conflicts")
         if (
             isinstance(raw_conflicts, list)

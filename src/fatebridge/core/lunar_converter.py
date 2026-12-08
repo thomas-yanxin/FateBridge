@@ -75,7 +75,7 @@ class LunarToSolarResult(TypedDict):
     solar_day: int | None
     candidates: list[LunarSolarCandidate]
     lunar_calendar_support: dict[str, object]
-    audit_provenance: LunarAuditProvenance
+    provenance: LunarAuditProvenance
 
 
 # (solar_start, max_supported_day_in_month, full_month_length_or_None)
@@ -334,7 +334,7 @@ def lunar_to_solar(
         "start": LUNAR_SUPPORTED_SOLAR_START.isoformat(),
         "end": LUNAR_SUPPORTED_SOLAR_END.isoformat(),
     }
-    audit_provenance: LunarAuditProvenance = {
+    provenance: LunarAuditProvenance = {
         "method_id": LUNAR_CONVERTER_METHOD_ID,
         "supported_range": supported_range,
         "corrected_lunar_years": sorted(LUNAR_YEAR_INFO_CORRECTIONS),
@@ -360,7 +360,7 @@ def lunar_to_solar(
                 "supported": True,
                 "supported_range": supported_range,
             },
-            "audit_provenance": audit_provenance,
+            "provenance": provenance,
         }
 
     only = candidates[0]
@@ -382,5 +382,5 @@ def lunar_to_solar(
             "supported": True,
             "supported_range": supported_range,
         },
-        "audit_provenance": audit_provenance,
+        "provenance": provenance,
     }

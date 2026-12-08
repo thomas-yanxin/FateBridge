@@ -46,11 +46,6 @@ def native_solar_root_point(jd_tt: float | TTInstant) -> CivilPoint:
         raise SolarTermClockError("solar_root_clock_unavailable") from error
 
 
-def native_solar_root_calendar(jd_tt: float | TTInstant) -> UTCCalendar:
-    """Format the same qualified point for calendar-only callers."""
-    return native_solar_root_point(jd_tt).as_calendar()
-
-
 def native_solar_root_time_policy(
     moment: datetime | UTCCalendar,
 ) -> SolarTermClockPolicy:

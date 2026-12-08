@@ -297,17 +297,6 @@ def month_limit_branch(annual_branch: str, birth_month: int, target_month: int) 
     return BRANCHES[(start - (target_month - birth_month)) % 12]
 
 
-def year_god_branches(year_stem: str, year_branch: str) -> dict[str, str]:
-    if year_stem not in DAY_NOBLES:
-        raise ValueError("须提供单个有效年干")
-    _branch_index(year_branch)
-    return {
-        "tian_gui": DAY_NOBLES[year_stem],
-        "yu_gui": NIGHT_NOBLES[year_stem],
-        "sui_jia": year_branch,
-    }
-
-
 def compute_all_33_gods(
     *,
     year_stem: str,

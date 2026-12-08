@@ -78,6 +78,8 @@ _SUBJECT_PROFILE_FIELDS = frozenset(
         "birth_timezone",
         "birth_time_unknown",
         "use_true_solar_time",
+        "psychometrics",
+        "life_events",
     }
 )
 

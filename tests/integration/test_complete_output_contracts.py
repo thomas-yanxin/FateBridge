@@ -391,3 +391,25 @@ def test_output_contract_top_level_fields_are_live_in_production_code() -> None:
             if not any(field_name in text for text in production_texts):
                 ghosts.append((spec.name, model.__name__, field_name))
     assert not ghosts, f"Zero-production ghost contract fields detected: {ghosts}"
+
+
+def test_strict_validation_rejects_undeclared_root_keys_and_allows_integrity_fields() -> (
+    None
+):
+    """Strict output validation catches undeclared root keys while allowing integrity fields."""
+    spec = bazi_overview_spec()
+    request = spec.request_model.model_validate(example_input(spec))
+    valid = execution.invoke_validated_service(spec, request)
+
+    with pytest.raises(execution.OutputContractError):
+        execution.validate_output(
+            spec,
+            {**valid, "unexpected_typo_key": 1},
+            strict=True,
+        )
+
+    execution.validate_output(
+        spec,
+        {**valid, "source_sha256": "a" * 64},
+        strict=True,
+    )

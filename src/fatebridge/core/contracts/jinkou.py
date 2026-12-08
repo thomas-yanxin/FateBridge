@@ -9,7 +9,6 @@ from typing import Annotated, Literal
 from pydantic import (
     BaseModel,
     BeforeValidator,
-    ConfigDict,
     Field,
     StrictBool,
     StrictInt,
@@ -742,10 +741,6 @@ class JinkouPositionInteractions(PartialOutput):
         return self
 
 
-def chapter_provenance() -> dict[str, str]:
-    return {"id": "waseda_book6"}
-
-
 class ChapterHeading(PartialOutput):
     occurrence_id: str | None = None
     pdf_page: int | None = Field(default=None, ge=1)
@@ -918,21 +913,6 @@ def compare_present_definition_facts(actual: object, expected: object) -> None:
         list_message="课钤疑义依据的队列与本课不一致",
         message="课钤疑义依据与本课四位、日干或昼夜条件不一致",
     )
-
-
-def require_complete_chapter_witness(board: Mapping[str, object]) -> None:
-    raw_definitions = board.get("definition_evidence")
-    definitions = raw_definitions if isinstance(raw_definitions, dict) else {}
-    raw_witnesses = definitions.get("witnesses")
-    witnesses = raw_witnesses if isinstance(raw_witnesses, list) else []
-    selected = [
-        w for w in witnesses if isinstance(w, dict) and w.get("id") == "waseda_book6"
-    ]
-    if len(selected) != 1:
-        raise ValueError("完整金口诀须保留唯一的早稻田原典见证")
-    expected = chapter_provenance()
-    if any(selected[0].get(key) != value for key, value in expected.items()):
-        raise ValueError("完整金口诀须保留连续课钤书影清单及全部未裁定说明")
 
 
 class JinkouNatalAbsolute(PartialOutput):

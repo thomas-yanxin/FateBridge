@@ -24,21 +24,13 @@ from fatebridge.core.psychometrics.romantic_competence import (
 )
 from fatebridge.core.psychometrics.romantic_competence import RomanticDimension
 from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.utils.data import (
+    normalize_psychometric_response_keys,
+    psychometric_answer_map,
+)
 
 TOTAL_ITEMS = IPIP_TOTAL_ITEMS
 LikertScore = Annotated[StrictInt, Field(ge=1, le=5)]
-
-
-def _parse_item_id(key: object, max_items: int) -> int | None:
-    if isinstance(key, bool):
-        return None
-    if isinstance(key, int):
-        return key if 1 <= key <= max_items else None
-    if isinstance(key, str) and key.isascii() and key.isdigit():
-        item_id = int(key)
-        if 1 <= item_id <= max_items and str(item_id) == key:
-            return item_id
-    return None
 
 
 class LikertScaleRequestBase(FateBridgeBaseRequest):
@@ -73,45 +65,12 @@ class LikertScaleRequestBase(FateBridgeBaseRequest):
     @field_validator("responses", mode="before")
     @classmethod
     def _normalize_response_keys(cls, value: object) -> object:
-        if value is None or not isinstance(value, dict):
-            return value
-        max_items = cls.scale_total_items
-        normalized: dict[str, object] = {}
-        for raw_key, raw_score in value.items():
-            item_id = _parse_item_id(raw_key, max_items)
-            if item_id is None:
-                raise PydanticCustomError(
-                    "invalid_item_id",
-                    "题号必须为 '1' 到 '{max_items}' 的规范整数：{item_key}",
-                    {
-                        "item_key": str(raw_key),
-                        "max_items": max_items,
-                    },
-                )
-            canonical_key = str(item_id)
-            if canonical_key in normalized:
-                raise PydanticCustomError(
-                    "duplicate_item_id",
-                    "存在重复题号：{item_id}",
-                    {"item_id": item_id},
-                )
-            normalized[canonical_key] = raw_score
-        return normalized
+        return normalize_psychometric_response_keys(
+            value, max_items=cls.scale_total_items
+        )
 
     def _answered_map(self) -> dict[int, int]:
-        if self.responses is not None:
-            return {
-                int(key): score
-                for key, score in self.responses.items()
-                if score is not None
-            }
-        if self.ratings is not None:
-            return {
-                index + 1: score
-                for index, score in enumerate(self.ratings)
-                if score is not None
-            }
-        return {}
+        return psychometric_answer_map(self.responses, self.ratings)
 
     @model_validator(mode="after")
     def _validate_mode_inputs(self) -> "LikertScaleRequestBase":
@@ -338,39 +297,7 @@ class PsychometricsCompareRequest(FateBridgeBaseRequest):
     @field_validator("person1_answers", "person2_answers", mode="before")
     @classmethod
     def _normalize_compare_keys(cls, value: object) -> object:
-        if not isinstance(value, dict):
-            return value
-        normalized: dict[int, object] = {}
-        for raw_key, raw_score in value.items():
-            if isinstance(raw_key, bool):
-                raise PydanticCustomError(
-                    "invalid_item_id",
-                    "题号必须为正整数：{item_key}",
-                    {"item_key": str(raw_key)},
-                )
-            if isinstance(raw_key, int):
-                item_id = raw_key
-            elif (
-                isinstance(raw_key, str)
-                and raw_key.isascii()
-                and raw_key.isdigit()
-                and str(int(raw_key)) == raw_key
-            ):
-                item_id = int(raw_key)
-            else:
-                raise PydanticCustomError(
-                    "invalid_item_id",
-                    "题号必须为规范正整数：{item_key}",
-                    {"item_key": str(raw_key)},
-                )
-            if item_id in normalized:
-                raise PydanticCustomError(
-                    "duplicate_item_id",
-                    "存在重复题号：{item_id}",
-                    {"item_id": item_id},
-                )
-            normalized[item_id] = raw_score
-        return normalized
+        return normalize_psychometric_response_keys(value, int_keys=True)
 
     @model_validator(mode="after")
     def _validate_scale_bounds(self) -> PsychometricsCompareRequest:

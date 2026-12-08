@@ -100,7 +100,7 @@ def test_receipt_distinguishes_provided_zero_from_compatibility_defaults(
     assert receipt["omitted_components"] == omitted
     assert receipt["calculation_defaults"] == {key: 0 for key in omitted}
     assert receipt["uncertainty_interval"] is None
-    assert receipt["observed_precision_certified"] is False
+    assert "observed_precision_certified" not in receipt
     assert (
         receipt["nominal_civil_datetime"]
         == datetime(1990, 5, 15, 10, minute or 0, second or 0).isoformat() + "+00:00"

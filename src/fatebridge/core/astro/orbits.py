@@ -148,7 +148,6 @@ class FallbackProvenance(TypedDict):
     factor_light_time_methods: dict[str, str]
     observer_aberration_method: str
     factor_solar_deflection_models: dict[str, str]
-    accuracy_certified: bool
 
 
 def _astronomy_engine_ecliptic(
@@ -388,5 +387,4 @@ class ApproximateEphemeris:
             "factor_light_time_methods": factor_light_time_methods,
             "observer_aberration_method": aberration_method,
             "factor_solar_deflection_models": deflection_models,
-            "accuracy_certified": False,
         }

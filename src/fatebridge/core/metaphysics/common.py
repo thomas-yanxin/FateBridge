@@ -132,22 +132,6 @@ class MetaphysicsSeed:
         return self.clock.isoformat(sep=sep, timespec=timespec)
 
 
-def require_lunar_month_day(
-    seed: MetaphysicsSeed, technique: str
-) -> tuple[dict[str, Any], int, int]:
-    """Read the computed lunar context and month/day for Zi Wei consumers.
-
-    The calendar provider owns conversion and coverage. Missing context
-    raises with its existing source reason; no lunar month or day is inferred.
-    """
-    lunar = seed.calendar_context.get("lunar_calendar")
-    if not lunar or lunar.get("month") is None or lunar.get("day") is None:
-        support = seed.calendar_context.get("lunar_calendar_support") or {}
-        reason = support.get("reason") or "离线农历换算不可用"
-        raise ValueError(f"{technique}需要农历月日，无法起盘：{reason}")
-    return lunar, int(lunar["month"]), int(lunar["day"])
-
-
 def liuqin_against_day(day_element: str, target_element: str) -> str:
     if day_element == target_element:
         return "兄弟"

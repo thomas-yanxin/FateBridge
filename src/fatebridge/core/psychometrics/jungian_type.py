@@ -625,7 +625,7 @@ def score_jungian_type(
         else None
     )
 
-    return {
+    result: dict[str, JsonValue] = {
         "mode": "score",
         "scale_id": SCALE_ID,
         "status": raw_result["status"],
@@ -655,6 +655,7 @@ def score_jungian_type(
         "response_diagnostics": compute_response_diagnostics(
             answers, item_ids=[item.item_id for item in JUNGIAN_ITEMS]
         ),
+        "coverage": raw_result["coverage"],
         "item_breakdown": raw_result["item_breakdown"],
         "norms_available": False,
         "provenance": {
@@ -662,3 +663,6 @@ def score_jungian_type(
             "cutpoint_policy": scale_provenance()["cutpoint_policy"],
         },
     }
+    if "unavailable_fields" in raw_result:
+        result["unavailable_fields"] = raw_result["unavailable_fields"]
+    return result

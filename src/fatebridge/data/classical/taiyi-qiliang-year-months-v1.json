@@ -6,11 +6,9 @@
     "edition": "商務印書館1940",
     "holding_institution": "國立臺灣大學圖書館",
     "url": "https://commons.wikimedia.org/wiki/File:NTUL-9900013521F02_兩千年中西曆對照表.pdf",
-    "pdf_bytes": 99925249,
     "pdf_page": 7,
     "printed_page": 101,
-    "western_calendar": "julian",
-    "reading_file": "tests/fixtures/taiyi_jinjing_v35/historical-months-initial.json"
+    "western_calendar": "julian"
   },
   "supported_years": [
     501,

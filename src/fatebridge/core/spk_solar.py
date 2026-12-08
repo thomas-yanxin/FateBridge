@@ -165,7 +165,6 @@ class _KernelSun:
             "light_time_iterations": 3,
             "dependencies": dict(self.dependencies),
             "native_moshier_relabelled": False,
-            "accuracy_certified": False,
         }
 
 

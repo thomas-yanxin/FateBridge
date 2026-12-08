@@ -1,4 +1,4 @@
-"""Wave 3 first-principles regression tests: 4-surface batch/CORS/CLI parity, discovery, and typing."""
+"""First-principles regression tests: 4-surface batch/CORS/CLI parity, discovery, and typing."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from fatebridge import cli
 from fatebridge.api import app as rest_app
 from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.discovery import discover_specs
-from fatebridge.application.subject_mapping import AnalysisContext, SubjectProfile
+from fatebridge.application.subject_models import AnalysisContext, SubjectProfile
 from fatebridge.core.fengshui.models import JinsuoLayer
 from fatebridge.mcp_server import create_mcp_http_app
 from fatebridge.services.tool_catalog import all_catalog, get_spec
@@ -23,7 +23,7 @@ from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.typing_utils import UNION_ORIGINS, unwrap_optional
 
 
-def test_wave3_batch_double_validation_and_subject_mapping_overrides() -> None:
+def test_batch_double_validation_and_subject_mapping_overrides() -> None:
     specs_by_name = {s.name: s for s in all_catalog()}
 
     # 1. Pre-validated AnalysisContext + SubjectProfile (as passed by FastMCP) keep _place_filled / _resolved_place
@@ -217,7 +217,7 @@ def test_wave3_batch_double_validation_and_subject_mapping_overrides() -> None:
     assert any(p.startswith("subjects.bad_l.") for p in err_paths), err_paths
 
 
-def test_wave3_typing_discovery_model_and_cors(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_typing_discovery_model_and_cors(monkeypatch: pytest.MonkeyPatch) -> None:
     # 1. unwrap_optional preserves multi-branch unions instead of dropping branches[1:]
     multi = unwrap_optional(int | str | None)
     assert get_origin(multi) in UNION_ORIGINS
@@ -264,12 +264,12 @@ def test_wave3_typing_discovery_model_and_cors(monkeypatch: pytest.MonkeyPatch) 
     )
 
 
-def test_wave3_cli_fixes(
+def test_cli_request_file_nullable_flags_and_json_errors(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # 1. --request-file nonexistent.json --help prints help cleanly (exit 0) instead of file error
     rc_help = cli.run(
-        ["bazi_birth_chart", "--request-file", "nonexistent_wave3.json", "--help"]
+        ["bazi_birth_chart", "--request-file", "nonexistent_request.json", "--help"]
     )
     assert rc_help == 0
     capsys.readouterr()

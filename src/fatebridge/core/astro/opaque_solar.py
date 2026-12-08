@@ -261,5 +261,4 @@ def opaque_solar_positions(
         },
         "natal_chart_recomputed": False,
         "speeds_and_derived_chart_assessed": False,
-        "physical_accuracy_certified": False,
     }

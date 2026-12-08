@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any, Literal, NamedTuple
 
 from pydantic_core import PydanticCustomError
@@ -36,13 +35,6 @@ CODENUMBERS = {
     "000": 8,
 }
 COMPONENTS = ("year", "month", "day", "hour", "minute", "second")
-
-DATE_PATTERN = re.compile(
-    r"(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{8}|[0-9]{4}-W[0-9]{2}(?:-[1-7])?|[0-9]{4}W[0-9]{2}[1-7]?)"
-)
-TIME_PATTERN = re.compile(
-    r"([0-9]{2})(?:(:)([0-9]{2})(?::([0-9]{2}))?|([0-9]{2})([0-9]{2})?)?(?:[.,]([0-9]+))?"
-)
 
 UNSPECIFIED_MESSAGE = (
     "所选时区在该起卦钟时没有已定义的当地时间规则，不能按零偏移核验或计算。"
@@ -102,79 +94,6 @@ class CivilClockEvidence(TypedDict):
 class ResolvedMeihuaClock(NamedTuple):
     civil_datetime: datetime
     evidence: CivilClockEvidence
-
-
-def _clock_time_parts(text: str) -> tuple[int, int, int, int]:
-    match = TIME_PATTERN.fullmatch(text)
-    if match is None:
-        raise ValueError("Invalid clock or offset component spelling")
-    hour, _, minute, second, basic_minute, basic_second, fraction = match.groups()
-    h, m, s = (
-        int(hour),
-        int(minute or basic_minute or 0),
-        int(second or basic_second or 0),
-    )
-    if h > 23 or m > 59 or s > 59:
-        raise ValueError("Clock or offset component outside its declared range")
-    fraction = fraction or ""
-    if any(c != "0" for c in fraction[6:]):
-        raise ValueError(
-            "Nonzero precision beyond microseconds cannot be represented exactly"
-        )
-    return h, m, s, int(fraction[:6].ljust(6, "0"))
-
-
-def _clock_time_and_offset(
-    text: str,
-) -> tuple[tuple[int, int, int, int], timezone | None]:
-    marker = re.search(r"[+Z-]", text)
-    if marker is None:
-        return _clock_time_parts(text), None
-    position = marker.start()
-    clock = _clock_time_parts(text[:position])
-    suffix = text[position:]
-    if suffix == "Z":
-        return clock, timezone.utc
-    if suffix[0] not in "+-":
-        raise ValueError("Invalid UTC offset suffix")
-    h, m, s, micros = _clock_time_parts(suffix[1:])
-    offset = timedelta(hours=h, minutes=m, seconds=s, microseconds=micros)
-    return clock, timezone(-offset if suffix[0] == "-" else offset)
-
-
-def parse_meihua_clock_label(value: str) -> datetime:
-    """Decode ISO clock labels strictly without C-parser version drift."""
-    if type(value) is not str or len(value) < 7:
-        raise ValueError("Invalid Meihua clock label")
-    try:
-        sep = 10 if value[4] == "-" and value[5] != "W" else 8
-        date_text = value[:sep]
-        if DATE_PATTERN.fullmatch(date_text) is None:
-            raise ValueError("Invalid Gregorian or ISO week date spelling")
-        if "W" in date_text:
-            clean = date_text.replace("-", "")
-            d = date.fromisocalendar(
-                int(clean[:4]), int(clean[5:7]), int(clean[7:8] or 1)
-            )
-        else:
-            d = date.fromisoformat(
-                f"{date_text[:4]}-{date_text[4:6]}-{date_text[6:8]}"
-                if "-" not in date_text
-                else date_text
-            )
-        if sep == len(value):
-            return datetime(d.year, d.month, d.day)
-        time_text = value[sep + 1 :]
-        if not time_text:
-            raise ValueError("A datetime separator requires a time")
-        (hour, minute, second, micros), offset = _clock_time_and_offset(time_text)
-        return datetime(
-            d.year, d.month, d.day, hour, minute, second, micros, tzinfo=offset
-        )
-    except (IndexError, OverflowError, TypeError, ValueError) as exc:
-        raise ValueError(
-            "Invalid or unsupported Meihua clock label: " + str(exc)
-        ) from exc
 
 
 def resolve_meihua_civil_clock(
@@ -344,9 +263,8 @@ def _resolve_reported_observation(
     profile = load_meihua_json("observed-categories-nlc1925-v1.json")
     subject = profile["subjects"][parameters["subject_category"]]
     direction = profile["directions"][parameters["direction"]]
-    role_label = {"from": "從", "toward": "往", "at": "在"}[
-        parameters["direction_role"]
-    ]
+    if parameters["direction_role"] not in {"from", "toward", "at"}:
+        raise KeyError(parameters["direction_role"])
     basis = {
         "ruleset_id": profile["id"],
         "version": profile["version"],

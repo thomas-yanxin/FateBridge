@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -20,12 +19,11 @@ from fatebridge.core.almanac import (
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.numerology.canping import _verses, _year_ganzhi, compute_number
 from fatebridge.core.numerology.solar import (
-    ResolvedProjectionBoundary,
     boundary_context,
     resolve_projection_boundaries,
     resolve_projection_boundary,
 )
-from fatebridge.core.time_window import overlaps_window, parse_local_window_bound
+from fatebridge.core.time_window import overlaps_window
 from fatebridge.utils.civil_time import (
     CivilPoint,
     UTCCalendar,
@@ -106,19 +104,6 @@ def date_mapping_statement(
     raise ValueError("日期条件缺少已登记的同次钟制政策。")
 
 
-def build_reading_context(
-    profile: str, future_clock_policy: str, timezone_spec: str
-) -> dict[str, Any]:
-    return {
-        "profile_id": profile,
-        "future_clock_policy": future_clock_policy,
-        "timezone_spec": timezone_spec,
-        "date_mapping_statement": date_mapping_statement(
-            profile, future_clock_policy, timezone_spec
-        ),
-    }
-
-
 def build_schedule_basis(profile: str, timing: dict, clock: dict) -> dict[str, Any]:
     if profile not in APPLIED or timing.get("profile_id") != profile:
         raise NumerologySourceError("runtime_canping_schedule_profile_conflict")
@@ -139,33 +124,6 @@ def build_schedule_basis(profile: str, timing: dict, clock: dict) -> dict[str, A
         "timezone_spec": clock["timezone_spec"],
         "future_clock_policy": clock_policy,
     }
-
-
-@dataclass(frozen=True)
-class ResolvedCanpingInterval:
-    """A numerical interval and its display labels."""
-
-    start: CivilPoint
-    end: CivilPoint
-    start_label: ZonedCalendar
-    end_label: ZonedCalendar
-    year: int
-    facts: dict[str, object]
-    year_start_boundary: ResolvedProjectionBoundary
-    year_end_boundary: ResolvedProjectionBoundary
-
-    def to_record(self) -> dict[str, object]:
-        return {
-            "start_at": self.start_label.isoformat(),
-            "end_at": self.end_label.isoformat(),
-            **self.facts,
-        }
-
-
-@dataclass(frozen=True)
-class ResolvedAnnualSeries:
-    record: dict[str, object]
-    intervals: tuple[ResolvedCanpingInterval, ...]
 
 
 def _utc(moment: datetime) -> UTCCalendar:
@@ -368,10 +326,9 @@ def _build_annual_series_data(
     element: str,
     horizon: int = 120,
     *,
-    include_intervals: bool = True,
     need_row_timestamps: bool = True,
-) -> tuple[list[dict[str, Any]], dict[str, Any], tuple[ResolvedCanpingInterval, ...]]:
-    """Shared annual series resolver supporting full intervals or compact zero-overhead rows."""
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Resolve compact annual series rows and solar boundary context."""
     if type(horizon) is not int or not 1 <= horizon <= 120:
         raise ValueError("年序范围须为1至120。")
     birth_year = get_bazi_year(birth, zone)
@@ -428,7 +385,6 @@ def _build_annual_series_data(
     p_idx = 0
 
     rows: list[dict[str, Any]] = []
-    intervals: list[ResolvedCanpingInterval] = []
     for index, year in enumerate(range(birth_year, birth_year + horizon)):
         previous, following = boundaries[index], boundaries[index + 1]
         if birth_point.day >= previous.term.point.day:
@@ -464,7 +420,7 @@ def _build_annual_series_data(
         ordered = [cuts[key] for key in sorted(cuts)]
         ganzhi = _year_ganzhi(year)
 
-        if len(ordered) == 2 and not include_intervals:
+        if len(ordered) == 2:
             a = ordered[0][0]
             period: dict[str, Any] | None = None
             if is_sorted:
@@ -528,46 +484,28 @@ def _build_annual_series_data(
             if period is None and resolved and a.day >= resolved[0][0].day:
                 raise ValueError("配运时间轴未覆盖请求年序；不能沿用最后一运。")
             facts = _active_segment(period, element, ganzhi[1], include_verses=False)
-            if include_intervals:
-                interval = ResolvedCanpingInterval(
-                    a,
-                    b,
-                    a_label,
-                    b_label,
-                    year,
-                    facts,
-                    previous,
-                    following,
+            a_iso = (
+                _birth_iso()
+                if a_bidx == -1
+                else (
+                    _boundary_iso(a_bidx) if a_bidx is not None else a_label.isoformat()
                 )
-                intervals.append(interval)
-                segments.append(interval.to_record())
-            else:
-                a_iso = (
-                    _birth_iso()
-                    if a_bidx == -1
-                    else (
-                        _boundary_iso(a_bidx)
-                        if a_bidx is not None
-                        else a_label.isoformat()
-                    )
+            )
+            b_iso = (
+                _birth_iso()
+                if b_bidx == -1
+                else (
+                    _boundary_iso(b_bidx) if b_bidx is not None else b_label.isoformat()
                 )
-                b_iso = (
-                    _birth_iso()
-                    if b_bidx == -1
-                    else (
-                        _boundary_iso(b_bidx)
-                        if b_bidx is not None
-                        else b_label.isoformat()
-                    )
-                )
-                segments.append(
-                    {
-                        "start_at": a_iso,
-                        "end_at": b_iso,
-                        **facts,
-                    }
-                )
-        if include_intervals or need_row_timestamps:
+            )
+            segments.append(
+                {
+                    "start_at": a_iso,
+                    "end_at": b_iso,
+                    **facts,
+                }
+            )
+        if need_row_timestamps:
             row = {
                 "age": year - birth_year + 1,
                 "year": year,
@@ -604,32 +542,7 @@ def _build_annual_series_data(
         horizon,
         boundaries,
     )
-    return rows, solar_ctx, tuple(intervals)
-
-
-def resolve_annual_series(
-    birth: datetime, zone: str, periods: list[dict], element: str, horizon: int = 120
-) -> ResolvedAnnualSeries:
-    """Resolve explicit Lichun intervals across the requested horizon."""
-    birth_year = get_bazi_year(birth, zone)
-    rows, solar_ctx, intervals = _build_annual_series_data(
-        birth,
-        zone,
-        periods,
-        element,
-        horizon,
-        include_intervals=True,
-        need_row_timestamps=True,
-    )
-    record: dict[str, object] = {
-        "element": element,
-        "rows": rows,
-        "year_boundary": "lichun",
-        "birth_pillar_year": birth_year,
-        "age_policy": "sexagenary_year_ordinal; not_elapsed_age_or_lunar_new_year_age",
-        "solar_context": solar_ctx,
-    }
-    return ResolvedAnnualSeries(record, intervals)
+    return rows, solar_ctx
 
 
 def _resolve_queried_interval(
@@ -795,13 +708,12 @@ def build_canping_timing(
     birth_year = get_bazi_year(birth, zone)
     horizon = 120
     has_window = window_start is not None or window_end is not None
-    rows, solar_ctx, _ = _build_annual_series_data(
+    rows, solar_ctx = _build_annual_series_data(
         birth,
         zone,
         periods,
         element,
         horizon,
-        include_intervals=False,
         need_row_timestamps=has_window,
     )
 

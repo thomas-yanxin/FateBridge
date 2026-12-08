@@ -15,7 +15,6 @@ from importlib.resources import files
 from pydantic import TypeAdapter
 from typing_extensions import NotRequired, TypedDict
 
-from fatebridge.core.astro.julian_day import _datetime_from_julian_day
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.utc_policy import leap_table
 from fatebridge.utils.civil_time import CivilPoint
@@ -67,17 +66,6 @@ def historical_utc_table() -> HistoricalUTCTable:
 def utc1960_table() -> HistoricalUTCTable:
     return _UTC_TABLE_ADAPTER.validate_json(
         files("fatebridge.data").joinpath("knowledge/utc-1960.json").read_bytes()
-    )
-
-
-def historical_utc_source(moment: datetime) -> HistoricalUTCTable:
-    """Select the historical coefficient source by the UTC calendar year."""
-    if moment.utcoffset() is None:
-        raise ValueError("Historical UTC requires an aware datetime")
-    return (
-        utc1960_table()
-        if moment.astimezone(timezone.utc).year == 1960
-        else historical_utc_table()
     )
 
 
@@ -154,12 +142,6 @@ def _date(value: str) -> datetime:
     return datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
 
 
-def historical_tai_minus_utc(moment: datetime) -> float | None:
-    """Round the published affine offset once, after exact UTC evaluation."""
-    offset = historical_tai_minus_utc_exact(moment)
-    return None if offset is None else float(offset)
-
-
 def historical_tai_minus_utc_exact(moment: datetime) -> Fraction | None:
     """One published-decimal offset for scalar and exact-point consumers."""
     if moment.utcoffset() is None:
@@ -184,28 +166,6 @@ def historical_tai_minus_utc_exact(moment: datetime) -> Fraction | None:
             "UTC clock label was removed by a historical negative adjustment"
         )
     return interval.offset_at_start + (day - interval.start_day) * interval.rate
-
-
-def historical_utc_to_tt_point(moment: datetime) -> TTInstant | None:
-    """Encode a covered UTC label with the same exact published offset."""
-    offset = historical_tai_minus_utc_exact(moment)
-    return (
-        None
-        if offset is None
-        else TTInstant.from_utc(moment, tai_minus_utc_seconds=offset)
-    )
-
-
-def historical_utc_from_tt(
-    jd_tt: float | TTInstant, *, nominal_boundaries: bool = False
-) -> datetime | None:
-    """Use one point inverse; nominal encoded midnights are explicit policy."""
-    point = historical_utc_point_from_tt(jd_tt, nominal_boundaries=nominal_boundaries)
-    return (
-        None
-        if point is None
-        else _datetime_from_julian_day(point.day, before=point.excluded_before)
-    )
 
 
 def historical_utc_point_from_tt(

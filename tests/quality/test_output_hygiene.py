@@ -607,6 +607,8 @@ def test_unknown_birth_time_invariants_across_all_supported_tools() -> None:
             },
             {"complete", "partial"},
         ),
+        ("cross_tradition_profile", dict(base_person), {"partial"}),
+        ("cross_tradition_compatibility", dict(pair_person), {"partial"}),
     ]
     discovered_unknown_tools = {
         spec.name
@@ -627,3 +629,118 @@ def test_unknown_birth_time_invariants_across_all_supported_tools() -> None:
         assert out.get("status") in allowed_statuses, (tool_name, out)
         assert isinstance(out.get("coverage"), dict), (tool_name, out)
         assert not _walk_forbidden_keys(out), (tool_name, _walk_forbidden_keys(out))
+
+
+def _walk_schema_matching_keys(
+    schema: dict[str, Any],
+    defs: dict[str, Any],
+    predicate: Any,
+    *,
+    path: str = "",
+    seen: frozenset[str] = frozenset(),
+) -> list[str]:
+    hits: list[str] = []
+    if "$ref" in schema:
+        ref = schema["$ref"].split("/")[-1]
+        if ref in seen:
+            return hits
+        return _walk_schema_matching_keys(
+            defs.get(ref, {}), defs, predicate, path=path, seen=seen | {ref}
+        )
+    for key, prop in schema.get("properties", {}).items():
+        next_path = f"{path}.{key}" if path else key
+        if predicate(key):
+            hits.append(next_path)
+        if isinstance(prop, dict):
+            hits.extend(
+                _walk_schema_matching_keys(
+                    prop, defs, predicate, path=next_path, seen=seen
+                )
+            )
+    for sub_key in ("items", "additionalProperties"):
+        sub = schema.get(sub_key)
+        if isinstance(sub, dict):
+            hits.extend(
+                _walk_schema_matching_keys(sub, defs, predicate, path=path, seen=seen)
+            )
+    for comb in ("anyOf", "oneOf", "allOf"):
+        for opt in schema.get(comb, ()):
+            if isinstance(opt, dict):
+                hits.extend(
+                    _walk_schema_matching_keys(
+                        opt, defs, predicate, path=path, seen=seen
+                    )
+                )
+    return hits
+
+
+def _walk_runtime_matching_keys(
+    node: object, predicate: Any, prefix: str = ""
+) -> list[str]:
+    hits: list[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            key_str = str(key)
+            path = f"{prefix}.{key_str}" if prefix else key_str
+            if predicate(key_str):
+                hits.append(path)
+            hits.extend(_walk_runtime_matching_keys(value, predicate, path))
+    elif isinstance(node, list):
+        for idx, item in enumerate(node):
+            hits.extend(
+                _walk_runtime_matching_keys(item, predicate, f"{prefix}[{idx}]")
+            )
+    return hits
+
+
+def test_no_certified_keys_in_schemas_or_outputs() -> None:
+    """No output contract schema or runtime tool output (default or full) may emit *_certified keys."""
+    is_certified = lambda key: key.endswith("_certified")
+    schema_leaks: dict[str, list[str]] = {}
+    runtime_leaks: dict[str, list[str]] = {}
+
+    for spec in all_catalog():
+        assert spec.output_model is not None, spec.name
+        schema = spec.output_model.model_json_schema()
+        schema_hits = sorted(
+            set(
+                _walk_schema_matching_keys(
+                    schema, schema.get("$defs", {}), is_certified
+                )
+            )
+        )
+        if schema_hits:
+            schema_leaks[spec.name] = schema_hits
+
+        args = dict(example_input(spec) or {})
+        for label, payload in (
+            ("default", run_tool_api(spec.name, args)),
+            ("full", run_tool_api(spec.name, args, include=["*"])),
+        ):
+            hits = _walk_runtime_matching_keys(payload, is_certified)
+            if hits:
+                runtime_leaks[f"{spec.name}({label})"] = hits[:10]
+
+    assert not schema_leaks, f"*_certified keys in output schemas: {schema_leaks}"
+    assert not runtime_leaks, f"*_certified keys in runtime outputs: {runtime_leaks}"
+
+
+def test_guolao_chart_retains_de_sha_and_jie_sha() -> None:
+    """guolao_chart must retain de_sha (的杀) and jie_sha (劫杀) in runtime output."""
+    spec = next(s for s in all_catalog() if s.name == "guolao_chart")
+    out = run_tool_api("guolao_chart", dict(example_input(spec) or {}), include=["*"])
+    assert {"de_sha", "jie_sha"} <= set(out["god_sign_index"])
+    assert {"de_sha", "jie_sha"} <= set(out["god_positions"]["branches"])
+
+
+def test_semantic_tool_aliases_exist_in_catalog() -> None:
+    """Every tool name referenced in _SEMANTIC_TOOL_ALIASES must exist in all_catalog()."""
+    from fatebridge.utils.errors import _SEMANTIC_TOOL_ALIASES
+
+    catalog_names = {spec.name for spec in all_catalog()}
+    missing = {
+        alias: [tool for tool in targets if tool not in catalog_names]
+        for alias, targets in _SEMANTIC_TOOL_ALIASES.items()
+        if any(tool not in catalog_names for tool in targets)
+    }
+    assert not missing, f"Drifted tool names in _SEMANTIC_TOOL_ALIASES: {missing}"

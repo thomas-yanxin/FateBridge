@@ -12,6 +12,7 @@ from fatebridge.application.bindings import (
 )
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
+    ConditionalSubjectFieldFilter,
     OmitView,
     OutputContractError,
     ServiceResult,
@@ -151,6 +152,7 @@ SPECS: list[ToolSpec] = [
         summary="大六壬统一工具：mode=chart（四课、九宗门三传、天将与细课名）或 mode=yearly_timing（男女行年与流年课）。",
         operation_label_zh="大六壬",
         tradition="sanshi",
+        epistemic_class="symbolic_divination",
         intent=("event_divination", "timing"),
         input_modes=("event_clock", "birth_timed", "birth_date_only"),
         keywords=(
@@ -193,6 +195,25 @@ SPECS: list[ToolSpec] = [
         batch_policy=BatchInputPolicy(
             subject_mode="birth_fields",
             true_solar_time_scope="analysis",
+            conditional_subject_fields=(
+                ConditionalSubjectFieldFilter(
+                    arg_name="mode",
+                    default_value="chart",
+                    when_not_equals="yearly_timing",
+                    allowed_fields=frozenset(
+                        {
+                            "birth_year",
+                            "birth_month",
+                            "birth_day",
+                            "birth_date",
+                            "birth_calendar",
+                            "birth_is_leap_month",
+                            "name",
+                            "gender",
+                        }
+                    ),
+                ),
+            ),
         ),
     ),
     ToolSpec(
@@ -205,6 +226,7 @@ SPECS: list[ToolSpec] = [
         summary="奇门遁甲排盘：计算九宫地盘、天盘、八门、九星、八神、三奇六仪与古典格局。",
         operation_label_zh="奇门遁甲",
         tradition="sanshi",
+        epistemic_class="symbolic_divination",
         intent=("event_divination", "spatial"),
         input_modes=("event_clock", "spatial"),
         keywords=(
@@ -260,6 +282,7 @@ SPECS: list[ToolSpec] = [
         summary="太乙神数：年/月/日/时四计，返回二目、主客算、四将与规则路径；日计用金钥匙积日。",
         operation_label_zh="太乙",
         tradition="sanshi",
+        epistemic_class="symbolic_divination",
         intent=("event_divination", "timing"),
         input_modes=("event_clock",),
         keywords=(
@@ -313,6 +336,7 @@ SPECS: list[ToolSpec] = [
         summary="金口诀：按日干、月将、占时与地分起四位，含五动三动、六十四课钤及本命另课。",
         operation_label_zh="金口诀",
         tradition="sanshi",
+        epistemic_class="symbolic_divination",
         intent=("event_divination",),
         input_modes=("event_clock",),
         keywords=(
@@ -375,6 +399,7 @@ SPECS: list[ToolSpec] = [
         summary="三式合参：同盘排太乙、六壬与奇门并列五将星门神对应及异文范围；未作联合胜率或吉凶投票。",
         operation_label_zh="三式合参",
         tradition="sanshi",
+        epistemic_class="symbolic_divination",
         intent=("event_divination",),
         input_modes=("event_clock",),
         keywords=(

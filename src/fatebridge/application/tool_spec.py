@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from threading import Lock
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple, Protocol, runtime_checkable
 
 from typing_extensions import NotRequired, TypedDict
@@ -13,6 +14,7 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel
 
+    from fatebridge.core.receipt_models import EpistemicClass
     from fatebridge.utils.birth_input import PersonInfo
 
 ServiceResult = dict[str, Any]
@@ -154,6 +156,25 @@ class RandomSeedPolicy:
 
 
 @dataclass(frozen=True)
+class ConditionalSubjectRestriction:
+    """Declarative restriction disallowing subject mapping for a specific argument value."""
+
+    arg_name: str
+    disallowed_value: object
+    message: str
+
+
+@dataclass(frozen=True)
+class ConditionalSubjectFieldFilter:
+    """Declarative field whitelist applied when an argument does not match when_not_equals."""
+
+    arg_name: str
+    default_value: object
+    when_not_equals: object
+    allowed_fields: frozenset[str]
+
+
+@dataclass(frozen=True)
 class BatchInputPolicy:
     """Declarative batch subject and shared context mapping policy for one tool."""
 
@@ -163,6 +184,7 @@ class BatchInputPolicy:
         "date_clock",
         "subject_list",
         "pair",
+        "psychometrics",
     ] = "none"
     list_field: str | None = None
     pair_prefixes: tuple[str, str] | tuple[()] = ()
@@ -171,6 +193,10 @@ class BatchInputPolicy:
     context_clock_basis_field: str | None = None
     solar_clock_bases: tuple[str, ...] = ()
     true_solar_time_scope: Literal["birth", "analysis"] = "birth"
+    psychometric_scale: str | None = None
+    psychometric_scale_field: str | None = None
+    subject_restrictions: tuple[ConditionalSubjectRestriction, ...] = ()
+    conditional_subject_fields: tuple[ConditionalSubjectFieldFilter, ...] = ()
 
 
 _UNSET_OUTPUT_MODEL: Any = object()
@@ -208,6 +234,8 @@ class ToolSpec:
     omit_views: Mapping[str, OmitView] = field(default_factory=dict)
     batch_policy: BatchInputPolicy = field(default_factory=BatchInputPolicy)
     next_tools: tuple[str, ...] = ()
+    is_birth_time_rectifier: bool = False
+    epistemic_class: EpistemicClass | None = None
 
     @property
     def default_omit(self) -> tuple[str, ...]:
@@ -277,3 +305,92 @@ class ToolSpec:
                 object.__setattr__(self, "request_model", value)
             return value
         return object.__getattribute__(self, name)
+
+
+_LunarConverterFn = Callable[..., Mapping[str, object]]
+_CanonicalProfileLoader = Callable[[], Iterable[type["BaseModel"]]]
+
+_CAPABILITY_REGISTRY_LOCK = Lock()
+_LUNAR_CONVERTER: _LunarConverterFn | None = None
+_CANONICAL_PROFILE_LOADER: _CanonicalProfileLoader | None = None
+_BIRTH_TIME_RECTIFIER_TOOL: str | None = None
+_PSYCHOMETRIC_SCALES: frozenset[str] = frozenset()
+
+
+def register_lunar_converter(converter: _LunarConverterFn) -> None:
+    """Register the lazy lunar-to-solar converter without importing batch or domain code."""
+    global _LUNAR_CONVERTER
+    with _CAPABILITY_REGISTRY_LOCK:
+        _LUNAR_CONVERTER = converter
+
+
+def registered_lunar_converter() -> _LunarConverterFn | None:
+    """Return the registered lunar-to-solar converter, if any."""
+    with _CAPABILITY_REGISTRY_LOCK:
+        return _LUNAR_CONVERTER
+
+
+def register_canonical_profile_loader(loader: _CanonicalProfileLoader) -> None:
+    """Register the lazy canonical profile model loader without importing description."""
+    global _CANONICAL_PROFILE_LOADER
+    with _CAPABILITY_REGISTRY_LOCK:
+        _CANONICAL_PROFILE_LOADER = loader
+
+
+def registered_canonical_profile_loader() -> _CanonicalProfileLoader | None:
+    """Return the registered canonical profile model loader, if any."""
+    with _CAPABILITY_REGISTRY_LOCK:
+        return _CANONICAL_PROFILE_LOADER
+
+
+def register_birth_time_rectifier(name: str | None) -> None:
+    """Register the catalog's birth-time rectification tool name."""
+    global _BIRTH_TIME_RECTIFIER_TOOL
+    with _CAPABILITY_REGISTRY_LOCK:
+        _BIRTH_TIME_RECTIFIER_TOOL = name
+
+
+def birth_time_rectifier_tool_name() -> str | None:
+    """Return the registered birth-time rectification tool name, if any."""
+    with _CAPABILITY_REGISTRY_LOCK:
+        return _BIRTH_TIME_RECTIFIER_TOOL
+
+
+def birth_time_rectifier_constraints(
+    action: str,
+    *,
+    include_discover_filter: bool = True,
+    fallback_hint: str | None = None,
+) -> dict[str, object]:
+    """Build actionable birth-time rectification constraints without hardcoding tool names."""
+    rectifier = birth_time_rectifier_tool_name()
+    if rectifier:
+        hint = (
+            f"请先用 {rectifier} {action}，或用 discover_tools(input_mode='birth_date_only') 查找支持{'未知生时' if action == '定盘' else '时间窗口'}的工具"
+            if include_discover_filter
+            else f"请先用 {rectifier} {action}，或为第二个对象提供确定的出生时刻"
+        )
+    else:
+        hint = (
+            fallback_hint
+            or "请用 discover_tools(input_mode='birth_date_only') 查找支持未知生时的工具"
+        )
+    constraints: dict[str, object] = {"hint": hint}
+    if rectifier:
+        constraints["next_tools"] = [rectifier]
+    if include_discover_filter:
+        constraints["discover_filter"] = {"input_mode": "birth_date_only"}
+    return constraints
+
+
+def register_psychometric_scales(scales: Iterable[str]) -> None:
+    """Register valid psychometric scale names declared by catalog tools."""
+    global _PSYCHOMETRIC_SCALES
+    with _CAPABILITY_REGISTRY_LOCK:
+        _PSYCHOMETRIC_SCALES = frozenset(scales)
+
+
+def registered_psychometric_scales() -> frozenset[str]:
+    """Return registered psychometric scale names."""
+    with _CAPABILITY_REGISTRY_LOCK:
+        return _PSYCHOMETRIC_SCALES

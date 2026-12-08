@@ -750,6 +750,8 @@ class WesternReturnOutput(_ReturnChartCommon, ProjectedOutput):
     analysis_type: str | None = None
     engine: str | None = None
     ephemeris_model: str | None = AUDIT_FACT
+    system: str | None = None
+    system_label: str | None = None
     natal_reference: NatalReference | None = None
     reference_datetime: str | None = None
     muntha: ReturnMuntha | None = None

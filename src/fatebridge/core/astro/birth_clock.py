@@ -369,7 +369,6 @@ def resolve_solar_epoch(
                 math.ulp(target_ut1.as_float()) * 86400, 1e-6
             ),
             "measured_eop_applied": active_ut1.get() is not None,
-            "clock_accuracy_certified": False,
             "swisseph_version": str(runtime.swe.version),
             "source_sections": "9.2, 9.4; apparent solar hour-angle expression",
         }

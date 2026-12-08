@@ -12,6 +12,7 @@ from fatebridge.core.jyotish.ephemeris import AyanamsaMode
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
 from fatebridge.core.requests.birth import (
     PersonPairBirthDateShorthandMixin,
+    PersonPairBirthTimeShorthandMixin,
     PersonPairBirthTimeWindowMixin,
 )
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
@@ -41,6 +42,7 @@ from fatebridge.utils.places import resolve_place_location
 
 
 class TwoPersonCompatibilityRequest(
+    PersonPairBirthTimeShorthandMixin,
     PersonPairBirthTimeWindowMixin,
     PersonPairBirthDateShorthandMixin,
     FateBridgeBaseRequest,
@@ -231,6 +233,7 @@ class TwoPersonCompatibilityRequest(
 
 
 class SukuyoCompatibilityRequest(
+    PersonPairBirthTimeShorthandMixin,
     PersonPairBirthTimeWindowMixin,
     PersonPairBirthDateShorthandMixin,
     FateBridgeBaseRequest,
@@ -312,6 +315,11 @@ class SukuyoCompatibilityRequest(
         default=None,
         description="第一人出生时区，省略默认+08:00；按calendar_basis转换，不因日本参考自动改成东京",
     )
+    person1_birth_utc_offset: str | None = Field(
+        default=None,
+        strict=True,
+        description="第一人已确认的出生民用 UTC 偏移（±HH:MM 或 ±HH:MM:SS），用于消歧重复钟时。",
+    )
     person2_name: str | None = Field(
         default=None, description="Second person name / label"
     )
@@ -341,6 +349,11 @@ class SukuyoCompatibilityRequest(
     person2_birth_timezone: str | None = Field(
         default=None,
         description="第二人出生时区，省略默认+08:00；按calendar_basis转换，不因日本参考自动改成东京",
+    )
+    person2_birth_utc_offset: str | None = Field(
+        default=None,
+        strict=True,
+        description="第二人已确认的出生民用 UTC 偏移（±HH:MM 或 ±HH:MM:SS），用于消歧重复钟时。",
     )
 
     @model_validator(mode="after")
@@ -461,6 +474,7 @@ def _validate_pair_birth_clock(
 
 
 class VedicCompatibilityRequest(
+    PersonPairBirthTimeShorthandMixin,
     PersonPairBirthTimeWindowMixin,
     PersonPairBirthDateShorthandMixin,
     FateBridgeBaseRequest,
@@ -612,6 +626,7 @@ class VedicCompatibilityRequest(
 
 
 class ZiweiCompatibilityRequest(
+    PersonPairBirthTimeShorthandMixin,
     PersonPairBirthTimeWindowMixin,
     PersonPairBirthDateShorthandMixin,
     FateBridgeBaseRequest,

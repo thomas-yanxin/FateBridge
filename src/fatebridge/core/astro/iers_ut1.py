@@ -93,7 +93,6 @@ class C04Receipt(TypedDict):
     celestial_pole_offsets_applied: bool
     subdaily_tides_applied: bool
     interpolation_error_bound_seconds: None
-    absolute_accuracy_certified: bool
     epoch_scope: str
     scope: str
 
@@ -405,7 +404,6 @@ class C04Table:
             "celestial_pole_offsets_applied": False,
             "subdaily_tides_applied": True,
             "interpolation_error_bound_seconds": None,
-            "absolute_accuracy_certified": False,
             "epoch_scope": (
                 "UT1-dependent epochs require source coverage without extrapolation or fallback; "
                 "geocentric TT positions and longitude-event trials do not require UT1."

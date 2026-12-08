@@ -242,7 +242,6 @@ def test_jpl_default_dest_and_auto_discovery_guidance(
             "end_julian_day_tdb": 1.0,
             "de_number": 441,
             "file_content_verified": True,
-            "astronomical_accuracy_certified": False,
         },
     )
     assert prepare.main(["--verify-only"]) == 0

@@ -59,7 +59,7 @@ from fatebridge.utils.birth_time_window import (
     parse_hhmm_minutes,
     shichen_candidates_for_window,
 )
-from fatebridge.utils.civil_clock import resolve_civil_clock
+from fatebridge.utils.civil_clock import OFFSET, resolve_civil_clock
 from fatebridge.utils.civil_time import parse_strict_date_text
 from fatebridge.utils.data import BRANCH_HIDDEN_STEMS, get_shishen
 from fatebridge.utils.errors import LocalClockError, ParameterError
@@ -71,6 +71,29 @@ from fatebridge.utils.timezones import (
 )
 
 
+def _parse_expected_utc_offset(birth_utc_offset: str) -> timedelta:
+    match = (
+        OFFSET.fullmatch(birth_utc_offset.strip())
+        if type(birth_utc_offset) is str
+        else None
+    )
+    if match is None:
+        raise ParameterError(
+            "birth_utc_offset须为±HH:MM或±HH:MM:SS",
+            [{"path": "birth_utc_offset", "code": "invalid_utc_offset"}],
+            status_code=400,
+        )
+    sign, hour, minute, second = match.groups()
+    h, m, s = int(hour), int(minute), int(second or 0)
+    if h >= 24 or m >= 60 or s >= 60:
+        raise ParameterError(
+            "birth_utc_offset超出有效UTC偏移范围",
+            [{"path": "birth_utc_offset", "code": "invalid_utc_offset"}],
+            status_code=400,
+        )
+    return timedelta(hours=h, minutes=m, seconds=s) * (1 if sign == "+" else -1)
+
+
 def _resolve_slot_local_clock(
     year: int,
     month: int,
@@ -78,6 +101,8 @@ def _resolve_slot_local_clock(
     hour: int,
     minute: int,
     timezone_name: str,
+    *,
+    birth_utc_offset: str | None = None,
 ) -> datetime:
     wall = datetime(year, month, day, hour, minute, 0)
     try:
@@ -89,6 +114,14 @@ def _resolve_slot_local_clock(
     except LocalClockError as exc:
         zone = parse_timezone_name(timezone_name)
         if exc.code == "ambiguous_local_time":
+            if birth_utc_offset is not None:
+                return resolve_civil_clock(
+                    wall,
+                    timezone_name,
+                    explicit_offset=birth_utc_offset,
+                    offset_field="birth_utc_offset",
+                    timezone_field="birth_timezone",
+                )
             candidate = wall.replace(tzinfo=zone, fold=0)
             validate_local_clock(candidate, allow_ambiguous=True)
             return candidate
@@ -246,6 +279,7 @@ def _inject_jie_crossing_slots(
     birth_month: int,
     birth_day: int,
     tz_name: str,
+    birth_utc_offset: str | None = None,
     min_min: int,
     max_min: int,
 ) -> list[ShichenSlot]:
@@ -278,7 +312,13 @@ def _inject_jie_crossing_slots(
 
         def _slot_local(s: ShichenSlot) -> datetime:
             return _resolve_slot_local_clock(
-                birth_year, birth_month, birth_day, s["hour"], s["minute"], tz_name
+                birth_year,
+                birth_month,
+                birth_day,
+                s["hour"],
+                s["minute"],
+                tz_name,
+                birth_utc_offset=birth_utc_offset,
             )
 
         in_seg = [
@@ -298,7 +338,13 @@ def _inject_jie_crossing_slots(
             cand_min = max(seg_start, min(seg_end, cand_dt.hour * 60 + cand_dt.minute))
             ch, cm = divmod(cand_min, 60)
             probe_dt = _resolve_slot_local_clock(
-                birth_year, birth_month, birth_day, ch, cm, tz_name
+                birth_year,
+                birth_month,
+                birth_day,
+                ch,
+                cm,
+                tz_name,
+                birth_utc_offset=birth_utc_offset,
             )
             if (is_post and probe_dt <= crossing_local) or (
                 not is_post and probe_dt >= crossing_local
@@ -330,6 +376,7 @@ def calculate_birth_time_rectification(
     birth_day: int,
     birth_place: str | None = None,
     birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
     birth_longitude: float | None = None,
     birth_latitude: float | None = None,
     name: str | None = None,
@@ -362,6 +409,11 @@ def calculate_birth_time_rectification(
             [{"path": "life_events", "code": "max_length"}],
         )
 
+    expected_offset_delta = (
+        _parse_expected_utc_offset(birth_utc_offset)
+        if birth_utc_offset is not None
+        else None
+    )
     tz_name, eff_lon, eff_lat = _resolve_location_and_timezone(
         birth_place=birth_place,
         birth_timezone=birth_timezone,
@@ -454,9 +506,29 @@ def calculate_birth_time_rectification(
             birth_month=birth_month,
             birth_day=birth_day,
             tz_name=tz_name,
+            birth_utc_offset=birth_utc_offset,
             min_min=min_min,
             max_min=max_min,
         )
+    slot_clocks = [
+        _resolve_slot_local_clock(
+            birth_year,
+            birth_month,
+            birth_day,
+            slot["hour"],
+            slot["minute"],
+            tz_name,
+            birth_utc_offset=birth_utc_offset,
+        )
+        for slot in slots
+    ]
+    if expected_offset_delta is not None and slot_clocks:
+        if not any(dt.utcoffset() == expected_offset_delta for dt in slot_clocks):
+            raise ParameterError(
+                "birth_utc_offset 与候选时辰范围内的 birth_timezone 偏移冲突",
+                [{"path": "birth_utc_offset", "code": "conflicting_utc_offset"}],
+                status_code=400,
+            )
     events = _normalize_events(life_events)
 
     candidates_out: list[dict[str, object]] = []
@@ -470,13 +542,8 @@ def calculate_birth_time_rectification(
         if field_path not in unavailable_fields:
             unavailable_fields.append(field_path)
 
-    for slot in slots:
+    for slot, local_dt in zip(slots, slot_clocks, strict=True):
         slot_id = slot["slot_id"]
-        slot_hour = slot["hour"]
-        slot_minute = slot["minute"]
-        local_dt = _resolve_slot_local_clock(
-            birth_year, birth_month, birth_day, slot_hour, slot_minute, tz_name
-        )
         slot_off = local_dt.utcoffset()
         slot_offset_str = format_utc_offset(slot_off) if slot_off is not None else None
 

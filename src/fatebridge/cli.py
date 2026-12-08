@@ -803,6 +803,9 @@ def run(argv: list[str] | None = None) -> int:
                     source_specs,
                     tools=tools_csv,
                     detail=args.detail,
+                    include_output_schema=bool(
+                        getattr(args, "include_output_schema", False)
+                    ),
                     **filters,
                 )
                 if catalog.get("detail") == "full" or (

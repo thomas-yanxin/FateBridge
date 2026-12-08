@@ -22,7 +22,7 @@
 
 FateBridge 为 AI 应用提供本地术数、占星与心理测量计算，通过 **MCP、REST API、CLI 与 Python SDK** 返回结构化事实、时间口径与运行回执。对话模型和界面由接入应用提供，计算服务无需 LLM API Key。
 
-当前源码提供 **60 个业务 REST 路由**（另提供 `/api/batch` 批处理入口，并在 `/mcp` 挂载 Streamable HTTP MCP 入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **60 项业务能力**，覆盖 **13 个 family**。目录共有 60 条记录，CLI 可执行 60 条。实时接口与参数请直接通过 `fatebridge discover`、`GET /api/tools` 或 MCP `discover_tools` 查询。
+当前源码提供 **62 个业务 REST 路由**（另提供 `/api/batch` 批处理入口，并在 `/mcp` 挂载 Streamable HTTP MCP 入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **62 项业务能力**，覆盖 **13 个 family**。目录共有 62 条记录，CLI 可执行 62 条。实时接口与参数请直接通过 `fatebridge discover`、`GET /api/tools` 或 MCP `discover_tools` 查询。
 
 ## 60 秒快速开始
 

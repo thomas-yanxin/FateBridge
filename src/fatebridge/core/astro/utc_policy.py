@@ -37,15 +37,8 @@ class UTCDefinitionRecord(TypedDict):
     nominal_mapping_basis: str
     continuous_utc_effective_date: str
     maximum_abs_ut1_minus_utc_seconds: int
-    future_actual_policy_guaranteed: Literal[False]
-    clock_realization_accuracy_certified: Literal[False]
     source_refs: list[UTCDefinitionSource]
     scope: str
-
-
-class UTCDefinitionEvidence(TypedDict):
-    policy_id: str
-    leap_table_expires_at: str
 
 
 @lru_cache(maxsize=1)
@@ -67,14 +60,6 @@ def utc_definition_source() -> UTCDefinitionRecord:
         .read_bytes(),
         strict=True,
     )
-
-
-def utc_definition_evidence() -> UTCDefinitionEvidence:
-    """Identify the reference policy and the loaded offset table's expiry."""
-    return {
-        "policy_id": utc_definition_source()["policy_id"],
-        "leap_table_expires_at": leap_table()["expires_at"],
-    }
 
 
 def default_delta_t_flag(julian_day_ut1: float, swieph_flag: int) -> int:

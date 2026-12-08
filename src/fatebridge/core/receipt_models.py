@@ -1,16 +1,28 @@
 """Shared execution receipt output contracts, independent of domain models."""
 
-from pydantic import JsonValue
+from typing import Literal, get_args
+
+from pydantic import JsonValue, field_validator
 
 from fatebridge.core.contracts.base import PartialOutput, audit_field
 from fatebridge.core.public_output import AUDIT_TIER_EXTRA_KEY, AUDIT_TIER_VALUE
 
 Object = dict[str, JsonValue]
+EpistemicClass = Literal[
+    "empirical_psychometrics",
+    "reference_lookup",
+    "symbolic_astronomical",
+    "symbolic_calendrical",
+    "symbolic_divination",
+    "cross_tradition_composite",
+]
+EPISTEMIC_CLASSES: frozenset[str] = frozenset(get_args(EpistemicClass))
 
 
 class RunMetadata(PartialOutput):
     run_id: str | None = audit_field(full_result="non_null")
     tool_name: str | None = audit_field()
+    epistemic_class: str | None = None
     generated_at: str | None = audit_field(full_result="non_null")
     engine: str | None = audit_field(full_result="non_null")
     engine_is_approximate: bool | None = None
@@ -26,6 +38,13 @@ class RunMetadata(PartialOutput):
     has_conflicts: bool | None = None
     unavailable_fields: list[str] | None = None
     next_tools: list[str] | None = None
+
+    @field_validator("epistemic_class")
+    @classmethod
+    def _validate_epistemic_class(cls, value: str | None) -> str | None:
+        if value is not None and value not in EPISTEMIC_CLASSES:
+            raise ValueError(f"Unknown epistemic_class: {value!r}")
+        return value
 
 
 RECEIPT_TELEMETRY_KEYS: frozenset[str] = frozenset(

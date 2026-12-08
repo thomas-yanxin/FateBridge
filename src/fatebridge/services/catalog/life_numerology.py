@@ -29,6 +29,7 @@ SPECS: list[ToolSpec] = [
         ),
         operation_label_zh="生命灵数",
         tradition="numerology",
+        epistemic_class="symbolic_calendrical",
         intent=("natal", "timing", "compatibility"),
         input_modes=("birth_date_only", "pair_birth"),
         keywords=(

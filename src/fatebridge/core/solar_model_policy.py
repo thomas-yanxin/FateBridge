@@ -250,14 +250,3 @@ def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
             )
         return mode, "native_de440_unavailable", *_de441_fallback_cache_token()
     return mode, MODEL_ID
-
-
-def solar_model_environment_receipt(
-    *, resolve_source: bool = True, observed_de440_models: list[str] | None = None
-) -> dict[str, Any]:
-    """Minimal solar model mode summary without prose walls."""
-    mode = solar_model_policy()
-    receipt: dict[str, Any] = {"mode": mode}
-    if observed_de440_models:
-        receipt["observed_model_ids"] = sorted(set(observed_de440_models))
-    return receipt

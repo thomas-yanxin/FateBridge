@@ -180,7 +180,7 @@ def _walk_json_schema(
 def test_input_schemas_strict_snake_case_keys_enums_and_no_legacy_fields() -> None:
     """Every registered ToolSpec input schema uses strict snake_case properties & enums and zero legacy fields."""
     catalog = all_catalog()
-    assert len(catalog) == 60
+    assert len(catalog) == 62
 
     non_snake_properties: list[tuple[str, str, str]] = []
     non_snake_enums: list[tuple[str, str, str]] = []
@@ -582,3 +582,210 @@ def test_no_single_value_literal_zero_choice_request_fields() -> None:
             if bad:
                 offenders.append((spec.name, fname, val))
     assert not offenders, f"Single-value Literal request fields found: {offenders}"
+
+
+def test_timed_birth_input_symmetry() -> None:
+    """Every timed birth or timezone-bearing request accepts symmetric shorthand/offset fields."""
+    prefixes = ("", "person1_", "person2_", "inner_", "outer_")
+    missing_birth_time: list[tuple[str, str]] = []
+    missing_utc_offset: list[tuple[str, str]] = []
+    for spec in all_catalog():
+        fields = spec.request_model.model_fields
+        for prefix in prefixes:
+            if f"{prefix}birth_hour" in fields and f"{prefix}birth_time" not in fields:
+                missing_birth_time.append((spec.name, f"{prefix}birth_time"))
+            if (
+                f"{prefix}birth_timezone" in fields
+                and f"{prefix}birth_utc_offset" not in fields
+            ):
+                missing_utc_offset.append((spec.name, f"{prefix}birth_utc_offset"))
+    assert (
+        not missing_birth_time
+    ), f"Timed birth tools missing birth_time: {missing_birth_time}"
+    assert (
+        not missing_utc_offset
+    ), f"Birth-timezone tools missing birth_utc_offset: {missing_utc_offset}"
+
+    spec_by_name = {spec.name: spec for spec in all_catalog()}
+    single_cases: list[tuple[str, dict[str, object]]] = [
+        (
+            "cross_tradition_timeline",
+            {
+                "birth_date": "1992-05-15",
+                "birth_time": "14:30",
+                "birth_place": "北京",
+                "window_start": "2026-01-01",
+                "window_end": "2026-12-31",
+            },
+        ),
+        (
+            "human_design",
+            {"birth_date": "1992-05-15", "birth_time": "14:30", "birth_place": "北京"},
+        ),
+        (
+            "vedic_chart",
+            {"birth_date": "1992-05-15", "birth_time": "14:30", "birth_place": "北京"},
+        ),
+        (
+            "vimshottari_dasha",
+            {
+                "birth_date": "1992-05-15",
+                "birth_time": "14:30",
+                "birth_place": "北京",
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+            },
+        ),
+        (
+            "guolao_chart",
+            {"birth_date": "1992-05-15", "birth_time": "14:30", "birth_place": "北京"},
+        ),
+        (
+            "liuren",
+            {
+                "mode": "yearly_timing",
+                "birth_date": "1992-05-15",
+                "birth_time": "14:30",
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+                "analysis_hour": 10,
+                "analysis_place": "北京",
+            },
+        ),
+        (
+            "canping",
+            {
+                "birth_date": "1992-05-15",
+                "birth_time": "14:30",
+                "birth_place": "北京",
+                "gender": "male",
+            },
+        ),
+        (
+            "heluo",
+            {
+                "birth_date": "1992-05-15",
+                "birth_time": "14:30",
+                "birth_place": "北京",
+                "gender": "male",
+            },
+        ),
+        (
+            "fengshui_minggua",
+            {"birth_date": "1992-05-15", "birth_time": "14:30", "birth_place": "北京"},
+        ),
+    ]
+    for tool_name, payload in single_cases:
+        model = spec_by_name[tool_name].request_model.model_validate(payload)
+        assert getattr(model, "birth_hour") == 14, tool_name
+        assert getattr(model, "birth_minute") == 30, tool_name
+        if hasattr(model, "service_inputs"):
+            assert "birth_time" not in model.service_inputs(), tool_name
+
+    pair_cases: list[tuple[str, dict[str, object], tuple[str, str]]] = [
+        (
+            "bazi_compatibility",
+            {
+                "person1_birth_date": "1992-05-15",
+                "person1_birth_time": "14:30",
+                "person1_birth_place": "北京",
+                "person2_birth_date": "1993-08-20",
+                "person2_birth_time": "08:45",
+                "person2_birth_place": "上海",
+            },
+            ("person1_", "person2_"),
+        ),
+        (
+            "sukuyo_compatibility",
+            {
+                "person1_birth_date": "1992-05-15",
+                "person1_birth_time": "14:30",
+                "person1_birth_timezone": "Asia/Shanghai",
+                "person2_birth_date": "1993-08-20",
+                "person2_birth_time": "08:45",
+                "person2_birth_timezone": "Asia/Shanghai",
+            },
+            ("person1_", "person2_"),
+        ),
+        (
+            "vedic_compatibility",
+            {
+                "person1_birth_date": "1992-05-15",
+                "person1_birth_time": "14:30",
+                "person1_birth_place": "北京",
+                "person2_birth_date": "1993-08-20",
+                "person2_birth_time": "08:45",
+                "person2_birth_place": "上海",
+            },
+            ("person1_", "person2_"),
+        ),
+        (
+            "ziwei_compatibility",
+            {
+                "person1_birth_date": "1992-05-15",
+                "person1_birth_time": "14:30",
+                "person1_birth_place": "北京",
+                "person2_birth_date": "1993-08-20",
+                "person2_birth_time": "08:45",
+                "person2_birth_place": "上海",
+            },
+            ("person1_", "person2_"),
+        ),
+        (
+            "relationship_chart",
+            {
+                "inner_birth_date": "1992-05-15",
+                "inner_birth_time": "14:30",
+                "inner_birth_place": "北京",
+                "outer_birth_date": "1993-08-20",
+                "outer_birth_time": "08:45",
+                "outer_birth_place": "上海",
+            },
+            ("inner_", "outer_"),
+        ),
+    ]
+    for tool_name, payload, (p1, p2) in pair_cases:
+        model = spec_by_name[tool_name].request_model.model_validate(payload)
+        assert getattr(model, f"{p1}birth_hour") == 14, tool_name
+        assert getattr(model, f"{p1}birth_minute") == 30, tool_name
+        assert getattr(model, f"{p2}birth_hour") == 8, tool_name
+        assert getattr(model, f"{p2}birth_minute") == 45, tool_name
+        if hasattr(model, "service_inputs"):
+            dumped = model.service_inputs()
+            assert f"{p1}birth_time" not in dumped, tool_name
+            assert f"{p2}birth_time" not in dumped, tool_name
+
+
+def test_sukuyo_and_rectification_birth_utc_offset_execution() -> None:
+    """Sukuyo compatibility and birth_time_rectification honor birth_utc_offset."""
+    sukuyo_out = fatebridge.run(
+        "sukuyo_compatibility",
+        {
+            "person1_birth_date": "2023-11-05",
+            "person1_birth_time": "01:30",
+            "person1_birth_timezone": "America/New_York",
+            "person1_birth_utc_offset": "-05:00",
+            "person2_birth_date": "1993-08-20",
+            "person2_birth_time": "08:45",
+            "person2_birth_timezone": "Asia/Shanghai",
+            "person2_birth_utc_offset": "+08:00",
+        },
+        include=["calendar"],
+    )
+    assert sukuyo_out["person1"]["natal_su27"]
+    assert sukuyo_out["person1"]["calendar"]["input_datetime"].endswith("-05:00")
+
+    rect_out = fatebridge.run(
+        "birth_time_rectification",
+        {
+            "birth_date": "2023-11-05",
+            "birth_timezone": "America/New_York",
+            "birth_utc_offset": "-05:00",
+            "birth_time_window": ["01:00", "01:59"],
+            "traditions": ["bazi"],
+        },
+        include=["candidates"],
+    )
+    assert rect_out["candidates"][0]["local_datetime"].endswith("-05:00")

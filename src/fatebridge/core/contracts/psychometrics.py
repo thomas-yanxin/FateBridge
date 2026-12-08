@@ -12,6 +12,7 @@ from fatebridge.core.contracts.base import (
     PartialOutput,
     ProjectedOutput,
 )
+from fatebridge.core.contracts.epistemic import PsychometricCoverageOutput
 from fatebridge.core.psychometrics.engine import DimensionStatus, Keying, ScaleStatus
 from fatebridge.core.psychometrics.enneagram import (
     EnneagramCenter,
@@ -129,6 +130,8 @@ class IpipBigFiveOutput(ProjectedOutput):
     domains: dict[str, IpipDomainScoreOutput] | None = None
     neuroticism_mirror: IpipNeuroticismMirrorOutput | None = None
     response_diagnostics: ResponseDiagnosticsOutput | None = None
+    coverage: PsychometricCoverageOutput | None = None
+    unavailable_fields: list[str] | None = None
     item_breakdown: list[IpipItemBreakdownOutput] | None = None
     provenance: IpipScaleProvenance | None = None
 
@@ -217,6 +220,8 @@ class JungianTypeOutput(ProjectedOutput):
     cognitive_function_stack: list[CognitiveFunctionOutput] | None = None
     engineering_indices: JungianEngineeringIndicesOutput | None = None
     response_diagnostics: ResponseDiagnosticsOutput | None = None
+    coverage: PsychometricCoverageOutput | None = None
+    unavailable_fields: list[str] | None = None
     item_breakdown: list[JungianItemBreakdownOutput] | None = None
     norms_available: bool | None = None
     provenance: JungianScaleProvenance | None = None
@@ -311,6 +316,8 @@ class RomanticCompetenceOutput(ProjectedOutput):
     composite: RomanticCompositeOutput | None = None
     engineering_indices: RomanticEngineeringIndicesOutput | None = None
     response_diagnostics: ResponseDiagnosticsOutput | None = None
+    coverage: PsychometricCoverageOutput | None = None
+    unavailable_fields: list[str] | None = None
     item_breakdown: list[RomanticItemBreakdownOutput] | None = None
     norms_available: bool | None = None
     provenance: RomanticScaleProvenance | None = None
@@ -449,5 +456,7 @@ class EnneagramOutput(ProjectedOutput):
     triad_profiles: EnneagramTriadProfilesOutput | None = None
     ranking: list[EnneagramRankEntryOutput] | None = None
     response_diagnostics: ResponseDiagnosticsOutput | None = None
+    coverage: PsychometricCoverageOutput | None = None
+    unavailable_fields: list[str] | None = None
     item_breakdown: list[EnneagramItemBreakdownOutput] | None = None
     provenance: EnneagramScaleProvenance | None = None

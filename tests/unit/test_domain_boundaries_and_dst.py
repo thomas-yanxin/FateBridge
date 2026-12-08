@@ -1,4 +1,4 @@
-"""Behavior regression tests for Wave 1 domain accuracy, DST, and boundary fixes."""
+"""Behavior regression tests for domain accuracy, DST, and boundary fixes."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def test_antimeridian_true_solar_time_preserves_calendar_day() -> None:
     assert ny_sh["longitude_correction_minutes"] < -700.0
 
 
-def test_date_window_search_wave1_fixes() -> None:
+def test_date_window_search_domain_boundaries_and_dst() -> None:
     # 4a: south_node works directly in western filter
     sn = fatebridge.run(
         "date_window_search",

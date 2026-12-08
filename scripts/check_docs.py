@@ -123,11 +123,6 @@ def inspect_markdown(text: str) -> Document:
 def markdown_paths() -> list[Path]:
     """Return sorted maintained Markdown files checked by the documentation linter."""
     paths = set(ROOT.glob("*.md"))
-    paths.update(
-        path
-        for path in (ROOT / "scripts/README.md", ROOT / "tests/README.md")
-        if path.is_file()
-    )
     root_dir = ROOT / "docs"
     if root_dir.is_dir():
         for current, directories, files in os.walk(root_dir, followlinks=False):

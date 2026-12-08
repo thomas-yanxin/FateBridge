@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from fractions import Fraction
 from typing import Any, DefaultDict, Literal, Mapping
 
@@ -1196,46 +1196,4 @@ def analyze_elements_and_structure(
         "strength_eval": strength_eval,
         "harmony_patterns": harmony_patterns,
         "clash_patterns": clash_patterns,
-    }
-
-
-def build_sensitivity_report(
-    pillars: Pillars,
-    *,
-    changsheng_school: ChangshengSchool = "fire_earth_same_palace",
-) -> dict[str, Any]:
-    """Optional parameter sensitivity check (only computed when requested for audit)."""
-    phases = seasonal_phases(pillars["month"][1])
-    base = evaluate_strength_policy(
-        pillars, phases, DEFAULT_POLICY, changsheng_school=changsheng_school
-    )
-    variants = []
-    for field in (
-        "branch_budget",
-        "month_multiplier",
-        "seasonal_spread",
-        "reveal_multiplier",
-    ):
-        val = getattr(DEFAULT_POLICY, field)
-        for scale in (0.85, 1.15):
-            alt = evaluate_strength_policy(
-                pillars,
-                phases,
-                replace(DEFAULT_POLICY, **{field: val * scale}),
-                changsheng_school=changsheng_school,
-            )
-            variants.append(
-                {
-                    "parameter": field,
-                    "scale": scale,
-                    "strength": alt["strength_level"],
-                    "support_share": alt["support_share"],
-                }
-            )
-    labels = sorted({base["strength_level"], *(v["strength"] for v in variants)})
-    return {
-        "parameters": asdict(DEFAULT_POLICY),
-        "status": "boundary_sensitive" if len(labels) > 1 else "stable",
-        "candidate_strengths": labels,
-        "variants": variants,
     }

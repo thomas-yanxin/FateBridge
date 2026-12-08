@@ -275,23 +275,6 @@ def _selected_profile(profile_id: str) -> _Profile:
     return _profile() if profile_id == MODEL_ID else _profile(profile_id)
 
 
-def geocentric_tdb_minus_tt(jd_tt: float, *, profile_id: str = MODEL_ID) -> float:
-    """Full geocentric ERFA Fairhead model, seconds; no observer terms."""
-    if not math.isfinite(jd_tt):
-        raise ValueError("TT epoch must be finite")
-    return geocentric_tdb_minus_tt_relative(jd_tt - 2451545.0, profile_id=profile_id)
-
-
-def geocentric_tdb_minus_tt_relative(
-    days_from_j2000: float | Fraction, *, profile_id: str = MODEL_ID
-) -> float:
-    """Same Fairhead series with its relative epoch supplied directly."""
-    if not math.isfinite(days_from_j2000):
-        raise ValueError("TT relative epoch must be finite")
-    rows = _selected_profile(profile_id).tdb["fairhead_terms"]
-    return fairhead_seconds(days_from_j2000, rows)
-
-
 def _state_from_profile(
     p: _Profile,
     pair: tuple[int, int],
@@ -464,7 +447,6 @@ def source_receipt(profile_id: str = MODEL_ID) -> dict[str, Any]:
         },
         "native_moshier_relabelled": False,
         "reference_event_table_used": False,
-        "accuracy_certified": False,
         **(
             {
                 "software_solar_term_years": list(

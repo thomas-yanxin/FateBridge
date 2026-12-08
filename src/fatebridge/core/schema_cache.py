@@ -260,6 +260,11 @@ def _schema(model: type[BaseModel], revision: _SchemaRevision) -> JsonSchemaValu
     return model.model_json_schema(schema_generator=CompactJsonSchema)
 
 
+def compact_json_schema(schema: JsonSchemaValue) -> None:
+    """Compact nullable Draft 2020-12 branches and redundant null defaults in place."""
+    _compact_schema(schema)
+
+
 def model_schema(model: type[BaseModel]) -> JsonSchemaValue:
     """Return an independent public copy of the canonical compact validation schema.
 

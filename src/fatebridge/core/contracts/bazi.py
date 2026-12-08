@@ -22,6 +22,10 @@ from fatebridge.core.contracts.common import (
     PersonInfo,
     SolarTerm,
 )
+from fatebridge.core.contracts.epistemic import (
+    EpistemicConflict,
+    SourceComparisonCoverageOutput,
+)
 from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.utils.civil_time import ZonedCalendar, nominal_calendar_bracket
 
@@ -623,11 +627,14 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
 
 class CompareBaziSourcesOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
     analysis_context: Annotated[LiteralSourceInputContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     current_calculation: Annotated[SourceCurrentCalculation | None, FULL_FACT] = None
     four_pillars: Annotated[FourPillars | None, FULL_FACT] = None
     source_comparison: Annotated[SourceAnnotationComparison | None, FULL_FACT] = None
+    coverage: SourceComparisonCoverageOutput | None = None
+    conflicts: list[EpistemicConflict] | None = None
 
 
 class _BaziUnifiedNatalBase(ProjectedOutput):

@@ -17,6 +17,7 @@ from pydantic import (
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from fatebridge.core.civil_calendar import gregorian_date
+from fatebridge.core.fengshui.directions import TRIGRAM_TO_ZH as TRIGRAM_TO_ZH
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.utils.astro_vocab import ZodiacType
 from fatebridge.utils.house_systems import (
@@ -419,16 +420,6 @@ BRANCH_TO_ZH: dict[EarthlyBranch, str] = {
 }
 
 TrigramSlug = Literal["qian", "dui", "li", "zhen", "xun", "kan", "gen", "kun"]
-TRIGRAM_TO_ZH: dict[TrigramSlug, str] = {
-    "qian": "乾",
-    "dui": "兑",
-    "li": "离",
-    "zhen": "震",
-    "xun": "巽",
-    "kan": "坎",
-    "gen": "艮",
-    "kun": "坤",
-}
 
 LiuqinKinship = Literal["parent", "sibling", "offspring", "wealth", "official_ghost"]
 LIUQIN_TO_ZH: dict[LiuqinKinship, str] = {

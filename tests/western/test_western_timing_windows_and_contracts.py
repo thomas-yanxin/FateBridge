@@ -6,6 +6,7 @@ import json
 import math
 import re
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -605,13 +606,10 @@ def test_physical_ephemeris_trace_reports_filename_and_bytes_without_digest_over
     by_name = {f["filename"]: f for f in snap["files"]}
 
     assert "matches_packaged_manifest" not in by_name["sepl_18.se1"]
+    assert "content_digest_status" not in by_name["sepl_18.se1"]
     assert by_name["sepl_18.se1"]["matches_packaged_filename_and_bytes"] is True
-    assert by_name["sepl_18.se1"]["content_digest_status"] == "not_verified"
     PhysicalEphemerisFile.model_validate(by_name["sepl_18.se1"])
 
+    assert "content_digest_status" not in by_name["custom_de440.eph"]
     assert by_name["custom_de440.eph"]["matches_packaged_filename_and_bytes"] is False
-    assert (
-        by_name["custom_de440.eph"]["content_digest_status"]
-        == "not_in_packaged_manifest"
-    )
     PhysicalEphemerisFile.model_validate(by_name["custom_de440.eph"])

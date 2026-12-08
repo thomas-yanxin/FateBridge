@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, cast
 
 from fatebridge.application.bindings import bind_kwargs, request_model_ref, service_ref
 from fatebridge.application.tool_spec import (
+    BatchInputPolicy,
     OmitView,
     OutputContractError,
     RequiredOutputValidator,
@@ -80,6 +81,7 @@ SPECS: list[ToolSpec] = [
         summary="IPIP 50题大五人格量表（Goldberg 1992）：列题项或按1–5分确定性正反向计分，返回原始维度得分。",
         operation_label_zh="IPIP大五人格量表",
         tradition="psychometrics",
+        epistemic_class="empirical_psychometrics",
         intent=("natal",),
         input_modes=("questionnaire",),
         keywords=(
@@ -110,6 +112,10 @@ SPECS: list[ToolSpec] = [
                 purpose="展开 50 题逐项原始作答与正反向折算明细。",
             ),
         },
+        batch_policy=BatchInputPolicy(
+            subject_mode="psychometrics",
+            psychometric_scale="ipip_big_five",
+        ),
     ),
     ToolSpec(
         name="jungian_type",
@@ -122,6 +128,7 @@ SPECS: list[ToolSpec] = [
         summary="荣格心理类型32题双极量表（I人/E人及四维16型）：列题项或计算四维连续极性分、四字母类型、气质型与Grant八维认知功能栈。",
         operation_label_zh="荣格心理类型量表",
         tradition="psychometrics",
+        epistemic_class="empirical_psychometrics",
         intent=("natal",),
         input_modes=("questionnaire",),
         keywords=(
@@ -161,6 +168,10 @@ SPECS: list[ToolSpec] = [
                 purpose="展开 32 题双极逐项原始作答与正反向折算明细。",
             ),
         },
+        batch_policy=BatchInputPolicy(
+            subject_mode="psychometrics",
+            psychometric_scale="jungian_type",
+        ),
     ),
     ToolSpec(
         name="romantic_competence",
@@ -177,6 +188,7 @@ SPECS: list[ToolSpec] = [
         summary="恋爱能力30题五维评估量表：列题项或计算依恋安全、亲密开放、沟通修复、共情协调、边界自主与二维依恋象限。",
         operation_label_zh="恋爱能力五维量表",
         tradition="psychometrics",
+        epistemic_class="empirical_psychometrics",
         intent=("natal",),
         input_modes=("questionnaire",),
         keywords=(
@@ -215,6 +227,10 @@ SPECS: list[ToolSpec] = [
                 purpose="展开 30 题逐项原始作答与正反向折算明细。",
             ),
         },
+        batch_policy=BatchInputPolicy(
+            subject_mode="psychometrics",
+            psychometric_scale="romantic_competence",
+        ),
     ),
     ToolSpec(
         name="enneagram",
@@ -227,6 +243,7 @@ SPECS: list[ToolSpec] = [
         summary="九型人格45题自编量表：列题项或计算九型原始均值、自模份额、z分数、侧翼(Wing)、三元组(Tritype)与动态箭头。",
         operation_label_zh="九型人格量表",
         tradition="psychometrics",
+        epistemic_class="empirical_psychometrics",
         intent=("natal",),
         input_modes=("questionnaire",),
         keywords=(
@@ -270,6 +287,10 @@ SPECS: list[ToolSpec] = [
                 purpose="展开 45 题逐项原始作答明细。",
             ),
         },
+        batch_policy=BatchInputPolicy(
+            subject_mode="psychometrics",
+            psychometric_scale="enneagram",
+        ),
     ),
     ToolSpec(
         name="psychometrics_compare",
@@ -284,6 +305,7 @@ SPECS: list[ToolSpec] = [
         summary="心理测量双人维度对比（IPIP大五/荣格类型/恋爱能力/九型人格）：逐维分差与结构配对事实。",
         operation_label_zh="心理测量双人对比",
         tradition="psychometrics",
+        epistemic_class="empirical_psychometrics",
         intent=("compatibility",),
         input_modes=("questionnaire",),
         keywords=(
@@ -297,5 +319,10 @@ SPECS: list[ToolSpec] = [
             "compare",
         ),
         rest_path="/api/psychometrics/compare",
+        batch_policy=BatchInputPolicy(
+            subject_mode="pair",
+            pair_prefixes=("person1_", "person2_"),
+            psychometric_scale_field="scale",
+        ),
     ),
 ]

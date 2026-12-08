@@ -12,11 +12,6 @@ from fatebridge.core.numerology.numerology_inputs import (
 from fatebridge.utils.errors import NumerologySourceError
 
 
-def preserve_birth_clock_text(value: object) -> str:
-    """Validate the local clock while retaining the supplied components."""
-    return parse_birth_clock(value).supplied_text
-
-
 def clock_input_representation(value: object) -> dict[str, Any]:
     """Build a receipt for the validated text of a birth clock."""
     return birth_clock_input_record(parse_birth_clock(value))

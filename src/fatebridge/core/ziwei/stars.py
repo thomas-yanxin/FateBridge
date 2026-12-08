@@ -6,8 +6,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
 
-from typing_extensions import NotRequired
-
 from fatebridge.core.ziwei.tables import (
     BRANCH_ZH_TO_EN,
     DEFAULT_ZIWEI_SCHOOL,
@@ -714,18 +712,6 @@ FLOWING_STEM_TABLE = {
     "文昌": "巳午申酉申酉亥子寅卯",
     "文曲": "酉申午巳午巳卯寅子亥",
 }
-
-
-class FlowingStarPlacement(TypedDict):
-    star: str
-    scope: ZiweiScopeName
-    branch: str
-    scope_palace_name: str
-    natal_palace_name: str
-    rule_id: str
-    stem: NotRequired[str]
-    basis_branch: NotRequired[str]
-    system_id: NotRequired[str]
 
 
 def flowing_horoscope_stars(

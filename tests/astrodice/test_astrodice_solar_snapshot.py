@@ -77,7 +77,7 @@ def test_native_extension_is_explained_without_rewriting_the_dice(
         )
         policy = result["chart"]["params"]["chart_profile"]["apparent_position_policy"]
         assert policy["bodies"]["mercury"]["unbent_ray_domain"] == "behind_solar_disc"
-        assert policy["source_model_regularity"]["axis_continuity_certified"] is False
+        assert "axis_continuity_certified" not in policy["source_model_regularity"]
         import re
 
         source_contexts = policy["source_contexts"]

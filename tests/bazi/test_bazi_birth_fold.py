@@ -103,7 +103,7 @@ def test_opt_in_receipt_states_actual_instant_rules_and_unverified_source_precis
     assert receipt["civil_fold"] == 1 and receipt["civil_time_ambiguous"] is True
     assert receipt["timezone_source"] == "birth_timezone"
     assert receipt["timezone_rules"]["provider"]
-    assert receipt["observed_precision_certified"] is False
+    assert "observed_precision_certified" not in receipt
     ordinary = person.model_copy(update={"birth_day": 16, "birth_utc_offset": None})
     old = birth_clock_input_receipt(ordinary, normalize_birth_time(ordinary))
     assert "civil_fold" not in old and "requested_utc_offset" not in old

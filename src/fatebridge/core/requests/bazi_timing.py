@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection, Mapping
 from typing import ClassVar, Literal
 
 from pydantic import Field, model_validator
@@ -89,6 +90,19 @@ class TimingAnalysisRequest(
     year_boundary_policy: YearBoundaryPolicy = Field(
         default="lichun", description=_YEAR_BOUNDARY_DESCRIPTION
     )
+
+    @classmethod
+    def batch_context_fields(
+        cls, arguments: Mapping[str, object]
+    ) -> Collection[str] | None:
+        """Omit shared window_start/window_end when scope='comprehensive'."""
+        if arguments.get("scope", "comprehensive") == "comprehensive":
+            return tuple(
+                name
+                for name in cls.model_fields
+                if name not in {"window_start", "window_end"}
+            )
+        return None
 
     @model_validator(mode="after")
     def separate_age_and_date(self) -> TimingAnalysisRequest:

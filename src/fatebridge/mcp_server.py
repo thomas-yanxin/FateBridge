@@ -12,7 +12,7 @@ from fastmcp import FastMCP
 from fastmcp.exceptions import NotFoundError as MCPNotFoundError
 from fastmcp.exceptions import ValidationError as MCPValidationError
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
-from fastmcp.tools import ToolResult
+from fastmcp.tools import Tool, ToolResult
 from mcp.types import CallToolRequestParams, ToolAnnotations
 from pydantic import Field, ValidationError
 from starlette.applications import Starlette
@@ -25,6 +25,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from fatebridge import __version__ as APP_VERSION
 from fatebridge.application.tool_spec import InputMode, Intent, Tradition
 from fatebridge.core.ephemeris_download import ALL_DATASETS, is_auto_download_enabled
+from fatebridge.core.schema_cache import compact_json_schema
 from fatebridge.transports.http_runtime import ApiKeyAuthenticator
 from fatebridge.utils.errors import AUTH_ERROR_CODE, error_response_payload
 from fatebridge.utils.runtime import (
@@ -54,7 +55,7 @@ _INPUT_MODE_HINT = "|".join(get_args(InputMode))
 MCP_INSTRUCTIONS = (
     "FateBridge 是覆盖 14 体系、6 意图与 8 输入形态的确定性泛心理计算引擎 / deterministic calculation engine，仅输出结构化事实。"
     "Progressive workflow: (1) discover_tools() 返回索引与 tradition_profiles；支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）或关键词 q（八字/紫微/西占/印占/bazi/vedic/synastry/i ching）筛选。"
-    "(2) 未知参数查 discover_tools(tool='<name>')（默认零盲猜 brief 契约，含 batch；detail='full' 查完整 JSON Schema）。"
+    "(2) 未知参数查 discover_tools(tool='<name>')（默认零盲猜 brief 契约，含 batch；detail='full' 查完整 input_schema，按需加 include_output_schema=true）。"
     '(3) 执行用 run_calculation，多步/多对象/合盘用 run_batch（共享 subjects、context 自动映射至 analysis_*、defaults、as_of 与 {"$from":"<id>","path":"..."}）。'
     '(4) 未知生时传 birth_time_unknown=true 或 birth_time_window=["HH:MM","HH:MM"]（严禁猜测），或用 birth_time_rectification；农历支持 birth_calendar="lunar"/lunar_to_solar；择日用 almanac_window，跨流派时间轴用 cross_tradition_timeline。'
     "(5) 省略视图见 run_metadata.omitted_views；用 include=[view|'audit'|'*'] 或 fields=['a.b'] 展开/投影。isError=true 时按 issues[] 修正，仅 retryable=true 重试。"
@@ -207,12 +208,24 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         }
     )
 
-    @server.tool(
-        name="discover_tools",
-        description="Discover tools & contracts (index, filter, brief/full via tool/tools, incl. batch).",
-        annotations=meta_annotations,
-        tags={"meta"},
-    )
+    def _register_compact_tool(
+        fn: object,
+        *,
+        name: str,
+        description: str,
+        annotations: ToolAnnotations,
+        tags: set[str],
+    ) -> None:
+        tool_obj = Tool.from_function(
+            fn,  # type: ignore[arg-type]
+            name=name,
+            description=description,
+            annotations=annotations,
+            tags=tags,
+        )
+        compact_json_schema(tool_obj.parameters)
+        server.add_tool(tool_obj)
+
     def discover_tools(
         family: str | None = Field(default=None, description="Category CSV"),
         intent: str | None = Field(default=None, description=_INTENT_HINT),
@@ -225,6 +238,9 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         ),
         detail: DiscoveryDetail | None = Field(
             default=None, description="brief|summary|full"
+        ),
+        include_output_schema: bool = Field(
+            default=False, description="With detail='full'"
         ),
     ) -> ToolResult:
         outcome = run_guarded_operation(
@@ -239,6 +255,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
                 tool=tool,
                 tools=tools,
                 detail=detail,
+                include_output_schema=include_output_schema,
                 allowed_names=allowed_tools,
             ),
             allowed_fields=tuple(DiscoveryQuery.model_fields),
@@ -248,12 +265,6 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
             return _render_protocol_error(outcome.payload, outcome.operation)
         return protocol_result(outcome.payload, failed=False)
 
-    @server.tool(
-        name="run_calculation",
-        description="Run deterministic calculation; supports include/fields/as_of.",
-        annotations=calc_annotations,
-        tags={"meta"},
-    )
     def run_calculation(
         tool: str = Field(description="Catalog tool name"),
         arguments: dict[str, object] | None = Field(
@@ -278,12 +289,6 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
             return _render_protocol_error(outcome.payload, outcome.operation)
         return protocol_result(outcome.payload, failed=False)
 
-    @server.tool(
-        name="run_batch",
-        description=f"Stateless batch (1-{MAX_BATCH_CALLS} calls) sharing subjects/context/defaults/as_of.",
-        annotations=calc_annotations,
-        tags={"meta"},
-    )
     def run_batch(
         calls: Annotated[
             list[BatchCall],
@@ -329,6 +334,28 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         if outcome.failed:
             return _render_protocol_error(outcome.payload, outcome.operation)
         return protocol_result(outcome.payload, failed=False)
+
+    _register_compact_tool(
+        discover_tools,
+        name="discover_tools",
+        description="Discover tools & contracts (index, filter, brief/full via tool/tools, incl. batch).",
+        annotations=meta_annotations,
+        tags={"meta"},
+    )
+    _register_compact_tool(
+        run_calculation,
+        name="run_calculation",
+        description="Run deterministic calculation; supports include/fields/as_of.",
+        annotations=calc_annotations,
+        tags={"meta"},
+    )
+    _register_compact_tool(
+        run_batch,
+        name="run_batch",
+        description=f"Stateless batch (1-{MAX_BATCH_CALLS} calls) sharing subjects/context/defaults/as_of.",
+        annotations=calc_annotations,
+        tags={"meta"},
+    )
 
 
 @cache

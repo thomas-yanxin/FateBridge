@@ -235,6 +235,7 @@ def _western_module_spec(
         summary=f"{label}：单项西占行运。",
         operation_label_zh=label,
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("timing",),
         input_modes=input_modes,
         keywords=keywords,
@@ -255,6 +256,7 @@ SPECS: list[ToolSpec] = [
         summary="西占时运聚合分析：整合返照、行运、太阳弧、小限与法达等时运技法。",
         operation_label_zh="西占时运",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("timing",),
         input_modes=("birth_timed",),
         keywords=(
@@ -350,6 +352,7 @@ SPECS: list[ToolSpec] = [
         summary="西占返照/回归统一入口：return_type='solar'（太阳返照）、'lunar'（月亮返照）或 'planetary'（土星/木星/月交点多重回归）。",
         operation_label_zh="西占返照",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("timing",),
         input_modes=("birth_timed",),
         keywords=(
@@ -414,6 +417,7 @@ SPECS: list[ToolSpec] = [
         summary="西占推进法统一入口：technique='solar_arc'（太阳弧推进）或 'secondary_progression'（次限指定年盘）。",
         operation_label_zh="西占推进法",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("timing",),
         input_modes=("birth_timed",),
         keywords=(
@@ -445,6 +449,7 @@ SPECS: list[ToolSpec] = [
         summary="古典/希腊主星分期统一入口：profection（年小限）、zodiacal_releasing（黄道释放）、firdaria（法达星限）或 decennials（十年星限）。",
         operation_label_zh="希腊分期",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("timing",),
         input_modes=("birth_timed",),
         keywords=(
@@ -528,6 +533,7 @@ SPECS: list[ToolSpec] = [
         summary="西占主限统一入口：mode='table'（主限事件表与前后窗口）或 mode='chart'（主限推进法盘与界主星/希腊签）。",
         operation_label_zh="西占主限",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("timing",),
         input_modes=("birth_timed",),
         keywords=(
@@ -609,6 +615,7 @@ SPECS: list[ToolSpec] = [
         ),
         operation_label_zh="西占生命周期技法",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("timing",),
         input_modes=("birth_timed",),
         keywords=(

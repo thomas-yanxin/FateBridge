@@ -629,7 +629,6 @@ def _build_core_chart_payload(
         result["chart_profile"]["orbital_fallback"] = {
             **batch.fallback.provenance(approximate_planets),
             "approximate_planets": approximate_planets,
-            "accuracy_certified": False,
             "note_zh": "轨道近似天体：" + "、".join(approximate_planets) + "。",
         }
     elif include_physical_source:

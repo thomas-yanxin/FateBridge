@@ -9,6 +9,7 @@ from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
 from fatebridge.core.requests.birth import (
+    BirthTimeShorthandMixin,
     BirthTimeWindowMixin,
     CanonicalBirthPersonMixin,
     OptionalUnknownBirthHour,
@@ -139,7 +140,10 @@ class HumanDesignPartner(StrictNumericBaseModel):
 
 
 class HumanDesignRequest(
-    BirthTimeWindowMixin, CanonicalBirthPersonMixin, FateBridgeBaseRequest
+    BirthTimeShorthandMixin,
+    BirthTimeWindowMixin,
+    CanonicalBirthPersonMixin,
+    FateBridgeBaseRequest,
 ):
     input_constraints: ClassVar[tuple[str, ...]] = (
         "birth_time_unknown=true requires omitting birth_hour, birth_minute, birth_second, and birth_time_uncertainty_minutes; otherwise birth_hour or birth_time_window is required",

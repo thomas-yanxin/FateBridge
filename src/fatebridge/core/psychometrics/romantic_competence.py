@@ -531,7 +531,7 @@ def score_romantic_competence(
         "lowest_dimensions": lowest_dimensions,
     }
 
-    return {
+    result: dict[str, JsonValue] = {
         "mode": "score",
         "scale_id": SCALE_ID,
         "status": raw_result["status"],
@@ -564,6 +564,7 @@ def score_romantic_competence(
         "response_diagnostics": compute_response_diagnostics(
             answers, item_ids=[item.item_id for item in ROMANTIC_COMPETENCE_ITEMS]
         ),
+        "coverage": raw_result["coverage"],
         "item_breakdown": raw_result["item_breakdown"],
         "norms_available": False,
         "provenance": {
@@ -575,3 +576,6 @@ def score_romantic_competence(
             },
         },
     }
+    if "unavailable_fields" in raw_result:
+        result["unavailable_fields"] = raw_result["unavailable_fields"]
+    return result

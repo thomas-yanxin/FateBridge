@@ -7,6 +7,7 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Literal, get_args
 
 from pydantic import (
@@ -25,9 +26,14 @@ from fatebridge.application.description import (
     describe_models_brief,
     describe_shared_profiles,
     describe_spec,
-    register_request_profiles,
     resolve_spec,
     summarize_spec,
+)
+from fatebridge.application.domain_plugin import (
+    TechnicalSynonym,
+    registered_domain_cjk_phrases,
+    registered_domain_synonyms,
+    registered_tradition_summaries,
 )
 from fatebridge.application.examples import batch_example_input, example_input
 from fatebridge.application.tool_spec import (
@@ -46,6 +52,7 @@ from fatebridge.utils.errors import (
 )
 
 DiscoveryDetail = Literal["brief", "summary", "full"]
+MAX_FULL_DISCOVERY_BYTES = 120_000
 
 _CANONICAL_INTENTS: tuple[str, ...] = tuple(get_args(Intent))
 _VALID_INTENTS: frozenset[str] = frozenset(_CANONICAL_INTENTS)
@@ -117,184 +124,32 @@ class _ParsedQuery:
     required_input_modes: frozenset[str]
 
 
-@dataclass(frozen=True, slots=True)
-class _TechnicalSynonym:
-    """Declarative mapping from technical/tradition/intent/input_mode aliases to search facets."""
-
-    terms: frozenset[str]
-    traditions: frozenset[str] = frozenset()
-    intents: frozenset[str] = frozenset()
-    input_modes: frozenset[str] = frozenset()
-
-
-_TECHNICAL_SYNONYMS: tuple[_TechnicalSynonym, ...] = (
-    _TechnicalSynonym(
-        terms=frozenset({"印占", "印度占星", "吠陀", "吠陀占星", "达莎", "jyotish"}),
-        traditions=frozenset({"vedic"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset({"西占", "星座"}),
-        traditions=frozenset({"western"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset({"占星", "星盘"}),
-        traditions=frozenset({"western", "vedic", "guolao"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset({"八字", "四柱", "子平", "ba zi", "four pillars"}),
-        traditions=frozenset({"bazi"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset({"紫微", "紫微斗数", "zi wei", "purple star"}),
-        traditions=frozenset({"ziwei"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset(
-            {
-                "风水",
-                "阳宅",
-                "罗盘",
-                "飞星",
-                "紫白飞星",
-                "玄空",
-                "八宅",
-                "命卦",
-                "金锁",
-                "feng shui",
-                "flying stars",
-                "eight mansions",
-            }
-        ),
-        traditions=frozenset({"fengshui"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset({"七政四余", "果老", "果老星宗", "政余", "guolao"}),
-        traditions=frozenset({"guolao"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset({"宿曜", "二十七宿", "sukuyo"}),
-        traditions=frozenset({"sukuyo"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset(
-            {"玛雅", "玛雅历", "卓尔金", "十三月亮历", "mayan", "mayan calendar"}
-        ),
-        traditions=frozenset({"mayan"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset({"灵数", "生命灵数", "倒三角", "numerology", "life path"}),
-        traditions=frozenset({"numerology"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset(
-            {
-                "奇门",
-                "奇门遁甲",
-                "六壬",
-                "大六壬",
-                "金口诀",
-                "太乙",
-                "三式",
-                "qimen",
-                "liuren",
-                "taiyi",
-                "jinkou",
-            }
-        ),
-        traditions=frozenset({"sanshi"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset(
-            {
-                "易经",
-                "周易",
-                "i ching",
-                "iching",
-                "hexagram",
-                "六爻",
-                "梅花",
-                "梅花易数",
-                "河洛",
-                "河洛理数",
-                "卦象",
-            }
-        ),
-        traditions=frozenset({"yijing"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset({"human design", "人类图", "bodygraph"}),
-        traditions=frozenset({"human_design"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset(
-            {
-                "心理",
-                "量表",
-                "测评",
-                "问卷",
-                "大五",
-                "big five",
-                "ipip",
-                "mbti",
-                "荣格",
-                "九型",
-                "九型人格",
-                "enneagram",
-                "恋爱能力",
-                "人格",
-            }
-        ),
-        traditions=frozenset({"psychometrics"}),
-    ),
-    _TechnicalSynonym(
-        terms=frozenset(
-            {
-                "农历",
-                "阴历",
-                "农历转阳历",
-                "阴历转公历",
-                "公历转农历",
-                "lunar to solar",
-                "solar to lunar",
-                "节气",
-                "solar terms",
-                "黄历",
-                "通书",
-                "地名",
-            }
-        ),
-        traditions=frozenset({"reference"}),
-    ),
-    _TechnicalSynonym(
+_BASE_INTENT_SYNONYMS: tuple[TechnicalSynonym, ...] = (
+    TechnicalSynonym(
         terms=frozenset(
             {"命盘", "排盘", "本命", "出生盘", "natal chart", "birth chart"}
         ),
         intents=frozenset({"natal"}),
     ),
-    _TechnicalSynonym(
-        terms=frozenset({"合盘", "配对", "合婚"}),
+    TechnicalSynonym(
+        terms=frozenset({"合盘", "配对", "合婚", "synastry"}),
         intents=frozenset({"compatibility"}),
     ),
-    _TechnicalSynonym(
-        terms=frozenset({"synastry"}),
-        traditions=frozenset({"western"}),
-        intents=frozenset({"compatibility"}),
-    ),
-    _TechnicalSynonym(
+    TechnicalSynonym(
         terms=frozenset(
             {"推运", "流年", "大运", "运限", "solar return", "lunar return"}
         ),
         intents=frozenset({"timing"}),
     ),
-    _TechnicalSynonym(
+    TechnicalSynonym(
         terms=frozenset({"择日", "择吉", "auspicious date"}),
         intents=frozenset({"event_divination", "reference"}),
     ),
-    _TechnicalSynonym(
+    TechnicalSynonym(
         terms=frozenset({"占卜", "起卦", "问卦", "择时", "divination"}),
         intents=frozenset({"event_divination"}),
     ),
-    _TechnicalSynonym(
+    TechnicalSynonym(
         terms=frozenset(
             {
                 "未知时辰",
@@ -318,22 +173,41 @@ _TECHNICAL_SYNONYMS: tuple[_TechnicalSynonym, ...] = (
     ),
 )
 
-_TRADITION_COMPUTES: dict[str, str] = {
-    "bazi": "四柱干支/十神/大运流年",
-    "ziwei": "十二宫/四化/运限格局",
-    "western": "回归黄道星盘/合盘/推运/幸运地图/卜卦择时",
-    "vedic": "恒星黄道/十六分盘(D9/D10)/Dasha分期",
-    "guolao": "七政四余/赤经28宿/洞微大限",
-    "human_design": "88°双时刻门线/通道/权威/合盘",
-    "sukuyo": "农历27宿双向相性/日宿占(无需生时)",
-    "mayan": "Dreamspell十三月亮历与古典玛雅长历法/合盘(无需生时)",
-    "numerology": "西方生命灵数/倒三角密码/流年与合盘(无需生时)",
-    "sanshi": "奇门/大六壬/金口诀/太乙事件与方位(无需生辰)",
-    "yijing": "六爻/梅花起卦与河洛/参评象数",
-    "fengshui": "罗盘/命卦/八宅/金锁/玄空/紫白飞星(无需生时)",
-    "psychometrics": "大五/荣格16型/恋爱能力/九型人格量表(无需生辰)",
-    "reference": "节气/农历/原典词条/离线地名查表",
-}
+
+@lru_cache(maxsize=4)
+def _compiled_discovery_lexicon(
+    domain_synonyms: tuple[TechnicalSynonym, ...],
+    domain_cjk_phrases: tuple[str, ...],
+) -> tuple[
+    tuple[TechnicalSynonym, ...],
+    tuple[str, ...],
+    frozenset[str],
+]:
+    all_synonyms = (*_BASE_INTENT_SYNONYMS, *domain_synonyms)
+    cjk_phrases = tuple(
+        sorted(
+            {
+                term
+                for syn in all_synonyms
+                for term in syn.terms
+                if not term.isascii() and len(term) >= 2
+            }
+            | set(domain_cjk_phrases),
+            key=lambda t: (-len(t), t),
+        )
+    )
+    return all_synonyms, cjk_phrases, frozenset(cjk_phrases)
+
+
+def _active_discovery_lexicon() -> tuple[
+    tuple[TechnicalSynonym, ...],
+    tuple[str, ...],
+    frozenset[str],
+]:
+    return _compiled_discovery_lexicon(
+        registered_domain_synonyms(),
+        registered_domain_cjk_phrases(),
+    )
 
 
 class DiscoveryQuery(BaseModel):
@@ -346,6 +220,7 @@ class DiscoveryQuery(BaseModel):
     tool: str | None = None
     tools: list[str] | None = None
     detail: DiscoveryDetail | None = None
+    include_output_schema: bool = False
 
     @field_validator("q", mode="before")
     @classmethod
@@ -420,56 +295,26 @@ def _term_matches_token(term: str, tok: str) -> bool:
     return term in tok
 
 
-def _matched_topic_expansions(tokens: Sequence[str]) -> list[int]:
+def _matched_topic_expansions(
+    tokens: Sequence[str], synonyms: Sequence[TechnicalSynonym]
+) -> list[int]:
     triggered: list[int] = []
     for tok in tokens:
         if len(tok) < 2:
             continue
-        for idx, synonym in enumerate(_TECHNICAL_SYNONYMS):
+        for idx, synonym in enumerate(synonyms):
             if any(_term_matches_token(term, tok) for term in synonym.terms):
                 if idx not in triggered:
                     triggered.append(idx)
     return triggered
 
 
-_TECHNICAL_SYNONYMS_CJS_EXTRA: tuple[str, ...] = (
-    "农历转阳历",
-    "阴历转公历",
-    "公历转农历",
-    "生时校正",
-    "生时校对",
-    "定盘",
-    "神煞",
-    "太岁",
-    "流月",
-    "流日",
-    "吉日",
-    "黄道吉日",
-    "十神",
-    "四化",
-    "太阳返照",
-    "月亮返照",
-    "行运",
-    "法达",
-    "希腊盘",
-    "占星骰",
-)
-_CJK_TECHNICAL_PHRASES: tuple[str, ...] = tuple(
-    sorted(
-        {
-            term
-            for syn in _TECHNICAL_SYNONYMS
-            for term in syn.terms
-            if not term.isascii() and len(term) >= 2
-        }
-        | set(_TECHNICAL_SYNONYMS_CJS_EXTRA),
-        key=lambda t: (-len(t), t),
-    )
-)
-_CJK_TECHNICAL_SET: frozenset[str] = frozenset(_CJK_TECHNICAL_PHRASES)
-
-
-def _parse_query(q: str | None) -> _ParsedQuery:
+def _parse_query(
+    q: str | None,
+    *,
+    synonyms: Sequence[TechnicalSynonym],
+    cjk_phrases: Sequence[str],
+) -> _ParsedQuery:
     """Normalize raw query, extract hard unknown-birth-time constraints, and tokenize."""
     if not q:
         return _ParsedQuery(
@@ -504,7 +349,7 @@ def _parse_query(q: str | None) -> _ParsedQuery:
             extracted_phrases.append(phrase)
             cleaned = pattern.sub(" ", cleaned)
 
-    for cjk_term in _CJK_TECHNICAL_PHRASES:
+    for cjk_term in cjk_phrases:
         if cjk_term in cleaned:
             extracted_phrases.append(cjk_term)
             cleaned = cleaned.replace(cjk_term, " ")
@@ -521,7 +366,7 @@ def _parse_query(q: str | None) -> _ParsedQuery:
             ]
         )
     )
-    triggered = tuple(_matched_topic_expansions(tokens)) if tokens else ()
+    triggered = tuple(_matched_topic_expansions(tokens, synonyms)) if tokens else ()
     return _ParsedQuery(
         tokens=tokens,
         triggered_expansions=triggered,
@@ -555,6 +400,7 @@ def _score_spec_for_tokens(
     spec: ToolSpec,
     tokens: Sequence[str],
     triggered_expansions: Sequence[int],
+    synonyms: Sequence[TechnicalSynonym],
 ) -> tuple[int, int, int, int]:
     """Score one tool against deduplicated query tokens across weighted tiers."""
     spec_name_cf = spec.name.casefold()
@@ -594,7 +440,7 @@ def _score_spec_for_tokens(
             tok_score += 1
         if len(tok) >= 2:
             for exp_idx in triggered_expansions:
-                synonym = _TECHNICAL_SYNONYMS[exp_idx]
+                synonym = synonyms[exp_idx]
                 if not any(_term_matches_token(term, tok) for term in synonym.terms):
                     continue
                 mode_ok = not synonym.input_modes or any(
@@ -638,7 +484,8 @@ def _score_spec_for_tokens(
 
 
 def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
-    parsed = _parse_query(q)
+    synonyms, cjk_phrases, cjk_technical_set = _active_discovery_lexicon()
+    parsed = _parse_query(q, synonyms=synonyms, cjk_phrases=cjk_phrases)
     pool = (
         [
             spec
@@ -656,7 +503,7 @@ def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
     scored: list[tuple[ToolSpec, int, int, int, int]] = []
     for spec in pool:
         matched_tokens, exp_hits, tool_exp_hits, score = _score_spec_for_tokens(
-            spec, parsed.tokens, parsed.triggered_expansions
+            spec, parsed.tokens, parsed.triggered_expansions, synonyms
         )
         if score > 0:
             scored.append((spec, matched_tokens, exp_hits, tool_exp_hits, score))
@@ -665,7 +512,7 @@ def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
         tok
         for tok in parsed.tokens
         if tok.isascii()
-        or tok in _CJK_TECHNICAL_SET
+        or tok in cjk_technical_set
         or not _NATURAL_SENTENCE_RE.search(tok)
     ]
     full_matches = (
@@ -706,9 +553,10 @@ def _build_tradition_profiles(pool: list[ToolSpec]) -> dict[str, str]:
     for spec in pool:
         if spec.tradition:
             tradition_modes[spec.tradition].update(spec.input_modes)
+    summaries = registered_tradition_summaries()
     profiles: dict[str, str] = {}
     for trad in sorted(tradition_modes):
-        desc = _TRADITION_COMPUTES.get(trad, trad)
+        desc = summaries.get(trad, trad)
         modes = sorted(tradition_modes[trad])
         profiles[trad] = f"{desc} [{','.join(modes)}]" if modes else desc
     return profiles
@@ -1108,7 +956,8 @@ def _resolve_requested_tools(
     )
     full_by_name = {spec.name: spec for spec in pool}
     structural_by_name = {spec.name: spec for spec in structural_pool}
-    parsed_q = _parse_query(query.q)
+    synonyms, cjk_phrases, _ = _active_discovery_lexicon()
+    parsed_q = _parse_query(query.q, synonyms=synonyms, cjk_phrases=cjk_phrases)
     batch_allowed = (
         query.family is None
         and query.intent is None
@@ -1120,14 +969,16 @@ def _resolve_requested_tools(
         set(structural_by_name) | ({"batch"} if batch_allowed else set())
     )
 
-    if effective_detail == "brief":
-        register_request_profiles(pool)
     records: list[ServiceResult] = []
     unmatched: list[dict[str, object]] = []
     for raw_name in requested_names:
         name = "batch" if raw_name == "run_batch" else raw_name
         if name == "batch" and batch_allowed:
-            batch_rec = describe_batch_interface(detail=effective_detail, specs=pool)
+            batch_rec = describe_batch_interface(
+                detail=effective_detail,
+                specs=pool,
+                include_output_schema=query.include_output_schema,
+            )
             batch_rec.pop("detail", None)
             records.append(batch_rec)
         elif name in structural_by_name:
@@ -1140,7 +991,7 @@ def _resolve_requested_tools(
             elif (
                 parsed_q.tokens
                 and _score_spec_for_tokens(
-                    spec, parsed_q.tokens, parsed_q.triggered_expansions
+                    spec, parsed_q.tokens, parsed_q.triggered_expansions, synonyms
                 )[3]
                 <= 0
             ):
@@ -1205,11 +1056,44 @@ def _resolve_requested_tools(
             error_code="unknown_tool",
         )
 
-    return _build_tool_list_envelope(
+    env = _build_tool_list_envelope(
         records,
         effective_detail=effective_detail,
         unmatched=unmatched,
     )
+    _enforce_full_discovery_budget(
+        env, effective_detail=effective_detail, count=len(records)
+    )
+    return env
+
+
+def _enforce_full_discovery_budget(
+    envelope: ServiceResult,
+    *,
+    effective_detail: DiscoveryDetail,
+    count: int,
+) -> None:
+    if effective_detail != "full" or count <= 1:
+        return
+    serialized_bytes = len(
+        json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    )
+    if serialized_bytes > MAX_FULL_DISCOVERY_BYTES:
+        raise ParameterError(
+            f"detail='full' 批量返回体积 {serialized_bytes} 字节超过 {MAX_FULL_DISCOVERY_BYTES} 字节上限，请改用 detail='brief'、按单工具查询 tool='...' 或省略 include_output_schema=True",
+            [
+                {
+                    "path": "detail",
+                    "code": "full_discovery_budget_exceeded",
+                    "constraints": {
+                        "actual_bytes": serialized_bytes,
+                        "max_bytes": MAX_FULL_DISCOVERY_BYTES,
+                        "matched_count": count,
+                        "recommended_detail": "brief",
+                    },
+                }
+            ],
+        )
 
 
 def discover_specs(
@@ -1223,6 +1107,7 @@ def discover_specs(
     tool: str | None = None,
     tools: list[str] | str | None = None,
     detail: str | None = None,
+    include_output_schema: bool = False,
     allowed_names: set[str] | None = None,
 ) -> ServiceResult:
     try:
@@ -1236,6 +1121,7 @@ def discover_specs(
                 tool=tool,
                 tools=tools,
                 detail=detail,
+                include_output_schema=include_output_schema,
             )
         )
     except ValidationError as exc:
@@ -1251,6 +1137,20 @@ def discover_specs(
             else "summary"
         )
     )
+    if query.include_output_schema and effective_detail != "full":
+        raise ParameterError(
+            "include_output_schema=true 仅支持与 detail='full' 配合使用",
+            [
+                {
+                    "path": "include_output_schema",
+                    "code": "include_output_schema_requires_full_detail",
+                    "constraints": {
+                        "required_detail": "full",
+                        "actual_detail": effective_detail,
+                    },
+                }
+            ],
+        )
 
     has_filter = any(
         value is not None
@@ -1298,7 +1198,9 @@ def discover_specs(
     )
     describe: Callable[[ToolSpec], ServiceResult]
     if effective_detail == "full":
-        describe = describe_spec
+        describe = lambda spec: describe_spec(
+            spec, include_output_schema=query.include_output_schema
+        )
     elif effective_detail == "brief":
         describe = describe_brief_spec
     else:
@@ -1316,7 +1218,9 @@ def discover_specs(
 
     selected = select_specs(
         specs,
-        **query.model_dump(exclude={"detail", "tool", "tools"}),
+        **query.model_dump(
+            exclude={"detail", "tool", "tools", "include_output_schema"}
+        ),
         allowed_names=allowed_names,
     )
     if (
@@ -1362,8 +1266,6 @@ def discover_specs(
             "by_intent": _build_by_intent_index(selected),
         }
 
-    if effective_detail == "brief":
-        register_request_profiles(pool)
     records = [describe(spec) for spec in selected]
     env = _build_tool_list_envelope(
         records,
@@ -1378,6 +1280,9 @@ def discover_specs(
         env["discovery_hint"] = (
             "未命中精确技术词；可按 intent/tradition/input_mode 筛选，或调用无参 discover_tools() 查看 14 体系与 6 意图索引。"
         )
+    _enforce_full_discovery_budget(
+        env, effective_detail=effective_detail, count=len(records)
+    )
     return env
 
 
@@ -1385,6 +1290,7 @@ def describe_batch_interface(
     detail: DiscoveryDetail | None = None,
     *,
     specs: Sequence[ToolSpec] | None = None,
+    include_output_schema: bool = True,
 ) -> ServiceResult:
     """Return the shared self-description contract for batch execution across CLI, REST, MCP, and Python SDK."""
     example_input = batch_example_input(specs=specs)
@@ -1424,7 +1330,11 @@ def describe_batch_interface(
         **base,
         **({"detail": detail} if detail is not None else {}),
         "input_schema": model_schema(BatchRequest),
-        "output_schema": model_schema(BatchResponse),
+        **(
+            {"output_schema": model_schema(BatchResponse)}
+            if include_output_schema
+            else {}
+        ),
         "example_input": example_input,
         "cli_example": "fatebridge batch --request-file batch.json",
     }

@@ -166,7 +166,6 @@ class C04UT1Evidence(AuditOutput):
     celestial_pole_offsets_applied: bool | None = None
     subdaily_tides_applied: bool | None = None
     interpolation_error_bound_seconds: float | None = None
-    absolute_accuracy_certified: bool | None = None
     epoch_scope: str | None = None
     scope: str | None = None
 
@@ -370,7 +369,6 @@ class BirthTimeInput(PartialOutput):
     timezone_rules: dict[str, str] | None = None
     offset_selection_scope: str | None = None
     uncertainty_interval: dict[str, str] | None = None
-    observed_precision_certified: Literal[False] | None = None
     scope: str | None = None
 
 

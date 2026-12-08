@@ -5,8 +5,6 @@
   "nominal_mapping_basis": "Published UTC offsets; continuous UTC under CGPM2026 from its effective date. Historical drift policy and existing numerical conversions are unchanged.",
   "continuous_utc_effective_date": "2027-05-20",
   "maximum_abs_ut1_minus_utc_seconds": 3600,
-  "future_actual_policy_guaranteed": false,
-  "clock_realization_accuracy_certified": false,
   "source_refs": [
     {
       "source_id": "CGPM28-RES5-F",

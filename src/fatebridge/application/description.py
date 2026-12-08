@@ -19,6 +19,7 @@ from fatebridge.application.examples import (
 from fatebridge.application.tool_spec import (
     ServiceResult,
     ToolSpec,
+    registered_canonical_profile_loader,
 )
 from fatebridge.core.public_output import (
     AUDIT_VIEW_NAME,
@@ -107,7 +108,6 @@ def _build_profile_entry_from_model(
 
 _PROFILE_REGISTRY_LOCK = Lock()
 _CANONICAL_PROFILE_REGISTRY: Mapping[str, _LiveProfileEntry] | None = None
-_FALLBACK_PROFILE_REGISTRY: Mapping[str, _LiveProfileEntry] = {}
 
 
 def _build_profile_registry_from_models(
@@ -144,40 +144,19 @@ def _build_profile_registry_from_models(
     return registry
 
 
-def register_canonical_profile_models(models: Iterable[type[BaseModel]]) -> None:
-    """Install the immutable canonical profile registry from owner mixin classes."""
-    global _CANONICAL_PROFILE_REGISTRY
-    built = _build_profile_registry_from_models(models)
-    with _PROFILE_REGISTRY_LOCK:
-        _CANONICAL_PROFILE_REGISTRY = built
-    with _BRIEF_SPEC_CACHE_LOCK:
-        _BRIEF_SPEC_CACHE.clear()
-
-
 def _active_profile_registry() -> Mapping[str, _LiveProfileEntry]:
+    global _CANONICAL_PROFILE_REGISTRY
     with _PROFILE_REGISTRY_LOCK:
         if _CANONICAL_PROFILE_REGISTRY is not None:
             return _CANONICAL_PROFILE_REGISTRY
-        return _FALLBACK_PROFILE_REGISTRY
-
-
-def register_request_profiles(specs: Iterable[ToolSpec]) -> None:
-    """Derive a per-call fallback profile registry only if canonical models are unregistered."""
-    global _FALLBACK_PROFILE_REGISTRY
-    with _PROFILE_REGISTRY_LOCK:
-        if _CANONICAL_PROFILE_REGISTRY is not None:
-            return
-    mro_models: list[type[BaseModel]] = []
-    for spec in specs:
-        for cls in reversed(spec.request_model.__mro__):
-            if isinstance(cls, type) and issubclass(cls, BaseModel):
-                mro_models.append(cls)
-    built = _build_profile_registry_from_models(mro_models)
+    loader = registered_canonical_profile_loader()
+    if loader is None:
+        return {}
+    built = _build_profile_registry_from_models(loader())
     with _PROFILE_REGISTRY_LOCK:
         if _CANONICAL_PROFILE_REGISTRY is None:
-            _FALLBACK_PROFILE_REGISTRY = built
-    with _BRIEF_SPEC_CACHE_LOCK:
-        _BRIEF_SPEC_CACHE.clear()
+            _CANONICAL_PROFILE_REGISTRY = built
+        return _CANONICAL_PROFILE_REGISTRY
 
 
 def describe_shared_profiles(profile_names: Iterable[str]) -> dict[str, str]:
@@ -273,7 +252,11 @@ def _surfaces(spec: ToolSpec) -> dict[str, bool | str | None]:
     }
 
 
-def describe_spec(spec: ToolSpec) -> ServiceResult:
+def describe_spec(
+    spec: ToolSpec,
+    *,
+    include_output_schema: bool = False,
+) -> ServiceResult:
     """Describe one tool's full schemas, capabilities, and available transports."""
     example = example_input(spec)
     views = evidence_views(spec)
@@ -286,6 +269,7 @@ def describe_spec(spec: ToolSpec) -> ServiceResult:
         "operation_label_zh": spec.operation_label_zh,
         "family": spec.family,
         "tradition": spec.tradition,
+        "epistemic_class": spec.epistemic_class,
         "intent": list(spec.intent),
         "input_modes": list(spec.input_modes),
         "full_result_required_fields": list(spec.required_output_fields),
@@ -295,9 +279,10 @@ def describe_spec(spec: ToolSpec) -> ServiceResult:
     }
     if spec.default_omit:
         record["default_omit"] = list(spec.default_omit)
-    record["output_schema"] = (
-        model_schema(spec.output_model) if spec.output_model else None
-    )
+    if include_output_schema:
+        record["output_schema"] = (
+            model_schema(spec.output_model) if spec.output_model else None
+        )
     return record
 
 
@@ -306,6 +291,7 @@ def summarize_spec(spec: ToolSpec) -> ServiceResult:
         "tool": spec.name,
         "family": spec.family,
         "tradition": spec.tradition,
+        "epistemic_class": spec.epistemic_class,
         "intent": list(spec.intent),
         "input_modes": list(spec.input_modes),
         "label": spec.operation_label_zh,
@@ -762,26 +748,14 @@ def _leaf_first_field_names(request_model: type[BaseModel]) -> list[str]:
 
 def _collect_input_constraints(request_model: type[BaseModel]) -> list[str]:
     """Collect deduplicated formal cross-field constraints across the request MRO."""
-    has_window = "birth_time_window" in request_model.model_fields
-    legacy_hour_rule = (
-        "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second; "
-        "otherwise birth_hour is required"
-    )
-    window_hour_rule = (
-        "provide birth_hour, birth_time_window, or birth_time_unknown=true (mutually exclusive); "
-        "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second"
-    )
     constraints: list[str] = []
     for cls in reversed(request_model.__mro__):
         raw = getattr(cls, "input_constraints", None)
         if not isinstance(raw, tuple):
             continue
         for item in raw:
-            if isinstance(item, str) and item:
-                if has_window and item == legacy_hour_rule:
-                    item = window_hour_rule
-                if item not in constraints:
-                    constraints.append(item)
+            if isinstance(item, str) and item and item not in constraints:
+                constraints.append(item)
     return constraints
 
 
@@ -1176,6 +1150,12 @@ def _batch_binding_label(spec: ToolSpec) -> str:
         return "subject(date_clock)"
     if policy.subject_mode == "subject_list":
         return "subject|subjects(1+)"
+    if policy.subject_mode == "psychometrics":
+        return (
+            f"subject(psychometrics:{policy.psychometric_scale})"
+            if policy.psychometric_scale
+            else "subject(psychometrics)"
+        )
     if policy.partner_field is not None or policy.optional_pair_prefix is not None:
         return "subject|subjects(1-2)"
     return "subject"
@@ -1193,6 +1173,7 @@ def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
         "tool": spec.name,
         "family": spec.family,
         "tradition": spec.tradition,
+        "epistemic_class": spec.epistemic_class,
         "intent": list(spec.intent),
         "input_modes": list(spec.input_modes),
         "batch_binding": _batch_binding_label(spec),

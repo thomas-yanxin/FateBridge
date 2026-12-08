@@ -67,6 +67,7 @@ SPECS: list[ToolSpec] = [
         summary="西占事件/世俗占星统一入口：event_kind='horary'（卜卦盘）、'election'（择日盘与窗口搜索）或 'mundane_ingress'（二分二至世俗入宫盘）。",
         operation_label_zh="西占事件盘",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("event_divination", "timing"),
         input_modes=("event_clock",),
         keywords=(

@@ -53,6 +53,9 @@ calculate_birth_time_rectification = service_ref(
 calculate_cross_tradition_timeline = service_ref(
     "fatebridge.services.timeline_alignment", "calculate_cross_tradition_timeline"
 )
+calculate_cross_tradition_profile = service_ref(
+    "fatebridge.services.cross_tradition_bridge", "calculate_cross_tradition_profile"
+)
 
 
 def _validate_jieqi_year_output(
@@ -126,6 +129,7 @@ SPECS: list[ToolSpec] = [
         summary="八字时运统一工具：scope=comprehensive|luck_cycles|yearly|monthly|daily|hourly，覆盖大运/流年/流月/流日/流时与时间窗口（支持未知时辰三柱）。",
         operation_label_zh="时运综合分析",
         tradition="bazi",
+        epistemic_class="symbolic_calendrical",
         intent=("timing",),
         input_modes=("birth_timed", "birth_date_only"),
         keywords=(
@@ -218,6 +222,7 @@ SPECS: list[ToolSpec] = [
         summary="节气时间轴分析。",
         operation_label_zh="节气时间轴分析",
         tradition="bazi",
+        epistemic_class="symbolic_calendrical",
         intent=("timing", "reference"),
         input_modes=("birth_timed",),
         keywords=(
@@ -265,6 +270,7 @@ SPECS: list[ToolSpec] = [
         summary="指定年份节气时刻表。",
         operation_label_zh="节气年表",
         tradition="reference",
+        epistemic_class="reference_lookup",
         intent=("reference",),
         input_modes=("reference_lookup", "event_clock"),
         keywords=(
@@ -289,6 +295,7 @@ SPECS: list[ToolSpec] = [
         summary="由公历日期与时刻换算农历、节气及干支上下文。",
         operation_label_zh="农历时间",
         tradition="reference",
+        epistemic_class="reference_lookup",
         intent=("reference",),
         input_modes=("reference_lookup", "event_clock"),
         keywords=(
@@ -324,6 +331,7 @@ SPECS: list[ToolSpec] = [
         summary="由农历年月日换算公历日期（1899–2100），闰月未指定且当年存在对应闰月时返回双候选。",
         operation_label_zh="农历转公历",
         tradition="reference",
+        epistemic_class="reference_lookup",
         intent=("reference",),
         input_modes=("reference_lookup",),
         keywords=(
@@ -346,6 +354,7 @@ SPECS: list[ToolSpec] = [
         summary="传统黄历与择日区间扫描：逐日输出农历、四柱干支、节气交节、建除十二神、二十八宿、日紫白飞星及地支刑冲合害破。",
         operation_label_zh="黄历择日区间",
         tradition="reference",
+        epistemic_class="symbolic_calendrical",
         intent=("reference", "timing"),
         input_modes=("reference_lookup",),
         keywords=(
@@ -405,6 +414,7 @@ SPECS: list[ToolSpec] = [
         summary="跨流派确定性生时校对与候选差分：按十二时辰槽位对比多体系结构差异，并计算人生大事确定性应期命中。",
         operation_label_zh="生时校对差分",
         tradition="reference",
+        epistemic_class="cross_tradition_composite",
         intent=("natal", "timing"),
         input_modes=("birth_date_only",),
         keywords=(
@@ -433,6 +443,7 @@ SPECS: list[ToolSpec] = [
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
         next_tools=("bazi_birth_chart", "ziwei_birth_chart", "astrology_chart"),
+        is_birth_time_rectifier=True,
     ),
     ToolSpec(
         name="cross_tradition_timeline",
@@ -448,6 +459,7 @@ SPECS: list[ToolSpec] = [
         summary="跨流派时间轴对齐（多体系最大10年窗）：按统一UTC事件流对齐各体系换运与精准交点，并分层标明缺失前提。",
         operation_label_zh="跨流派时间轴对齐",
         tradition="reference",
+        epistemic_class="cross_tradition_composite",
         intent=("timing",),
         input_modes=("birth_timed", "birth_date_only"),
         keywords=(
@@ -466,6 +478,35 @@ SPECS: list[ToolSpec] = [
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
+        name="cross_tradition_profile",
+        bind=bind_kwargs(calculate_cross_tradition_profile),
+        request_model_loader=request_model_ref(
+            "fatebridge.core.requests.cross_tradition", "CrossTraditionProfileRequest"
+        ),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.cross_tradition", "CrossTraditionProfileOutput"
+        ),
+        summary="跨流派主体画像桥接（多体系命盘 + 心理测量与生命事件）：输出各体系事实坐标与结构化索引。",
+        operation_label_zh="跨体系主体画像",
+        tradition="reference",
+        epistemic_class="cross_tradition_composite",
+        intent=("natal",),
+        input_modes=("birth_timed", "birth_date_only", "questionnaire"),
+        keywords=(
+            "跨体系",
+            "跨流派",
+            "主体画像",
+            "综合档案",
+            "心理测量",
+            "profile",
+            "cross_tradition",
+        ),
+        rest_path="/api/profile/cross-tradition",
+        cpu_bound=True,
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        next_tools=("cross_tradition_timeline", "cross_tradition_compatibility"),
+    ),
+    ToolSpec(
         name="date_window_search",
         bind=bind_kwargs(calculate_date_window_search),
         request_model_loader=request_model_ref(_CAL_REQ, "DateWindowSearchRequest"),
@@ -473,6 +514,7 @@ SPECS: list[ToolSpec] = [
         summary="跨流派确定性日期与窗口反查：组合黄历干支/建除/星宿/农历、热带行星宫位/逆行/相位/月相/空亡与Panchanga扫描窗口。",
         operation_label_zh="跨流派择日反查",
         tradition="reference",
+        epistemic_class="symbolic_calendrical",
         intent=("reference", "timing"),
         input_modes=("reference_lookup",),
         keywords=(

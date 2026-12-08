@@ -22,7 +22,10 @@ from fatebridge.core.requests.base import (
     TrigramSlug,
     apply_place_location,
 )
-from fatebridge.core.requests.birth import BirthDateShorthandMixin
+from fatebridge.core.requests.birth import (
+    BirthDateShorthandMixin,
+    BirthTimeShorthandMixin,
+)
 from fatebridge.core.requests.meihua import (
     MeihuaCasting,
     MeihuaCastRequest,
@@ -626,7 +629,9 @@ class SuZhanRequest(_LocalChartSystemFields):
         return self
 
 
-class NumerologyBirthRequest(BirthDateShorthandMixin, FateBridgeBaseRequest):
+class NumerologyBirthRequest(
+    BirthTimeShorthandMixin, BirthDateShorthandMixin, FateBridgeBaseRequest
+):
     """Shared birth clock, timezone, longitude and gender fields for Canping and Heluo."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
@@ -753,6 +758,7 @@ class NumerologyBirthRequest(BirthDateShorthandMixin, FateBridgeBaseRequest):
                 "birth_date",
                 "birth_calendar",
                 "birth_is_leap_month",
+                "birth_time",
             }
         )
 

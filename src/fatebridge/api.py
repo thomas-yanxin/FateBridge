@@ -431,6 +431,7 @@ async def list_tools(
     tool: str | None = None,
     tools: Annotated[list[str] | None, Query()] = None,
     detail: DiscoveryDetail | None = None,
+    include_output_schema: bool = False,
     _: None = Depends(DISCOVER_QUERY_GUARD),
 ) -> ServiceResult:
     normalized_tools: list[str] | str | None
@@ -453,6 +454,7 @@ async def list_tools(
             tool=tool,
             tools=normalized_tools,
             detail=detail,
+            include_output_schema=include_output_schema,
         )
     except ParameterError as exception:
         raise HTTPException(

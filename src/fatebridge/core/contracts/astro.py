@@ -216,7 +216,6 @@ class FixedStarProfile(PartialOutput):
     space_motion: str | None = None
     astrometry_source: str | None = None
     nature_source_url: str | None = None
-    absolute_sky_accuracy_certified: bool | None = None
     native_flags: list[int] | None = None
     earth_flags: int | None = None
     earth_ephemeris_model: str | None = None
@@ -389,7 +388,6 @@ class OrbitalFallback(PartialOutput):
     factor_longitude_motion_methods: dict[str, str] | None = None
     uncomputed_motion_reasons: dict[str, str] | None = None
     longitude_motion_origin_rate_degrees_per_day: float | None = None
-    accuracy_certified: bool | None = None
     note_zh: str | None = None
     candidate_file_year: int | None = None
     candidate_file_utc_calendar_year: int | None = None
@@ -470,7 +468,6 @@ class LunarSpatialAberrationMotion(PartialOutput):
     longitude_speed_correction: float | None = None
     observer_beta_held_fixed: bool | None = None
     positions_unchanged: bool | None = None
-    native_binary_arithmetic_identity_certified: bool | None = None
     scope: str | None = None
 
 
@@ -501,8 +498,6 @@ class LunarFixedFrameSourceMotion(PartialOutput):
     observer_agreement_line_arcsec_per_day: float | None = None
     position_reproduction_line_arcsec: float | None = None
     positions_unchanged: bool | None = None
-    complete_moving_frame_derivative_certified: bool | None = None
-    native_binary_arithmetic_identity_certified: bool | None = None
     source_window: dict[str, OpenJsonValue] | None = None
     selected_stencil: str | None = None
     stencil_offsets: list[int] | None = None
@@ -678,7 +673,6 @@ class DecimalApparentReduction(PartialOutput):
     maximum_epoch_remainder_days: float | None = None
     center_sampling_shift_arcseconds: float | None = None
     displayed_native_position_changed: Literal[False] | None = None
-    independent_astronomical_accuracy_certified: Literal[False] | None = None
     scope: str | None = None
 
 
@@ -780,8 +774,6 @@ class SiderealOriginMotion(PartialOutput):
     sidereal_mode: str | None = None
     native_divisor_days: float | None = None
     positions_unchanged: bool | None = None
-    complete_origin_derivative_certified: bool | None = None
-    physical_tt_clock_mapping_certified: bool | None = None
     scope: str | None = None
     status: str | None = None
     reason: str | None = None
@@ -909,7 +901,6 @@ class OpaqueSolarPositions(PartialOutput):
     convention: OpaqueSolarConvention | None = None
     natal_chart_recomputed: Literal[False] | None = None
     speeds_and_derived_chart_assessed: Literal[False] | None = None
-    physical_accuracy_certified: Literal[False] | None = None
 
 
 class ChartProfile(PartialOutput):
@@ -1173,7 +1164,6 @@ class SyzygyEphemerisSource(PartialOutput):
     models_stable: bool | None = None
     sample_contexts: list[SyzygySampleSource] | None = None
     physical_ephemeris_source: PhysicalEphemerisSource | None = None
-    absolute_accuracy_certified: bool | None = None
     scope: str | None = None
     note_zh: str | None = None
 
@@ -1499,7 +1489,6 @@ class BirthClockConversion(PartialOutput):
     input_clock_roundtrip_error_seconds: float | None = None
     numerical_resolution_seconds: float | None = None
     measured_eop_applied: bool | None = None
-    clock_accuracy_certified: bool | None = None
     swisseph_version: str | None = None
     source_url: str | None = None
     source_code_url: str | None = None

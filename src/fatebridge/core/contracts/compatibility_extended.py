@@ -13,6 +13,7 @@ from fatebridge.core.contracts.base import (
     PartialOutput,
     ProjectedOutput,
 )
+from fatebridge.core.contracts.epistemic import PsychometricCoverageOutput
 from fatebridge.core.contracts.psychometrics import ResponseDiagnosticsOutput
 from fatebridge.core.receipt_models import RunMetadata
 
@@ -286,6 +287,7 @@ class ZiweiCompatibilityOutput(ProjectedOutput):
     person2_to_person1_flying_sihua: ZiweiDirectionalFlyingSihua | None = None
     palace_overlay: ZiweiPalaceOverlay | None = None
     coverage: dict[str, JsonValue] | None = None
+    birth_time_window: dict[str, JsonValue] | None = None
     unavailable_fields: list[str] | None = None
     person1_candidates: list[dict[str, JsonValue]] | None = None
     person2_candidates: list[dict[str, JsonValue]] | None = None
@@ -323,4 +325,6 @@ class PsychometricsCompareOutput(ProjectedOutput):
     person2_summary: PsychometricPersonSummary | None = None
     dimensions: dict[str, PsychometricDimensionDelta] | None = None
     structural_pairing: dict[str, JsonValue] | None = None
+    coverage: PsychometricCoverageOutput | None = None
+    unavailable_fields: list[str] | None = None
     provenance: dict[str, JsonValue] | None = AUDIT_FACT

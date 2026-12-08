@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import difflib
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from datetime import datetime, timezone
-from threading import Lock
 from typing import Annotated, Any, Literal, cast
 
 from pydantic import (
@@ -24,16 +23,20 @@ from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import PydanticCustomError, core_schema
 
 from fatebridge.application.execution import BusinessCache, run_tool
-from fatebridge.application.run_metadata import receipt_read_clock
-from fatebridge.application.subject_mapping import (
-    AnalysisContext,
-    SubjectProfile,
+from fatebridge.application.location_clock import (
     _parse_context_aware_datetime,
     _strip_schema_titles,
+)
+from fatebridge.application.run_metadata import receipt_read_clock
+from fatebridge.application.subject_mapping import (
     resolve_call_arguments,
     resolve_call_with_clock,
 )
-from fatebridge.application.tool_spec import ToolSpec
+from fatebridge.application.subject_models import (
+    AnalysisContext,
+    SubjectProfile,
+)
+from fatebridge.application.tool_spec import ToolSpec, registered_lunar_converter
 from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.public_output import AUDIT_VIEW_NAME
@@ -546,18 +549,6 @@ def _resolve_value_references(
     return deepcopy(value)
 
 
-_LunarConverterFn = Callable[..., Mapping[str, object]]
-_LUNAR_CONVERTER_LOCK = Lock()
-_LUNAR_CONVERTER: _LunarConverterFn | None = None
-
-
-def register_lunar_converter(converter: _LunarConverterFn) -> None:
-    """Register the domain lunar-to-solar converter used when batching subset catalogs."""
-    global _LUNAR_CONVERTER
-    with _LUNAR_CONVERTER_LOCK:
-        _LUNAR_CONVERTER = converter
-
-
 def _resolve_lunar_subjects(
     specs_by_name: Mapping[str, ToolSpec],
     subjects: dict[str, SubjectProfile],
@@ -577,8 +568,7 @@ def _resolve_lunar_subjects(
         ),
         None,
     )
-    with _LUNAR_CONVERTER_LOCK:
-        converter = _LUNAR_CONVERTER
+    converter = registered_lunar_converter()
     _issue_path_map = {
         "lunar_year": "birth_year",
         "lunar_month": "birth_month",

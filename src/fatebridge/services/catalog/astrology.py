@@ -7,19 +7,15 @@ from typing import TYPE_CHECKING
 from fatebridge.application.bindings import bind_kwargs, request_model_ref, service_ref
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
-    InputMode,
-    Intent,
     OmitView,
     OutputContractError,
     ServiceResult,
     ToolSpec,
-    Tradition,
     has_time_window,
 )
 from fatebridge.services.catalog.astro_bindings import (
     bind_astro_natal_chart,
     bind_relationship_chart,
-    calculate_core_chart_analysis,
 )
 
 calculate_western_specialized_chart = service_ref(
@@ -76,42 +72,6 @@ def _vimshottari_needs_antardashas(request: BaseModel) -> bool:
     return isinstance(depth, int) and depth > 2
 
 
-def _chart_spec(
-    name: str,
-    rest_path: str,
-    variant: str,
-    output_model_name: str,
-    label: str,
-    *,
-    tradition: Tradition = "western",
-    intent: tuple[Intent, ...] = ("natal",),
-    input_modes: tuple[InputMode, ...] = ("birth_timed",),
-    keywords: tuple[str, ...] = (),
-    omit_views: dict[str, OmitView] | None = None,
-) -> ToolSpec:
-    return ToolSpec(
-        name=name,
-        bind=bind_kwargs(
-            calculate_core_chart_analysis, fixed={"chart_variant": variant}
-        ),
-        request_model_loader=request_model_ref(
-            _ASTRO_REQ,
-            "AstroSpecialtyRequest" if variant == "chart13" else "AstroChartRequest",
-        ),
-        output_model_loader=request_model_ref(_ASTRO_OUT, output_model_name),
-        summary=f"离线{label}（高精度星历或近似回退）。",
-        operation_label_zh=label,
-        tradition=tradition,
-        intent=intent,
-        input_modes=input_modes,
-        keywords=keywords,
-        cpu_bound=True,
-        rest_path=rest_path,
-        omit_views=omit_views or {},
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
-    )
-
-
 SPECS: list[ToolSpec] = [
     ToolSpec(
         name="human_design",
@@ -127,6 +87,7 @@ SPECS: list[ToolSpec] = [
         summary="人类图：88°双时刻、26激活、通道与类型权威；支持未知生时全天不变性评估与双人合盘。",
         operation_label_zh="人类图",
         tradition="human_design",
+        epistemic_class="symbolic_astronomical",
         intent=("natal", "timing", "compatibility"),
         input_modes=("birth_timed", "birth_date_only", "pair_birth"),
         keywords=(
@@ -199,6 +160,7 @@ SPECS: list[ToolSpec] = [
         summary="离线西占本命盘（高精度星历或近似回退）；支持未知生时范围评估与可选 opaque_solar 偏折层。",
         operation_label_zh="星盘",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("natal",),
         input_modes=("birth_timed", "birth_date_only"),
         keywords=(
@@ -274,6 +236,7 @@ SPECS: list[ToolSpec] = [
         summary="西占专题星盘统一入口：thirteen_sector（13等分扇区盘）、hellenistic（古典希腊盘）、hamburg_midpoint（汉堡22因素中点盘）或 harmonic（调波盘）。",
         operation_label_zh="西占专题星盘",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("natal", "timing"),
         input_modes=("birth_timed",),
         keywords=(
@@ -446,6 +409,7 @@ SPECS: list[ToolSpec] = [
         summary="果老研究盘：七政四余坐标、赤经宿界、宫度主、命度身宫、十干化曜、神煞与洞微大限。",
         operation_label_zh="果老星宗盘",
         tradition="guolao",
+        epistemic_class="symbolic_astronomical",
         intent=("natal", "timing"),
         input_modes=("birth_timed",),
         keywords=(
@@ -546,6 +510,7 @@ SPECS: list[ToolSpec] = [
         summary="印占整宫与十六分盘，支持未知生时月宿不变性评估，含 Shadbala、Bhava Bala、Yoga、Arudha 与 Ashtakavarga。",
         operation_label_zh="印度盘",
         tradition="vedic",
+        epistemic_class="symbolic_astronomical",
         intent=("natal",),
         input_modes=("birth_timed", "birth_date_only"),
         keywords=(
@@ -659,6 +624,7 @@ SPECS: list[ToolSpec] = [
         summary="印占 Vimshottari 分期（含 Yogini / Ashtottari / Chara 视图）：2–6层大运子期与出生剩余运。",
         operation_label_zh="印占 Vimshottari 分期",
         tradition="vedic",
+        epistemic_class="symbolic_astronomical",
         intent=("timing",),
         input_modes=("birth_timed", "birth_date_only"),
         keywords=(
@@ -718,6 +684,7 @@ SPECS: list[ToolSpec] = [
         summary="关系/合盘：比较、影响、组合盘、Davison 变体及 Marks 个人盘。",
         operation_label_zh="关系星盘分析",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("compatibility",),
         input_modes=("pair_birth", "birth_date_only"),
         keywords=(
@@ -816,6 +783,7 @@ SPECS: list[ToolSpec] = [
         ),
         operation_label_zh="幸运地图",
         tradition="western",
+        epistemic_class="symbolic_astronomical",
         intent=("natal", "spatial"),
         input_modes=("birth_timed", "spatial"),
         keywords=(

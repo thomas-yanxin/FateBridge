@@ -130,7 +130,7 @@ def test_discover_flat_tool_emits_schema_and_example(
     assert "input" in brief_info and "output_shape" in brief_info
     assert "input_schema" not in brief_info
 
-    # `--detail full` emits complete input_schema, output_fields, output_schema, surfaces, and cli_example.
+    # `--detail full` omits output_schema by default; `--include-output-schema` appends it.
     code = run(["discover", "bazi_birth_chart", "--detail", "full"])
     out = capsys.readouterr().out
     payload = json.loads(out)
@@ -144,9 +144,22 @@ def test_discover_flat_tool_emits_schema_and_example(
     assert info["surfaces"]["rest"] == "/api/bazi/birth-chart"
     assert info["input_schema"]["properties"]["birth_year"]["type"] == "integer"
     assert "birth_year" in info["input_schema"]["required"]
-    assert isinstance(info["output_schema"], dict)
+    assert "output_schema" not in info
     assert info["cli_example"].startswith("fatebridge bazi_birth_chart")
     assert "--birth-year" in info["cli_example"]
+
+    code_with_out = run(
+        [
+            "discover",
+            "bazi_birth_chart",
+            "--detail",
+            "full",
+            "--include-output-schema",
+        ]
+    )
+    assert code_with_out == 0
+    info_with_out = json.loads(capsys.readouterr().out)["tools"][0]
+    assert isinstance(info_with_out["output_schema"], dict)
 
 
 def test_discover_relationship_tool_lists_shared_surface(
@@ -1348,7 +1361,7 @@ def test_cli_help_formatting_across_all_parsers_and_batch_help(
         assert cmd in help_text
 
     specs = all_catalog()
-    assert len(specs) == 60
+    assert len(specs) == 62
     for spec in specs:
         tool_parser = build_parser(command=spec.name)
         tool_sub = next(

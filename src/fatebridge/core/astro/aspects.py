@@ -368,12 +368,6 @@ def _build_directional_relative_antiscia(
     ]
 
 
-def _count_directional_relative_midpoint_hits(
-    midpoint_hits: dict[str, list[dict[str, Any]]],
-) -> int:
-    return sum(len(items) for items in midpoint_hits.values())
-
-
 def detect_aspect_patterns(
     planets: Iterable[dict[str, Any]],
     aspects: Iterable[dict[str, Any]],

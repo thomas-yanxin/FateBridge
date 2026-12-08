@@ -345,22 +345,6 @@ def _supported_lunar_window_bounds(
     return min_dt, max_dt
 
 
-def _window_within_supported_lunar_range(
-    ws_bound: WindowValue | None,
-    we_bound: WindowValue | None,
-    timezone_name: str,
-) -> bool:
-    return (
-        _supported_lunar_window_bounds(
-            ws_bound,
-            we_bound,
-            year_divide="lunar_new_year",
-            timezone_name=timezone_name,
-        )
-        is not None
-    )
-
-
 def _resolve_window_bounds_for_divide(
     window_start: str | None,
     window_end: str | None,

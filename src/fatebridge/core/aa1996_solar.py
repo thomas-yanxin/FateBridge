@@ -144,7 +144,6 @@ class _Source(NativeSolarSourceBase):
             working_jd_tt=list(self.profile["working_jd_tt"]),
             derived_lichun_scope=deepcopy(self.profile["derived_lichun_scope"]),
             native_moshier_relabelled=False,
-            accuracy_certified=False,
         )
 
 

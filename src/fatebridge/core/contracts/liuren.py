@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
     Field,
-    JsonValue,
     StrictBool,
     StrictInt,
     ValidationInfo,
@@ -249,18 +247,6 @@ class RenPublishedDateReference(PartialOutput):
     )
     source_url: str | None = None
     comparison_scope: Literal["published_day_only_not_crossing_instant"] | None = None
-    instant_accuracy_certified: Literal[False] | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def strict_false(cls, value: JsonValue | BaseModel) -> JsonValue | BaseModel:
-        if (
-            isinstance(value, dict)
-            and value.get("instant_accuracy_certified") is not None
-            and value["instant_accuracy_certified"] is not False
-        ):
-            raise ValueError("官方逐日表不认证交气瞬间精度")
-        return value
 
     @model_validator(mode="after")
     def matches_own_context(self) -> "RenPublishedDateReference":
@@ -2516,7 +2502,6 @@ class RenSolarLongitudeDefinition(PartialOutput):
         ]
         | None
     ) = None
-    horizons_frame_equivalence_certified: Literal[False] | None = None
     source_url: str | None = None
     source_section: str | None = None
     scope: str | None = None

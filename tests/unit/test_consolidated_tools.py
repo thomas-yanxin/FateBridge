@@ -62,9 +62,9 @@ _EVENT_CLOCK = {
 }
 
 
-def test_consolidated_catalog_surface_is_exactly_60_tools() -> None:
+def test_consolidated_catalog_surface_is_exactly_62_tools() -> None:
     specs = {s.name: s for s in all_catalog()}
-    assert len(specs) == 60
+    assert len(specs) == 62
     consolidated = {
         "bazi_timing",
         "meihua",

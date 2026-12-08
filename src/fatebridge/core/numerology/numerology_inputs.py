@@ -198,7 +198,6 @@ def birth_clock_input_record(birth_clock: ParsedBirthClock) -> dict[str, Any]:
         "fractional_digits": birth_clock.fractional_digits,
         "calculation_defaults": calculation_defaults,
         "uncertainty_interval": None,
-        "observed_precision_certified": False,
     }
 
 

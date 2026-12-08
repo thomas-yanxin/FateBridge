@@ -12,7 +12,7 @@ from pydantic.fields import FieldInfo
 from fatebridge.utils.typing_utils import non_none_branches
 
 INTEGRITY_FIELD = re.compile(
-    r"(?:^|_)(?:sha\d*|md5|hash(?:es)?|digest(?:s)?|fingerprint(?:s)?)(?:_|$)",
+    r"(?:^|_)(?:sha(?:1|224|256|384|512)|md5|hash(?:es)?|digest(?:s)?|fingerprint(?:s)?)(?:_|$)",
     re.IGNORECASE,
 )
 PDF_PAGE_FIELD = re.compile(r"(?:^|_)pdf_pages?(?:_|$)")
@@ -47,6 +47,7 @@ AUDIT_EXACT_KEYS: frozenset[str] = frozenset(
         "source_date",
         "source_id",
         "source_contexts",
+        "provenance",
         "citation",
         "author",
         "version",

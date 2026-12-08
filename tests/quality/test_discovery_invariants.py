@@ -55,7 +55,7 @@ def _resolve_shared_input_props(
 
 def test_brief_never_hides_optional_params_or_omit_views_across_all_tools() -> None:
     """Zero (+N) input folding and zero _more_views view truncation across the entire catalog."""
-    assert len(all_catalog()) == 60
+    assert len(all_catalog()) == 62
     for spec in all_catalog():
         brief = describe_brief_spec(spec)
         input_sig = brief["input"]
@@ -167,6 +167,7 @@ def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> No
     by_name = {spec.name: spec for spec in all_catalog()}
     raw_records = [describe_spec(by_name[name]) for name in tool_names]
     for record, raw in zip(multi["tools"], raw_records, strict=True):
+        assert "output_schema" not in record
         assert record["input_schema"] == raw["input_schema"]
         props = record["input_schema"].get("properties", {})
         assert not any(
@@ -175,6 +176,37 @@ def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> No
             and pschema["$ref"].startswith("#/shared_input_properties/")
             for pschema in props.values()
         )
+
+    # Default detail="full" omits output_schema, keeping western_specialized_chart and family="astro" compact.
+    western_spec = fatebridge.discover(tool="western_specialized_chart", detail="full")
+    assert "output_schema" not in western_spec["tools"][0]
+    assert _compact_bytes(western_spec) < 20_000
+
+    astro_full = fatebridge.discover(family="astro", detail="full")
+    assert all("output_schema" not in item for item in astro_full["tools"])
+    assert _compact_bytes(astro_full) < 80_000
+
+    # Explicit include_output_schema=True restores output_schema for a single tool,
+    # rejects non-full details, and enforces the multi-tool byte budget.
+    western_with_out = fatebridge.discover(
+        tool="western_specialized_chart", detail="full", include_output_schema=True
+    )
+    assert isinstance(western_with_out["tools"][0].get("output_schema"), dict)
+
+    with pytest.raises(ParameterError) as exc_non_full:
+        fatebridge.discover(
+            tool="western_specialized_chart",
+            detail="brief",
+            include_output_schema=True,
+        )
+    assert (
+        exc_non_full.value.issues[0]["code"]
+        == "include_output_schema_requires_full_detail"
+    )
+
+    with pytest.raises(ParameterError) as exc_budget:
+        fatebridge.discover(family="astro", detail="full", include_output_schema=True)
+    assert exc_budget.value.issues[0]["code"] == "full_discovery_budget_exceeded"
 
 
 def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
@@ -214,6 +246,7 @@ def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
         "vedic_compatibility",
         "ziwei_compatibility",
         "psychometrics_compare",
+        "cross_tradition_compatibility",
     }
 
     # Enhanced q search matches intent, tradition, and omit_views
@@ -294,7 +327,7 @@ def test_all_tools_declare_valid_input_modes_keywords_and_model_consistency() ->
     """Every tool declares non-empty valid input_modes/keywords consistent with request_model."""
     valid_modes = set(get_args(InputMode))
     catalog = all_catalog()
-    assert len(catalog) == 60
+    assert len(catalog) == 62
 
     for spec in catalog:
         assert spec.input_modes, f"{spec.name} missing input_modes"
@@ -454,6 +487,7 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
         "ziwei_compatibility",
         "relationship_chart",
         "human_design",
+        "cross_tradition_compatibility",
     }
 
     with pytest.raises(ParameterError) as py_err:
@@ -1164,7 +1198,7 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
 
 
 def test_discovery_search_precision_constraints_and_brief_budgets() -> None:
-    """Verify Wave 4 query precision/recall, honest input constraints, and bounded brief shapes."""
+    """Verify query precision/recall, honest input constraints, and bounded brief shapes."""
     syn = fatebridge.discover(q="synastry")
     assert [row["tool"] for row in syn["tools"]] == ["relationship_chart"]
 

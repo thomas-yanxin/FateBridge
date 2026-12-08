@@ -136,8 +136,6 @@ class SolarEphemerisBatch:
                         for row in self.observations
                     ),
                     "scope": "Tropical Sun calls and all post-call se1 contexts for natal, progressed, target and sampled epochs, including observed lunar files used in Earth/EMB reduction. A Swiss Sun flag alone does not exclude an internal analytical Moon fallback. Distinct epochs may use different models. Managed calls share a lock; this is not a complete atomic dependency/read-set proof.",
-                    "atomic_file_read_proven": False,
-                    "accuracy_certified": False,
                 }
         finally:
             self._active = False

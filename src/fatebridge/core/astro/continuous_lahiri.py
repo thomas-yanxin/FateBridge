@@ -73,13 +73,6 @@ class ProjectedState(TypedDict):
     spherical: SphericalState
 
 
-class FixedReceptionState(TypedDict):
-    position: list[float]
-    velocity_per_native_argument_day: list[float]
-    input_frame_held_fixed: bool
-    native_input_precession_identity_shortcut: bool
-
-
 METHOD_ID = "fatebridge_continuous_scalar_lahiri_frame_v1"
 DEG = 180.0 / math.pi
 
@@ -231,30 +224,4 @@ def project_state(
         "frame_motion_per_TT_day": list(frame_term),
         "scaled_input_velocity_term_per_TT_day": list(vector_term),
         "spherical": spherical_state(q, dq),
-    }
-
-
-def decode_native_fixed_reception_state(
-    julian_day_tt: float | TTInstant,
-    position: Sequence[float],
-    velocity: Sequence[float],
-) -> FixedReceptionState:
-    """Decode a held native reception basis; do not differentiate its epoch.
-
-    The inspected swi_trop_ra2sid_lon skips precession at exactly J2000.
-    Reconstruct that input representation only. The output frame and its
-    derivative in project_state remain continuous, including at J2000.
-    """
-    native_tt = TTInstant.from_value(julian_day_tt).as_float()
-    p, v = _vector(position), _vector(velocity)
-    basis = frame_state(native_tt)["mean_frame"]
-    if native_tt == 2451545.0:
-        epsilon = pair(native_tt, "pepol", "peper")[0][1]
-        basis = ecliptic_rotation(epsilon)[0]
-    inverse = transpose(basis)
-    return {
-        "position": list(mv(inverse, p)),
-        "velocity_per_native_argument_day": list(mv(inverse, v)),
-        "input_frame_held_fixed": True,
-        "native_input_precession_identity_shortcut": native_tt == 2451545.0,
     }

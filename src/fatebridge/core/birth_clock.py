@@ -21,7 +21,6 @@ class BirthClockReceipt(TypedDict):
     corrected_clock_datetime: str
     timezone: str
     uncertainty_interval: None
-    observed_precision_certified: bool
     scope: str
     requested_utc_offset: NotRequired[str]
     civil_utc_offset: NotRequired[str]
@@ -74,7 +73,6 @@ def birth_clock_input_receipt(
         "timezone": normalized.timezone,
         "timezone_source": normalized.timezone_source,
         "uncertainty_interval": None,
-        "observed_precision_certified": False,
         "scope": scope_text,
     }
     if person.birth_utc_offset is not None:

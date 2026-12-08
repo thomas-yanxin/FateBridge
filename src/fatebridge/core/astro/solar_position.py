@@ -100,7 +100,6 @@ def finite_solar_ray(
                 )
             )
         ),
-        "observational_accuracy_certified": False,
         "maximum_physical_error_arcseconds": None,
     }
 
@@ -167,7 +166,6 @@ def apparent_position_policy(
                     if not verified
                     else "unsupported_ephemeris_model"
                 ),
-                "observational_accuracy_certified": False,
             }
             continue
         if model not in physical:
@@ -195,8 +193,6 @@ def apparent_position_policy(
         "source_model_regularity": (
             {
                 "profile": "native_eff_arr_linear_interpolation_v1",
-                "axis_continuity_certified": False,
-                "unique_rate_at_mass_knots_certified": False,
                 "scope": "Inspected source-formula mass profile only. Nonzero first-cell mass slope and unequal adjacent slopes do not certify global axis continuity or a unique knot-crossing derivative. No binary64, individual planetary rate or physical error bound follows.",
             }
             if verified
@@ -212,6 +208,5 @@ def apparent_position_policy(
         },
         "source_contexts": contexts,
         "displayed_native_positions_changed": False,
-        "observational_accuracy_certified": False,
         "scope": "Nominal-epoch finite unbent ray against the inspected native model Sun. Background solar-disc positions use a virtual native extension without a global continuity or unique-rate certification. Foreground transits are distinct. No optical lensing, limb-contact, atmosphere, horizon, detectability or physical-error-bound certification; not a full event-window policy.",
     }

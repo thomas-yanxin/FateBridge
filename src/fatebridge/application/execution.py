@@ -4,7 +4,6 @@ import json
 import secrets
 from collections.abc import Callable, Collection, Mapping
 from contextlib import nullcontext
-from copy import deepcopy
 from dataclasses import dataclass
 from time import perf_counter
 
@@ -20,10 +19,11 @@ from fatebridge.application.tool_spec import (
     OutputContractError,
     ServiceResult,
     ToolSpec,
+    birth_time_rectifier_constraints,
 )
 from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.execution_context import ExecutionOptions, call_clock
-from fatebridge.core.public_output import public_payload
+from fatebridge.core.public_output import is_integrity_field, public_payload
 from fatebridge.core.receipt_models import RunMetadata
 from fatebridge.utils.errors import (
     DomainSourceError,
@@ -183,7 +183,7 @@ def execute_with_receipt(
             and cache_key in business_cache
         ):
             cached_result, cached_reads = business_cache[cache_key]
-            result = deepcopy(cached_result)
+            result = dict(cached_result)
             for tz_name in cached_reads:
                 if tz_name not in clock.reads:
                     clock.reads.append(tz_name)
@@ -203,13 +203,14 @@ def execute_with_receipt(
                 return _attach_failure_replay_metadata(service_result)
             result = public_payload(service_result)
             if cache_key is not None and business_cache is not None:
-                business_cache[cache_key] = (deepcopy(result), tuple(clock.reads))
+                business_cache[cache_key] = (result, tuple(clock.reads))
 
         elapsed_ms = (perf_counter() - started) * 1000
         try:
             metadata = run_metadata.build_execution_metadata(
                 result,
                 tool_name=spec.name,
+                epistemic_class=spec.epistemic_class,
                 clock=clock,
                 elapsed_ms=elapsed_ms,
                 generated_seed=seed_was_generated,
@@ -273,6 +274,14 @@ def validate_output(
             )
         except ValidationError as exc:
             raise OutputContractError("工具输出不符合公开契约") from exc
+        if validated.model_extra:
+            unexpected = sorted(
+                key for key in validated.model_extra if not is_integrity_field(key)
+            )
+            if unexpected:
+                raise OutputContractError(
+                    f"工具输出包含未在契约声明的顶层字段：{', '.join(unexpected)}"
+                )
     if required_validator is not None and request is None:
         required_validator(spec, result, None)
     try:
@@ -352,13 +361,7 @@ def run_tool(
                                 "path": arg_key,
                                 "code": "birth_time_unknown_unsupported",
                                 "message": f"工具 {spec.name} 仅支持已知出生时刻（birth_timed），不支持 {arg_key}=True",
-                                "constraints": {
-                                    "hint": "请先用 birth_time_rectification 定盘，或用 discover_tools(input_mode='birth_date_only') 查找支持未知生时的工具",
-                                    "next_tools": ["birth_time_rectification"],
-                                    "discover_filter": {
-                                        "input_mode": "birth_date_only"
-                                    },
-                                },
+                                "constraints": birth_time_rectifier_constraints("定盘"),
                             }
                         )
                     elif (
@@ -370,13 +373,9 @@ def run_tool(
                                 "path": arg_key,
                                 "code": "birth_time_window_unsupported",
                                 "message": f"工具 {spec.name} 不支持 {arg_key} 时间窗口",
-                                "constraints": {
-                                    "hint": "请先用 birth_time_rectification 收窄时刻，或用 discover_tools(input_mode='birth_date_only') 查找支持时间窗口的工具",
-                                    "next_tools": ["birth_time_rectification"],
-                                    "discover_filter": {
-                                        "input_mode": "birth_date_only"
-                                    },
-                                },
+                                "constraints": birth_time_rectifier_constraints(
+                                    "收窄时刻"
+                                ),
                             }
                         )
                 if unsupported_issues:

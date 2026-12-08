@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from fatebridge.application.bindings import bind_request, service_ref
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
+    ConditionalSubjectRestriction,
     InputMode,
     Intent,
     OmitView,
@@ -401,7 +402,19 @@ def _build_fengshui_specs() -> list[ToolSpec]:
         tool_name = f"fengshui_{public_name}"
         if public_name == "minggua":
             batch_policy = BatchInputPolicy(subject_mode="birth_fields")
-        elif public_name in {"school_analysis", "assess"}:
+        elif public_name == "school_analysis":
+            batch_policy = BatchInputPolicy(
+                subject_mode="subject_list",
+                list_field="occupants",
+                subject_restrictions=(
+                    ConditionalSubjectRestriction(
+                        arg_name="school",
+                        disallowed_value="jinsuo",
+                        message="fengshui_school_analysis 在 school='jinsuo' 时不支持 subject/subjects 住户映射，请改用 school='bazhai'",
+                    ),
+                ),
+            )
+        elif public_name == "assess":
             batch_policy = BatchInputPolicy(
                 subject_mode="subject_list", list_field="occupants"
             )
@@ -416,6 +429,7 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 summary=summary,
                 operation_label_zh=label,
                 tradition="fengshui",
+                epistemic_class="symbolic_calendrical",
                 intent=intent,
                 input_modes=input_modes,
                 keywords=keywords,

@@ -668,6 +668,58 @@
         "17": 4, "18": 2, "19": 5, "20": 2, "21": 4, "22": 2, "23": 5, "24": 2,
         "25": 4, "26": 2, "27": 5, "28": 2, "29": 4, "30": 2, "31": 5, "32": 2
       }
+    },
+    "cross_tradition_profile": {
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "gender": "male",
+      "birth_place": "北京",
+      "psychometrics": {
+        "jungian_type": {
+          "ratings": [
+            5, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5,
+            3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5
+          ]
+        }
+      },
+      "traditions": ["bazi", "western", "psychometrics"]
+    },
+    "cross_tradition_compatibility": {
+      "relationship_type": "marriage",
+      "person1_birth_year": 1990,
+      "person1_birth_month": 5,
+      "person1_birth_day": 15,
+      "person1_birth_hour": 10,
+      "person1_birth_minute": 30,
+      "person1_gender": "male",
+      "person1_birth_place": "北京",
+      "person2_birth_year": 1992,
+      "person2_birth_month": 3,
+      "person2_birth_day": 2,
+      "person2_birth_hour": 8,
+      "person2_birth_minute": 30,
+      "person2_gender": "female",
+      "person2_birth_place": "上海",
+      "person1_psychometrics": {
+        "jungian_type": {
+          "ratings": [
+            5, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5,
+            3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5
+          ]
+        }
+      },
+      "person2_psychometrics": {
+        "jungian_type": {
+          "ratings": [
+            2, 3, 5, 2, 4, 2, 5, 2, 4, 2, 5, 2, 4, 2, 5, 2,
+            4, 2, 5, 2, 4, 2, 5, 2, 4, 2, 5, 2, 4, 2, 5, 2
+          ]
+        }
+      },
+      "traditions": ["bazi", "western", "psychometrics"]
     }
   }
 }

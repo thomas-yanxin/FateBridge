@@ -229,6 +229,10 @@ def score_likert_scale(
 
     dimensions_payload: dict[str, JsonValue] = {}
     insufficient_dims = 0
+    scored_dims: list[JsonValue] = []
+    prorated_dims: list[JsonValue] = []
+    unscored_dims: list[str] = []
+    missing_inputs: list[JsonValue] = []
     for dim in spec.dimensions:
         answered = answered_counts[dim.key]
         missing_ids: list[JsonValue] = list(missing_ids_by_dim[dim.key])
@@ -238,15 +242,21 @@ def score_likert_scale(
             status: DimensionStatus = "complete"
             mean: float | None = float(round(raw_sum / answered, 4))
             prorated_sum: float | None = float(raw_sum)
+            scored_dims.append(dim.key)
         elif answered >= dim.min_answered:
             status = "prorated"
             mean = float(round(raw_sum / answered, 4))
             prorated_sum = float(round(raw_sum * dim.total_items / answered, 4))
+            scored_dims.append(dim.key)
+            prorated_dims.append(dim.key)
+            missing_inputs.append(f"items:{dim.key}")
         else:
             status = "insufficient_items"
             mean = None
             prorated_sum = None
             insufficient_dims += 1
+            unscored_dims.append(dim.key)
+            missing_inputs.append(f"items:{dim.key}")
         dimensions_payload[dim.key] = {
             item_dimension_key: dim.key,
             "label_zh": dim.label_zh,
@@ -269,7 +279,8 @@ def score_likert_scale(
     else:
         overall_status = "partial"
 
-    return {
+    unscored_json: list[JsonValue] = list(unscored_dims)
+    out: dict[str, JsonValue] = {
         "mode": "score",
         "scale_id": spec.scale_id,
         "status": overall_status,
@@ -277,9 +288,27 @@ def score_likert_scale(
         "missing_count": total_missing,
         "total_items": total_items,
         dimensions_key: dimensions_payload,
+        "coverage": {
+            "mode": "questionnaire",
+            "requested_analysis_status": (
+                "complete" if overall_status == "complete" else "partial"
+            ),
+            "answered_count": total_answered,
+            "missing_count": total_missing,
+            "total_items": total_items,
+            "scored_dimensions": scored_dims,
+            "prorated_dimensions": prorated_dims,
+            "unscored_dimensions": unscored_json,
+            "missing_inputs": missing_inputs,
+        },
         "item_breakdown": breakdown,
         "provenance": build_scale_provenance(spec),
     }
+    if unscored_dims:
+        out["unavailable_fields"] = [
+            f"{dimensions_key}.{dim_key}" for dim_key in unscored_dims
+        ]
+    return out
 
 
 def normalized_mean_100(mean: float | None) -> float | None:

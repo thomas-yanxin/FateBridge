@@ -12,6 +12,7 @@ from fatebridge.core.requests.base import (
     apply_place_location,
 )
 from fatebridge.core.requests.birth import (
+    BirthTimeShorthandMixin,
     BirthTimeWindowMixin,
     CanonicalBirthPersonMixin,
     OptionalUnknownBirthHour,
@@ -85,7 +86,10 @@ def _resolve_jyotish_birth_location(model: FateBridgeBaseRequest) -> None:
 
 
 class VedicChartRequest(
-    BirthTimeWindowMixin, CanonicalBirthPersonMixin, FateBridgeBaseRequest
+    BirthTimeShorthandMixin,
+    BirthTimeWindowMixin,
+    CanonicalBirthPersonMixin,
+    FateBridgeBaseRequest,
 ):
     input_constraints: ClassVar[tuple[str, ...]] = (
         "birth_time_unknown=true requires omitting birth_hour, birth_minute, birth_second, and birth_time_uncertainty_minutes; otherwise birth_hour or birth_time_window is required",
@@ -185,6 +189,7 @@ class VedicChartRequest(
 
 
 class VimshottariDashaRequest(
+    BirthTimeShorthandMixin,
     BirthTimeWindowMixin,
     OptionalUnknownBirthHourMixin,
     TimeWindowMixin,
