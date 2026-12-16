@@ -342,7 +342,8 @@ def _extract_human_design_profile(raw: Mapping[str, object]) -> dict[str, JsonVa
         "type": bg.get("type"),
         "authority": bg.get("authority"),
         "profile": cast(JsonValue, raw.get("profile")),
-        "definition": _as_dict(bg.get("definition")).get("mode")
+        "definition": _as_dict(bg.get("definition")).get("kind")
+        or _as_dict(bg.get("definition")).get("mode")
         or bg.get("definition"),
         "incarnation_cross_name": cross.get("name"),
         "defined_centers": defined_centers,

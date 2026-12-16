@@ -5,7 +5,7 @@ import inspect
 import json
 import logging
 from collections import OrderedDict
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Sequence
 from typing import Annotated, Protocol
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
@@ -23,7 +23,7 @@ from fatebridge.application.delivery_flags import (
 from fatebridge.application.discovery import DiscoveryQuery
 from fatebridge.application.execution import run_guarded_operation
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec
-from fatebridge.core import ephemeris_runtime
+from fatebridge.core import de440_solar, ephemeris_runtime
 from fatebridge.core.ephemeris_runtime import (
     configured_ephemeris_path,
     ephemeris_generation,
@@ -32,7 +32,16 @@ from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.core.solar_model_policy import solar_model_policy
 from fatebridge.utils.errors import ErrorEnvelope, ParameterError
-from fatebridge.utils.runtime import is_strict_output_validation_enabled
+from fatebridge.utils.runtime import (
+    get_aa1996_manifest,
+    get_auto_download_ephemeris,
+    get_de440_solar_dir,
+    get_de441_dir,
+    get_home_env_key,
+    get_solar_spk_file,
+    get_vsop2013_manifest,
+    is_strict_output_validation_enabled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -119,8 +128,20 @@ def register_rest(
 
 
 _RESPONSE_CACHE_MAX_ENTRIES = 1024
+_RESPONSE_CACHE_MAX_BYTES = 32 * 1024 * 1024
+_RESPONSE_CACHE_MAX_ITEM_BYTES = 1024 * 1024
 _AUDIT_INCLUDE_FLAGS = frozenset({"*", "audit", "run_metadata"})
 _RESPONSE_CACHE: OrderedDict[tuple[object, ...], bytes] = OrderedDict()
+_RESPONSE_CACHE_BYTES = 0
+
+
+def _touches_audit_or_receipt(paths: Sequence[str] | None) -> bool:
+    if not paths:
+        return False
+    for path in paths:
+        if path in _AUDIT_INCLUDE_FLAGS or path.startswith(("audit.", "run_metadata.")):
+            return True
+    return False
 
 
 def _fields_set_signature(value: object) -> object:
@@ -160,7 +181,9 @@ def _build_http_cache_key(
         for call in req.calls:
             if seeded_tools and call.tool in seeded_tools:
                 return None
-            if call.include and _AUDIT_INCLUDE_FLAGS.intersection(call.include):
+            if _touches_audit_or_receipt(call.include) or _touches_audit_or_receipt(
+                call.fields
+            ):
                 return None
         include_key: tuple[str, ...] = ()
         fields_key: tuple[str, ...] = ()
@@ -170,16 +193,17 @@ def _build_http_cache_key(
         if not isinstance(raw_as_of, str) or not raw_as_of:
             return None
         raw_include = kwargs.get("include")
-        if isinstance(raw_include, list) and _AUDIT_INCLUDE_FLAGS.intersection(
-            raw_include
-        ):
+        if isinstance(raw_include, list) and _touches_audit_or_receipt(raw_include):
             return None
         raw_fields = kwargs.get("fields")
+        if isinstance(raw_fields, list) and _touches_audit_or_receipt(raw_fields):
+            return None
         include_key = tuple(raw_include) if isinstance(raw_include, list) else ()
         fields_key = tuple(raw_fields) if isinstance(raw_fields, list) else ()
         as_of_key = raw_as_of
     return (
         route_path,
+        id(orig_call),
         req.model_dump_json(),
         _fields_set_signature(req),
         as_of_key,
@@ -187,9 +211,17 @@ def _build_http_cache_key(
         fields_key,
         is_strict_output_validation_enabled(),
         ephemeris_generation(),
+        de440_solar.cache_generation(),
         configured_ephemeris_path(),
         configured_jpl_file(),
         solar_model_policy(),
+        get_home_env_key(),
+        get_de440_solar_dir(),
+        get_de441_dir(),
+        get_solar_spk_file(),
+        get_aa1996_manifest(),
+        get_vsop2013_manifest(),
+        get_auto_download_ephemeris(),
         id(ephemeris_runtime.swe),
         logger.isEnabledFor(logging.INFO),
     )
@@ -207,6 +239,7 @@ class _DirectJsonAPIRoute(APIRoute):
         route_path = self.path
 
         async def _encoded_call(**kwargs: object) -> Response:
+            global _RESPONSE_CACHE_BYTES
             cache_key = _build_http_cache_key(route_path, orig_call, kwargs)
             if cache_key is not None:
                 cached_bytes = _RESPONSE_CACHE.get(cache_key)
@@ -217,10 +250,21 @@ class _DirectJsonAPIRoute(APIRoute):
             if isinstance(payload, Response):
                 return payload
             body_bytes = _encode_json_bytes(payload)
-            if cache_key is not None:
+            if (
+                cache_key is not None
+                and len(body_bytes) <= _RESPONSE_CACHE_MAX_ITEM_BYTES
+            ):
+                old_bytes = _RESPONSE_CACHE.pop(cache_key, None)
+                if old_bytes is not None:
+                    _RESPONSE_CACHE_BYTES -= len(old_bytes)
                 _RESPONSE_CACHE[cache_key] = body_bytes
-                if len(_RESPONSE_CACHE) > _RESPONSE_CACHE_MAX_ENTRIES:
-                    _RESPONSE_CACHE.popitem(last=False)
+                _RESPONSE_CACHE_BYTES += len(body_bytes)
+                while (
+                    len(_RESPONSE_CACHE) > _RESPONSE_CACHE_MAX_ENTRIES
+                    or _RESPONSE_CACHE_BYTES > _RESPONSE_CACHE_MAX_BYTES
+                ):
+                    _, evicted = _RESPONSE_CACHE.popitem(last=False)
+                    _RESPONSE_CACHE_BYTES -= len(evicted)
             return Response(content=body_bytes, media_type="application/json")
 
         dependant_copy = copy.copy(orig_dependant)

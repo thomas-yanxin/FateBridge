@@ -19,25 +19,34 @@ DiurnalMode = Literal["clock", "sunrise_sunset"]
 def _latest_solar_event(
     jd_ut: float, flag: int, lon: float, lat: float
 ) -> float | None:
-    """Return the most recent sunrise/sunset JD(UT) <= jd_ut within 24h."""
+    """Return the most recent sunrise/sunset JD(UT) <= jd_ut within ~26.4h."""
     geopos = (lon, lat, 0.0)
     for ephe_flag in (swe.FLG_SWIEPH, swe.FLG_MOSEPH):
         try:
             rc, tret = ephemeris_call(
-                "rise_trans", jd_ut - 1.0, swe.SUN, flag, geopos, 0.0, 0.0, ephe_flag
+                "rise_trans", jd_ut - 1.1, swe.SUN, flag, geopos, 0.0, 0.0, ephe_flag
             )
             if rc != 0:
                 return None
             t1 = float(tret[0])
             if t1 > jd_ut:
                 return None
-            if t1 < jd_ut - 0.5:
+            latest = t1
+            for _ in range(4):
                 rc2, tret2 = ephemeris_call(
-                    "rise_trans", t1 + 1e-4, swe.SUN, flag, geopos, 0.0, 0.0, ephe_flag
+                    "rise_trans",
+                    latest + 1e-4,
+                    swe.SUN,
+                    flag,
+                    geopos,
+                    0.0,
+                    0.0,
+                    ephe_flag,
                 )
-                if rc2 == 0 and float(tret2[0]) <= jd_ut:
-                    return float(tret2[0])
-            return t1
+                if rc2 != 0 or float(tret2[0]) > jd_ut:
+                    break
+                latest = float(tret2[0])
+            return latest
         except EphemerisSourceError:
             raise
         except native_ephemeris_errors(swe):
@@ -89,7 +98,7 @@ def _sunrise_sunset_diurnal(
         return (rise_jd > set_jd), rise_jd, set_jd, None
     alt = _solar_altitude_degrees(jd_ut, longitude, latitude)
     if alt is not None:
-        return (alt >= -0.833), None, None, alt
+        return (alt >= -0.25), None, None, alt
     return None
 
 

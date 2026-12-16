@@ -218,13 +218,13 @@ def _build_unknown_hour_sections(
         if "month" in sensitive:
             duty = {
                 "status": "boundary_ambiguous",
-                "branch": None,
+                "month_branch": None,
                 "selected_stem": None,
-                "selected_ten_god": None,
+                "ten_god": None,
                 "candidates": [
                     {
                         "pillars": _pillars_str_map(cand),
-                        "branch": cand["month"][1],
+                        "month_branch": cand["month"][1],
                         "day_stem": cand["day"][0],
                     }
                     for cand in candidates
@@ -232,7 +232,7 @@ def _build_unknown_hour_sections(
             }
         else:
             duty["status"] = "boundary_ambiguous"
-            duty["selected_ten_god"] = None
+            duty["ten_god"] = None
             if isinstance(duty.get("schedule"), list):
                 duty["schedule"] = [
                     {k: v for k, v in row.items() if k != "ten_god"}
@@ -241,14 +241,14 @@ def _build_unknown_hour_sections(
             duty["selected_ten_god_candidates"] = [
                 {
                     "day_pillar": f"{cand['day'][0]}{cand['day'][1]}",
-                    "selected_ten_god": resolve_month_duty(
+                    "ten_god": resolve_month_duty(
                         cand["month"][1],
                         context.birth_calendar_context["bazi_month_boundary"].get(
                             "days_since_start"
                         ),
                         day_stem=cand["day"][0],
                         profile=context.duty_profile,
-                    ).get("selected_ten_god"),
+                    ).get("ten_god"),
                 }
                 for cand in candidates
             ]

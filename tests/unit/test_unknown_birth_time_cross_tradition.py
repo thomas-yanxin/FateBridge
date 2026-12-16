@@ -425,7 +425,7 @@ def test_vedic_and_astro_unknown_birth_time_on_midnight_dst_and_fallback() -> No
         birth_timezone="America/Sao_Paulo",
     )
     assert vedic_gap["status"] == "partial"
-    assert len(vedic_gap["evaluated_instants"]) == 5
+    assert len(vedic_gap["evaluated_instants"]) == 13
     assert vedic_gap["evaluated_instants"][0].startswith("2018-11-04T01:00:00")
 
     # 2024-11-03 America/New_York repeats 01:00-02:00; 2h HD probes hit 01:00? (odd hours) vs 00:00..22:00.

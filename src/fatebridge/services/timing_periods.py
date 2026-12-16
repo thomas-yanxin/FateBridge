@@ -97,6 +97,8 @@ def _yearly_timeline_entry(
     win_start: datetime,
     win_end: datetime,
     liunian_result: dict[str, Any],
+    *,
+    sensitive: bool = False,
 ) -> dict[str, Any]:
     element_effects = liunian_result["element_effects"]
     return {
@@ -104,8 +106,10 @@ def _yearly_timeline_entry(
         "start": win_start.isoformat(),
         "end": win_end.isoformat(),
         **liunian_result["liunian_info"],
-        "overall_effect": element_effects["overall_effect"],
-        "element_effects": serialize_element_effects(element_effects),
+        "overall_effect": None if sensitive else element_effects["overall_effect"],
+        "element_effects": (
+            None if sensitive else serialize_element_effects(element_effects)
+        ),
     }
 
 
@@ -129,6 +133,8 @@ def _monthly_timeline_entry(
     step_dt: datetime,
     liuyue_result: dict[str, Any],
     liunian_info: dict[str, Any],
+    *,
+    sensitive: bool = False,
 ) -> dict[str, Any]:
     liuyue_analysis = liuyue_result["liuyue_analysis"]
     liuyue_info = liuyue_analysis["liuyue_info"]
@@ -167,8 +173,10 @@ def _monthly_timeline_entry(
         "stem_ten_god": detailed["shishen_analysis"]["stem_relation"],
         "liunian_pillar": liunian_info["pillar"],
         "solar_term_window": liuyue_info["solar_term_window"],
-        "overall_effect": element_effects["overall_effect"],
-        "element_effects": serialize_element_effects(element_effects),
+        "overall_effect": None if sensitive else element_effects["overall_effect"],
+        "element_effects": (
+            None if sensitive else serialize_element_effects(element_effects)
+        ),
         "natal_relations": detailed["natal_relations"],
         "shensha": detailed["shensha"],
         "interactions": {
@@ -187,6 +195,8 @@ def _daily_timeline_entry(
     day_end: datetime,
     step_dt: datetime,
     liuri_result: dict[str, Any],
+    *,
+    sensitive: bool = False,
 ) -> dict[str, Any]:
     liuri_info = liuri_result["liuri_info"]
     detailed = liuri_result["detailed_analysis"]
@@ -204,8 +214,10 @@ def _daily_timeline_entry(
         "weekday": liuri_info["weekday"],
         "stem_ten_god": detailed["shishen_analysis"]["stem_relation"],
         "late_zi_rollover_applied": liuri_info["late_zi_rollover_applied"],
-        "overall_effect": element_effects["overall_effect"],
-        "element_effects": serialize_element_effects(element_effects),
+        "overall_effect": None if sensitive else element_effects["overall_effect"],
+        "element_effects": (
+            None if sensitive else serialize_element_effects(element_effects)
+        ),
         "natal_relations": detailed["natal_relations"],
         "shensha": detailed["shensha"],
     }
@@ -217,6 +229,8 @@ def _hourly_timeline_entry(
     slot_end: datetime,
     local_dt: datetime,
     liushi_result: dict[str, Any],
+    *,
+    sensitive: bool = False,
 ) -> dict[str, Any]:
     liushi_info = liushi_result["liushi_info"]
     detailed = liushi_result["detailed_analysis"]
@@ -237,8 +251,10 @@ def _hourly_timeline_entry(
         "hidden_stems": detailed["shishen_analysis"]["hidden_stems"],
         "natal_relations": detailed["natal_relations"],
         "shensha": detailed["shensha"],
-        "overall_effect": element_effects["overall_effect"],
-        "element_effects": serialize_element_effects(element_effects),
+        "overall_effect": None if sensitive else element_effects["overall_effect"],
+        "element_effects": (
+            None if sensitive else serialize_element_effects(element_effects)
+        ),
     }
 
 
@@ -256,6 +272,7 @@ def calculate_liunian_analysis(
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     changsheng_school: ChangshengSchool = "fire_earth_same_palace",
     duty_profile: DutyProfile = "sanming",
+    window_bounds: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     """流年专项分析：包含年柱干支、十神、纳音、与命局完整刑冲合害破暗合及流年神煞。"""
     birth_context = build_birth_computation_context(
@@ -263,7 +280,10 @@ def calculate_liunian_analysis(
         zi_hour_policy=zi_hour_policy,
         changsheng_school=changsheng_school,
         duty_profile=duty_profile,
+        window_bounds=window_bounds,
     )
+    sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
+    candidate_pillars = birth_context.candidate_three_pillars or None
     normalized_birth_time = birth_context.normalized_birth_time
     timezone_name = normalized_birth_time.timezone
 
@@ -289,6 +309,8 @@ def calculate_liunian_analysis(
         moment=None if year_only else analysis_date,
         timezone_name=timezone_name,
         year_boundary_policy=year_boundary_policy,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=candidate_pillars,
     )
 
     liunian_info = liunian_result["liunian_info"]
@@ -299,14 +321,20 @@ def calculate_liunian_analysis(
         "analysis_type": "bazi_yearly_timing",
         "status": "partial" if unknown_hour else "complete",
         "person_info": build_bazi_person_info(birth_context),
-        "element_distribution": birth_context.element_analysis["element_distribution"],
+        "element_distribution": (
+            None
+            if sensitive_pillars
+            else birth_context.element_analysis["element_distribution"]
+        ),
         "calendar_context": birth_context.birth_calendar_context,
         "liunian": liunian_info,
-        "element_effects": serialize_element_effects(element_effects),
+        "element_effects": (
+            None if sensitive_pillars else serialize_element_effects(element_effects)
+        ),
         "analysis_context": resolution.reference,
     }
     if unknown_hour:
-        result["coverage"] = build_unknown_hour_coverage(
+        result["coverage"] = birth_context.coverage or build_unknown_hour_coverage(
             normalized_birth_time.input_datetime.date(),
             timezone_name,
             mode="three_pillars_hour_unknown",
@@ -318,7 +346,17 @@ def calculate_liunian_analysis(
                 normalized_birth_time.solar_time_strategy or "apparent"
             ),
         )
-        result["unavailable_fields"] = ["hour_pillar", "hour_pillar_interactions"]
+        unavailable = ["hour_pillar", "hour_pillar_interactions"]
+        if liunian_info.get("stem_ten_god") is None:
+            unavailable.append("liunian.stem_ten_god")
+        if sensitive_pillars:
+            for pos in sensitive_pillars:
+                if f"{pos}_pillar" not in unavailable:
+                    unavailable.append(f"{pos}_pillar")
+            for extra in ("element_distribution", "element_effects"):
+                if extra not in unavailable:
+                    unavailable.append(extra)
+        result["unavailable_fields"] = unavailable
 
     def _year_bounds(yr: int, yr_result: dict[str, Any]) -> tuple[datetime, datetime]:
         if year_boundary_policy == "gregorian":
@@ -353,12 +391,18 @@ def calculate_liunian_analysis(
                 original_element_counts=birth_context.original_element_counts,
                 timezone_name=timezone_name,
                 year_boundary_policy=year_boundary_policy,
+                boundary_sensitive_pillars=sensitive_pillars,
+                candidate_pillars=candidate_pillars,
             )
             win_start, win_end = _year_bounds(yr, yr_result)
             if overlaps_window(win_start, win_end, ws_utc, we_utc):
                 yearly_timeline.append(
                     _yearly_timeline_entry(
-                        len(yearly_timeline) + 1, win_start, win_end, yr_result
+                        len(yearly_timeline) + 1,
+                        win_start,
+                        win_end,
+                        yr_result,
+                        sensitive=bool(sensitive_pillars),
                     )
                 )
         result["yearly_timeline"] = yearly_timeline
@@ -379,6 +423,7 @@ def calculate_liuyue_analysis(
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     changsheng_school: ChangshengSchool = "fire_earth_same_palace",
     duty_profile: DutyProfile = "sanming",
+    window_bounds: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     """流月专项分析：包含节令月干支、十神、与命局及流年完整交互关系及神煞。"""
     birth_context = build_birth_computation_context(
@@ -386,7 +431,10 @@ def calculate_liuyue_analysis(
         zi_hour_policy=zi_hour_policy,
         changsheng_school=changsheng_school,
         duty_profile=duty_profile,
+        window_bounds=window_bounds,
     )
+    sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
+    candidate_pillars = birth_context.candidate_three_pillars or None
     normalized_birth_time = birth_context.normalized_birth_time
     timezone_name = normalized_birth_time.timezone
 
@@ -428,6 +476,8 @@ def calculate_liuyue_analysis(
         moment=analysis_date,
         timezone_name=timezone_name,
         year_boundary_policy=year_boundary_policy,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=candidate_pillars,
     )
     dayun_pillar, dayun_layer, dayun_status = _resolve_active_dayun_context(
         birth_context, analysis_date
@@ -447,6 +497,8 @@ def calculate_liuyue_analysis(
         dayun_pillar=dayun_pillar,
         dayun_layer=dayun_layer,
         dayun_status=dayun_status,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=candidate_pillars,
     )
 
     liuyue_analysis = liuyue_result["liuyue_analysis"]
@@ -462,11 +514,24 @@ def calculate_liuyue_analysis(
         unavailable_liuyue.extend(["hour_pillar", "xiaoyun", "dayun_exact_onset_hour"])
     if missing_gender_dayun and "dayun" not in unavailable_liuyue:
         unavailable_liuyue.append("dayun")
+    if detailed_analysis["shishen_analysis"]["stem_relation"] is None:
+        unavailable_liuyue.append("liuyue.stem_ten_god")
+    if sensitive_pillars:
+        for pos in sensitive_pillars:
+            if f"{pos}_pillar" not in unavailable_liuyue:
+                unavailable_liuyue.append(f"{pos}_pillar")
+        for extra in ("element_distribution", "element_effects"):
+            if extra not in unavailable_liuyue:
+                unavailable_liuyue.append(extra)
     result: dict[str, Any] = {
         "analysis_type": "bazi_monthly_timing",
         "status": "partial" if unavailable_liuyue else "complete",
         "person_info": build_bazi_person_info(birth_context),
-        "element_distribution": birth_context.element_analysis["element_distribution"],
+        "element_distribution": (
+            None
+            if sensitive_pillars
+            else birth_context.element_analysis["element_distribution"]
+        ),
         "calendar_context": birth_context.birth_calendar_context,
         "analysis_calendar": {"analysis_date_context": analysis_calendar_context},
         "liuyue": {
@@ -481,7 +546,9 @@ def calculate_liuyue_analysis(
             "shensha": detailed_analysis["shensha"],
             "solar_term_window": liuyue_info["solar_term_window"],
         },
-        "element_effects": serialize_element_effects(element_effects),
+        "element_effects": (
+            None if sensitive_pillars else serialize_element_effects(element_effects)
+        ),
         "combined_effects": liuyue_result.get("combination_effects", {}),
         "liunian": liunian_info,
         "analysis_context": resolution.reference,
@@ -489,7 +556,7 @@ def calculate_liuyue_analysis(
     if unavailable_liuyue:
         result["unavailable_fields"] = unavailable_liuyue
     if unknown_hour:
-        result["coverage"] = build_unknown_hour_coverage(
+        result["coverage"] = birth_context.coverage or build_unknown_hour_coverage(
             normalized_birth_time.input_datetime.date(),
             timezone_name,
             mode="three_pillars_hour_unknown",
@@ -523,6 +590,8 @@ def calculate_liuyue_analysis(
             moment=step_dt,
             timezone_name=timezone_name,
             year_boundary_policy=year_boundary_policy,
+            boundary_sensitive_pillars=sensitive_pillars,
+            candidate_pillars=candidate_pillars,
         )
         step_dy, step_dy_layer, step_dy_status = _resolve_active_dayun_context(
             birth_context, step_dt
@@ -542,9 +611,15 @@ def calculate_liuyue_analysis(
             dayun_pillar=step_dy,
             dayun_layer=step_dy_layer,
             dayun_status=step_dy_status,
+            boundary_sensitive_pillars=sensitive_pillars,
+            candidate_pillars=candidate_pillars,
         )
         entry = _monthly_timeline_entry(
-            order, step_dt, step_result, step_liunian["liunian_info"]
+            order,
+            step_dt,
+            step_result,
+            step_liunian["liunian_info"],
+            sensitive=bool(sensitive_pillars),
         )
         if end_sample is not None:
             transitions: list[dict[str, Any]] = []
@@ -666,6 +741,7 @@ def calculate_liuri_analysis(
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     changsheng_school: ChangshengSchool = "fire_earth_same_palace",
     duty_profile: DutyProfile = "sanming",
+    window_bounds: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     """流日专项分析：包含流日干支、十神、完整地支交互（含刑害破暗合三合三会）与神煞。"""
     birth_context = build_birth_computation_context(
@@ -673,7 +749,10 @@ def calculate_liuri_analysis(
         zi_hour_policy=zi_hour_policy,
         changsheng_school=changsheng_school,
         duty_profile=duty_profile,
+        window_bounds=window_bounds,
     )
+    sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
+    candidate_pillars = birth_context.candidate_three_pillars or None
     normalized_birth_time = birth_context.normalized_birth_time
     timezone_name = normalized_birth_time.timezone
 
@@ -702,6 +781,8 @@ def calculate_liuri_analysis(
         timezone_name=timezone_name,
         original_element_counts=birth_context.original_element_counts,
         zi_hour_policy=zi_hour_policy,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=candidate_pillars,
     )
     liuri_info = liuri_result["liuri_info"]
     detailed = liuri_result["detailed_analysis"]
@@ -711,7 +792,11 @@ def calculate_liuri_analysis(
         "analysis_type": "bazi_daily_timing",
         "status": "partial" if unknown_hour else "complete",
         "person_info": build_bazi_person_info(birth_context),
-        "element_distribution": birth_context.element_analysis["element_distribution"],
+        "element_distribution": (
+            None
+            if sensitive_pillars
+            else birth_context.element_analysis["element_distribution"]
+        ),
         "calendar_context": birth_context.birth_calendar_context,
         "analysis_calendar": {"analysis_date_context": analysis_calendar_context},
         "liuri": {
@@ -728,11 +813,15 @@ def calculate_liuri_analysis(
             "natal_relations": detailed["natal_relations"],
             "shensha": detailed["shensha"],
         },
-        "element_effects": serialize_element_effects(liuri_result["element_effects"]),
+        "element_effects": (
+            None
+            if sensitive_pillars
+            else serialize_element_effects(liuri_result["element_effects"])
+        ),
         "analysis_context": resolution.reference,
     }
     if unknown_hour:
-        result["coverage"] = build_unknown_hour_coverage(
+        result["coverage"] = birth_context.coverage or build_unknown_hour_coverage(
             normalized_birth_time.input_datetime.date(),
             timezone_name,
             mode="three_pillars_hour_unknown",
@@ -744,7 +833,17 @@ def calculate_liuri_analysis(
                 normalized_birth_time.solar_time_strategy or "apparent"
             ),
         )
-        result["unavailable_fields"] = ["hour_pillar", "hour_pillar_interactions"]
+        unavailable = ["hour_pillar", "hour_pillar_interactions"]
+        if detailed["shishen_analysis"]["stem_relation"] is None:
+            unavailable.append("liuri.stem_ten_god")
+        if sensitive_pillars:
+            for pos in sensitive_pillars:
+                if f"{pos}_pillar" not in unavailable:
+                    unavailable.append(f"{pos}_pillar")
+            for extra in ("element_distribution", "element_effects"):
+                if extra not in unavailable:
+                    unavailable.append(extra)
+        result["unavailable_fields"] = unavailable
 
     if window_start is not None or window_end is not None:
         ws_local, we_local = resolve_local_window_bounds(
@@ -781,10 +880,17 @@ def calculate_liuri_analysis(
                 timezone_name=timezone_name,
                 original_element_counts=birth_context.original_element_counts,
                 zi_hour_policy=zi_hour_policy,
+                boundary_sensitive_pillars=sensitive_pillars,
+                candidate_pillars=candidate_pillars,
             )
             daily_timeline.append(
                 _daily_timeline_entry(
-                    len(daily_timeline) + 1, day_start, day_end, step_dt, step_res
+                    len(daily_timeline) + 1,
+                    day_start,
+                    day_end,
+                    step_dt,
+                    step_res,
+                    sensitive=bool(sensitive_pillars),
                 )
             )
         result["daily_timeline"] = daily_timeline
@@ -804,6 +910,7 @@ def calculate_liushi_analysis(
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     changsheng_school: ChangshengSchool = "fire_earth_same_palace",
     duty_profile: DutyProfile = "sanming",
+    window_bounds: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     """流时专项分析：包含流时干支、十神、完整地支交互及神煞。"""
     birth_context = build_birth_computation_context(
@@ -811,6 +918,7 @@ def calculate_liushi_analysis(
         zi_hour_policy=zi_hour_policy,
         changsheng_school=changsheng_school,
         duty_profile=duty_profile,
+        window_bounds=window_bounds,
     )
     normalized_birth_time = birth_context.normalized_birth_time
     timezone_name = normalized_birth_time.timezone
@@ -850,7 +958,11 @@ def calculate_liushi_analysis(
     result: dict[str, Any] = {
         "analysis_type": "bazi_hourly_timing",
         "person_info": build_bazi_person_info(birth_context),
-        "element_distribution": birth_context.element_analysis["element_distribution"],
+        "element_distribution": (
+            None
+            if sensitive_pillars
+            else birth_context.element_analysis["element_distribution"]
+        ),
         "calendar_context": birth_context.birth_calendar_context,
         "analysis_calendar": {"analysis_date_context": analysis_calendar_context},
         "liushi": {
@@ -866,12 +978,16 @@ def calculate_liushi_analysis(
             "natal_relations": detailed_analysis["natal_relations"],
             "shensha": detailed_analysis["shensha"],
         },
-        "element_effects": serialize_element_effects(liushi_result["element_effects"]),
+        "element_effects": (
+            None
+            if sensitive_pillars
+            else serialize_element_effects(liushi_result["element_effects"])
+        ),
         "analysis_context": resolution.reference,
     }
     if bool(getattr(person, "birth_time_unknown", False)):
         result["status"] = "partial"
-        result["coverage"] = build_unknown_hour_coverage(
+        result["coverage"] = birth_context.coverage or build_unknown_hour_coverage(
             normalized_birth_time.input_datetime.date(),
             timezone_name,
             mode="three_pillars_hour_unknown",
@@ -883,7 +999,17 @@ def calculate_liushi_analysis(
                 normalized_birth_time.solar_time_strategy or "apparent"
             ),
         )
-        result["unavailable_fields"] = ["birth_hour_pillar"]
+        unavailable_hourly = ["birth_hour_pillar"]
+        if detailed_analysis["shishen_analysis"]["stem_relation"] is None:
+            unavailable_hourly.append("liushi.stem_ten_god")
+        if sensitive_pillars:
+            for pos in sensitive_pillars:
+                if f"{pos}_pillar" not in unavailable_hourly:
+                    unavailable_hourly.append(f"{pos}_pillar")
+            for extra in ("element_distribution", "element_effects"):
+                if extra not in unavailable_hourly:
+                    unavailable_hourly.append(extra)
+        result["unavailable_fields"] = unavailable_hourly
     if window_start is not None or window_end is not None:
         ws_local, we_local = resolve_local_window_bounds(
             window_start,
@@ -938,6 +1064,7 @@ def calculate_liushi_analysis(
                     slot_end_local,
                     slot_start_local,
                     step_res,
+                    sensitive=bool(sensitive_pillars),
                 )
             )
         result["hourly_timeline"] = hourly_timeline

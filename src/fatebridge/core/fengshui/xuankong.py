@@ -1385,7 +1385,7 @@ def _chart(
         "facing": facing,
         "sitting": sitting,
         "chart_mode": mode,
-        "ti_gua_applied": mode == "ti_gua",
+        "ti_gua_applied": mode == "replacement",
         "replacement_applied": bool(
             mountain["replacement_applied"] or water["replacement_applied"]
         ),

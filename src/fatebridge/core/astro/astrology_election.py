@@ -146,7 +146,12 @@ def _planet_view(subject: Any, planet: str) -> dict[str, Any]:
     }
 
 
-def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
+def build_election_payload(
+    subject: Any,
+    *,
+    topic_id: str,
+    clock_basis: str = "civil",
+) -> dict[str, Any]:
     """Return observable conditions for the requested candidate moment."""
     if topic_id not in TOPIC_MASTER:
         raise ValueError("不支持的择日主题；请使用公开 topic_id 枚举")
@@ -291,7 +296,9 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
     planetary_hour_info = None
     planetary_hour_match: bool | None = None
     if ut1_epoch is not None and lng is not None and lat is not None and tz is not None:
-        hour_res = _resolve_planetary_hour(ut1_epoch, lng, lat, tz)
+        hour_res = _resolve_planetary_hour(
+            ut1_epoch, lng, lat, tz, weekday_clock_basis=clock_basis
+        )
         if isinstance(hour_res, dict):
             planetary_hour_info = hour_res
             planetary_hour_match = (

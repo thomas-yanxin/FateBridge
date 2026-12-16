@@ -505,8 +505,8 @@ class SuZhanRequest(_LocalChartSystemFields):
         description="地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
     )
     analysis_timezone: str | None = Field(
-        default="+08:00",
-        description="Timezone spec (IANA name or UTC offset, default +08:00)",
+        default=None,
+        description="Timezone spec (IANA name or UTC offset, default +08:00 when analysis_place omitted)",
     )
     analysis_utc_offset: str | None = Field(
         default=None,
@@ -515,7 +515,9 @@ class SuZhanRequest(_LocalChartSystemFields):
 
     @model_validator(mode="after")
     def _normalize_suzhan_default_timezone(self) -> "SuZhanRequest":
-        if self.analysis_timezone is None or not self.analysis_timezone.strip():
+        if (self.analysis_timezone is None or not self.analysis_timezone.strip()) and (
+            self.analysis_place is None or not self.analysis_place.strip()
+        ):
             self.analysis_timezone = "+08:00"
         return self
 

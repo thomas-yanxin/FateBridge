@@ -55,7 +55,7 @@ from fatebridge.utils.civil_time import (
     UTCCalendar,
     parse_microsecond_iso_datetime,
 )
-from fatebridge.utils.errors import UNRESOLVED_OFFSET_MESSAGE
+from fatebridge.utils.errors import UNRESOLVED_OFFSET_MESSAGE, ParameterError
 from fatebridge.utils.timezones import (
     is_unspecified_local_time,
     parse_timezone_name,
@@ -1102,10 +1102,15 @@ def day_evidence(
         "palace_reference": palace_reference(context, textual_pada),
     }
     if birth_year is not None:
-        result["kuyou_annual"] = kuyou_annual_star(
-            birth_year,
-            target_year if target_year is not None else context["lunar_year"],
+        resolved_target_year = (
+            target_year if target_year is not None else int(context["lunar_year"])
         )
+        if resolved_target_year < birth_year:
+            raise ParameterError(
+                "目标农历流年早于出生年（当前日期仍在农历年前），请显式传入 target_year。",
+                [{"path": "target_year", "code": "invalid_target_year"}],
+            )
+        result["kuyou_annual"] = kuyou_annual_star(birth_year, resolved_target_year)
     if activity == "clothing":
         result["clothing_reference"] = clothing_reference(context)
     result["activity_assessment"] = assess_activity(

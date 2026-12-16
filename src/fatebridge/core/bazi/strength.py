@@ -1141,7 +1141,7 @@ def analyze_elements_and_structure(
     structure_profile = {
         "assessment_status": "adjudicated",
         "month_pattern": month_pattern_factual,
-        "dominant_structure": month_pattern,
+        "dominant_structure": dominant,
         "recognized_structures": recognized,
         "useful_elements": useful,
         "avoid_elements": avoid,

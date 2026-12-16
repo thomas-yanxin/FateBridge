@@ -238,3 +238,36 @@ def test_guolao_leap_second_60_solar_clock_dongwei_and_timing() -> None:
             birth_60,
             datetime(2016, 12, 31, 23, 59, 59, tzinfo=timezone.utc),
         )
+
+
+def test_wave3_guolao_seasonal_anchor_policy_boundary_and_out_of_range() -> None:
+    from fatebridge.core.astro.birth import build_astro_birth_info
+    from fatebridge.core.guolao import guolao, guolao_timing
+    from fatebridge.core.guolao.classical import counting_anchor
+    from fatebridge.utils.errors import ParameterError
+
+    assert counting_anchor(270.0, "term_instants") == "辰"
+    assert counting_anchor(270.0, "source_solar_days_winter_exclusive") == "卯"
+    assert counting_anchor(300.0, "source_solar_days_winter_inclusive") == "辰"
+    assert counting_anchor(300.0, "term_instants") == "卯"
+
+    birth_1898 = build_astro_birth_info(
+        birth_year=1898,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=10,
+        birth_minute=30,
+        birth_timezone="Asia/Shanghai",
+        birth_longitude=116.4,
+        birth_latitude=39.9,
+        use_true_solar_time=False,
+    )
+    c1898 = guolao.build_chart(birth_1898)
+    with pytest.raises(ParameterError) as exc_info:
+        guolao_timing.enrich_guolao_timing(
+            c1898,
+            birth_1898,
+            datetime(2026, 6, 1, tzinfo=timezone.utc),
+            month_basis="chinese_lunar_utc8",
+        )
+    assert exc_info.value.issues[0]["code"] == "out_of_supported_range"

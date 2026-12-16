@@ -251,7 +251,10 @@ def build_chart(
     sun_body = next(b for b in bodies if b["id"] == "sun")
     moon_body = next(b for b in bodies if b["id"] == "moon")
     sun_branch = sun_body["palace_branch"]
-    anchor = counting_anchor(raw["states"]["sun"]["longitude"])
+    anchor = counting_anchor(
+        raw["states"]["sun"]["longitude"],
+        seasonal_anchor_policy=seasonal_anchor_policy,
+    )
     life_branch = compute_life_branch(sun_branch, hour_branch, anchor)
     life_idx = PALACE_BRANCHES.index(life_branch)
     life_lord = PALACE_LORDS[life_idx]

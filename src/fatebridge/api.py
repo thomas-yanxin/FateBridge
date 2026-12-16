@@ -3,7 +3,7 @@
 import logging
 import time
 import warnings
-from collections.abc import AsyncIterator, Collection
+from collections.abc import AsyncIterator, Collection, Mapping
 from contextlib import asynccontextmanager
 from copy import deepcopy
 from typing import Annotated
@@ -48,6 +48,7 @@ from fatebridge.application.discovery import (  # noqa: E402
     discover_specs,
 )
 from fatebridge.application.execution import (  # noqa: E402
+    detect_unsupported_birth_time_controls,
     execute_with_receipt,
     run_tool,
 )
@@ -87,6 +88,9 @@ logging.basicConfig(
 
 
 class FateBridgeApi(FastAPI):
+    _security_openapi_cache_key: tuple[bool, str] | None = None
+    _security_openapi_schema: ServiceResult | None = None
+
     def openapi(self) -> ServiceResult:
         """Describe middleware authentication without changing its runtime policy."""
         if self.openapi_schema is None:
@@ -96,6 +100,17 @@ class FateBridgeApi(FastAPI):
                 description=self.description,
                 routes=self.routes,
             )
+            self._security_openapi_cache_key = None
+            self._security_openapi_schema = None
+        cache_key = (
+            API_KEY_AUTHENTICATOR.is_enabled,
+            API_KEY_AUTHENTICATOR.header_name,
+        )
+        if (
+            self._security_openapi_schema is not None
+            and self._security_openapi_cache_key == cache_key
+        ):
+            return self._security_openapi_schema
         schema = deepcopy(self.openapi_schema)
         schema.setdefault("components", {}).setdefault("securitySchemes", {})[
             "APIKey"
@@ -109,6 +124,8 @@ class FateBridgeApi(FastAPI):
                 if path not in API_KEY_EXEMPT_PATHS:
                     for operation in operations.values():
                         operation["security"] = [{"APIKey": []}]
+        self._security_openapi_cache_key = cache_key
+        self._security_openapi_schema = schema
         return schema
 
 
@@ -320,6 +337,18 @@ async def _request_validation_error_envelope(
         if isinstance(body_type, type) and issubclass(body_type, BaseModel):
             allowed_fields = body_type.model_fields.keys()
             root_model = body_type
+            raw_body = getattr(exception, "body", None)
+            if isinstance(raw_body, Mapping):
+                tool_name = route.name.removeprefix("rest_")
+                unsupported = detect_unsupported_birth_time_controls(
+                    body_type, tool_name, raw_body
+                )
+                if unsupported is not None:
+                    result = unsupported.as_result()
+                    return JSONResponse(
+                        status_code=result["status_code"],
+                        content=_build_error_detail(result),
+                    )
     result = validation_issues_result(
         issues, allowed_fields=allowed_fields, root_model=root_model
     )

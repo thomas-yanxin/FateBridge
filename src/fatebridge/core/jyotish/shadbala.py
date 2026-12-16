@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, tzinfo
 from fractions import Fraction
 from itertools import combinations
 from typing import Any
@@ -186,7 +186,9 @@ def _aspect_virupa(aspector: str, angle: float) -> float:
         extra = 15.0
     elif aspector == "jupiter" and (120 <= angle < 150 or 240 <= angle < 270):
         extra = 30.0
-    elif aspector == "saturn" and (60 <= angle < 90 or 270 <= angle < 300):
+    elif aspector == "saturn" and 60 <= angle < 90:
+        extra = 45.0 * (90.0 - angle) / 30.0
+    elif aspector == "saturn" and 270 <= angle < 300:
         extra = 45.0
     return base + extra
 
@@ -450,11 +452,14 @@ def compute_kala_and_cheshta(
         kendra = (seeghra - midpoint) % 360.0
         cheshta_summary[p] = round(min(kendra, 360.0 - kendra) / 3.0, 4)
 
+    cheshta_complete = means is not None and all(
+        p in raw.get("motion_true_j2000", {}) for p in STARS
+    )
     cheshta_record = {
-        "status": "complete",
+        "status": "complete" if cheshta_complete else "partial",
         "method": (
             "simon1994_secular_mean"
-            if means is not None
+            if cheshta_complete
             else "sidereal_angular_fallback"
         ),
         "summary": cheshta_summary,
@@ -479,13 +484,15 @@ def compute_bhava_bala(
         lord = RASI_LORDS[sign_idx]
         adhipati = total_virupa_by_planet[lord]
 
-        # Classical Bhava Dig Bala by sign nature of cusp (Dual=Nara, Movable=Jalachara, Fixed=Chatushpada, Scorpio=Keeta)
-        # Standard BPHS/Raman house digbala: Nara houses max at 1, Jalachara at 4, Chatushpada at 10, Keeta at 7
+        # Classical Bhava Dig Bala by sign nature of cusp (Nara/Jalachara/Chatushpada/Keeta)
+        # Sagittarius (8): 0-15° Nara (pref=1), 15-30° Chatushpada (pref=10)
+        # Capricorn (9): 0-15° Chatushpada (pref=10), 15-30° Jalachara (pref=4)
+        deg_in_sign = cusp % 30.0
         if sign_idx == 7:
             pref = 7
-        elif sign_idx in {2, 5, 6, 10}:  # Gemini, Virgo, Libra, Aquarius (Nara signs)
+        elif sign_idx in {2, 5, 6, 10} or (sign_idx == 8 and deg_in_sign < 15.0):
             pref = 1
-        elif sign_idx in {3, 11}:  # Cancer, Pisces (Jalachara)
+        elif sign_idx in {3, 11} or (sign_idx == 9 and deg_in_sign >= 15.0):
             pref = 4
         else:
             pref = 10
@@ -493,12 +500,16 @@ def compute_bhava_bala(
         dist_h = min(dist_h, 12 - dist_h)
         bhava_dig = round((6 - dist_h) * 10.0, 4)
 
-        # Bhava Drishti Bala: quarter aspect from all grahas (Jupiter & Mercury full weighted)
+        # Bhava Drishti Bala: full aspect for Jupiter & benefic Mercury; 0.25 for others (incl. malefic Mercury)
         drishti = 0.0
         for p in PLANETS:
             ang = float(_directed_angle(longitudes[p], cusp))
             raw_asp = _aspect_virupa(p, ang)
-            weight = 1.0 if p in {"jupiter", "mercury"} else 0.25
+            weight = (
+                1.0
+                if (p == "jupiter" or (p == "mercury" and natures[p] == "benefic"))
+                else 0.25
+            )
             sign_mult = 1.0 if natures[p] == "benefic" else -1.0
             drishti += sign_mult * raw_asp * weight
         drishti = round(drishti, 4)
@@ -531,6 +542,8 @@ def calculate_shadbala_bundle(
     saptavargaja_profile: str = "santhanam_27",
     drekkana_profile: str = "santhanam_27_6",
     cheshta_model: str = "simon1994_j2000",
+    local_tz: tzinfo | None = None,
+    ephemeris_policy: str = "auto",
 ) -> dict[str, Any]:
     """Compute complete 6-fold Shadbala totals, Ishta/Kashta Phala, and Bhava Bala."""
     longitudes = raw["longitudes"]
@@ -544,7 +557,11 @@ def calculate_shadbala_bundle(
     naisargika = compute_naisargika_bala()
     drik = compute_drik_bala(longitudes)
     solar_ctx = fast_solar_context(
-        raw["julian_day_ut1"], birth_longitude, birth_latitude
+        raw["julian_day_ut1"],
+        birth_longitude,
+        birth_latitude,
+        local_tz=local_tz,
+        ephemeris_policy=ephemeris_policy,
     )
     kala, cheshta, cheshta_summary = compute_kala_and_cheshta(
         raw, solar_ctx, sthana, dig, birth_longitude, cheshta_model=cheshta_model

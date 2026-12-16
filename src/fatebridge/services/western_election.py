@@ -87,7 +87,9 @@ def calculate_election(
             input_hour_origin=analysis_hour_origin,
             hour_origin_conversion=hour_origin_conversion,
         )
-        payload = build_election_payload(subject, topic_id=topic_id)
+        payload = build_election_payload(
+            subject, topic_id=topic_id, clock_basis=analysis_clock_basis
+        )
         if search_window_hours > 0:
             windows: list[dict[str, Any]] = []
             zone_info = (
@@ -133,7 +135,9 @@ def calculate_election(
                     house_system=house_system,
                     zodiac_type=normalized_zodiac,
                 )
-                c_eval = build_election_payload(c_subj, topic_id=topic_id)
+                c_eval = build_election_payload(
+                    c_subj, topic_id=topic_id, clock_basis=analysis_clock_basis
+                )
                 c_codes = {f["code"] for f in c_eval.get("factors", [])}
                 c_unresolved = {u["code"] for u in c_eval.get("unresolved_factors", [])}
                 windows.append(

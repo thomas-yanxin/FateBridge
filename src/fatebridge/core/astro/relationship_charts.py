@@ -74,8 +74,11 @@ def _composite_chart(
     if are_both_ascendants_resolved:
         inner_asc = inner_chart["angles"]["ascendant"]["longitude"]
         outer_asc = outer_chart["angles"]["ascendant"]["longitude"]
-        if inner_mc is not None and outer_mc is not None:
+        if inner_mc is not None and outer_mc is not None and midheaven is not None:
             mc_diff = ((outer_mc - inner_mc) + 180.0) % 360.0 - 180.0
+            cand_mc = normalize_angle((inner_mc + (inner_mc + mc_diff)) / 2.0)
+            if abs(((cand_mc - midheaven + 180.0) % 360.0) - 180.0) > 90.0:
+                mc_diff = -mc_diff
             outer_mc_aligned = inner_mc + mc_diff
             offset_inner_asc = (inner_asc - inner_mc) % 360.0
             offset_outer_asc = (outer_asc - outer_mc) % 360.0
@@ -195,11 +198,15 @@ def _composite_chart(
                     house_cusps = []
             else:
                 runtime._log_swe_runtime_failure("houses_armc(composite)", error)
-                house_cusps = []
+                raise ValueError(
+                    f"合盘 {house_system} 在高纬度 ({midpoint_latitude}°) 下无法解析宫头"
+                    f"（{type(error).__name__}）；请改用 whole_sign / equal 或设置 high_latitude_fallback。"
+                ) from error
     if not used_mc_latitude and are_houses_resolved and house_system != "whole_sign":
         house_cusps = _midpoint_house_cusps(
             _house_cusp_values_from_payload(inner_chart),
             _house_cusp_values_from_payload(outer_chart),
+            midheaven=midheaven,
         )
         if house_cusps and house_system not in {"equal_mc", "vehlow_equal"}:
             ascendant = house_cusps[0]

@@ -766,7 +766,7 @@ def test_bazi_monthly_timing_36_months_window() -> None:
     spec = SPECS["bazi_timing"]
     assert (
         spec.request_model.window_policy.compact_badge()
-        == "<=50y (yearly<=50y; monthly<=36m; daily<=90d; hourly<=7d)"
+        == "<=120y (luck_cycles<=120y; yearly<=20y; monthly<=36m; daily<=31d; hourly<=72h)"
     )
     base = {**(example_input(spec) or {}), "scope": "monthly"}
 
@@ -795,3 +795,141 @@ def test_bazi_monthly_timing_36_months_window() -> None:
             **{**base, "window_start": "2026-01-01", "window_end": "2029-01-31"}
         )
     assert any(e["type"] == "time_window_too_wide" for e in exc_37m.value.errors())
+
+
+def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> None:
+    from datetime import datetime
+    from fractions import Fraction
+    from zoneinfo import ZoneInfo
+
+    import fatebridge
+    from fatebridge.core.almanac import get_solar_terms_for_year
+    from fatebridge.core.bazi.strength import analyze_elements_and_structure
+    from fatebridge.core.bazi.timing import DayunStartResolution
+
+    # 1. dominant_structure uses adjudicated special structure (cong_ge / cong_sha)
+    cong_res = analyze_elements_and_structure(
+        {
+            "year": ("戊", "申"),
+            "month": ("庚", "申"),
+            "day": ("甲", "戌"),
+            "hour": ("戊", "辰"),
+        }
+    )
+    assert cong_res["structure_profile"]["dominant_structure"]["key"] == "cong_sha"
+    assert cong_res["structure_profile"]["dominant_structure"]["label"] == "从杀格"
+
+    # 2. DST spring gap and fall fold birth_time_window resolve without failing
+    dst_gap = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_date": "2024-03-10",
+            "birth_time_window": ["01:30", "03:30"],
+            "birth_timezone": "America/New_York",
+            "gender": "male",
+        },
+    )
+    assert dst_gap["status"] in {"complete", "partial"}
+    assert dst_gap["four_pillars"]["day"] is not None
+
+    dst_fold = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_date": "2024-11-03",
+            "birth_time_window": ["00:30", "02:30"],
+            "birth_timezone": "America/New_York",
+            "gender": "female",
+        },
+    )
+    assert dst_fold["status"] in {"complete", "partial"}
+
+    # 3. intra_month_duty.ten_god reflects day-stem candidates on boundary-sensitive day
+    duty_boundary = fatebridge.run(
+        "bazi_birth_chart",
+        {
+            "birth_date": "2003-02-06",
+            "birth_time_unknown": True,
+            "birth_place": "杭州西湖区",
+            "gender": "male",
+        },
+        fields=["intra_month_duty"],
+    )
+    duty = duty_boundary["intra_month_duty"]
+    assert duty["ten_god"] is None
+    assert len(duty["selected_ten_god_candidates"]) >= 2
+
+    # 4. bazi_timing(scope="luck_cycles", max_age_years=35) caps dayun_timeline
+    capped = fatebridge.run(
+        "bazi_timing",
+        {
+            "birth_date": "1990-05-15",
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_place": "北京",
+            "gender": "male",
+            "scope": "luck_cycles",
+            "max_age_years": 35,
+        },
+    )
+    assert all(item["age_range"]["start"] < 35 for item in capped["dayun_timeline"])
+
+    # 5. bazi_timing(scope="monthly"/"hourly") forwards window_bounds & redacts sensitive effects
+    for scope_name in ("monthly", "hourly"):
+        clean_win = fatebridge.run(
+            "bazi_timing",
+            {
+                "birth_date": "2024-02-04",
+                "birth_time_window": ["10:00", "12:00"],
+                "birth_place": "北京",
+                "gender": "female",
+                "scope": scope_name,
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+                "analysis_hour": 10,
+            },
+        )
+        assert not clean_win["coverage"].get("boundary_sensitive_pillars")
+        assert clean_win["element_distribution"] is not None
+        assert clean_win["element_effects"] is not None
+
+        lichun_win = fatebridge.run(
+            "bazi_timing",
+            {
+                "birth_date": "2024-02-04",
+                "birth_time_window": ["16:00", "17:00"],
+                "birth_place": "北京",
+                "gender": "female",
+                "scope": scope_name,
+                "analysis_year": 2026,
+                "analysis_month": 5,
+                "analysis_day": 15,
+                "analysis_hour": 10,
+            },
+        )
+        assert set(lichun_win["coverage"]["boundary_sensitive_pillars"]) >= {
+            "year",
+            "month",
+        }
+        assert lichun_win["element_distribution"] is None
+        assert lichun_win["element_effects"] is None
+
+    # 6. child_limit_countdown carries 60 minutes -> hours and >=24 hours -> days
+    tz = ZoneInfo("Asia/Shanghai")
+    birth_dt = datetime(2024, 5, 1, 12, 0, tzinfo=tz)
+    term = next(
+        t for t in get_solar_terms_for_year(2024, "Asia/Shanghai") if t.name == "立夏"
+    )
+    # Construct nominal_days whose remainder gives 23h 59m 59.9s -> minutes rounds to 60 -> +1h -> 24h -> +1d
+    res = DayunStartResolution(
+        birth=birth_dt,
+        target_term=term,
+        forward_direction=True,
+        year_stem="甲",
+        nominal_days=Fraction(23 * 3600 + 59 * 60 + 59, 120 * 86400)
+        + Fraction(9, 10 * 120 * 86400),
+    )
+    cd = res.child_limit_countdown(birth_dt)
+    assert cd["minutes"] < 60
+    assert cd["hours"] < 24
+    assert cd["days"] == 1 and cd["hours"] == 0 and cd["minutes"] == 0

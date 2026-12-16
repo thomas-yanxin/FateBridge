@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import math
 from calendar import isleap
+from collections.abc import Collection, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
 from functools import lru_cache
 from itertools import combinations
-from typing import Any, Literal, Mapping
+from typing import Any, Literal
 
 from dateutil.relativedelta import relativedelta
 from dateutil.tz import resolve_imaginary
@@ -159,18 +160,24 @@ class DayunStartResolution:
 
     def child_limit_countdown(self, start_at: datetime) -> ChildLimitCountdown:
         _, offset = self.calendar_wall_offset()
+        years = offset["years"]
+        months = offset["months"]
+        days = offset["days"]
         hours, rem = divmod(offset["microseconds"], 3600 * 1_000_000)
         minutes = round(rem / (60 * 1_000_000))
         if minutes == 60:
             hours += 1
             minutes = 0
-        display = f"{offset['years']}年{offset['months']}月{offset['days']}日"
+        if hours >= 24:
+            extra_days, hours = divmod(hours, 24)
+            days += extra_days
+        display = f"{years}年{months}月{days}日"
         if hours or minutes:
             display += f"{hours}小时{minutes}分"
         return {
-            "years": offset["years"],
-            "months": offset["months"],
-            "days": offset["days"],
+            "years": years,
+            "months": months,
+            "days": days,
             "hours": hours,
             "minutes": minutes,
             "display": display,
@@ -987,11 +994,14 @@ class TimingAnalysis:
 def analyze_timing_interactions(
     natal: Mapping[str, tuple[str, str]],
     timing: Mapping[str, Mapping[str, str]],
+    *,
+    boundary_sensitive_pillars: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """Full structural interaction matrix across natal + active timing pillars."""
+    sensitive_set = set(boundary_sensitive_pillars or ())
     nodes: list[dict[str, str]] = []
     for name in _ORDER:
-        if name not in natal:
+        if name not in natal or name in sensitive_set:
             continue
         stem, branch = natal[name]
         nodes.append(
@@ -1156,16 +1166,30 @@ def analyze_timing_interactions(
                 )
 
     day_stem = natal["day"][0]
+    day_sensitive = "day" in sensitive_set
     ten_god_context = [
         {
             "node_id": node["id"],
             "pillar": node["pillar"],
-            "stem_ten_god": get_shishen(day_stem, node["stem"]),
+            "stem_ten_god": (
+                None if day_sensitive else get_shishen(day_stem, node["stem"])
+            ),
             "hidden_stems": [
-                {"stem": s, "ten_god": get_shishen(day_stem, s), "rank": idx + 1}
+                {
+                    "stem": s,
+                    "ten_god": None if day_sensitive else get_shishen(day_stem, s),
+                    "rank": idx + 1,
+                }
                 for idx, s in enumerate(BRANCH_HIDDEN_STEMS[node["branch"]])
             ],
-            "shensha": timing_shensha(natal, node["stem"], node["branch"]),
+            "shensha": [
+                star
+                for star in timing_shensha(natal, node["stem"], node["branch"])
+                if not any(
+                    str(star.get("anchor", "")).startswith(f"{pos}_")
+                    for pos in sensitive_set
+                )
+            ],
         }
         for node in nodes
         if node["scope"] == "timing"

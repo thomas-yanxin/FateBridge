@@ -496,3 +496,36 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
     assert sz["sukuyo"]["kuyou_annual"]["star"] == "月曜星"
     assert sz["sukuyo"]["ryohan"]["sanjiu_polarity_group"] == "shuai_wei_huai"
     assert sz["sukuyo"]["ryohan"]["urgent_reversal_applicable"] is True
+
+
+def test_wave3_suzhan_place_timezone_and_pre_cny_kuyou_error() -> None:
+    import fatebridge
+    from fatebridge.core.requests.divination import SuZhanRequest
+    from fatebridge.utils.errors import ParameterError
+
+    req_ny = SuZhanRequest.model_validate(
+        {
+            "analysis_year": 2024,
+            "analysis_month": 5,
+            "analysis_day": 15,
+            "analysis_hour": 10,
+            "analysis_place": "纽约",
+        }
+    )
+    assert req_ny.analysis_timezone == "America/New_York"
+
+    req_default = SuZhanRequest.model_validate(
+        {"analysis_year": 2024, "analysis_month": 5, "analysis_day": 15}
+    )
+    assert req_default.analysis_timezone == "+08:00"
+
+    err = fatebridge.run(
+        "suzhan",
+        {
+            "analysis_year": 2024,
+            "analysis_month": 1,
+            "analysis_day": 15,
+            "birth_year": 2024,
+        },
+    )
+    assert err["error_code"] == "invalid_target_year" or err.get("status_code") == 422

@@ -902,3 +902,35 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
                 assert len(mcp_full.structured_content["item_breakdown"]) == item_total
 
     asyncio.run(run_mcp_checks())
+
+
+def test_wave5_psychometrics_norms_and_unavailable_fields() -> None:
+    from fatebridge.core.psychometrics.enneagram import ITEMS_BY_TYPE as ENN_ITEMS
+    from fatebridge.core.psychometrics.enneagram import score_enneagram
+    from fatebridge.core.psychometrics.romantic_competence import (
+        ITEMS_BY_DIMENSION as RC_ITEMS,
+    )
+    from fatebridge.core.psychometrics.romantic_competence import (
+        score_romantic_competence,
+    )
+
+    enn_ans = {
+        item.item_id: (5 if t == "type_4" else 2)
+        for t, items in ENN_ITEMS.items()
+        for item in items
+    }
+    enn = score_enneagram(enn_ans)
+    assert enn["norms_available"] is False
+    assert enn["z_score_basis"] == "within_person_ipsative"
+
+    # Omit attachment_security items -> dependent attachment_model & overall indices listed in unavailable_fields
+    rc_ans = {
+        item.item_id: 4
+        for dim, items in RC_ITEMS.items()
+        if dim != "attachment_security"
+        for item in items
+    }
+    rc = score_romantic_competence(rc_ans)
+    assert rc["status"] == "partial"
+    assert "attachment_model.quadrant" in rc["unavailable_fields"]
+    assert "engineering_indices.overall_mean" in rc["unavailable_fields"]

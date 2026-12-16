@@ -12,6 +12,7 @@ from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.guolao import classical, ephemeris, guolao, moira
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.data import year_ganzhi
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.timezones import is_unspecified_local_time
 
 MonthBasis = Literal["jie_month", "chinese_lunar_utc8"]
@@ -209,8 +210,14 @@ def enrich_guolao_timing(
             else recorded.astimezone(utc8)
         )
         target_utc8 = instant.astimezone(utc8)
-        b_lunar = fast_lunar_dict(birth_utc8.date())
-        t_lunar = fast_lunar_dict(target_utc8.date())
+        try:
+            b_lunar = fast_lunar_dict(birth_utc8.date())
+            t_lunar = fast_lunar_dict(target_utc8.date())
+        except (ValueError, ParameterError) as exc:
+            raise ParameterError(
+                "chinese_lunar_utc8 月限仅支持 1900-2100 年公历日期。",
+                [{"path": "analysis_date", "code": "out_of_supported_range"}],
+            ) from exc
         bm_num = max(1, min(12, int(b_lunar.get("month", 1))))
         tm_num = max(1, min(12, int(t_lunar.get("month", 1))))
         m_branch = classical.month_limit_branch(branch, bm_num, tm_num)

@@ -473,6 +473,7 @@ def calculate_bazi_timing_unified(
             analysis_hour=analysis_hour,
             analysis_minute=analysis_minute,
             birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+            max_age_years=max_age_years,
             window_start=window_start,
             window_end=window_end,
             zi_hour_policy=zi_hour_policy,
@@ -510,6 +511,7 @@ def calculate_bazi_timing_unified(
             zi_hour_policy=zi_hour_policy,
             changsheng_school=changsheng_school,
             duty_profile=duty_profile,
+            window_bounds=_window_bounds,
         )
     if scope == "daily":
         return calculate_liuri_analysis(
@@ -539,6 +541,7 @@ def calculate_bazi_timing_unified(
             zi_hour_policy=zi_hour_policy,
             changsheng_school=changsheng_school,
             duty_profile=duty_profile,
+            window_bounds=_window_bounds,
         )
     raise ValueError(f"Unsupported bazi_timing scope: {scope!r}")
 
@@ -683,9 +686,10 @@ def calculate_comprehensive_timing(
         for f in ("dayun", "xiaoyun"):
             if f not in unavailable_fields:
                 unavailable_fields.append(f)
+    sens_comp = (birth_context.coverage or {}).get("boundary_sensitive_pillars") or []
     dayun_section = format_dayun_section(
         dayun_analysis,
-        include_element_effects=True,
+        include_element_effects=not bool(sens_comp),
         include_timing_context=True,
     )
     if unknown_hour and not missing_gender_dayun:
@@ -794,9 +798,18 @@ def calculate_comprehensive_timing(
         "shensha": liushi_detailed["shensha"],
     }
 
-    result["combined_effects"] = serialize_element_effects(
-        timing_result["combined_effects"]
+    result["combined_effects"] = (
+        serialize_element_effects(timing_result["combined_effects"])
+        if timing_result["combined_effects"] is not None
+        else None
     )
+    if (
+        timing_result["combined_effects"] is None
+        and "combined_effects" not in unavailable_fields
+    ):
+        unavailable_fields.append("combined_effects")
+        result["status"] = "partial"
+        result["unavailable_fields"] = unavailable_fields
     result["interaction_analysis"] = timing_result["interaction_analysis"]
     if birth_time_uncertainty_minutes is not None:
         result["birth_time_sensitivity"] = analyze_birth_time_range(
@@ -993,6 +1006,7 @@ def calculate_dayun_analysis(
     analysis_minute: int | None = None,
     birth_time_uncertainty_minutes: int | None = None,
     *,
+    max_age_years: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
@@ -1065,6 +1079,8 @@ def calculate_dayun_analysis(
             normalized_birth_time.input_datetime, analysis_moment
         )
 
+    sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
+    candidate_pillars = birth_context.candidate_three_pillars or None
     dayun_result = BaziTimingEffectsAnalysis.analyze_dayun_effects(
         birth_context.birth_pillars,
         normalized_birth_time.input_datetime,
@@ -1073,6 +1089,8 @@ def calculate_dayun_analysis(
         timezone_name=normalized_birth_time.timezone,
         original_element_counts=birth_context.original_element_counts,
         analysis_moment=analysis_moment,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=candidate_pillars,
     )
 
     result: dict[str, Any] = {
@@ -1080,7 +1098,7 @@ def calculate_dayun_analysis(
         "person_info": build_bazi_person_info(birth_context),
         "element_distribution": (
             None
-            if (birth_context.coverage or {}).get("boundary_sensitive_pillars")
+            if sensitive_pillars
             else birth_context.element_analysis["element_distribution"]
         ),
         "calendar_context": birth_context.birth_calendar_context,
@@ -1088,7 +1106,7 @@ def calculate_dayun_analysis(
 
     dayun_section = format_dayun_section(dayun_result, include_first_start_at=True)
     result["dayun"] = dayun_section
-    if "element_effects" in dayun_result:
+    if "element_effects" in dayun_result and not sensitive_pillars:
         result["element_effects"] = serialize_element_effects(
             dayun_result["element_effects"]
         )
@@ -1107,13 +1125,25 @@ def calculate_dayun_analysis(
     )
     if isinstance(timeline, dict) and isinstance(timeline.get("periods"), list):
         day_stem = birth_context.birth_pillars["day"][0]
+        day_stem_ambiguous = bool(
+            sensitive_pillars
+            and "day" in sensitive_pillars
+            and (
+                not candidate_pillars
+                or len({c["day"][0] for c in candidate_pillars if "day" in c}) != 1
+            )
+        )
         periods = [
             {
                 "period": period["period"],
                 "pillar": period["pillar"],
                 "stem": period["stem"],
                 "branch": period["branch"],
-                "stem_ten_god": get_shishen(day_stem, period["stem"]),
+                "stem_ten_god": (
+                    None
+                    if day_stem_ambiguous
+                    else get_shishen(day_stem, period["stem"])
+                ),
                 "nayin": period["nayin"],
                 "age_range": period["age_range"],
                 "start": period.get("start"),
@@ -1121,6 +1151,13 @@ def calculate_dayun_analysis(
             }
             for period in timeline["periods"]
         ]
+        if max_age_years is not None:
+            capped = [
+                period
+                for period in periods
+                if float(period["age_range"]["start"]) < max_age_years
+            ]
+            periods = capped or periods[:1]
         if win is not None:
             periods = filter_intervals(
                 periods, win, start_key="start", end_key="end", end_exclusive=True
@@ -1320,8 +1357,9 @@ def calculate_liunian_analysis(
         for pos in sensitive_pillars:
             if f"{pos}_pillar" not in unavailable_fields:
                 unavailable_fields.append(f"{pos}_pillar")
-        if "element_distribution" not in unavailable_fields:
-            unavailable_fields.append("element_distribution")
+        for extra in ("element_distribution", "element_effects"):
+            if extra not in unavailable_fields:
+                unavailable_fields.append(extra)
 
     result: dict[str, object] = {
         "status": "partial",
@@ -1336,7 +1374,9 @@ def calculate_liunian_analysis(
         "coverage": coverage,
         "unavailable_fields": unavailable_fields,
         "liunian": liunian_info,
-        "element_effects": serialize_element_effects(element_effects),
+        "element_effects": (
+            None if sensitive_pillars else serialize_element_effects(element_effects)
+        ),
         "analysis_context": resolution.reference,
     }
 
@@ -1384,7 +1424,11 @@ def calculate_liunian_analysis(
             if overlaps_window(win_start, win_end, ws_utc, we_utc):
                 yearly_timeline.append(
                     _yearly_timeline_entry(
-                        len(yearly_timeline) + 1, win_start, win_end, yr_result
+                        len(yearly_timeline) + 1,
+                        win_start,
+                        win_end,
+                        yr_result,
+                        sensitive=bool(sensitive_pillars),
                     )
                 )
         result["yearly_timeline"] = yearly_timeline
@@ -1526,8 +1570,9 @@ def calculate_liuri_analysis(
         for pos in sensitive_pillars:
             if f"{pos}_pillar" not in unavailable_fields:
                 unavailable_fields.append(f"{pos}_pillar")
-        if "element_distribution" not in unavailable_fields:
-            unavailable_fields.append("element_distribution")
+        for extra in ("element_distribution", "element_effects"):
+            if extra not in unavailable_fields:
+                unavailable_fields.append(extra)
 
     result: dict[str, object] = {
         "status": "partial",
@@ -1543,7 +1588,11 @@ def calculate_liuri_analysis(
         "coverage": coverage,
         "unavailable_fields": unavailable_fields,
         "liuri": liuri_payload,
-        "element_effects": serialize_element_effects(liuri_result["element_effects"]),
+        "element_effects": (
+            None
+            if sensitive_pillars
+            else serialize_element_effects(liuri_result["element_effects"])
+        ),
         "analysis_context": resolution.reference,
     }
 
@@ -1587,7 +1636,12 @@ def calculate_liuri_analysis(
                 candidate_pillars=candidate_pillars,
             )
             entry = _daily_timeline_entry(
-                len(daily_timeline) + 1, day_start, day_end, step_dt, step_res
+                len(daily_timeline) + 1,
+                day_start,
+                day_end,
+                step_dt,
+                step_res,
+                sensitive=bool(sensitive_pillars),
             )
             if "ten_god_status" in step_res["detailed_analysis"]["shishen_analysis"]:
                 entry["ten_god_status"] = step_res["detailed_analysis"][

@@ -36,7 +36,12 @@ from fatebridge.utils.birth_input import Gender, PersonInfo
 from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.data import Element
-from fatebridge.utils.timezones import parse_timezone_name
+from fatebridge.utils.places import resolve_birth_place_context
+from fatebridge.utils.timezones import (
+    format_utc_offset,
+    local_clock_instants,
+    parse_timezone_name,
+)
 
 
 @dataclass(frozen=True)
@@ -898,12 +903,46 @@ def build_birth_computation_context(
 
         s_min = parse_hhmm_minutes(window_bounds[0])
         e_min = parse_hhmm_minutes(window_bounds[1])
-        mh, mm = divmod((s_min + e_min) // 2, 60)
+        mid_min = (s_min + e_min) // 2
+        tz_name = (
+            person.birth_timezone
+            or (
+                resolve_birth_place_context(person.birth_place).timezone
+                if person.birth_place
+                else None
+            )
+            or "Asia/Shanghai"
+        )
+        zone = parse_timezone_name(tz_name)
+        chosen_min = mid_min
+        chosen_offset = person.birth_utc_offset
+        probe_order = [mid_min] + [m for m in range(s_min, e_min + 1) if m != mid_min]
+        for cand_min in probe_order:
+            ch, cm = divmod(cand_min, 60)
+            cand_wall = datetime(
+                person.birth_year,
+                person.birth_month,
+                person.birth_day,
+                ch,
+                cm,
+                0,
+            )
+            instants = local_clock_instants(cand_wall, zone)
+            if not instants:
+                continue
+            chosen_min = cand_min
+            if len(instants) > 1 and chosen_offset is None:
+                off = instants[0].utcoffset()
+                if off is not None:
+                    chosen_offset = format_utc_offset(off)
+            break
+        mh, mm = divmod(chosen_min, 60)
         eff_person = person.model_copy(
             update={
                 "birth_hour": mh,
                 "birth_minute": mm,
                 "birth_second": None,
+                "birth_utc_offset": chosen_offset,
                 "birth_time_unknown": False,
             }
         )

@@ -142,7 +142,7 @@ def test_alternate_dasha_period_ends_are_exclusive(
         (
             {"birth_month": 5, "birth_day": 25, "birth_time_unknown": True},
             "birth_time_unknown",
-            5,
+            13,
             [1, 2, 3, 4],
         ),
     ],

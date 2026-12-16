@@ -24,8 +24,10 @@ from fatebridge.application.tool_spec import (
 from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.execution_context import (
     ExecutionOptions,
+    active_default_omit_paths,
     call_clock,
     default_omit_scope,
+    ephemeris_model_observation_scope,
 )
 from fatebridge.core.public_output import is_integrity_field, public_payload
 from fatebridge.core.receipt_models import RunMetadata
@@ -116,7 +118,10 @@ def invoke_validated_service(
     return result
 
 
-BusinessCache = dict[tuple[object, ...], tuple[ServiceResult, tuple[str, ...]]]
+BusinessCache = dict[
+    tuple[object, ...],
+    tuple[ServiceResult, tuple[str, ...], tuple[str, ...]],
+]
 
 
 def execute_with_receipt(
@@ -140,11 +145,16 @@ def execute_with_receipt(
             seed_was_generated = True
         replay_overrides[seed_policy.field] = seed
 
-    with call_clock(controls.as_of) as clock, batch_cache_scope():
+    with (
+        call_clock(controls.as_of) as clock,
+        batch_cache_scope(),
+        ephemeris_model_observation_scope() as observed_ephe_models,
+    ):
         clock_iso = clock.instant.isoformat().replace("+00:00", "Z")
         cacheable = business_cache is not None and not seed_was_generated
+        omit_key = tuple(sorted(active_default_omit_paths() or ()))
         cache_key = (
-            (spec.name, _request_cache_fingerprint(request), clock_iso)
+            (spec.name, _request_cache_fingerprint(request), clock_iso, omit_key)
             if cacheable
             else None
         )
@@ -186,11 +196,13 @@ def execute_with_receipt(
             and business_cache is not None
             and cache_key in business_cache
         ):
-            cached_result, cached_reads = business_cache[cache_key]
+            cached_result, cached_reads, cached_ephe_models = business_cache[cache_key]
             result = dict(cached_result)
             for tz_name in cached_reads:
                 if tz_name not in clock.reads:
                     clock.reads.append(tz_name)
+            if cached_ephe_models:
+                observed_ephe_models.update(cached_ephe_models)
         else:
             try:
                 service_result = invoke_validated_service(spec, request)
@@ -207,7 +219,11 @@ def execute_with_receipt(
                 return _attach_failure_replay_metadata(service_result)
             result = public_payload(service_result)
             if cache_key is not None and business_cache is not None:
-                business_cache[cache_key] = (result, tuple(clock.reads))
+                business_cache[cache_key] = (
+                    result,
+                    tuple(clock.reads),
+                    tuple(sorted(observed_ephe_models)),
+                )
 
         elapsed_ms = (perf_counter() - started) * 1000
         try:
@@ -219,6 +235,7 @@ def execute_with_receipt(
                 elapsed_ms=elapsed_ms,
                 generated_seed=seed_was_generated,
                 replay_overrides=replay_overrides,
+                observed_ephemeris_models=observed_ephe_models,
             )
             RunMetadata.model_validate(metadata, context={"full_result": True})
             return {**result, "run_metadata": metadata}
@@ -302,6 +319,47 @@ def result_is_error(result: ServiceResult) -> bool:
     return "error" in result
 
 
+def detect_unsupported_birth_time_controls(
+    request_model: type[BaseModel],
+    tool_name: str,
+    arguments: Mapping[str, object],
+) -> ParameterError | None:
+    """Return a structured ParameterError when birth_timed-only models receive unknown/window keys."""
+    model_fields = request_model.model_fields
+    unsupported_issues: list[dict[str, object]] = []
+    for arg_key, arg_val in arguments.items():
+        if not isinstance(arg_key, str) or arg_key in model_fields:
+            continue
+        if (
+            arg_key == "birth_time_unknown" or arg_key.endswith("_birth_time_unknown")
+        ) and arg_val is True:
+            unsupported_issues.append(
+                {
+                    "path": arg_key,
+                    "code": "birth_time_unknown_unsupported",
+                    "message": f"工具 {tool_name} 仅支持已知出生时刻（birth_timed），不支持 {arg_key}=True",
+                    "constraints": birth_time_rectifier_constraints("定盘"),
+                }
+            )
+        elif (
+            arg_key == "birth_time_window" or arg_key.endswith("_birth_time_window")
+        ) and arg_val is not None:
+            unsupported_issues.append(
+                {
+                    "path": arg_key,
+                    "code": "birth_time_window_unsupported",
+                    "message": f"工具 {tool_name} 不支持 {arg_key} 时间窗口",
+                    "constraints": birth_time_rectifier_constraints("收窄时刻"),
+                }
+            )
+    if unsupported_issues:
+        return ParameterError(
+            f"工具 {tool_name} 不支持未知出生时刻或出生时间窗口",
+            unsupported_issues,
+        )
+    return None
+
+
 def run_tool(
     spec: ToolSpec,
     arguments: BaseModel | Mapping[str, object] | None = None,
@@ -351,42 +409,11 @@ def run_tool(
             )
         else:
             if isinstance(arguments, Mapping):
-                model_fields = spec.request_model.model_fields
-                unsupported_issues: list[dict[str, object]] = []
-                for arg_key, arg_val in arguments.items():
-                    if not isinstance(arg_key, str) or arg_key in model_fields:
-                        continue
-                    if (
-                        arg_key == "birth_time_unknown"
-                        or arg_key.endswith("_birth_time_unknown")
-                    ) and arg_val is True:
-                        unsupported_issues.append(
-                            {
-                                "path": arg_key,
-                                "code": "birth_time_unknown_unsupported",
-                                "message": f"工具 {spec.name} 仅支持已知出生时刻（birth_timed），不支持 {arg_key}=True",
-                                "constraints": birth_time_rectifier_constraints("定盘"),
-                            }
-                        )
-                    elif (
-                        arg_key == "birth_time_window"
-                        or arg_key.endswith("_birth_time_window")
-                    ) and arg_val is not None:
-                        unsupported_issues.append(
-                            {
-                                "path": arg_key,
-                                "code": "birth_time_window_unsupported",
-                                "message": f"工具 {spec.name} 不支持 {arg_key} 时间窗口",
-                                "constraints": birth_time_rectifier_constraints(
-                                    "收窄时刻"
-                                ),
-                            }
-                        )
-                if unsupported_issues:
-                    raise ParameterError(
-                        f"工具 {spec.name} 不支持未知出生时刻或出生时间窗口",
-                        unsupported_issues,
-                    )
+                unsupported = detect_unsupported_birth_time_controls(
+                    spec.request_model, spec.name, arguments
+                )
+                if unsupported is not None:
+                    raise unsupported
             request = spec.request_model.model_validate(
                 dict(arguments) if arguments else {}
             )
@@ -398,8 +425,8 @@ def run_tool(
         omit_paths = (
             spec.effective_omit_paths(request)
             if (
-                controls.include is None
-                and controls.fields is None
+                not controls.include
+                and not controls.fields
                 and not is_strict_output_validation_enabled()
                 and spec.default_omit
                 and not has_payload_unomit

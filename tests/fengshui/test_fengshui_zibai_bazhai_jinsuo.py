@@ -245,24 +245,30 @@ def test_daily_and_hourly_zibai_oracles() -> None:
     )
 
 
-def test_daily_zibai_2026_365_day_continuity_and_no_intraday_flip() -> None:
+def test_daily_zibai_2026_365_day_continuity_and_late_zi_rollover() -> None:
     start = datetime.fromisoformat("2026-01-01T00:05:00+08:00")
     prev_center: int | None = None
     turnarounds = 0
     for offset in range(365):
         day_start = start + timedelta(days=offset)
         day_noon = day_start.replace(hour=12, minute=0)
+        day_pre_zi = day_start.replace(hour=22, minute=55)
         day_late = day_start.replace(hour=23, minute=30)
         d_start = daily_stars(day_start, "Asia/Shanghai")
         d_noon = daily_stars(day_noon, "Asia/Shanghai")
+        d_pre_zi = daily_stars(day_pre_zi, "Asia/Shanghai")
         d_late = daily_stars(day_late, "Asia/Shanghai")
-        # 0 intra-day flips
+        # 00:00-22:59 stays within the civil day; 23:00-23:59 (晚子时) rolls over to next day
         assert (
             d_start["center_star_number"]
             == d_noon["center_star_number"]
-            == d_late["center_star_number"]
+            == d_pre_zi["center_star_number"]
         )
-        assert d_start["segment"] == d_noon["segment"] == d_late["segment"]
+        assert d_start["segment"] == d_noon["segment"] == d_pre_zi["segment"]
+        d_next = daily_stars(day_start + timedelta(days=1), "Asia/Shanghai")
+        assert d_late["day_ganzhi"] == d_next["day_ganzhi"]
+        assert d_late["center_star_number"] == d_next["center_star_number"]
+        assert d_late["palaces"] == d_next["palaces"]
         cur = d_noon["center_star_number"]
         if prev_center is not None:
             step = (cur - prev_center) % 9
@@ -285,6 +291,20 @@ def test_daily_zibai_2026_365_day_continuity_and_no_intraday_flip() -> None:
 
 def test_hourly_zibai_late_zi_day_rollover() -> None:
     # 2026-02-04 is 己酉; 23:30 advances to 庚戌 (戌 ∈ 辰戌丑未 -> 4) matching 2026-02-05 00:30
+    pre_zi_daily = daily_stars(
+        datetime.fromisoformat("2026-02-04T22:59:00+08:00"), "Asia/Shanghai"
+    )
+    late_zi_daily = daily_stars(
+        datetime.fromisoformat("2026-02-04T23:30:00+08:00"), "Asia/Shanghai"
+    )
+    early_zi_daily = daily_stars(
+        datetime.fromisoformat("2026-02-05T00:30:00+08:00"), "Asia/Shanghai"
+    )
+    assert pre_zi_daily["day_ganzhi"] == "己酉"
+    assert late_zi_daily["day_ganzhi"] == early_zi_daily["day_ganzhi"] == "庚戌"
+    assert late_zi_daily["center_star_number"] == early_zi_daily["center_star_number"]
+    assert late_zi_daily["palaces"] == early_zi_daily["palaces"]
+
     late_zi = hourly_stars(
         datetime.fromisoformat("2026-02-04T23:30:00+08:00"), "Asia/Shanghai"
     )
@@ -647,3 +667,60 @@ def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() 
     assert methods_in_findings == {"monthly_stars", "daily_stars", "hourly_stars"}
     methods_in_elements = {e["method"] for e in layout["element_relationships"]}
     assert methods_in_elements == {"monthly_stars", "daily_stars", "hourly_stars"}
+
+
+def test_wave6_xuankong_ren_diurnal_zibai_and_xikan() -> None:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from fatebridge.core.divination import lookup_hexagram_by_name
+    from fatebridge.core.fengshui.calendar import zibai_solar_segment
+    from fatebridge.core.fengshui.models import XuankongRequest
+    from fatebridge.core.fengshui.xuankong import xuankong_natal
+    from fatebridge.core.metaphysics.ren_diurnal import resolve_diurnal
+    from fatebridge.services.fengshui import compose_fengshui_result
+
+    # Xuankong replacement candidate flags ti_gua_applied=True (mode == "replacement")
+    xk = xuankong_natal(
+        XuankongRequest.model_validate(
+            {
+                "period": {"period_number": 8},
+                "house": {"facing_mountain": "zi"},
+            }
+        )
+    )
+    repl = next(c for c in xk["candidates"] if c["chart_mode"] == "replacement")
+    assert repl["ti_gua_applied"] is True
+
+    # ZiBai solar segment at lower bound year 1800
+    seg1800 = zibai_solar_segment(datetime(1800, 1, 15, 12, 0), "Asia/Shanghai")
+    assert seg1800["jiazi_anchor_star"] > 0
+
+    # Ren diurnal winter Beijing 06:30+08:00 is before sunrise (~07:35), must be night
+    ren = resolve_diurnal(
+        "卯",
+        diurnal_mode="sunrise_sunset",
+        instant=datetime(2024, 12, 21, 6, 30, tzinfo=ZoneInfo("Asia/Shanghai")),
+        latitude=39.9042,
+        longitude=116.4074,
+    )
+    assert ren["is_diurnal"] is False
+
+    # compose_fengshui_result propagates partial status and missing_inputs
+    composed = compose_fengshui_result(
+        layers={
+            "xuankong_natal": {
+                "missing_inputs": [],
+                "interpretation": {
+                    "status": "partial",
+                    "missing_inputs": ["facing_degrees"],
+                },
+            }
+        },
+        conflicts=[],
+    )
+    assert composed["status"] == "partial"
+    assert "facing_degrees" in composed["coverage"]["missing_inputs"]
+
+    # Hexagram lookup supports classical "习坎" alias
+    assert lookup_hexagram_by_name("习坎")["name"] == "坎为水"

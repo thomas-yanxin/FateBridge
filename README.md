@@ -119,7 +119,7 @@ fatebridge discover --input-mode event_clock
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```
 
-下面是可传给 `fatebridge batch -`、MCP `run_batch` 或 `POST /api/batch` 的标准请求：
+下面是可传给 `fatebridge batch --request-file -`、MCP `run_batch` 或 `POST /api/batch` 的标准请求：
 
 ```json
 {

@@ -741,7 +741,7 @@ def zibai_solar_segment(
         local_jd = utc_calendar(local).julian_day_exact()
         solstice_anchors: list[tuple[Fraction, str, almanac.SolarTerm]] = []
         for y in range(
-            max(BASE_SOFTWARE_YEARS[0], target_date.year - 1),
+            max(BASE_SOFTWARE_YEARS[0] - 1, target_date.year - 1),
             min(BASE_SOFTWARE_YEARS[1], target_date.year + 1) + 1,
         ):
             for term in almanac.get_solar_terms_for_year(y, timezone_name):
@@ -776,7 +776,7 @@ def zibai_solar_segment(
         }
     anchors: list[tuple[date, str, almanac.SolarTerm]] = []
     for y in range(
-        max(BASE_SOFTWARE_YEARS[0], target_date.year - 1),
+        max(BASE_SOFTWARE_YEARS[0] - 1, target_date.year - 1),
         min(BASE_SOFTWARE_YEARS[1], target_date.year + 1) + 1,
     ):
         for term in almanac.get_solar_terms_for_year(y, timezone_name):
@@ -794,7 +794,7 @@ def zibai_solar_segment(
         raise ValueError("Unable to locate ZiBai solstice Jiazi anchor")
     anchor_date, solstice_name, active_term = active
     days_since = (target_date - anchor_date).days
-    yuan_offset = (days_since // 60) % 3
+    yuan_offset = min(2, days_since // 60)
     seg_index = yuan_offset if solstice_name == "冬至" else 3 + yuan_offset
     term_name, jiazi_anchor, step, dun_half = ZIBAI_DAY_SEGMENTS[seg_index]
     return {

@@ -433,3 +433,86 @@ def test_jpl_conflict_with_explicit_solar_mode_marks_readiness_503(
     solar_check = ready_resp.json()["checks"]["solar_term_model"]
     assert solar_check["ok"] is False
     assert "conflicts with strict JPL selection" in solar_check["detail"]
+
+
+def test_rest_response_cache_bypasses_receipt_fields_and_parity_unknown_time(
+    rest: TestClient,
+) -> None:
+    body = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_minute": 30,
+        "gender": "male",
+        "birth_place": "北京",
+        "birth_timezone": "Asia/Shanghai",
+    }
+    r1 = rest.post(
+        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&fields=run_metadata",
+        json=body,
+    )
+    r2 = rest.post(
+        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&fields=run_metadata",
+        json=body,
+    )
+    assert r1.status_code == 200 and r2.status_code == 200
+    assert r1.json()["run_metadata"]["run_id"] != r2.json()["run_metadata"]["run_id"]
+
+    r3 = rest.post(
+        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&include=run_metadata.*",
+        json=body,
+    )
+    r4 = rest.post(
+        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&include=run_metadata.*",
+        json=body,
+    )
+    assert r3.status_code == 200 and r4.status_code == 200
+    assert r3.json()["run_metadata"]["run_id"] != r4.json()["run_metadata"]["run_id"]
+
+    b_req = {
+        "as_of": "2026-10-12T02:00:00Z",
+        "calls": [
+            {
+                "id": "c1",
+                "tool": "bazi_birth_chart",
+                "arguments": body,
+                "fields": ["run_metadata"],
+            }
+        ],
+    }
+    b1 = rest.post("/api/batch", json=b_req)
+    b2 = rest.post("/api/batch", json=b_req)
+    assert b1.status_code == 200 and b2.status_code == 200
+    assert (
+        b1.json()["results"][0]["result"]["run_metadata"]["run_id"]
+        != b2.json()["results"][0]["result"]["run_metadata"]["run_id"]
+    )
+
+    # REST parity with SDK/MCP for birth_time_unknown on birth_timed-only routes
+    unk_resp = rest.post(
+        "/api/calendar/solar-term-timeline",
+        json={
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_time_unknown": True,
+        },
+    )
+    assert unk_resp.status_code == 422
+    unk_json = unk_resp.json()
+    assert unk_json["issues"][0]["code"] == "birth_time_unknown_unsupported"
+    assert (
+        "birth_time_rectification" in unk_json["issues"][0]["constraints"]["next_tools"]
+    )
+
+    # AnalysisContext rejects invalid Gregorian non-leap Feb 29 consistently with and without hour
+    bad_ctx = rest.post(
+        "/api/batch",
+        json={
+            "context": {"analysis_year": 2100, "analysis_month": 2, "analysis_day": 29},
+            "calls": [{"id": "q", "tool": "qimen"}],
+        },
+    )
+    assert bad_ctx.status_code == 422
+    assert bad_ctx.json()["issues"][0]["code"] == "invalid_calendar_date"

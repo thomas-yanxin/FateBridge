@@ -1176,12 +1176,22 @@ def _ziwei_unknown_compat_bundle(
     birth_time_window: list[str] | None = None,
 ) -> tuple[dict[str, JsonValue], list[dict[str, JsonValue]], dict[str, object]]:
     if cands is None:
-        cands = resolve_dst_safe_shichen_candidates(
-            person,
-            "00:00",
-            "23:59" if day_divide == "forward" else "22:59",
-            birth_utc_offset=birth_utc_offset,
-        )
+        if year_boundary_policy == "lichun" and (
+            person.birth_month == 2 and 2 <= person.birth_day <= 6
+        ):
+            cands = resolve_eastern_birth_time_window(
+                person,
+                ["00:00", "23:59" if day_divide == "forward" else "22:59"],
+                birth_utc_offset=birth_utc_offset,
+                boundary_terms=("立春",),
+            ).candidates
+        else:
+            cands = resolve_dst_safe_shichen_candidates(
+                person,
+                "00:00",
+                "23:59" if day_divide == "forward" else "22:59",
+                birth_utc_offset=birth_utc_offset,
+            )
     cand_rows: list[dict[str, JsonValue]] = []
     ref_chart: dict[str, object] | None = None
     year_stems: set[str] = set()
@@ -1238,7 +1248,11 @@ def _ziwei_unknown_compat_bundle(
         )
         if ref_chart is None:
             ref_chart = chart
-    assert ref_chart is not None
+    if ref_chart is None:
+        raise ParameterError(
+            "所选出生时辰窗口超出农历受支持年份范围（1899-2100）。",
+            [{"path": "birth_date", "code": "out_of_supported_range"}],
+        )
     noon_seed = build_ziwei_person_seed(
         person.model_copy(
             update={
@@ -1530,7 +1544,11 @@ def calculate_ziwei_compatibility(
                 }
                 if ref_chart is None:
                     ref_chart = chart
-        assert ref_chart is not None
+        if ref_chart is None:
+            raise ParameterError(
+                "所选出生时辰窗口超出农历受支持年份范围（1899-2100）。",
+                [{"path": "birth_date", "code": "out_of_supported_range"}],
+            )
         ruleset = cast(dict[str, JsonValue], ref_chart.get("ruleset") or {})
         return {
             "status": "partial",

@@ -15,6 +15,9 @@ from fatebridge.core.ephemeris_runtime import (
 from fatebridge.core.ephemeris_runtime import (
     preserve_ephemeris_path as preserve_ephemeris_path,
 )
+from fatebridge.core.ephemeris_runtime import (
+    sidereal_ayanamsa_ex as sidereal_ayanamsa_ex,
+)
 from fatebridge.core.ephemeris_runtime import swe as swe
 
 logger = logging.getLogger(__name__)

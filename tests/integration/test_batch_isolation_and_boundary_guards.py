@@ -835,3 +835,61 @@ def test_hd_503_mayan_proleptic_psychometrics_response_scale_and_taiyi_minute() 
     assert [
         row["year"] for row in canping_pre_lichun.payload["liunian_series"]["rows"]
     ] == [2023]
+
+
+def test_batch_default_omit_does_not_poison_full_include_cache_or_hide_moshier(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    subj = {
+        "p1": {
+            "gender": "male",
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_timezone": "Asia/Shanghai",
+            "birth_place": "北京",
+        }
+    }
+    batch_res = fatebridge.batch(
+        subjects=subj,
+        hoist_shared=False,
+        as_of="2026-10-12T02:00:00Z",
+        calls=[
+            {"id": "c1", "tool": "astrology_chart", "subject": "p1"},
+            {"id": "c2", "tool": "astrology_chart", "subject": "p1", "include": ["*"]},
+            {"id": "b1", "tool": "bazi_birth_chart", "subject": "p1"},
+            {"id": "b2", "tool": "bazi_birth_chart", "subject": "p1", "include": ["*"]},
+        ],
+    )
+    by_id = {row["id"]: row["result"] for row in batch_res["results"]}
+    assert "_omitted" not in by_id["c2"]["classical"]
+    assert "_omitted" not in by_id["c2"]["planetary_hours"]
+    assert "_omitted" not in by_id["b2"]["kongwang"]
+    assert len(by_id["b2"]["shensha"]) > 5
+
+    empty_home = tmp_path / "empty-ephe-home"
+    empty_home.mkdir()
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(empty_home))
+    monkeypatch.setenv("SE_EPHE_PATH", str(empty_home))
+    monkeypatch.setenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", "0")
+    monkeypatch.delenv("FATEBRIDGE_DE440_SOLAR_DIR", raising=False)
+    from fatebridge.application.examples import example_input
+
+    for tool_name in (
+        "cross_tradition_timeline",
+        "cross_tradition_compatibility",
+        "birth_time_rectification",
+        "date_window_search",
+    ):
+        outcome = run_tool(
+            SPECS[tool_name],
+            example_input(SPECS[tool_name]),
+            as_of="2026-10-12T02:00:00Z",
+        )
+        assert not outcome.failed, (tool_name, outcome.payload)
+        meta = outcome.payload["run_metadata"]
+        assert meta["engine_is_approximate"] is True, (tool_name, meta)
+        assert "approximate_engine" in meta["warnings"], (tool_name, meta)
+        assert meta.get("ephemeris_model") in {"moshier", "mixed"}, (tool_name, meta)

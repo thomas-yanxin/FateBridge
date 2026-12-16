@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from threading import RLock, local
@@ -40,6 +41,10 @@ from fatebridge.core.ephemeris_paths import (
     MAX_EPHEMERIS_PATH_BYTES,
     ephemeris_search_directories,
     ephemeris_search_path_fits,
+)
+from fatebridge.core.execution_context import (
+    ephemeris_model_observation_scope,
+    record_observed_ephemeris_model,
 )
 from fatebridge.core.jpl_ephemeris import (
     check_jpl_result,
@@ -74,6 +79,10 @@ THREAD_STATE = local()
 # Some native builds share this path across threads. Keep both caches under
 # the same lock; other builds still require each thread's own initialization.
 _LAST_APPLIED_PATH: tuple[int, str | None] | None = None
+
+
+def _record_observed_ephemeris_retflag(retflag: int) -> None:
+    record_observed_ephemeris_model(ephemeris_model_from_retflag(retflag))
 
 
 def ephemeris_generation() -> int:
@@ -321,7 +330,19 @@ def solcross_tt(
         _ensure_thread_ephemeris_path()
         jd_tt = float(swe.solcross(float(target_longitude), float(jd_start_tt), flags))
         _, retflags = swe.calc(jd_tt, swe.SUN, flags)
+        _record_observed_ephemeris_retflag(int(retflags))
         return jd_tt, int(retflags)
+
+
+def sidereal_ayanamsa_ex(sid_mode: int, jd_tt: float, flags: int) -> tuple[int, float]:
+    """Atomically set sidereal mode and read ayanamsa under EPHEMERIS_LOCK."""
+    with EPHEMERIS_LOCK:
+        if swe is None:
+            raise ModuleNotFoundError("swisseph is unavailable")
+        _ensure_thread_ephemeris_path()
+        swe.set_sid_mode(sid_mode, 0.0, 0.0)
+        ayan_flag, ayanamsa_deg = swe.get_ayanamsa_ex(jd_tt, flags)
+        return int(ayan_flag), float(ayanamsa_deg)
 
 
 def _calc_for_rotation(tt: float, body: int, flags: int) -> Any:
@@ -374,7 +395,7 @@ def ephemeris_call(operation: str, *args: Any, **kwargs: Any) -> Any:
             jpl = configured_jpl_file()
         invoke = _native_invoke_ephemeris
         if jpl is None:
-            return compressed_endpoint_call(
+            result = compressed_endpoint_call(
                 swe,
                 operation,
                 args,
@@ -382,6 +403,14 @@ def ephemeris_call(operation: str, *args: Any, **kwargs: Any) -> Any:
                 invoke,
                 configured_path=lambda: selected,
             )
+            if (
+                operation in {"calc", "calc_ut"}
+                and isinstance(result, tuple)
+                and len(result) == 2
+                and isinstance(result[1], int)
+            ):
+                _record_observed_ephemeris_retflag(result[1])
+            return result
         try:
             args, kwargs, strict_result = prepare_jpl_call(
                 swe, jpl, operation, args, kwargs
@@ -393,6 +422,13 @@ def ephemeris_call(operation: str, *args: Any, **kwargs: Any) -> Any:
             raise EphemerisSourceError("jpl_native_failed") from error
         if strict_result:
             check_jpl_result(swe, result, operation)
+        if (
+            operation in {"calc", "calc_ut"}
+            and isinstance(result, tuple)
+            and len(result) == 2
+            and isinstance(result[1], int)
+        ):
+            _record_observed_ephemeris_retflag(result[1])
         return result
 
 

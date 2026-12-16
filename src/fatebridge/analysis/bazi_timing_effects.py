@@ -230,6 +230,8 @@ class BaziTimingEffectsAnalysis:
         *,
         analysis_moment: datetime | None = None,
         allow_missing_gender: bool = False,
+        boundary_sensitive_pillars: Collection[str] | None = None,
+        candidate_pillars: Sequence[Mapping[str, tuple[str, str]]] | None = None,
     ) -> dict[str, Any]:
         """Select active Dayun (or pre-Dayun 小运 + ChildLimit) and compute element effects."""
         if allow_missing_gender and canonical_gender(gender) not in {"male", "female"}:
@@ -546,6 +548,34 @@ class BaziTimingEffectsAnalysis:
             original_element_counts=original_element_counts,
         )
         day_stem = birth_pillars["day"][0]
+        dayun_info: dict[str, Any] = {
+            **current_dayun,
+            "stem_ten_god": get_shishen(day_stem, current_dayun["stem"]),
+            "hidden_stems": _hidden_stems_with_ten_gods(
+                day_stem, current_dayun["branch"]
+            ),
+            "natal_relations": collect_target_branch_relations(
+                current_dayun["branch"],
+                birth_pillars,
+                "dayun",
+                target_stem=current_dayun["stem"],
+            ),
+            "shensha": timing_shensha(
+                birth_pillars, current_dayun["stem"], current_dayun["branch"]
+            ),
+        }
+        sensitivity_meta = _qualify_timing_sensitivity(
+            boundary_sensitive_pillars=boundary_sensitive_pillars,
+            layer_stem=current_dayun["stem"],
+            layer_branch=current_dayun["branch"],
+            natal_relations=dayun_info["natal_relations"],
+            shensha=dayun_info["shensha"],
+            shishen_target=dayun_info,
+            stem_key="stem_ten_god",
+            candidate_pillars=candidate_pillars,
+        )
+        if sensitivity_meta is not None:
+            dayun_info.update(sensitivity_meta)
         return {
             "timing_context": context,
             **(
@@ -553,22 +583,7 @@ class BaziTimingEffectsAnalysis:
                 if birth_time_unknown and onset_interval is not None
                 else {}
             ),
-            "dayun_info": {
-                **current_dayun,
-                "stem_ten_god": get_shishen(day_stem, current_dayun["stem"]),
-                "hidden_stems": _hidden_stems_with_ten_gods(
-                    day_stem, current_dayun["branch"]
-                ),
-                "natal_relations": collect_target_branch_relations(
-                    current_dayun["branch"],
-                    birth_pillars,
-                    "dayun",
-                    target_stem=current_dayun["stem"],
-                ),
-                "shensha": timing_shensha(
-                    birth_pillars, current_dayun["stem"], current_dayun["branch"]
-                ),
-            },
+            "dayun_info": dayun_info,
             "child_limit": timeline["child_limit"],
             "age_info": {
                 "analysis_age": analysis_age,

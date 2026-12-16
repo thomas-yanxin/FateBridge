@@ -224,9 +224,8 @@ def _derive_body_contacts(
             t = min(birth_tt + k * STEP_DAYS, end)
             right = at(t)
             right_phase = phase + _increment(float(right[1]), float(left[1]))
-            if (
-                min(phase, right_phase) <= target_exact <= max(phase, right_phase)
-                and phase != right_phase
+            if (phase < target_exact <= right_phase) or (
+                right_phase <= target_exact < phase
             ):
                 contacts.append(crossing(left, phase, right, right_phase))
             left, phase = right, right_phase

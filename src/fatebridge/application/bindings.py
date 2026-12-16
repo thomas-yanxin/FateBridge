@@ -133,11 +133,12 @@ def bind_person(
     def bind(request: BaseModel) -> BoundServiceCall:
         nonlocal accepts_explicit_solar_time, accepts_explicit_max_age
         resolved = resolve_service(service)
-        params = signature(resolved).parameters
-        if accepts_explicit_solar_time is None:
-            accepts_explicit_solar_time = "true_solar_explicit" in params
-        if accepts_explicit_max_age is None:
-            accepts_explicit_max_age = "max_age_explicit" in params
+        if accepts_explicit_solar_time is None or accepts_explicit_max_age is None:
+            params = signature(resolved).parameters
+            if accepts_explicit_solar_time is None:
+                accepts_explicit_solar_time = "true_solar_explicit" in params
+            if accepts_explicit_max_age is None:
+                accepts_explicit_max_age = "max_age_explicit" in params
         arguments: dict[str, ServiceInput] = (
             dict(request.service_inputs())
             if isinstance(request, ServiceInputProvider)
@@ -234,11 +235,12 @@ def bind_kwargs(
     def bind(request: BaseModel) -> BoundServiceCall:
         nonlocal accepts_explicit_solar_time, accepts_explicit_max_age
         resolved = resolve_service(service)
-        params = signature(resolved).parameters
-        if accepts_explicit_solar_time is None:
-            accepts_explicit_solar_time = "true_solar_explicit" in params
-        if accepts_explicit_max_age is None:
-            accepts_explicit_max_age = "max_age_explicit" in params
+        if accepts_explicit_solar_time is None or accepts_explicit_max_age is None:
+            params = signature(resolved).parameters
+            if accepts_explicit_solar_time is None:
+                accepts_explicit_solar_time = "true_solar_explicit" in params
+            if accepts_explicit_max_age is None:
+                accepts_explicit_max_age = "max_age_explicit" in params
         arguments: dict[str, ServiceInput] = (
             dict(request.service_inputs())
             if isinstance(request, ServiceInputProvider)

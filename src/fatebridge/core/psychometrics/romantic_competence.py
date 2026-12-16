@@ -470,6 +470,8 @@ def score_romantic_competence(
         if distance_from_secure_origin is not None
         else None
     )
+    # Preserve Kleene OR (matching tests/psychometrics/test_psychometrics_suite.py):
+    # if one axis equals 3.0, the chart is borderline even when the other is None.
     is_borderline: bool | None
     if anxiety_score == MIDPOINT or avoidance_score == MIDPOINT:
         is_borderline = True
@@ -576,6 +578,25 @@ def score_romantic_competence(
             },
         },
     }
-    if "unavailable_fields" in raw_result:
-        result["unavailable_fields"] = raw_result["unavailable_fields"]
+    unavailable = list(cast(list[str], raw_result.get("unavailable_fields") or []))
+    if result.get("status") != "complete":
+        for flag, dep_name in (
+            (attachment_model["quadrant"] is None, "attachment_model.quadrant"),
+            (
+                attachment_model["is_borderline"] is None,
+                "attachment_model.is_borderline",
+            ),
+            (model_of_self is None, "attachment_model.model_of_self"),
+            (model_of_other is None, "attachment_model.model_of_other"),
+            (
+                circumplex_angle_deg is None,
+                "attachment_model.circumplex_angle_deg",
+            ),
+            (overall_mean is None, "engineering_indices.overall_mean"),
+            (overall_index_100 is None, "engineering_indices.overall_index_100"),
+        ):
+            if flag and dep_name not in unavailable:
+                unavailable.append(dep_name)
+    if unavailable:
+        result["unavailable_fields"] = cast(JsonValue, unavailable)
     return result

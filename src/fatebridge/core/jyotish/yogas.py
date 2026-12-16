@@ -9,6 +9,7 @@ from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.jyotish.ephemeris import resolve_sid_mode
 from fatebridge.core.jyotish.panchanga import WEEK
 from fatebridge.core.jyotish.vargas import EXALTATION, GRAHAS, RASI_LORDS
+from fatebridge.utils.errors import EphemerisSourceError
 
 SEVEN_GRAHAS = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn")
 CHARA_KARAKA_LABELS = ("ak", "amk", "bk", "mk", "pk", "gk", "dk")
@@ -69,6 +70,7 @@ def upagrahas_and_special_lagnas(
     ayanamsa: str = "lahiri",
     sidereal_mode: int | None = None,
     solar_context: dict[str, Any] | None = None,
+    ephemeris_policy: str = "auto",
 ) -> dict[str, Any]:
     """Compute Dhuma..Upaketu, Gulika/Mandi, Hora Lagna, Ghatika Lagna, and Bhava Lagna."""
     dhuma = (sun_longitude + 133.0 + 20.0 / 60.0) % 360.0
@@ -135,8 +137,25 @@ def upagrahas_and_special_lagnas(
                     runtime.swe.FLG_SWIEPH | runtime.swe.FLG_SIDEREAL,
                 )
                 if sun_flag >= 0:
+                    if (
+                        ephemeris_policy == "require_data_files"
+                        and runtime.ephemeris_model_from_retflag(sun_flag)
+                        not in {"swieph", "jpl"}
+                    ):
+                        raise EphemerisSourceError("jyotish_swiss_files_required")
                     sunrise_sun_lon = float(sun_coords[0]) % 360.0
             if gulika_jd is not None:
+                if ephemeris_policy == "require_data_files" and not isinstance(
+                    sunrise_jd, float
+                ):
+                    _, chk_flag = runtime.ephemeris_call(
+                        "calc_ut", gulika_jd, runtime.swe.SUN, runtime.swe.FLG_SWIEPH
+                    )
+                    if runtime.ephemeris_model_from_retflag(chk_flag) not in {
+                        "swieph",
+                        "jpl",
+                    }:
+                        raise EphemerisSourceError("jyotish_swiss_files_required")
                 _, ascmc = runtime.ephemeris_call(
                     "houses_ex",
                     gulika_jd,

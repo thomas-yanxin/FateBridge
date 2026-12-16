@@ -1161,16 +1161,29 @@ def build_primary_direction_analysis(
                                     }
                                 )
                                 continue
-                            # In mundane mode, 90° equals 1 quadrant (semi-arc); invert to exact ΔRAMC
-                            target_c = (c_sig + variant) % 360.0
-                            direct_arc = _mundane_direct_arc(
-                                prom_ra,
-                                prom_dec,
-                                target_c,
-                                method=canon_method,
-                                armc=context.armc,
-                                latitude=birth_info.latitude,
-                            )
+                            # In mundane mode, 90° equals 1 quadrant (semi-arc); invert to exact ΔRAMC.
+                            # Alcabitius uses Gansten Ch.3 proportional significator pole for conjunctions.
+                            if canon_method == "alcabitius" and variant == 0.0:
+                                direct_arc, _ = _spherical_direct_arc(
+                                    prom_ra,
+                                    prom_dec,
+                                    sig_ra,
+                                    sig_dec,
+                                    method=canon_method,
+                                    armc=context.armc,
+                                    latitude=birth_info.latitude,
+                                    sig_name=sig,
+                                )
+                            else:
+                                target_c = (c_sig + variant) % 360.0
+                                direct_arc = _mundane_direct_arc(
+                                    prom_ra,
+                                    prom_dec,
+                                    target_c,
+                                    method=canon_method,
+                                    armc=context.armc,
+                                    latitude=birth_info.latitude,
+                                )
                             if direct_arc is None:
                                 skipped_circumpolar.append(
                                     {
@@ -1226,9 +1239,9 @@ def build_primary_direction_analysis(
                     else:
                         target_lon = (longitudes[sig] + variant) % 360.0
                         arc_deg = (
-                            (prom_lon - target_lon) % 360.0
+                            (target_lon - prom_lon) % 360.0
                             if pd_type == "converse"
-                            else (target_lon - prom_lon) % 360.0
+                            else (prom_lon - target_lon) % 360.0
                         )
 
                     if arc_deg is None:
@@ -1539,6 +1552,7 @@ def build_primary_direction_chart_payload(
     include_shared_primary_directions: bool = False,
     window_start: str | None = None,
     window_end: str | None = None,
+    high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     natal_points = extract_reference_points(natal_subject)
     resolved_natal_lots = (
@@ -1589,6 +1603,7 @@ def build_primary_direction_chart_payload(
                     house_code=h_code,
                     longitude_origin=resolved_context.longitude_origin,
                     zodiac_offset=offset,
+                    high_latitude_fallback=high_latitude_fallback,
                 )
             )
             for idx, cusp_lon in enumerate(directed_cusp_lons):

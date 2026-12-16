@@ -260,10 +260,25 @@ def hua_yao_for_stem(year_stem: str) -> dict[str, Any]:
     }
 
 
-def counting_anchor(solar_longitude: float) -> str:
+def counting_anchor(
+    solar_longitude: float,
+    seasonal_anchor_policy: str | None = None,
+) -> str:
     if not math.isfinite(solar_longitude):
         raise ValueError("太阳黄经须有限")
     longitude = Fraction(solar_longitude) % 360
+    if seasonal_anchor_policy == "source_solar_days_winter_exclusive":
+        if 270 < longitude < 300:
+            return "辰"
+        if 90 <= longitude < 105:
+            return "寅"
+        return "卯"
+    if seasonal_anchor_policy == "source_solar_days_winter_inclusive":
+        if 270 <= longitude <= 300:
+            return "辰"
+        if 90 <= longitude <= 105:
+            return "寅"
+        return "卯"
     if 270 <= longitude < 300:
         return "辰"
     if 90 <= longitude < 105:

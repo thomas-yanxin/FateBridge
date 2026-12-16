@@ -443,6 +443,8 @@ class EnneagramOutput(ProjectedOutput):
     answered_count: int | None = None
     missing_count: int | None = None
     total_items: int | None = None
+    norms_available: bool | None = None
+    z_score_basis: str | None = None
     primary_type: int | None = None
     primary_type_candidates: list[int] | None = None
     has_primary_tie: bool | None = None

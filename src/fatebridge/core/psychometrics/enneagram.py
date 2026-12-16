@@ -853,8 +853,24 @@ def score_enneagram(
         ),
         "coverage": raw_result["coverage"],
         "item_breakdown": raw_result["item_breakdown"],
+        "norms_available": False,
+        "z_score_basis": "within_person_ipsative",
         "provenance": raw_result["provenance"],
     }
-    if "unavailable_fields" in raw_result:
-        result["unavailable_fields"] = raw_result["unavailable_fields"]
+    unavailable = list(cast(list[str], raw_result.get("unavailable_fields") or []))
+    if result.get("status") != "complete":
+        for field_name in (
+            "primary_type",
+            "has_primary_tie",
+            "top_margin",
+            "profile_differentiation",
+            "wing",
+            "tritype",
+            "arrows",
+            "triad_profiles",
+        ):
+            if result.get(field_name) is None and field_name not in unavailable:
+                unavailable.append(field_name)
+    if unavailable:
+        result["unavailable_fields"] = cast(JsonValue, unavailable)
     return result

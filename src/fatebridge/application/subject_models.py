@@ -207,12 +207,12 @@ class AnalysisContext(StrictNumericBaseModel):
                 self.analysis_year,
                 self.analysis_month,
                 self.analysis_day,
-                allow_julian=True,
+                allow_julian=False,
             )
         ):
             raise PydanticCustomError(
                 "invalid_calendar_date",
-                "context 年月日不是有效的公历或儒略历日期",
+                "context 年月日不是有效的公历日期",
                 {"path": "analysis_day"},
             )
 

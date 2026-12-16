@@ -598,3 +598,36 @@ def test_zero_copy_business_cache_preserves_view_isolation() -> None:
     second = execute_with_receipt(spec, req, business_cache=shared_cache)
     assert "four_pillars" in second
     assert "mutated_root" not in second
+
+
+def test_cross_tradition_hd_definition_and_bazi_pre_birth_window() -> None:
+    prof = fatebridge.run(
+        "cross_tradition_profile",
+        {
+            "birth_date": "1990-05-15",
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_place": "北京",
+            "traditions": ["human_design"],
+        },
+    )
+    assert prof["traditions"]["human_design"]["definition"] == "split"
+
+    tl = fatebridge.run(
+        "cross_tradition_timeline",
+        {
+            "birth_date": "2000-05-15",
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "gender": "male",
+            "birth_place": "北京",
+            "window_start": "1995-01-01",
+            "window_end": "1999-12-31",
+            "traditions": ["bazi"],
+        },
+    )
+    assert tl["events"] == []
+    assert any(
+        item["tradition"] == "bazi" and item["reason"] == "window_precedes_birth"
+        for item in tl["unavailable_traditions"]
+    )

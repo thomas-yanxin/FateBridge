@@ -94,6 +94,11 @@ def compose_fengshui_result(
         result["palace_overlay"] = palace_overlay
     if layout is not None:
         result["layout_analysis"] = layout
+        raw_layout_missing = layout.get("missing_inputs")
+        if isinstance(raw_layout_missing, (list, tuple)):
+            for m in raw_layout_missing:
+                if m not in missing:
+                    missing.append(m)
         coverage["requested_analysis_status"] = (
             "partial"
             if status == "partial" or layout["status"] == "partial"
@@ -103,6 +108,11 @@ def compose_fengshui_result(
     interpretation = layers.get("xuankong_natal", {}).get("interpretation")
     if interpretation is not None:
         coverage["natal_interpretation_status"] = interpretation["status"]
+        raw_interp_missing = interpretation.get("missing_inputs")
+        if isinstance(raw_interp_missing, (list, tuple)):
+            for m in raw_interp_missing:
+                if m not in missing:
+                    missing.append(m)
         coverage["requested_analysis_status"] = (
             "partial"
             if interpretation["status"] == "partial"
@@ -113,12 +123,21 @@ def compose_fengshui_result(
     city_gate = layers.get("xuankong_natal", {}).get("city_gate_analysis")
     if city_gate is not None:
         coverage["city_gate_status"] = city_gate["status"]
+        raw_cg_missing = city_gate.get("missing_inputs")
+        if isinstance(raw_cg_missing, (list, tuple)):
+            for m in raw_cg_missing:
+                if m not in missing:
+                    missing.append(m)
         coverage["requested_analysis_status"] = (
             "partial"
             if city_gate["status"] == "partial"
             or coverage.get("requested_analysis_status", status) == "partial"
             else "complete"
         )
+
+    if missing or coverage.get("requested_analysis_status") == "partial":
+        result["status"] = "partial"
+        coverage["missing_inputs"] = missing
 
     return result
 

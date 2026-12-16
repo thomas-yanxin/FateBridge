@@ -740,6 +740,15 @@ def calculate_cross_tradition_timeline(
 
     for trad in requested:
         if trad == "bazi":
+            if birth_utc is not None and we_utc < birth_utc:
+                unavailable.append(
+                    {
+                        "tradition": trad,
+                        "reason": "window_precedes_birth",
+                        "missing_prerequisites": ["window_after_birth"],
+                    }
+                )
+                continue
             bz_person = person
             bz_unknown = birth_time_unknown
             if birth_time_window is not None:

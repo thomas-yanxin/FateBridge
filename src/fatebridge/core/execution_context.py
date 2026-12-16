@@ -117,3 +117,30 @@ def default_omit_scope(
 def active_default_omit_paths() -> frozenset[str] | None:
     """Return active default_omit path set for the current call, or None."""
     return _DEFAULT_OMIT.get()
+
+
+_OBSERVED_EPHEMERIS_MODELS: ContextVar[set[str] | None] = ContextVar(
+    "fatebridge_observed_ephemeris_models", default=None
+)
+
+
+@contextmanager
+def ephemeris_model_observation_scope() -> Iterator[set[str]]:
+    """Collect observed native ephemeris models for the current execution scope."""
+    observed: set[str] = set()
+    parent = _OBSERVED_EPHEMERIS_MODELS.get()
+    token = _OBSERVED_EPHEMERIS_MODELS.set(observed)
+    try:
+        yield observed
+    finally:
+        _OBSERVED_EPHEMERIS_MODELS.reset(token)
+        if parent is not None and observed:
+            parent.update(observed)
+
+
+def record_observed_ephemeris_model(model: str) -> None:
+    observed = _OBSERVED_EPHEMERIS_MODELS.get()
+    if observed is None:
+        return
+    if model not in {"error", "unknown", "unavailable"}:
+        observed.add(model)

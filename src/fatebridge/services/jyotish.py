@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from fractions import Fraction
 from typing import Any, Literal, TypedDict, cast
 
@@ -166,6 +166,13 @@ def _jyotish_longitude_range(longitudes: list[float]) -> dict[str, float]:
     }
 
 
+_UNKNOWN_DAY_PROBE_TIMES: tuple[tuple[int, int, int], ...] = tuple(
+    (hour, 0, 0) for hour in range(0, 24, 2)
+) + (
+    (23, 59, 59),
+)
+
+
 def _calculate_unknown_birth_time_vedic_chart(
     *,
     birth_year: int,
@@ -181,13 +188,7 @@ def _calculate_unknown_birth_time_vedic_chart(
     ayanamsa: str,
     node_mode: str,
     ephemeris_policy: str,
-    probe_times: tuple[tuple[int, int, int], ...] = (
-        (0, 0, 0),
-        (6, 0, 0),
-        (12, 0, 0),
-        (18, 0, 0),
-        (23, 59, 59),
-    ),
+    probe_times: tuple[tuple[int, int, int], ...] = _UNKNOWN_DAY_PROBE_TIMES,
     birth_time_window: list[str] | None = None,
 ) -> dict[str, object]:
     place_ctx = resolve_birth_place_context(birth_place)
@@ -346,7 +347,7 @@ def _calculate_unknown_birth_time_vedic_chart(
         "sampling_policy": (
             f"birth_time_window_{birth_time_window[0]}_{birth_time_window[1]}"
             if birth_time_window is not None
-            else "civil_day_00_06_12_18_2359"
+            else "civil_day_2h_grid_plus_235959"
         ),
         "evaluated_instants": [b.local_isoformat for b in sample_births],
         "unavailable_fields": unavailable_fields,
@@ -781,13 +782,7 @@ def calculate_vimshottari(
                     }
                 return out_single
         else:
-            pts = (
-                (0, 0, 0),
-                (6, 0, 0),
-                (12, 0, 0),
-                (18, 0, 0),
-                (23, 59, 59),
-            )
+            pts = _UNKNOWN_DAY_PROBE_TIMES
 
         place_ctx = resolve_birth_place_context(birth_args.get("birth_place"))
         tz_name = birth_args.get("birth_timezone") or place_ctx.timezone or "UTC"
@@ -875,6 +870,20 @@ def calculate_vimshottari(
             offset_field="analysis_utc_offset",
             timezone_field="analysis_timezone",
         )
+        analysis_utc = analysis_dt.astimezone(timezone.utc)
+        valid_pairs = [
+            (c, p)
+            for c, p in zip(probe_carriers, probe_positions)
+            if (b_utc := c.effective_utc_calendar.as_datetime()) is not None
+            and b_utc <= analysis_utc
+        ]
+        if not valid_pairs:
+            raise ParameterError(
+                "所选出生时辰或范围晚于大运推算目标时刻。",
+                [{"path": "analysis_date", "code": "target_precedes_birth"}],
+            )
+        probe_carriers = [c for c, _ in valid_pairs]
+        probe_positions = [p for _, p in valid_pairs]
         probe_dashas = [
             vimshottari(
                 c.effective_utc_calendar,

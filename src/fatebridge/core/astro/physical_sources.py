@@ -9,6 +9,7 @@ atomic read set. File sizes and DE headers do not certify positional accuracy.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -50,7 +51,12 @@ class PhysicalEphemerisTrace:
         self._jpl_name = configured_jpl_file()
 
     def observe(
-        self, factor: str, model: str, *, record_factor: bool = True
+        self,
+        factor: str,
+        model: str,
+        *,
+        record_factor: bool = True,
+        file_data: Sequence[tuple[int, str, float, float, int]] | None = None,
     ) -> dict[str, Any]:
         """Identify a state context, optionally registering a chart factor.
 
@@ -71,9 +77,16 @@ class PhysicalEphemerisTrace:
         getter = getattr(runtime.swe, "get_current_file_data", None)
         # Analytical fallback can leave old Swiss slots populated. Do not
         # attribute those stale contexts to a Moshier calculation.
-        if model in {"swieph", "jpl"} and getter is not None:
-            for slot in (0,) if model == "jpl" else (0, 1, 2):
-                filename, start, end, de_number = getter(slot)
+        if model in {"swieph", "jpl"} and (file_data is not None or getter is not None):
+            if file_data is not None:
+                slot_rows = list(file_data)
+            else:
+                assert getter is not None
+                slot_rows = [
+                    (slot, *getter(slot))
+                    for slot in ((0,) if model == "jpl" else (0, 1, 2))
+                ]
+            for slot, filename, start, end, de_number in slot_rows:
                 if not filename:
                     continue
                 path = _absolute_path(filename)

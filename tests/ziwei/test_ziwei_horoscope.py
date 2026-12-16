@@ -395,3 +395,81 @@ def test_age_divide_birthday_supports_year_2100_and_clamps_to_supplement_end() -
         (row["lunar_year"], row["nominal_age"]) for row in h_late["yearly_list"]
     ] == [(2100, 100)]
     assert h_late["decadal_list"]
+
+
+def test_wave3_ziwei_soul_body_lichun_birthday_and_cny_lichun_sync() -> None:
+    # 1. soul_star and body_star populated on unknown-hour birth chart
+    unk = fatebridge.run(
+        "ziwei_birth_chart",
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_time_unknown=True,
+        birth_place="北京",
+        gender="male",
+    )
+    assert unk["candidates"][0]["soul_star"] is not None
+    assert unk["candidates"][0]["body_star"] is not None
+
+    # 2. Jan 1–Lichun birth (2000-01-20) under lichun+birthday produces continuous nominal ages 1, 2
+    jan_birth = create_person_info(
+        birth_year=2000,
+        birth_month=1,
+        birth_day=20,
+        birth_hour=10,
+        birth_minute=0,
+        gender="male",
+        birth_timezone="Asia/Shanghai",
+        use_true_solar_time=False,
+    )
+    jan_seed = build_ziwei_person_seed(jan_birth)
+    jan_chart = build_ziwei_chart(jan_seed, "male", year_divide="lichun")
+    target_seed = build_ziwei_analysis_seed(
+        analysis_year=2001, analysis_month=2, analysis_day=1, analysis_hour=12
+    )
+    h_jan = build_ziwei_horoscope(
+        birth_seed=jan_seed,
+        chart=jan_chart,
+        gender="male",
+        target_seed=target_seed,
+        age_divide="birthday",
+        window_start="2000-01-20",
+        window_end="2001-02-01",
+    )
+    assert [(r["lunar_year"], r["nominal_age"]) for r in h_jan["yearly_list"]] == [
+        (1999, 1),
+        (2000, 1),
+        (2000, 2),
+    ]
+
+    # 3. CNY–Lichun (2023-01-25: post-CNY 2023, pre-Lichun 2022) unwindowed vs windowed monthly_list sync + provenance
+    t_cny = build_ziwei_analysis_seed(
+        analysis_year=2023, analysis_month=1, analysis_day=25, analysis_hour=12
+    )
+    h_unwin = build_ziwei_horoscope(
+        birth_seed=jan_seed,
+        chart=jan_chart,
+        gender="male",
+        target_seed=t_cny,
+    )
+    assert h_unwin["annual_cycles"]["anchor_basis"] == "target_lichun_year_branch"
+    assert (
+        h_unwin["scopes"]["yearly"]["flowing_star_basis"]["branch_origin"]
+        == "target_lichun_year_pillar"
+    )
+    h_win = build_ziwei_horoscope(
+        birth_seed=jan_seed,
+        chart=jan_chart,
+        gender="male",
+        target_seed=t_cny,
+        window_start="2023-01-25",
+        window_end="2023-01-25",
+    )
+    assert (
+        h_win["monthly_list"][0]["palace_branch"]
+        == h_unwin["scopes"]["monthly"]["branch"]
+    )
+    assert (
+        h_unwin["monthly_list"][0]["palace_branch"]
+        == h_unwin["scopes"]["monthly"]["branch"]
+    )

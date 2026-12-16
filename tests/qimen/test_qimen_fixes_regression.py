@@ -202,3 +202,50 @@ def test_fuyin_hidden_stems_enter_center_and_patterns_fixes() -> None:
     for p in res["palaces"]:
         if p["trigram"] != "中":
             assert isinstance(p["instrument_tombs"], list)
+
+
+def test_wave6_qimen_fei_yin_dun_and_jia_day_patterns() -> None:
+    from fatebridge.services.sanshi import calculate_qimen_analysis
+
+    # 2024-02-20 is a 甲寅 day; hidden stem for 甲寅 is 癸 -> 伏干格/飞干格 check 癸 vs 庚
+    jia_day = calculate_qimen_analysis(
+        analysis_year=2024,
+        analysis_month=2,
+        analysis_day=20,
+        analysis_hour=10,
+        analysis_minute=0,
+        analysis_timezone="Asia/Shanghai",
+        use_true_solar_time=False,
+    )
+    day_gz = (
+        jia_day["four_pillars"]["day"]["stem"]
+        + jia_day["four_pillars"]["day"]["branch"]
+    )
+    assert day_gz == "甲寅"
+    has_geng_gui = any(
+        "癸" in p["earth_stems"] and "庚" in p["heaven_stems"]
+        for p in jia_day["palaces"]
+    )
+    has_gui_geng = any(
+        "庚" in p["earth_stems"] and "癸" in p["heaven_stems"]
+        for p in jia_day["palaces"]
+    )
+    names = {pat["name"] for pat in jia_day["patterns"]}
+    if has_geng_gui:
+        assert "伏干格" in names
+    if has_gui_geng:
+        assert "飞干格" in names
+
+    # Yin Dun Feipan preserves 9 unique stars/gods and center 5 palace on Ju 1
+    fei_yin = calculate_qimen_analysis(
+        analysis_year=2024,
+        analysis_month=12,
+        analysis_day=23,
+        analysis_hour=12,
+        analysis_minute=0,
+        analysis_timezone="Asia/Shanghai",
+        use_true_solar_time=False,
+        qimen_options={"layout": "fei", "ju_method": "zhirun"},
+    )
+    assert fei_yin["palaces"][4]["trigram"] == "中"
+    assert len({p["star"] for p in fei_yin["palaces"]}) == 9

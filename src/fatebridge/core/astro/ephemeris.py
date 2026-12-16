@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
@@ -38,6 +40,7 @@ from fatebridge.core.astro.reference import (
 )
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.ut1_epoch import UT1Instant
+from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.ephemeris_runtime import (
     EPHEMERIS_LOCK,
     _ensure_thread_ephemeris_path,
@@ -157,6 +160,33 @@ _UNSET_BATCH_PATH: object = object()
 _BATCH_SELECTED_PATH: ContextVar[object] = ContextVar(
     "fatebridge_astro_batch_selected_path", default=_UNSET_BATCH_PATH
 )
+_BATCH_TRACE: ContextVar[PhysicalEphemerisTrace | None] = ContextVar(
+    "fatebridge_astro_batch_trace", default=None
+)
+
+
+@contextmanager
+def astro_scan_ephemeris_scope() -> Iterator[None]:
+    """Share one ephemeris path check, batch cache, and trace across multi-step scans."""
+    if (
+        _BATCH_TRACE.get() is not None
+        and _BATCH_SELECTED_PATH.get() is not _UNSET_BATCH_PATH
+    ):
+        with batch_cache_scope():
+            yield
+        return
+    selected = configured_ephemeris_path()
+    trace = PhysicalEphemerisTrace()
+    tok_path = _BATCH_SELECTED_PATH.set(selected)
+    tok_trace = _BATCH_TRACE.set(trace)
+    try:
+        with batch_cache_scope():
+            yield
+        assert_physical_configuration(selected)
+        trace.finish()
+    finally:
+        _BATCH_TRACE.reset(tok_trace)
+        _BATCH_SELECTED_PATH.reset(tok_path)
 
 
 def _swisseph_planet_state(
@@ -203,7 +233,16 @@ def _swisseph_planet_state(
     )
     if epoch is None or not math.isfinite(epoch):
         raise ValueError("A finite TT or UT1 Julian day is required")
-    trace = source_trace if source_trace is not None else PhysicalEphemerisTrace()
+    active_batch_trace = _BATCH_TRACE.get()
+    trace = (
+        source_trace
+        if source_trace is not None
+        else (
+            active_batch_trace
+            if active_batch_trace is not None
+            else PhysicalEphemerisTrace()
+        )
+    )
     physical = planet not in NON_PHYSICAL_BODIES
     batch_selected = _BATCH_SELECTED_PATH.get()
     check_path = batch_selected is _UNSET_BATCH_PATH
@@ -212,13 +251,24 @@ def _swisseph_planet_state(
         if check_path
         else batch_selected  # type: ignore[assignment]
     )
+    captured_file_data: list[tuple[int, str, float, float, int]] | None = None
+    captured_eq_file_data: list[tuple[int, str, float, float, int]] | None = None
+    getter = getattr(runtime.swe, "get_current_file_data", None)
     try:
-        coordinates, flag = fast_swe_call(
-            operation,
-            epoch,
-            body_id,
-            runtime.swe.FLG_SWIEPH | runtime.swe.FLG_SPEED,
-        )
+        with EPHEMERIS_LOCK:
+            coordinates, flag = fast_swe_call(
+                operation,
+                epoch,
+                body_id,
+                runtime.swe.FLG_SWIEPH | runtime.swe.FLG_SPEED,
+            )
+            if physical and flag >= 0 and getter is not None:
+                m_tmp = runtime.ephemeris_model_from_retflag(flag)
+                if m_tmp in {"swieph", "jpl"}:
+                    captured_file_data = [
+                        (slot, *getter(slot))
+                        for slot in ((0,) if m_tmp == "jpl" else (0, 1, 2))
+                    ]
     except EphemerisSourceError:
         raise
     except runtime.native_ephemeris_errors() as error:
@@ -235,7 +285,7 @@ def _swisseph_planet_state(
         coordinates, flag, native=runtime.swe
     )
     if physical:
-        trace.observe(planet, model)
+        trace.observe(planet, model, file_data=captured_file_data)
     state: dict[str, float] = {
         "longitude": normalize_angle(longitude),
         "latitude": latitude,
@@ -243,12 +293,20 @@ def _swisseph_planet_state(
     }
     if include_declination:
         try:
-            equatorial, eq_flag = fast_swe_call(
-                operation,
-                epoch,
-                body_id,
-                runtime.swe.FLG_SWIEPH | runtime.swe.FLG_EQUATORIAL,
-            )
+            with EPHEMERIS_LOCK:
+                equatorial, eq_flag = fast_swe_call(
+                    operation,
+                    epoch,
+                    body_id,
+                    runtime.swe.FLG_SWIEPH | runtime.swe.FLG_EQUATORIAL,
+                )
+                if physical and eq_flag >= 0 and getter is not None:
+                    eq_m_tmp = runtime.ephemeris_model_from_retflag(eq_flag)
+                    if eq_m_tmp in {"swieph", "jpl"}:
+                        captured_eq_file_data = [
+                            (slot, *getter(slot))
+                            for slot in ((0,) if eq_m_tmp == "jpl" else (0, 1, 2))
+                        ]
         except EphemerisSourceError:
             raise
         except runtime.native_ephemeris_errors() as error:
@@ -256,14 +314,18 @@ def _swisseph_planet_state(
         else:
             if eq_flag >= 0:
                 if physical:
-                    trace.observe(planet, runtime.ephemeris_model_from_retflag(eq_flag))
+                    trace.observe(
+                        planet,
+                        runtime.ephemeris_model_from_retflag(eq_flag),
+                        file_data=captured_eq_file_data,
+                    )
                 _, declination, _ = require_spherical_coordinates(
                     equatorial, eq_flag, native=runtime.swe, equatorial=True
                 )
                 state["declination"] = declination
     if check_path:
         assert_physical_configuration(selected)
-    if source_trace is None:
+    if source_trace is None and active_batch_trace is None:
         trace.finish()
     return state, native_factor_model(body_id, flag)
 
@@ -300,7 +362,16 @@ def _build_planet_states(
     unavailable_bodies: list[str] = []
     native_count = 0
     fallback = None
-    trace = source_trace if source_trace is not None else PhysicalEphemerisTrace()
+    active_batch_trace = _BATCH_TRACE.get()
+    trace = (
+        source_trace
+        if source_trace is not None
+        else (
+            active_batch_trace
+            if active_batch_trace is not None
+            else PhysicalEphemerisTrace()
+        )
+    )
     with runtime.preserve_ephemeris_path():
         selected = configured_ephemeris_path()
         token = _BATCH_SELECTED_PATH.set(selected)

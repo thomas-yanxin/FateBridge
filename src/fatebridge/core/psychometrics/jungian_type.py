@@ -663,6 +663,16 @@ def score_jungian_type(
             "cutpoint_policy": scale_provenance()["cutpoint_policy"],
         },
     }
-    if "unavailable_fields" in raw_result:
-        result["unavailable_fields"] = raw_result["unavailable_fields"]
+    unavailable = list(cast(list[str], raw_result.get("unavailable_fields") or []))
+    if result.get("status") != "complete":
+        for field_name in (
+            "type_code",
+            "has_tie",
+            "temperament_code",
+            "cognitive_function_stack",
+        ):
+            if result.get(field_name) is None and field_name not in unavailable:
+                unavailable.append(field_name)
+    if unavailable:
+        result["unavailable_fields"] = cast(JsonValue, unavailable)
     return result

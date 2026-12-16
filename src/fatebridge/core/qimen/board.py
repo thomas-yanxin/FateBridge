@@ -288,13 +288,16 @@ def compute_hidden_stems(
     *,
     time_ganzhi: str,
     leader: QimenLeaders,
+    earth: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
-    """Compute 暗干 (hidden stems) from hour stem at 值使门 palace, or 中五宫 on 伏吟."""
+    """Compute 暗干 (hidden stems) from hour stem at 值使门 palace, or 中五宫 on 伏吟/干同."""
     hour_stem = (
         leader["zhifu_heaven_stem"] if time_ganzhi[0] == "甲" else time_ganzhi[0]
     )
     is_fuyin = (
-        time_ganzhi[0] == "甲" or leader["raw_star_gong"] == leader["source_gong"]
+        time_ganzhi[0] == "甲"
+        or leader["raw_star_gong"] == leader["source_gong"]
+        or (earth is not None and earth.get(leader["door_gong"]) == hour_stem)
     )
     start_palace = "中" if is_fuyin else leader["door_gong"]
     start_palace_idx = QIMEN_GUA_SEQUENCE.index(start_palace)
@@ -327,7 +330,9 @@ def build_palace_geometry(
     time_ganzhi: str = "甲子",
     layout: LayoutMode = "direct",
 ) -> list[PalaceGeometry]:
-    hidden_stems = compute_hidden_stems(time_ganzhi=time_ganzhi, leader=leader)
+    hidden_stems = compute_hidden_stems(
+        time_ganzhi=time_ganzhi, leader=leader, earth=earth
+    )
     if layout == "fei":
         return _build_fei_palace_geometry(
             earth=earth,

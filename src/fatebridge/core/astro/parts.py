@@ -27,6 +27,7 @@ from fatebridge.core.astro.geometry import (
 from fatebridge.core.astro.reference import (
     DIGNITY_LABELS_ZH,
     NODE_BODIES,
+    NON_PHYSICAL_BODIES,
     STATION_SPEED_THRESHOLDS,
 )
 
@@ -212,9 +213,10 @@ def _build_planet_record(
 
 
 def _balance(planets: Iterable[dict[str, Any]], key: str) -> dict[str, int]:
-    # 元素 / 模式平衡只统计行星本体；月亮交点是计算虚点（且仅排北交、不排南交，
-    # 计入会造成不对称偏置），故排除在外。交点仍保留在 planets 列表中。
+    # 元素 / 模式平衡只统计行星本体；交点与莉莉丝是计算虚点，排除在外。
     counter = Counter(
-        str(item[key]).lower() for item in planets if item.get("id") not in NODE_BODIES
+        str(item[key]).lower()
+        for item in planets
+        if item.get("id") not in NON_PHYSICAL_BODIES
     )
     return dict(counter)

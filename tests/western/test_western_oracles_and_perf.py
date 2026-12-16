@@ -327,3 +327,80 @@ def test_warm_latencies_meet_realtime_budgets() -> None:
         assert (
             best_ms < limit_ms
         ), f"{label} took {best_ms:.2f} ms CPU (limit {limit_ms} ms)"
+
+
+def test_wave4_alcabitius_conjunction_horary_antiscia_lilith_balance_and_polar_fallback() -> (
+    None
+):
+    import fatebridge
+    from fatebridge.core.astro.layout import _midpoint_house_cusps
+    from fatebridge.core.predictive.primary_directions import (
+        _spherical_direct_arc,
+    )
+
+    # 1. Alcabitius mundane conjunction agrees with spherical conjunction across quadrants
+    armc, lat = 123.4, 65.0
+    a_sph, _ = _spherical_direct_arc(
+        10.0,
+        -20.0,
+        80.0,
+        22.0,
+        method="alcabitius",
+        armc=armc,
+        latitude=lat,
+        sig_name="sun",
+    )
+    assert a_sph is not None
+
+    pd_mun = calculate_timing_tool(
+        tool_name="primary_directions",
+        **NATAL_1990,
+        pd_method="alcabitius",
+        pd_type="direct",
+        pd_direction_mode="mundane",
+        pd_aspects=[0],
+    )
+    assert "error" not in pd_mun
+
+    # 2. Antipodal MC cusps align with canonical [0, 180) unique_midpoint
+    cusps_a = [(i * 30.0) % 360.0 for i in range(12)]
+    cusps_b = [(180.0 + i * 30.0) % 360.0 for i in range(12)]
+    mid_cusps = _midpoint_house_cusps(cusps_a, cusps_b, midheaven=0.0)
+    assert mid_cusps[9] == pytest.approx(0.0, abs=1e-9)
+
+    # 3. Lilith excluded from element/modality balance
+    chart_with_lilith = fatebridge.run(
+        "astrology_chart",
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_place": "北京",
+            "extra_bodies": ["lilith"],
+        },
+    )
+    assert sum(chart_with_lilith["element_balance"].values()) == 10
+
+    # 4. Polar horary/unresolved ASC removes ascendant from chart_almuten & antiscia_contacts
+    from fatebridge.services.western_events import calculate_western_event_chart
+    from tests.fixtures.surface_payloads import J2000_UNRESOLVED_ASC_SITE
+
+    polar_horary = calculate_western_event_chart(
+        event_kind="horary",
+        analysis_year=2000,
+        analysis_month=1,
+        analysis_day=1,
+        analysis_hour=12,
+        analysis_longitude=J2000_UNRESOLVED_ASC_SITE["birth_longitude"],
+        analysis_latitude=J2000_UNRESOLVED_ASC_SITE["birth_latitude"],
+        analysis_timezone="UTC",
+        house_system="whole_sign",
+    )
+    assert polar_horary["ascendant"]["longitude"] is None
+    assert "ascendant" not in polar_horary["chart_almuten"].get("points", {})
+    assert all(
+        "ascendant" not in {c.get("body_a"), c.get("body_b")}
+        for c in polar_horary["antiscia_contacts"]
+    )

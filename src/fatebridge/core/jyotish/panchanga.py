@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from fractions import Fraction
 from typing import Any
 
@@ -14,6 +14,7 @@ from fatebridge.core.jyotish.ephemeris import resolve_sid_mode
 from fatebridge.core.jyotish.vargas import longitude_ratio
 from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.civil_time import CivilPoint
+from fatebridge.utils.errors import EphemerisSourceError
 
 TITHI_BASE = (
     ("Pratipada", "一"),
@@ -182,17 +183,29 @@ def fast_solar_context(
     jd_ut1: float,
     longitude: float,
     latitude: float,
+    *,
+    local_tz: tzinfo | None = None,
+    ephemeris_policy: str = "auto",
 ) -> dict[str, Any]:
     """Resolve sunrise/sunset brackets in <0.3 ms using C Swiss Ephemeris rise_trans."""
     swe = runtime.swe
     geopos = (longitude, latitude, 0.0)
     if swe is None:
+        if ephemeris_policy == "require_data_files":
+            raise EphemerisSourceError("jyotish_swiss_files_required")
         return {
             "status": "unavailable",
             "day_lord": None,
             "hora_lord": None,
             "tribhaga_lord": None,
         }
+    if ephemeris_policy == "require_data_files":
+        with runtime.preserve_ephemeris_path():
+            _, chk_flag = runtime.ephemeris_call(
+                "calc_ut", jd_ut1, swe.SUN, swe.FLG_SWIEPH
+            )
+        if runtime.ephemeris_model_from_retflag(chk_flag) not in {"swieph", "jpl"}:
+            raise EphemerisSourceError("jyotish_swiss_files_required")
 
     def _next_event(start_jd: float, rsmi: int) -> float | None:
         res, tret = runtime.ephemeris_call(
@@ -262,10 +275,16 @@ def fast_solar_context(
         and prev_rise <= jd_ut1 < next_rise
         and (next_rise - prev_rise) <= _MAX_DIURNAL_SOLAR_SPAN_DAYS
     ):
-        # Local solar weekday of opening sunrise
-        y, m, d, _ = swe.revjul(prev_rise + longitude / 360.0, swe.GREG_CAL)
+        # Local civil weekday (or solar mean fallback) of opening sunrise
         try:
-            opening_dt = datetime(y, m, d)
+            if local_tz is not None:
+                ry, rm, rd, rh = swe.revjul(prev_rise, swe.GREG_CAL)
+                opening_dt = (
+                    datetime(ry, rm, rd, tzinfo=timezone.utc) + timedelta(hours=rh)
+                ).astimezone(local_tz)
+            else:
+                y, m, d, _ = swe.revjul(prev_rise + longitude / 360.0, swe.GREG_CAL)
+                opening_dt = datetime(y, m, d)
             day_lord = WEEK[(opening_dt.weekday() + 1) % 7]
             opening_date = opening_dt.date().isoformat()
         except ValueError:
@@ -352,6 +371,7 @@ def compute_panchanga(
     jd_ut1: float | None = None,
     jd_tt: float | None = None,
     ayanamsa: str = "lahiri",
+    ephemeris_policy: str = "auto",
 ) -> dict[str, Any]:
     """Compute all five classical Panchanga limbs with exact rational boundaries and end estimates."""
     sn, sd = longitude_ratio(sun_longitude)
@@ -501,12 +521,24 @@ def compute_panchanga(
                 m_res, m_flag = runtime.ephemeris_call("calc", t_eval, swe.MOON, flags)
                 if s_flag < 0 or m_flag < 0:
                     raise RuntimeError("Panchanga ephemeris evaluation failed")
+                if ephemeris_policy == "require_data_files" and (
+                    runtime.ephemeris_model_from_retflag(s_flag)
+                    not in {"swieph", "jpl"}
+                    or runtime.ephemeris_model_from_retflag(m_flag)
+                    not in {"swieph", "jpl"}
+                ):
+                    raise EphemerisSourceError("jyotish_swiss_files_required")
                 return float(s_res[0]) % 360.0, float(m_res[0]) % 360.0
 
             def _sidereal_moon(t_eval: float) -> float:
                 m_res, m_flag = runtime.ephemeris_call("calc", t_eval, swe.MOON, flags)
                 if m_flag < 0:
                     raise RuntimeError("Panchanga ephemeris evaluation failed")
+                if ephemeris_policy == "require_data_files" and (
+                    runtime.ephemeris_model_from_retflag(m_flag)
+                    not in {"swieph", "jpl"}
+                ):
+                    raise EphemerisSourceError("jyotish_swiss_files_required")
                 return float(m_res[0]) % 360.0
 
             try:

@@ -164,6 +164,7 @@ def _build_primary_direction_pair(
     build_chart: bool = True,
     window_start: str | None = None,
     window_end: str | None = None,
+    high_latitude_fallback: str = "error",
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     directions = build_primary_direction_analysis(
         birth_info,
@@ -232,6 +233,7 @@ def _build_primary_direction_pair(
         include_shared_primary_directions=include_shared_primary_directions,
         window_start=window_start,
         window_end=window_end,
+        high_latitude_fallback=high_latitude_fallback,
     )
     return primary_directions_payload, primary_direction_chart_payload
 
@@ -425,6 +427,7 @@ def build_western_timing_tool_payload(
                 embedded_in_western_timing=False,
                 window_start=window_start,
                 window_end=window_end,
+                high_latitude_fallback=high_latitude_fallback,
             )
             assert chart_payload is not None
             payload = chart_payload
@@ -691,6 +694,7 @@ def build_western_timing_payload(
             build_chart=("primary_direction_chart" in selected),
             window_start=window_start,
             window_end=window_end,
+            high_latitude_fallback=high_latitude_fallback,
         )
         if "primary_directions" in selected:
             primary_directions_payload = pd_payload

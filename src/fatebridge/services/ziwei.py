@@ -315,8 +315,8 @@ def _ziwei_candidate_entry(
         "shen_palace_branch": shen.get("branch"),
         "shen_palace_name": shen.get("name"),
         "five_elements_class": chart["wuxing_ju"].get("label"),
-        "soul_star": chart["chart_masters"].get("ming_zhu", {}).get("star"),
-        "body_star": chart["chart_masters"].get("shen_zhu", {}).get("star"),
+        "soul_star": chart["chart_masters"].get("life", {}).get("star"),
+        "body_star": chart["chart_masters"].get("body", {}).get("star"),
     }
     return summary, chart
 
@@ -389,12 +389,22 @@ def calculate_ziwei_birth(
         mode_cands = win_candidates
         cov_mode = "birth_time_window"
     elif getattr(person, "birth_time_unknown", False):
-        mode_cands = resolve_dst_safe_shichen_candidates(
-            person,
-            "00:00",
-            "23:59" if day_divide == "forward" else "22:59",
-            birth_utc_offset=birth_utc_offset,
-        )
+        if year_boundary_policy == "lichun" and (
+            person.birth_month == 2 and 2 <= person.birth_day <= 6
+        ):
+            mode_cands = resolve_eastern_birth_time_window(
+                person,
+                ["00:00", "23:59" if day_divide == "forward" else "22:59"],
+                birth_utc_offset=birth_utc_offset,
+                boundary_terms=("立春",),
+            ).candidates
+        else:
+            mode_cands = resolve_dst_safe_shichen_candidates(
+                person,
+                "00:00",
+                "23:59" if day_divide == "forward" else "22:59",
+                birth_utc_offset=birth_utc_offset,
+            )
         cov_mode = "birth_time_unknown"
     else:
         mode_cands = []
@@ -689,30 +699,35 @@ def calculate_ziwei_horoscope(
             cand_person = apply_candidate_clock(
                 person, cand, fallback_offset=birth_utc_offset
             ).model_copy(update={"birth_time_unknown": False})
-            cand_res = calculate_ziwei_horoscope(
-                cand_person,
-                analysis_year=analysis_year,
-                analysis_month=analysis_month,
-                analysis_day=analysis_day,
-                analysis_hour=analysis_hour,
-                analysis_minute=analysis_minute,
-                analysis_timezone=analysis_timezone,
-                analysis_utc_offset=analysis_utc_offset,
-                birth_utc_offset=cand_person.birth_utc_offset,
-                school=school,
-                astro_type=astro_type,
-                natal_leap_month_policy=natal_leap_month_policy,
-                rule_profile=rule_profile,
-                sihua_source=sihua_source,
-                brightness_source=brightness_source,
-                day_divide=day_divide,
-                year_boundary_policy=year_boundary_policy,
-                horoscope_divide=horoscope_divide,
-                age_divide=age_divide,
-                scopes=scopes,
-                window_start=window_start,
-                window_end=window_end,
-            )
+            try:
+                cand_res = calculate_ziwei_horoscope(
+                    cand_person,
+                    analysis_year=analysis_year,
+                    analysis_month=analysis_month,
+                    analysis_day=analysis_day,
+                    analysis_hour=analysis_hour,
+                    analysis_minute=analysis_minute,
+                    analysis_timezone=analysis_timezone,
+                    analysis_utc_offset=analysis_utc_offset,
+                    birth_utc_offset=cand_person.birth_utc_offset,
+                    school=school,
+                    astro_type=astro_type,
+                    natal_leap_month_policy=natal_leap_month_policy,
+                    rule_profile=rule_profile,
+                    sihua_source=sihua_source,
+                    brightness_source=brightness_source,
+                    day_divide=day_divide,
+                    year_boundary_policy=year_boundary_policy,
+                    horoscope_divide=horoscope_divide,
+                    age_divide=age_divide,
+                    scopes=scopes,
+                    window_start=window_start,
+                    window_end=window_end,
+                )
+            except (ValueError, ParameterError) as exc:
+                if _is_lunar_range_error(exc):
+                    continue
+                raise
             if ref_res is None:
                 ref_res = cand_res
             cand_entries.append(
@@ -725,7 +740,11 @@ def calculate_ziwei_horoscope(
                     "scopes": cand_res.get("scopes"),
                 }
             )
-        assert ref_res is not None
+        if ref_res is None:
+            raise ParameterError(
+                "所选出生时辰窗口超出农历受支持年份范围（1899-2100）。",
+                [{"path": "birth_date", "code": "out_of_supported_range"}],
+            )
         out_multi: dict[str, object] = {
             "analysis_type": "紫微斗数运限",
             "status": "partial",

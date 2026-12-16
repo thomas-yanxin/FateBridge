@@ -553,11 +553,15 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
 
 
 def daily_stars(moment: datetime, timezone_name: str) -> DailyStarsResult:
-    """Compute 《紫白诀》 Daily ZiBai center and 9-palace flight (forward yang_dun, reverse yin_dun)."""
+    """Compute 《紫白诀》 Daily ZiBai with 晚子时 (23:00–23:59) 子初换日 rollover and 9-palace flight."""
     local = almanac.localize_datetime(moment, timezone_name)
-    day_gz = almanac.get_day_ganzhi(local.year, local.month, local.day)
+    # 子初换日: 23:00-23:59 (晚子时) advances day pillar and ZiBai daily segment to the next civil day.
+    effective_local = local + timedelta(days=1) if local.hour >= 23 else local
+    day_gz = almanac.get_day_ganzhi(
+        effective_local.year, effective_local.month, effective_local.day
+    )
     jiazi_index = _GANZHI_60.index(day_gz)
-    segment = zibai_solar_segment(local, timezone_name)
+    segment = zibai_solar_segment(effective_local, timezone_name)
     center = wrap9(segment["jiazi_anchor_star"] + segment["step"] * jiazi_index)
     is_yin = segment["dun_half"] == "yin_dun"
     palaces: dict[str, DailyPalaceEntry] = {

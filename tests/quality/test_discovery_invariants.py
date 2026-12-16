@@ -86,7 +86,7 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     # Window badges from WindowPolicy SSoT
     assert (
         by_name["bazi_timing"]["input"]["window"]
-        == "<=50y (yearly<=50y; monthly<=36m; daily<=90d; hourly<=7d)"
+        == "<=120y (luck_cycles<=120y; yearly<=20y; monthly<=36m; daily<=31d; hourly<=72h)"
     )
     assert (
         by_name["transit_chart"]["input"]["window"]

@@ -791,12 +791,13 @@ def build_yearly_list(
             bday_prev: WindowValue
             if resolved_year_divide == "lichun":
                 assert birth_eff_date is not None
-                bday_d = _solar_birthday_in_year(yr, birth_eff_date)
+                bday_yr_offset = birth_eff_date.year - birth_lunar_year
+                bday_d = _solar_birthday_in_year(yr + bday_yr_offset, birth_eff_date)
                 bday_start, _ = _local_day_start_end(bday_d, timezone_name)
                 bday_prev = _local_day_start_end(
                     bday_d - timedelta(days=1), timezone_name
                 )[1]
-                pre_age = yr - birth_eff_date.year
+                pre_age = yr - birth_lunar_year
             else:
                 assert birth_lunar_date is not None
                 bday_d = _lunar_birthday_in_year(yr, birth_lunar_date)
@@ -1183,8 +1184,14 @@ def build_ziwei_horoscope(
             ZIWEI_BRANCH_SEQUENCE.index(monthly_doujun_branch) + exact_month_ordinal - 1
         ) % 12
     else:
-        month_index = (doujun_index + target_month - 1) % 12
-        lunar_year_stem = lunar_year_ganzhi(target_state.lunar_year)[0]
+        lunar_yr_stem, lunar_yr_branch = lunar_year_ganzhi(target_state.lunar_year)
+        monthly_doujun_branch = compute_doujun_branch(
+            lunar_yr_branch, natal_month, chart["hour_branch"]
+        )
+        month_index = (
+            ZIWEI_BRANCH_SEQUENCE.index(monthly_doujun_branch) + target_month - 1
+        ) % 12
+        lunar_year_stem = lunar_yr_stem
         month_stem = HEAVENLY_STEMS[
             (HEAVENLY_STEMS.index(lunar_year_stem) * 2 + 2 + target_month - 1) % 10
         ]
@@ -1245,7 +1252,14 @@ def build_ziwei_horoscope(
     )
     star_inputs: dict[ZiweiScopeName, tuple[str | None, str]] = {
         "decadal": (daxian["branch"], "decadal_palace"),
-        "yearly": (target_year_branch, "target_lunar_year_pillar"),
+        "yearly": (
+            target_year_branch,
+            (
+                "target_lunar_year_pillar"
+                if resolved_year_divide == "lunar_new_year"
+                else "target_lichun_year_pillar"
+            ),
+        ),
         "monthly": (
             month_pillar_branch,
             (
@@ -1346,7 +1360,13 @@ def build_ziwei_horoscope(
         "nominal_age": nominal_age,
         "doujun_branch": doujun_branch,
         "annual_cycles": year_branch_cycles(
-            target_year_branch, anchor_basis="target_lunar_year_branch", school=school
+            target_year_branch,
+            anchor_basis=(
+                "target_lunar_year_branch"
+                if resolved_year_divide == "lunar_new_year"
+                else "target_lichun_year_branch"
+            ),
+            school=school,
         ),
         "natal_prerequisites": _natal_prerequisites(chart),
         "nominal_age_calendar": age_calendar,

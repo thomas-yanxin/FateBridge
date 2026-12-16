@@ -708,3 +708,111 @@ def test_jyotish_leap_second_60_and_location_provenance_ssot() -> None:
     assert vd_omitted["ashtottari"]["applicable"] is None
     assert vd_omitted["coverage"]["mode"] == "missing_coordinates"
     assert vd_omitted["timeline"]
+
+
+def test_wave5_jyotish_shadbala_panchanga_and_dasha_clipping() -> None:
+    from fatebridge.core.jyotish.shadbala import _aspect_virupa, compute_bhava_bala
+    from fatebridge.utils.errors import ParameterError
+
+    # Saturn 60-90 deg special drishti fades continuously to 0 extra at 90 deg (base=45.0)
+    assert _aspect_virupa("saturn", 60.0) == pytest.approx(60.0, abs=1e-9)
+    assert _aspect_virupa("saturn", 75.0) == pytest.approx(52.5, abs=1e-9)
+    assert abs(_aspect_virupa("saturn", 89.99) - _aspect_virupa("saturn", 90.0)) < 0.05
+
+    # Malefic Mercury (conjoined with Mars at 0 deg) uses 0.25 weight (-15.0) rather than 1.0 (-60.0).
+    # Set all other grahas at 180 deg except Mercury=0.0, Mars=0.0: at house cusp 180 deg,
+    # 0 deg separation from a graha gives 0 virupa, and 180 deg gives 60 virupas.
+    # Only Mars (-0.25 * 60 = -15) and Mercury (-0.25 * 60 = -15) contribute -> total = -30.0 (NOT -75.0).
+    lons = {
+        "sun": 180.0,
+        "moon": 180.0,
+        "mars": 0.0,
+        "mercury": 0.0,
+        "jupiter": 180.0,
+        "venus": 180.0,
+        "saturn": 180.0,
+        "rahu": 180.0,
+        "ketu": 0.0,
+    }
+    totals = {p: 300.0 for p in lons}
+    mal_rows = compute_bhava_bala(lons, 180.0, 90.0, totals)
+    assert mal_rows[0]["bhava_drishti_bala"] == pytest.approx(-30.0, abs=1e-4)
+
+    # Bhava Dig Bala splits Sagittarius (Nara <15 / Chatushpada >=15) & Capricorn (Chatushpada <15 / Jalachara >=15)
+    sag_early = compute_bhava_bala(lons, 245.0, 155.0, totals)[0]["bhava_digbala"]
+    sag_late = compute_bhava_bala(lons, 265.0, 175.0, totals)[0]["bhava_digbala"]
+    # House 10 cusp == midheaven: Cap <15 max at 10 (60.0), Cap >=15 max at 4 (0.0 at 10)
+    cap_early = compute_bhava_bala(lons, 0.0, 275.0, totals)[9]["bhava_digbala"]
+    cap_late = compute_bhava_bala(lons, 0.0, 295.0, totals)[9]["bhava_digbala"]
+    assert sag_early == 60.0 and sag_late == 30.0
+    assert cap_early == 60.0 and cap_late == 0.0
+
+    # Samoa IDL skip (2011-12-30 skipped; 2011-12-31 is Saturday = Shanivara)
+    samoa = calculate_vedic_chart(
+        birth_year=2011,
+        birth_month=12,
+        birth_day=31,
+        birth_hour=10,
+        birth_minute=0,
+        birth_timezone="Pacific/Apia",
+        birth_longitude=-171.7514,
+        birth_latitude=-13.8333,
+    )
+    assert samoa["panchanga"]["vara"]["name"] == "Shanivara"
+
+    # Unknown-hour vedic_chart uses 2h civil grid (13 samples) to prevent fast-Moon pada skips
+    unk_vc = fatebridge.run(
+        "vedic_chart",
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_time_unknown": True,
+            "birth_timezone": "+05:30",
+            "birth_longitude": 77.2090,
+            "birth_latitude": 28.6139,
+        },
+    )
+    assert "error" not in unk_vc
+    assert unk_vc["sampling_policy"] == "civil_day_2h_grid_plus_235959"
+    assert unk_vc["coverage"]["sample_count"] == 13
+
+    # Same-day vimshottari_dasha clips future probes instead of failing when earlier 2h probes precede target
+    clipped = fatebridge.run(
+        "vimshottari_dasha",
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_time_unknown": True,
+            "birth_timezone": "+05:30",
+            "birth_longitude": 77.2090,
+            "birth_latitude": 28.6139,
+            "analysis_year": 1990,
+            "analysis_month": 5,
+            "analysis_day": 15,
+            "analysis_hour": 10,
+            "analysis_minute": 0,
+            "analysis_timezone": "+05:30",
+        },
+        include=["birth_time_sensitivity"],
+    )
+    assert "error" not in clipped
+    assert clipped["birth_time_sensitivity"]["sample_count"] == 6
+
+    with pytest.raises((ParameterError, ValueError)):
+        calculate_vimshottari(
+            birth_year=1990,
+            birth_month=5,
+            birth_day=15,
+            birth_time_unknown=True,
+            birth_timezone="+05:30",
+            birth_longitude=77.2090,
+            birth_latitude=28.6139,
+            analysis_year=1990,
+            analysis_month=5,
+            analysis_day=14,
+            analysis_hour=23,
+            analysis_minute=0,
+            analysis_timezone="+05:30",
+        )

@@ -949,6 +949,8 @@ def _qualify_unresolved_reference(
             "planets",
             "fortune",
             "fortitudes",
+            "chart_almuten",
+            "antiscia_contacts",
             "radicality",
             "perfection",
         ]
@@ -990,6 +992,32 @@ def _qualify_unresolved_reference(
         house_system=_subject_house_system(subject),
         zodiac_type=getattr(subject, "zodiac_type", None),
     )
+    sect_qual = _chart_sect(subject)
+    is_day_qual: bool | None = (
+        True if sect_qual == "day" else False if sect_qual == "night" else None
+    )
+    almuten_qual_pts: dict[str, Any] = {
+        "sun": {
+            "sign": states["sun"]["sign"],
+            "degree_in_sign": states["sun"]["degree_in_sign"],
+        },
+        "moon": {
+            "sign": states["moon"]["sign"],
+            "degree_in_sign": states["moon"]["degree_in_sign"],
+        },
+    }
+    fortune_qual = payload["fortune"]
+    if (
+        isinstance(fortune_qual, Mapping)
+        and fortune_qual.get("sign")
+        and fortune_qual.get("degree_in_sign") is not None
+    ):
+        almuten_qual_pts["fortune"] = {
+            "sign": fortune_qual["sign"],
+            "degree_in_sign": fortune_qual["degree_in_sign"],
+        }
+    payload["chart_almuten"] = build_almuten_figuris(almuten_qual_pts, is_day_qual)
+    payload["antiscia_contacts"] = _antiscia_contacts(states, asc_longitude=None)
     payload["radicality"] = evaluate_radicality(
         None,
         states,

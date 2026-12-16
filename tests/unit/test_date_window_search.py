@@ -224,3 +224,36 @@ def test_date_window_search_validation_guards() -> None:
             granularity="day",
         )
     assert exc_info.value.issues[0]["code"] == "missing_search_predicates"
+
+
+def test_date_window_search_day_rollover_at_23_matches_hour_stem() -> None:
+    feb2_noon = fatebridge.run(
+        "date_window_search",
+        {
+            "start_date": "2026-02-02",
+            "end_date": "2026-02-02",
+            "granularity": "day",
+            "reference_clock": "12:00:00",
+            "almanac": {"lunar_month": 12},
+        },
+    )["matches"][0]
+    feb2_day_pillar = feb2_noon["almanac"]["day_pillar"]
+
+    res = fatebridge.run(
+        "date_window_search",
+        {
+            "start_date": "2026-02-01",
+            "end_date": "2026-02-02",
+            "granularity": "day",
+            "reference_clock": "23:30:00",
+            "almanac": {
+                "day_pillar_in": [feb2_day_pillar],
+                "hour_branch_in": ["zi"],
+            },
+        },
+    )
+    feb1 = next(
+        m for m in res["matches"] if str(m["datetime_local"]).startswith("2026-02-01")
+    )
+    assert feb1["almanac"]["day_pillar"] == feb2_day_pillar
+    assert str(feb1["almanac"]["hour_pillar"]).endswith("子")

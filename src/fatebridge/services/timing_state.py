@@ -241,6 +241,8 @@ def build_current_timing_state(
         timezone_name=timezone_name,
         zi_hour_policy=zi_hour_policy,
     )
+    sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
+    candidate_pillars = birth_context.candidate_three_pillars or None
     dayun_analysis = BaziTimingEffectsAnalysis.analyze_dayun_effects(
         birth_context.birth_pillars,
         birth_context.normalized_birth_time.input_datetime,
@@ -250,9 +252,9 @@ def build_current_timing_state(
         original_element_counts=birth_context.original_element_counts,
         analysis_moment=analysis_date if analysis_age is None else None,
         allow_missing_gender=True,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=candidate_pillars,
     )
-    sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
-    candidate_pillars = birth_context.candidate_three_pillars or None
     liunian_analysis = BaziTimingEffectsAnalysis.analyze_liunian_effects(
         birth_context.birth_pillars,
         analysis_date.year,
@@ -324,10 +326,14 @@ def build_current_timing_state(
         "branch": liushi_analysis["liushi_info"]["branch"],
     }
 
-    combined_effects = BaziTimingEffectsAnalysis.analyze_element_strength_changes(
-        birth_context.birth_pillars,
-        combined_timing_pillars,
-        original_element_counts=birth_context.original_element_counts,
+    combined_effects = (
+        None
+        if sensitive_pillars
+        else BaziTimingEffectsAnalysis.analyze_element_strength_changes(
+            birth_context.birth_pillars,
+            combined_timing_pillars,
+            original_element_counts=birth_context.original_element_counts,
+        )
     )
 
     state: dict[str, Any] = {
@@ -344,6 +350,7 @@ def build_current_timing_state(
         state["interaction_analysis"] = analyze_timing_interactions(
             birth_context.birth_pillars,
             combined_timing_pillars,
+            boundary_sensitive_pillars=sensitive_pillars,
         )
     return state
 

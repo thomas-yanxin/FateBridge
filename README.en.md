@@ -119,7 +119,7 @@ fatebridge discover --input-mode event_clock
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```
 
-Pass the following payload to `fatebridge batch -`, MCP `run_batch`, or `POST /api/batch`:
+Pass the following payload to `fatebridge batch --request-file -`, MCP `run_batch`, or `POST /api/batch`:
 
 ```json
 {

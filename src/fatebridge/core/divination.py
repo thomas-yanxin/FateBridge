@@ -438,7 +438,10 @@ def _hexagram_name_index() -> tuple[dict[str, tuple[str, str]], dict[int, str]]:
             raise RuntimeError("周易资料中的卦名必须为字符串")
         short_name = full_name[0] if upper_name == lower_name else full_name[2:]
         variants.update(zip(source_name, short_name))
-        for alias in (full_name, short_name):
+        aliases: list[str] = [full_name, short_name]
+        if full_name == "坎为水":
+            aliases.append("习坎")
+        for alias in aliases:
             index[_gua_name_key(alias)] = (upper_name, lower_name)
     return index, {ord(source): target for source, target in variants.items()}
 

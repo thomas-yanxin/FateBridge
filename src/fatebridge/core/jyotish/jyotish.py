@@ -5,6 +5,7 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import Any, Literal
 
+from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.tt_epoch import TTInstant
@@ -19,6 +20,7 @@ from fatebridge.core.jyotish.vargas import (
     bhava_chalit,
     divisional_chart,
     partition_longitudes,
+    varga_sign,
 )
 from fatebridge.core.jyotish.yogas import (
     arudha_padas,
@@ -80,6 +82,8 @@ def build_india(
         saptavargaja_profile=saptavargaja_profile,
         drekkana_profile=drekkana_profile,
         cheshta_model=cheshta_model,
+        local_tz=birth.local_datetime.tzinfo,
+        ephemeris_policy=ephemeris_policy,
     )
     solar_ctx = shadbala_bundle["solar_context"]
     panchanga = compute_panchanga(
@@ -93,6 +97,7 @@ def build_india(
         jd_ut1=raw["julian_day_ut1"],
         jd_tt=raw["julian_day_tt"],
         ayanamsa=ayanamsa,
+        ephemeris_policy=ephemeris_policy,
     )
     yogas = evaluate_yogas(raw["longitudes"], raw["ascendant"])
     karakas = chara_karakas(raw["longitudes"])
@@ -105,6 +110,7 @@ def build_india(
         birth_longitude=birth.longitude,
         ayanamsa=ayanamsa,
         solar_context=solar_ctx,
+        ephemeris_policy=ephemeris_policy,
     )
 
     angle_def = raw.get("angle_definition")
@@ -164,16 +170,20 @@ def build_india(
                     ayanamsa=ayanamsa,
                 )
                 s_lons = partition_longitudes(s_raw)
+            s_asc = s_raw["ascendant"]
             for d in SHODASHAVARGA_DIVISIONS:
-                s_chart = divisional_chart(s_raw, d, partition_longitudes_map=s_lons)
-                for pt in s_chart["planets"]:
-                    pid = pt["id"]
-                    state_key = (pt["sign"], pt["house"])
-                    if state_key not in seen_signs[f"d{d}"][pid]:
-                        seen_signs[f"d{d}"][pid].add(state_key)
-                        alts[f"d{d}"][pid].append(
-                            {"sign": pt["sign"], "house": pt["house"]}
-                        )
+                div_key = f"d{d}"
+                asc_sign = varga_sign(s_asc, d)
+                div_alts = alts[div_key]
+                div_seen = seen_signs[div_key]
+                for pid in GRAHAS:
+                    psign = varga_sign(s_lons[pid], d)
+                    sign_name = SIGNS[psign]
+                    house = (psign - asc_sign) % 12 + 1
+                    state_key = (sign_name, house)
+                    if state_key not in div_seen[pid]:
+                        div_seen[pid].add(state_key)
+                        div_alts[pid].append({"sign": sign_name, "house": house})
             for p in GRAHAS:
                 nk = nakshatra(s_lons[p])
                 key = (nk["index"], nk["pada"])
@@ -191,6 +201,15 @@ def build_india(
         }
 
     if not asc_resolved:
+        nominal_nakshatras["ascendant"] = {
+            "index": None,
+            "name": None,
+            "lord": None,
+            "pada": None,
+            "fraction_elapsed": None,
+            "status": asc_status,
+            "ascendant_resolved": False,
+        }
         d1_asc = charts["d1"].get("ascendant")
         if isinstance(d1_asc, dict):
             d1_asc["longitude"] = None
@@ -201,6 +220,11 @@ def build_india(
         for pt in charts["d1"].get("planets") or ():
             if isinstance(pt, dict):
                 pt["house"] = None
+        chalit["status"] = "qualified"
+        chalit["cusps"] = []
+        chalit["bhavas"] = []
+        chalit["placements"] = {}
+        chalit["shifted_planets"] = []
         for d in SHODASHAVARGA_DIVISIONS:
             div_key = f"d{d}"
             if div_key == "d1" or div_key not in charts:

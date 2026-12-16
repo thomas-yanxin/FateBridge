@@ -48,9 +48,9 @@ class TimingAnalysisRequest(
         "window_start/window_end forbidden for scope='comprehensive'; max_age_years requires scope='luck_cycles'",
     )
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=50,
+        max_span_years=120,
         reject_mixed_timezone=True,
-        conditional_note="yearly<=50y; monthly<=36m; daily<=90d; hourly<=7d",
+        conditional_note="luck_cycles<=120y; yearly<=20y; monthly<=36m; daily<=31d; hourly<=72h",
     )
 
     birth_hour: OptionalUnknownBirthHour = None

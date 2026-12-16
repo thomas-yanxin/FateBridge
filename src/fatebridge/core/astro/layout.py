@@ -32,6 +32,8 @@ def _house_cusp_values_from_payload(chart_payload: dict[str, Any]) -> list[float
 def _midpoint_house_cusps(
     left_cusps: list[float],
     right_cusps: list[float],
+    *,
+    midheaven: float | None = None,
 ) -> list[float]:
     if len(left_cusps) != 12 or len(right_cusps) != 12:
         return []
@@ -41,6 +43,10 @@ def _midpoint_house_cusps(
     mc_left = normalize_angle(left_cusps[9])
     mc_right = normalize_angle(right_cusps[9])
     mc_diff = ((mc_right - mc_left) + 180.0) % 360.0 - 180.0
+    if midheaven is not None:
+        cand_mc = normalize_angle((mc_left + (mc_left + mc_diff)) / 2.0)
+        if abs(((cand_mc - midheaven + 180.0) % 360.0) - 180.0) > 90.0:
+            mc_diff = -mc_diff
     mc_right_aligned = mc_left + mc_diff
     return [
         normalize_angle(

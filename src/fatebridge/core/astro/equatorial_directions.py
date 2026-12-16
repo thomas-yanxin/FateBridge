@@ -80,6 +80,7 @@ def primary_direction_houses_armc(
     house_code: bytes = b"P",
     longitude_origin: float = 0.0,
     zodiac_offset: float = 0.0,
+    high_latitude_fallback: str = "error",
 ) -> tuple[float, float, list[float]]:
     """Compute (ascendant, midheaven, 12 house cusps) at a directed ARMC via swe.houses_armc."""
     if swe is None:
@@ -98,14 +99,21 @@ def primary_direction_houses_armc(
                 query_code,
                 0.0,
             )
-        except native_ephemeris_errors(swe):
+        except native_ephemeris_errors(swe) as err:
+            if high_latitude_fallback not in {"porphyry", "whole_sign"}:
+                raise ValueError(
+                    f"当前高纬度 ({latitude}°) 下主限法宫头无法解析；请改用 porphyry / whole_sign 回退。"
+                ) from err
+            fb_code = b"W" if high_latitude_fallback == "whole_sign" else b"O"
             cusp_values, angle_values = swe.houses_armc(
                 armc % 360.0,
                 latitude,
                 obliquity,
-                b"O",
+                fb_code,
                 0.0,
             )
+            if fb_code == b"W":
+                code = b"W"
         if query_code != b"E" and abs(latitude) >= 90.0 - obliquity:
             _, angle_values = swe.houses_armc(
                 armc % 360.0,

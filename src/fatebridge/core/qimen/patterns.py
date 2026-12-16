@@ -586,6 +586,7 @@ def enrich_qimen_evidence(
             leader=leader,
             day_ganzhi=board["day_ganzhi"],
             time_ganzhi=board["time_ganzhi"],
+            layout=str(board.get("layout", "direct")),
         )
 
     board["void_palaces"] = {"hour": hour_void_palaces, "day": day_void_palaces}
@@ -724,6 +725,7 @@ def _append_palace_patterns(
     leader: QimenLeaders,
     day_ganzhi: str,
     time_ganzhi: str,
+    layout: str = "direct",
 ) -> None:
     trigram = palace["trigram"]
     door = palace["door"]
@@ -731,11 +733,22 @@ def _append_palace_patterns(
     pname = palace["name"]
     hidden_head = leader["zhifu_heaven_stem"]
     native_host = (
-        leader["lodged_gong"]
-        if leader["source_gong"] == "中"
-        else leader["source_gong"]
+        leader["source_gong"]
+        if (layout == "fei" or leader["source_gong"] != "中")
+        else leader["lodged_gong"]
     )
     day_stem = day_ganzhi[0]
+    jia_to_hidden = {
+        "甲子": "戊",
+        "甲戌": "己",
+        "甲申": "庚",
+        "甲午": "辛",
+        "甲辰": "壬",
+        "甲寅": "癸",
+    }
+    effective_day_stem = (
+        jia_to_hidden.get(day_ganzhi, day_stem) if day_stem == "甲" else day_stem
+    )
     hour_stem = hidden_head if time_ganzhi[0] == "甲" else time_ganzhi[0]
 
     for sky in palace["heaven_stems"]:
@@ -803,25 +816,24 @@ def _append_palace_patterns(
                             "facts": facts,
                         }
                     )
-            if day_stem != "甲":
-                if sky == "庚" and earth == day_stem:
-                    patterns.append(
-                        {
-                            "rule_id": "hidden_day_stem",
-                            "name": "伏干格",
-                            "palace": pname,
-                            "facts": facts,
-                        }
-                    )
-                if sky == day_stem and earth == "庚":
-                    patterns.append(
-                        {
-                            "rule_id": "flying_day_stem",
-                            "name": "飞干格",
-                            "palace": pname,
-                            "facts": facts,
-                        }
-                    )
+            if sky == "庚" and earth == effective_day_stem:
+                patterns.append(
+                    {
+                        "rule_id": "hidden_day_stem",
+                        "name": "伏干格",
+                        "palace": pname,
+                        "facts": facts,
+                    }
+                )
+            if sky == effective_day_stem and earth == "庚":
+                patterns.append(
+                    {
+                        "rule_id": "flying_day_stem",
+                        "name": "飞干格",
+                        "palace": pname,
+                        "facts": facts,
+                    }
+                )
             if sky == "庚" and earth == hour_stem:
                 patterns.append(
                     {

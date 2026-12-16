@@ -822,9 +822,6 @@ def search_date_window(
     clock_change_dates = _clock_change_dates(start, end, search_zone)
 
     with runtime.preserve_ephemeris_path():
-        if has_vedic_predicates:
-            swe.set_sid_mode(sid_mode, 0.0, 0.0)
-
         for offset in range(span_days):
             cur = start + timedelta(days=offset)
             slot_instants: list[tuple[time, str | None, datetime]] | None = None
@@ -864,14 +861,19 @@ def search_date_window(
 
             if has_almanac_predicates:
                 base_day_gz = get_day_ganzhi(cur.year, cur.month, cur.day)
-                if granularity == "hour":
+                if granularity == "hour" or (
+                    granularity == "day" and day_clock.hour >= 23
+                ):
                     next_day = cur + timedelta(days=1)
                     late_zi_day_gz = get_day_ganzhi(
                         next_day.year, next_day.month, next_day.day
                     )
-                    if not (
-                        _day_level_ok(base_day_gz) or _day_level_ok(late_zi_day_gz)
-                    ):
+                    if granularity == "hour":
+                        if not (
+                            _day_level_ok(base_day_gz) or _day_level_ok(late_zi_day_gz)
+                        ):
+                            continue
+                    elif not _day_level_ok(late_zi_day_gz):
                         continue
                 elif not _day_level_ok(base_day_gz):
                     continue
@@ -933,11 +935,16 @@ def search_date_window(
                                 return False
                             return True
 
-                        if granularity == "hour":
-                            if not (
-                                _day_branch_rules_ok(base_day_gz[1])
-                                or _day_branch_rules_ok(late_zi_day_gz[1])
-                            ):
+                        if granularity == "hour" or (
+                            granularity == "day" and day_clock.hour >= 23
+                        ):
+                            if granularity == "hour":
+                                if not (
+                                    _day_branch_rules_ok(base_day_gz[1])
+                                    or _day_branch_rules_ok(late_zi_day_gz[1])
+                                ):
+                                    continue
+                            elif not _day_branch_rules_ok(late_zi_day_gz[1]):
                                 continue
                         elif not _day_branch_rules_ok(base_day_gz[1]):
                             continue
@@ -949,7 +956,7 @@ def search_date_window(
             for slot_clock, shichen_label, local_dt in slot_instants:
                 slot_day_gz = (
                     late_zi_day_gz
-                    if (granularity == "hour" and slot_clock.hour >= 23)
+                    if (granularity in {"day", "hour"} and slot_clock.hour >= 23)
                     else base_day_gz
                 )
                 slot_day_branch = slot_day_gz[1] if slot_day_gz else ""
@@ -962,7 +969,9 @@ def search_date_window(
                 slot_jianchu_fact: dict[str, object] | None = None
                 slot_huangdao_fact: dict[str, object] | None = None
                 if has_almanac_predicates:
-                    if granularity == "hour" and not _day_level_ok(slot_day_gz):
+                    if granularity in {"day", "hour"} and not _day_level_ok(
+                        slot_day_gz
+                    ):
                         continue
                     if hour_pillar_set is not None or hour_branch_set is not None:
                         hour_stem, hour_branch = BaZiCalendar.calculate_hour_pillar(
@@ -1103,9 +1112,8 @@ def search_date_window(
 
                 ved_payload: dict[str, object] = {}
                 if has_vedic_predicates:
-                    swe.set_sid_mode(sid_mode, 0.0, 0.0)
-                    ayan_flag, ayanamsa_deg = runtime.ephemeris_call(
-                        "get_ayanamsa_ex", jd_tt, swe.FLG_SWIEPH
+                    ayan_flag, ayanamsa_deg = runtime.sidereal_ayanamsa_ex(
+                        sid_mode, jd_tt, swe.FLG_SWIEPH
                     )
                     if ayan_flag < 0 or not math.isfinite(ayanamsa_deg):
                         raise EphemerisSourceError("Swiss Ephemeris 无法计算岁差")

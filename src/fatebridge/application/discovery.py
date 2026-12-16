@@ -1267,7 +1267,38 @@ def discover_specs(
             "by_intent": _build_by_intent_index(selected),
         }
 
-    records = [describe(spec) for spec in selected]
+    if effective_detail == "full" and len(selected) > 1:
+        records = []
+        accumulated_bytes = 256
+        for spec in selected:
+            rec = describe(spec)
+            records.append(rec)
+            accumulated_bytes += (
+                len(
+                    json.dumps(rec, ensure_ascii=False, separators=(",", ":")).encode(
+                        "utf-8"
+                    )
+                )
+                + 1
+            )
+            if accumulated_bytes > MAX_FULL_DISCOVERY_BYTES:
+                raise ParameterError(
+                    f"detail='full' 批量返回体积超过 {MAX_FULL_DISCOVERY_BYTES} 字节上限，请改用 detail='brief'、按单工具查询 tool='...' 或省略 include_output_schema=True",
+                    [
+                        {
+                            "path": "detail",
+                            "code": "full_discovery_budget_exceeded",
+                            "constraints": {
+                                "actual_bytes": accumulated_bytes,
+                                "max_bytes": MAX_FULL_DISCOVERY_BYTES,
+                                "matched_count": len(selected),
+                                "recommended_detail": "brief",
+                            },
+                        }
+                    ],
+                )
+    else:
+        records = [describe(spec) for spec in selected]
     env = _build_tool_list_envelope(
         records,
         effective_detail=effective_detail,

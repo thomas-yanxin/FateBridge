@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TypeGuard
@@ -274,11 +274,30 @@ def build_execution_metadata(
     elapsed_ms: float,
     generated_seed: bool = False,
     replay_overrides: dict[str, JsonValue] | None = None,
+    observed_ephemeris_models: Iterable[str] | None = None,
 ) -> dict[str, JsonValue]:
     """Build the full RunMetadata dict in a single BFS pass over the service payload."""
     inspection = _inspect_runtime(payload)
+    observed_models = [
+        model
+        for model in (observed_ephemeris_models or ())
+        if isinstance(model, str)
+        and model
+        and model not in {"error", "unknown", "unavailable"}
+    ]
+    downgraded_observed = any(
+        is_downgraded_ephemeris_model(model) for model in observed_models
+    )
+    resolved_ephemeris_model = inspection.ephemeris_model
+    if resolved_ephemeris_model is None and observed_models:
+        unique_observed = sorted(set(observed_models))
+        resolved_ephemeris_model = (
+            unique_observed[0] if len(unique_observed) == 1 else "mixed"
+        )
     is_approximate = (
-        engine_is_approximate(inspection.engine) or inspection.has_downgraded_model
+        engine_is_approximate(inspection.engine)
+        or inspection.has_downgraded_model
+        or downgraded_observed
     )
     warnings: list[JsonValue] = []
     if clock.reads:
@@ -307,8 +326,8 @@ def build_execution_metadata(
     }
     if epistemic_class is not None:
         metadata["epistemic_class"] = epistemic_class
-    if inspection.ephemeris_model is not None:
-        metadata["ephemeris_model"] = inspection.ephemeris_model
+    if resolved_ephemeris_model is not None:
+        metadata["ephemeris_model"] = resolved_ephemeris_model
     clock_timezones: list[JsonValue] = list(sorted(clock.reads))
     if clock_timezones:
         metadata["clock_timezones"] = clock_timezones

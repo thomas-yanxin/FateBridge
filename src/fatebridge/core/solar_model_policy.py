@@ -37,6 +37,7 @@ VALIDATED_SOFTWARE_YEARS = (1800, 2200)
 DE440_SOFTWARE_YEARS = (1700, 2300)
 VSOP2013_SOFTWARE_YEARS = (1700, 2300)
 FENGSHUI_APPROXIMATE_EPHEMERIS_MODEL = "fengshui_approximate_solar"
+ORBITAL_FALLBACK_EPHEMERIS_MODEL = "moshier_astronomy_engine_orbital_fallback_v1"
 DOWNGRADED_EPHEMERIS_MODELS: frozenset[str] = frozenset(
     {
         "moshier",
@@ -45,6 +46,7 @@ DOWNGRADED_EPHEMERIS_MODELS: frozenset[str] = frozenset(
         # note (ephemeris): Bounded DE441 source coverage keeps the downgraded status.
         DE441_MODEL_ID,
         FENGSHUI_APPROXIMATE_EPHEMERIS_MODEL,
+        ORBITAL_FALLBACK_EPHEMERIS_MODEL,
     }
 )
 

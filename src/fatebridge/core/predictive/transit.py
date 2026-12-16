@@ -11,7 +11,10 @@ from typing import Any, NamedTuple
 
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.birth import AstroBirthInfo, GeocentricBirthInfo
-from fatebridge.core.astro.ephemeris import _swisseph_planet_state
+from fatebridge.core.astro.ephemeris import (
+    _swisseph_planet_state,
+    astro_scan_ephemeris_scope,
+)
 from fatebridge.core.astro.geometry import (
     is_prograde_house_partition,
     native_lahiri_ayanamsha,
@@ -315,6 +318,42 @@ def _find_orb_entry_exit(
 
 
 def _build_transit_range_scan(
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
+    natal_subject: NativeSubject,
+    *,
+    transit_longitude: float | None,
+    transit_latitude: float | None,
+    transit_timezone: str,
+    house_system: str,
+    zodiac_type: str,
+    orb_limit: float,
+    max_hits: int | None,
+    window_start: str | None,
+    window_end: str | None,
+    transit_bodies: Sequence[str] | None,
+    analysis_datetime: datetime | None = None,
+    birth_time_probe: bool = False,
+) -> dict[str, Any]:
+    with astro_scan_ephemeris_scope():
+        return _build_transit_range_scan_impl(
+            birth_info,
+            natal_subject,
+            transit_longitude=transit_longitude,
+            transit_latitude=transit_latitude,
+            transit_timezone=transit_timezone,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            orb_limit=orb_limit,
+            max_hits=max_hits,
+            window_start=window_start,
+            window_end=window_end,
+            transit_bodies=transit_bodies,
+            analysis_datetime=analysis_datetime,
+            birth_time_probe=birth_time_probe,
+        )
+
+
+def _build_transit_range_scan_impl(
     birth_info: AstroBirthInfo | GeocentricBirthInfo,
     natal_subject: NativeSubject,
     *,
