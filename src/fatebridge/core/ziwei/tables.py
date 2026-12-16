@@ -216,21 +216,20 @@ COMPATIBILITY_VARIANTS = {
 }
 
 # star name -> 12 brightness values (寅-indexed); None = not applicable.
-# Fixed vs iztro 2.5.8: 太阳@酉="平", 太阴@酉="旺", 七杀@酉="旺".
-ZIWEI_STAR_BRIGHTNESS: dict[str, list[str | None]] = {
+IZTRO_STAR_BRIGHTNESS: dict[str, list[str | None]] = {
     "紫微": ["旺", "旺", "得", "旺", "庙", "庙", "旺", "旺", "得", "旺", "平", "庙"],
     "天机": ["得", "旺", "利", "平", "庙", "陷", "得", "旺", "利", "平", "庙", "陷"],
-    "太阳": ["旺", "庙", "旺", "旺", "旺", "得", "得", "平", "不", "陷", "陷", "不"],
+    "太阳": ["旺", "庙", "旺", "旺", "旺", "得", "得", "陷", "不", "陷", "陷", "不"],
     "武曲": ["得", "利", "庙", "平", "旺", "庙", "得", "利", "庙", "平", "旺", "庙"],
     "天同": ["利", "平", "平", "庙", "陷", "不", "旺", "平", "平", "庙", "旺", "不"],
     "廉贞": ["庙", "平", "利", "陷", "平", "利", "庙", "平", "利", "陷", "平", "利"],
     "天府": ["庙", "得", "庙", "得", "旺", "庙", "得", "旺", "庙", "得", "庙", "庙"],
-    "太阴": ["旺", "陷", "陷", "陷", "不", "不", "利", "旺", "旺", "庙", "庙", "庙"],
+    "太阴": ["旺", "陷", "陷", "陷", "不", "不", "利", "不", "旺", "庙", "庙", "庙"],
     "贪狼": ["平", "利", "庙", "陷", "旺", "庙", "平", "利", "庙", "陷", "旺", "庙"],
     "巨门": ["庙", "庙", "陷", "旺", "旺", "不", "庙", "庙", "陷", "旺", "旺", "不"],
     "天相": ["庙", "陷", "得", "得", "庙", "得", "庙", "陷", "得", "得", "庙", "庙"],
     "天梁": ["庙", "庙", "庙", "陷", "庙", "旺", "陷", "得", "庙", "陷", "庙", "旺"],
-    "七杀": ["庙", "旺", "庙", "平", "旺", "庙", "庙", "旺", "庙", "平", "旺", "庙"],
+    "七杀": ["庙", "旺", "庙", "平", "旺", "庙", "庙", "庙", "庙", "平", "旺", "庙"],
     "破军": ["得", "陷", "旺", "平", "庙", "旺", "得", "陷", "旺", "平", "庙", "旺"],
     "文昌": ["陷", "利", "得", "庙", "陷", "利", "得", "庙", "陷", "利", "得", "庙"],
     "文曲": ["平", "旺", "得", "庙", "陷", "旺", "得", "庙", "陷", "旺", "得", "庙"],
@@ -404,6 +403,10 @@ def resolved_sihua_rule_id(
     return "iztro_2_5_8"
 
 
+_ADAPTED_BRIGHTNESS_ID = "fatebridge_iztro_2_5_8_adapted"
+_ADAPTED_YOU_GRADES = {"太阳": "平", "太阴": "旺", "七杀": "旺"}
+
+
 class _BrightnessAlias(TypedDict):
     alias: str
     target: str
@@ -484,13 +487,22 @@ def _compatibility_brightness() -> _CompatibilityBrightness:
 def _brightness_table(table_id: str) -> ZiweiBrightnessTable:
     grades = SEVEN_GRADES
     expected_branches = ZIWEI_BRANCH_SEQUENCE
-    if table_id == "iztro_2_5_8":
-        rows = ZIWEI_STAR_BRIGHTNESS
+    if table_id in ("iztro_2_5_8", _ADAPTED_BRIGHTNESS_ID):
+        rows = IZTRO_STAR_BRIGHTNESS
         branches = list(ZIWEI_BRANCH_SEQUENCE)
         source_kind = "software_implementation"
-        source_url = f"{IZTRO_SOURCE} stars.ts"
+        source_url = "https://registry.npmjs.org/iztro/-/iztro-2.5.8.tgz"
         version = "2.5.8"
         aliases: dict[str, str] = {}
+        if table_id == _ADAPTED_BRIGHTNESS_ID:
+            rows = rows.copy()
+            you_index = branches.index("酉")
+            for star, grade in _ADAPTED_YOU_GRADES.items():
+                rows[star] = rows[star].copy()
+                rows[star][you_index] = grade
+            source_kind = "software_adaptation"
+            source_url = "src/fatebridge/core/ziwei/tables.py"
+            version = "1"
     elif table_id == "quanshu_v2_selected_table":
         classical: _QuanshuBrightness = json.loads(
             files("fatebridge")
@@ -564,7 +576,7 @@ def brightness_table_for(
             return _brightness_table("quanshu_v2_selected_table")
         if resolved_school == "zhongzhou":
             return _brightness_table("ziwei_doushu_zz")
-        return _brightness_table("iztro_2_5_8")
+        return _brightness_table(_ADAPTED_BRIGHTNESS_ID)
     return _brightness_table(brightness_source)
 
 
@@ -658,13 +670,6 @@ def ziwei_ruleset_metadata(
         "target_leap_month_rule": leap_month_rule,
         "sihua_source": resolved_sihua,
         "sihua_rule": sihua_rule,
-        "brightness_rule": (
-            "quanshu_v2_selected_table"
-            if excerpt
-            else (
-                "ziwei_doushu_zz" if resolved_school == "zhongzhou" else "iztro_2_5_8"
-            )
-        ),
         "overrides": overrides,
     }
     return result

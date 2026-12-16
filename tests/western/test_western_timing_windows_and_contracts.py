@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import math
 import re
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
+from fatebridge import run
 from fatebridge.application.description import describe_brief_spec
 from fatebridge.application.discovery import discover_specs
 from fatebridge.application.execution import execute_with_receipt
@@ -48,6 +49,201 @@ DEMO = dict(
 AS_OF = "2026-10-12T12:00:00+08:00"
 SPECS = {spec.name: spec for spec in all_catalog()}
 SNAKE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+@pytest.mark.parametrize(
+    ("year_basis", "at"),
+    [
+        ("fixed_365_2425", "2018-07-21T06:27:36Z"),
+        ("calendar_anniversary", "2018-07-20T21:42:00Z"),
+    ],
+)
+def test_firdaria_window_at_major_transition_matches_current_period(
+    year_basis: str, at: str
+) -> None:
+    result = run(
+        "hellenistic_timing",
+        {
+            "technique": "firdaria",
+            "birth_date": "2000-07-20",
+            "birth_hour": 17,
+            "birth_minute": 42,
+            "birth_timezone": "America/New_York",
+            "birth_longitude": -73.98,
+            "birth_latitude": 40.76,
+            "analysis_datetime": at,
+            "firdaria_year_basis": year_basis,
+            "window_start": at,
+            "window_end": at,
+        },
+    )
+    assert result["current_major"]["planet"] == "mercury"
+    assert [row["planet"] for row in result["timeline"]] == ["mercury"]
+    assert [row["planet"] for row in result["timeline"][0]["subperiods"]] == ["mercury"]
+
+
+@pytest.mark.parametrize(
+    ("month", "day", "window", "samples"),
+    (
+        (3, 10, ["02:55", "03:10"], ["03:00:00-04:00", "03:10:00-04:00"]),
+        (3, 10, ["01:55", "02:30"], ["01:55:00-05:00", "01:59:59-05:00"]),
+        (11, 3, ["01:30", "01:30"], ["01:30:00-04:00", "01:30:00-05:00"]),
+    ),
+)
+def test_transit_birth_window_samples_only_valid_endpoints(
+    month: int, day: int, window: list[str], samples: list[str]
+) -> None:
+    result = run(
+        "transit_chart",
+        {
+            "birth_year": 2024,
+            "birth_month": month,
+            "birth_day": day,
+            "birth_timezone": "America/New_York",
+            "birth_time_window": window,
+            "transit_bodies": ["sun"],
+        },
+        as_of=AS_OF,
+        include=["*"],
+    )
+    assert result["status"] == "partial"
+    assert result["coverage"]["sample_count"] == 2
+    assert result["coverage"]["sampled_birth_datetimes"] == [
+        f"2024-{month:02d}-{day:02d}T{sample}" for sample in samples
+    ]
+    assert "natal_reference" not in result
+    assert "birth_datetime" not in result["analysis_context"]
+    assert "age_years" not in result["analysis_context"]
+    assert result["location"]["longitude"] is None
+    assert result["location"]["latitude"] is None
+
+
+def test_transit_birth_day_matches_passages_before_capping() -> None:
+    request = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_timezone": "Asia/Shanghai",
+        "birth_time_unknown": True,
+        "transit_bodies": ["jupiter"],
+        "window_start": "2026-01-01T00:00:00Z",
+        "window_end": "2027-01-01T00:00:00Z",
+    }
+    as_of = "2026-01-26T00:00:00Z"
+    result = run("transit_chart", request, as_of=as_of, include=["*"])
+    events = result["aspect_events"]
+    trines = [
+        event
+        for event in events
+        if event["target"] == "mars" and event["aspect"] == "trine"
+    ]
+    assert [event["retrograde"] for event in trines] == [True, False]
+    assert [event["peak_at_earliest"][:10] for event in trines] == [
+        "2026-01-23",
+        "2026-04-21",
+    ]
+    assert [event["peak_at_latest"][:10] for event in trines] == [
+        "2026-01-29",
+        "2026-04-27",
+    ]
+    assert "applying" not in trines[0]
+    assert trines[1]["applying"] is True
+    assert all("_passage" not in event for event in events)
+
+    capped = run("transit_chart", request | {"max_hits": 1}, as_of=as_of, include=["*"])
+    assert capped["aspect_events"] == events[:1]
+    assert capped["aspect_events_total_count"] == len(events)
+    assert capped["aspect_events_truncated"] is True
+
+    clipped = run(
+        "transit_chart",
+        request
+        | {
+            "window_start": "2026-01-14T00:00:00Z",
+            "window_end": "2026-02-01T00:00:00Z",
+        },
+        as_of=as_of,
+        include=["*"],
+    )
+    crossing = next(
+        event
+        for event in clipped["aspect_events"]
+        if event["target"] == "mars" and event["aspect"] == "trine"
+    )
+    assert crossing["peak_at_earliest"] == trines[0]["peak_at_earliest"]
+    assert not any(field.startswith("entry_at") for field in crossing)
+
+
+def test_transit_point_window_separates_birth_time_and_location_coverage() -> None:
+    request = {
+        "birth_date": "1990-01-01",
+        "birth_time_window": ["12:00", "12:00"],
+        "birth_timezone": "Asia/Shanghai",
+        "analysis_longitude": 121.47,
+        "analysis_latitude": 31.23,
+        "analysis_timezone": "Asia/Shanghai",
+        "transit_bodies": ["jupiter"],
+    }
+    partial = run("transit_chart", request, as_of=AS_OF, include=["*"])
+    complete = run(
+        "transit_chart",
+        request | {"birth_latitude": 31.23, "birth_longitude": 121.47},
+        as_of=AS_OF,
+        include=["*"],
+    )
+    assert partial["status"] == "partial"
+    assert complete["status"] == "complete"
+    assert partial["coverage"]["sample_count"] == 1
+    assert "natal_angles" in partial["unavailable_fields"]
+    assert "natal_houses" in partial["unavailable_fields"]
+    assert partial["analysis_context"]["birth_datetime"] == "1990-01-01T12:00:00+08:00"
+    assert partial["natal_reference"]["ascendant"]["longitude"] is None
+    assert (
+        partial["natal_reference"]["moon"]["longitude"]
+        == complete["natal_reference"]["moon"]["longitude"]
+    )
+    contract = describe_brief_spec(SPECS["transit_chart"])
+    assert any(
+        "allow omitting both coordinates" in value
+        for value in contract["input"]["constraints"]
+    )
+
+
+def test_transit_date_bounds_use_utc_and_describe_local_offset() -> None:
+    request = {
+        "birth_date": "1990-01-01",
+        "birth_time": "12:00",
+        "birth_timezone": "Asia/Shanghai",
+        "birth_latitude": 31.23,
+        "birth_longitude": 121.47,
+        "transit_bodies": ["jupiter"],
+    }
+    utc_day = run(
+        "transit_chart",
+        {**request, "window_start": "2025-04-11", "window_end": "2025-04-11"},
+        as_of=AS_OF,
+    )
+    local_day = run(
+        "transit_chart",
+        {
+            **request,
+            "window_start": "2025-04-11T00:00:00+08:00",
+            "window_end": "2025-04-11T23:59:59+08:00",
+        },
+        as_of=AS_OF,
+    )
+    assert not any(event["is_exact"] for event in utc_day["aspect_events"])
+    peaks = [event for event in local_day["aspect_events"] if event["is_exact"]]
+    assert len(peaks) == 1
+    assert peaks[0]["target"] == "ascendant"
+    assert peaks[0]["peak_at"].startswith("2025-04-10T")
+
+    properties = WesternTransitRequest.model_json_schema()["properties"]
+    for field in ("window_start", "window_end"):
+        assert (
+            "without an offset is interpreted in UTC"
+            in properties[field]["description"]
+        )
 
 
 def _walk_non_snake_case(obj: object, *, path: str = "$") -> list[tuple[str, str]]:
@@ -183,6 +379,73 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
     )
     assert pole["status"] == "underdetermined_ascendant"
     assert pole["spirit"]["start_sign_adjusted"] is False
+
+
+@pytest.mark.parametrize(
+    ("birth", "duration_days", "lot", "level", "before_sign", "after_sign"),
+    [
+        (
+            datetime(2000, 1, 1, 15, 0, 17, tzinfo=UTC),
+            5400,
+            "fortune",
+            1,
+            "aries",
+            "taurus",
+        ),
+        (
+            datetime(2000, 1, 1, 12, tzinfo=UTC),
+            6330,
+            "spirit",
+            2,
+            "taurus",
+            "sagittarius",
+        ),
+    ],
+    ids=["major-period", "loosing-of-the-bond"],
+)
+def test_zodiacal_releasing_period_ends_are_exclusive(
+    birth: datetime,
+    duration_days: int,
+    lot: str,
+    level: int,
+    before_sign: str,
+    after_sign: str,
+) -> None:
+    edge = birth + timedelta(days=duration_days)
+    before = edge - timedelta(microseconds=1)
+    arguments = {
+        "technique": "zodiacal_releasing",
+        "birth_year": birth.year,
+        "birth_month": birth.month,
+        "birth_day": birth.day,
+        "birth_hour": birth.hour,
+        "birth_minute": birth.minute,
+        "birth_second": birth.second,
+        "birth_timezone": "UTC",
+        "birth_longitude": 0.0,
+        "birth_latitude": 0.0,
+        "zodiac_type": "tropical",
+        "house_system": "whole_sign",
+        "lots": [lot],
+        "max_level": 4,
+        "window_end": edge.isoformat(),
+    }
+    for start, expected in ((edge, [after_sign]), (before, [before_sign, after_sign])):
+        result = run(
+            "hellenistic_timing",
+            {**arguments, "window_start": start.isoformat()},
+            as_of=edge.isoformat(),
+            include=["*"],
+        )[lot]
+        assert [row["sign"] for row in result[f"level_{level}_timeline"]] == expected
+        assert result[f"current_level_{level}"]["sign"] == after_sign
+        if start == edge:
+            for depth in range(1, 5):
+                (period,) = result[f"level_{depth}_timeline"]
+                active = result[f"current_level_{depth}"]
+                assert period["is_active"]
+                for field in ("sign", "start", "end"):
+                    assert period[field] == active[field]
 
 
 def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import cast
 
-from dateutil.tz import resolve_imaginary
-
 from fatebridge.core.almanac import (
+    BAZI_MONTH_START_TERMS,
     get_bazi_year,
     get_solar_terms_for_year,
     localize_datetime,
@@ -51,7 +51,6 @@ from fatebridge.core.ziwei.tables import (
     ZIWEI_SIHUA_RULES,
     sihua_rules_for,
 )
-from fatebridge.services.birth_context import _JIE_NAMES
 from fatebridge.services.jyotish import calculate_vedic_chart
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
 from fatebridge.utils.birth_time_window import (
@@ -59,15 +58,20 @@ from fatebridge.utils.birth_time_window import (
     parse_hhmm_minutes,
     shichen_candidates_for_window,
 )
-from fatebridge.utils.civil_clock import OFFSET, resolve_civil_clock
-from fatebridge.utils.civil_time import parse_strict_date_text
+from fatebridge.utils.civil_clock import (
+    OFFSET,
+    CivilClockFold,
+    backward_clock_folds_near_day,
+    resolve_civil_clock,
+)
+from fatebridge.utils.civil_time import parse_strict_date_text, utc_ordering_key
 from fatebridge.utils.data import BRANCH_HIDDEN_STEMS, get_shishen
-from fatebridge.utils.errors import LocalClockError, ParameterError
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import resolve_birth_place_context
 from fatebridge.utils.timezones import (
     format_utc_offset,
+    local_clock_instants,
     parse_timezone_name,
-    validate_local_clock,
 )
 
 
@@ -94,68 +98,51 @@ def _parse_expected_utc_offset(birth_utc_offset: str) -> timedelta:
     return timedelta(hours=h, minutes=m, seconds=s) * (1 if sign == "+" else -1)
 
 
-def _resolve_slot_local_clock(
-    year: int,
-    month: int,
-    day: int,
-    hour: int,
+def _shichen_slice(minute: int, min_min: int, max_min: int) -> tuple[int, int, str]:
+    return next(
+        (max(start, min_min), min(end, max_min), label)
+        for _, label, _, start, end, _ in _SHICHEN_SLICES
+        if start <= minute <= end
+    )
+
+
+def _civil_slot_instants(
+    midnight: datetime,
+    zone: tzinfo,
     minute: int,
-    timezone_name: str,
-    *,
-    birth_utc_offset: str | None = None,
-) -> datetime:
-    wall = datetime(year, month, day, hour, minute, 0)
-    try:
-        return resolve_civil_clock(
-            wall,
-            timezone_name,
-            timezone_field="birth_timezone",
+    lower: int,
+    upper: int,
+    expected_offset: timedelta | None,
+    folds: Sequence[CivilClockFold],
+) -> tuple[datetime, ...]:
+    one_minute = timedelta(minutes=1)
+    for fold in folds:
+        first = max(lower, -((midnight - fold.lower_wall) // one_minute))
+        last = min(upper, -((midnight - fold.upper_wall) // one_minute) - 1)
+        if first <= last:
+            probe = min(max(first, minute), last)
+            return local_clock_instants(midnight + probe * one_minute, zone)
+    direct = tuple(
+        instant
+        for instant in local_clock_instants(midnight + timedelta(minutes=minute), zone)
+        if expected_offset is None or instant.utcoffset() == expected_offset
+    )
+    if direct:
+        return direct
+    probes = sorted(range(lower, upper + 1), key=lambda probe: abs(probe - minute))
+    for probe in probes:
+        if probe == minute:
+            continue
+        matching = tuple(
+            instant
+            for instant in local_clock_instants(
+                midnight + timedelta(minutes=probe), zone
+            )
+            if expected_offset is None or instant.utcoffset() == expected_offset
         )
-    except LocalClockError as exc:
-        zone = parse_timezone_name(timezone_name)
-        if exc.code == "ambiguous_local_time":
-            if birth_utc_offset is not None:
-                return resolve_civil_clock(
-                    wall,
-                    timezone_name,
-                    explicit_offset=birth_utc_offset,
-                    offset_field="birth_utc_offset",
-                    timezone_field="birth_timezone",
-                )
-            candidate = wall.replace(tzinfo=zone, fold=0)
-            validate_local_clock(candidate, allow_ambiguous=True)
-            return candidate
-        # Nonexistent DST spring-forward gap: search for a valid minute inside the
-        # same 2-hour Chinese shichen [shichen_start, shichen_start + 2h) before
-        # falling back to resolve_imaginary so e.g. 02:00 (丑) probes 01:30 instead
-        # of sliding forward onto 03:00 (寅).
-        shichen_start_offset = -60 if hour % 2 == 0 else 0
-        shichen_end_offset = 60 if hour % 2 == 0 else 120
-        for delta_min in (
-            -30,
-            -15,
-            15,
-            30,
-            -45,
-            45,
-            *range(shichen_start_offset, shichen_end_offset),
-        ):
-            if not (shichen_start_offset <= delta_min < shichen_end_offset):
-                continue
-            probe_wall = wall + timedelta(minutes=delta_min)
-            if probe_wall.date() != wall.date():
-                continue
-            try:
-                return resolve_civil_clock(
-                    probe_wall,
-                    timezone_name,
-                    timezone_field="birth_timezone",
-                )
-            except LocalClockError:
-                continue
-        resolved = resolve_imaginary(wall.replace(tzinfo=zone))
-        assert isinstance(resolved, datetime)
-        return resolved
+        if matching:
+            return matching
+    return ()
 
 
 def _resolve_location_and_timezone(
@@ -273,100 +260,63 @@ def _normalize_events(
 
 
 def _inject_jie_crossing_slots(
-    slots: list[ShichenSlot],
+    slots: list[tuple[ShichenSlot, datetime]],
     *,
-    birth_year: int,
-    birth_month: int,
-    birth_day: int,
+    midnight: datetime,
     tz_name: str,
-    birth_utc_offset: str | None = None,
+    zone: tzinfo,
+    expected_offset: timedelta | None,
     min_min: int,
     max_min: int,
-) -> list[ShichenSlot]:
+) -> None:
     """Split any candidate shichen crossed by a 节 solar term into pre/post-term slots."""
-    target_date = date(birth_year, birth_month, birth_day)
-    result = list(slots)
-    seen_hm = {(s["hour"], s["minute"]) for s in result}
-    used_ids = {s["slot_id"] for s in result}
-
-    def _shichen_slice_for_minute(total_min: int) -> tuple[int, int, str]:
-        for _sid, label, _en, s_start, s_end, _late in _SHICHEN_SLICES:
-            if s_start <= total_min <= s_end:
-                return s_start, s_end, label
-        return 0, 59, "子"
-
-    for term in get_solar_terms_for_year(birth_year, tz_name):
-        if not term.has_defined_local_clock or term.name not in _JIE_NAMES:
+    for term in get_solar_terms_for_year(midnight.year, tz_name):
+        if not term.has_defined_local_clock or term.name not in BAZI_MONTH_START_TERMS:
             continue
-        # BaZiCalendar evaluates solar-term crossings against the physical civil instant,
-        # never a true-solar-time-shifted clock.
         crossing_local = term.moment
-        if crossing_local.date() != target_date:
+        if crossing_local.date() != midnight.date():
             continue
         cross_min = crossing_local.hour * 60 + crossing_local.minute
         if not (min_min <= cross_min <= max_min):
             continue
-        slice_start, slice_end, shichen_label = _shichen_slice_for_minute(cross_min)
-        seg_start = max(min_min, slice_start)
-        seg_end = min(max_min, slice_end)
-
-        def _slot_local(s: ShichenSlot) -> datetime:
-            return _resolve_slot_local_clock(
-                birth_year,
-                birth_month,
-                birth_day,
-                s["hour"],
-                s["minute"],
-                tz_name,
-                birth_utc_offset=birth_utc_offset,
-            )
-
-        in_seg = [
-            s for s in result if seg_start <= s["hour"] * 60 + s["minute"] <= seg_end
-        ]
-        has_pre = any(_slot_local(s) < crossing_local for s in in_seg)
-        has_post = any(_slot_local(s) > crossing_local for s in in_seg)
-
-        for is_post, cand_dt in (
-            (False, crossing_local - timedelta(minutes=1)),
-            (True, crossing_local + timedelta(minutes=1)),
-        ):
-            if (is_post and has_post) or (not is_post and has_pre):
-                continue
-            if cand_dt.date() != target_date:
-                continue
-            cand_min = max(seg_start, min(seg_end, cand_dt.hour * 60 + cand_dt.minute))
-            ch, cm = divmod(cand_min, 60)
-            probe_dt = _resolve_slot_local_clock(
-                birth_year,
-                birth_month,
-                birth_day,
-                ch,
-                cm,
-                tz_name,
-                birth_utc_offset=birth_utc_offset,
-            )
-            if (is_post and probe_dt <= crossing_local) or (
-                not is_post and probe_dt >= crossing_local
+        lower, upper, shichen = _shichen_slice(cross_min, min_min, max_min)
+        crossing = utc_ordering_key(crossing_local)
+        represented = {
+            utc_ordering_key(instant) >= crossing
+            for _, instant in slots
+            if lower <= instant.hour * 60 + instant.minute <= upper
+        }
+        if len(represented) == 2:
+            continue
+        probes = sorted(
+            range(lower, upper + 1), key=lambda probe: abs(probe - cross_min)
+        )
+        for probe in probes:
+            for instant in local_clock_instants(
+                midnight + timedelta(minutes=probe), zone
             ):
-                continue
-            if (ch, cm) in seen_hm:
-                continue
-            sid = f"{ch:02d}:{cm:02d}"
-            if sid in used_ids:
-                sid = f"{ch:02d}:{cm:02d}_{'post' if is_post else 'pre'}"
-            seen_hm.add((ch, cm))
-            used_ids.add(sid)
-            result.append(
-                {
-                    "slot_id": sid,
-                    "hour": ch,
-                    "minute": cm,
-                    "shichen": shichen_label,
-                }
-            )
-    result.sort(key=lambda s: s["hour"] * 60 + s["minute"])
-    return result
+                if (
+                    expected_offset is not None
+                    and instant.utcoffset() != expected_offset
+                ):
+                    continue
+                is_post = utc_ordering_key(instant) >= crossing
+                if is_post in represented:
+                    continue
+                slots.append(
+                    (
+                        ShichenSlot(
+                            slot_id=instant.strftime("%H:%M"),
+                            hour=instant.hour,
+                            minute=instant.minute,
+                            shichen=shichen,
+                        ),
+                        instant,
+                    )
+                )
+                represented.add(is_post)
+            if len(represented) == 2:
+                break
 
 
 def calculate_birth_time_rectification(
@@ -445,6 +395,9 @@ def calculate_birth_time_rectification(
         min_min = start_hour * 60
         max_min = end_hour * 60 + 59
 
+    zone = parse_timezone_name(tz_name, issue_path="birth_timezone")
+    midnight = datetime(birth_year, birth_month, birth_day)
+    physical_slots: list[tuple[ShichenSlot, datetime]] = []
     if use_true_solar_time:
         from fatebridge.services._eastern_window import (
             resolve_eastern_birth_time_window,
@@ -456,7 +409,6 @@ def calculate_birth_time_rectification(
             birth_month=birth_month,
             birth_day=birth_day,
             birth_hour=None,
-            birth_minute=0,
             birth_time_unknown=True,
             gender=resolved_gender,
             birth_place=birth_place or "未提供",
@@ -468,67 +420,84 @@ def calculate_birth_time_rectification(
         ew = resolve_eastern_birth_time_window(
             probe_person,
             [win_start, win_end],
-            check_solar_terms=("bazi" in deduped_traditions),
+            boundary_terms=(
+                BAZI_MONTH_START_TERMS if "bazi" in deduped_traditions else ()
+            ),
+            preserve_civil_offset=True,
         )
-        slots = []
-        used_slot_ids: set[str] = set()
         for c in ew.candidates:
             ch = int(c["representative_hour"])  # type: ignore[call-overload]
             cm = int(c["representative_minute"])  # type: ignore[call-overload]
-            sid = f"{ch:02d}:{cm:02d}"
-            if sid in used_slot_ids:
-                sid = f"{sid}_{c['slot_id']}"
-            used_slot_ids.add(sid)
             slot_item: ShichenSlot = {
-                "slot_id": sid,
+                "slot_id": f"{ch:02d}:{cm:02d}",
                 "hour": ch,
                 "minute": cm,
                 "shichen": str(c["shichen"]),
             }
-            slots.append(slot_item)
-    elif birth_time_window is not None:
-        win_cands = shichen_candidates_for_window(win_start, win_end)
-        slots = [
-            ShichenSlot(
-                slot_id=str(c["slot_id"]),
-                hour=int(c["representative_hour"]),  # type: ignore[call-overload]
-                minute=int(c["representative_minute"]),  # type: ignore[call-overload]
-                shichen=str(c["shichen"]),
+            offset = c.get("birth_utc_offset")
+            instant = resolve_civil_clock(
+                midnight.replace(hour=ch, minute=cm),
+                tz_name,
+                explicit_offset=offset if isinstance(offset, str) else None,
+                offset_field="birth_utc_offset",
+                timezone_field="birth_timezone",
             )
-            for c in win_cands
-        ]
+            if (
+                expected_offset_delta is None
+                or instant.utcoffset() == expected_offset_delta
+            ):
+                physical_slots.append((slot_item, instant))
     else:
-        slots = build_shichen_slots(start_hour, end_hour)
-    if "bazi" in deduped_traditions:
-        slots = _inject_jie_crossing_slots(
-            slots,
-            birth_year=birth_year,
-            birth_month=birth_month,
-            birth_day=birth_day,
-            tz_name=tz_name,
-            birth_utc_offset=birth_utc_offset,
-            min_min=min_min,
-            max_min=max_min,
+        folds = (
+            backward_clock_folds_near_day(zone, midnight.date())
+            if expected_offset_delta is None
+            else ()
         )
-    slot_clocks = [
-        _resolve_slot_local_clock(
-            birth_year,
-            birth_month,
-            birth_day,
-            slot["hour"],
-            slot["minute"],
-            tz_name,
-            birth_utc_offset=birth_utc_offset,
+        raw_slots = (
+            [
+                ShichenSlot(
+                    slot_id=str(c["slot_id"]),
+                    hour=int(c["representative_hour"]),  # type: ignore[call-overload]
+                    minute=int(c["representative_minute"]),  # type: ignore[call-overload]
+                    shichen=str(c["shichen"]),
+                )
+                for c in shichen_candidates_for_window(win_start, win_end)
+            ]
+            if birth_time_window is not None
+            else build_shichen_slots(start_hour, end_hour)
         )
-        for slot in slots
-    ]
-    if expected_offset_delta is not None and slot_clocks:
-        if not any(dt.utcoffset() == expected_offset_delta for dt in slot_clocks):
-            raise ParameterError(
-                "birth_utc_offset 与候选时辰范围内的 birth_timezone 偏移冲突",
-                [{"path": "birth_utc_offset", "code": "conflicting_utc_offset"}],
-                status_code=400,
+        for slot in raw_slots:
+            minute = slot["hour"] * 60 + slot["minute"]
+            lower, upper, _ = _shichen_slice(minute, min_min, max_min)
+            for instant in _civil_slot_instants(
+                midnight, zone, minute, lower, upper, expected_offset_delta, folds
+            ):
+                physical_slots.append((slot, instant))
+        if "bazi" in deduped_traditions:
+            _inject_jie_crossing_slots(
+                physical_slots,
+                midnight=midnight,
+                tz_name=tz_name,
+                zone=zone,
+                expected_offset=expected_offset_delta,
+                min_min=min_min,
+                max_min=max_min,
             )
+    if not physical_slots:
+        resolve_civil_clock(
+            midnight + timedelta(minutes=min_min),
+            tz_name,
+            explicit_offset=birth_utc_offset,
+            offset_field="birth_utc_offset",
+            timezone_field="birth_timezone",
+        )
+        raise ParameterError(
+            "出生时辰范围内无可用候选时刻",
+            [{"path": "birth_time_window", "code": "no_candidate_clocks"}],
+            status_code=400,
+        )
+    physical_slots.sort(key=lambda pair: utc_ordering_key(pair[1]))
+    slot_id_counts = Counter(slot["slot_id"] for slot, _ in physical_slots)
     events = _normalize_events(life_events)
 
     candidates_out: list[dict[str, object]] = []
@@ -542,10 +511,12 @@ def calculate_birth_time_rectification(
         if field_path not in unavailable_fields:
             unavailable_fields.append(field_path)
 
-    for slot, local_dt in zip(slots, slot_clocks, strict=True):
+    for slot, local_dt in physical_slots:
         slot_id = slot["slot_id"]
         slot_off = local_dt.utcoffset()
         slot_offset_str = format_utc_offset(slot_off) if slot_off is not None else None
+        if slot_id_counts[slot_id] > 1:
+            slot_id = f"{slot_id}@{slot_offset_str}"
 
         cand_entry: dict[str, object] = {
             "slot_id": slot_id,
@@ -772,7 +743,7 @@ def calculate_birth_time_rectification(
         markers_for_diff.append(diff_entry)
 
     invariant_markers, discriminating_axes = compute_marker_diff(
-        [s["slot_id"] for s in slots],
+        [str(candidate["slot_id"]) for candidate in candidates_out],
         markers_for_diff,
         _axis_specs_for(deduped_traditions),
     )
@@ -783,15 +754,21 @@ def calculate_birth_time_rectification(
         if "ziwei" in deduped_traditions
         else {}
     )
-    for ev_date_str, ev_label in events:
+    for index, (ev_date_str, ev_label) in enumerate(events):
         ev_date = parse_strict_date_text(ev_date_str)
-        ev_local = _resolve_slot_local_clock(
-            ev_date.year, ev_date.month, ev_date.day, 12, 0, tz_name
-        )
         ev_entry: dict[str, object] = {
             "date": ev_date_str,
             "label": ev_label,
         }
+        probes = local_clock_instants(datetime.combine(ev_date, time(12)), zone)
+        if len(probes) != 1:
+            ev_entry["anchor_status"] = (
+                "ambiguous_local_time" if probes else "nonexistent_local_time"
+            )
+            _add_unavailable(f"event_hits.{index}.candidate_hits")
+            event_hits_out.append(ev_entry)
+            continue
+        ev_local = probes[0]
 
         ln_stem: str | None = None
         ln_branch: str | None = None
@@ -848,8 +825,8 @@ def calculate_birth_time_rectification(
             zw_sihua_map = zw_sihua_rules[ev_zw_state.year_stem]
 
         per_slot_hits: list[dict[str, object]] = []
-        for slot in slots:
-            sid = slot["slot_id"]
+        for candidate in candidates_out:
+            sid = str(candidate["slot_id"])
             slot_hit: dict[str, object] = {"slot_id": sid}
             if ln_stem is not None and ln_branch is not None:
                 h_stem, h_branch = bazi_hour_cache[sid]

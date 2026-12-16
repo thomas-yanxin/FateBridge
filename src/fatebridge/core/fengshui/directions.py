@@ -606,7 +606,7 @@ def bearing_context(
 
 
 def sitting_from_facing(degrees: float, north_reference: str) -> BearingContextResult:
-    return bearing_context((degrees + 180.0) % 360.0, north_reference)
+    return bearing_context(Fraction(degrees) + 180, north_reference)
 
 
 def sitting_support(

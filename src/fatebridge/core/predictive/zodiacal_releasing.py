@@ -275,6 +275,7 @@ def _filter_periods_to_window(
             period["end"].isoformat(),
             window_start,
             window_end,
+            end_exclusive=True,
         )
     ]
 
@@ -333,7 +334,11 @@ def _build_l1_window_and_current(
         if period["is_active"]:
             current_l1 = period
         if overlaps_window(
-            cursor.isoformat(), next_cursor.isoformat(), window_start, window_end
+            cursor.isoformat(),
+            next_cursor.isoformat(),
+            window_start,
+            window_end,
+            end_exclusive=True,
         ):
             window_l1.append(period)
         cursor = next_cursor

@@ -4,8 +4,12 @@ FateBridge western predictive timing services.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Sequence
-from typing import Any, Literal
+from datetime import datetime, timedelta
+from typing import Any, Literal, TypedDict, cast
+
+from typing_extensions import NotRequired
 
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
 from fatebridge.core.predictive._common import (
@@ -13,16 +17,22 @@ from fatebridge.core.predictive._common import (
     build_predictive_birth_info,
 )
 from fatebridge.core.predictive.firdaria import validate_calendar_firdaria_inputs
+from fatebridge.core.predictive.transit import TransitPassage
 from fatebridge.core.predictive.western_timing import (
     build_western_timing_payload,
     build_western_timing_tool_payload,
 )
 from fatebridge.utils.birth_time_window import sample_window_times
-from fatebridge.utils.civil_clock import resolve_civil_day_probes
+from fatebridge.utils.civil_clock import local_interval_preimages, resolve_civil_clock
+from fatebridge.utils.civil_time import (
+    NominalClockLabel,
+    ZonedCalendar,
+    utc_ordering_key,
+)
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import canonical_house_system_name
 from fatebridge.utils.places import resolve_birth_place_context
-from fatebridge.utils.timezones import format_utc_offset
+from fatebridge.utils.timezones import format_utc_offset, parse_timezone_name
 
 
 def calculate_western_timing_analysis(
@@ -133,6 +143,16 @@ def calculate_western_timing_analysis(
     )
 
 
+class TransitProbeHit(TypedDict):
+    source: str
+    target: str
+    aspect: str
+    peak_at: NotRequired[str]
+    entry_at: NotRequired[str]
+    exit_at: NotRequired[str]
+    _passage: NotRequired[TransitPassage]
+
+
 _NATAL_SLOW_BODIES = frozenset(
     {
         "sun",
@@ -149,6 +169,54 @@ _NATAL_SLOW_BODIES = frozenset(
         "chiron",
     }
 )
+
+
+def _matched_transit_hits(
+    start: list[TransitProbeHit], end: list[TransitProbeHit]
+) -> list[dict[str, object]]:
+    def key(row: TransitProbeHit) -> tuple[str, str, str, tuple[float, int] | None]:
+        passage = row.get("_passage")
+        return (
+            row["source"],
+            row["target"],
+            row["aspect"],
+            (passage.branch_degrees, passage.motion_segment) if passage else None,
+        )
+
+    end_by_key: defaultdict[
+        tuple[str, str, str, tuple[float, int] | None], list[TransitProbeHit]
+    ] = defaultdict(list)
+    for row in end:
+        end_by_key[key(row)].append(row)
+    hits = []
+    for row in start:
+        if row["target"] not in _NATAL_SLOW_BODIES:
+            continue
+        passage = row.get("_passage")
+        for other in end_by_key.get(key(row), ()):
+            other_passage = other.get("_passage")
+            if (
+                passage is not None
+                and other_passage is not None
+                and abs(passage.unwrapped_longitude - other_passage.unwrapped_longitude)
+                >= 180.0
+            ):
+                continue
+            entry = {
+                field: value
+                for field, value in row.items()
+                if field != "_passage" and field in other and value == other.get(field)
+            }
+            for field in ("peak_at", "entry_at", "exit_at"):
+                first, last = row.get(field), other.get(field)
+                if isinstance(first, str) and isinstance(last, str) and first != last:
+                    entry[field] = None
+                    entry[f"{field}_earliest"], entry[f"{field}_latest"] = sorted(
+                        (first, last)
+                    )
+            hits.append(entry)
+            break
+    return hits
 
 
 def _run_transit_window_tool(
@@ -168,45 +236,11 @@ def _run_transit_window_tool(
 ) -> dict[str, object]:
     if birth_time_window is not None:
         pts = sample_window_times(
-            birth_time_window[0], birth_time_window[1], step_minutes=30
+            birth_time_window[0], birth_time_window[1], step_minutes=1440
         )
-        if len(pts) == 1 and birth_longitude is not None and birth_latitude is not None:
-            single_out = _run_timing_tool(
-                "transit_chart",
-                birth_year=birth_year,
-                birth_month=birth_month,
-                birth_day=birth_day,
-                birth_hour=pts[0][0],
-                birth_minute=pts[0][1],
-                birth_second=0,
-                birth_timezone=birth_timezone or "",
-                birth_longitude=birth_longitude,
-                birth_latitude=birth_latitude,
-                birth_utc_offset=birth_utc_offset,
-                birth_place=birth_place,
-                name=name,
-                **common_kwargs,
-            )
-            single_out["status"] = "complete"
-            single_out["birth_time_window"] = {
-                "window": list(birth_time_window),
-                "sample_count": 1,
-            }
-            single_out["coverage"] = {
-                "mode": "birth_time_window",
-                "window": list(birth_time_window),
-                "sample_count": 1,
-            }
-            return single_out
-        endpoint_pts = (
-            ((pts[0][0], pts[0][1], 0), (pts[0][0], pts[0][1], 0))
-            if len(pts) == 1
-            else ((pts[0][0], pts[0][1], 0), (pts[-1][0], pts[-1][1], 0))
-        )
-        sample_count = len(pts)
+        endpoint_pts = tuple((hour, minute, 0) for hour, minute in pts)
     else:
         endpoint_pts = ((0, 0, 0), (23, 59, 59))
-        sample_count = 2
 
     place_ctx = resolve_birth_place_context(birth_place)
     tz_source = (
@@ -217,148 +251,130 @@ def _run_transit_window_tool(
     require_resolved_birth_timezone(tz_source)
     tz_name = birth_timezone or place_ctx.timezone
     assert isinstance(tz_name, str) and tz_name
-    probes = resolve_civil_day_probes(
-        birth_year,
-        birth_month,
-        birth_day,
-        tz_name,
-        endpoint_pts,
-        explicit_offset=birth_utc_offset,
+    first_wall = datetime(birth_year, birth_month, birth_day, *endpoint_pts[0])
+    last_wall = datetime(birth_year, birth_month, birth_day, *endpoint_pts[-1])
+    if birth_utc_offset is not None:
+        dt_start, dt_end = (
+            resolve_civil_clock(
+                wall, tz_name, birth_utc_offset, offset_field="birth_utc_offset"
+            )
+            for wall in (first_wall, last_wall)
+        )
+    else:
+        zone = parse_timezone_name(tz_name)
+        one_second = timedelta(seconds=1)
+        end_exclusive = NominalClockLabel.from_local_datetime(last_wall).shifted(
+            one_second
+        )
+        intervals = local_interval_preimages(first_wall, end_exclusive, zone)
+        if not intervals:
+            raise ParameterError(
+                "出生时段没有可解析的民用时刻",
+                [
+                    {
+                        "path": (
+                            "birth_time_window" if birth_time_window else "birth_day"
+                        ),
+                        "code": "nonexistent_local_time",
+                    }
+                ],
+            )
+        dt_start = ZonedCalendar(intervals[0][0], zone).require_datetime()
+        dt_end = ZonedCalendar(
+            intervals[-1][1].shifted(-one_second), zone
+        ).require_datetime()
+    endpoints = (
+        [dt_start]
+        if utc_ordering_key(dt_start) == utc_ordering_key(dt_end)
+        else [dt_start, dt_end]
     )
-    dt_start, dt_end = probes[0][1], probes[-1][1]
-    start_off = dt_start.utcoffset()
-    end_off = dt_end.utcoffset()
-    r_start = _run_timing_tool(
-        "transit_chart",
-        birth_year=birth_year,
-        birth_month=birth_month,
-        birth_day=birth_day,
-        birth_hour=dt_start.hour,
-        birth_minute=dt_start.minute,
-        birth_second=dt_start.second,
-        birth_timezone=tz_name,
-        birth_utc_offset=(
-            format_utc_offset(start_off) if start_off is not None else birth_utc_offset
-        ),
-        birth_longitude=birth_longitude,
-        birth_latitude=birth_latitude,
-        birth_place=birth_place,
-        name=name,
-        **common_kwargs,
-    )
-    r_end = _run_timing_tool(
-        "transit_chart",
-        birth_year=birth_year,
-        birth_month=birth_month,
-        birth_day=birth_day,
-        birth_hour=dt_end.hour,
-        birth_minute=dt_end.minute,
-        birth_second=dt_end.second,
-        birth_timezone=tz_name,
-        birth_utc_offset=(
-            format_utc_offset(end_off) if end_off is not None else birth_utc_offset
-        ),
-        birth_longitude=birth_longitude,
-        birth_latitude=birth_latitude,
-        birth_place=birth_place,
-        name=name,
-        **common_kwargs,
+    is_exact = birth_time_window is not None and (
+        birth_time_window[0] == birth_time_window[1] and len(endpoints) == 1
     )
 
-    def _aspect_key(row: dict[str, object]) -> tuple[str, str, str]:
-        return (str(row.get("source")), str(row.get("target")), str(row.get("aspect")))
+    def run_at_clock(clock: datetime) -> dict[str, object]:
+        offset = clock.utcoffset()
+        kwargs = common_kwargs if is_exact else common_kwargs | {"max_hits": None}
+        return _run_timing_tool(
+            "transit_chart",
+            birth_year=clock.year,
+            birth_month=clock.month,
+            birth_day=clock.day,
+            birth_hour=clock.hour,
+            birth_minute=clock.minute,
+            birth_second=clock.second,
+            birth_timezone=tz_name,
+            birth_utc_offset=(
+                format_utc_offset(offset) if offset is not None else birth_utc_offset
+            ),
+            birth_longitude=birth_longitude,
+            birth_latitude=birth_latitude,
+            birth_place=birth_place,
+            name=name,
+            birth_time_probe=not is_exact,
+            **kwargs,
+        )
 
-    def _filter_invariant(key: str) -> list[dict[str, object]] | None:
-        r_start_list = r_start.get(key)
-        if not isinstance(r_start_list, list):
-            return None
-        r_end_list = r_end.get(key)
-        end_by_key = {
-            _aspect_key(row): row
-            for row in (r_end_list if isinstance(r_end_list, list) else ())
-            if isinstance(row, dict) and str(row.get("target")) in _NATAL_SLOW_BODIES
-        }
-        kept: list[dict[str, object]] = []
-        for row in r_start_list:
-            if (
-                not isinstance(row, dict)
-                or str(row.get("target")) not in _NATAL_SLOW_BODIES
-            ):
-                continue
-            akey = _aspect_key(row)
-            end_row = end_by_key.get(akey)
-            if end_row is None:
-                continue
-            entry = dict(row)
-            if key in {"aspect_events", "grazing_events"}:
-                for t_field in ("peak_at", "entry_at", "exit_at"):
-                    s_val = entry.get(t_field)
-                    e_val = end_row.get(t_field)
-                    if (
-                        isinstance(s_val, str)
-                        and isinstance(e_val, str)
-                        and s_val != e_val
-                    ):
-                        earliest, latest = sorted((s_val, e_val))
-                        entry[t_field] = None
-                        entry[f"{t_field}_earliest"] = earliest
-                        entry[f"{t_field}_latest"] = latest
-            kept.append(entry)
-        return kept
-
-    out = dict(r_start)
-    out["status"] = "partial"
+    out = run_at_clock(dt_start)
+    coverage: dict[str, object] = {
+        "mode": "birth_time_unknown" if birth_time_unknown else "birth_time_window",
+        "sample_count": len(endpoints),
+    }
     if birth_time_window is not None:
         out["birth_time_window"] = {
             "window": list(birth_time_window),
-            "sample_count": sample_count,
+            "sample_count": len(endpoints),
         }
-        out["coverage"] = {
-            "mode": "birth_time_window",
-            "window": list(birth_time_window),
-            "sample_count": sample_count,
-            "omitted": ["natal_angles", "natal_houses", "natal_moon_aspects"],
+        coverage["window"] = list(birth_time_window)
+    out["coverage"] = coverage
+    if is_exact:
+        out.setdefault("status", "complete")
+        return out
+
+    end = run_at_clock(dt_end) if len(endpoints) > 1 else out
+    out["status"] = "partial"
+    coverage.update(
+        {
+            "sampling_method": "birth_window_endpoints",
+            "sampled_birth_datetimes": [clock.isoformat() for clock in endpoints],
+            "omitted": [
+                "natal_angles",
+                "natal_houses",
+                "natal_moon_aspects",
+                "natal_reference",
+            ],
         }
-    else:
-        out["coverage"] = {
-            "mode": "birth_time_unknown" if birth_time_unknown else "birth_time_window",
-            "sample_count": sample_count,
-            "omitted": ["natal_angles", "natal_houses", "natal_moon_aspects"],
-        }
+    )
     out["unavailable_fields"] = [
+        "analysis_context.birth_datetime",
+        "analysis_context.age_years",
+        "natal_reference",
         "house_emphasis",
         "natal_angles",
         "natal_moon_aspects",
     ]
     out["house_emphasis"] = None
-    transit_ref = out.get("transit_reference")
-    if isinstance(transit_ref, dict):
-        cleaned_ref = {}
-        for k, val in transit_ref.items():
-            if isinstance(val, dict):
-                entry = dict(val)
-                entry["house"] = None
-                entry["house_label"] = None
-                cleaned_ref[k] = entry
-            else:
-                cleaned_ref[k] = val
-        out["transit_reference"] = cleaned_ref
+    max_hits = common_kwargs.get("max_hits")
     for list_key in ("aspects", "exact_aspects", "aspect_events", "grazing_events"):
-        filtered = _filter_invariant(list_key)
-        if filtered is not None:
-            out[list_key] = filtered
-            count_key = f"{list_key}_total_count"
-            if count_key in out:
-                out[count_key] = len(filtered)
-    raw_ingresses = out.get("ingresses")
-    if isinstance(raw_ingresses, list):
-        sign_ingresses = [
-            row
-            for row in raw_ingresses
-            if isinstance(row, dict) and row.get("kind") != "house"
-        ]
-        out["ingresses"] = sign_ingresses
-        out["ingresses_total_count"] = len(sign_ingresses)
+        start_rows, end_rows = out.get(list_key), end.get(list_key)
+        if not isinstance(start_rows, list):
+            continue
+        hits = _matched_transit_hits(
+            start_rows, end_rows if isinstance(end_rows, list) else []
+        )
+        if list_key in {"aspect_events", "grazing_events"}:
+            hits.sort(
+                key=lambda row: cast(str, row.get("peak_at") or row["peak_at_earliest"])
+            )
+        count_key = f"{list_key}_total_count"
+        if count_key in out:
+            out[count_key] = len(hits)
+        if max_hits is not None and list_key != "grazing_events":
+            out[list_key] = hits[:max_hits]
+            if list_key != "exact_aspects" and len(hits) > max_hits:
+                out[f"{list_key}_truncated"] = True
+        else:
+            out[list_key] = hits
     return out
 
 
@@ -411,6 +427,7 @@ def _run_timing_tool(
     decennial_start_mode: str = "sect_light",
     decennial_order_type: str = "zodiacal",
     decennial_calendar_type: str = "calendar_360",
+    birth_time_probe: bool = False,
 ) -> dict[str, object]:
     if tool_name == "transit_chart" and (
         birth_time_window is not None or birth_time_unknown
@@ -509,6 +526,7 @@ def _run_timing_tool(
         decennial_start_mode=decennial_start_mode,
         decennial_order_type=decennial_order_type,
         decennial_calendar_type=decennial_calendar_type,
+        birth_time_probe=birth_time_probe,
     )
 
 
@@ -573,8 +591,8 @@ def calculate_primary_directions(
 
 def calculate_western_progression(
     *,
-    technique: Literal["solar_arc", "secondary_progression"],
+    technique: Literal["solar_arc", "secondary_progression", "given_year"],
     **kwargs: Any,
 ) -> dict[str, object]:
-    tool_name = "solar_arc" if technique == "solar_arc" else "chart_for_year"
+    tool_name = "chart_for_year" if technique == "given_year" else technique
     return _run_timing_tool(tool_name, **kwargs)

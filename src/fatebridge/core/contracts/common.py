@@ -259,6 +259,11 @@ class SolarTerm(CivilPointLabelEvidence):
         None,
         description="实际民用钟时的带偏移ISO表示；沿用声明时标政策，不认证绝对UTC精度",
     )
+    assumed_tt_minus_utc_seconds: float | None = Field(
+        None,
+        allow_inf_nan=False,
+        description="闰秒表有效期外沿用最后已公布的闰秒偏移时，本次民用投影采用的 TT−UTC 秒差。审计中的 civil_point 加上此值除以 86400 可还原 TT 儒略日。",
+    )
     utc_offset_seconds: float | None = audit_field(
         gt=-86400, lt=86400, allow_inf_nan=False
     )

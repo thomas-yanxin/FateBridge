@@ -6,6 +6,7 @@ import json
 from typing import get_args
 
 import pytest
+from jsonschema import Draft202012Validator
 
 import fatebridge
 from fatebridge.application.batch import BatchRequest, execute_batch
@@ -478,9 +479,10 @@ def test_pair_birth_date_shorthands_expand_strip_and_reject_conflicts(
 ) -> None:
     spec = get_spec(tool_name)
     assert spec is not None
-    payload = dict(
-        fatebridge.discover(tool=tool_name, detail="full")["tools"][0]["example_input"]
-    )
+    contract = fatebridge.discover(tool=tool_name, detail="full")["tools"][0]
+    validator = Draft202012Validator(contract["input_schema"])
+    components = contract["example_input"]
+    payload = dict(components)
     expected_dates: dict[str, tuple[int, int, int]] = {}
     for prefix in prefixes:
         y = int(payload.pop(f"{prefix}birth_year"))
@@ -488,6 +490,16 @@ def test_pair_birth_date_shorthands_expand_strip_and_reject_conflicts(
         d = int(payload.pop(f"{prefix}birth_day"))
         expected_dates[prefix] = (y, m, d)
         payload[f"{prefix}birth_date"] = f"{y:04d}-{m:02d}-{d:02d}"
+
+    assert validator.is_valid(components)
+    assert validator.is_valid(payload)
+    for prefix in prefixes:
+        date_field = f"{prefix}birth_date"
+        mixed = {name: value for name, value in payload.items() if name != date_field}
+        assert not validator.is_valid(mixed)
+        for field in ("birth_year", "birth_month", "birth_day"):
+            mixed[prefix + field] = components[prefix + field]
+        assert validator.is_valid(mixed)
 
     parsed = spec.request_model(**payload)
     for prefix, (y, m, d) in expected_dates.items():

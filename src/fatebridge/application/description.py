@@ -767,15 +767,26 @@ def _compact_input_for_model(
 ) -> tuple[dict[str, object], dict[str, str]]:
     """Emit required fields, optional shared input_profiles, window badge, constraints, optionals, and input_models."""
     excluded = profiled_fields or set()
+    fields = request_model.model_fields
+    shorthand_requirements = getattr(
+        request_model, "birth_shorthand_requirements", None
+    )
+    alternatives: dict[str, tuple[str, ...]] = (
+        shorthand_requirements() if callable(shorthand_requirements) else {}
+    )
+    replaceable_fields = {
+        name for components in alternatives.values() for name in components
+    }
     required_fields = [
         (name, field_info)
-        for name, field_info in request_model.model_fields.items()
-        if field_info.is_required()
+        for name, field_info in fields.items()
+        if field_info.is_required() and name not in replaceable_fields
     ]
     optional_fields = [
-        (name, request_model.model_fields[name])
+        (name, fields[name])
         for name in _leaf_first_field_names(request_model)
-        if not request_model.model_fields[name].is_required() and name not in excluded
+        if (not fields[name].is_required() or name in replaceable_fields)
+        and name not in excluded
     ]
     required = [
         _field_signature(name, field_info, is_required=True)
@@ -800,6 +811,10 @@ def _compact_input_for_model(
             signature["window"] = badge
 
     constraints = _collect_input_constraints(request_model)
+    constraints.extend(
+        f"provide {shorthand} or {' + '.join(components)}"
+        for shorthand, components in alternatives.items()
+    )
     if constraints:
         signature["constraints"] = constraints
 

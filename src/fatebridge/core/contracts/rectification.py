@@ -118,6 +118,9 @@ class EventCandidateSlotHit(PartialOutput):
 class EventCandidateHits(PartialOutput):
     date: str | None = None
     label: str | None = None
+    anchor_status: Literal["ambiguous_local_time", "nonexistent_local_time"] | None = (
+        None
+    )
     liunian_pillar: str | None = None
     ziwei_lunar_year_stem: str | None = None
     candidate_hits: list[EventCandidateSlotHit] | None = None

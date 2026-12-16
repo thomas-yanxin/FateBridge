@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- `western_progression` 的 `secondary_progression` 返回日换年次限盘。查询分析日盘及年、月小限时使用 `given_year`。
+
 ## [0.1.4] - 2026-12-08
 
 - **输入契约统一与目录收敛（59 项能力）**：将 81 项目录工具进一步高内聚收敛为 59 项，覆盖 13 个 family 与 14 个体系：`bazi_timing`（`scope` 统一 6 粒度）、`meihua`、`liuren`、`fengshui_flying_stars`、`fengshui_school_analysis`、`western_return`、`hellenistic_timing`、`primary_directions`、`western_progression`、`western_event_chart`、`western_specialized_chart` 与 `western_lifespan_technique`；统一跨工具分析时刻 `analysis_datetime` 与 `year_boundary_policy`，并将批处理主体/地点映射抽离至 `application/subject_mapping.py`（支持 `{"$from": "<call_id>", "path": "..."}` 跨调用管道）。

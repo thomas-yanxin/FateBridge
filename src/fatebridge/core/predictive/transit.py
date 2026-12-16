@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, NamedTuple
 
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.birth import AstroBirthInfo, GeocentricBirthInfo
@@ -67,6 +68,12 @@ _SCAN_STEP_DAYS = {
     "neptune": 1.0,
     "pluto": 1.0,
 }
+
+
+class TransitPassage(NamedTuple):
+    branch_degrees: float
+    motion_segment: int
+    unwrapped_longitude: float
 
 
 def _body_lon_speed_tt(
@@ -322,6 +329,7 @@ def _build_transit_range_scan(
     window_end: str | None,
     transit_bodies: Sequence[str] | None,
     analysis_datetime: datetime | None = None,
+    birth_time_probe: bool = False,
 ) -> dict[str, Any]:
     if window_start is not None and window_end is not None:
         ws_utc = parse_window_bound(window_start, is_end=False)
@@ -402,6 +410,14 @@ def _build_transit_range_scan(
                         body, t_stat, sidereal=sidereal, observed_models=observed_models
                     )
                     stations[i] = (t_stat, lon_stat, spd_stat)
+
+        station_times = [station[0] for station in stations.values()]
+        unwrapped = [states[0][0]]
+        if birth_time_probe:
+            for previous, current in zip(states, states[1:], strict=False):
+                unwrapped.append(
+                    unwrapped[-1] + math.remainder(current[0] - previous[0], 360.0)
+                )
 
         grid_houses = [_house_at(lon) for lon, _ in states] if houses_resolved else []
 
@@ -520,15 +536,13 @@ def _build_transit_range_scan(
 
         for target_name, target_lon in target_longitudes.items():
             for aspect_key, _, aspect_deg in ASPECT_DEGREES:
-                angles = (
-                    [(target_lon + aspect_deg) % 360.0]
+                branches = (
+                    (aspect_deg,)
                     if aspect_deg in (0.0, 180.0)
-                    else [
-                        (target_lon + aspect_deg) % 360.0,
-                        (target_lon - aspect_deg) % 360.0,
-                    ]
+                    else (aspect_deg, -aspect_deg)
                 )
-                for tgt in angles:
+                for branch in branches:
+                    tgt = (target_lon + branch) % 360.0
                     res = [math.remainder(lon - tgt, 360.0) for lon, _ in states]
                     exact_peaks: list[float] = []
                     if steps == 0:
@@ -545,6 +559,10 @@ def _build_transit_range_scan(
                             }
                             if analysis_tt is not None:
                                 ev0["applying"] = bool(jd_start >= analysis_tt)
+                            if birth_time_probe:
+                                ev0["_passage"] = TransitPassage(
+                                    branch, 0, unwrapped[0]
+                                )
                             aspect_events.append(ev0)
                         continue
                     for i in range(steps):
@@ -660,6 +678,12 @@ def _build_transit_range_scan(
                                     ev["entry_at"] = entry_at
                                 if exit_at is not None:
                                     ev["exit_at"] = exit_at
+                                if birth_time_probe:
+                                    ev["_passage"] = TransitPassage(
+                                        branch,
+                                        bisect_right(station_times, t_peak),
+                                        unwrapped[i] - res[i],
+                                    )
                                 aspect_events.append(ev)
 
                         if i in stations and not crossed_in_step:
@@ -694,6 +718,15 @@ def _build_transit_range_scan(
                                     ev["entry_at"] = entry_at
                                 if exit_at is not None:
                                     ev["exit_at"] = exit_at
+                                if birth_time_probe:
+                                    ev["_passage"] = TransitPassage(
+                                        branch,
+                                        bisect_right(station_times, t_stat),
+                                        unwrapped[i]
+                                        + math.remainder(
+                                            lon_stat - states[i][0], 360.0
+                                        ),
+                                    )
                                 if orb_stat <= 1e-6:
                                     aspect_events.append(ev)
                                 else:
@@ -762,6 +795,7 @@ def build_transit_analysis(
     window_start: str | None = None,
     window_end: str | None = None,
     transit_bodies: Sequence[str] | None = None,
+    birth_time_probe: bool = False,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if window_start is not None or window_end is not None:
         return (
@@ -779,6 +813,7 @@ def build_transit_analysis(
                 window_end=window_end,
                 transit_bodies=transit_bodies,
                 analysis_datetime=analysis_datetime,
+                birth_time_probe=birth_time_probe,
             ),
             [],
         )
@@ -900,6 +935,7 @@ def build_transit_payload(
     window_start: str | None = None,
     window_end: str | None = None,
     transit_bodies: Sequence[str] | None = None,
+    birth_time_probe: bool = False,
 ) -> dict[str, Any]:
     payload, _ = build_transit_analysis(
         birth_info,
@@ -918,5 +954,6 @@ def build_transit_payload(
         window_start=window_start,
         window_end=window_end,
         transit_bodies=transit_bodies,
+        birth_time_probe=birth_time_probe,
     )
     return payload

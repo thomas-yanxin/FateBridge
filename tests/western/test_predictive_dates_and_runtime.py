@@ -379,6 +379,40 @@ def test_index_uses_the_same_representable_boundaries_as_the_timeline() -> None:
         )
 
 
+def test_public_secondary_progression_uses_day_for_year_chart(surface_calls) -> None:
+    spec = SPECS["western_progression"]
+    payload = {
+        "technique": "secondary_progression",
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 17,
+        "birth_hour": 7,
+        "birth_minute": 30,
+        "birth_timezone": "UTC",
+        "birth_longitude": 0.0,
+        "birth_latitude": 51.4779,
+        "analysis_datetime": "2024-04-10T19:00:00Z",
+    }
+    fields = ["calculation_options", "progressed_datetime", "sun", "moon"]
+    response, protocol, code, local = surface_calls(
+        spec,
+        payload,
+        params=[("fields", field) for field in fields],
+        options={"fields": fields},
+        flags=["--fields", *fields],
+    )
+    assert response.status_code == 200 and code == 0 and not protocol.is_error
+    outputs = [response.json(), local, protocol.structured_content]
+    assert outputs[0] == outputs[1] == outputs[2]
+    chart = outputs[0]
+    assert chart["calculation_options"]["house_method"] == "naibod_in_ra"
+    assert datetime.fromisoformat(chart["progressed_datetime"]) == datetime(
+        1990, 6, 20, 5, 9, 1, 893493, tzinfo=timezone.utc
+    )
+    assert chart["sun"]["longitude"] == pytest.approx(88.6316840242, abs=0.002)
+    assert chart["moon"]["longitude"] == pytest.approx(52.4437991595, abs=0.002)
+
+
 @pytest.mark.parametrize(
     "analysis_year,analysis_day,expected_start,expected_end",
     [
@@ -396,7 +430,7 @@ def test_leap_birth_year_and_active_month_agree_on_all_transports(
 ) -> None:
     spec = SPECS["western_progression"]
     payload = {
-        "technique": "secondary_progression",
+        "technique": "given_year",
         "name": "Leap boundary reference",
         "birth_year": 2000,
         "birth_month": 2,

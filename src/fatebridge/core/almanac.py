@@ -479,9 +479,19 @@ class SolarTerm:
             )
         else:
             result["datetime_utc"] = self.calendar.utc.isoformat()
-        if self.civil_point is not None:
-            result["civil_point"] = self.civil_point.to_record()
+        civil_point = self.civil_point
+        if civil_point is not None:
+            result["civil_point"] = civil_point.to_record()
             result["comparison_policy"] = "retained_nominal_civil_point_v1"
+            lower_label, _ = civil_point.nominal_calendar_bracket()
+            clock = time_scales.utc_clock(lower_label)
+            if (
+                self.tt_instant is not None
+                and clock.future_leap_seconds_assumed_unchanged
+            ):
+                result["assumed_tt_minus_utc_seconds"] = float(
+                    (self.tt_instant.days - civil_point.day) * 86400
+                )
         return result
 
 

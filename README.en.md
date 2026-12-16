@@ -108,6 +108,8 @@ result = fatebridge.run(
 )
 ```
 
+Both the mounted `/mcp` endpoint and `fatebridge-mcp --transport streamable-http` handle requests statelessly, so each request can reach any worker. Handshake-era clients still send `initialize`, and the server omits `Mcp-Session-Id` in the response. Standalone GET event streams return HTTP 405. Send tool requests over POST.
+
 ### Tool discovery and batch execution
 
 Inspect available tools or run up to 64 calculations against a shared context:

@@ -67,6 +67,47 @@ def test_body_on_a_bound_boundary_belongs_to_the_entered_half_open_period() -> N
     assert containing[0]["start_age_years"] == round(20 - ASCENDANT, 3)
 
 
+def test_southern_polar_bounds_follow_the_rising_horizon() -> None:
+    value = build_distributions_payload(
+        {
+            "ascendant": {"longitude": 172.7062603297054},
+            "sun": {"longitude": 171.0},
+        },
+        time_key="ptolemy",
+        max_age_years=40,
+        birth_latitude=-80,
+        obliquity=23.437679625569384,
+    )
+    assert value["direction_model"] == "oblique_ascension"
+    assert [row["distributor"] for row in value["periods"]] == [
+        "mars",
+        "jupiter",
+        "venus",
+        "mercury",
+    ]
+    assert [row["start_age_years"] for row in value["periods"]] == [
+        0.0,
+        2.472,
+        8.704,
+        31.911,
+    ]
+    assert [row["distributor"] for row in value["periods"] if row["participants"]] == [
+        "jupiter"
+    ]
+
+
+def test_bounds_keep_the_explicit_fallback_past_the_polar_tangency() -> None:
+    value = build_distributions_payload(
+        {"ascendant": {"longitude": 172.7062603297054}},
+        time_key="ptolemy",
+        max_age_years=160,
+        birth_latitude=-80,
+        obliquity=23.437679625569384,
+    )
+    assert value["direction_model"] == "zodiacal_circumpolar_fallback"
+    assert value["periods"][-1]["end_age_years"] == 160
+
+
 def test_a_positive_initial_remainder_is_never_replaced_with_the_rest_of_the_sign() -> (
     None
 ):

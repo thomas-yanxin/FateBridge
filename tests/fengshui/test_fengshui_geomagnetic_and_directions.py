@@ -24,6 +24,7 @@ from fatebridge.core.fengshui.geomagnetic import (
 from fatebridge.core.fengshui.models import DirectionsRequest, GeomagneticReference
 from fatebridge.core.geomagnetic_field import wmm2025_field
 from fatebridge.services.fengshui import calculate_directions
+from tests.support.transports import AS_OF, rest_client
 
 
 @pytest.mark.parametrize(
@@ -122,6 +123,67 @@ def test_igrf14_historical_and_auto_dispatch() -> None:
             decimal_year=2008.5,
             evidence="Out of WMM2025 range",
         )
+
+
+@pytest.mark.parametrize(
+    "requested_model,year,height,selected_model,reason",
+    [
+        ("auto", 2027.5, 0.0, "wmm2025_v1", None),
+        ("wmm2025_v1", 2027.5, 100.0, "wmm2025_v1", "outside_wgs84_ellipsoid_surface"),
+        ("auto", 2027.5, -1.0, "wmm2025_v1", "outside_wgs84_ellipsoid_surface"),
+        ("igrf14_v1", 2027.5, 0.0, "igrf14_v1", "model_uncertainty_not_provided"),
+        ("auto", 2008.5, 0.01, "igrf14_v1", "model_uncertainty_not_provided"),
+    ],
+)
+def test_geomagnetic_uncertainty_applicability(
+    monkeypatch: pytest.MonkeyPatch,
+    requested_model: str,
+    year: float,
+    height: float,
+    selected_model: str,
+    reason: str | None,
+) -> None:
+    response = rest_client(monkeypatch).post(
+        "/api/fengshui/directions",
+        params={"as_of": AS_OF},
+        json={
+            "geomagnetic_reference": {
+                "model_id": requested_model,
+                "decimal_year": year,
+                "height_km_wgs84": height,
+                "latitude": 0.0,
+                "longitude": 120.0,
+            },
+            "bearing_degrees": 180.0,
+            "north_reference": "magnetic",
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()["layers"]["directions"]["geomagnetic_reference"]
+    assert result["selected_model_id"] == selected_model
+    assert result["calculation_status"] == "complete"
+    assert result["conversion"]["status"] == "model_candidate"
+    assert result["conversion"]["candidate"]["north_reference"] == "true"
+    assert result["conversion"]["candidate"]["bearing_degrees"] == pytest.approx(
+        180.0 + result["field"]["declination_degrees_east"], abs=1e-12, rel=0.0
+    )
+    if reason is None:
+        sigma = math.hypot(0.26, 5417.0 / 39702.0)
+        assert result["uncertainty"] == {
+            "status": "available",
+            "unavailable_reason": None,
+            "model_basis": "wmm2025_global_surface_error_formula",
+            "interpretation": "one_sigma_at_wgs84_ellipsoid_surface_not_hard_bound",
+            "declination_degrees": pytest.approx(sigma, abs=1e-7, rel=0.0),
+        }
+    else:
+        assert result["uncertainty"] == {
+            "status": "unavailable",
+            "unavailable_reason": reason,
+            "model_basis": None,
+            "interpretation": None,
+            "declination_degrees": None,
+        }
 
 
 def test_geomagnetic_pole_and_blackout_guard_and_speed() -> None:

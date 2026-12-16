@@ -534,7 +534,8 @@ def _normalize_numerology_name_detailed(
     full_name: str, *, path: str = "full_name"
 ) -> tuple[list[str], list[str]]:
     """CLDR-transliterate and NFKD-fold Latin letters, tracking ignored non-Latin chars."""
-    transliterated = full_name.translate(_LATIN_TRANSLITERATION_TABLE)
+    canonical = unicodedata.normalize("NFD", full_name)
+    transliterated = canonical.translate(_LATIN_TRANSLITERATION_TABLE)
     decomposed = unicodedata.normalize("NFKD", transliterated)
     stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
     ignored_chars = list(

@@ -210,6 +210,22 @@ def validate_zi_hour_policy(policy: str) -> ZiHourPolicy:
     )
 
 
+def month_stem_from_year(year_stem: str, month_branch: str) -> str:
+    """Apply 五虎遁 to a year stem and month branch."""
+    year_stem_index = HEAVENLY_STEMS.index(year_stem)
+    month_index = _MONTH_BRANCH_SEQUENCE.index(month_branch)
+    base_stem_index = ((year_stem_index % 5) * 2 + 2) % 10
+    return HEAVENLY_STEMS[(base_stem_index + month_index) % 10]
+
+
+def hour_stem_from_day(day_stem: str, hour_branch: str) -> str:
+    """Apply 五鼠遁 to a day stem and hour branch."""
+    day_stem_index = HEAVENLY_STEMS.index(day_stem)
+    base_stem_index = (day_stem_index % 5) * 2
+    hour_branch_index = EARTHLY_BRANCHES.index(hour_branch)
+    return HEAVENLY_STEMS[(base_stem_index + hour_branch_index) % 10]
+
+
 def resolve_bazi_effective_date(
     year: int,
     month: int,
@@ -256,13 +272,8 @@ class BaZiCalendar:
     def calculate_month_pillar_by_branch(
         cls, year: int, month_branch: str
     ) -> tuple[str, str]:
-        month_index = _MONTH_BRANCH_SEQUENCE.index(month_branch)
         year_stem, _ = cls.calculate_year_pillar(year)
-        year_stem_index = HEAVENLY_STEMS.index(year_stem)
-        # 甲己年丙作首，乙庚年戊为头，丙辛年庚上起，丁壬年壬位流，戊癸年甲好求
-        base_stem_index = ((year_stem_index % 5) * 2 + 2) % 10
-        month_stem = HEAVENLY_STEMS[(base_stem_index + month_index) % 10]
-        return month_stem, month_branch
+        return month_stem_from_year(year_stem, month_branch), month_branch
 
     @classmethod
     def calculate_day_pillar(
@@ -308,12 +319,7 @@ class BaZiCalendar:
             year, month, day, hour, zi_hour_policy=effective_policy
         )
         day_stem, _ = cls.calculate_day_pillar(ref_year, ref_month, ref_day)
-        day_stem_index = HEAVENLY_STEMS.index(day_stem)
-        # 甲己还加甲，乙庚丙作初，丙辛从戊起，丁壬庚子居，戊癸何方发，壬子是真途
-        base_stem_index = (day_stem_index % 5) * 2
-        hour_branch_index = EARTHLY_BRANCHES.index(hour_branch)
-        hour_stem = HEAVENLY_STEMS[(base_stem_index + hour_branch_index) % 10]
-        return hour_stem, hour_branch
+        return hour_stem_from_day(day_stem, hour_branch), hour_branch
 
     @classmethod
     @lru_cache(maxsize=2048)

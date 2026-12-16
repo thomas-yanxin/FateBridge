@@ -8,7 +8,10 @@ from fatebridge.application.projection import projection_syntax_issues
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.utils.errors import ParameterError
 
-FIELDS_FLAG_DESC = "仅返回选定字段：支持顶层键、点号路径、'*'、视图名或 'audit'。"
+FIELDS_FLAG_DESC = (
+    "仅返回选定字段。支持键名、点号路径、'*'、视图名或 'audit'。"
+    "在数组中选取每项的字段时用 '*'，如 aspect_events.*.source。"
+)
 
 INCLUDE_FLAG_DESC = "展开路径、视图名、'audit' 或 '*'。"
 

@@ -19,6 +19,7 @@ from fatebridge.core.astro.equatorial_directions import (
     PRIMARY_DIRECTION_TIME_KEY_RATES,
     PrimaryDirectionEquatorialContext,
     build_primary_direction_equatorial_context,
+    directed_midheaven_longitude,
     primary_direction_houses_armc,
 )
 from fatebridge.core.astro.geometry import (
@@ -1467,9 +1468,8 @@ def build_primary_direction_chart_payload(
                     }
                 )
         else:
-            directed_mc_lon, _ = project_equatorial_to_ecliptic(
-                directed_armc,
-                0.0,
+            directed_mc_lon = directed_midheaven_longitude(
+                armc=directed_armc,
                 obliquity=resolved_context.obliquity,
                 longitude_origin=resolved_context.longitude_origin,
                 zodiac_offset=offset,

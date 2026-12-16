@@ -58,7 +58,7 @@ class AstroMundaneRequest(
     )
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
         default="error",
-        description="Fallback when quadrant houses fail at high latitudes (|lat| >= 66.5°): error (default), porphyry, or whole_sign.",
+        description="Fallback when the requested quadrant houses cannot be computed: error (default), porphyry, or whole_sign.",
     )
 
     @model_validator(mode="after")

@@ -209,13 +209,6 @@ def _relative_house_layout(
                 house_system_info["swisseph_code"],
                 _julian_day_tt=times.tt,
             )
-            if (
-                high_latitude_fallback in {"porphyry", "whole_sign"}
-                and abs(birth_info.latitude) > 66.5
-                and house_system_info["key"]
-                in {"placidus", "koch", "alcabitius", "topocentric", "polich_page"}
-            ):
-                raise RuntimeError("high_latitude_quadrant_degeneracy")
             cusps, ascmc, house_axis_convention = canonical_house_geometry(
                 julian_day_ut1=julian_day,
                 julian_day_tt=times.tt,

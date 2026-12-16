@@ -659,7 +659,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     ]
     assert (
         "birth_year:int(1900..2100)"
-        in single_brief_env["tools"][0]["input"]["required"]
+        in single_brief_env["tools"][0]["input"]["optional"]
     )
     bazi_opt = str(single_brief_env["tools"][0]["input"].get("optional", ""))
     assert "gender(male|female|unknown)=unknown" in bazi_opt
@@ -722,7 +722,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     assert liuyao_bad["error_code"] == "validation_error"
     # Divergent numeric bounds on a shared profile field are never folded under shared_profiles.
     bazi_birth_brief = by_name["bazi_birth_chart"]
-    assert "birth_year:int(1900..2100)" in bazi_birth_brief["input"]["required"]
+    assert "birth_year:int(1900..2100)" in bazi_birth_brief["input"]["optional"]
 
     assert "shared_input_models" not in fatebridge.discover(tool="qimen")
     qimen_single = fatebridge.discover(tool="qimen")["tools"][0]

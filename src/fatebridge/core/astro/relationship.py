@@ -286,9 +286,27 @@ def _aggregate_unknown_party_chart(
                 "modality": MODALITY_BY_SIGN[inv_sign] if inv_sign else None,
             }
         )
-    profile = dict(sample_charts[0]["chart_profile"])
-    profile["house_system"] = None
-    profile["birth_time_unknown"] = True
+    sample_profile = sample_charts[0]["chart_profile"]
+    profile = {
+        key: sample_profile[key]
+        for key in (
+            "chart_type",
+            "zodiac",
+            "zodiac_label_zh",
+            "coordinate_precision",
+            "node_mode",
+            "tradition",
+            "engine_precision",
+            "engine_backend",
+            "ephemeris_model",
+            "calendar",
+            "time_scale",
+            "aspect_policy",
+            "high_latitude_fallback",
+        )
+        if key in sample_profile
+    }
+    profile.update(house_system=None, birth_time_unknown=True)
     person_info = dict(sample_charts[0]["person_info"])
     person_info["birth_datetime"] = (
         f"{birth_info.local_datetime.strftime('%Y-%m-%d')} (birth_time_unknown)"

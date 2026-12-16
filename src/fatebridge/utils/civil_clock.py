@@ -75,6 +75,27 @@ def utc_instant(moment: datetime) -> datetime:
     return moment.astimezone(timezone.utc)
 
 
+def parse_explicit_utc_offset(value: str, field: str) -> timedelta:
+    match = OFFSET.fullmatch(value.strip()) if type(value) is str else None
+    if match is None:
+        raise ParameterError(
+            f"{field}须为±HH:MM或±HH:MM:SS",
+            [{"path": field, "code": "invalid_utc_offset"}],
+            status_code=400,
+        )
+    sign, hour, minute, second = match.groups()
+    hours, minutes, seconds = int(hour), int(minute), int(second or 0)
+    if hours >= 24 or minutes >= 60 or seconds >= 60:
+        raise ParameterError(
+            f"{field}超出有效UTC偏移范围",
+            [{"path": field, "code": "invalid_utc_offset"}],
+            status_code=400,
+        )
+    return timedelta(hours=hours, minutes=minutes, seconds=seconds) * (
+        1 if sign == "+" else -1
+    )
+
+
 def resolve_civil_clock(
     wall: datetime,
     zone: str,
@@ -121,26 +142,7 @@ def resolve_civil_clock(
     if explicit_offset is None:
         validate_local_clock(local, offset_field=offset_field)
         return local
-    match = (
-        OFFSET.fullmatch(explicit_offset.strip())
-        if type(explicit_offset) is str
-        else None
-    )
-    if match is None:
-        raise ParameterError(
-            f"{offset_field}须为±HH:MM或±HH:MM:SS",
-            [{"path": offset_field, "code": "invalid_utc_offset"}],
-            status_code=400,
-        )
-    sign, hour, minute, second = match.groups()
-    h, m, s = int(hour), int(minute), int(second or 0)
-    if h >= 24 or m >= 60 or s >= 60:
-        raise ParameterError(
-            f"{offset_field}超出有效UTC偏移范围",
-            [{"path": offset_field, "code": "invalid_utc_offset"}],
-            status_code=400,
-        )
-    expected = timedelta(hours=h, minutes=m, seconds=s) * (1 if sign == "+" else -1)
+    expected = parse_explicit_utc_offset(explicit_offset, offset_field)
     candidates = local.replace(fold=0), local.replace(fold=1)
     for candidate in candidates:
         if candidate.utcoffset() == expected:
@@ -271,6 +273,8 @@ def local_interval_preimages(
     start: datetime | NominalClockLabel,
     end: datetime | NominalClockLabel,
     zone: tzinfo,
+    *,
+    required_offset: timedelta | None = None,
 ) -> list[tuple[UTCCalendar, UTCCalendar]]:
     """Return all UTC components whose defined local clock is in [start, end).
 
@@ -280,6 +284,8 @@ def local_interval_preimages(
     including UTC labels outside datetime's range. Placeholder types cannot
     supply instants. Report an unresolved clock when they are the interval's
     only nominal support.
+
+    A recorded offset restricts support to matching clock segments.
     """
     if any(
         isinstance(bound, datetime) and bound.tzinfo is not None
@@ -300,6 +306,8 @@ def local_interval_preimages(
         raise ValueError("Local interval requires ordered naive clock bounds")
     if isinstance(zone, timezone):
         fixed_offset = zone.utcoffset(None)
+        if required_offset is not None and fixed_offset != required_offset:
+            return []
         return [(wall_start.shifted(-fixed_offset), wall_end.shifted(-fixed_offset))]
     if not isinstance(zone, ZoneInfo):
         raise ValueError("Local intervals require ZoneInfo or a fixed UTC offset")
@@ -336,6 +344,8 @@ def local_interval_preimages(
         if is_unspecified_local_time(local):
             has_unspecified_support = True
             continue
+        if required_offset is not None and offset != required_offset:
+            continue
         if result and result[-1][1] == low:
             result[-1] = result[-1][0], high
         else:
@@ -345,6 +355,44 @@ def local_interval_preimages(
             "unresolved_timezone_offset", UNRESOLVED_OFFSET_MESSAGE
         )
     return result
+
+
+def civil_clock_range_preimages(
+    civil: date,
+    zone: tzinfo,
+    window: Sequence[str] | None = None,
+    *,
+    explicit_offset: str | None = None,
+    offset_field: str,
+    timezone_field: str,
+) -> list[tuple[UTCCalendar, UTCCalendar]]:
+    """Project an entire date or a closed HH:MM window at second resolution."""
+    if window is None:
+        start = NominalClockLabel(civil.toordinal(), 0)
+        end = NominalClockLabel(civil.toordinal() + 1, 0)
+    else:
+        start_clock, end_clock = map(time.fromisoformat, window)
+        start = NominalClockLabel.from_local_datetime(
+            datetime.combine(civil, start_clock)
+        )
+        end = NominalClockLabel.from_local_datetime(
+            datetime.combine(civil, end_clock)
+        ).shifted(timedelta(seconds=1))
+    offset = (
+        parse_explicit_utc_offset(explicit_offset, offset_field)
+        if explicit_offset is not None
+        else None
+    )
+    support = local_interval_preimages(start, end, zone, required_offset=offset)
+    if not support:
+        field = offset_field if offset is not None else timezone_field
+        code = "utc_offset_mismatch" if offset is not None else "nonexistent_local_time"
+        raise ParameterError(
+            "给定民用钟时范围在所选时区及偏移下没有可对应的实际时刻。",
+            [{"path": field, "code": code}],
+            status_code=400,
+        )
+    return support
 
 
 @dataclass(frozen=True)

@@ -9,6 +9,7 @@ from dateutil.tz import resolve_imaginary
 
 from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.almanac import (
+    BAZI_MONTH_START_TERMS,
     build_calendar_context,
     get_jieqi_year_grid,
     get_solar_terms_for_year,
@@ -34,7 +35,6 @@ from fatebridge.services._eastern_window import (
     resolve_eastern_birth_time_window,
 )
 from fatebridge.services.birth_context import (
-    _JIE_NAMES,
     _window_civil_probes,
     apply_civil_utc8_lunar_calendar,
     build_birth_computation_context,
@@ -274,7 +274,6 @@ def calculate_bazi_timing_unified(
             person,
             birth_time_window,
             birth_utc_offset=person.birth_utc_offset,
-            check_solar_terms=True,
         )
         win_cands = win_res.candidates
         if win_res.is_single_invariant:
@@ -832,7 +831,7 @@ def _unknown_hour_dayun_boundary_ranges(
     for term in get_solar_terms_for_year(birth_date_obj.year, timezone_name):
         if not term.has_defined_local_clock:
             continue
-        if term.moment.date() == birth_date_obj and term.name in _JIE_NAMES:
+        if term.moment.date() == birth_date_obj and term.name in BAZI_MONTH_START_TERMS:
             all_jie.append(term.moment)
 
     if window_bounds is not None:

@@ -341,7 +341,7 @@ def calculate_ziwei_birth(
             person,
             birth_time_window,
             birth_utc_offset=birth_utc_offset,
-            check_solar_terms=(year_boundary_policy == "lichun"),
+            boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
         )
         win_candidates = win_res.candidates
         if win_res.is_single_invariant:
@@ -625,7 +625,7 @@ def calculate_ziwei_horoscope(
             person,
             eff_window,
             birth_utc_offset=birth_utc_offset,
-            check_solar_terms=(year_boundary_policy == "lichun"),
+            boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
         )
         win_cands = win_res.candidates
         if birth_time_window is not None and win_res.is_single_invariant:

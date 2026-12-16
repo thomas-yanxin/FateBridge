@@ -51,7 +51,7 @@ class AstrocartographyRequest(_AstroChartFields):
     )
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
         default="error",
-        description="Fallback when quadrant houses fail at |lat| >= 66.5°: error (default), porphyry, or whole_sign.",
+        description="Fallback when the requested quadrant houses cannot be computed: error (default), porphyry, or whole_sign.",
     )
     target_places: list[str] = Field(
         default_factory=list,

@@ -46,8 +46,15 @@ from fatebridge.core.sukuyo.texts import (
     taibai_direction_reference,
     travel_direction_evidence,
 )
-from fatebridge.utils.civil_clock import resolve_civil_clock
-from fatebridge.utils.civil_time import UTCCalendar, parse_microsecond_iso_datetime
+from fatebridge.utils.civil_clock import (
+    civil_clock_range_preimages,
+    resolve_civil_clock,
+)
+from fatebridge.utils.civil_time import (
+    NominalClockLabel,
+    UTCCalendar,
+    parse_microsecond_iso_datetime,
+)
 from fatebridge.utils.errors import UNRESOLVED_OFFSET_MESSAGE
 from fatebridge.utils.timezones import (
     is_unspecified_local_time,
@@ -657,6 +664,63 @@ def local_date_support(
     }
 
 
+def _local_clock_support(
+    civil: date,
+    zone_name: str,
+    window: Sequence[str] | None,
+    *,
+    calendar_offset_hours: int,
+    utc_offset: str | None,
+    offset_field: str,
+    timezone_field: str,
+) -> dict[str, Any]:
+    zone = parse_timezone_name(zone_name, issue_path=timezone_field)
+    preimages = civil_clock_range_preimages(
+        civil,
+        zone,
+        window,
+        explicit_offset=utc_offset,
+        offset_field=offset_field,
+        timezone_field=timezone_field,
+    )
+
+    host_offset = timedelta(hours=calendar_offset_hours)
+    intervals = []
+    for opened, end_utc in preimages:
+        while opened < end_utc:
+            host = opened.shifted(host_offset)
+            midnight = UTCCalendar(host.ordinal + 1, 0).shifted(-host_offset)
+            closed = min(end_utc, midnight)
+            intervals.append(
+                {
+                    "calendar_date": NominalClockLabel(
+                        host.ordinal, 0
+                    ).date_isoformat(),
+                    "start_utc_inclusive": opened.isoformat(),
+                    "end_utc_exclusive": closed.isoformat(),
+                }
+            )
+            opened = closed
+    return {
+        "method_id": "complete_local_clock_preimage_v1",
+        "scope": "declared_wall_clock_window" if window is not None else "civil_date",
+        "local_date": civil.isoformat(),
+        "input_timezone": zone_name,
+        "possible_calendar_dates": list(
+            dict.fromkeys(interval["calendar_date"] for interval in intervals)
+        ),
+        "utc_support_intervals": intervals,
+        "civil_support_seconds": sum(
+            int(end_utc.elapsed_since(start_utc).total_seconds())
+            for start_utc, end_utc in preimages
+        ),
+        "timezone_rules": timezone_rules_metadata(zone_name),
+        "complete_under_loaded_timezone_rules": True,
+        "birth_time_imputed": False,
+        "calendar_reference_timezone": f"UTC+{calendar_offset_hours:02}:00",
+    }
+
+
 def _date_uncertain_calendar(
     civil_date: date,
     zone: str,
@@ -768,6 +832,9 @@ def calendar_mansion(
     zone: str | None = None,
     *,
     utc_offset: str | None = None,
+    time_window: Sequence[str] | None = None,
+    offset_field: str = "analysis_utc_offset",
+    timezone_field: str = "analysis_timezone",
     leap_month_policy: str = "unresolved",
     calendar_profile: str = DEFAULT_PROFILE,
     calendar_day_part: str | None = None,
@@ -794,7 +861,8 @@ def calendar_mansion(
                 naive,
                 selected_zone,
                 utc_offset,
-                offset_field="analysis_utc_offset",
+                offset_field=offset_field,
+                timezone_field=timezone_field,
             )
             if utc_offset is not None
             else localize_datetime(naive, selected_zone)
@@ -811,16 +879,29 @@ def calendar_mansion(
                 "所给钟时的日界换算超出可表示的民用日期范围；未替换时区或回退其他历法。"
             ) from error
     else:
-        zone_info = parse_timezone_name(selected_zone)
-        if isinstance(zone_info, timezone) and zone_info.utcoffset(None) == timedelta(
-            hours=offset
-        ):
-            calendar_date = civil_date
-        else:
-            date_support = local_date_support(
-                civil_date.isoformat(), selected_zone, calendar_offset_hours=offset
+        if time_window is not None or utc_offset is not None:
+            date_support = _local_clock_support(
+                civil_date,
+                selected_zone,
+                time_window,
+                calendar_offset_hours=offset,
+                utc_offset=utc_offset,
+                offset_field=offset_field,
+                timezone_field=timezone_field,
             )
-            if len(date_support["possible_calendar_dates"]) > 1:
+        else:
+            zone_info = parse_timezone_name(selected_zone)
+            if not (
+                isinstance(zone_info, timezone)
+                and zone_info.utcoffset(None) == timedelta(hours=offset)
+            ):
+                date_support = local_date_support(
+                    civil_date.isoformat(), selected_zone, calendar_offset_hours=offset
+                )
+        calendar_date = civil_date
+        if date_support is not None:
+            dates = date_support["possible_calendar_dates"]
+            if len(dates) > 1:
                 return _date_uncertain_calendar(
                     civil_date,
                     selected_zone,
@@ -830,9 +911,7 @@ def calendar_mansion(
                     calendar_day_part=calendar_day_part,
                     calendar_basis=calendar_basis,
                 )
-            calendar_date = date.fromisoformat(
-                date_support["possible_calendar_dates"][0]
-            )
+            calendar_date = date.fromisoformat(dates[0])
     if not first_date <= calendar_date <= last_date:
         raise ValueError(
             f"宿曜{calendar_label}历法支持{first_date}至{last_date}；范围外不回退其他历法或外推。"

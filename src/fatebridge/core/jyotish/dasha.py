@@ -330,7 +330,13 @@ def vimshottari(
                 "duration_years": years,
             }
             major_overlaps = (
-                overlaps_window(major["start"], major["end"], window_start, window_end)
+                overlaps_window(
+                    major["start"],
+                    major["end"],
+                    window_start,
+                    window_end,
+                    end_exclusive=True,
+                )
                 if (is_windowed and in_window_cycles)
                 else in_window_cycles
             )
@@ -363,7 +369,11 @@ def vimshottari(
                     continue
                 if is_windowed:
                     if major_overlaps and overlaps_window(
-                        sub["start"], sub["end"], window_start, window_end
+                        sub["start"],
+                        sub["end"],
+                        window_start,
+                        window_end,
+                        end_exclusive=True,
                     ):
                         if dasha_depth >= 3:
                             pds = _compute_pratyantardashas(
@@ -380,7 +390,11 @@ def vimshottari(
                                 pd
                                 for pd in pds
                                 if overlaps_window(
-                                    pd["start"], pd["end"], window_start, window_end
+                                    pd["start"],
+                                    pd["end"],
+                                    window_start,
+                                    window_end,
+                                    end_exclusive=True,
                                 )
                             ]
                         subs.append(sub)
@@ -472,10 +486,6 @@ def yogini_dasha(
     origin = utc_calendar(birth_utc) if isinstance(birth_utc, datetime) else birth_utc
     target = utc_calendar(analysis)
     seed = nakshatra(moon_longitude)
-    first_idx = (
-        seed["index"] + 2
-    ) % 8  # (nakshatra_1_based + 3) % 8 using 1-based -> 0-based (idx+3-1)%8
-    # Wait: Ashwini=1 -> (1+3)%8=4 -> index 3 (Bhramari); standard 1-based: 1=Mangala,2=Pingala,3=Dhanya,4=Bhramari...
     first_idx = (seed["index"] + 3 - 1) % 8
     year_us = YEAR_MICROSECONDS[year_basis]
     elapsed_frac = Fraction(seed["fraction_elapsed"])
@@ -591,12 +601,16 @@ def yogini_dasha(
     if is_windowed:
         filtered_timeline: list[dict[str, Any]] = []
         for row in timeline:
-            if not overlaps_window(row["start"], row["end"], window_start, window_end):
+            if not overlaps_window(
+                row["start"], row["end"], window_start, window_end, end_exclusive=True
+            ):
                 continue
             filtered_subs = [
                 ad
                 for ad in row["antardashas"]
-                if overlaps_window(ad["start"], ad["end"], window_start, window_end)
+                if overlaps_window(
+                    ad["start"], ad["end"], window_start, window_end, end_exclusive=True
+                )
             ]
             filtered_timeline.append({**row, "antardashas": filtered_subs})
         timeline = filtered_timeline
@@ -746,7 +760,9 @@ def ashtottari_dasha(
         timeline = [
             row
             for row in timeline
-            if overlaps_window(row["start"], row["end"], window_start, window_end)
+            if overlaps_window(
+                row["start"], row["end"], window_start, window_end, end_exclusive=True
+            )
         ]
     out: dict[str, Any] = {
         "method_id": "parashari_ashtottari_dasha_108y",
@@ -899,7 +915,9 @@ def chara_dasha(
         periods = [
             row
             for row in periods
-            if overlaps_window(row["start"], row["end"], window_start, window_end)
+            if overlaps_window(
+                row["start"], row["end"], window_start, window_end, end_exclusive=True
+            )
         ]
     out: dict[str, Any] = {
         "method_id": "jaimini_chara_dasha_knrao",

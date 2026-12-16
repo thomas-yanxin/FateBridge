@@ -1792,11 +1792,44 @@ class Coverage(PartialOutput):
     requested_analysis_status: str | None = None
 
 
+class GeomagneticUncertainty(PartialOutput):
+    status: Annotated[Literal["available", "unavailable"] | None, FULL_FACT] = None
+    unavailable_reason: (
+        Literal[
+            "model_uncertainty_not_provided",
+            "outside_wgs84_ellipsoid_surface",
+            "zero_horizontal_intensity",
+        ]
+        | None
+    ) = None
+    interpretation: (
+        Literal["one_sigma_at_wgs84_ellipsoid_surface_not_hard_bound"] | None
+    ) = None
+    model_basis: Literal["wmm2025_global_surface_error_formula"] | None = None
+    declination_degrees: float | None = Field(
+        default=None,
+        ge=0.0,
+        allow_inf_nan=False,
+        description="NOAA NCEI WMM2025 技术报告 §3.4 式 (43) 的偏角一倍标准差（°），适用于 WGS84 椭球高 0 km。",
+    )
+
+
+class GeomagneticResult(PartialOutput):
+    calculation_status: Literal["complete"] | None = None
+    selected_model_id: Literal["wmm2025_v1", "igrf14_v1"] | None = None
+    input: Object | None = None
+    model: Object | None = None
+    field: Object | None = None
+    heading_context: Object | None = None
+    uncertainty: Annotated[GeomagneticUncertainty | None, FULL_FACT] = None
+    conversion: Object | None = None
+
+
 class DirectionsLayer(PartialOutput):
     status: Literal["complete", "partial"] | None = None
     directions: dict[str, Object] | None = None
     bearing: Object | None = None
-    geomagnetic_reference: Object | None = None
+    geomagnetic_reference: GeomagneticResult | None = None
     missing_inputs: list[str] | None = None
 
 

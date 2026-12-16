@@ -146,6 +146,7 @@ def _build_calendar_payload(
             format_local_time_or_utc(end),
             window_start,
             window_end,
+            end_exclusive=True,
         )
         in_preview = not is_windowed and len(timeline) < 12
         if not (current or in_preview or in_window):
@@ -173,7 +174,11 @@ def _build_calendar_payload(
                     sub_planet,
                 )
                 if not is_windowed or overlaps_window(
-                    sub["start"], sub["end"], window_start, window_end
+                    sub["start"],
+                    sub["end"],
+                    window_start,
+                    window_end,
+                    end_exclusive=True,
                 ):
                     major["subperiods"].append(sub)
                 if boundaries[k] <= target < boundaries[k + 1]:
@@ -329,7 +334,7 @@ def _build_fixed_year_payload(
         end_label = label(cursor)
         current = start <= target < cursor
         in_window = is_windowed and overlaps_window(
-            start_label, end_label, window_start, window_end
+            start_label, end_label, window_start, window_end, end_exclusive=True
         )
         in_preview = not is_windowed and len(timeline) < 12
         if not (current or in_preview or in_window):
@@ -357,7 +362,11 @@ def _build_fixed_year_payload(
                     "end": label(sub_end),
                 }
                 if not is_windowed or overlaps_window(
-                    sub_period["start"], sub_period["end"], window_start, window_end
+                    sub_period["start"],
+                    sub_period["end"],
+                    window_start,
+                    window_end,
+                    end_exclusive=True,
                 ):
                     main_period["subperiods"].append(sub_period)
                 if sub_cursor <= target < sub_end:

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime
 from fractions import Fraction
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, TypedDict, cast
 
+from pydantic import JsonValue
 from typing_extensions import Required, Unpack
 
 from fatebridge.core.astro.astrology_tables import SIGN_LABELS_ZH, SIGNS
@@ -597,6 +598,63 @@ class VimshottariBirthArguments(TypedDict, total=False):
     birth_time_window: list[str] | None
 
 
+def _sampled_dasha_facts(
+    samples: list[dict[str, JsonValue]], unavailable: set[str], *, view: str = ""
+) -> dict[str, JsonValue]:
+    """Retain sampled agreement and align timeline rows by period identity."""
+    facts: dict[str, JsonValue] = {}
+    prefix = f"{view}." if view else ""
+    identity = "sign" if view == "chara" else "lord"
+    for field in dict.fromkeys(field for sample in samples for field in sample):
+        values = [sample.get(field) for sample in samples]
+        path = f"{prefix}{field}"
+        if field == "timeline":
+            timelines = cast(list[list[dict[str, JsonValue]]], values)
+            sequences = {
+                tuple(row[identity] for row in timeline) for timeline in timelines
+            }
+            if len(sequences) == 1:
+                facts[field] = [
+                    _sampled_dasha_facts(list(rows), unavailable, view=f"{path}.*")
+                    for rows in zip(*timelines)
+                ]
+                continue
+        elif field in {"current_major", "current_sub"}:
+            periods = cast(list[dict[str, str] | None], values)
+            chains = {
+                (
+                    (cast(dict[str, str] | None, sample["current_major"]) or {}).get(
+                        identity
+                    ),
+                    (row or {}).get(identity),
+                )
+                for sample, row in zip(samples, periods)
+            }
+            if len(chains) > 1:
+                facts[field] = None
+                unavailable.add(path)
+                continue
+
+        first = values[0]
+        if all(value == first for value in values[1:]):
+            facts[field] = first
+        elif field in {
+            "seed",
+            "birth_balance",
+            "timeline_scope",
+            "current_major",
+            "current_sub",
+            "applicability_evidence",
+        } and all(isinstance(value, dict) for value in values):
+            facts[field] = _sampled_dasha_facts(
+                cast(list[dict[str, JsonValue]], values), unavailable, view=path
+            )
+        else:
+            facts[field] = None
+            unavailable.add(path)
+    return facts
+
+
 def calculate_vimshottari(
     *,
     analysis_timezone: str | None = None,
@@ -776,10 +834,9 @@ def calculate_vimshottari(
                     cheshta_model="unadjudicated",
                 )
             )
-        mid_idx = len(probe_carriers) // 2
-        mid_carrier = probe_carriers[mid_idx]
+        birth_metadata = probe_carriers[0]
         target_timezone = (
-            mid_carrier.timezone if analysis_timezone is None else analysis_timezone
+            birth_metadata.timezone if analysis_timezone is None else analysis_timezone
         )
         zone = parse_timezone_name(target_timezone)
         need_now = (
@@ -830,38 +887,13 @@ def calculate_vimshottari(
             )
             for c, p in zip(probe_carriers, probe_positions)
         ]
-        mid_res = dict(probe_dashas[mid_idx])
-        mid_pos = probe_positions[mid_idx]
-        major_lords = list(
-            dict.fromkeys(
-                str((d.get("current_major") or {}).get("lord"))
-                for d in probe_dashas
-                if d.get("current_major")
-            )
-        )
-        sub_lords = list(
-            dict.fromkeys(
-                f"{(d.get('current_major') or {}).get('lord')}/{(d.get('current_sub') or {}).get('lord')}"
-                for d in probe_dashas
-                if d.get("current_sub")
-            )
-        )
-        birth_lords = list(
-            dict.fromkeys(str(d["birth_balance"]["lord"]) for d in probe_dashas)
-        )
-        seed_naks = list(dict.fromkeys(str(d["seed"]["name"]) for d in probe_dashas))
-        timeline_lord_seqs = {
-            tuple(str(m.get("lord")) for m in (d.get("timeline") or []))
-            for d in probe_dashas
-        }
+        unavailable: set[str] = set()
+        sampled_dasha = _sampled_dasha_facts(probe_dashas, unavailable)
         asc_signs = {
-            int(float(p["ascendant"]) // 30.0)
+            int(p["ascendant"] // 30.0) if p["ascendant"] is not None else None
             for p in probe_positions
-            if p.get("ascendant") is not None
         }
-        chara_invariant = (
-            eff_lon is not None and eff_lat is not None and len(asc_signs) == 1
-        )
+        same_ascendant_sign = len(asc_signs) == 1 and None not in asc_signs
         all_models: set[str] = set()
         for p in probe_positions:
             for mod in p.get("ephemeris_models") or ():
@@ -870,72 +902,6 @@ def calculate_vimshottari(
         sum_model, sorted_mods = summarize_observed_models(list(all_models))
         down_mods = [m for m in sorted_mods if is_downgraded_ephemeris_model(m)]
         eff_mod = down_mods[0] if down_mods else sum_model
-
-        unavailable: list[str] = ["birth_balance.remaining_years"]
-        seed_out = dict(mid_res["seed"])
-        seed_out["fraction_elapsed"] = None
-        seed_out["moon_longitude"] = None
-        if len(seed_naks) > 1:
-            seed_out["index"] = None
-            seed_out["name"] = None
-            seed_out["lord"] = None
-            seed_out["pada"] = None
-            unavailable.append("seed")
-        mid_res["seed"] = seed_out
-
-        balance_out = dict(mid_res["birth_balance"])
-        balance_out["elapsed_years"] = None
-        balance_out["remaining_years"] = None
-        balance_out["elapsed_microseconds"] = None
-        balance_out["remaining_microseconds"] = None
-        balance_out["major_start"] = None
-        balance_out["major_end"] = None
-        if len(birth_lords) > 1:
-            balance_out["lord"] = None
-            unavailable.append("birth_balance.lord")
-        mid_res["birth_balance"] = balance_out
-
-        if len(major_lords) > 1:
-            mid_res["current_major"] = None
-            unavailable.append("current_major")
-        elif isinstance(mid_res.get("current_major"), dict):
-            mid_res["current_major"] = {
-                **mid_res["current_major"],
-                "start": None,
-                "end": None,
-            }
-            unavailable.append("current_major.dates")
-
-        if len(sub_lords) > 1:
-            mid_res["current_sub"] = None
-            unavailable.append("current_sub")
-        elif isinstance(mid_res.get("current_sub"), dict):
-            mid_res["current_sub"] = {
-                **mid_res["current_sub"],
-                "start": None,
-                "end": None,
-            }
-            unavailable.append("current_sub.dates")
-
-        if mid_res.get("subdivisions") is not None:
-            mid_res["subdivisions"] = None
-            unavailable.append("subdivisions")
-
-        if len(timeline_lord_seqs) > 1:
-            mid_res["timeline"] = None
-            unavailable.append("timeline")
-        elif isinstance(mid_res.get("timeline"), list):
-            mid_res["timeline"] = [
-                {
-                    "lord": m.get("lord"),
-                    "duration_years": m.get("duration_years"),
-                    "start": None,
-                    "end": None,
-                    "antardashas": None,
-                }
-                for m in mid_res["timeline"]
-            ]
-            unavailable.append("timeline.dates")
 
         probe_yoginis = [
             yogini_dasha(
@@ -948,53 +914,7 @@ def calculate_vimshottari(
             )
             for c, p in zip(probe_carriers, probe_positions)
         ]
-        yogini_out = dict(probe_yoginis[mid_idx])
-        y_majors = {(y.get("current_major") or {}).get("lord") for y in probe_yoginis}
-        y_subs = {
-            (
-                f"{(y.get('current_major') or {}).get('lord')}/{(y.get('current_sub') or {}).get('lord')}"
-                if y.get("current_sub")
-                else None
-            )
-            for y in probe_yoginis
-        }
-        if len(y_majors) > 1:
-            yogini_out["current_major"] = None
-            unavailable.append("yogini.current_major")
-        elif isinstance(yogini_out.get("current_major"), dict):
-            yogini_out["current_major"] = {
-                **yogini_out["current_major"],
-                "start": None,
-                "end": None,
-            }
-        if len(y_subs) > 1:
-            yogini_out["current_sub"] = None
-            unavailable.append("yogini.current_sub")
-        elif isinstance(yogini_out.get("current_sub"), dict):
-            yogini_out["current_sub"] = {
-                **yogini_out["current_sub"],
-                "start": None,
-                "end": None,
-            }
-        y_seqs = {
-            tuple(str(r.get("lord")) for r in (y.get("timeline") or []))
-            for y in probe_yoginis
-        }
-        if len(y_seqs) > 1:
-            yogini_out["timeline"] = None
-            unavailable.append("yogini.timeline")
-        elif isinstance(yogini_out.get("timeline"), list):
-            yogini_out["timeline"] = [
-                {
-                    "yogini": r.get("yogini"),
-                    "lord": r.get("lord"),
-                    "duration_years": r.get("duration_years"),
-                    "start": None,
-                    "end": None,
-                    "antardashas": None,
-                }
-                for r in yogini_out["timeline"]
-            ]
+        yogini_out = _sampled_dasha_facts(probe_yoginis, unavailable, view="yogini")
 
         probe_ash = [
             ashtottari_dasha(
@@ -1005,99 +925,91 @@ def calculate_vimshottari(
                 window_start=window_start,
                 window_end=window_end,
                 longitudes=p["longitudes"],
-                ascendant=p["ascendant"] if chara_invariant else None,
+                ascendant=p["ascendant"] if same_ascendant_sign else None,
             )
             for c, p in zip(probe_carriers, probe_positions)
         ]
-        ash_out = dict(probe_ash[mid_idx])
-        a_app = {a.get("applicable") for a in probe_ash}
-        a_majors = {(a.get("current_major") or {}).get("lord") for a in probe_ash}
-        if not chara_invariant or len(a_app) > 1:
-            ash_out["applicable"] = None
-            if "ashtottari.applicable" not in unavailable:
-                unavailable.append("ashtottari.applicable")
-        if len(a_majors) > 1:
-            ash_out["current_major"] = None
-            unavailable.append("ashtottari.current_major")
-        elif isinstance(ash_out.get("current_major"), dict):
-            ash_out["current_major"] = {
-                **ash_out["current_major"],
-                "start": None,
-                "end": None,
-            }
-        a_seqs = {
-            tuple(str(r.get("lord")) for r in (a.get("timeline") or []))
-            for a in probe_ash
-        }
-        if len(a_seqs) > 1:
-            ash_out["timeline"] = None
-            unavailable.append("ashtottari.timeline")
-        elif isinstance(ash_out.get("timeline"), list):
-            ash_out["timeline"] = [
-                {
-                    "lord": r.get("lord"),
-                    "duration_years": r.get("duration_years"),
-                    "start": None,
-                    "end": None,
-                }
-                for r in ash_out["timeline"]
+        ash_out = _sampled_dasha_facts(probe_ash, unavailable, view="ashtottari")
+        if ash_out["applicable"] is None:
+            unavailable.add("ashtottari.applicable")
+        chara_out = None
+        if same_ascendant_sign:
+            probe_charas = [
+                chara_dasha(
+                    c.effective_utc_calendar,
+                    p["longitudes"],
+                    p["ascendant"],
+                    analysis_dt,
+                    year_basis=year_basis,
+                    window_start=window_start,
+                    window_end=window_end,
+                )
+                for c, p in zip(probe_carriers, probe_positions)
             ]
+            chara_out = _sampled_dasha_facts(probe_charas, unavailable, view="chara")
+        else:
+            unavailable.add("chara")
 
-        if not chara_invariant:
-            unavailable.append("chara")
+        sample_count = len(probe_carriers)
+        window_coverage = {"window": list(window)} if window is not None else {}
+        sample_coverage = {
+            "mode": "birth_time_window" if window is not None else "birth_time_unknown",
+            "sample_count": sample_count,
+            "stability_basis": "sampled_instants",
+            **window_coverage,
+        }
+        birth_lords = list(
+            dict.fromkeys(sample["birth_balance"]["lord"] for sample in probe_dashas)
+        )
+        major_lords = list(
+            dict.fromkeys(sample["current_major"]["lord"] for sample in probe_dashas)
+        )
+        sub_lords = list(
+            dict.fromkeys(
+                f"{sample['current_major']['lord']}/{sample['current_sub']['lord']}"
+                for sample in probe_dashas
+            )
+        )
+        candidates = {
+            "birth_lord_candidates": birth_lords,
+            "current_major_candidates": major_lords,
+            "current_sub_candidates": sub_lords,
+            "seed_nakshatra_candidates": list(
+                dict.fromkeys(sample["seed"]["name"] for sample in probe_dashas)
+            ),
+            "seed_pada_candidates": list(
+                dict.fromkeys(sample["seed"]["pada"] for sample in probe_dashas)
+            ),
+        }
         return {
-            **mid_res,
+            **sampled_dasha,
             "status": "partial",
-            "unavailable_fields": unavailable,
+            "unavailable_fields": sorted(unavailable),
             **(
                 {
                     "birth_time_window": {
-                        "window": list(window),
-                        "sample_count": len(probe_carriers),
-                    },
-                    "coverage": {
-                        "mode": "birth_time_window",
-                        "window": list(window),
-                        "sample_count": len(probe_carriers),
-                        "birth_lord_invariant": len(birth_lords) == 1,
-                        "birth_lord_candidates": birth_lords,
-                        "current_major_invariant": len(major_lords) <= 1,
-                        "current_major_candidates": major_lords,
-                        "current_sub_invariant": len(sub_lords) <= 1,
-                        "current_sub_candidates": sub_lords,
-                    },
-                    "birth_time_sensitivity": {
-                        "status": "assessed",
-                        "mode": "birth_time_window",
-                        "window": list(window),
-                        "sample_count": len(probe_carriers),
-                        "birth_lord_candidates": birth_lords,
-                        "current_major_candidates": major_lords,
-                        "current_sub_candidates": sub_lords,
+                        **window_coverage,
+                        "sample_count": sample_count,
                     },
                 }
                 if window is not None
-                else {
-                    "coverage": {
-                        "mode": "birth_time_unknown",
-                        "sample_count": len(probe_carriers),
-                        "birth_lord_invariant": len(birth_lords) == 1,
-                        "birth_lord_candidates": birth_lords,
-                        "current_major_invariant": len(major_lords) <= 1,
-                        "current_major_candidates": major_lords,
-                        "current_sub_invariant": len(sub_lords) <= 1,
-                        "current_sub_candidates": sub_lords,
-                    },
-                    "birth_time_sensitivity": {
-                        "status": "assessed",
-                        "mode": "birth_time_unknown",
-                        "sample_count": len(probe_carriers),
-                        "birth_lord_candidates": birth_lords,
-                        "current_major_candidates": major_lords,
-                        "current_sub_candidates": sub_lords,
-                    },
-                }
+                else {}
             ),
+            "coverage": {
+                **sample_coverage,
+                **candidates,
+                "evaluated_instants": [
+                    carrier.local_isoformat for carrier in probe_carriers
+                ],
+                "birth_lord_stable_in_samples": len(birth_lords) == 1,
+                "current_major_stable_in_samples": len(major_lords) == 1,
+                "current_sub_stable_in_samples": len(sub_lords) == 1,
+            },
+            "birth_time_sensitivity": {
+                "status": "assessed",
+                **sample_coverage,
+                **candidates,
+            },
             "ephemeris_model": eff_mod,
             "ephemeris_models": sorted_mods,
             "analysis_context": {
@@ -1106,33 +1018,21 @@ def calculate_vimshottari(
                 "ayanamsa": ayanamsa,
             },
             "person_info": {
-                "name": mid_carrier.name,
+                "name": birth_metadata.name,
                 "birth_datetime": (
                     f"{int(birth_args['birth_year']):04d}-{int(birth_args['birth_month']):02d}-{int(birth_args['birth_day']):02d} "
                     f"({f'{window[0]}-{window[1]}' if window is not None else 'birth_time_unknown'})"
                 ),
                 "utc_datetime": None,
-                "birth_timezone": mid_carrier.timezone,
+                "birth_timezone": birth_metadata.timezone,
                 "birth_longitude": eff_lon,
                 "birth_latitude": eff_lat,
-                "birth_place": mid_carrier.birth_place,
+                "birth_place": birth_metadata.birth_place,
                 "location_source": location_source,
             },
             "yogini": yogini_out,
             "ashtottari": ash_out,
-            "chara": (
-                chara_dasha(
-                    mid_carrier.effective_utc_calendar,
-                    mid_pos["longitudes"],
-                    mid_pos["ascendant"],
-                    analysis_dt,
-                    year_basis=year_basis,
-                    window_start=window_start,
-                    window_end=window_end,
-                )
-                if chara_invariant and mid_pos["ascendant"] is not None
-                else None
-            ),
+            "chara": chara_out,
         }
 
     raw_hour = birth_args.get("birth_hour")

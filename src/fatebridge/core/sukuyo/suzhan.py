@@ -303,9 +303,11 @@ def build_suzhan_result(
         calculation_layers.update(
             house_geometry="unavailable_selected_reference", planet_positions="computed"
         )
+    calendar_partial = calculation_layers["calendar"] == "partial"
     return {
         "analysis_type": "宿占 / 宿盘",
-        "status": "complete",
+        "status": "partial" if calendar_partial else "complete",
+        **({"unavailable_fields": ["sukuyo.day_mansion"]} if calendar_partial else {}),
         "analysis_context": input_normalized,
         "params": params,
         "chart": chart,

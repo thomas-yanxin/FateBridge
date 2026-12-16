@@ -268,9 +268,23 @@ class SourceCurrentCalculation(PartialOutput):
     dominant_structure: dict[str, OpenJsonValue] | None = None
 
 
+class LiteralPillarConsistency(PartialOutput):
+    rule: Literal["五虎遁", "五鼠遁"] | None = None
+    expected_pillars: list[str] | None = Field(
+        default=None,
+        description=(
+            "按原样年干或日干推算的候选干支。子时依次列出按原日干及按次日干"
+            "所起的时柱，不据此判定出生时段。"
+        ),
+    )
+    matches: bool | None = None
+
+
 class LiteralSourceInputContext(PartialOutput):
     pillars: list[str] | None = None
     valid_sexagenary_characters: bool | None = None
+    month_pillar_consistency: LiteralPillarConsistency | None = None
+    hour_pillar_consistency: LiteralPillarConsistency | None = None
     input_kind: Literal["literal_four_pillars"] | None = None
     birth_datetime_reconstructed: Literal[False] | None = None
 

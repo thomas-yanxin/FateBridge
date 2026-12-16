@@ -383,6 +383,7 @@ def _build_annual_series_data(
         for k in range(n_periods - 1)
     )
     p_idx = 0
+    last_period = max(resolved, key=lambda period: period[2].day, default=None)
 
     rows: list[dict[str, Any]] = []
     for index, year in enumerate(range(birth_year, birth_year + horizon)):
@@ -396,6 +397,10 @@ def _build_annual_series_data(
                 False,
             )
         end, end_label = following.term.point, following.term.calendar
+        end_index: int | None = index + 1
+        if last_period is not None and start.day < last_period[2].day < end.day:
+            _, _, end, end_label, _ = last_period
+            end_index = None
 
         if is_sorted:
             while p_idx < n_periods and resolved[p_idx][2].day <= start.day:
@@ -406,8 +411,17 @@ def _build_annual_series_data(
 
         cuts: dict[Any, tuple[CivilPoint, ZonedCalendar, int | None]] = {
             start.day: (start, start_label, -1 if start_is_birth else index),
-            end.day: (end, end_label, index + 1),
+            end.day: (end, end_label, end_index),
         }
+        end_at = (
+            (
+                _boundary_iso(end_index)
+                if end_index is not None
+                else end_label.isoformat()
+            )
+            if need_row_timestamps
+            else None
+        )
         for j in range(scan_start, n_periods):
             lo, lo_cal, hi, hi_cal, _ = resolved[j]
             if is_sorted and lo.day >= end.day:
@@ -446,7 +460,7 @@ def _build_annual_series_data(
                     "start_at": (
                         _birth_iso() if start_is_birth else _boundary_iso(index)
                     ),
-                    "end_at": _boundary_iso(index + 1),
+                    "end_at": end_at,
                     **facts,
                 }
             else:
@@ -512,7 +526,7 @@ def _build_annual_series_data(
                 "ganzhi": ganzhi,
                 "taisui_branch": ganzhi[1],
                 "start_at": _birth_iso() if start_is_birth else _boundary_iso(index),
-                "end_at": _boundary_iso(index + 1),
+                "end_at": end_at,
                 "status": "split" if len(segments) > 1 else segments[0]["status"],
             }
             if len(segments) == 1:

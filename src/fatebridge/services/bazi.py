@@ -430,7 +430,6 @@ def calculate_bazi_birth(
             person,
             birth_time_window,
             birth_utc_offset=person.birth_utc_offset,
-            check_solar_terms=True,
         )
         win_candidates = win_res.candidates
         if win_res.is_single_invariant:

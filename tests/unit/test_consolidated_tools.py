@@ -338,7 +338,7 @@ def test_western_consolidated_tools_all_variants(
         assert "error" not in res, (mode, res)
         assert "current_arc_degrees" in res
 
-    for technique in ("solar_arc", "secondary_progression"):
+    for technique in ("solar_arc", "secondary_progression", "given_year"):
         res = fatebridge.run(
             "western_progression",
             {**_BIRTH_ASTRO, "technique": technique},

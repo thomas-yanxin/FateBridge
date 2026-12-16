@@ -6,8 +6,9 @@ from collections.abc import Mapping
 from datetime import MAXYEAR, MINYEAR
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import BaseModel, Field, model_validator
-from pydantic_core import PydanticCustomError
+from pydantic import BaseModel, Field, GetJsonSchemaHandler, model_validator
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import CoreSchema, PydanticCustomError
 
 from fatebridge.core.bazi.policies import (
     ChangshengSchool,
@@ -109,12 +110,63 @@ def _strip_fields(
     return data
 
 
-class BirthDateShorthandMixin(BaseModel):
+class _BirthShorthandMixin(BaseModel):
+    @classmethod
+    def birth_shorthand_requirements(cls) -> dict[str, tuple[str, ...]]:
+        """Return shorthand alternatives to required, normalized components."""
+        fields = cls.model_fields
+        alternatives: dict[str, tuple[str, ...]] = {}
+        for prefix in (
+            "birth_",
+            "person1_birth_",
+            "person2_birth_",
+            "inner_birth_",
+            "outer_birth_",
+        ):
+            for suffix, components in (
+                ("date", ("year", "month", "day")),
+                ("time", ("hour",)),
+            ):
+                shorthand = prefix + suffix
+                if shorthand in fields:
+                    names = tuple(prefix + component for component in components)
+                    if all(
+                        name in fields and fields[name].is_required() for name in names
+                    ):
+                        alternatives[shorthand] = names
+        return alternatives
+
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        schema = super().__get_pydantic_json_schema__(core_schema, handler)
+        if handler.mode == "validation" and (
+            alternatives := cls.birth_shorthand_requirements()
+        ):
+            resolved = handler.resolve_ref_schema(schema)
+            for shorthand, components in alternatives.items():
+                resolved["properties"][shorthand]["minLength"] = 1
+                for name in components:
+                    resolved["required"].remove(name)
+                resolved.setdefault("allOf", []).append(
+                    {
+                        "anyOf": [
+                            {
+                                "required": [shorthand],
+                                "properties": {shorthand: {"type": "string"}},
+                            },
+                            {"required": list(components)},
+                        ]
+                    }
+                )
+        return schema
+
+
+class BirthDateShorthandMixin(_BirthShorthandMixin):
     """Allow optional birth_date shorthand and native birth_calendar='lunar' conversion."""
 
-    input_constraints: ClassVar[tuple[str, ...]] = (
-        "birth_date (YYYY-MM-DD) can replace birth_year/birth_month/birth_day",
-    )
+    input_constraints: ClassVar[tuple[str, ...]] = ("birth_date uses YYYY-MM-DD",)
 
     birth_date: str | None = Field(
         default=None,
@@ -142,7 +194,7 @@ class BirthDateShorthandMixin(BaseModel):
         )
 
 
-class PersonPairBirthDateShorthandMixin(BaseModel):
+class PersonPairBirthDateShorthandMixin(_BirthShorthandMixin):
     """Allow optional person1/person2 birth_date shorthands and native lunar birthdays."""
 
     person1_birth_date: str | None = Field(
@@ -189,7 +241,7 @@ class PersonPairBirthDateShorthandMixin(BaseModel):
         )
 
 
-class RelativePairBirthDateShorthandMixin(BaseModel):
+class RelativePairBirthDateShorthandMixin(_BirthShorthandMixin):
     """Allow optional inner/outer birth_date shorthands and native lunar birthdays."""
 
     inner_birth_date: str | None = Field(
@@ -236,7 +288,7 @@ class RelativePairBirthDateShorthandMixin(BaseModel):
         )
 
 
-class BirthTimeShorthandMixin(BaseModel):
+class BirthTimeShorthandMixin(_BirthShorthandMixin):
     """Allow optional birth_time HH:MM[:SS] shorthand expanding into clock fields."""
 
     birth_time: str | None = Field(
@@ -257,7 +309,7 @@ class BirthTimeShorthandMixin(BaseModel):
         return _strip_fields(data, "birth_time")
 
 
-class PersonPairBirthTimeShorthandMixin(BaseModel):
+class PersonPairBirthTimeShorthandMixin(_BirthShorthandMixin):
     """Allow optional person1/person2 birth_time HH:MM[:SS] shorthands."""
 
     person1_birth_time: str | None = Field(
@@ -287,7 +339,7 @@ class PersonPairBirthTimeShorthandMixin(BaseModel):
         return _strip_fields(data, "person1_birth_time", "person2_birth_time")
 
 
-class RelativePairBirthTimeShorthandMixin(BaseModel):
+class RelativePairBirthTimeShorthandMixin(_BirthShorthandMixin):
     """Allow optional inner/outer birth_time HH:MM[:SS] shorthands."""
 
     inner_birth_time: str | None = Field(
@@ -513,7 +565,11 @@ OptionalUnknownBirthHour = Annotated[
     Field(
         ge=0,
         le=23,
-        description="Birth hour (0-23); omit only when birth_time_unknown=True",
+        description=(
+            "Birth hour (0-23). For a known time, birth_time can replace the clock components. "
+            "Use birth_time_unknown=true for an unknown time, or birth_time_window for an "
+            "approximate time on tools that support it."
+        ),
     ),
 ]
 
@@ -522,8 +578,8 @@ class OptionalUnknownBirthHourMixin(BaseModel):
     """Allow omitting birth_hour strictly when birth_time_unknown=True."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "provide birth_hour, birth_time_window, or birth_time_unknown=true (mutually exclusive); "
-        "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second",
+        "provide birth_time or birth_hour for a known time; use birth_time_window if supported, "
+        "or birth_time_unknown=true; a window or an unknown time requires omitting the known clock fields",
     )
 
     birth_hour: int | None
@@ -606,7 +662,7 @@ class BirthTimeWindowMixin(BaseModel):
         default=None,
         description=(
             '已知大概出生时段 ["HH:MM", "HH:MM"]（同一公历日 00:00–23:59 闭区间，如 ["07:00", "08:59"]）；'
-            "提供时须省略 birth_hour / birth_minute / birth_second，且不能与 birth_time_unknown=True 同时使用。"
+            "提供时须省略 birth_time / birth_hour / birth_minute / birth_second，且不能与 birth_time_unknown=True 同时使用。"
         ),
     )
 
@@ -702,7 +758,9 @@ class RequiredBirthLocationMixin(BaseModel):
     """Require birth_place OR (birth_longitude and birth_latitude) at request validation."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "requires birth_place OR (birth_longitude and birth_latitude)",
+        "provide birth_place or both birth_longitude and birth_latitude. "
+        "Tools with geocentric birth_time_unknown or birth_time_window support allow omitting "
+        "both coordinates when birth_timezone is explicit and true solar time is off.",
     )
 
     @model_validator(mode="after")

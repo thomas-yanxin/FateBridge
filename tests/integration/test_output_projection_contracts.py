@@ -176,6 +176,69 @@ def rest(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         yield client
 
 
+def test_declared_absent_result_fields_project_online_and_from_saved_receipt(
+    rest: TestClient, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spec = SPECS["transit_chart"]
+    inputs = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_timezone": "Asia/Shanghai",
+        "birth_longitude": 116.4074,
+        "birth_latitude": 39.9042,
+        "window_start": "2026-01-01",
+        "window_end": "2026-02-01",
+        "transit_bodies": ["jupiter"],
+    }
+    fields = [
+        "window_start",
+        "status",
+        "coverage.sampled_birth_datetimes",
+        "aspect_events.*.peak_at_earliest",
+    ]
+    full = rest.post(spec.rest_path, json=inputs, params={"as_of": AS_OF})
+    assert full.status_code == 200, full.text
+    assert full.json()["aspect_events"]
+    saved = tmp_path / "transit.json"
+    saved.write_text(full.text, encoding="utf-8")
+    response = rest.post(
+        spec.rest_path, json=inputs, params={"as_of": AS_OF, "fields": fields}
+    )
+    assert response.status_code == 200, response.text
+
+    async def project_over_mcp() -> CallToolResult:
+        async with Client(mcp.app) as client:
+            return await client.call_tool(
+                "run_calculation",
+                {
+                    "tool": spec.name,
+                    "arguments": inputs,
+                    "as_of": AS_OF,
+                    "fields": fields,
+                },
+            )
+
+    mcp_result = asyncio.run(project_over_mcp())
+    assert not mcp_result.is_error, mcp_result.content
+    assert run(["read", str(saved), "--tool", spec.name, "--fields", *fields]) == 0
+    for body in (
+        response.json(),
+        mcp_result.structured_content,
+        json.loads(capsys.readouterr().out),
+    ):
+        assert body["window_start"] == inputs["window_start"]
+        assert not {"status", "coverage", "aspect_events"} & body.keys()
+
+    rejected = rest.post(
+        spec.rest_path,
+        json=inputs,
+        params={"as_of": AS_OF, "fields": ["aspect_events.*.peak_at_earliestt"]},
+    )
+    assert rejected.status_code == 422
+
+
 def test_all_published_schemas_preserve_object_projection_compatibility(
     rest: TestClient, capsys: pytest.CaptureFixture[str]
 ) -> None:

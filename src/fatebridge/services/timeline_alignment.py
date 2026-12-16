@@ -314,6 +314,7 @@ def _collect_western_time_lord_events(
             m_end if isinstance(m_end, str) else m_start,
             window_start,
             window_end,
+            end_exclusive=isinstance(m_end, str),
         ):
             events.append(
                 {
@@ -342,6 +343,7 @@ def _collect_western_time_lord_events(
                 s_end if isinstance(s_end, str) else s_start,
                 window_start,
                 window_end,
+                end_exclusive=isinstance(s_end, str),
             ):
                 events.append(
                     {
@@ -745,7 +747,6 @@ def calculate_cross_tradition_timeline(
                     person,
                     birth_time_window,
                     birth_utc_offset=birth_utc_offset,
-                    check_solar_terms=True,
                 )
                 if bz_win_res.is_single_invariant:
                     bz_person = apply_candidate_clock(
@@ -777,7 +778,7 @@ def calculate_cross_tradition_timeline(
                     person,
                     birth_time_window,
                     birth_utc_offset=birth_utc_offset,
-                    check_solar_terms=False,
+                    boundary_terms=(),
                 )
                 win_shichen = zw_win_res.candidates
                 if not zw_win_res.is_single_invariant:

@@ -8,10 +8,10 @@ from typing import Any
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.equatorial_directions import directed_midheaven_longitude
 from fatebridge.core.astro.geometry import (
     _house_for_longitude,
     is_prograde_house_partition,
-    project_equatorial_to_ecliptic,
 )
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.parts import _build_houses
@@ -157,9 +157,8 @@ def build_secondary_progression_payload(
                 else 10
             )
         else:
-            mc_lon, _ = project_equatorial_to_ecliptic(
-                prog_armc,
-                0.0,
+            mc_lon = directed_midheaven_longitude(
+                armc=prog_armc,
                 obliquity=pd_ctx.obliquity,
                 longitude_origin=pd_ctx.longitude_origin,
                 zodiac_offset=offset,

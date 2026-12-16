@@ -330,9 +330,8 @@ def build_ziwei_chart(
     brightness_table = brightness_table_for(
         resolved_profile, brightness_source, school=resolved_school
     )
+    ruleset.update(brightness_table.ruleset_fields())
     explicit_brightness = brightness_source != "rule_profile"
-    if explicit_brightness:
-        ruleset.update(brightness_table.ruleset_fields())
 
     for palace in palaces:
         palace_branch = palace["palace_branch"]
@@ -491,12 +490,11 @@ def build_ziwei_rules(
         day_divide=resolved_day_divide,
         year_divide=resolved_year_divide,
     )
-    if brightness_source != "rule_profile":
-        ruleset.update(
-            brightness_table_for(
-                resolved_profile, brightness_source, school=resolved_school
-            ).ruleset_fields()
-        )
+    ruleset.update(
+        brightness_table_for(
+            resolved_profile, brightness_source, school=resolved_school
+        ).ruleset_fields()
+    )
     catalogue = {
         "named_patterns": named_pattern_catalogue(),
         "palace_sequence": list(ZIWEI_PALACE_SEQUENCE),

@@ -108,6 +108,8 @@ result = fatebridge.run(
 )
 ```
 
+挂载的 `/mcp` 和独立启动的 `fatebridge-mcp --transport streamable-http` 均采用无状态传输，每个请求可由任意 worker 处理。需要握手的 MCP 客户端仍可调用 `initialize`。服务端省略 `Mcp-Session-Id`，独立的 GET 事件流请求返回 HTTP 405。工具请求通过 POST 发送。
+
 ### 发现工具与批量计算
 
 查询工具目录或在单次批处理中执行最多 64 项计算：

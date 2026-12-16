@@ -466,6 +466,7 @@ def create_mcp_http_app(
         path=normalized_path,
         middleware=middleware,
         transport="streamable-http",
+        stateless_http=True,
     )
     return http_app
 

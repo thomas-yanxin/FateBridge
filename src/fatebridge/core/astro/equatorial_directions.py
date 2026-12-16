@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import atan2, cos, degrees, radians, sin
 
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.cartesian import Matrix
@@ -58,6 +59,19 @@ def build_primary_direction_equatorial_context(
     )
 
 
+def directed_midheaven_longitude(
+    *,
+    armc: float,
+    obliquity: float,
+    longitude_origin: float = 0.0,
+    zodiac_offset: float = 0.0,
+) -> float:
+    """Return the ecliptic longitude whose right ascension is the directed ARMC."""
+    theta, epsilon = radians(armc % 360.0), radians(obliquity)
+    longitude = degrees(atan2(sin(theta), cos(theta) * cos(epsilon)))
+    return normalize_angle(longitude + longitude_origin - zodiac_offset)
+
+
 def primary_direction_houses_armc(
     *,
     armc: float,
@@ -92,8 +106,21 @@ def primary_direction_houses_armc(
                 b"O",
                 0.0,
             )
+        if query_code != b"E" and abs(latitude) >= 90.0 - obliquity:
+            _, angle_values = swe.houses_armc(
+                armc % 360.0,
+                latitude,
+                obliquity,
+                b"E",
+                0.0,
+            )
     asc_lon = normalize_angle(float(angle_values[0]) + longitude_origin - zodiac_offset)
-    mc_lon = normalize_angle(float(angle_values[1]) + longitude_origin - zodiac_offset)
+    mc_lon = directed_midheaven_longitude(
+        armc=armc,
+        obliquity=obliquity,
+        longitude_origin=longitude_origin,
+        zodiac_offset=zodiac_offset,
+    )
     if code == b"W":
         first_cusp = float((int(asc_lon // 30.0) % 12) * 30.0)
         cusps = [normalize_angle(first_cusp + i * 30.0) for i in range(12)]

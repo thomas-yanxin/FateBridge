@@ -6,12 +6,10 @@ import math
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, time, timedelta
 from datetime import timezone as dt_timezone
+from datetime import tzinfo
 from fractions import Fraction
 from functools import lru_cache
 from typing import Literal, TypedDict
-from zoneinfo import ZoneInfo
-
-from dateutil import tz as dateutil_tz
 
 from fatebridge.core.almanac import (
     LUNAR_SUPPORTED_SOLAR_END,
@@ -20,7 +18,6 @@ from fatebridge.core.almanac import (
     get_bazi_month_context,
     get_day_ganzhi,
     get_solar_terms_for_year,
-    localize_datetime,
     lunar_supported_range_message,
 )
 from fatebridge.core.astro import runtime
@@ -47,10 +44,15 @@ from fatebridge.core.zeji import (
     normalize_stem_zh,
 )
 from fatebridge.utils.astro_vocab import canonical_body_id, canonical_sign_id
-from fatebridge.utils.civil_time import parse_strict_date_text
+from fatebridge.utils.civil_time import parse_strict_date_text, utc_ordering_key
 from fatebridge.utils.data import BRANCH_CONFLICTS, EARTHLY_BRANCHES
 from fatebridge.utils.errors import EphemerisSourceError, ParameterError
-from fatebridge.utils.timezones import parse_timezone_name
+from fatebridge.utils.timezones import (
+    is_unspecified_local_time,
+    local_clock_instants,
+    parse_timezone_name,
+    timezone_transition_candidates,
+)
 
 DATE_WINDOW_SEARCH_METHOD_ID = "cross_tradition_date_window_search_v1"
 MAX_SEARCH_DAYS_DEFAULT = 366
@@ -228,27 +230,53 @@ def _parse_reference_clock(raw: str) -> time:
         ) from error
 
 
-def _local_clock_exists(localized: datetime) -> bool:
-    if isinstance(localized.tzinfo, (ZoneInfo, dt_timezone)):
-        before = localized.replace(fold=0).utcoffset()
-        after = localized.replace(fold=1).utcoffset()
-        return before is not None and after is not None and after <= before
-    return bool(dateutil_tz.datetime_exists(localized))
-
-
-def _resolve_existing_local_instant(
-    civil_date: date, local_clock: time, tz_name: str
-) -> datetime | None:
-    naive = datetime.combine(civil_date, local_clock)
-    localized = localize_datetime(naive, tz_name)
-    if not _local_clock_exists(localized):
-        return None
-    return localized
-
-
 def _shichen_for_hour(hour: int) -> str:
     idx = ((hour + 1) // 2) % 12
     return EARTHLY_BRANCHES[idx]
+
+
+def _slot_instants_on_date(
+    civil_date: date,
+    slot_clocks: Sequence[tuple[time, str | None]],
+    zone: tzinfo,
+    granularity: SearchGranularity,
+) -> list[tuple[time, str | None, datetime]]:
+    slots: list[tuple[time, str | None, datetime]] = []
+    repeated = False
+    for clock, shichen in slot_clocks:
+        wall = datetime.combine(civil_date, clock)
+        instants = local_clock_instants(wall, zone)
+        if not instants and granularity == "shichen" and clock.hour > 0:
+            instants = local_clock_instants(wall - timedelta(hours=1), zone)
+        repeated |= len(instants) > 1
+        slots.extend((clock, shichen, instant) for instant in instants)
+    if repeated:
+        slots.sort(key=lambda slot: utc_ordering_key(slot[2]))
+    return slots
+
+
+def _clock_change_dates(start: date, end: date, zone: tzinfo) -> set[date] | None:
+    if isinstance(zone, dt_timezone):
+        return set()
+    if start.toordinal() <= 2 or end.toordinal() >= date.max.toordinal() - 2:
+        return None
+    day = timedelta(days=1)
+    lower = datetime.combine(start - day, time.min, tzinfo=dt_timezone.utc)
+    upper = datetime.combine(end + 2 * day, time.min, tzinfo=dt_timezone.utc)
+    transitions = timezone_transition_candidates(zone, lower, upper)
+    if transitions is None or is_unspecified_local_time(lower.astimezone(zone)):
+        return None
+    affected: set[date] = set()
+    for instant in transitions:
+        before = (instant - timedelta(microseconds=1)).astimezone(zone)
+        after = instant.astimezone(zone)
+        if is_unspecified_local_time(after):
+            return None
+        first, last = sorted((before.date(), after.date()))
+        affected.update(
+            first + offset * day for offset in range((last - first).days + 1)
+        )
+    return affected
 
 
 def _moon_phase_slug(elongation_deg: float) -> str:
@@ -335,7 +363,7 @@ def search_date_window(
 ) -> DateWindowSearchResult:
     """Search calendar/astronomical windows across Chinese almanac, Western, and Vedic rules."""
     try:
-        parse_timezone_name(timezone)
+        search_zone = parse_timezone_name(timezone)
     except ValueError as error:
         raise ParameterError(
             f"无效时区: {timezone!r}",
@@ -791,6 +819,7 @@ def search_date_window(
     matches: list[DateWindowMatchFact] = []
     scanned_count = 0
     total_matched = 0
+    clock_change_dates = _clock_change_dates(start, end, search_zone)
 
     with runtime.preserve_ephemeris_path():
         if has_vedic_predicates:
@@ -798,6 +827,16 @@ def search_date_window(
 
         for offset in range(span_days):
             cur = start + timedelta(days=offset)
+            slot_instants: list[tuple[time, str | None, datetime]] | None = None
+            if clock_change_dates is None or cur in clock_change_dates:
+                slot_instants = _slot_instants_on_date(
+                    cur, slot_clocks, search_zone, granularity
+                )
+                scanned_count += len(slot_instants)
+                if not slot_instants:
+                    continue
+            else:
+                scanned_count += len(slot_clocks)
             is_term_day = (
                 _is_solar_term_date(cur)
                 if (has_almanac_predicates and granularity != "day")
@@ -809,7 +848,6 @@ def search_date_window(
             mansion_name = ""
             lunar_raw: dict[str, object] | None = None
             month_branch_daily: str | None = None
-            day_reference_dt: datetime | None = None
 
             def _day_level_ok(candidate_gz: str) -> bool:
                 c_stem, c_branch = candidate_gz[0], candidate_gz[1]
@@ -834,28 +872,22 @@ def search_date_window(
                     if not (
                         _day_level_ok(base_day_gz) or _day_level_ok(late_zi_day_gz)
                     ):
-                        scanned_count += len(slot_clocks)
                         continue
                 elif not _day_level_ok(base_day_gz):
-                    scanned_count += len(slot_clocks)
                     continue
                 if mansion_28_set is not None:
                     mansion_name = compute_lunar_mansion_28(cur)["mansion"]
                     if mansion_name not in mansion_28_set:
-                        scanned_count += len(slot_clocks)
                         continue
                 if lunar_month is not None or lunar_day is not None:
                     lunar_raw = dict(fast_lunar_dict(cur))
                     cur_lunar_month = int(str(lunar_raw["month"]))
                     cur_lunar_day = int(str(lunar_raw["day"]))
                     if lunar_month is not None and cur_lunar_month != lunar_month:
-                        scanned_count += len(slot_clocks)
                         continue
                     if lunar_day is not None and cur_lunar_day != lunar_day:
-                        scanned_count += len(slot_clocks)
                         continue
                 if only_solar_term_days and not _is_solar_term_date(cur):
-                    scanned_count += len(slot_clocks)
                     continue
 
                 if (
@@ -864,19 +896,23 @@ def search_date_window(
                     or exclude_jianchu_set is not None
                     or huangdao_only
                 ) and (granularity == "day" or not is_term_day):
-                    ref_clock = day_clock if granularity == "day" else time(12, 0, 0)
-                    day_reference_dt = _resolve_existing_local_instant(
-                        cur, ref_clock, timezone
-                    )
-                    if day_reference_dt is not None:
+                    if granularity == "day" and slot_instants is not None:
+                        reference_instants = tuple(slot[2] for slot in slot_instants)
+                    else:
+                        ref_clock = day_clock if granularity == "day" else time(12)
+                        reference_instants = local_clock_instants(
+                            datetime.combine(cur, ref_clock), search_zone
+                        )
+                    if len(reference_instants) == 1:
                         month_branch_daily = str(
-                            get_bazi_month_context(day_reference_dt, timezone)["branch"]
+                            get_bazi_month_context(reference_instants[0], timezone)[
+                                "branch"
+                            ]
                         )
                         if (
                             month_branch_set is not None
                             and month_branch_daily not in month_branch_set
                         ):
-                            scanned_count += len(slot_clocks)
                             continue
 
                         def _day_branch_rules_ok(c_branch: str) -> bool:
@@ -902,25 +938,15 @@ def search_date_window(
                                 _day_branch_rules_ok(base_day_gz[1])
                                 or _day_branch_rules_ok(late_zi_day_gz[1])
                             ):
-                                scanned_count += len(slot_clocks)
                                 continue
                         elif not _day_branch_rules_ok(base_day_gz[1]):
-                            scanned_count += len(slot_clocks)
                             continue
 
-            for slot_clock, shichen_label in slot_clocks:
-                local_dt = _resolve_existing_local_instant(cur, slot_clock, timezone)
-                if (
-                    local_dt is None
-                    and granularity == "shichen"
-                    and slot_clock.hour > 0
-                ):
-                    local_dt = _resolve_existing_local_instant(
-                        cur, time(slot_clock.hour - 1, slot_clock.minute, 0), timezone
-                    )
-                if local_dt is None:
-                    continue
-                scanned_count += 1
+            if slot_instants is None:
+                slot_instants = _slot_instants_on_date(
+                    cur, slot_clocks, search_zone, granularity
+                )
+            for slot_clock, shichen_label, local_dt in slot_instants:
                 slot_day_gz = (
                     late_zi_day_gz
                     if (granularity == "hour" and slot_clock.hour >= 23)
@@ -940,7 +966,7 @@ def search_date_window(
                         continue
                     if hour_pillar_set is not None or hour_branch_set is not None:
                         hour_stem, hour_branch = BaZiCalendar.calculate_hour_pillar(
-                            cur.year, cur.month, cur.day, slot_clock.hour
+                            cur.year, cur.month, cur.day, local_dt.hour
                         )
                         hour_gz = f"{hour_stem}{hour_branch}"
                         if (

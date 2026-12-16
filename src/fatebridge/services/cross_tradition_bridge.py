@@ -277,9 +277,13 @@ def _extract_western_profile(raw: Mapping[str, object]) -> dict[str, JsonValue]:
     def _pt(entry: Mapping[str, JsonValue]) -> dict[str, JsonValue] | None:
         if not entry:
             return None
+        degree = entry.get("degree_in_sign")
+        longitude = entry.get("longitude")
+        if degree is None and isinstance(longitude, (int, float)):
+            degree = longitude % 30.0
         return {
             "sign": entry.get("sign"),
-            "degree_in_sign": entry.get("degree_in_sign"),
+            "degree_in_sign": degree,
             "house": entry.get("house"),
         }
 

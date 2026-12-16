@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from fatebridge import run
 from fatebridge.core.numerology.canping import (
     _verses,
     calculate,
@@ -154,6 +155,48 @@ def test_canping_service_full_shape() -> None:
     # Full 120 sexagenary-year labels, with actual date segments.
     assert len(result["liunian_series"]["rows"]) == 120
     assert result["liunian_series"]["year_boundary"] == "lichun"
+
+
+def test_canping_annual_series_ends_with_the_twelfth_luck_period() -> None:
+    birth = {
+        "birth_year": 2024,
+        "birth_month": 2,
+        "birth_day": 4,
+        "birth_hour": 16,
+        "birth_minute": 30,
+        "birth_second": 0,
+        "birth_timezone": "+08:00",
+        "use_true_solar_time": False,
+        "gender": "female",
+        "dayun_method": "bazi_appendix_v1",
+    }
+    result = run("canping", birth, include=["periods", "annual_series"])
+    final_period = result["dayun"][-1]
+    final_row = result["liunian_series"]["rows"][-1]
+    assert (final_period["pillar"], final_period["end_at"]) == (
+        "甲寅",
+        "2144-02-04T16:30:00+08:00",
+    )
+    assert (final_row["year"], final_row["dayun_branch"], final_row["ganzhi"]) == (
+        2143,
+        "寅",
+        "癸卯",
+    )
+    assert (final_row["num_shun"], final_row["num_ni"]) == (3236, 2236)
+    just_before = "2144-02-04T16:29:59+08:00"
+    boundary = "2144-02-04T16:30:00+08:00"
+    covered = run(
+        "canping",
+        {**birth, "window_start": just_before, "window_end": just_before},
+        include=["annual_series"],
+    )
+    assert [row["year"] for row in covered["liunian_series"]["rows"]] == [2143]
+    outside = run(
+        "canping",
+        {**birth, "window_start": boundary, "window_end": boundary},
+        include=["annual_series"],
+    )
+    assert outside["liunian_series"]["rows"] == []
 
 
 def test_canping_gu_method_uses_day_branch() -> None:

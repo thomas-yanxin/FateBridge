@@ -164,7 +164,11 @@ def build_annual_profection_payload(
                 clock_policy="compatible",
             )
             if not overlaps_window(
-                y_start.isoformat(), y_end.isoformat(), window_start, window_end
+                y_start.isoformat(),
+                y_end.isoformat(),
+                window_start,
+                window_end,
+                end_exclusive=True,
             ):
                 continue
             y_age = nom_year - birth_year
@@ -342,6 +346,7 @@ def build_given_year_payload(
                 y_end_birth.isoformat(),
                 window_start,
                 window_end,
+                end_exclusive=True,
             ):
                 continue
             y_house = ((nom_year - birth_year) % 12) + 1
@@ -362,7 +367,11 @@ def build_given_year_payload(
                 entry
                 for entry in year_months
                 if overlaps_window(
-                    entry["start"], entry["end"], window_start, window_end
+                    entry["start"],
+                    entry["end"],
+                    window_start,
+                    window_end,
+                    end_exclusive=True,
                 )
             )
     else:

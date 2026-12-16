@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -211,6 +212,48 @@ async def test_create_mcp_http_app_streamable_http_round_trip(
             assert batch.structured_content["succeeded"] == 2
 
 
+def test_legacy_mcp_can_switch_http_app_instances() -> None:
+    initial_app = mcp_server.create_mcp_http_app(apply_auth=False)
+    followup_app = mcp_server.create_mcp_http_app(apply_auth=False)
+
+    with TestClient(initial_app) as initial, TestClient(followup_app) as followup:
+        init = initial.post("/mcp", json=_INIT_PAYLOAD, headers=_MCP_HEADERS)
+        assert init.status_code == 200
+        assert "mcp-session-id" not in init.headers
+
+        headers = {
+            **_MCP_HEADERS,
+            "MCP-Protocol-Version": _INIT_PAYLOAD["params"]["protocolVersion"],
+        }
+        initialized = followup.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+            headers=headers,
+        )
+        assert initialized.status_code == 202
+
+        listed = followup.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            headers=headers,
+        )
+        assert listed.status_code == 200
+        if listed.headers["content-type"].startswith("text/event-stream"):
+            data = next(
+                line[5:]
+                for line in listed.text.splitlines()
+                if line.startswith("data:")
+            )
+            result = json.loads(data)
+        else:
+            result = listed.json()
+        assert {tool["name"] for tool in result["result"]["tools"]} == {
+            "discover_tools",
+            "run_calculation",
+            "run_batch",
+        }
+
+
 @pytest.mark.asyncio
 async def test_create_mcp_http_app_enforces_api_key_auth(
     monkeypatch: pytest.MonkeyPatch,
@@ -311,7 +354,7 @@ async def test_api_mounted_mcp_works_alongside_rest_and_enforces_auth(
                 follow_redirects=False,
             )
             assert direct_init.status_code == 200
-            assert "mcp-session-id" in direct_init.headers
+            assert "mcp-session-id" not in direct_init.headers
 
             # Metrics label /mcp accurately and OpenAPI omits raw Starlette /mcp mount.
             metrics_text = raw_client.get("/metrics").text

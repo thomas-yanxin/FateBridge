@@ -163,6 +163,29 @@ def require_defined_gap_offsets(moment: datetime, *, clock_label: str) -> None:
         _require_defined_local_clock(after, clock_label)
 
 
+def local_clock_instants(wall: datetime, zone: tzinfo) -> tuple[datetime, ...]:
+    """Return each defined instant for a nominal clock in earlier-to-later order."""
+    first = wall.replace(tzinfo=zone, fold=0)
+    if isinstance(zone, timezone):
+        return (first,)
+    second = first.replace(fold=1)
+    before, after = first.utcoffset(), second.utcoffset()
+    assert before is not None and after is not None
+    if after > before:
+        _require_defined_local_clock(first, "候选钟时")
+        _require_defined_local_clock(second, "候选钟时")
+        return ()
+    candidates = (first,) if before == after else (first, second)
+    defined = tuple(
+        candidate
+        for candidate in candidates
+        if not is_unspecified_local_time(candidate)
+    )
+    if not defined:
+        _require_defined_local_clock(first, "候选钟时")
+    return defined
+
+
 def validate_local_clock(
     moment: datetime,
     *,

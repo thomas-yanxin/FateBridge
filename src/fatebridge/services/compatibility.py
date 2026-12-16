@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from itertools import product
 from typing import Literal, cast
 
@@ -59,11 +59,7 @@ from fatebridge.services.birth_context import (
 )
 from fatebridge.services.birth_payload import build_destiny_payload
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
-from fatebridge.utils.birth_time_window import sample_window_times
-from fatebridge.utils.civil_clock import (
-    local_interval_preimages,
-    resolve_civil_day_probes,
-)
+from fatebridge.utils.civil_clock import civil_clock_range_preimages
 from fatebridge.utils.data import STEM_ELEMENTS, Element
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.formatting import format_birth_datetime_display
@@ -213,7 +209,6 @@ def calculate_compatibility_analysis(
                 base_person,
                 win,
                 birth_utc_offset=base_person.birth_utc_offset,
-                check_solar_terms=True,
             )
             cands = win_res.candidates
             if win_res.is_single_invariant:
@@ -508,10 +503,12 @@ def _resolve_vedic_person_inputs(
     else:
         location_source = "omitted"
 
-    if not birth_timezone:
+    effective_timezone = birth_timezone
+    if not effective_timezone:
         if resolved_place is None:
             resolved_place = resolve_birth_place_context(birth_place)
-        if not resolved_place.timezone:
+        effective_timezone = resolved_place.timezone
+        if not effective_timezone:
             raise ParameterError(
                 f"未知出生时区不能默认为UTC；请提供 {prefix}birth_timezone 或可唯一识别时区的 {prefix}birth_place",
                 [{"path": f"{prefix}birth_timezone", "code": "missing_timezone"}],
@@ -522,9 +519,9 @@ def _resolve_vedic_person_inputs(
         h: int,
         m: int,
         s: int,
-        use_explicit_offset: bool = True,
+        resolved_local: datetime | None = None,
     ) -> AstroBirthInfo | GeocentricBirthInfo:
-        offset_arg = birth_utc_offset if use_explicit_offset else None
+        offset_arg = birth_utc_offset if resolved_local is None else None
         if eff_lon is not None and eff_lat is not None:
             return build_astro_birth_info(
                 birth_year=birth_year,
@@ -541,6 +538,7 @@ def _resolve_vedic_person_inputs(
                 birth_latitude=eff_lat,
                 use_true_solar_time=False,
                 require_resolved_timezone=True,
+                resolved_local_datetime=resolved_local,
             )
         return build_geocentric_birth_info(
             birth_year=birth_year,
@@ -554,66 +552,46 @@ def _resolve_vedic_person_inputs(
             birth_timezone=birth_timezone,
             birth_utc_offset=offset_arg,
             require_resolved_timezone=True,
+            resolved_local_datetime=resolved_local,
+        )
+
+    def _carrier_at(local: datetime) -> AstroBirthInfo | GeocentricBirthInfo:
+        return _build_vedic_carrier(
+            h=local.hour,
+            m=local.minute,
+            s=local.second,
+            resolved_local=local,
         )
 
     if birth_time_window is not None:
-        pts = tuple(
-            (h, m, 0)
-            for h, m in sample_window_times(
-                birth_time_window[0], birth_time_window[1], step_minutes=30
-            )
+        zone = parse_timezone_name(effective_timezone)
+        preimages = civil_clock_range_preimages(
+            date(birth_year, birth_month, birth_day),
+            zone,
+            birth_time_window,
+            explicit_offset=birth_utc_offset,
+            offset_field=f"{prefix}birth_utc_offset",
+            timezone_field=f"{prefix}birth_timezone",
         )
-        if len(pts) == 1:
-            birth_hour, birth_minute, birth_second = pts[0]
+        if birth_time_window[0] == birth_time_window[1] and len(preimages) == 1:
+            clock = time.fromisoformat(birth_time_window[0])
+            birth_hour, birth_minute, birth_second = clock.hour, clock.minute, 0
         else:
-            ref_birth = _build_vedic_carrier(h=12, m=0, s=0, use_explicit_offset=False)
-            probes = resolve_civil_day_probes(
-                birth_year,
-                birth_month,
-                birth_day,
-                ref_birth.timezone,
-                pts,
-                explicit_offset=birth_utc_offset,
-            )
+            probes: list[datetime] = []
+            for utc_start, utc_end in preimages:
+                start = utc_start.as_datetime()
+                assert start is not None
+                last_second = int(utc_end.elapsed_since(utc_start).total_seconds()) - 1
+                probes.extend(
+                    (start + timedelta(seconds=sec)).astimezone(zone)
+                    for sec in (*range(0, last_second, 1800), last_second)
+                )
             win_states: list[LunarState] = []
             win_padas_by_group: dict[tuple[int, int, str], list[int]] = {}
             win_observed_models: set[str] = set()
             mars_houses: set[int | None] = set()
-            for _, local_dt in probes:
-                probe_birth = (
-                    build_astro_birth_info(
-                        birth_year=birth_year,
-                        birth_month=birth_month,
-                        birth_day=birth_day,
-                        birth_hour=local_dt.hour,
-                        birth_minute=local_dt.minute,
-                        birth_second=local_dt.second,
-                        name=name,
-                        birth_place=birth_place,
-                        birth_timezone=ref_birth.timezone,
-                        birth_utc_offset=None,
-                        birth_longitude=eff_lon,
-                        birth_latitude=eff_lat,
-                        use_true_solar_time=False,
-                        require_resolved_timezone=True,
-                        resolved_local_datetime=local_dt,
-                    )
-                    if eff_lon is not None and eff_lat is not None
-                    else build_geocentric_birth_info(
-                        birth_year=birth_year,
-                        birth_month=birth_month,
-                        birth_day=birth_day,
-                        birth_hour=local_dt.hour,
-                        birth_minute=local_dt.minute,
-                        birth_second=local_dt.second,
-                        name=name,
-                        birth_place=birth_place,
-                        birth_timezone=ref_birth.timezone,
-                        birth_utc_offset=None,
-                        require_resolved_timezone=True,
-                        resolved_local_datetime=local_dt,
-                    )
-                )
+            for local in probes:
+                probe_birth = _carrier_at(local)
                 pos = positions(
                     probe_birth,
                     ayanamsa=ayanamsa,
@@ -646,14 +624,14 @@ def _resolve_vedic_person_inputs(
             inv_mars = next(iter(mars_houses)) if len(mars_houses) == 1 else None
             return _ResolvedVedicPerson(
                 person_info={
-                    "name": ref_birth.name,
+                    "name": probe_birth.name,
                     "gender": gender,
                     "birth_datetime": f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} ({birth_time_window[0]}-{birth_time_window[1]})",
                     "utc_datetime": None,
-                    "birth_timezone": ref_birth.timezone,
+                    "birth_timezone": probe_birth.timezone,
                     "birth_longitude": eff_lon,
                     "birth_latitude": eff_lat,
-                    "birth_place": ref_birth.birth_place,
+                    "birth_place": probe_birth.birth_place,
                     "location_source": location_source,
                     "birth_time_unknown": False,
                 },
@@ -684,11 +662,18 @@ def _resolve_vedic_person_inputs(
                     }
                 ],
             )
-        ref_birth = _build_vedic_carrier(h=12, m=0, s=0, use_explicit_offset=False)
-        tzinfo = parse_timezone_name(ref_birth.timezone)
-        day_start_naive = datetime(birth_year, birth_month, birth_day, 0, 0, 0)
-        next_day_naive = day_start_naive + timedelta(days=1)
-        preimages = local_interval_preimages(day_start_naive, next_day_naive, tzinfo)
+        tzinfo = parse_timezone_name(effective_timezone)
+        civil = date(birth_year, birth_month, birth_day)
+        preimages = civil_clock_range_preimages(
+            civil,
+            tzinfo,
+            explicit_offset=birth_utc_offset,
+            offset_field=f"{prefix}birth_utc_offset",
+            timezone_field=f"{prefix}birth_timezone",
+        )
+        first_valid = preimages[0][0].as_datetime()
+        assert first_valid is not None
+        ref_birth = _carrier_at(first_valid.astimezone(tzinfo))
 
         states: list[LunarState] = []
         padas_by_group: dict[tuple[int, int, str], list[int]] = {}
@@ -731,7 +716,7 @@ def _resolve_vedic_person_inputs(
             person_info={
                 "name": ref_birth.name,
                 "gender": gender,
-                "birth_datetime": day_start_naive.date().isoformat(),
+                "birth_datetime": civil.isoformat(),
                 "utc_datetime": None,
                 "birth_timezone": ref_birth.timezone,
                 "birth_longitude": (
@@ -1062,25 +1047,20 @@ def calculate_vedic_compatibility(
         zip(p1.lunar_states, p1.candidate_padas_by_group),
         zip(p2.lunar_states, p2.candidate_padas_by_group),
     ):
-        pada_pairs: list[tuple[int, int]]
+        pada_supports: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]
         if s1.nakshatra_index == s2.nakshatra_index and (
             len(padas1) > 1 or len(padas2) > 1
         ):
-            equal_pair = next(
-                ((pa, pb) for pa in padas1 for pb in padas2 if pa == pb),
-                None,
+            pada_supports = tuple(
+                ((first_pada,), (second_pada,))
+                for first_pada, second_pada in product(padas1, padas2)
             )
-            diff_pair = next(
-                ((pa, pb) for pa in padas1 for pb in padas2 if pa != pb),
-                None,
-            )
-            pada_pairs = [pair for pair in (equal_pair, diff_pair) if pair is not None]
         else:
-            pada_pairs = [(s1.pada, s2.pada)]
+            pada_supports = ((padas1, padas2),)
 
-        for pa, pb in pada_pairs:
-            cand_s1 = replace(s1, pada=pa)
-            cand_s2 = replace(s2, pada=pb)
+        for first_support, second_support in pada_supports:
+            cand_s1 = replace(s1, pada=first_support[0])
+            cand_s2 = replace(s2, pada=second_support[0])
             c_res = compute_ashtakoota(
                 cand_s1,
                 cand_s2,
@@ -1095,8 +1075,12 @@ def calculate_vedic_compatibility(
             bhakoot_flags.add(bool(c_doshas["bhakoot_dosha"]))
             candidates.append(
                 {
-                    "person1_lunar": _lunar_signature_with_padas(cand_s1, padas1),
-                    "person2_lunar": _lunar_signature_with_padas(cand_s2, padas2),
+                    "person1_lunar": _lunar_signature_with_padas(
+                        cand_s1, first_support
+                    ),
+                    "person2_lunar": _lunar_signature_with_padas(
+                        cand_s2, second_support
+                    ),
                     **c_res,
                 }
             )
@@ -1362,7 +1346,7 @@ def calculate_ziwei_compatibility(
             p1_probe,
             person1_birth_time_window,
             birth_utc_offset=person1_birth_utc_offset,
-            check_solar_terms=(year_boundary_policy == "lichun"),
+            boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
         )
         cands = p1_res.candidates
         if p1_res.is_single_invariant:
@@ -1405,7 +1389,7 @@ def calculate_ziwei_compatibility(
             p2_probe,
             person2_birth_time_window,
             birth_utc_offset=person2_birth_utc_offset,
-            check_solar_terms=(year_boundary_policy == "lichun"),
+            boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
         )
         cands = p2_res.candidates
         if p2_res.is_single_invariant:

@@ -232,6 +232,35 @@ def projection_syntax_issues(paths: Iterable[str]) -> list[dict[str, object]]:
     ]
 
 
+def _declares_projection_path(
+    output_model: type[BaseModel], segments: list[str]
+) -> bool:
+    candidates: list[object] = [output_model]
+    for segment in segments:
+        next_candidates: list[object] = []
+        for branch in _expand_schema_branches(candidates):
+            if isinstance(branch, type) and issubclass(branch, BaseModel):
+                if segment == "*":
+                    next_candidates.extend(
+                        field.annotation for field in branch.model_fields.values()
+                    )
+                elif (field := branch.model_fields.get(segment)) is not None:
+                    next_candidates.append(field.annotation)
+            elif segment == "*" and get_origin(branch) in (
+                list,
+                set,
+                frozenset,
+                tuple,
+                dict,
+                Mapping,
+            ):
+                next_candidates.extend(_step_schema_candidates([branch], "*"))
+        if not next_candidates:
+            return False
+        candidates = next_candidates
+    return True
+
+
 def projection_issues(
     result: dict[str, JsonValue],
     fields: list[str],
@@ -255,9 +284,10 @@ def projection_issues(
         if not is_valid_projection_path(path):
             code = "invalid_projection_path"
         else:
+            segments = path.split(".")
             code, constraints, _ = _validate_include_segments(
                 result,
-                path.split("."),
+                segments,
                 is_root=True,
                 views=views,
                 full_pattern=path,
@@ -265,6 +295,12 @@ def projection_issues(
                 include_audit_in_candidates=views is not None,
                 output_model=output_model,
             )
+            if (
+                code
+                and output_model is not None
+                and _declares_projection_path(output_model, segments)
+            ):
+                continue
         if code:
             issue: dict[str, object] = {"path": path, "code": code}
             if constraints is not None:

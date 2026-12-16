@@ -8,7 +8,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Mapping
 
-from fatebridge.utils.data import SEXAGENARY_INDEX
+from fatebridge.core.bazi.calendar import hour_stem_from_day, month_stem_from_year
+from fatebridge.utils.data import SEXAGENARY_INDEX, sexagenary_text
 
 ORDER = ("year", "month", "day", "hour")
 _GRADE_ZH_TO_EN: dict[str, str] = {
@@ -51,9 +52,36 @@ def pillar_values(payload: Mapping[str, Any]) -> list[str]:
 
 
 def input_consistency(values: list[str]) -> dict[str, Any]:
-    return {
+    valid = all(value in SEXAGENARY_INDEX for value in values)
+    context: dict[str, Any] = {
         "pillars": values,
-        "valid_sexagenary_characters": all(v in SEXAGENARY_INDEX for v in values),
+        "valid_sexagenary_characters": valid,
+    }
+    if not valid:
+        return context
+
+    year, month, day, hour = values
+    expected_month = month_stem_from_year(year[0], month[1]) + month[1]
+    hour_branch = hour[1]
+    expected_hours = [hour_stem_from_day(day[0], hour_branch) + hour_branch]
+    if hour_branch == "子":
+        next_day_stem = sexagenary_text(SEXAGENARY_INDEX[day] + 1)[0]
+        expected_hours.append(
+            hour_stem_from_day(next_day_stem, hour_branch) + hour_branch
+        )
+
+    return {
+        **context,
+        "month_pillar_consistency": {
+            "rule": "五虎遁",
+            "expected_pillars": [expected_month],
+            "matches": month == expected_month,
+        },
+        "hour_pillar_consistency": {
+            "rule": "五鼠遁",
+            "expected_pillars": expected_hours,
+            "matches": hour in expected_hours,
+        },
     }
 
 

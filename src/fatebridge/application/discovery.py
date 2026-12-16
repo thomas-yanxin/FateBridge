@@ -673,6 +673,7 @@ def _factor_shared_output_shapes(
 
     # Second pass: hoist repeated nested {...} sub-model blocks across records & #s/#m entries.
     seq_m = 1
+    brace_blocks = lru_cache(maxsize=None)(_balanced_brace_blocks)
     while True:
         block_counts: Counter[str] = Counter()
         for shape in working_shapes:
@@ -680,11 +681,11 @@ def _factor_shared_output_shapes(
                 continue
             for val in shape.values():
                 if isinstance(val, str) and "{" in val:
-                    for block in _balanced_brace_blocks(val):
+                    for block in brace_blocks(val):
                         block_counts[block] += 1
         for tok, val in shared_shapes.items():
             if "{" in val:
-                for block in _balanced_brace_blocks(val):
+                for block in brace_blocks(val):
                     if block != val:
                         block_counts[block] += 1
 

@@ -216,49 +216,30 @@ def build_native_subject(
     )
     if has_coords:
         assert longitude is not None and latitude is not None
-        use_fallback = (
-            high_latitude_fallback in {"porphyry", "whole_sign"}
-            and abs(latitude) > 66.5
-            and code in {"P", "K", "B", "T"}
-        )
-        if use_fallback:
-            fb_code = "W" if high_latitude_fallback == "whole_sign" else "O"
+        try:
             cusps, angles = ephemeris_call(
                 "houses_ex",
                 times.ut1,
                 latitude,
                 longitude,
-                fb_code.encode("ascii"),
+                code.encode("ascii"),
                 _julian_day_tt=tt,
             )
-            code = fb_code
-        else:
-            try:
-                cusps, angles = ephemeris_call(
-                    "houses_ex",
-                    times.ut1,
-                    latitude,
-                    longitude,
-                    code.encode("ascii"),
-                    _julian_day_tt=tt,
-                )
-            except house_errors as error:
-                if high_latitude_fallback in {"porphyry", "whole_sign"}:
-                    fb_code = "W" if high_latitude_fallback == "whole_sign" else "O"
-                    cusps, angles = ephemeris_call(
-                        "houses_ex",
-                        times.ut1,
-                        latitude,
-                        longitude,
-                        fb_code.encode("ascii"),
-                        _julian_day_tt=tt,
-                    )
-                    code = fb_code
-                else:
-                    raise ValueError(
-                        f"Cannot compute {code} houses at the supplied latitude "
-                        f"({type(error).__name__}); no substitute house system was used"
-                    ) from error
+        except house_errors as error:
+            if high_latitude_fallback not in {"porphyry", "whole_sign"}:
+                raise ValueError(
+                    f"Cannot compute {code} houses at the supplied latitude "
+                    f"({type(error).__name__}); no substitute house system was used"
+                ) from error
+            code = "W" if high_latitude_fallback == "whole_sign" else "O"
+            cusps, angles = ephemeris_call(
+                "houses_ex",
+                times.ut1,
+                latitude,
+                longitude,
+                code.encode("ascii"),
+                _julian_day_tt=tt,
+            )
         cusps, angles, house_axis_convention = canonical_house_geometry(
             julian_day_ut1=times.ut1,
             julian_day_tt=tt,

@@ -131,12 +131,6 @@ def _composite_chart(
         }
         h_code = code_map.get(house_system, b"P")
         try:
-            if (
-                high_latitude_fallback in {"porphyry", "whole_sign"}
-                and abs(midpoint_latitude) > 66.5
-                and house_system in {"placidus", "koch", "alcabitius", "polich_page"}
-            ):
-                raise RuntimeError("high_latitude_quadrant_degeneracy")
             cusps_raw, ascmc_raw = fast_swe_call(
                 "houses_armc", armc, midpoint_latitude, math.degrees(eps_rad), h_code
             )

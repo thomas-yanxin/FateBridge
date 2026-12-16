@@ -458,15 +458,15 @@ def build_subject(
 
 @batch_cached(
     "astro.natal_subject",
-    lambda birth_info, *, house_system="placidus", zodiac_type="tropical", high_latitude_fallback="error": (
+    lambda birth_info, *, house_system="placidus", zodiac_type="tropical", high_latitude_fallback="error", resolve_houses=True: (
         birth_info.name,
         (
             birth_info.local_datetime.isoformat()
             if birth_info.local_datetime is not None
             else None
         ),
-        getattr(birth_info, "longitude", None),
-        getattr(birth_info, "latitude", None),
+        getattr(birth_info, "longitude", None) if resolve_houses else None,
+        getattr(birth_info, "latitude", None) if resolve_houses else None,
         birth_info.timezone,
         birth_info.timezone_source,
         freeze_cache_value(birth_info.native_epoch),
@@ -482,6 +482,7 @@ def build_natal_subject(
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
     high_latitude_fallback: str = "error",
+    resolve_houses: bool = True,
 ) -> NativeSubject:
     require_resolved_birth_timezone(birth_info.timezone_source)
     return build_subject(
@@ -489,8 +490,8 @@ def build_natal_subject(
         local_datetime=(
             birth_info.local_datetime if birth_info.native_epoch is None else None
         ),
-        longitude=getattr(birth_info, "longitude", None),
-        latitude=getattr(birth_info, "latitude", None),
+        longitude=getattr(birth_info, "longitude", None) if resolve_houses else None,
+        latitude=getattr(birth_info, "latitude", None) if resolve_houses else None,
         timezone_name=birth_info.timezone,
         house_system=house_system,
         zodiac_type=zodiac_type,

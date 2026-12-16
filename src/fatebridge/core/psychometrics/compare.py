@@ -190,9 +190,14 @@ def _romantic_pairing(
     eng2 = cast(Mapping[str, JsonValue], s2["engineering_indices"])
     q1 = att1.get("quadrant")
     q2 = att2.get("quadrant")
-    same_q: bool | None = (
-        (q1 == q2) if isinstance(q1, str) and isinstance(q2, str) else None
-    )
+    candidates1 = set(cast(list[str], att1["candidate_quadrants"]))
+    candidates2 = set(cast(list[str], att2["candidate_quadrants"]))
+    same_q: bool | None = None
+    if candidates1 and candidates2:
+        if candidates1.isdisjoint(candidates2):
+            same_q = False
+        elif len(candidates1) == len(candidates2) == 1:
+            same_q = True
     anx_delta, anx_abs = _diff_pair(
         att1.get("anxiety_score"), att2.get("anxiety_score")
     )

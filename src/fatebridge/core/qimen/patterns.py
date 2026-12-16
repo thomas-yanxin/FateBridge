@@ -42,6 +42,11 @@ def qimen_civil_clock_resolution(
 DEFAULT_SEASON_PROFILE = "yanyi_vol1_verse"
 RULESET_ID = "qimen_dunjia_v3"
 
+YANYI_FIVE_NOT_MEET_VARIANTS = {
+    ("己", "乙亥"): "vol2-ji-yihai-five-not-meet",
+    ("庚", "丙戌"): "vol2-geng-bingxu-five-not-meet",
+}
+
 SEASON_PROFILES: dict[str, dict[str, Any]] = {
     "yanyi_vol1_verse": {
         "title": "卷一烟波钓叟赋九星旺相",
@@ -437,6 +442,20 @@ def _source_disagreements(
                     "status": "unresolved_scan_rule_disagreement",
                 }
             )
+    variant_case_id = YANYI_FIVE_NOT_MEET_VARIANTS.get((board["day_ganzhi"][0], hour))
+    five_not_meet = board["structure"]["five_not_meet"]
+    if variant_case_id is not None and five_not_meet:
+        result.append(
+            {
+                "case_id": variant_case_id,
+                "field": "structure.five_not_meet",
+                "source_value": False,
+                "computed_value": five_not_meet,
+                "status": "documented_rule_variant",
+                "source_title": "《遁甲演义》文渊阁四库全书本",
+                "source_section": "卷二〈五不遇〉",
+            }
+        )
     return result
 
 
@@ -673,6 +692,10 @@ def enrich_qimen_evidence(
             "title": SEASON_PROFILES[season_profile]["title"],
         },
         "lodging": {"id": board.get("lodging_policy", "kun2")},
+        "five_not_meet": {
+            "id": "same_polarity_hour_stem_controls_day_stem",
+            "title": "同阴阳时干克日干",
+        },
     }
     board["calendar_policy"] = {
         "timezone": seed.timezone,

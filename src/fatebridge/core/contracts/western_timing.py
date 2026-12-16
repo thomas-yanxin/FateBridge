@@ -646,11 +646,23 @@ class LunarReturnOutput(ReturnChart, ProjectedOutput):
     return_datetime: Annotated[str | None, FULL_FACT] = None
 
 
+class TransitBirthTimeCoverage(PartialOutput):
+    mode: Literal["birth_time_unknown", "birth_time_window"] | None = None
+    window: list[str] | None = None
+    sample_count: int | None = None
+    sampling_method: Literal["birth_window_endpoints"] | None = Field(
+        default=None,
+        description="Matches agree across the evaluated birth-time endpoints. Reported ranges span those samples only.",
+    )
+    sampled_birth_datetimes: list[str] | None = None
+    omitted: list[str] | None = None
+
+
 class TransitChartOutput(TransitChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: Literal["complete", "partial"] | None = None
     birth_time_window: dict[str, OpenJsonValue] | None = None
-    coverage: dict[str, OpenJsonValue] | None = None
+    coverage: TransitBirthTimeCoverage | None = None
     unavailable_fields: list[str] | None = None
     analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
@@ -673,6 +685,14 @@ class ChartForYearOutput(ChartForYear, ProjectedOutput):
     analysis_context: WesternTimingAnalysisContext | None = None
     analysis_type: str | None = None
     annual_profection: Annotated[ProfectionChart | None, FULL_FACT] = None
+    engine: str | None = None
+    natal_reference: NatalReference | None = None
+
+
+class SecondaryProgressionOutput(SecondaryProgressionChart, ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_context: WesternTimingAnalysisContext | None = None
+    analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
 
@@ -826,15 +846,18 @@ class PrimaryDirectionsUnifiedOutput(PrimaryDirections, ProjectedOutput):
 
 
 class WesternProgressionOutput(ProjectedOutput):
-    """Unified output contract for solar_arc and secondary_progression."""
+    """Unified output contract for the three progression modes."""
 
     run_metadata: RunMetadata | None = None
     calculation_basis: WesternCalculationBasis | None = None
     solar_ephemeris_models: list[str] | None = AUDIT_FACT
-    calculation_options: SolarArcCalculationOptions | None = None
+    calculation_options: (
+        SolarArcCalculationOptions | ProgressionCalculationOptions | None
+    ) = None
     analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     analysis_datetime: str | None = None
+    progressed_datetime: str | None = None
     location: Location | None = None
     arc_degrees: float | None = None
     ascendant: WesternPoint | None = None
@@ -842,6 +865,7 @@ class WesternProgressionOutput(ProjectedOutput):
     sun: WesternPoint | None = None
     moon: WesternPoint | None = None
     positions: dict[str, WesternPoint] | None = None
+    houses: list[ChartHouse] | None = None
     aspects: list[AspectHit] | None = None
     aspects_total_count: int | None = None
     aspects_truncated: bool | None = None

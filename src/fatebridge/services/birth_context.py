@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
 from fatebridge.core.almanac import (
+    BAZI_MONTH_START_TERMS,
     build_calendar_context,
     get_lunar_context,
     get_solar_terms_for_year,
@@ -177,24 +178,6 @@ def _solar_day_pillar_segments(
             s_label, _, _ = segments[-1]
             segments[-1] = (s_label, label, pillar)
     return segments, anchor_pillar
-
-
-_JIE_NAMES = frozenset(
-    {
-        "立春",
-        "惊蛰",
-        "清明",
-        "立夏",
-        "芒种",
-        "小暑",
-        "立秋",
-        "白露",
-        "寒露",
-        "立冬",
-        "大雪",
-        "小寒",
-    }
-)
 
 
 def _three_pillars_at_local_instant(
@@ -527,7 +510,7 @@ def _build_unknown_hour_coverage_and_candidates(
     for term in get_solar_terms_for_year(birth_date_obj.year, timezone_name):
         if not term.has_defined_local_clock:
             continue
-        if term.moment.date() == birth_date_obj and term.name in _JIE_NAMES:
+        if term.moment.date() == birth_date_obj and term.name in BAZI_MONTH_START_TERMS:
             all_jie_moments.append(term.moment)
             all_jie_terms.append((term.name, term.moment))
 

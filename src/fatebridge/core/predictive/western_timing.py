@@ -127,18 +127,22 @@ def _build_western_timing_analysis_context(
     zodiac_type: str,
     analysis_location: dict[str, Any],
     effective_house_system: str | None = None,
+    birth_time_resolved: bool = True,
 ) -> dict[str, Any]:
-    age_years = calculate_age_years(birth_info, analysis_datetime)
-    return {
+    context = {
         "name": birth_info.name,
         "birth_place": birth_info.birth_place,
-        "birth_datetime": birth_info.local_datetime.isoformat(),
         "analysis_datetime": analysis_datetime.isoformat(),
-        "age_years": round(age_years, 4),
         **house_system_fields(effective_house_system or house_system),
         "zodiac_type": normalize_zodiac_type(zodiac_type),
         "analysis_location": analysis_location,
     }
+    if birth_time_resolved:
+        context["birth_datetime"] = birth_info.local_datetime.isoformat()
+        context["age_years"] = round(
+            calculate_age_years(birth_info, analysis_datetime), 4
+        )
+    return context
 
 
 def _build_primary_direction_pair(
@@ -235,6 +239,7 @@ STANDALONE_TOOL_ANALYSIS_TYPES: dict[str, str] = {
     "lunar_return": "西占月亮返照",
     "transit_chart": "西占行运盘",
     "solar_arc": "西占太阳弧",
+    "secondary_progression": "西占次限盘",
     "chart_for_year": "西占指定年盘",
     "profection": "西占年小限",
     "primary_directions": "西占主限",
@@ -276,6 +281,7 @@ def build_western_timing_tool_payload(
     decennial_start_mode: str = "sect_light",
     decennial_order_type: str = "zodiacal",
     decennial_calendar_type: str = "calendar_360",
+    birth_time_probe: bool = False,
 ) -> dict[str, Any]:
     if tool_name not in STANDALONE_TOOL_ANALYSIS_TYPES:
         raise ValueError(f"Unsupported western timing tool: {tool_name}")
@@ -284,6 +290,7 @@ def build_western_timing_tool_payload(
         house_system=house_system,
         zodiac_type=zodiac_type,
         high_latitude_fallback=high_latitude_fallback,
+        resolve_houses=not birth_time_probe,
     )
     natal_lots = (
         build_lot_payloads(natal_subject)
@@ -292,10 +299,14 @@ def build_western_timing_tool_payload(
         and is_ascendant_resolved(natal_subject)
         else {}
     )
-    natal_reference = _build_western_timing_natal_reference(
-        natal_subject,
-        natal_lots=natal_lots,
-        point_names=TRANSIT_POINT_NAMES if tool_name == "transit_chart" else None,
+    natal_reference = (
+        None
+        if birth_time_probe
+        else _build_western_timing_natal_reference(
+            natal_subject,
+            natal_lots=natal_lots,
+            point_names=TRANSIT_POINT_NAMES if tool_name == "transit_chart" else None,
+        )
     )
     analysis_location = _resolve_western_timing_analysis_location(
         birth_info,
@@ -314,6 +325,7 @@ def build_western_timing_tool_payload(
         zodiac_type=zodiac_type,
         analysis_location=analysis_location,
         effective_house_system=effective_house_system,
+        birth_time_resolved=not birth_time_probe,
     )
 
     payload: dict[str, Any]
@@ -334,6 +346,7 @@ def build_western_timing_tool_payload(
             window_start=window_start,
             window_end=window_end,
             transit_bodies=transit_bodies,
+            birth_time_probe=birth_time_probe,
         )
     else:
         assert isinstance(birth_info, AstroBirthInfo)
@@ -353,7 +366,7 @@ def build_western_timing_tool_payload(
                 high_latitude_fallback=high_latitude_fallback,
             )
             payload = returns_payload[tool_name]
-        elif tool_name == "solar_arc":
+        elif tool_name in {"solar_arc", "secondary_progression"}:
             progression_payload = build_secondary_progression_payload(
                 birth_info,
                 natal_subject,
@@ -364,16 +377,20 @@ def build_western_timing_tool_payload(
                 max_hits=max_hits,
                 high_latitude_fallback=high_latitude_fallback,
             )
-            payload = build_solar_arc_payload(
-                natal_subject,
-                progression_payload["subject"],
-                orb_limit=orb_limit,
-                max_hits=max_hits,
-                progression_options=progression_payload["calculation_options"],
-                birth_info=birth_info,
-                window_start=window_start,
-                window_end=window_end,
-            )
+            progressed_subject = progression_payload.pop("subject")
+            if tool_name == "secondary_progression":
+                payload = progression_payload
+            else:
+                payload = build_solar_arc_payload(
+                    natal_subject,
+                    progressed_subject,
+                    orb_limit=orb_limit,
+                    max_hits=max_hits,
+                    progression_options=progression_payload["calculation_options"],
+                    birth_info=birth_info,
+                    window_start=window_start,
+                    window_end=window_end,
+                )
         elif tool_name == "primary_directions":
             payload = build_primary_directions_payload(
                 birth_info,
@@ -482,10 +499,18 @@ def build_western_timing_tool_payload(
         "analysis_type": STANDALONE_TOOL_ANALYSIS_TYPES[tool_name],
         "engine": engine_backend,
         "analysis_context": analysis_context,
-        "natal_reference": natal_reference,
+        **({"natal_reference": natal_reference} if natal_reference is not None else {}),
         **payload,
     }
     out.setdefault("calculation_basis", dict(natal_subject.calculation_basis))
+    if isinstance(birth_info, GeocentricBirthInfo) and not birth_time_probe:
+        out["status"] = "partial"
+        out["unavailable_fields"] = [
+            "natal_angles",
+            "natal_houses",
+            "natal_reference.sect",
+            "natal_reference.lots",
+        ]
     return out
 
 

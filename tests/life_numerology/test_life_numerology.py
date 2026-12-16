@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from fatebridge import run
 from fatebridge.application import execution
 from fatebridge.core.contracts.life_numerology import NumerologyOutput
 from fatebridge.core.life_numerology import (
@@ -344,6 +345,40 @@ def test_name_profile_pythagorean_vs_chaldean_and_y_vowel_rules() -> None:
         )
         breakdown = out["name_profile"]["letter_breakdown"]
         assert [entry["is_vowel"] for entry in breakdown] == expected_vowels, name
+
+
+@pytest.mark.parametrize(
+    ("composed", "decomposed", "normalized", "system", "expected"),
+    [
+        ("Ǿrn", "Ø\u0301rn", "ORN", "pythagorean", (20, 2)),
+        ("Ǿrn", "Ø\u0301rn", "ORN", "chaldean", (14, 5)),
+        ("Ǣgir", "Æ\u0304gir", "AEGIR", "pythagorean", (31, 4)),
+        ("Ǣgir", "Æ\u0304gir", "AEGIR", "chaldean", (12, 3)),
+    ],
+)
+def test_numerology_scores_canonical_spellings_equally(
+    composed: str,
+    decomposed: str,
+    normalized: str,
+    system: str,
+    expected: tuple[int, int],
+) -> None:
+    for name in (composed, decomposed, normalized):
+        result = run(
+            "numerology",
+            {
+                "birth_year": 1990,
+                "birth_month": 8,
+                "birth_day": 12,
+                "full_name": name,
+                "system": system,
+            },
+            as_of="2026-12-15T00:00:00Z",
+        )
+        profile = result["name_profile"]
+        expression = profile["expression_number"]
+        assert profile["normalized_name"] == normalized
+        assert (expression["raw_sum"], expression["value"]) == expected
 
 
 def test_timing_and_letter_transits_and_essence() -> None:

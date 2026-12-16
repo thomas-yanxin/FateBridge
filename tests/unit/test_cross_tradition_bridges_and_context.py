@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 import fatebridge
@@ -455,6 +456,65 @@ def test_three_axis_bridges_complete_partial_and_timeline_overlay() -> None:
     assert obs[0]["event_kind"] == "life_event"
     assert obs[0]["at"] == "2014-06-15T00:00:00Z"
     assert obs[0]["facts"] == {"date": "2014-06-15", "label": "graduation"}
+
+
+def test_cross_tradition_profile_delivers_degrees_within_angle_signs() -> None:
+    result = fatebridge.run(
+        "cross_tradition_profile",
+        {
+            "birth_year": 2000,
+            "birth_month": 7,
+            "birth_day": 20,
+            "birth_hour": 17,
+            "birth_minute": 42,
+            "birth_timezone": "America/New_York",
+            "birth_longitude": -73.98,
+            "birth_latitude": 40.76,
+            "traditions": ["western"],
+        },
+    )
+    western = result["traditions"]["western"]
+    assert western["ascendant"]["sign"] == "sagittarius"
+    assert western["ascendant"]["degree_in_sign"] == pytest.approx(
+        19.86379425, abs=1e-5
+    )
+    assert western["midheaven"]["sign"] == "libra"
+    assert western["midheaven"]["degree_in_sign"] == pytest.approx(
+        11.41090491, abs=1e-5
+    )
+
+
+@pytest.mark.parametrize(
+    ("at", "event_kind", "field", "expected"),
+    [
+        ("2024-02-15T04:35:59Z", "firdaria_sub", "sub_planet", "saturn"),
+        ("2024-02-15T04:36:00Z", "firdaria_sub", "sub_planet", "jupiter"),
+        ("2024-07-20T21:41:59Z", "annual_profection", "age_years", 23),
+        ("2024-07-20T21:42:00Z", "annual_profection", "age_years", 24),
+    ],
+)
+def test_cross_tradition_timeline_excludes_periods_ending_at_window_start(
+    at: str, event_kind: str, field: str, expected: str | int
+) -> None:
+    result = fatebridge.run(
+        "cross_tradition_timeline",
+        {
+            "birth_date": "2000-07-20",
+            "birth_hour": 17,
+            "birth_minute": 42,
+            "birth_timezone": "America/New_York",
+            "birth_longitude": -73.98,
+            "birth_latitude": 40.76,
+            "window_start": at,
+            "window_end": at,
+            "traditions": ["western"],
+        },
+    )
+    assert [
+        event["facts"][field]
+        for event in result["events"]
+        if event["event_kind"] == event_kind
+    ] == [expected]
 
 
 def test_four_surface_parity_for_new_cross_tradition_bridges() -> None:

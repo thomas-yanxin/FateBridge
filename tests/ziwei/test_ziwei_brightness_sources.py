@@ -2,6 +2,7 @@
 
 import pytest
 
+import fatebridge
 from fatebridge.core.ziwei.tables import lookup_star_brightness
 from fatebridge.services.ziwei import (
     calculate_ziwei_birth,
@@ -25,10 +26,53 @@ BIRTH = dict(
     use_true_solar_time=False,
 )
 TARGET = dict(analysis_year=2026, analysis_month=10, analysis_day=12, analysis_hour=10)
+IZTRO = "iztro_2_5_8"
+ADAPTED = "fatebridge_iztro_2_5_8_adapted"
 
 
-def test_iztro_and_classical_brightness_labels() -> None:
-    # Bug 1.1 fixes: 太阳@酉="平", 太阴@酉="旺", 七杀@酉="旺"
+@pytest.mark.parametrize(
+    "birth_date, star, upstream_grade, default_grade",
+    [
+        ("1999-10-15", "太阳", "陷", "平"),
+        ("1999-10-02", "太阴", "不", "旺"),
+        ("1999-10-12", "七杀", "庙", "旺"),
+    ],
+)
+def test_explicit_iztro_brightness_matches_the_published_cells(
+    birth_date: str, star: str, upstream_grade: str, default_grade: str
+) -> None:
+    """Use the published iztro 2.5.8 lib/data/stars.js and zh-CN grade labels."""
+    arguments = {
+        "birth_date": birth_date,
+        "birth_hour": 5,
+        "birth_minute": 17,
+        "birth_timezone": "Asia/Shanghai",
+        "gender": "male",
+        "use_true_solar_time": False,
+    }
+    for selector, grade, table_id, source_kind, source in (
+        (IZTRO, upstream_grade, IZTRO, "software_implementation", "iztro-2.5.8.tgz"),
+        ("rule_profile", default_grade, ADAPTED, "software_adaptation", "tables.py"),
+    ):
+        chart = fatebridge.run(
+            "ziwei_birth_chart",
+            arguments | {"brightness_source": selector},
+            include=["audit", "palaces"],
+            as_of="2026-12-15T13:00:00Z",
+        )
+        palace = next(row for row in chart["palaces"] if row["palace_branch"] == "酉")
+        observed_star = next(
+            row for row in palace["stars_detail"] if row["name"] == star
+        )
+        assert observed_star["brightness"] == grade
+        rules = chart["ruleset"]
+        assert rules["brightness_rule"] == table_id
+        assert rules["brightness_table"]["id"] == table_id
+        assert rules["brightness_table"]["source_kind"] == source_kind
+        assert rules["brightness_table"]["source_url"].endswith(source)
+
+
+def test_default_and_classical_brightness_labels() -> None:
     assert lookup_star_brightness("太阳", "酉") == "平"
     assert lookup_star_brightness("太阴", "酉") == "旺"
     assert lookup_star_brightness("七杀", "酉") == "旺"
@@ -97,8 +141,12 @@ def _remove_brightness(value):
     return value
 
 
-@pytest.mark.parametrize("profile", ["iztro_2_5_8", "quanshu_v2_excerpt"])
-def test_birth_and_horoscope_change_only_brightness_facts(profile) -> None:
+@pytest.mark.parametrize(
+    "profile, default_table", [(IZTRO, ADAPTED), ("quanshu_v2_excerpt", CLASSICAL)]
+)
+def test_birth_and_horoscope_change_only_brightness_facts(
+    profile, default_table
+) -> None:
     person = create_person_info(**BIRTH)
     omitted = calculate_ziwei_birth(person, rule_profile=profile)
     inherited = calculate_ziwei_birth(
@@ -106,7 +154,14 @@ def test_birth_and_horoscope_change_only_brightness_facts(profile) -> None:
     )
     selected = calculate_ziwei_birth(person, rule_profile=profile, brightness_source=QS)
     assert inherited == omitted
-    assert "brightness_table" not in inherited["ruleset"]
+    inherited_source = inherited["ruleset"]["brightness_table"]
+    assert inherited_source["id"] == default_table
+    assert (
+        inherited_source
+        == calculate_ziwei_rules(rule_profile=profile)["rule_catalogue"]["ruleset"][
+            "brightness_table"
+        ]
+    )
     assert _remove_brightness(inherited) == _remove_brightness(selected)
     assert selected != inherited
     source = selected["ruleset"]["brightness_table"]
@@ -131,6 +186,7 @@ def test_birth_and_horoscope_change_only_brightness_facts(profile) -> None:
     selected_timing = calculate_ziwei_horoscope(
         person, **TARGET, rule_profile=profile, brightness_source=QS
     )
+    assert default_timing["ruleset"]["brightness_table"] == inherited_source
     assert _remove_brightness(default_timing) == _remove_brightness(selected_timing)
     assert selected_timing["ruleset"]["brightness_table"] == source
     for scope in selected_timing["scopes"].values():

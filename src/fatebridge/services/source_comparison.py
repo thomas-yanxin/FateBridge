@@ -35,6 +35,7 @@ def calculate_bazi_source_compare(
     values = pillar_values(
         {"pillars": [year_pillar, month_pillar, day_pillar, hour_pillar]}
     )
+    consistency = input_consistency(values)
     pillars = {
         p: (s[0], s[1]) for p, s in zip(("year", "month", "day", "hour"), values)
     }
@@ -94,6 +95,21 @@ def calculate_bazi_source_compare(
             }
         )
 
+    for position in ("month", "hour"):
+        scope = f"{position}_pillar"
+        check = consistency.get(f"{scope}_consistency")
+        if check is not None and not check["matches"]:
+            conflicts.append(
+                {
+                    "conflict_id": f"bazi_{scope}_consistency",
+                    "scope": scope,
+                    "kind": "literal_pillar_vs_modern_rule",
+                    "computed_value": check["expected_pillars"],
+                    "reference_values": ["".join(pillars[position])],
+                    "sources": [check["rule"]],
+                }
+            )
+
     coverage: dict[str, JsonValue] = {
         "mode": "classical_source_index",
         "requested_analysis_status": top_status,
@@ -108,7 +124,7 @@ def calculate_bazi_source_compare(
         "status": top_status,
         "four_pillars": cast(JsonValue, create_pillar_dict(pillars)),
         "analysis_context": {
-            **input_consistency(values),
+            **consistency,
             "input_kind": "literal_four_pillars",
             "birth_datetime_reconstructed": False,
         },

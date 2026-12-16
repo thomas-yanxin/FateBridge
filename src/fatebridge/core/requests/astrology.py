@@ -212,7 +212,7 @@ class AstroGermanyRequest(AstroSpecialtyRequest):
 
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
         default="error",
-        description="Fallback when quadrant houses fail at |lat| >= 66.5°: error (default), porphyry, or whole_sign.",
+        description="Fallback when the requested quadrant houses cannot be computed: error (default), porphyry, or whole_sign.",
     )
     dial_degrees: Literal["90", "22.5"] = Field(
         default="90",
@@ -485,7 +485,7 @@ class AstroNatalChartRequest(AstroChartRequest):
     )
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
         default="error",
-        description="Fallback when quadrant houses fail at high latitudes (|lat| >= 66.5°): error (default), porphyry, or whole_sign.",
+        description="Fallback when the requested quadrant houses cannot be computed: error (default), porphyry, or whole_sign.",
     )
     max_aspects: int | None = Field(
         default=None,

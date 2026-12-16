@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+import fatebridge
 from fatebridge.core.contracts.rectification import BirthTimeRectificationOutput
 from fatebridge.core.rectification import (
     build_shichen_slots,
@@ -383,3 +384,103 @@ def test_rectification_full_day_late_zi_and_lichun_split() -> None:
     }
     assert ("癸卯", "乙丑") in win_ym
     assert ("甲辰", "丙寅") in win_ym
+
+
+@pytest.mark.parametrize("use_true_solar_time", [False, True])
+def test_rectification_keeps_both_utc_instants_and_event_rows(
+    use_true_solar_time: bool,
+) -> None:
+    request = {
+        "birth_date": "2024-11-03",
+        "birth_timezone": "America/New_York",
+        "birth_time_window": ["01:30", "01:30"],
+        "birth_longitude": -73.98,
+        "birth_latitude": 40.76,
+        "use_true_solar_time": use_true_solar_time,
+        "traditions": ["western"],
+        "life_events": [{"date": "2025-08-09"}],
+    }
+    result = fatebridge.run("birth_time_rectification", request, include=["candidates"])
+    candidates = result["candidates"]
+    assert [row["local_datetime"] for row in candidates] == [
+        "2024-11-03T01:30:00-04:00",
+        "2024-11-03T01:30:00-05:00",
+    ]
+    ids = [row["slot_id"] for row in candidates]
+    assert len(set(ids)) == 2
+    assert [row["slot_id"] for row in result["event_hits"][0]["candidate_hits"]] == ids
+    assert (
+        abs(
+            candidates[0]["western"]["mc_longitude"]
+            - candidates[1]["western"]["mc_longitude"]
+        )
+        > 10
+    )
+
+    selected = fatebridge.run(
+        "birth_time_rectification",
+        request | {"birth_utc_offset": "-05:00"},
+        include=["candidates"],
+    )
+    assert [row["local_datetime"] for row in selected["candidates"]] == [
+        "2024-11-03T01:30:00-05:00"
+    ]
+
+
+def test_rectification_keeps_fold_inside_a_wider_shichen() -> None:
+    result = fatebridge.run(
+        "birth_time_rectification",
+        {
+            "birth_date": "2024-11-03",
+            "birth_timezone": "America/New_York",
+            "birth_time_window": ["01:45", "02:59"],
+            "traditions": ["bazi"],
+        },
+        include=["candidates"],
+    )
+    clocks = [row["local_datetime"] for row in result["candidates"]]
+    assert len(clocks) == 2
+    assert [clock[-6:] for clock in clocks] == ["-04:00", "-05:00"]
+
+
+@pytest.mark.parametrize(
+    ("birth_date", "zone", "minute"),
+    [
+        ("2024-03-10", "America/New_York", "02:30"),
+        ("2011-12-30", "Pacific/Apia", "11:00"),
+    ],
+)
+def test_rectification_rejects_a_window_without_a_civil_instant(
+    birth_date: str,
+    zone: str,
+    minute: str,
+) -> None:
+    result = fatebridge.run(
+        "birth_time_rectification",
+        {
+            "birth_date": birth_date,
+            "birth_timezone": zone,
+            "birth_time_window": [minute, minute],
+            "traditions": ["bazi"],
+        },
+    )
+    assert result["issues"][0]["code"] == "nonexistent_local_time"
+
+
+def test_rectification_keeps_event_with_a_nonexistent_noon() -> None:
+    result = fatebridge.run(
+        "birth_time_rectification",
+        {
+            "birth_date": "1999-01-15",
+            "birth_timezone": "Africa/Khartoum",
+            "birth_time_window": ["11:00", "11:00"],
+            "gender": "male",
+            "traditions": ["bazi"],
+            "life_events": [{"date": "2000-01-15"}],
+        },
+    )
+    assert result["status"] == "partial"
+    event = result["event_hits"][0]
+    assert event["date"] == "2000-01-15"
+    assert event["anchor_status"] == "nonexistent_local_time"
+    assert "candidate_hits" not in event

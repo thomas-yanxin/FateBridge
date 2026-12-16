@@ -49,6 +49,7 @@ from fatebridge.core.astro.ephemeris import _swisseph_planet_state, fast_swe_cal
 from fatebridge.core.astro.equatorial_directions import (
     PRIMARY_DIRECTION_TIME_KEY_RATES,
     build_primary_direction_equatorial_context,
+    directed_midheaven_longitude,
     primary_direction_houses_armc,
 )
 from fatebridge.core.astro.geometry import (
@@ -58,7 +59,6 @@ from fatebridge.core.astro.geometry import (
     native_lahiri_ayanamsha,
     normalize_angle,
     oblique_ascension_for_longitude,
-    project_equatorial_to_ecliptic,
 )
 from fatebridge.core.astro.house_axes import canonical_house_geometry
 from fatebridge.core.astro.iers_ut1 import active_ut1
@@ -799,51 +799,73 @@ def _oa_bound_segments_from(
     longitude_origin: float = 0.0,
     zodiac_offset: float = 0.0,
 ) -> tuple[float, list[dict[str, Any]]] | None:
-    """Walk span_oa_degrees of Oblique Ascension forward from asc_longitude through Egyptian bounds."""
-    origin_oa = oblique_ascension_for_longitude(
-        asc_longitude,
-        latitude=latitude,
-        obliquity=obliquity,
-        longitude_origin=longitude_origin,
-        zodiac_offset=zodiac_offset,
-    )
-    if origin_oa is None:
-        return None
-    segments: list[dict[str, Any]] = []
-    cursor_lon = Fraction(asc_longitude) % 360
-    enter_oa = 0.0
-    prev_oa = origin_oa
-    guard = 0
-    while enter_oa < span_oa_degrees and guard < 200:
-        guard += 1
-        sign_name = SIGNS[int(cursor_lon // 30)]
-        degree_in_sign = cursor_lon % 30
-        bound = resolve_egyptian_bound(sign_name, float(degree_in_sign))
-        to_boundary = Fraction(bound["segment_end_degree"]) - degree_in_sign
-        next_lon = (cursor_lon + to_boundary) % 360
-        next_oa = oblique_ascension_for_longitude(
-            float(next_lon),
+    """Walk the rising intersection forward in oblique ascension.
+
+    Its longitude reverses inside a polar branch and jumps at a tangency.
+    Egyptian term edges are whole degrees.
+    """
+
+    def oa_for(longitude: float) -> float | None:
+        return oblique_ascension_for_longitude(
+            longitude,
             latitude=latitude,
             obliquity=obliquity,
             longitude_origin=longitude_origin,
             zodiac_offset=zodiac_offset,
         )
-        if next_oa is None:
+
+    origin_oa = oa_for(asc_longitude)
+    if origin_oa is None:
+        return None
+    cursor_lon = Fraction(asc_longitude) % 360
+    tilt = math.tan(math.radians(latitude)) * math.tan(math.radians(obliquity))
+    descending = tilt * math.cos(math.radians(origin_oa)) > 1.0
+    if abs(tilt) >= 1.0:
+        tangent = math.degrees(math.acos(1.0 / tilt))
+        next_tangent = min(
+            (tangent - origin_oa) % 360.0, (-tangent - origin_oa) % 360.0
+        )
+        if span_oa_degrees > next_tangent:
             return None
-        step_oa = (next_oa - prev_oa) % 360.0
-        if step_oa <= 0.0:
+    if descending:
+        origin_sign = int(cursor_lon // 30)
+        origin_bound = resolve_egyptian_bound(
+            SIGNS[origin_sign], float(cursor_lon % 30)
+        )
+        if oa_for(origin_sign * 30 + origin_bound["segment_end_degree"]) is None:
+            return None
+
+    segments: list[dict[str, Any]] = []
+    enter_oa = 0.0
+    while enter_oa < span_oa_degrees:
+        point_inside = (math.ceil(cursor_lon) - 1) % 360 if descending else cursor_lon
+        sign_index = int(point_inside // 30)
+        sign_name = SIGNS[sign_index]
+        bound = resolve_egyptian_bound(sign_name, float(point_inside % 30))
+        edge = (
+            bound["segment_start_degree"] if descending else bound["segment_end_degree"]
+        )
+        next_lon = (sign_index * 30 + Fraction(edge)) % 360
+        next_oa = oa_for(float(next_lon))
+        if next_oa is None and not descending:
+            return None
+        exit_oa = (
+            span_oa_degrees
+            if next_oa is None
+            else min((next_oa - origin_oa) % 360.0, span_oa_degrees)
+        )
+        if exit_oa <= enter_oa:
             return None
         segments.append(
             {
                 "bound": bound,
                 "sign": sign_name,
                 "enter_arc": enter_oa,
-                "exit_arc": min(enter_oa + step_oa, span_oa_degrees),
+                "exit_arc": exit_oa,
             }
         )
-        enter_oa += step_oa
+        enter_oa = exit_oa
         cursor_lon = next_lon
-        prev_oa = next_oa
     return origin_oa, segments
 
 
@@ -2361,14 +2383,12 @@ def scan_planetary_arc_events(
                     )
                     lon_val = asc_lon if arc_source == "ascendant" else mc_lon
                 else:
-                    mc_lon, _ = project_equatorial_to_ecliptic(
-                        prog_armc,
-                        0.0,
+                    lon_val = directed_midheaven_longitude(
+                        armc=prog_armc,
                         obliquity=pd_ctx.obliquity,
                         longitude_origin=pd_ctx.longitude_origin,
                         zodiac_offset=offset,
                     )
-                    lon_val = mc_lon
                 return (float(lon_val) - natal_src_lon) % 360.0
 
         else:

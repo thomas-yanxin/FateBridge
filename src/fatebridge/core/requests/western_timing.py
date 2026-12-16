@@ -483,11 +483,31 @@ class WesternAspectTimingRequest(
 
 
 class WesternProgressionRequest(WesternAspectTimingRequest):
-    """Unified request model for solar_arc and secondary_progression."""
+    """Request for a solar arc, secondary progression, or given-year chart."""
 
-    technique: Literal["solar_arc", "secondary_progression"] = Field(
-        description="西占推进技法：solar_arc（太阳弧推进）或 secondary_progression（次限指定年盘）"
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "secondary_progression uses the natal location and does not accept window_start or window_end",
     )
+
+    technique: Literal["solar_arc", "secondary_progression", "given_year"] = Field(
+        description=(
+            "solar_arc（太阳弧推进）、secondary_progression（日换年次限盘）或 "
+            "given_year（分析日盘及年、月小限）"
+        )
+    )
+
+    @model_validator(mode="after")
+    def _validate_secondary_progression_window(self) -> WesternProgressionRequest:
+        if self.technique == "secondary_progression" and (
+            self.window_start is not None or self.window_end is not None
+        ):
+            path = "window_start" if self.window_start is not None else "window_end"
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                f"{path} 仅可用于 technique='solar_arc' 或 'given_year'",
+                {"path": path},
+            )
+        return self
 
 
 _OUTER_TRANSIT_BODIES = frozenset({"jupiter", "saturn", "uranus", "neptune", "pluto"})
@@ -544,6 +564,12 @@ class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
         return self
 
 
+_TRANSIT_WINDOW_CLOCK = (
+    "A date or datetime without an offset is interpreted in UTC. "
+    "Use an explicit UTC offset for a local time."
+)
+
+
 class WesternTransitRequest(
     BirthTimeWindowMixin,
     OptionalUnknownBirthHourMixin,
@@ -557,12 +583,24 @@ class WesternTransitRequest(
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "window >366d (up to 5y) requires transit_bodies restricted to jupiter..pluto",
+        "window_start and window_end use UTC unless given an explicit offset",
     )
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=5,
         default_span_days=30,
         conditional_note="<=366d unless outer-only transit_bodies",
+    )
+
+    window_start: str | None = Field(
+        default=None,
+        description="Inclusive ISO date or datetime. A date starts at UTC midnight. "
+        + _TRANSIT_WINDOW_CLOCK,
+    )
+    window_end: str | None = Field(
+        default=None,
+        description="Inclusive ISO date or datetime. A date ends at the end of its UTC day. "
+        + _TRANSIT_WINDOW_CLOCK,
     )
 
     transit_bodies: list[TransitBodyName] | None = Field(

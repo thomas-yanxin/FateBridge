@@ -41,7 +41,7 @@ class BaziSourceCompareRequest(FateBridgeBaseRequest):
         min_length=2,
         max_length=2,
         pattern=LITERAL_PILLAR_PATTERN,
-        description="原样时柱；必须已经明确，不能猜生时或套示例",
+        description="原样时柱，必须已经明确。按日干另行核对，不推造出生时间。",
     )
 
     @field_validator("year_pillar", "month_pillar", "day_pillar", "hour_pillar")

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from fatebridge.application.execution import result_is_error
 from fatebridge.cli import run
@@ -129,6 +130,11 @@ def test_discover_flat_tool_emits_schema_and_example(
     assert brief_info["tool"] == "bazi_birth_chart"
     assert "input" in brief_info and "output_shape" in brief_info
     assert "input_schema" not in brief_info
+    assert "birth_year" not in brief_info["input"]["required"]
+    assert (
+        "provide birth_date or birth_year + birth_month + birth_day"
+        in brief_info["input"]["constraints"]
+    )
 
     # `--detail full` omits output_schema by default; `--include-output-schema` appends it.
     code = run(["discover", "bazi_birth_chart", "--detail", "full"])
@@ -143,7 +149,12 @@ def test_discover_flat_tool_emits_schema_and_example(
     assert info["surfaces"]["cli"] is True
     assert info["surfaces"]["rest"] == "/api/bazi/birth-chart"
     assert info["input_schema"]["properties"]["birth_year"]["type"] == "integer"
-    assert "birth_year" in info["input_schema"]["required"]
+    date_schema = Draft202012Validator(info["input_schema"])
+    assert date_schema.is_valid({"birth_date": "1990-05-15", "birth_time": "10:30"})
+    assert date_schema.is_valid({"birth_year": 1990, "birth_month": 5, "birth_day": 15})
+    assert not date_schema.is_valid({"birth_year": 1990, "birth_month": 5})
+    assert not date_schema.is_valid({"birth_date": None})
+    assert not date_schema.is_valid({"birth_date": ""})
     assert "output_schema" not in info
     assert info["cli_example"].startswith("fatebridge bazi_birth_chart")
     assert "--birth-year" in info["cli_example"]
@@ -160,6 +171,18 @@ def test_discover_flat_tool_emits_schema_and_example(
     assert code_with_out == 0
     info_with_out = json.loads(capsys.readouterr().out)["tools"][0]
     assert isinstance(info_with_out["output_schema"], dict)
+
+
+def test_discover_required_birth_clock_accepts_time_shorthand(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert run(["discover", "western_timing", "--detail", "full"]) == 0
+    contract = json.loads(capsys.readouterr().out)["tools"][0]
+    validator = Draft202012Validator(contract["input_schema"])
+    assert validator.is_valid({"birth_date": "1990-05-15", "birth_time": "10:30"})
+    assert validator.is_valid({"birth_date": "1990-05-15", "birth_hour": 10})
+    assert not validator.is_valid({"birth_date": "1990-05-15"})
+    assert not validator.is_valid({"birth_date": "1990-05-15", "birth_time": None})
 
 
 def test_discover_relationship_tool_lists_shared_surface(

@@ -160,6 +160,16 @@ def geomagnetic_reference(
                 "denominator": str(angle.denominator),
             },
         )
+    uncertainty_reason: str | None
+    if chosen != "wmm2025_v1":
+        uncertainty_reason = "model_uncertainty_not_provided"
+    elif req.height_km_wgs84 != 0.0:
+        uncertainty_reason = "outside_wgs84_ellipsoid_surface"
+    elif value.h <= 0.0:
+        uncertainty_reason = "zero_horizontal_intensity"
+    else:
+        uncertainty_reason = None
+    uncertainty_available = uncertainty_reason is None
     return {
         "calculation_status": "complete",
         "selected_model_id": chosen,
@@ -175,10 +185,20 @@ def geomagnetic_reference(
             "declination_usable_as_heading_reference": unavailable is None,
         },
         "uncertainty": {
-            "interpretation": "one_sigma_at_earth_surface_not_hard_bound",
-            "model_basis": "wmm2025_global_surface_error_formula",
+            "status": "available" if uncertainty_available else "unavailable",
+            "unavailable_reason": uncertainty_reason,
+            "interpretation": (
+                "one_sigma_at_wgs84_ellipsoid_surface_not_hard_bound"
+                if uncertainty_available
+                else None
+            ),
+            "model_basis": (
+                "wmm2025_global_surface_error_formula"
+                if uncertainty_available
+                else None
+            ),
             "declination_degrees": (
-                math.hypot(0.26, 5417 / value.h) if value.h > 0 else None
+                math.hypot(0.26, 5417 / value.h) if uncertainty_available else None
             ),
         },
         "conversion": conversion,

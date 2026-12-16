@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+import fatebridge
 from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.examples import (
     evidence_views,
@@ -16,6 +17,7 @@ from fatebridge.application.examples import (
 )
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.core.astro.utc_policy import leap_table
 from fatebridge.services.tool_catalog import all_catalog
 
 _CHINESE_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -406,6 +408,55 @@ def test_solar_terms_for_year_filtered_supports_audit_view() -> None:
     assert all("civil_point" in term for term in included["solar_terms"])
 
 
+@pytest.mark.parametrize(
+    "year, month, day, term_name, projected",
+    [(2021, 12, 21, "冬至", False), (2084, 3, 19, "春分", True)],
+)
+def test_calendar_term_discloses_future_civil_projection(
+    monkeypatch: pytest.MonkeyPatch,
+    year: int,
+    month: int,
+    day: int,
+    term_name: str,
+    projected: bool,
+) -> None:
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "analytic")
+    annual_input = {
+        "analysis_year": year,
+        "analysis_timezone": "Asia/Hong_Kong",
+        "jieqis": [term_name],
+    }
+    lunar_input = {
+        "analysis_year": year,
+        "analysis_month": month,
+        "analysis_day": day,
+        "analysis_hour": 12,
+        "analysis_timezone": "Asia/Hong_Kong",
+        "use_true_solar_time": False,
+    }
+    for audit in (False, True):
+        annual = fatebridge.run(
+            "solar_terms_for_year", annual_input, include=["audit"] if audit else None
+        )
+        lunar = fatebridge.run(
+            "lunar_calendar_time",
+            lunar_input,
+            include=["audit", "calendar_basis"] if audit else None,
+        )
+        term = annual["solar_terms"][0]
+        assert term["name"] == term_name
+        assert lunar["lunar_calendar"]["next_jieqi"] == term
+        if audit:
+            assert lunar["calendar_context"]["next_solar_term"] == term
+        assert ("civil_point" in term) is audit
+        if projected:
+            assert term["assumed_tt_minus_utc_seconds"] == pytest.approx(
+                32.184 + leap_table()["entries"][-1]["tai_minus_utc_seconds"]
+            )
+        else:
+            assert "assumed_tt_minus_utc_seconds" not in term
+
+
 def test_bazi_timing_windows_reject_mixed_naive_and_aware_bounds() -> None:
     hourly_spec = SPECS["bazi_timing"]
     base_hourly = {**(example_input(hourly_spec) or {}), "scope": "hourly"}
@@ -662,6 +713,53 @@ def test_bazi_timing_birth_time_sensitivity_slimming_preserves_decision_entropy(
     assert "birth_time_sensitivity" not in (
         included_out["run_metadata"].get("omitted_views") or []
     )
+
+
+def test_eastern_window_splits_only_at_the_requested_calendar_boundary() -> None:
+    common = {
+        "birth_timezone": "Asia/Shanghai",
+        "birth_place": "北京",
+        "birth_longitude": 116.4,
+        "gender": "female",
+        "use_true_solar_time": False,
+    }
+    equinox = common | {
+        "birth_date": "2024-03-20",
+        "birth_time_window": ["11:01", "11:15"],
+    }
+    bazi = fatebridge.run("bazi_birth_chart", equinox)
+    assert bazi["status"] == "complete"
+    assert bazi["four_pillars"]["hour"] == {"stem": "戊", "branch": "午"}
+    ziwei = fatebridge.run(
+        "ziwei_birth_chart", equinox | {"year_boundary_policy": "lichun"}
+    )
+    assert ziwei["status"] == "complete"
+    assert ziwei["ming_gong"]["branch"] == ziwei["shen_gong"]["branch"] == "酉"
+
+    jingzhe = common | {
+        "birth_date": "2024-03-05",
+        "birth_time_window": ["10:16", "10:30"],
+    }
+    bazi = fatebridge.run("bazi_birth_chart", jingzhe)
+    assert bazi["coverage"]["boundary_sensitive_pillars"] == ["month"]
+    assert {row["month"] for row in bazi["coverage"]["three_pillar_candidates"]} == {
+        "丙寅",
+        "丁卯",
+    }
+    ziwei = fatebridge.run(
+        "ziwei_birth_chart", jingzhe | {"year_boundary_policy": "lichun"}
+    )
+    assert ziwei["status"] == "complete"
+
+    lichun = common | {
+        "birth_date": "2024-02-04",
+        "birth_time_window": ["16:20", "16:35"],
+    }
+    ziwei = fatebridge.run(
+        "ziwei_birth_chart", lichun | {"year_boundary_policy": "lichun"}
+    )
+    assert ziwei["status"] == "partial"
+    assert "year_stem" in ziwei["coverage"]["boundary_sensitive_fields"]
 
 
 def test_bazi_monthly_timing_36_months_window() -> None:

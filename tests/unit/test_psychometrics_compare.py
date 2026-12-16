@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from fatebridge import run
 from fatebridge.core.contracts.compatibility_extended import PsychometricsCompareOutput
 from fatebridge.core.psychometrics.enneagram import TOTAL_ITEMS as ENNEAGRAM_ITEMS
 from fatebridge.core.psychometrics.ipip_big_five import TOTAL_ITEMS as IPIP_ITEMS
@@ -91,8 +92,29 @@ def test_psychometrics_compare_romantic_competence_quadrants() -> None:
     pairing = res["structural_pairing"]
     assert pairing["person1_quadrant"] == "secure"
     assert pairing["person2_quadrant"] == "borderline"
-    assert pairing["same_quadrant"] is False
+    assert pairing["same_quadrant"] is None
     assert pairing["anxiety_abs_delta"] == round(abs(pairing["anxiety_delta"]), 4)
+
+
+@pytest.mark.parametrize("swap", [False, True])
+def test_psychometrics_compare_disjoint_borderline_quadrants(swap: bool) -> None:
+    lower = _uniform_answers(ROMANTIC_ITEMS, 3)
+    upper = lower.copy()
+    lower.update({2: 5, 7: 1, 12: 5, 17: 1, 22: 5, 27: 1})
+    upper.update({2: 1, 7: 5, 12: 1, 17: 5, 22: 1, 27: 5})
+    first, second = (upper, lower) if swap else (lower, upper)
+    result = run(
+        "psychometrics_compare",
+        {
+            "scale": "romantic_competence",
+            "person1_answers": first,
+            "person2_answers": second,
+        },
+        include=["*"],
+    )
+    pairing = result["structural_pairing"]
+    assert pairing["person1_quadrant"] == pairing["person2_quadrant"] == "borderline"
+    assert pairing["same_quadrant"] is False
 
 
 def test_psychometrics_compare_enneagram_centers_and_partial() -> None:

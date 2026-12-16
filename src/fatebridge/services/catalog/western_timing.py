@@ -177,7 +177,8 @@ def _validate_western_progression_output(
         "technique",
         {
             "solar_arc": (_OUT_MODULE, "SolarArcOutput"),
-            "secondary_progression": (_OUT_MODULE, "ChartForYearOutput"),
+            "secondary_progression": (_OUT_MODULE, "SecondaryProgressionOutput"),
+            "given_year": (_OUT_MODULE, "ChartForYearOutput"),
         },
         result,
         request,
@@ -414,7 +415,7 @@ SPECS: list[ToolSpec] = [
             _REQ_MODULE, "WesternProgressionRequest"
         ),
         output_model_loader=request_model_ref(_OUT_MODULE, "WesternProgressionOutput"),
-        summary="西占推进法统一入口：technique='solar_arc'（太阳弧推进）或 'secondary_progression'（次限指定年盘）。",
+        summary="西占太阳弧推进、日换年次限盘与指定年盘（分析日盘及年、月小限）。",
         operation_label_zh="西占推进法",
         tradition="western",
         epistemic_class="symbolic_astronomical",
