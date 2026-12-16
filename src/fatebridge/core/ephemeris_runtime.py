@@ -18,12 +18,13 @@ from __future__ import annotations
 
 import os
 from contextlib import contextmanager
-from functools import lru_cache, partial
+from functools import lru_cache
 from pathlib import Path
 from threading import RLock, local
 from typing import Any, Iterator
 
 from fatebridge.core.astro_models import native_rotation_call
+from fatebridge.core.batch_cache import get_active_batch_cache
 from fatebridge.core.compressed_ephemeris import compressed_endpoint_call
 from fatebridge.core.ephemeris_download import (
     ensure_swiss_ephemeris,
@@ -114,6 +115,7 @@ def has_swiss_data_files() -> bool:
         )
 
 
+@lru_cache(maxsize=32)
 def _validated_ephemeris_path(path: str | None) -> str | None:
     if path and not ephemeris_search_path_fits(path):
         raise ValueError(
@@ -248,12 +250,15 @@ def preserve_ephemeris_path(*, initialize_path: bool = True) -> Iterator[None]:
     """
     global _LAST_APPLIED_PATH
     with EPHEMERIS_LOCK:
+        depth = getattr(THREAD_STATE, "preserve_depth", 0)
+        THREAD_STATE.preserve_depth = depth + 1
         if initialize_path and swe is not None:
             _ensure_thread_ephemeris_path()
         try:
             yield
         finally:
-            if swe is not None:
+            THREAD_STATE.preserve_depth = depth
+            if swe is not None and (depth == 0 or not initialize_path):
                 selected = configured_ephemeris_path()
                 swe.set_ephe_path(selected or "")
                 signature = (id(swe), selected)
@@ -264,10 +269,10 @@ def preserve_ephemeris_path(*, initialize_path: bool = True) -> Iterator[None]:
 def _maybe_auto_download_swiss_ephemeris() -> str | None:
     global _configured_path, _auto_configured_snapshot, _LAST_APPLIED_PATH, _EPHEMERIS_GENERATION
     if (
-        swe is None
-        or os.environ.get("SE_EPHE_PATH")
+        _configured_path is not None
         or _explicit_configured_path
-        or _configured_path is not None
+        or swe is None
+        or os.environ.get("SE_EPHE_PATH")
     ):
         return _configured_path
     if not is_auto_download_enabled("se1"):
@@ -289,7 +294,7 @@ def _maybe_auto_download_swiss_ephemeris() -> str | None:
     return resolved
 
 
-def _ensure_thread_ephemeris_path() -> None:
+def _ensure_thread_ephemeris_path() -> str | None:
     global _LAST_APPLIED_PATH, _EPHEMERIS_GENERATION
     _maybe_auto_download_swiss_ephemeris()
     selected = configured_ephemeris_path()
@@ -303,6 +308,7 @@ def _ensure_thread_ephemeris_path() -> None:
         if _LAST_APPLIED_PATH != signature:
             _EPHEMERIS_GENERATION += 1
         _LAST_APPLIED_PATH = signature
+    return selected
 
 
 def solcross_tt(
@@ -318,17 +324,55 @@ def solcross_tt(
         return jd_tt, int(retflags)
 
 
+def _calc_for_rotation(tt: float, body: int, flags: int) -> Any:
+    return ephemeris_call("calc", tt, body, flags)
+
+
+def _native_invoke_ephemeris(
+    native: Any, operation: str, args: tuple[Any, ...], kwargs: dict[str, Any]
+) -> Any:
+    return native_rotation_call(
+        native, operation, args, kwargs, calculate=_calc_for_rotation
+    )
+
+
 def ephemeris_call(operation: str, *args: Any, **kwargs: Any) -> Any:
     """Run a direct Swiss Ephemeris call outside third-party path changes."""
     with EPHEMERIS_LOCK:
         if swe is None:
             raise ModuleNotFoundError("swisseph is unavailable")
-        _ensure_thread_ephemeris_path()
-        jpl = configured_jpl_file()
-        invoke = partial(
-            native_rotation_call,
-            calculate=lambda tt, body, flags: ephemeris_call("calc", tt, body, flags),
-        )
+        active_cache = get_active_batch_cache()
+        if active_cache is not None:
+            cache_key = ("_ephe_runtime_state", _EPHEMERIS_GENERATION, id(swe))
+            cached_state = active_cache.get(cache_key)
+            if isinstance(cached_state, tuple) and len(cached_state) == 2:
+                selected, jpl = cached_state
+                signature = (id(swe), selected)
+                if (
+                    getattr(THREAD_STATE, "signature", None) != signature
+                    or _LAST_APPLIED_PATH != signature
+                ):
+                    selected = _ensure_thread_ephemeris_path()
+                    jpl = configured_jpl_file()
+                    active_cache[
+                        ("_ephe_runtime_state", _EPHEMERIS_GENERATION, id(swe))
+                    ] = (
+                        selected,
+                        jpl,
+                    )
+            else:
+                selected = _ensure_thread_ephemeris_path()
+                jpl = configured_jpl_file()
+                active_cache[
+                    ("_ephe_runtime_state", _EPHEMERIS_GENERATION, id(swe))
+                ] = (
+                    selected,
+                    jpl,
+                )
+        else:
+            selected = _ensure_thread_ephemeris_path()
+            jpl = configured_jpl_file()
+        invoke = _native_invoke_ephemeris
         if jpl is None:
             return compressed_endpoint_call(
                 swe,
@@ -336,7 +380,7 @@ def ephemeris_call(operation: str, *args: Any, **kwargs: Any) -> Any:
                 args,
                 kwargs,
                 invoke,
-                configured_path=configured_ephemeris_path,
+                configured_path=lambda: selected,
             )
         try:
             args, kwargs, strict_result = prepare_jpl_call(

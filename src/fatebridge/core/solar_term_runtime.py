@@ -7,6 +7,7 @@ from typing import Any
 
 from fatebridge.core import solar_model_policy
 from fatebridge.core.astro import historical_utc, utc_policy
+from fatebridge.core.batch_cache import _BATCH_CACHE
 from fatebridge.core.ephemeris_runtime import (
     configured_ephemeris_path,
     ephemeris_generation,
@@ -56,6 +57,17 @@ def solar_term_cache_context(
     module: ModuleType | None, *, year: int | None = None, native_only: bool = False
 ) -> tuple[Any, ...]:
     """Lightweight O(1) cache key without filesystem glob/stat or json.dumps."""
+    batch_cache = _BATCH_CACHE.get()
+    if batch_cache is not None:
+        bucket = (
+            solar_model_policy.solar_year_cache_bucket(year)
+            if year is not None and not native_only
+            else None
+        )
+        cache_key = ("_solar_term_cache_context", id(module), bucket, native_only)
+        cached = batch_cache.get(cache_key)
+        if cached is not None:
+            return cached  # type: ignore[return-value]
     jpl_file = configured_jpl_file()
     mode = "native" if native_only else solar_model_policy.solar_model_policy()
     validate_solar_mode_jpl_compatibility(
@@ -70,7 +82,7 @@ def solar_term_cache_context(
             else solar_model_policy.solar_model_cache_key()
         )
     )
-    return (
+    result = (
         id(module),
         str(getattr(module, "version", "unknown")),
         configured_ephemeris_path(),
@@ -81,3 +93,6 @@ def solar_term_cache_context(
         "solar_roots_v4",
         solar_model,
     )
+    if batch_cache is not None:
+        batch_cache[cache_key] = result
+    return result

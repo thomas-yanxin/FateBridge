@@ -114,9 +114,18 @@ AUDIT_EXACT_KEYS: frozenset[str] = frozenset(
 )
 
 
-@lru_cache(maxsize=1024)
+_INTEGRITY_CACHE: dict[str, bool] = {}
+_JSON_SCALAR_TYPES = (str, int, float, bool, type(None))
+
+
 def is_integrity_field(name: str) -> bool:
-    return INTEGRITY_FIELD.search(name) is not None
+    cached = _INTEGRITY_CACHE.get(name)
+    if cached is not None:
+        return cached
+    matched = INTEGRITY_FIELD.search(name) is not None
+    if len(_INTEGRITY_CACHE) < 4096:
+        _INTEGRITY_CACHE[name] = matched
+    return matched
 
 
 def public_value(value: JsonValue) -> JsonValue:
@@ -126,6 +135,13 @@ def public_value(value: JsonValue) -> JsonValue:
     equally to full responses, projections and stored result bodies; it never
     changes source files or treats missing integrity fields as validation success.
     """
+    t = type(value)
+    if t in _JSON_SCALAR_TYPES:
+        return value
+    if t is dict:
+        return public_payload(value)  # type: ignore[arg-type]
+    if t is list:
+        return [public_value(item) for item in value]  # type: ignore[union-attr]
     if isinstance(value, dict):
         return public_payload(value)
     if isinstance(value, (list, tuple)):
@@ -134,11 +150,22 @@ def public_value(value: JsonValue) -> JsonValue:
 
 
 def public_payload(payload: dict[str, JsonValue]) -> dict[str, JsonValue]:
-    return {
-        name: public_value(value)
-        for name, value in payload.items()
-        if not is_integrity_field(name)
-    }
+    cache = _INTEGRITY_CACHE
+    scalar_types = _JSON_SCALAR_TYPES
+    out: dict[str, JsonValue] = {}
+    for name, value in payload.items():
+        if cache.get(name) or (name not in cache and is_integrity_field(name)):
+            continue
+        vt = type(value)
+        if vt in scalar_types:
+            out[name] = value
+        elif vt is dict:
+            out[name] = public_payload(value)  # type: ignore[arg-type]
+        elif vt is list:
+            out[name] = [public_value(item) for item in value]  # type: ignore[union-attr]
+        else:
+            out[name] = public_value(value)
+    return out
 
 
 def is_audit_model(model: object) -> bool:

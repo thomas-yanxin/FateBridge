@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import difflib
 from collections.abc import Iterable, Mapping
+from functools import lru_cache
 from typing import Any, Literal, get_args, get_origin
 
 from pydantic import BaseModel, JsonValue
 
 from fatebridge.application.tool_spec import ServiceResult
 from fatebridge.core.public_output import (
+    AUDIT_EXACT_KEYS,
     AUDIT_VIEW_NAME,
     is_audit_entry,
     schema_audit_paths,
@@ -521,6 +523,51 @@ def _has_nonempty_omitted_value(value: JsonValue) -> bool:
     return value is not None and value != {} and value != []
 
 
+_AUDIT_ENTRY_CANDIDATE_KEYS: frozenset[str] = AUDIT_EXACT_KEYS | frozenset(
+    {
+        "analysis_type",
+        "fold",
+        "effect_status",
+        "time_adjustment",
+        "birth_time_sensitivity",
+        "coverage",
+        "focus",
+        "scope",
+    }
+)
+
+
+@lru_cache(maxsize=256)
+def _compiled_omit_rules(
+    omit_patterns: tuple[str, ...],
+    inc_strs: tuple[str, ...],
+) -> tuple[
+    list[tuple[str, tuple[str, ...]]],
+    list[tuple[str, ...]],
+    frozenset[str],
+]:
+    omit_rules = [(pattern, tuple(pattern.split("."))) for pattern in omit_patterns]
+    inc_rules = [tuple(path.split(".")) for path in inc_strs]
+    partial_wildcards = frozenset(
+        pattern
+        for pattern in omit_patterns
+        if "*" in pattern
+        and any(
+            all(
+                x == y or x == "*" or y == "*"
+                for x, y in zip(pattern.split("."), inc.split("."))
+            )
+            for inc in inc_strs
+        )
+    )
+    return omit_rules, inc_rules, partial_wildcards
+
+
+@lru_cache(maxsize=256)
+def _compiled_split_rules(paths: tuple[str, ...]) -> list[tuple[str, ...]]:
+    return [tuple(path.split(".")) for path in paths if path]
+
+
 def _omit_node(
     node: JsonValue,
     active_omit: list[tuple[str, tuple[str, ...]]],
@@ -532,7 +579,8 @@ def _omit_node(
     if () in active_include or not active_omit:
         return node, []
 
-    if isinstance(node, dict):
+    has_inc = bool(active_include)
+    if type(node) is dict or isinstance(node, dict):
         changed = False
         out: dict[str, JsonValue] = {}
         omitted: list[str] = []
@@ -542,17 +590,26 @@ def _omit_node(
                 for pat, segs in active_omit
                 if segs and segs[0] in (key, "*")
             ]
-            next_inc = [
-                segs[1:] for segs in active_include if segs and segs[0] in (key, "*")
-            ]
+            if not next_omit:
+                out[key] = child
+                continue
+            next_inc = (
+                [segs[1:] for segs in active_include if segs and segs[0] in (key, "*")]
+                if has_inc
+                else []
+            )
             terminating = [pat for pat, segs in next_omit if not segs]
-            concrete_key_path = ".".join((*current_path, key))
-            reported_terminating = [
-                concrete_key_path if pat in partial_wildcards else pat
-                for pat in terminating
-            ]
             deeper = [(pat, segs) for pat, segs in next_omit if segs]
             if terminating:
+                concrete_key_path = ".".join((*current_path, key))
+                reported_terminating = (
+                    [
+                        concrete_key_path if pat in partial_wildcards else pat
+                        for pat in terminating
+                    ]
+                    if partial_wildcards
+                    else terminating
+                )
                 if () in next_inc:
                     if deeper:
                         remaining_inc = [segs for segs in next_inc if segs]
@@ -602,38 +659,39 @@ def _omit_node(
                     if _has_nonempty_omitted_value(child):
                         _extend_unique(omitted, reported_terminating)
             else:
-                if deeper:
-                    new_child, child_omitted = _omit_node(
-                        child,
-                        deeper,
-                        next_inc,
-                        current_path=(*current_path, key),
-                        partial_wildcards=partial_wildcards,
-                    )
-                    if (
-                        isinstance(child, dict)
-                        and child
-                        and isinstance(new_child, dict)
-                        and not new_child
-                    ):
-                        changed = True
-                        _extend_unique(omitted, child_omitted)
-                        continue
-                    if new_child is not child:
-                        changed = True
-                    out[key] = new_child
+                new_child, child_omitted = _omit_node(
+                    child,
+                    deeper,
+                    next_inc,
+                    current_path=(*current_path, key),
+                    partial_wildcards=partial_wildcards,
+                )
+                if (
+                    isinstance(child, dict)
+                    and child
+                    and isinstance(new_child, dict)
+                    and not new_child
+                ):
+                    changed = True
                     _extend_unique(omitted, child_omitted)
-                else:
-                    out[key] = child
+                    continue
+                if new_child is not child:
+                    changed = True
+                out[key] = new_child
+                _extend_unique(omitted, child_omitted)
         return (out if changed else node), omitted
 
-    if isinstance(node, list):
+    if type(node) is list or isinstance(node, list):
         next_omit = [
             (pat, segs[1:]) for pat, segs in active_omit if segs and segs[0] == "*"
         ]
         if not next_omit:
             return node, []
-        next_inc = [segs[1:] for segs in active_include if segs and segs[0] == "*"]
+        next_inc = (
+            [segs[1:] for segs in active_include if segs and segs[0] == "*"]
+            if has_inc
+            else []
+        )
         terminating = [pat for pat, segs in next_omit if not segs]
         deeper = [(pat, segs) for pat, segs in next_omit if segs]
         if terminating:
@@ -686,23 +744,16 @@ def prune_omitted_paths(
     include_paths: Iterable[str] = (),
 ) -> tuple[dict[str, JsonValue], list[str]]:
     """Copy-on-write removal of default_omit paths not un-omitted by include_paths."""
-    omit_patterns = tuple(dict.fromkeys(pattern for pattern in default_omit if pattern))
+    omit_patterns = (
+        default_omit
+        if isinstance(default_omit, tuple)
+        else tuple(dict.fromkeys(pattern for pattern in default_omit if pattern))
+    )
     if not omit_patterns:
         return result, []
-    omit_rules = [(pattern, tuple(pattern.split("."))) for pattern in omit_patterns]
     inc_strs = tuple(dict.fromkeys(path for path in include_paths if path))
-    inc_rules = [tuple(path.split(".")) for path in inc_strs]
-    partial_wildcards = frozenset(
-        pattern
-        for pattern in omit_patterns
-        if "*" in pattern
-        and any(
-            all(
-                x == y or x == "*" or y == "*"
-                for x, y in zip(pattern.split("."), inc.split("."))
-            )
-            for inc in inc_strs
-        )
+    omit_rules, inc_rules, partial_wildcards = _compiled_omit_rules(
+        omit_patterns, inc_strs
     )
     pruned, raw_omitted = _omit_node(
         result, omit_rules, inc_rules, partial_wildcards=partial_wildcards
@@ -738,7 +789,10 @@ def _prune_audit_node(
     if () in active_include:
         return node, False
 
-    if isinstance(node, dict):
+    has_inc = bool(active_include)
+    has_schema = bool(active_schema)
+    audit_candidates = _AUDIT_ENTRY_CANDIDATE_KEYS
+    if type(node) is dict or isinstance(node, dict):
         changed = False
         any_pruned = False
         out: dict[str, JsonValue] = {}
@@ -746,14 +800,24 @@ def _prune_audit_node(
             if depth == 0 and key == "run_metadata":
                 out[key] = child
                 continue
-            next_schema = [
-                segs[1:] for segs in active_schema if segs and segs[0] in (key, "*")
-            ]
-            next_inc = [
-                segs[1:] for segs in active_include if segs and segs[0] in (key, "*")
-            ]
-            schema_terminates = any(not segs for segs in next_schema)
-            if schema_terminates or is_audit_entry(key, child, depth=depth):
+            if has_schema:
+                next_schema = [
+                    segs[1:] for segs in active_schema if segs and segs[0] in (key, "*")
+                ]
+                schema_terminates = any(not segs for segs in next_schema)
+            else:
+                next_schema = []
+                schema_terminates = False
+            next_inc = (
+                [segs[1:] for segs in active_include if segs and segs[0] in (key, "*")]
+                if has_inc
+                else []
+            )
+            is_candidate = schema_terminates or (
+                (key in audit_candidates or "pdf_page" in key)
+                and is_audit_entry(key, child, depth=depth)
+            )
+            if is_candidate:
                 if () in next_inc:
                     out[key] = child
                 elif next_inc:
@@ -773,8 +837,11 @@ def _prune_audit_node(
                     any_pruned = True
                 continue
 
-            deeper_schema = [segs for segs in next_schema if segs]
-            if isinstance(child, (dict, list)):
+            ct = type(child)
+            if ct is dict or ct is list or isinstance(child, (dict, list)):
+                deeper_schema = (
+                    [segs for segs in next_schema if segs] if next_schema else []
+                )
                 new_child, child_pruned = _prune_audit_node(
                     child, deeper_schema, next_inc, depth=depth + 1
                 )
@@ -797,16 +864,25 @@ def _prune_audit_node(
                 out[key] = child
         return (out if changed else node), any_pruned
 
-    if isinstance(node, list):
-        next_schema = [segs[1:] for segs in active_schema if segs and segs[0] == "*"]
-        next_inc = [segs[1:] for segs in active_include if segs and segs[0] == "*"]
+    if type(node) is list or isinstance(node, list):
+        next_schema = (
+            [segs[1:] for segs in active_schema if segs and segs[0] == "*"]
+            if has_schema
+            else []
+        )
+        next_inc = (
+            [segs[1:] for segs in active_include if segs and segs[0] == "*"]
+            if has_inc
+            else []
+        )
         if () in next_inc:
             return node, False
         changed = False
         any_pruned = False
         out_list: list[JsonValue] = []
         for elem in node:
-            if isinstance(elem, (dict, list)):
+            et = type(elem)
+            if et is dict or et is list or isinstance(elem, (dict, list)):
                 new_elem, elem_pruned = _prune_audit_node(
                     elem, next_schema, next_inc, depth=depth + 1
                 )
@@ -829,12 +905,18 @@ def prune_audit_fields(
     include_paths: Iterable[str] = (),
 ) -> tuple[dict[str, JsonValue], bool]:
     """Copy-on-write removal of Tier-2 audit fields not explicitly included."""
-    schema_rules = [
-        tuple(path.split(".")) for path in dict.fromkeys(schema_paths) if path
-    ]
-    inc_rules = [
-        tuple(path.split(".")) for path in dict.fromkeys(include_paths) if path
-    ]
+    schema_tuple = (
+        schema_paths
+        if isinstance(schema_paths, tuple)
+        else tuple(dict.fromkeys(schema_paths))
+    )
+    inc_tuple = (
+        include_paths
+        if isinstance(include_paths, tuple)
+        else tuple(dict.fromkeys(include_paths))
+    )
+    schema_rules = _compiled_split_rules(schema_tuple) if schema_tuple else []
+    inc_rules = _compiled_split_rules(inc_tuple) if inc_tuple else []
     pruned, any_pruned = _prune_audit_node(result, schema_rules, inc_rules, depth=0)
     assert isinstance(pruned, dict)
     return pruned, any_pruned

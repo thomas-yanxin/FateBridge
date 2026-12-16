@@ -1,6 +1,6 @@
 """Per-call clock options; no process-wide clock mutation."""
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -94,3 +94,26 @@ def current_datetime(
             [{"path": issue_path, "code": "unresolved_timezone_offset"}],
         )
     return local
+
+
+_DEFAULT_OMIT: ContextVar[frozenset[str] | None] = ContextVar(
+    "fatebridge_default_omit", default=None
+)
+
+
+@contextmanager
+def default_omit_scope(
+    paths: Collection[str] | None,
+) -> Iterator[frozenset[str] | None]:
+    """Expose request-scoped default_omit paths to builders when un-projected."""
+    scoped: frozenset[str] | None = frozenset(paths) if paths else None
+    token = _DEFAULT_OMIT.set(scoped)
+    try:
+        yield scoped
+    finally:
+        _DEFAULT_OMIT.reset(token)
+
+
+def active_default_omit_paths() -> frozenset[str] | None:
+    """Return active default_omit path set for the current call, or None."""
+    return _DEFAULT_OMIT.get()

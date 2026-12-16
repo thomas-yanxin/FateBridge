@@ -45,6 +45,7 @@ from fatebridge.core.astro.western_points import (
     resolve_egyptian_bound,
 )
 from fatebridge.core.ephemeris_runtime import native_ephemeris_errors, swe
+from fatebridge.core.execution_context import active_default_omit_paths
 from fatebridge.core.predictive._common import (
     LOT_KEY_BY_POINT_NAME,
     LOT_LABELS,
@@ -858,6 +859,7 @@ def build_primary_directions_payload(
         natal_lots=natal_lots,
         window_start=window_start,
         window_end=window_end,
+        lazy_omit=active_default_omit_paths(),
     ).payload
 
 
@@ -876,6 +878,7 @@ def build_primary_direction_analysis(
     natal_lots: Mapping[str, dict[str, Any]] | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
+    lazy_omit: frozenset[str] | None = None,
 ) -> PrimaryDirectionAnalysis:
     coordinate_system, coordinate_label = primary_direction_coordinate_meta(pd_method)
     approximation, approximation_label = primary_direction_approximation_meta(pd_method)
@@ -950,46 +953,80 @@ def build_primary_direction_analysis(
     curr_coord_lots: dict[str, dict[str, Any]] = {}
     diagnostics: dict[str, dict[str, Any]] = {}
 
-    for name in [*TIMING_POINT_NAMES, *LOT_POINT_NAMES.values()]:
-        if name not in longitudes:
-            continue
-        if name in equatorial and context is not None:
-            ra, dec = equatorial[name]
-            dsa = semiarc_degrees_for_declination(birth_info.latitude, dec)
-            diagnostics[name.lower()] = {
-                "right_ascension": round(ra, 4),
-                "declination": round(dec, 4),
-                "semiarc_degrees": round(dsa, 4),
-                "circumpolar": dsa <= 0.0 or dsa >= 180.0,
-            }
-            base_val = ra
-            point_coord_sys, point_coord_lbl = "right_ascension", "赤经"
-        else:
-            base_val = longitudes[name]
-            point_coord_sys, point_coord_lbl = "ecliptic_longitude", "黄经"
-        lbl = LOT_LABELS.get(LOT_KEY_BY_POINT_NAME.get(name, ""), planet_label(name))
-        entry_n = build_primary_direction_coordinate_entry(
-            item_key=name,
-            item_label=lbl,
-            coordinate_degrees=base_val,
-            coordinate_system=point_coord_sys,
-            coordinate_label=point_coord_lbl,
+    skip_coordinates = bool(
+        lazy_omit is not None
+        and {
+            "coordinate_points",
+            "coordinate_lots",
+            "current_coordinate_points",
+            "current_coordinate_lots",
+            "coordinate_diagnostics",
+        }.issubset(lazy_omit)
+    )
+    if skip_coordinates:
+        has_coord_points = any(
+            name in longitudes and name not in LOT_KEY_BY_POINT_NAME
+            for name in [*TIMING_POINT_NAMES, *LOT_POINT_NAMES.values()]
         )
-        entry_c = build_primary_direction_coordinate_entry(
-            item_key=name,
-            item_label=lbl,
-            coordinate_degrees=base_val + current_arc,
-            coordinate_system=point_coord_sys,
-            coordinate_label=point_coord_lbl,
-            arc_applied_degrees=current_arc,
+        has_coord_lots = any(
+            name in longitudes and name in LOT_KEY_BY_POINT_NAME
+            for name in [*TIMING_POINT_NAMES, *LOT_POINT_NAMES.values()]
         )
-        if name in LOT_KEY_BY_POINT_NAME:
-            lk = LOT_KEY_BY_POINT_NAME[name]
-            coord_lots[lk] = entry_n
-            curr_coord_lots[lk] = entry_c
-        else:
-            coord_points[name.lower()] = entry_n
-            curr_coord_points[name.lower()] = entry_c
+        has_diag = any(
+            name in longitudes and name in equatorial and context is not None
+            for name in [*TIMING_POINT_NAMES, *LOT_POINT_NAMES.values()]
+        )
+        if has_coord_points:
+            coord_points = {"_omitted": {"_omitted": True}}
+            curr_coord_points = {"_omitted": {"_omitted": True}}
+        if has_coord_lots:
+            coord_lots = {"_omitted": {"_omitted": True}}
+            curr_coord_lots = {"_omitted": {"_omitted": True}}
+        if has_diag:
+            diagnostics = {"_omitted": {"_omitted": True}}
+    else:
+        for name in [*TIMING_POINT_NAMES, *LOT_POINT_NAMES.values()]:
+            if name not in longitudes:
+                continue
+            if name in equatorial and context is not None:
+                ra, dec = equatorial[name]
+                dsa = semiarc_degrees_for_declination(birth_info.latitude, dec)
+                diagnostics[name.lower()] = {
+                    "right_ascension": round(ra, 4),
+                    "declination": round(dec, 4),
+                    "semiarc_degrees": round(dsa, 4),
+                    "circumpolar": dsa <= 0.0 or dsa >= 180.0,
+                }
+                base_val = ra
+                point_coord_sys, point_coord_lbl = "right_ascension", "赤经"
+            else:
+                base_val = longitudes[name]
+                point_coord_sys, point_coord_lbl = "ecliptic_longitude", "黄经"
+            lbl = LOT_LABELS.get(
+                LOT_KEY_BY_POINT_NAME.get(name, ""), planet_label(name)
+            )
+            entry_n = build_primary_direction_coordinate_entry(
+                item_key=name,
+                item_label=lbl,
+                coordinate_degrees=base_val,
+                coordinate_system=point_coord_sys,
+                coordinate_label=point_coord_lbl,
+            )
+            entry_c = build_primary_direction_coordinate_entry(
+                item_key=name,
+                item_label=lbl,
+                coordinate_degrees=base_val + current_arc,
+                coordinate_system=point_coord_sys,
+                coordinate_label=point_coord_lbl,
+                arc_applied_degrees=current_arc,
+            )
+            if name in LOT_KEY_BY_POINT_NAME:
+                lk = LOT_KEY_BY_POINT_NAME[name]
+                coord_lots[lk] = entry_n
+                curr_coord_lots[lk] = entry_c
+            else:
+                coord_points[name.lower()] = entry_n
+                curr_coord_points[name.lower()] = entry_c
 
     promissors = [p for p in PRIMARY_DIRECTION_PROMISSORS if p in longitudes]
     significators = [
@@ -998,7 +1035,85 @@ def build_primary_direction_analysis(
         if s in longitudes
     ]
 
+    is_windowed = window_start is not None or window_end is not None
+    lazy_hits = bool(
+        not is_windowed
+        and lazy_omit is not None
+        and {"timeline", "past_window", "future_window"}.issubset(lazy_omit)
+    )
     events: list[_PrimaryDirectionEvent] = []
+    lazy_event_rows: list[
+        tuple[
+            float,
+            float,
+            str,
+            str,
+            float,
+            str,
+            str,
+            float,
+            bool,
+            str,
+            str,
+            int,
+            float,
+        ]
+    ] = []
+
+    def _materialize_hit(
+        age_years_val: float,
+        arc_deg_val: float,
+        prom_val: str,
+        sig_val: str,
+        rel_years_val: float,
+        phase_val: str,
+        phase_lbl_val: str,
+        arc_applied_val: float,
+        is_cusp_val: bool,
+        aspect_key_val: str,
+        aspect_lbl_val: str,
+        aspect_deg_val: int,
+        variant_val: float,
+    ) -> dict[str, Any]:
+        event_dt = ZonedCalendar(
+            birth_utc.shifted(timedelta(days=age_years_val * TROPICAL_YEAR_DAYS)),
+            birth_zone,
+        ).require_datetime()
+        sig_lbl_val = (
+            f"第{HOUSE_NAME_TO_NUMBER[sig_val]}宫宫头"
+            if is_cusp_val
+            else LOT_LABELS.get(
+                LOT_KEY_BY_POINT_NAME.get(sig_val, ""), planet_label(sig_val)
+            )
+        )
+        prom_lbl_val = LOT_LABELS.get(
+            LOT_KEY_BY_POINT_NAME.get(prom_val, ""), planet_label(prom_val)
+        )
+        return {
+            "arc_degrees": arc_deg_val,
+            "arc_applied_degrees": arc_applied_val,
+            "promissor": prom_val,
+            "promissor_label": prom_lbl_val,
+            "significator": sig_val,
+            "significator_label": sig_lbl_val,
+            "aspect": aspect_key_val,
+            "aspect_label": aspect_lbl_val,
+            "aspect_degree": aspect_deg_val,
+            "aspect_variant_degrees": variant_val,
+            "event_age_years": age_years_val,
+            "event_datetime": format_local_time_or_utc(event_dt, timespec="seconds"),
+            "direction_mode": direction_label,
+            "direction_mode_label": direction_label_zh,
+            "pd_direction_mode": direction_mode,
+            "coordinate_system": coordinate_system,
+            "coordinate_label": coordinate_label,
+            "relative_years_from_current": rel_years_val,
+            "relative_arc_from_current": arc_applied_val - current_arc,
+            "timing_phase": phase_val,
+            "timing_phase_label": phase_lbl_val,
+            "distance_from_current_years": abs(rel_years_val),
+        }
+
     skipped_circumpolar: list[dict[str, str]] = []
     seen_hits: set[tuple[str, str, str, float]] = set()
     canon_method = pd_method
@@ -1136,96 +1251,115 @@ def build_primary_direction_analysis(
                     if dedupe in seen_hits:
                         continue
                     seen_hits.add(dedupe)
-                    event_dt = ZonedCalendar(
-                        birth_utc.shifted(
-                            timedelta(days=age_years * TROPICAL_YEAR_DAYS)
-                        ),
-                        birth_zone,
-                    ).require_datetime()
                     rel_years = age_years - current_age
                     phase, phase_lbl = primary_direction_timing_phase(rel_years)
                     arc_applied = -arc_deg if pd_type == "converse" else arc_deg
-                    sig_lbl = (
-                        f"第{HOUSE_NAME_TO_NUMBER[sig]}宫宫头"
-                        if is_cusp_sig
-                        else LOT_LABELS.get(
-                            LOT_KEY_BY_POINT_NAME.get(sig, ""), planet_label(sig)
+                    if lazy_hits:
+                        lazy_event_rows.append(
+                            (
+                                age_years,
+                                arc_deg,
+                                prom,
+                                sig,
+                                rel_years,
+                                phase,
+                                phase_lbl,
+                                arc_applied,
+                                is_cusp_sig,
+                                aspect_key,
+                                aspect_label_text,
+                                aspect_deg,
+                                variant,
+                            )
                         )
-                    )
-                    prom_lbl = LOT_LABELS.get(
-                        LOT_KEY_BY_POINT_NAME.get(prom, ""), planet_label(prom)
-                    )
-                    hit_payload: dict[str, Any] = {
-                        "arc_degrees": arc_deg,
-                        "arc_applied_degrees": arc_applied,
-                        "promissor": prom,
-                        "promissor_label": prom_lbl,
-                        "significator": sig,
-                        "significator_label": sig_lbl,
-                        "aspect": aspect_key,
-                        "aspect_label": aspect_label_text,
-                        "aspect_degree": aspect_deg,
-                        "aspect_variant_degrees": variant,
-                        "event_age_years": age_years,
-                        "event_datetime": format_local_time_or_utc(
-                            event_dt, timespec="seconds"
-                        ),
-                        "direction_mode": direction_label,
-                        "direction_mode_label": direction_label_zh,
-                        "pd_direction_mode": direction_mode,
-                        "coordinate_system": coordinate_system,
-                        "coordinate_label": coordinate_label,
-                        "relative_years_from_current": rel_years,
-                        "relative_arc_from_current": arc_applied - current_arc,
-                        "timing_phase": phase,
-                        "timing_phase_label": phase_lbl,
-                        "distance_from_current_years": abs(rel_years),
-                    }
-                    events.append(
-                        _PrimaryDirectionEvent(
-                            (age_years, arc_deg, prom, sig),
+                    else:
+                        hit_payload = _materialize_hit(
+                            age_years,
+                            arc_deg,
+                            prom,
+                            sig,
                             rel_years,
-                            hit_payload,
+                            phase,
+                            phase_lbl,
+                            arc_applied,
+                            is_cusp_sig,
+                            aspect_key,
+                            aspect_label_text,
+                            aspect_deg,
+                            variant,
                         )
-                    )
+                        events.append(
+                            _PrimaryDirectionEvent(
+                                (age_years, arc_deg, prom, sig),
+                                rel_years,
+                                hit_payload,
+                            )
+                        )
 
-    events.sort(key=lambda item: item.chronological_key)
-    full_timeline = [e.payload for e in events]
-    total_timeline_count = len(full_timeline)
-    is_windowed = window_start is not None or window_end is not None
-    if is_windowed:
-        timeline = [
-            item
-            for item in full_timeline
-            if overlaps_window(
-                item["event_datetime"],
-                item["event_datetime"],
-                window_start,
-                window_end,
-            )
+    if lazy_hits:
+        lazy_event_rows.sort(key=lambda row: (row[0], row[1], row[2], row[3]))
+        total_timeline_count = len(lazy_event_rows)
+        all_prox_rows = sorted(
+            lazy_event_rows, key=lambda row: (abs(row[4]), row[0], row[1])
+        )
+        current_window = [
+            _materialize_hit(*row) for row in all_prox_rows[:current_window_size]
         ]
+        current_window_total_count = total_timeline_count
+        past_window_total_count = sum(1 for row in lazy_event_rows if row[5] == "past")
+        future_window_total_count = sum(
+            1 for row in lazy_event_rows if row[5] in ("future", "exact")
+        )
+        all_exact_rows = sorted(
+            (row for row in lazy_event_rows if row[5] == "exact"),
+            key=lambda row: (abs(row[4]), row[0], row[1]),
+        )
+        exact_window = [
+            _materialize_hit(*row) for row in all_exact_rows[:current_window_size]
+        ]
+        exact_window_total_count = len(all_exact_rows)
+        timeline = [{"_omitted": True}] if total_timeline_count else []
+        past_window = [{"_omitted": True}] if past_window_total_count else []
+        future_window = [{"_omitted": True}] if future_window_total_count else []
     else:
-        timeline = full_timeline
-    all_proximity = sorted(events, key=lambda item: item.proximity_key)
-    current_window = [e.payload for e in all_proximity[:current_window_size]]
-    current_window_total_count = len(all_proximity)
-    phase_size = max(3, current_window_size // 2)
-    all_past = sorted(
-        (e for e in events if e.payload["timing_phase"] == "past"),
-        key=lambda item: item.chronological_key[0],
-        reverse=True,
-    )
-    past_window = [e.payload for e in all_past[:phase_size]]
-    past_window_total_count = len(all_past)
-    all_future = [e for e in events if e.payload["timing_phase"] in ("future", "exact")]
-    future_window = [e.payload for e in all_future[:phase_size]]
-    future_window_total_count = len(all_future)
-    all_exact = sorted(
-        (e for e in events if e.payload["timing_phase"] == "exact"),
-        key=lambda item: item.proximity_key,
-    )
-    exact_window = [e.payload for e in all_exact[:current_window_size]]
-    exact_window_total_count = len(all_exact)
+        events.sort(key=lambda item: item.chronological_key)
+        full_timeline = [e.payload for e in events]
+        total_timeline_count = len(full_timeline)
+        if is_windowed:
+            timeline = [
+                item
+                for item in full_timeline
+                if overlaps_window(
+                    item["event_datetime"],
+                    item["event_datetime"],
+                    window_start,
+                    window_end,
+                )
+            ]
+        else:
+            timeline = full_timeline
+        all_proximity = sorted(events, key=lambda item: item.proximity_key)
+        current_window = [e.payload for e in all_proximity[:current_window_size]]
+        current_window_total_count = len(all_proximity)
+        phase_size = max(3, current_window_size // 2)
+        all_past = sorted(
+            (e for e in events if e.payload["timing_phase"] == "past"),
+            key=lambda item: item.chronological_key[0],
+            reverse=True,
+        )
+        past_window = [e.payload for e in all_past[:phase_size]]
+        past_window_total_count = len(all_past)
+        all_future = [
+            e for e in events if e.payload["timing_phase"] in ("future", "exact")
+        ]
+        future_window = [e.payload for e in all_future[:phase_size]]
+        future_window_total_count = len(all_future)
+        all_exact = sorted(
+            (e for e in events if e.payload["timing_phase"] == "exact"),
+            key=lambda item: item.proximity_key,
+        )
+        exact_window = [e.payload for e in all_exact[:current_window_size]]
+        exact_window_total_count = len(all_exact)
 
     payload = {
         "method": pd_method,

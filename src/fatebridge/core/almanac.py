@@ -12,6 +12,7 @@ import logging
 import math
 from bisect import bisect_right
 from collections.abc import Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date, datetime
 from fractions import Fraction
@@ -1271,9 +1272,17 @@ def _term_window(moment: datetime, timezone_name: str) -> list[SolarTerm]:
     return sorted(window, key=lambda item: item.point.day)
 
 
+_ADJACENT_TERM_WINDOW_CTX: ContextVar[tuple[datetime, str, list[SolarTerm]] | None] = (
+    ContextVar("fatebridge_adjacent_term_window", default=None)
+)
+
+
 def _adjacent_term_window(moment: datetime, timezone_name: str) -> list[SolarTerm]:
     """Bracket a local instant and Jie month without unrelated annual cycles."""
     local_moment = localize_datetime(moment, timezone_name)
+    cached = _ADJACENT_TERM_WINDOW_CTX.get()
+    if cached is not None and cached[0] == local_moment and cached[1] == timezone_name:
+        return cached[2]
     year = local_moment.year
     window = list(get_solar_terms_for_year(year, timezone_name))
     by_name = {term.name: term for term in window}
@@ -1300,7 +1309,8 @@ def _adjacent_term_window(moment: datetime, timezone_name: str) -> list[SolarTer
 
 
 def get_adjacent_solar_terms(
-    moment: datetime, timezone_name: str = DEFAULT_TIMEZONE
+    moment: datetime,
+    timezone_name: str = DEFAULT_TIMEZONE,
 ) -> tuple[SolarTerm, SolarTerm]:
     local_moment = localize_datetime(moment, timezone_name)
     key = utc_calendar(local_moment).julian_day_exact()
@@ -1336,7 +1346,8 @@ def get_bazi_year(moment: datetime, timezone_name: str = DEFAULT_TIMEZONE) -> in
 
 
 def get_bazi_month_context(
-    moment: datetime, timezone_name: str = DEFAULT_TIMEZONE
+    moment: datetime,
+    timezone_name: str = DEFAULT_TIMEZONE,
 ) -> dict[str, object]:
     current_boundary, next_boundary, month_branch, month_index = (
         get_bazi_month_boundaries(moment, timezone_name)
@@ -1366,7 +1377,8 @@ def get_bazi_month_context(
 
 
 def get_bazi_month_boundaries(
-    moment: datetime, timezone_name: str = DEFAULT_TIMEZONE
+    moment: datetime,
+    timezone_name: str = DEFAULT_TIMEZONE,
 ) -> tuple[SolarTerm, SolarTerm, str, int]:
     current_boundary, next_boundary = get_jie_boundaries(moment, timezone_name)
     require_calculated_solar_term(current_boundary)
@@ -1377,7 +1389,8 @@ def get_bazi_month_boundaries(
 
 
 def get_jie_boundaries(
-    moment: datetime, timezone_name: str = DEFAULT_TIMEZONE
+    moment: datetime,
+    timezone_name: str = DEFAULT_TIMEZONE,
 ) -> tuple[SolarTerm, SolarTerm]:
     """Bracket the instant with the two sectional solar terms."""
     local_moment = localize_datetime(moment, timezone_name)
@@ -1538,21 +1551,28 @@ def build_calendar_context(
             raise ValueError("名义钟表标签须另附真实民用时刻，不能反推交节瞬间")
         civil_input = civil_datetime
     seasonal_moment = localize_datetime(civil_input, timezone_name)
-    previous_term, next_term = (
-        adjacent_terms
-        if adjacent_terms is not None
-        else get_adjacent_solar_terms(seasonal_moment, timezone_name)
+    shared_window = _adjacent_term_window(seasonal_moment, timezone_name)
+    token = _ADJACENT_TERM_WINDOW_CTX.set(
+        (seasonal_moment, timezone_name, shared_window)
     )
-    require_calculated_solar_term(previous_term)
-    require_calculated_solar_term(next_term)
-    month_context = get_bazi_month_context(seasonal_moment, timezone_name)
-    lunar_context = get_lunar_context(
-        label,
-        timezone_name=timezone_name,
-        pillars=pillars,
-        civil_datetime=seasonal_moment,
-        hour_unknown=hour_unknown,
-    )
+    try:
+        previous_term, next_term = (
+            adjacent_terms
+            if adjacent_terms is not None
+            else get_adjacent_solar_terms(seasonal_moment, timezone_name)
+        )
+        require_calculated_solar_term(previous_term)
+        require_calculated_solar_term(next_term)
+        month_context = get_bazi_month_context(seasonal_moment, timezone_name)
+        lunar_context = get_lunar_context(
+            label,
+            timezone_name=timezone_name,
+            pillars=pillars,
+            civil_datetime=seasonal_moment,
+            hour_unknown=hour_unknown,
+        )
+    finally:
+        _ADJACENT_TERM_WINDOW_CTX.reset(token)
     lunar_support = {
         "supported": lunar_context is not None,
         "supported_range": _lunar_supported_range_payload(),

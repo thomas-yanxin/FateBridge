@@ -256,7 +256,11 @@ def deliver_response(
             suppress_default_metadata_keys=suppress_default_metadata_keys,
         )
 
-    views = evidence_views(spec) if spec is not None else None
+    views = (
+        evidence_views(spec)
+        if spec is not None and (include is not None or fields is not None)
+        else None
+    )
     omit_patterns = spec.effective_omit_paths(request) if spec is not None else ()
     include_items = list(dict.fromkeys(include)) if include else []
     field_items = list(dict.fromkeys(fields)) if fields else []
@@ -292,7 +296,6 @@ def deliver_response(
                 else:
                     unomit_patterns.append(item)
 
-    audit_schema = schema_audit_paths(spec.output_model if spec is not None else None)
     requested_audit_only = False
     wants_audit_projection = False
     if AUDIT_VIEW_NAME in field_items and AUDIT_VIEW_NAME not in payload:
@@ -303,6 +306,7 @@ def deliver_response(
 
     extra_next_tools = _partial_unknown_time_next_tools(spec, payload, request)
     if requested_audit_only:
+        audit_schema = schema_audit_paths(output_model)
         projected = extract_audit_fields(payload, schema_paths=audit_schema)
         raw_meta = payload.get("run_metadata")
         if isinstance(raw_meta, dict):
@@ -326,6 +330,11 @@ def deliver_response(
             raise ParameterError("输出字段投影无效", issues)
         expanded_fields = expand_field_views(field_items, payload=payload, views=views)
         domain_payload = {k: v for k, v in payload.items() if k != "run_metadata"}
+        audit_schema = (
+            schema_audit_paths(output_model)
+            if wants_audit_projection or not include_audit
+            else ()
+        )
         projected = _apply_projection(
             domain_payload,
             expanded_fields,
@@ -440,11 +449,9 @@ def deliver_response(
 
     audit_fields_pruned = False
     if not include_audit:
-        audit_schema = schema_audit_paths(
-            spec.output_model if spec is not None else None
-        )
+        audit_schema = schema_audit_paths(output_model)
         pruned, audit_fields_pruned = prune_audit_fields(
-            pruned, schema_paths=audit_schema, include_paths=unomit_patterns
+            pruned, schema_paths=audit_schema, include_paths=tuple(unomit_patterns)
         )
 
     omitted_views, omitted_fields = _summarize_omitted(

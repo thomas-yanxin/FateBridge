@@ -10,6 +10,7 @@ from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.birth import AstroBirthInfo, GeocentricBirthInfo
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.western_points import TRANSIT_POINT_NAMES
+from fatebridge.core.execution_context import active_default_omit_paths
 from fatebridge.core.predictive._common import (
     build_lot_payloads,
     build_natal_subject,
@@ -178,6 +179,7 @@ def _build_primary_direction_pair(
         natal_lots=natal_lots,
         window_start=window_start,
         window_end=window_end,
+        lazy_omit=None if build_chart else active_default_omit_paths(),
     )
     primary_directions_payload = directions.payload
     if not build_chart:

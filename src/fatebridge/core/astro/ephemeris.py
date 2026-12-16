@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -152,6 +153,12 @@ def _resolve_swe_body_id(planet: str, *, node_mode: str = "mean") -> int | None:
     return None
 
 
+_UNSET_BATCH_PATH: object = object()
+_BATCH_SELECTED_PATH: ContextVar[object] = ContextVar(
+    "fatebridge_astro_batch_selected_path", default=_UNSET_BATCH_PATH
+)
+
+
 def _swisseph_planet_state(
     planet: str,
     julian_day: float | None = None,
@@ -198,7 +205,13 @@ def _swisseph_planet_state(
         raise ValueError("A finite TT or UT1 Julian day is required")
     trace = source_trace if source_trace is not None else PhysicalEphemerisTrace()
     physical = planet not in NON_PHYSICAL_BODIES
-    selected = configured_ephemeris_path()
+    batch_selected = _BATCH_SELECTED_PATH.get()
+    check_path = batch_selected is _UNSET_BATCH_PATH
+    selected: str | None = (
+        configured_ephemeris_path()
+        if check_path
+        else batch_selected  # type: ignore[assignment]
+    )
     try:
         coordinates, flag = fast_swe_call(
             operation,
@@ -211,7 +224,8 @@ def _swisseph_planet_state(
     except runtime.native_ephemeris_errors() as error:
         runtime._log_swe_runtime_failure(operation, error)
         return None
-    assert_physical_configuration(selected)
+    if check_path:
+        assert_physical_configuration(selected)
     if flag < 0:
         runtime._log_swe_runtime_failure(operation, RuntimeError(f"retflag={flag}"))
         return None
@@ -247,7 +261,8 @@ def _swisseph_planet_state(
                     equatorial, eq_flag, native=runtime.swe, equatorial=True
                 )
                 state["declination"] = declination
-    assert_physical_configuration(selected)
+    if check_path:
+        assert_physical_configuration(selected)
     if source_trace is None:
         trace.finish()
     return state, native_factor_model(body_id, flag)
@@ -288,42 +303,46 @@ def _build_planet_states(
     trace = source_trace if source_trace is not None else PhysicalEphemerisTrace()
     with runtime.preserve_ephemeris_path():
         selected = configured_ephemeris_path()
-        for planet in planet_names:
-            result = _swisseph_planet_state(
-                planet,
-                julian_day,
-                julian_day_tt=julian_day_tt,
-                source_trace=trace,
-                include_declination=include_declination,
-                node_mode=node_mode,
-            )
-            if result is not None:
-                state, model = result
-                ephemeris_states[planet] = state
-                models[planet] = model
-                native_count += 1
-            elif planet in EXTRA_BODY_SWISSEPH_IDS:
-                unavailable_bodies.append(planet)
-            else:
-                if fallback is None:
-                    fallback = ApproximateEphemeris(julian_day, julian_day_tt)
-                if planet == "south_node":
-                    north = fallback.state("north_node")
-                    ephemeris_states[planet] = {
-                        "longitude": normalize_angle(north["longitude"] + 180.0),
-                        "latitude": -float(north["latitude"]),
-                        "longitude_speed": float(north["longitude_speed"]),
-                    }
-                    models[planet] = MEAN_NODE_MODEL
+        token = _BATCH_SELECTED_PATH.set(selected)
+        try:
+            for planet in planet_names:
+                result = _swisseph_planet_state(
+                    planet,
+                    julian_day,
+                    julian_day_tt=julian_day_tt,
+                    source_trace=trace,
+                    include_declination=include_declination,
+                    node_mode=node_mode,
+                )
+                if result is not None:
+                    state, model = result
+                    ephemeris_states[planet] = state
+                    models[planet] = model
+                    native_count += 1
+                elif planet in EXTRA_BODY_SWISSEPH_IDS:
+                    unavailable_bodies.append(planet)
                 else:
-                    ephemeris_states[planet] = fallback.state(planet)
-                    models[planet] = (
-                        MEAN_NODE_MODEL if planet == "north_node" else ORBITAL_MODEL
-                    )
-                    trace.observe(planet, models[planet])
+                    if fallback is None:
+                        fallback = ApproximateEphemeris(julian_day, julian_day_tt)
+                    if planet == "south_node":
+                        north = fallback.state("north_node")
+                        ephemeris_states[planet] = {
+                            "longitude": normalize_angle(north["longitude"] + 180.0),
+                            "latitude": -float(north["latitude"]),
+                            "longitude_speed": float(north["longitude_speed"]),
+                        }
+                        models[planet] = MEAN_NODE_MODEL
+                    else:
+                        ephemeris_states[planet] = fallback.state(planet)
+                        models[planet] = (
+                            MEAN_NODE_MODEL if planet == "north_node" else ORBITAL_MODEL
+                        )
+                        trace.observe(planet, models[planet])
             assert_physical_configuration(selected)
-        if source_trace is None:
-            trace.finish()
+            if source_trace is None:
+                trace.finish()
+        finally:
+            _BATCH_SELECTED_PATH.reset(token)
 
     if native_count == len(ephemeris_states):
         return PlanetStateBatch(

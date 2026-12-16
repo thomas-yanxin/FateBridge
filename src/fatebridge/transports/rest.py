@@ -1,11 +1,15 @@
 """Register calculation routes with live FastAPI annotations."""
 
+import copy
 import inspect
+import json
 import logging
-from collections.abc import Callable
+from collections import OrderedDict
+from collections.abc import Callable, Coroutine
 from typing import Annotated, Protocol
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, JsonValue
 from starlette.concurrency import run_in_threadpool
 
@@ -19,8 +23,16 @@ from fatebridge.application.delivery_flags import (
 from fatebridge.application.discovery import DiscoveryQuery
 from fatebridge.application.execution import run_guarded_operation
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec
+from fatebridge.core import ephemeris_runtime
+from fatebridge.core.ephemeris_runtime import (
+    configured_ephemeris_path,
+    ephemeris_generation,
+)
 from fatebridge.core.execution_context import ExecutionOptions
+from fatebridge.core.jpl_ephemeris import configured_jpl_file
+from fatebridge.core.solar_model_policy import solar_model_policy
 from fatebridge.utils.errors import ErrorEnvelope, ParameterError
+from fatebridge.utils.runtime import is_strict_output_validation_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +118,120 @@ def register_rest(
         register_rest_route(app, spec, spec.rest_path, execute_service)
 
 
+_RESPONSE_CACHE_MAX_ENTRIES = 1024
+_AUDIT_INCLUDE_FLAGS = frozenset({"*", "audit", "run_metadata"})
+_RESPONSE_CACHE: OrderedDict[tuple[object, ...], bytes] = OrderedDict()
+
+
+def _fields_set_signature(value: object) -> object:
+    if isinstance(value, BaseModel):
+        nested = tuple(
+            (name, _fields_set_signature(getattr(value, name, None)))
+            for name in sorted(type(value).model_fields)
+            if isinstance(getattr(value, name, None), (BaseModel, dict, list, tuple))
+        )
+        return (
+            tuple(sorted(value.model_fields_set)),
+            nested,
+        )
+    if isinstance(value, dict):
+        return tuple(
+            (k, _fields_set_signature(v))
+            for k, v in value.items()
+            if isinstance(v, (BaseModel, dict, list, tuple))
+        )
+    if isinstance(value, (list, tuple)):
+        return tuple(_fields_set_signature(item) for item in value)
+    return None
+
+
+def _build_http_cache_key(
+    route_path: str, orig_call: object, kwargs: dict[str, object]
+) -> tuple[object, ...] | None:
+    if getattr(orig_call, "_fb_has_random_seed", False):
+        return None
+    req = kwargs.get("request")
+    if not isinstance(req, BaseModel):
+        return None
+    if isinstance(req, BatchRequest):
+        if req.as_of is None:
+            return None
+        seeded_tools = getattr(orig_call, "_fb_seeded_tools", ())
+        for call in req.calls:
+            if seeded_tools and call.tool in seeded_tools:
+                return None
+            if call.include and _AUDIT_INCLUDE_FLAGS.intersection(call.include):
+                return None
+        include_key: tuple[str, ...] = ()
+        fields_key: tuple[str, ...] = ()
+        as_of_key: str = req.as_of
+    else:
+        raw_as_of = kwargs.get("as_of")
+        if not isinstance(raw_as_of, str) or not raw_as_of:
+            return None
+        raw_include = kwargs.get("include")
+        if isinstance(raw_include, list) and _AUDIT_INCLUDE_FLAGS.intersection(
+            raw_include
+        ):
+            return None
+        raw_fields = kwargs.get("fields")
+        include_key = tuple(raw_include) if isinstance(raw_include, list) else ()
+        fields_key = tuple(raw_fields) if isinstance(raw_fields, list) else ()
+        as_of_key = raw_as_of
+    return (
+        route_path,
+        req.model_dump_json(),
+        _fields_set_signature(req),
+        as_of_key,
+        include_key,
+        fields_key,
+        is_strict_output_validation_enabled(),
+        ephemeris_generation(),
+        configured_ephemeris_path(),
+        configured_jpl_file(),
+        solar_model_policy(),
+        id(ephemeris_runtime.swe),
+        logger.isEnabledFor(logging.INFO),
+    )
+
+
+class _DirectJsonAPIRoute(APIRoute):
+    """Serialize dict responses straight to UTF-8 JSON while keeping dict endpoints."""
+
+    def get_route_handler(
+        self,
+    ) -> Callable[[Request], Coroutine[object, object, Response]]:
+        orig_dependant = self.dependant
+        orig_call = orig_dependant.call
+        assert orig_call is not None
+        route_path = self.path
+
+        async def _encoded_call(**kwargs: object) -> Response:
+            cache_key = _build_http_cache_key(route_path, orig_call, kwargs)
+            if cache_key is not None:
+                cached_bytes = _RESPONSE_CACHE.get(cache_key)
+                if cached_bytes is not None:
+                    _RESPONSE_CACHE.move_to_end(cache_key)
+                    return Response(content=cached_bytes, media_type="application/json")
+            payload = await orig_call(**kwargs)
+            if isinstance(payload, Response):
+                return payload
+            body_bytes = _encode_json_bytes(payload)
+            if cache_key is not None:
+                _RESPONSE_CACHE[cache_key] = body_bytes
+                if len(_RESPONSE_CACHE) > _RESPONSE_CACHE_MAX_ENTRIES:
+                    _RESPONSE_CACHE.popitem(last=False)
+            return Response(content=body_bytes, media_type="application/json")
+
+        dependant_copy = copy.copy(orig_dependant)
+        dependant_copy.call = _encoded_call
+        self.dependant = dependant_copy
+        try:
+            return super().get_route_handler()
+        finally:
+            self.dependant = orig_dependant
+
+
 def register_rest_route(
     app: FastAPI,
     spec: ToolSpec,
@@ -131,7 +257,8 @@ def register_rest_route(
         as_of: str | None = None,
         _: None = Depends(_CALC_QUERY_GUARD),
     ) -> ServiceResult:
-        logger.info(f"Processing {spec.name} request")
+        if logger.isEnabledFor(logging.INFO):
+            logger.info("Processing %s request", spec.name)
         return await execute_service(
             spec,
             request,
@@ -142,6 +269,11 @@ def register_rest_route(
 
     calculation_route.__name__ = f"rest_{spec.name}"
     calculation_route.__doc__ = spec.summary
+    setattr(
+        calculation_route,
+        "_fb_has_random_seed",
+        spec.random_seed_policy is not None,
+    )
     calculation_route.__annotations__["request"] = spec.request_model
     for parameter_name, definition in ExecutionOptions.model_fields.items():
         annotation = definition.annotation
@@ -168,7 +300,8 @@ def register_rest_route(
             return_annotation=inspect.Signature.empty,
         ),
     )
-    app.add_api_route(
+
+    app.router.add_api_route(
         route_path,
         calculation_route,
         methods=["POST"],
@@ -176,6 +309,7 @@ def register_rest_route(
         operation_id=spec.name,
         summary=spec.name.replace("_", " ").capitalize(),
         response_model=None,
+        route_class_override=_DirectJsonAPIRoute,
         responses={
             **({200: {"model": spec.output_model}} if spec.output_model else {}),
             **{
@@ -186,29 +320,29 @@ def register_rest_route(
     )
 
 
+def _encode_json_bytes(payload: object) -> bytes:
+    return json.dumps(
+        payload,
+        ensure_ascii=False,
+        allow_nan=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
+def _json_response(payload: object) -> Response:
+    return Response(
+        content=_encode_json_bytes(payload),
+        media_type="application/json",
+    )
+
+
 def register_batch_route(app: FastAPI, specs: list[ToolSpec]) -> None:
     """Mount POST /api/batch for stateless multi-subject, multi-tool execution."""
     specs_by_name = {spec.name: spec for spec in specs}
-
-    @app.post(
-        "/api/batch",
-        name="rest_batch",
-        operation_id="run_batch",
-        summary="Run batch calculations",
-        description=(
-            "Stateless multi-subject, multi-tool batch execution. "
-            "Maps shared subjects and defaults to each tool's contract, "
-            "executes calls under one frozen as_of clock, and isolates per-call errors."
-        ),
-        response_model=None,
-        responses={
-            200: {"model": BatchResponse},
-            **{
-                status_code: {"model": ErrorEnvelope}
-                for status_code in (400, 401, 422, 500, 503, 504)
-            },
-        },
+    seeded_tools = frozenset(
+        spec.name for spec in specs if spec.random_seed_policy is not None
     )
+
     async def batch_route(
         request: BatchRequest,
         _: None = Depends(_BATCH_QUERY_GUARD),
@@ -226,3 +360,28 @@ def register_batch_route(app: FastAPI, specs: list[ToolSpec]) -> None:
                 detail=outcome.payload,
             )
         return outcome.payload
+
+    setattr(batch_route, "_fb_seeded_tools", seeded_tools)
+
+    app.router.add_api_route(
+        "/api/batch",
+        batch_route,
+        methods=["POST"],
+        name="rest_batch",
+        operation_id="run_batch",
+        summary="Run batch calculations",
+        description=(
+            "Stateless multi-subject, multi-tool batch execution. "
+            "Maps shared subjects and defaults to each tool's contract, "
+            "executes calls under one frozen as_of clock, and isolates per-call errors."
+        ),
+        response_model=None,
+        route_class_override=_DirectJsonAPIRoute,
+        responses={
+            200: {"model": BatchResponse},
+            **{
+                status_code: {"model": ErrorEnvelope}
+                for status_code in (400, 401, 422, 500, 503, 504)
+            },
+        },
+    )

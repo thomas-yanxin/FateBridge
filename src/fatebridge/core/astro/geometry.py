@@ -101,6 +101,19 @@ def is_prograde_house_partition(house_cusps: list[float]) -> bool:
         raise ValueError("House placement requires twelve labelled cusps")
     if not all(math.isfinite(cusp) for cusp in house_cusps):
         raise ValueError("Angle must be finite")
+    f_cusps = [cusp % 360.0 for cusp in house_cusps]
+    safe = True
+    wraps = 0
+    for index in range(12):
+        a = f_cusps[index]
+        b = f_cusps[(index + 1) % 12]
+        if a < 1e-9 or a > 360.0 - 1e-9 or abs(a - b) <= 1e-9:
+            safe = False
+            break
+        if a >= b:
+            wraps += 1
+    if safe:
+        return wraps == 1 and len(set(f_cusps)) == 12
     cusps = [Fraction(cusp) % 360 for cusp in house_cusps]
     return (
         len(set(cusps)) == 12
@@ -108,19 +121,38 @@ def is_prograde_house_partition(house_cusps: list[float]) -> bool:
     )
 
 
+def _away_from_30_boundary(angle_mod_360: float) -> bool:
+    rem = angle_mod_360 % 30.0
+    return 1e-9 < rem < 30.0 - 1e-9 and angle_mod_360 < 360.0 - 1e-9
+
+
 def _house_for_longitude(
     longitude: Angle,
     ascendant: float,
     house_system: str,
     house_cusps: list[float] | None = None,
+    *,
+    _cusps_validated: bool = False,
 ) -> int:
     if not math.isfinite(longitude) or not math.isfinite(ascendant):
         raise ValueError("Angle must be finite")
+    is_float_lon = not isinstance(longitude, Fraction)
     if house_cusps:
-        if not is_prograde_house_partition(house_cusps):
+        if not _cusps_validated and not is_prograde_house_partition(house_cusps):
             raise ValueError(
                 "宫头不构成单圈顺行黄经区间，须使用声明的原生宫位投影，不能展开多圈或默认第十二宫"
             )
+        if is_float_lon:
+            lon_mod = float(longitude) % 360.0
+            if 1e-9 < lon_mod < 360.0 - 1e-9:
+                f_cusps = [cusp % 360.0 for cusp in house_cusps]
+                if all(1e-9 < c < 360.0 - 1e-9 for c in f_cusps):
+                    for index in range(1, 12):
+                        if f_cusps[index] <= f_cusps[index - 1]:
+                            f_cusps[index] += 360.0
+                    lon_u = lon_mod + 360.0 if lon_mod < f_cusps[0] else lon_mod
+                    if all(abs(lon_u - c) > 1e-9 for c in f_cusps):
+                        return bisect_right(f_cusps, lon_u)
         continuous_cusps = [Fraction(cusp) % 360 for cusp in house_cusps]
         for index in range(1, 12):
             if continuous_cusps[index] <= continuous_cusps[index - 1]:
@@ -132,9 +164,18 @@ def _house_for_longitude(
             continuous_longitude += 360
         return bisect_right(continuous_cusps, continuous_longitude)
     if house_system == "whole_sign":
+        if is_float_lon:
+            asc_mod = ascendant % 360.0
+            lon_mod = float(longitude) % 360.0
+            if _away_from_30_boundary(asc_mod) and _away_from_30_boundary(lon_mod):
+                return ((int(lon_mod // 30.0) - int(asc_mod // 30.0)) % 12) + 1
         asc_sign_index = int((Fraction(ascendant) % 360) // 30)
         sign_index = int((Fraction(longitude) % 360) // 30)
         return ((sign_index - asc_sign_index) % 12) + 1
+    if is_float_lon:
+        diff = (float(longitude) - ascendant) % 360.0
+        if _away_from_30_boundary(diff):
+            return int(diff // 30.0) + 1
     return int(((Fraction(longitude) - Fraction(ascendant)) % 360) // 30) + 1
 
 

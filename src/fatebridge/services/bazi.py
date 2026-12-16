@@ -27,6 +27,7 @@ from fatebridge.core.bazi.policies import (
 from fatebridge.core.bazi.shensha import build_shensha_profile
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
 from fatebridge.core.bazi.timing import TimingAnalysis
+from fatebridge.core.execution_context import active_default_omit_paths
 from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.services._eastern_window import (
     apply_candidate_clock,
@@ -680,36 +681,84 @@ def calculate_bazi_birth(
     base_analysis = build_destiny_payload(
         birth_context, analysis_type="bazi_birth_chart"
     )
-    three_origins, taixi, shensha_profile = _guard_birth_chart_derivations(
-        birth_context
-    )
-    analysis_pillars = BaZiCalendar.get_four_pillars(
-        analysis_date,
-        timezone_name=normalized.timezone,
-        zi_hour_policy=zi_hour_policy,
-    )
-    if not has_clock_time:
-        analysis_pillars = {
-            key: value for key, value in analysis_pillars.items() if key != "hour"
-        }
-    analysis_calendar = build_calendar_context(
-        analysis_date,
-        timezone_name=normalized.timezone,
-        pillars=analysis_pillars,
-    )
-    apply_civil_utc8_lunar_calendar(
-        analysis_calendar,
-        civil_datetime=analysis_date,
-        timezone_name=normalized.timezone,
-        pillars=analysis_pillars,
-    )
-    timing_overview = _build_timing_overview(
-        birth_context=birth_context,
-        analysis_date=analysis_date,
-        analysis_calendar=analysis_calendar,
-        include_liushi=has_clock_time,
-    )
+    omitted = active_default_omit_paths()
     unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    safe_default_solar_range = (
+        1800 <= person.birth_year <= 2200 and 1800 <= analysis_date.year <= 2200
+    )
+    skip_three_origins = bool(
+        not unknown_hour
+        and omitted is not None
+        and {
+            "three_origins",
+            "taixi",
+            "kongwang",
+            "shensha",
+            "shensha_triggered",
+            "three_origins_shensha",
+        }.issubset(omitted)
+    )
+    skip_analysis_cal = bool(
+        not unknown_hour
+        and omitted is not None
+        and safe_default_solar_range
+        and "analysis_calendar" in omitted
+        and "timing_overview" in omitted
+    )
+    skip_timing_overview = bool(
+        not unknown_hour
+        and omitted is not None
+        and safe_default_solar_range
+        and "timing_overview" in omitted
+    )
+
+    if skip_three_origins:
+        three_origins = {"_omitted": {"_omitted": True}}
+        taixi = {"_omitted": True}
+        shensha_profile = {
+            "kongwang": {"_omitted": True},
+            "natal_entries": [{"_omitted": True}],
+            "triggered_natal": [],
+            "three_origins_entries": [],
+        }
+    else:
+        three_origins, taixi, shensha_profile = _guard_birth_chart_derivations(
+            birth_context
+        )
+
+    if skip_analysis_cal:
+        analysis_calendar = {"_omitted": True}
+    else:
+        analysis_pillars = BaZiCalendar.get_four_pillars(
+            analysis_date,
+            timezone_name=normalized.timezone,
+            zi_hour_policy=zi_hour_policy,
+        )
+        if not has_clock_time:
+            analysis_pillars = {
+                key: value for key, value in analysis_pillars.items() if key != "hour"
+            }
+        analysis_calendar = build_calendar_context(
+            analysis_date,
+            timezone_name=normalized.timezone,
+            pillars=analysis_pillars,
+        )
+        apply_civil_utc8_lunar_calendar(
+            analysis_calendar,
+            civil_datetime=analysis_date,
+            timezone_name=normalized.timezone,
+            pillars=analysis_pillars,
+        )
+
+    if skip_timing_overview:
+        timing_overview = {"_omitted": True}
+    else:
+        timing_overview = _build_timing_overview(
+            birth_context=birth_context,
+            analysis_date=analysis_date,
+            analysis_calendar=analysis_calendar,
+            include_liushi=has_clock_time,
+        )
     result: dict[str, object] = {
         **base_analysis,
         "status": "partial" if unknown_hour else "complete",

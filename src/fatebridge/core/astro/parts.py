@@ -130,6 +130,7 @@ def _build_planet_record(
     declination: float | None = None,
     obliquity: float | None = None,
     houses_resolved: bool = True,
+    _cusps_validated: bool = False,
 ) -> dict[str, Any]:
     effective_longitude = (
         normalize_angle(zodiac_longitude)
@@ -153,6 +154,7 @@ def _build_planet_record(
             ascendant if ascendant is not None else 0.0,
             house_system,
             house_cusps=house_cusps,
+            _cusps_validated=_cusps_validated,
         )
     speed_val = (
         float(longitude_speed)

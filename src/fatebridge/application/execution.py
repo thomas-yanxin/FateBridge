@@ -22,7 +22,11 @@ from fatebridge.application.tool_spec import (
     birth_time_rectifier_constraints,
 )
 from fatebridge.core.batch_cache import batch_cache_scope
-from fatebridge.core.execution_context import ExecutionOptions, call_clock
+from fatebridge.core.execution_context import (
+    ExecutionOptions,
+    call_clock,
+    default_omit_scope,
+)
 from fatebridge.core.public_output import is_integrity_field, public_payload
 from fatebridge.core.receipt_models import RunMetadata
 from fatebridge.utils.errors import (
@@ -387,19 +391,35 @@ def run_tool(
                 dict(arguments) if arguments else {}
             )
         target_executor = executor or execute_with_receipt
-        if business_cache is not None:
-            result = target_executor(
-                spec,
-                request,
-                options=resolved_options,
-                business_cache=business_cache,
+        has_payload_unomit = any(
+            view.unomit_when_payload is not None
+            for view in (spec.omit_views or {}).values()
+        )
+        omit_paths = (
+            spec.effective_omit_paths(request)
+            if (
+                controls.include is None
+                and controls.fields is None
+                and not is_strict_output_validation_enabled()
+                and spec.default_omit
+                and not has_payload_unomit
             )
-        else:
-            result = target_executor(
-                spec,
-                request,
-                options=resolved_options,
-            )
+            else None
+        )
+        with default_omit_scope(omit_paths):
+            if business_cache is not None:
+                result = target_executor(
+                    spec,
+                    request,
+                    options=resolved_options,
+                    business_cache=business_cache,
+                )
+            else:
+                result = target_executor(
+                    spec,
+                    request,
+                    options=resolved_options,
+                )
     except Exception as exc:  # noqa: BLE001 - canonical surface error boundary
         failure = handle_calculation_error(
             exc,

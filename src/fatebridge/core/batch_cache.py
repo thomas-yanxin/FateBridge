@@ -62,6 +62,11 @@ def metaphysics_seed_key(seed: Any) -> tuple[object, ...]:
     )
 
 
+def get_active_batch_cache() -> dict[tuple[object, ...], object] | None:
+    """Return the active per-request batch cache dict, or None outside a scope."""
+    return _BATCH_CACHE.get()
+
+
 @contextmanager
 def batch_cache_scope() -> Iterator[dict[tuple[object, ...], object]]:
     """Open an isolated per-batch memoization cache scoped to the current context."""
@@ -94,8 +99,13 @@ _IMMUTABLE_CACHE_TYPES = (
 )
 
 
+_FAST_IMMUTABLE_TYPES = frozenset((type(None), bool, int, float, str, bytes))
+
+
 def _clone_cached_value(value: Any) -> Any:
     """Clone cached values without pickling ZoneInfo file-stream tzinfo objects."""
+    if type(value) in _FAST_IMMUTABLE_TYPES:
+        return value
     if isinstance(value, _IMMUTABLE_CACHE_TYPES):
         return value
     if type(value) is dict:

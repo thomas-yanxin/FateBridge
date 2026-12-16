@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 from fractions import Fraction
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, cast
 
@@ -21,9 +22,10 @@ DATA = Path(__file__).parents[1] / "data/western_stars"
 MODEL_ID = "fatebridge_simbad_native_apparent_stars_v1"
 
 
-def catalogue() -> tuple[dict[str, Any], bytes]:
-    source = cast(dict[str, Any], json.loads((DATA / "sources.json").read_text()))
-    catalogue_bytes = (DATA / "sefstars.txt").read_bytes()
+@lru_cache(maxsize=4)
+def _load_catalogue(data_dir: Path) -> tuple[dict[str, Any], bytes]:
+    source = cast(dict[str, Any], json.loads((data_dir / "sources.json").read_text()))
+    catalogue_bytes = (data_dir / "sefstars.txt").read_bytes()
     if (
         len(source["stars"]) != 20
         or len({r["name"] for r in source["stars"]}) != 20
@@ -35,8 +37,19 @@ def catalogue() -> tuple[dict[str, Any], bytes]:
     return source, catalogue_bytes
 
 
+def catalogue() -> tuple[dict[str, Any], bytes]:
+    return _load_catalogue(DATA)
+
+
+@lru_cache(maxsize=4)
+def _load_nature_rules(data_dir: Path) -> dict[str, Any]:
+    return cast(
+        dict[str, Any], json.loads((data_dir / "nature_rules.json").read_text())
+    )
+
+
 def nature_rules() -> dict[str, Any]:
-    return cast(dict[str, Any], json.loads((DATA / "nature_rules.json").read_text()))
+    return _load_nature_rules(DATA)
 
 
 def apparent_positions(
@@ -137,9 +150,8 @@ def conjunction_hits(
         raise ValueError("Fixed-star orb must be finite and between 0 and 180 degrees")
     # Reduce the supplied doubles exactly before testing the limit. Near the
     # 0/360 wrap, two float subtractions can round an outside value onto 1°.
-    for value in points.values():
-        normalize_angle(value)  # finite validation
-    point_angles = {name: Fraction(value) % 360 for name, value in points.items()}
+    point_floats = {name: normalize_angle(value) for name, value in points.items()}
+    point_angles: dict[str, Fraction] | None = None
     attributions = nature_rules()["stars"]
     hits = []
     for name, star in positions.items():
@@ -151,9 +163,18 @@ def conjunction_hits(
                 "Traditional star labels disagree with the named source attribution"
             )
         longitude = normalize_angle(star["longitude"])
-        star_angle = Fraction(star["longitude"]) % 360
-        for point, point_angle in point_angles.items():
-            distance = (star_angle - point_angle) % 360
+        star_angle: Fraction | None = None
+        for point, point_f in point_floats.items():
+            d_f = abs(longitude - point_f)
+            if d_f > 180.0:
+                d_f = 360.0 - d_f
+            if d_f > orb + 1e-9:
+                continue
+            if point_angles is None:
+                point_angles = {n: Fraction(v) % 360 for n, v in points.items()}
+            if star_angle is None:
+                star_angle = Fraction(star["longitude"]) % 360
+            distance = (star_angle - point_angles[point]) % 360
             separation = min(distance, 360 - distance)
             if separation <= Fraction(orb):
                 hits.append(

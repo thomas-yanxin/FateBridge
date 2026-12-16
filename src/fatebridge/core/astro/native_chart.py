@@ -313,7 +313,11 @@ def build_native_subject(
                     )
                     if house_projection is not None
                     else _house_for_longitude(
-                        lon, asc, "whole_sign" if code == "W" else "cusps", cusps
+                        lon,
+                        asc,
+                        "whole_sign" if code == "W" else "cusps",
+                        cusps,
+                        _cusps_validated=True,
                     )
                 )
             house_name = HOUSE_NAMES[number - 1]

@@ -59,6 +59,8 @@ def _build_aspects_from_candidates(
     _checked_orb(orb)
     items = list(planets)
     ranked: list[tuple[Fraction, dict[str, Any]]] = []
+    if items:
+        from fatebridge.core.astro.western_points import _is_aspect_applying
     for index, first in enumerate(items):
         for second in items[index + 1 :]:
             matched = _match_cross_aspect_fraction(
@@ -86,8 +88,6 @@ def _build_aspects_from_candidates(
                 and math.isfinite(float(spd_a))
                 and math.isfinite(float(spd_b))
             ):
-                from fatebridge.core.astro.western_points import _is_aspect_applying
-
                 fact["applying"] = _is_aspect_applying(
                     float(first["longitude"]),
                     float(second["longitude"]),
@@ -140,11 +140,34 @@ def _match_cross_aspect_fraction(
     candidates: list[tuple[str, float]] = ASPECTS,
     minor: bool = False,
 ) -> AspectMatch | None:
-    _checked_orb(orb)
+    if not math.isfinite(orb) or not 0 <= orb <= 180:
+        raise ValueError("Aspect orb must be finite and within 0..180 degrees")
+    if not isinstance(longitude_a, Fraction) and not isinstance(longitude_b, Fraction):
+        if not math.isfinite(longitude_a) or not math.isfinite(longitude_b):
+            raise ValueError("Angle must be finite")
+        diff_f = abs((longitude_a - longitude_b) % 360.0)
+        if diff_f > 180.0:
+            diff_f = 360.0 - diff_f
+        minor_orb = min(orb, 2.0) if minor else 0.0
+        any_candidate = False
+        for aspect_name, exact_angle in candidates:
+            if minor:
+                dyn = minor_orb
+            elif source_id and target_id:
+                dyn = _get_dynamic_orb(
+                    source_id, target_id, aspect_name, default_orb=orb
+                )
+            else:
+                dyn = orb
+            if abs(diff_f - exact_angle) <= dyn + 1e-9:
+                any_candidate = True
+                break
+        if not any_candidate:
+            return None
     difference = angular_separation_fraction(longitude_a, longitude_b)
     matched: AspectMatch | None = None
+    float_diff = float(difference)
     for aspect_name, exact_angle in candidates:
-        current_orb = abs(difference - Fraction(exact_angle))
         if minor:
             dynamic_max_orb = min(orb, 2.0)
         else:
@@ -153,6 +176,9 @@ def _match_cross_aspect_fraction(
                 dynamic_max_orb = _get_dynamic_orb(
                     source_id, target_id, aspect_name, default_orb=orb
                 )
+        if abs(float_diff - exact_angle) > dynamic_max_orb + 1e-9:
+            continue
+        current_orb = abs(difference - Fraction(exact_angle))
 
         if current_orb <= Fraction(dynamic_max_orb) and (
             matched is None or current_orb < matched[1]
@@ -421,7 +447,7 @@ def detect_aspect_patterns(
                 )
 
     kites: list[dict[str, Any]] = []
-    for tri in seen_trines:
+    for tri in sorted(seen_trines):
         tri_set = set(tri)
         for d in ids:
             if d in tri_set:
@@ -573,12 +599,27 @@ def build_natal_antiscia(
 ) -> list[dict[str, Any]]:
     """Compute natal antiscia (solstice axis) and contra-antiscia contacts."""
     limit = _checked_orb(orb)
+    limit_guard = float(limit) + 1e-9
     items = [item for item in planets if item.get("longitude") is not None]
     matched: list[tuple[Fraction, dict[str, Any]]] = []
     for idx, first in enumerate(items):
         lon_a = first["longitude"]
+        is_frac_a = isinstance(lon_a, Fraction)
+        lon_a_f = float(lon_a) if not is_frac_a else 0.0
         for second in items[idx + 1 :]:
-            target = angle_fraction(second["longitude"])
+            lon_b = second["longitude"]
+            if not is_frac_a and not isinstance(lon_b, Fraction):
+                lon_b_f = float(lon_b)
+                if math.isfinite(lon_a_f) and math.isfinite(lon_b_f):
+                    d1 = (lon_a_f - (180.0 - lon_b_f)) % 360.0
+                    if d1 > 180.0:
+                        d1 = 360.0 - d1
+                    d2 = (lon_a_f + lon_b_f) % 360.0
+                    if d2 > 180.0:
+                        d2 = 360.0 - d2
+                    if d1 > limit_guard and d2 > limit_guard:
+                        continue
+            target = angle_fraction(lon_b)
             for aspect_name, reference in (
                 ("antiscia", 180 - target),
                 ("contra_antiscia", -target),

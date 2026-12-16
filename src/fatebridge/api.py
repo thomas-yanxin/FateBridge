@@ -19,9 +19,9 @@ from pydantic.warnings import UnsupportedFieldAttributeWarning
 from pydantic_core import ErrorDetails
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 from starlette.routing import Match, Mount, Route, WebSocketRoute
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from fatebridge.utils.runtime import (
     ensure_runtime_env_loaded,
@@ -147,11 +147,11 @@ def _reset_runtime_state_for_tests() -> None:
     REQUEST_METRICS.reset()
 
 
-def _metrics_route_path(request: Request) -> str:
+def _metrics_route_path_from_scope(scope: Scope) -> str:
     """Resolve a fixed route label before routing and authentication run."""
     partial_route_path: str | None = None
     for route in app.routes:
-        route_match, _ = route.matches(request.scope)
+        route_match, _ = route.matches(scope)
         route_path = (
             route.path
             if isinstance(route, (Route, Mount, WebSocketRoute))
@@ -164,87 +164,108 @@ def _metrics_route_path(request: Request) -> str:
     return partial_route_path or "/unknown"
 
 
-def _scope_metrics_route_path(request: Request) -> str:
-    route = request.scope.get("route")
+def _scope_metrics_route_path_from_scope(scope: Scope) -> str:
+    route = scope.get("route")
     if isinstance(route, (Route, Mount, WebSocketRoute)):
         return route.path
-    return _metrics_route_path(request)
+    return _metrics_route_path_from_scope(scope)
 
 
-@app.middleware("http")
-async def instrument_request_lifecycle(
-    request: Request,
-    call_next: RequestResponseEndpoint,
-) -> Response:
-    method = request.method.upper()
-    metrics_method = method if method in HTTP_METHODS else "OTHER"
+class _RequestLifecycleMiddleware:
+    def __init__(self, asgi_app: ASGIApp) -> None:
+        self.app = asgi_app
 
-    root_path = str(request.scope.get("root_path") or "").rstrip("/")
-    rel_path = (
-        request.url.path[len(root_path) :] or "/"
-        if root_path
-        and (
-            request.url.path == root_path
-            or request.url.path.startswith(root_path + "/")
-        )
-        else request.url.path
-    )
-    if (
-        API_KEY_AUTHENTICATOR.is_enabled
-        and method != "OPTIONS"
-        and rel_path not in API_KEY_EXEMPT_PATHS
-    ):
-        authenticated_key_id = API_KEY_AUTHENTICATOR.authenticate(request)
-        if authenticated_key_id is None:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        method = str(scope.get("method") or "").upper()
+        metrics_method = method if method in HTTP_METHODS else "OTHER"
+
+        authenticator = API_KEY_AUTHENTICATOR
+        if authenticator.is_enabled and method != "OPTIONS":
+            raw_path = str(scope.get("path") or "/")
+            root_path = str(scope.get("root_path") or "").rstrip("/")
+            rel_path = (
+                raw_path[len(root_path) :] or "/"
+                if root_path
+                and (raw_path == root_path or raw_path.startswith(root_path + "/"))
+                else raw_path
+            )
+            if rel_path not in API_KEY_EXEMPT_PATHS:
+                request = Request(scope)
+                authenticated_key_id = authenticator.authenticate(request)
+                if authenticated_key_id is None:
+                    REQUEST_METRICS.observe(
+                        method=metrics_method,
+                        path=_scope_metrics_route_path_from_scope(scope),
+                        status_code=401,
+                        duration_seconds=0.0,
+                    )
+                    auth_response = JSONResponse(
+                        status_code=401,
+                        content={
+                            "error": "缺少或无效的 API key",
+                            "error_code": AUTH_ERROR_CODE,
+                            "retryable": False,
+                            "issues": [
+                                {
+                                    "path": f"header.{authenticator.header_name}",
+                                    "code": AUTH_ERROR_CODE,
+                                    "message": f"请在请求头 {authenticator.header_name} 提供有效的 API key",
+                                }
+                            ],
+                        },
+                        headers={"WWW-Authenticate": "APIKey"},
+                    )
+                    await auth_response(scope, receive, send)
+                    return
+                state = scope.get("state")
+                if not isinstance(state, dict):
+                    state = {}
+                    scope["state"] = state
+                state["api_key_id"] = authenticated_key_id
+
+        started_at = time.perf_counter()
+        status_code = 500
+        response_started = False
+
+        async def _send_wrapper(message: Message) -> None:
+            nonlocal status_code, response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+                status_code = int(message["status"])
+            await send(message)
+
+        try:
+            await self.app(scope, receive, _send_wrapper)
+        except Exception as error:
+            failure = RuntimeError("REST request handling failed")
+            failure.__cause__ = error
+            if not response_started:
+                error_response = JSONResponse(
+                    status_code=500,
+                    content=_build_error_detail(
+                        handle_calculation_error(
+                            failure, _scope_metrics_route_path_from_scope(scope)
+                        )
+                    ),
+                )
+                status_code = 500
+                await error_response(scope, receive, send)
+        finally:
             REQUEST_METRICS.observe(
                 method=metrics_method,
-                path=_scope_metrics_route_path(request),
-                status_code=401,
-                duration_seconds=0.0,
+                path=_scope_metrics_route_path_from_scope(scope),
+                status_code=status_code,
+                duration_seconds=time.perf_counter() - started_at,
             )
-            return JSONResponse(
-                status_code=401,
-                content={
-                    "error": "缺少或无效的 API key",
-                    "error_code": AUTH_ERROR_CODE,
-                    "retryable": False,
-                    "issues": [
-                        {
-                            "path": f"header.{API_KEY_AUTHENTICATOR.header_name}",
-                            "code": AUTH_ERROR_CODE,
-                            "message": f"请在请求头 {API_KEY_AUTHENTICATOR.header_name} 提供有效的 API key",
-                        }
-                    ],
-                },
-                headers={"WWW-Authenticate": "APIKey"},
-            )
-        else:
-            request.state.api_key_id = authenticated_key_id
-
-    started_at = time.perf_counter()
-    try:
-        response = await call_next(request)
-    except Exception as error:
-        failure = RuntimeError("REST request handling failed")
-        failure.__cause__ = error
-        response = JSONResponse(
-            status_code=500,
-            content=_build_error_detail(
-                handle_calculation_error(failure, _scope_metrics_route_path(request))
-            ),
-        )
-
-    REQUEST_METRICS.observe(
-        method=metrics_method,
-        path=_scope_metrics_route_path(request),
-        status_code=response.status_code,
-        duration_seconds=time.perf_counter() - started_at,
-    )
-    return response
 
 
-# note (middleware-order): Register CORSMiddleware after instrument_request_lifecycle so
+# note (middleware-order): Register CORSMiddleware after _RequestLifecycleMiddleware so
 # Starlette wraps the outer ASGI layer and attaches CORS headers to 401/error responses.
+app.add_middleware(_RequestLifecycleMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=parse_allowed_origins(),

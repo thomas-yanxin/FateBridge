@@ -289,7 +289,6 @@ def _pre_atomic_ephemeris_time(
         runtime.swe.GREG_CAL,
     )
     with runtime.preserve_ephemeris_path():
-        runtime.swe.set_ephe_path(configured_ephemeris_path() or "")
         native_tt, native_ut1 = runtime.ephemeris_call("utc_to_jd", *native_args)
         observe_clock(
             "civil_to_tt_ut1",
@@ -342,7 +341,6 @@ def ephemeris_time(moment: datetime | UTCCalendar) -> EphemerisTime:
         if runtime.swe is not None:
             # Keep this source's original path setup, flags and IEEE iterations.
             with runtime.preserve_ephemeris_path():
-                runtime.swe.set_ephe_path(configured_ephemeris_path() or "")
                 for _ in range(4):
                     delta = runtime.ephemeris_call(
                         "deltat_ex", ut1, runtime.swe.FLG_SWIEPH

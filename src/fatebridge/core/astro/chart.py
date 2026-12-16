@@ -78,6 +78,7 @@ from fatebridge.core.astro.time_scales import fallback_julian_day_tt
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.zodiac import native_lahiri_positions
 from fatebridge.core.ephemeris_runtime import configured_ephemeris_path
+from fatebridge.core.execution_context import active_default_omit_paths
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.utils.errors import EphemerisSourceError
 from fatebridge.utils.timezones import format_local_time_or_utc
@@ -416,6 +417,7 @@ def _build_core_chart_payload(
             declination=planet_states[planet].get("declination"),
             obliquity=obliquity,
             houses_resolved=houses_resolved,
+            _cusps_validated=(house_projection is None and bool(house_cusps)),
         )
         for planet in planet_names
         if planet in planet_states
@@ -474,6 +476,28 @@ def _build_core_chart_payload(
             "sign_zh": None,
             "status": "underdetermined_ascendant",
         }
+    )
+    omitted = active_default_omit_paths()
+    skip_classical = bool(
+        include_classical
+        and chart_sect is not None
+        and chart_variant != "hellen_chart"
+        and omitted is not None
+        and "classical" in omitted
+        and "classical_patterns" in omitted
+        and not approximate_planets
+        and times.jd_tt is not None
+        and 2396758.5 <= times.jd_tt <= 2506333.5
+    )
+    skip_planetary_hours = bool(
+        include_planetary_hours
+        and birth_lon is not None
+        and birth_lat is not None
+        and omitted is not None
+        and "planetary_hours" in omitted
+        and abs(birth_lat) < 60.0
+        and runtime.swe is not None
+        and active_ut1.get() is None
     )
     result: dict[str, Any] = {
         "person_info": {
@@ -555,48 +579,60 @@ def _build_core_chart_payload(
         "aspect_evidence": aspect_evidence,
         "aspect_patterns": detect_aspect_patterns(planets, all_aspects, minor_aspects),
         "classical": (
-            _build_classical_layer(
-                planets,
-                house_list,
-                reference_ascendant,
-                states=interpretation_states,
-                source_ecliptic_coordinates={
-                    name: (state["longitude"], state["latitude"])
-                    for name, state in planet_states.items()
-                },
-                julian_day=julian_day,
-                julian_day_tt=times.tt,
-                sidereal=sidereal,
-                chart_sect=chart_sect,
-                lot_longitudes=lot_longitudes,
-                houses_resolved=houses_resolved,
+            {"_omitted": True}
+            if skip_classical
+            else (
+                _build_classical_layer(
+                    planets,
+                    house_list,
+                    reference_ascendant,
+                    states=interpretation_states,
+                    source_ecliptic_coordinates={
+                        name: (state["longitude"], state["latitude"])
+                        for name, state in planet_states.items()
+                    },
+                    julian_day=julian_day,
+                    julian_day_tt=times.tt,
+                    sidereal=sidereal,
+                    chart_sect=chart_sect,
+                    lot_longitudes=lot_longitudes,
+                    houses_resolved=houses_resolved,
+                )
+                if include_classical and chart_sect is not None
+                else {}
             )
-            if include_classical and chart_sect is not None
-            else {}
         ),
         "classical_patterns": (
-            _build_classical_patterns(
-                planets, all_aspects, interpretation_states, chart_sect=chart_sect
+            []
+            if skip_classical
+            else (
+                _build_classical_patterns(
+                    planets, all_aspects, interpretation_states, chart_sect=chart_sect
+                )
+                if include_classical and include_aspects and chart_sect is not None
+                else []
             )
-            if include_classical and include_aspects and chart_sect is not None
-            else []
         ),
         "planetary_hours": (
-            _planetary_hours(
-                julian_day,
-                birth_lon,
-                birth_lat,
-                birth_info.timezone,
-                weekday_clock_basis=(
-                    birth_info.clock_conversion["input_clock_basis"]
-                    if birth_info.clock_conversion is not None
-                    else "civil"
-                ),
+            {"_omitted": True}
+            if skip_planetary_hours
+            else (
+                _planetary_hours(
+                    julian_day,
+                    birth_lon,
+                    birth_lat,
+                    birth_info.timezone,
+                    weekday_clock_basis=(
+                        birth_info.clock_conversion["input_clock_basis"]
+                        if birth_info.clock_conversion is not None
+                        else "civil"
+                    ),
+                )
+                if include_planetary_hours
+                and birth_lon is not None
+                and birth_lat is not None
+                else None
             )
-            if include_planetary_hours
-            and birth_lon is not None
-            and birth_lat is not None
-            else None
         ),
         "fixed_stars": fixed_stars,
         "element_balance": _balance(planets, "element"),
@@ -635,7 +671,7 @@ def _build_core_chart_payload(
         result["chart_profile"]["planetary_models"] = planetary_models
     if batch.unavailable_bodies:
         result["chart_profile"]["unavailable_bodies"] = list(batch.unavailable_bodies)
-    if include_classical:
+    if include_classical and not skip_classical:
         result["classical"]["source_profile"] = "mixed_dorothean_egyptian_lilly"
     if sidereal:
         result["chart_profile"].update(
@@ -672,7 +708,7 @@ def _build_core_chart_payload(
                 ),
             }
         )
-    if include_classical and chart_sect is not None:
+    if include_classical and not skip_classical and chart_sect is not None:
         result["classical"]["ptolemy"] = build_ptolemy_layer(
             {planet: state["longitude"] for planet, state in planet_states.items()},
             chart_sect,
