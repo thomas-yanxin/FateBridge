@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -385,7 +385,7 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
     ("birth", "duration_days", "lot", "level", "before_sign", "after_sign"),
     [
         (
-            datetime(2000, 1, 1, 15, 0, 17, tzinfo=UTC),
+            datetime(2000, 1, 1, 15, 0, 17, tzinfo=timezone.utc),
             5400,
             "fortune",
             1,
@@ -393,7 +393,7 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
             "taurus",
         ),
         (
-            datetime(2000, 1, 1, 12, tzinfo=UTC),
+            datetime(2000, 1, 1, 12, tzinfo=timezone.utc),
             6330,
             "spirit",
             2,
