@@ -1068,6 +1068,8 @@ def test_cli_batch_out_manifest_self_contained(
         "total": 2,
         "ok": 2,
         "failed": 0,
+        "skipped": 0,
+        "degraded_count": 0,
         "warnings_count": expected_warnings,
         "truncated_count": 0,
     }
@@ -1147,6 +1149,8 @@ def test_cli_batch_out_manifest_self_contained(
         "total": 3,
         "ok": 2,
         "failed": 1,
+        "skipped": 0,
+        "degraded_count": 0,
         "warnings_count": 3,
         "truncated_count": 2,
     }
@@ -1513,10 +1517,11 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     )
     assert b1_as_of == online_b1_as_of
 
-    # 2. Single-call --fields audit includes hydrated as_of (and full receipt/domain audit when saved with audit/*)
-    assert run(["read", str(out_file), "b1", "--fields", "audit"]) == 0
-    b1_audit = json.loads(capsys.readouterr().out)
-    assert b1_audit["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
+    # 2. Single-call --fields audit fails closed when audit was omitted at compute time, and succeeds when saved with audit/*
+    assert run(["read", str(out_file), "b1", "--fields", "audit"]) == 1
+    b1_audit_err = json.loads(capsys.readouterr().out)
+    assert b1_audit_err["issues"][0]["code"] == "omitted_in_saved_payload"
+    assert b1_audit_err["issues"][0]["constraints"]["required_include"] == ["audit"]
 
     assert run(["read", str(out_file), "b1_aud", "--fields", "audit"]) == 0
     b1_aud_full = json.loads(capsys.readouterr().out)

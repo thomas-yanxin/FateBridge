@@ -373,6 +373,7 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/calendar/almanac-window",
         cpu_bound=True,
+        batch_policy=BatchInputPolicy(context_timezone_field="timezone"),
         omit_views={
             "flying_star_grid": OmitView(
                 paths=("days.*.daily_flying_star.palace_stars",),
@@ -536,5 +537,6 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/timing/date-window-search",
         cpu_bound=True,
+        batch_policy=BatchInputPolicy(context_timezone_field="timezone"),
     ),
 ]

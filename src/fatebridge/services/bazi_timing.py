@@ -32,6 +32,7 @@ from fatebridge.core.solar_time import calculate_solar_time_adjustment
 from fatebridge.core.time_window import TimeWindow, filter_intervals, overlaps_window
 from fatebridge.services._eastern_window import (
     apply_candidate_clock,
+    eastern_window_utc_spans,
     resolve_eastern_birth_time_window,
 )
 from fatebridge.services.birth_context import (
@@ -68,6 +69,7 @@ from fatebridge.services.timing_state import (
     format_dayun_section,
     resolve_local_window_bounds,
     serialize_element_effects,
+    window_dayun_probes,
 )
 from fatebridge.services.timing_uncertainty import (
     DayunBoundaryRange,
@@ -299,6 +301,11 @@ def calculate_bazi_timing_unified(
                 zi_hour_policy=zi_hour_policy,
                 changsheng_school=changsheng_school,
                 duty_profile=duty_profile,
+                _window_bounds=(
+                    (start_hm, end_hm)
+                    if scope == "monthly" and start_hm != end_hm
+                    else None
+                ),
             )
             win_info: dict[str, object] = {
                 "window": [start_hm, end_hm],
@@ -308,7 +315,7 @@ def calculate_bazi_timing_unified(
                 "time_range": cand["time_range"],
             }
             if (
-                scope in {"comprehensive", "luck_cycles"}
+                scope in {"comprehensive", "luck_cycles", "monthly"}
                 and start_hm != end_hm
                 and canonical_gender(person.gender) in {"male", "female"}
             ):
@@ -317,34 +324,12 @@ def calculate_bazi_timing_unified(
                     zi_hour_policy=zi_hour_policy,
                     changsheng_school=changsheng_school,
                     duty_profile=duty_profile,
+                    window_bounds=(start_hm, end_hm),
                 )
                 nbt = bctx.normalized_birth_time
                 b_date = nbt.input_datetime.date()
-                sh, sm = int(start_hm[:2]), int(start_hm[3:5])
-                eh, em = int(end_hm[:2]), int(end_hm[3:5])
-                ep_dts = [
-                    dt
-                    for dt in (
-                        resolve_imaginary(
-                            localize_datetime(
-                                datetime(
-                                    b_date.year, b_date.month, b_date.day, sh, sm, 0
-                                ),
-                                nbt.timezone,
-                            )
-                        ),
-                        resolve_imaginary(
-                            localize_datetime(
-                                datetime(
-                                    b_date.year, b_date.month, b_date.day, eh, em, 59
-                                ),
-                                nbt.timezone,
-                            )
-                        ),
-                    )
-                    if isinstance(dt, datetime)
-                ]
-                boundary_ranges, _, _, _, _ = (
+                ep_dts = window_dayun_probes(bctx) or []
+                boundary_ranges, sampled_instants, sampled_dirs, timeline_varies, _ = (
                     _collect_dayun_boundary_ranges_for_instants(
                         resolved_person,
                         instants=ep_dts,
@@ -373,14 +358,112 @@ def calculate_bazi_timing_unified(
                             key=utc_ordering_key,
                         ).isoformat(),
                     }
-                if isinstance(res.get("dayun"), dict):
-                    dayun_d = dict(cast(dict[str, object], res["dayun"]))
+                unavail_win = [
+                    "dayun_exact_onset_hour",
+                    "dayun.start",
+                    "dayun.end",
+                    "dayun.child_limit",
+                    "dayun.start_age_precise",
+                ]
+                if len(sampled_dirs) > 1:
+                    unavail_win.append("dayun.direction")
+
+                if scope in {"comprehensive", "luck_cycles"}:
+                    eval_moment: datetime | None = None
+                    eval_age: int
+                    if analysis_age is None:
+                        eval_res = resolve_analysis_moment(
+                            (
+                                "dayun_analysis"
+                                if scope == "luck_cycles"
+                                else "timing_analysis"
+                            ),
+                            nbt.timezone,
+                            analysis_year=analysis_year,
+                            analysis_month=analysis_month,
+                            analysis_day=analysis_day,
+                            analysis_hour=analysis_hour,
+                            analysis_minute=analysis_minute,
+                            year_boundary_policy=year_boundary_policy,
+                        )
+                        eval_moment = eval_res.moment
+                        eval_age = calculate_analysis_age(
+                            nbt.input_datetime, eval_moment
+                        )
+                    else:
+                        eval_age = analysis_age
+                    win_dayun_res = BaziTimingEffectsAnalysis.analyze_dayun_effects(
+                        bctx.birth_pillars,
+                        nbt.input_datetime,
+                        resolved_person.gender,
+                        eval_age,
+                        timezone_name=nbt.timezone,
+                        original_element_counts=bctx.original_element_counts,
+                        analysis_moment=eval_moment,
+                        boundary_sensitive_pillars=None,
+                        candidate_pillars=None,
+                        probe_instants=ep_dts,
+                        use_true_solar_time=bool(resolved_person.use_true_solar_time),
+                        longitude=nbt.longitude,
+                        solar_time_strategy=nbt.solar_time_strategy or "apparent",
+                        zi_hour_policy=zi_hour_policy,
+                    )
+                    dayun_d = format_dayun_section(
+                        win_dayun_res,
+                        include_element_effects=False,
+                        include_timing_context=True,
+                        include_first_start_at=False,
+                    )
                     dayun_d["onset_interval"] = onset_interval
+                    if dayun_d.get("status") == "dayun_boundary_uncertain":
+                        dayun_d["onset_window"] = onset_interval
+                        dayun_d["current_dayun"] = None
+                    dayun_d["start"] = None
+                    dayun_d["end"] = None
+                    dayun_d["start_age_precise"] = None
+                    dayun_d["start_age_unrounded"] = None
+                    dayun_d["child_limit"] = None
+                    dayun_d["dayun_age"] = None
+                    dayun_d["years_in_period"] = None
+                    dayun_d.pop("first_start_at", None)
+                    if isinstance(dayun_d.get("first_dayun"), dict):
+                        fd = dict(dayun_d["first_dayun"])
+                        fd["start"] = None
+                        fd["end"] = None
+                        fd["age_range"] = None
+                        dayun_d["first_dayun"] = fd
+                    if len(sampled_dirs) > 1:
+                        dayun_d["direction"] = None
+                    if dayun_d.get("current_dayun") is None:
+                        unavail_win.append("dayun.current_dayun")
+                    dayun_d["timing_context"] = {
+                        "selection_basis": (
+                            win_dayun_res.get("timing_context") or {}
+                        ).get("selection_basis"),
+                        "birth_time_unknown": False,
+                        "onset_interval": onset_interval,
+                        "sampled_instants": sampled_instants,
+                    }
                     res["dayun"] = dayun_d
-                if scope == "luck_cycles":
-                    res["dayun_boundary_ranges"] = boundary_ranges
+                    if scope == "luck_cycles":
+                        res["dayun_boundary_ranges"] = boundary_ranges
+                        if timeline_varies:
+                            res.pop("dayun_timeline", None)
+                            unavail_win.append("dayun_timeline")
+                        elif isinstance(res.get("dayun_timeline"), list):
+                            for item in cast(list[object], res["dayun_timeline"]):
+                                if isinstance(item, dict):
+                                    item["start"] = None
+                                    item["end"] = None
+                                    item["age_range"] = None
+                if isinstance(res.get("person_info"), dict):
+                    pinfo = dict(cast(dict[str, object], res["person_info"]))
+                    pinfo["birth_datetime"] = (
+                        f"{b_date.year:04d}年{b_date.month:02d}月{b_date.day:02d}日 ({start_hm}-{end_hm})"
+                    )
+                    res["person_info"] = pinfo
                 res["status"] = "partial"
-                res["unavailable_fields"] = ["dayun_exact_onset_hour"]
+                res["unavailable_fields"] = unavail_win
                 res["coverage"] = {
                     "mode": "birth_time_window",
                     "window": [start_hm, end_hm],
@@ -1091,6 +1174,11 @@ def calculate_dayun_analysis(
         analysis_moment=analysis_moment,
         boundary_sensitive_pillars=sensitive_pillars,
         candidate_pillars=candidate_pillars,
+        probe_instants=window_dayun_probes(birth_context),
+        use_true_solar_time=bool(person.use_true_solar_time),
+        longitude=normalized_birth_time.longitude,
+        solar_time_strategy=normalized_birth_time.solar_time_strategy or "apparent",
+        zi_hour_policy=zi_hour_policy,
     )
 
     result: dict[str, Any] = {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import (
@@ -185,6 +186,14 @@ class MeihuaUnifiedRequest(MeihuaInterpretationOptions):
     season_month_branch: EarthlyBranch | None = Field(
         default=None, description="Solar-term month branch (mode='explicit')"
     )
+
+    @classmethod
+    def batch_context_fields(
+        cls, arguments: Mapping[str, object]
+    ) -> frozenset[str] | None:
+        if arguments.get("mode") == "explicit":
+            return frozenset()
+        return None
 
     @model_validator(mode="after")
     def _validate_mode_inputs(self) -> "MeihuaUnifiedRequest":

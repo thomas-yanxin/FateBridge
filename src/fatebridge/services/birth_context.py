@@ -60,6 +60,7 @@ class BirthComputationContext:
     intra_month_duty: dict[str, Any] | None = None
     coverage: dict[str, Any] | None = None
     candidate_three_pillars: tuple[dict[str, tuple[str, str]], ...] = ()
+    window_bounds: tuple[str, str] | None = None
 
 
 def build_person_info(
@@ -236,21 +237,48 @@ def _window_civil_probes(
     start_min = parse_hhmm_minutes(start_hm)
     end_min = parse_hhmm_minutes(end_hm)
     sh, sm = divmod(start_min, 60)
-    eh, em = divmod(end_min, 60)
+    if start_min == end_min:
+        win_start_naive = datetime(
+            birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, sh, sm, 0
+        )
+        point_instants = local_clock_instants(win_start_naive, tzinfo)
+        probes: list[datetime] = list(point_instants)
+        if not probes:
+            probes.append(localize_datetime(win_start_naive, timezone_name))
+        anchor_local = probes[len(probes) // 2]
+        filtered_jie: list[datetime] = []
+        solar_segments: list[tuple[str, str, str]] | None = None
+        if use_true_solar_time and longitude is not None:
+            dp = "".join(
+                _three_pillars_at_local_instant(
+                    anchor_local,
+                    timezone_name,
+                    zi_hour_policy=zi_hour_policy,
+                    longitude=longitude,
+                    use_true_solar_time=True,
+                    solar_time_strategy=solar_time_strategy,
+                )["day"]
+            )
+            lbl = anchor_local.strftime("%H:%M")
+            solar_segments = [(lbl, lbl, dp)]
+        return probes, anchor_local, filtered_jie, solar_segments
+
     win_start_naive = datetime(
         birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, sh, sm, 0
     )
-    win_end_naive = datetime(
-        birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, eh, em, 59
-    )
-    preimages = local_interval_preimages(win_start_naive, win_end_naive, tzinfo)
-    probes: list[datetime] = []
+    end_excl_naive = datetime(
+        birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 0, 0, 0
+    ) + timedelta(minutes=end_min + 1)
+    preimages = local_interval_preimages(win_start_naive, end_excl_naive, tzinfo)
+    spans_utc: list[tuple[datetime, datetime]] = []
+    probes = []
     for utc_start, utc_end in preimages:
         s_dt = utc_start.as_datetime()
         e_dt = utc_end.as_datetime()
-        assert s_dt is not None and e_dt is not None
+        assert s_dt is not None and e_dt is not None and e_dt > s_dt
+        spans_utc.append((s_dt.astimezone(timezone.utc), e_dt.astimezone(timezone.utc)))
         probes.append(s_dt.astimezone(tzinfo))
-        probes.append(e_dt.astimezone(tzinfo))
+        probes.append((e_dt - timedelta(seconds=1)).astimezone(tzinfo))
 
     mid_min = (start_min + end_min) // 2
     mh, mm = divmod(mid_min, 60)
@@ -260,15 +288,15 @@ def _window_civil_probes(
         ),
         timezone_name,
     )
-    if probes:
-        min_utc = min(p.astimezone(timezone.utc) for p in probes)
-        max_utc = max(p.astimezone(timezone.utc) for p in probes)
-        if not (min_utc <= anchor_local.astimezone(timezone.utc) <= max_utc):
+    if spans_utc:
+        min_utc = min(s for s, _ in spans_utc)
+        max_utc = max(e for _, e in spans_utc)
+        if not (min_utc <= anchor_local.astimezone(timezone.utc) < max_utc):
             anchor_local = probes[len(probes) // 2]
         filtered_jie = [
             jm
             for jm in jie_moments
-            if min_utc <= jm.astimezone(timezone.utc) <= max_utc
+            if any(s <= jm.astimezone(timezone.utc) < e for s, e in spans_utc)
         ]
     else:
         probes.append(anchor_local)
@@ -277,51 +305,70 @@ def _window_civil_probes(
 
     for jm in filtered_jie:
         before = jm - timedelta(seconds=1)
-        if (
-            start_min <= before.hour * 60 + before.minute <= end_min
-            and before.date() == birth_date_obj
-        ):
+        if any(s <= before.astimezone(timezone.utc) < e for s, e in spans_utc):
             probes.append(before)
         probes.append(jm)
 
     if use_true_solar_time and longitude is not None:
-        cur_m = start_min
-        while cur_m <= end_min:
-            ch, cm = divmod(cur_m, 60)
-            probes.append(
-                localize_datetime(
-                    datetime(
-                        birth_date_obj.year,
-                        birth_date_obj.month,
-                        birth_date_obj.day,
-                        ch,
-                        cm,
-                        0,
-                    ),
+        # Coarse 10-min UTC sampling within every DST preimage span, refined to 1-min
+        # resolution whenever day pillar changes so no minute (e.g. 22:51) can vanish.
+        def _day_p_at(dt: datetime) -> str:
+            return "".join(
+                _three_pillars_at_local_instant(
+                    dt,
                     timezone_name,
-                )
+                    zi_hour_policy=zi_hour_policy,
+                    longitude=longitude,
+                    use_true_solar_time=True,
+                    solar_time_strategy=solar_time_strategy,
+                )["day"]
             )
-            cur_m += 10
+
+        for s_utc, e_utc in spans_utc:
+            last_closed = e_utc - timedelta(seconds=1)
+            coarse: list[datetime] = [s_utc]
+            cur = s_utc + timedelta(minutes=10)
+            while cur < last_closed:
+                coarse.append(cur)
+                cur += timedelta(minutes=10)
+            coarse.append(last_closed)
+            prev_pt = coarse[0]
+            prev_dp = _day_p_at(prev_pt.astimezone(tzinfo))
+            probes.append(prev_pt.astimezone(tzinfo))
+            for nxt_pt in coarse[1:]:
+                nxt_local = nxt_pt.astimezone(tzinfo)
+                nxt_dp = _day_p_at(nxt_local)
+                if nxt_dp != prev_dp:
+                    step = prev_pt.replace(second=0, microsecond=0) + timedelta(
+                        minutes=1
+                    )
+                    limit = nxt_pt.replace(second=0, microsecond=0)
+                    while step <= limit:
+                        if s_utc <= step <= last_closed:
+                            probes.append(step.astimezone(tzinfo))
+                        step += timedelta(minutes=1)
+                probes.append(nxt_local)
+                prev_pt, prev_dp = nxt_pt, nxt_dp
     else:
         for hh, mm, ss in ((22, 59, 59), (23, 0, 0)):
             tot = hh * 60 + mm
             if start_min <= tot <= end_min:
-                probes.append(
-                    localize_datetime(
-                        datetime(
-                            birth_date_obj.year,
-                            birth_date_obj.month,
-                            birth_date_obj.day,
-                            hh,
-                            mm,
-                            ss,
-                        ),
-                        timezone_name,
-                    )
-                )
+                for inst in local_clock_instants(
+                    datetime(
+                        birth_date_obj.year,
+                        birth_date_obj.month,
+                        birth_date_obj.day,
+                        hh,
+                        mm,
+                        ss,
+                    ),
+                    tzinfo,
+                ):
+                    probes.append(inst)
 
-    probes.sort(key=lambda dt: dt.astimezone(timezone.utc))
-    solar_segments: list[tuple[str, str, str]] | None = None
+    deduped_probes = {dt.astimezone(timezone.utc): dt for dt in probes}
+    probes = [deduped_probes[k] for k in sorted(deduped_probes)]
+    solar_segments = None
     if use_true_solar_time and longitude is not None:
         solar_segments = []
         for dt in probes:
@@ -1030,4 +1077,5 @@ def build_birth_computation_context(
         intra_month_duty=duty,
         coverage=coverage,
         candidate_three_pillars=candidate_three_pillars,
+        window_bounds=window_bounds,
     )

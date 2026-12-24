@@ -9,6 +9,7 @@ from typing import Any, cast
 
 from fatebridge.core.almanac import GAN
 from fatebridge.core.execution_context import current_datetime
+from fatebridge.core.metaphysics.common import MetaphysicsSeed
 from fatebridge.core.requests.ziwei import ZiweiHoroscopeRequest
 from fatebridge.core.time_window import TimeWindow, parse_window_bound
 from fatebridge.core.ziwei.calendar import (
@@ -37,7 +38,6 @@ from fatebridge.core.ziwei.tables import (
 )
 from fatebridge.services._eastern_window import (
     apply_candidate_clock,
-    resolve_dst_safe_shichen_candidates,
     resolve_eastern_birth_time_window,
 )
 from fatebridge.utils.birth_input import PersonInfo, canonical_gender
@@ -280,7 +280,7 @@ def _ziwei_candidate_entry(
     year_boundary_policy: str,
     birth_utc_offset: str | None,
     natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None,
-) -> tuple[dict[str, Any], dict[str, Any]]:
+) -> tuple[dict[str, Any], dict[str, Any], MetaphysicsSeed]:
     cand_person = apply_candidate_clock(person, cand, fallback_offset=birth_utc_offset)
     seed = build_ziwei_person_seed(
         cand_person, birth_utc_offset=cand_person.birth_utc_offset
@@ -318,7 +318,7 @@ def _ziwei_candidate_entry(
         "soul_star": chart["chart_masters"].get("life", {}).get("star"),
         "body_star": chart["chart_masters"].get("body", {}).get("star"),
     }
-    return summary, chart
+    return summary, chart, seed
 
 
 def calculate_ziwei_birth(
@@ -389,22 +389,12 @@ def calculate_ziwei_birth(
         mode_cands = win_candidates
         cov_mode = "birth_time_window"
     elif getattr(person, "birth_time_unknown", False):
-        if year_boundary_policy == "lichun" and (
-            person.birth_month == 2 and 2 <= person.birth_day <= 6
-        ):
-            mode_cands = resolve_eastern_birth_time_window(
-                person,
-                ["00:00", "23:59" if day_divide == "forward" else "22:59"],
-                birth_utc_offset=birth_utc_offset,
-                boundary_terms=("立春",),
-            ).candidates
-        else:
-            mode_cands = resolve_dst_safe_shichen_candidates(
-                person,
-                "00:00",
-                "23:59" if day_divide == "forward" else "22:59",
-                birth_utc_offset=birth_utc_offset,
-            )
+        mode_cands = resolve_eastern_birth_time_window(
+            person,
+            ["00:00", "23:59"],
+            birth_utc_offset=birth_utc_offset,
+            boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
+        ).candidates
         cov_mode = "birth_time_unknown"
     else:
         mode_cands = []
@@ -413,12 +403,19 @@ def calculate_ziwei_birth(
     if mode_cands:
         summaries: list[dict[str, Any]] = []
         ref_chart: dict[str, Any] | None = None
+        ref_seed: MetaphysicsSeed | None = None
         year_stems: set[str] = set()
         lunar_keys: set[tuple[object, ...]] = set()
+        effective_months: set[object] = set()
+        date_shifts: set[object] = set()
+        utc_offsets: set[object] = set()
+        time_input_statuses: set[object] = set()
+        ref_lunar_keys: set[tuple[object, ...] | None] = set()
+        lunar_displays: set[object] = set()
         out_of_lunar_range_slots: list[str] = []
         for cand in mode_cands:
             try:
-                summary, chart = _ziwei_candidate_entry(
+                summary, chart, c_seed = _ziwei_candidate_entry(
                     person,
                     cand,
                     school=school,
@@ -447,9 +444,35 @@ def calculate_ziwei_birth(
                     ld.get("is_leap_month"),
                 )
             )
+            cb = chart.get("calendar_basis") or {}
+            cb_ctx = context_basis(cb)
+            if "lunar_display" in cb_ctx:
+                lunar_displays.add(cb_ctx.get("lunar_display"))
+            date_shifts.add(cb.get("date_shift_days"))
+            ref_ld = cb.get("reference_lunar_date")
+            ref_lunar_keys.add(
+                (
+                    ref_ld.get("year"),
+                    ref_ld.get("month"),
+                    ref_ld.get("day"),
+                    ref_ld.get("is_leap_month"),
+                )
+                if isinstance(ref_ld, dict)
+                else None
+            )
+            ti = cb.get("time_input") or {}
+            if isinstance(ti, dict):
+                time_input_statuses.add(ti.get("status"))
+            cc = cb.get("civil_clock") or {}
+            if isinstance(cc, dict):
+                utc_offsets.add(cc.get("utc_offset"))
+            cr = chart.get("calendar_rules") or {}
+            if isinstance(cr, dict):
+                effective_months.add(cr.get("effective_birth_month"))
             if ref_chart is None:
                 ref_chart = chart
-        if ref_chart is None:
+                ref_seed = c_seed
+        if ref_chart is None or ref_seed is None:
             _ziwei_candidate_entry(
                 person,
                 mode_cands[0],
@@ -463,25 +486,78 @@ def calculate_ziwei_birth(
                 birth_utc_offset=birth_utc_offset,
                 natal_leap_month_policy=natal_leap_month_policy,
             )
-        assert ref_chart is not None
+        assert ref_chart is not None and ref_seed is not None
         boundary_sensitive: list[str] = []
         if len(year_stems) > 1:
             boundary_sensitive.extend(["year_stem", "sihua"])
         if len(lunar_keys) > 1:
             boundary_sensitive.append("lunar_date")
-        noon_person = person.model_copy(
-            update={
-                "birth_hour": 12,
-                "birth_minute": 0,
-                "birth_second": None,
-                "birth_time_unknown": False,
-                "birth_utc_offset": None,
-            }
-        )
-        noon_seed = build_ziwei_person_seed(noon_person, birth_utc_offset=None)
+        ref_cb = dict(ref_chart.get("calendar_basis") or {})
+        ref_cb_ctx = context_basis(ref_cb)
         date_display = (
             f"{person.birth_year:04d}-{person.birth_month:02d}-{person.birth_day:02d}"
         )
+        # Build honest untimed analysis_context and calendar_basis without mixing
+        # a synthetic noon instant with candidate-0's midnight/UTC timestamps.
+        honest_analysis_context: dict[str, Any] = {
+            "input_datetime": None,
+            "corrected_datetime": None,
+            "timezone": ref_seed.timezone,
+            "longitude": ref_seed.longitude,
+            "time_algorithm": (
+                "真太阳时" if ref_seed.applied_true_solar else "直接时间"
+            ),
+            "total_correction_minutes": None,
+            "basis": cov_mode,
+            "lunar_display": (
+                next(iter(lunar_displays))
+                if len(lunar_keys) == 1 and len(lunar_displays) == 1
+                else None
+            ),
+            "lunar_date_basis": ref_cb_ctx.get("lunar_date_basis"),
+            "calendar_date_shift_days": (
+                next(iter(date_shifts)) if len(date_shifts) == 1 else None
+            ),
+            "civil_utc_offset": (
+                next(iter(utc_offsets)) if len(utc_offsets) == 1 else None
+            ),
+            "civil_instant_utc": None,
+            "time_input_status": (
+                next(iter(time_input_statuses))
+                if len(time_input_statuses) == 1
+                else None
+            ),
+        }
+        honest_calendar_basis: dict[str, Any] = {
+            "method_id": ref_cb.get("method_id"),
+            "placement_clock": ref_cb.get("placement_clock"),
+            "placement_datetime": None,
+            "civil_datetime": None,
+            "civil_instant_utc": None,
+            "apparent_solar_datetime": None,
+            "timezone": ref_cb.get("timezone") or ref_seed.timezone,
+            "day_divide": ref_cb.get("day_divide") or day_divide,
+            "late_zi_rollover_applied": (False if day_divide == "current" else None),
+            "date_shift_days": (
+                next(iter(date_shifts)) if len(date_shifts) == 1 else None
+            ),
+            "placement_lunar_date": (
+                ref_cb.get("placement_lunar_date") if len(lunar_keys) == 1 else None
+            ),
+            "civil_date_lunar_date": ref_cb.get("civil_date_lunar_date"),
+            "reference_datetime_utc_plus_08": None,
+            "reference_lunar_date": (
+                ref_cb.get("reference_lunar_date") if len(ref_lunar_keys) == 1 else None
+            ),
+            "day_boundary": ref_cb.get("day_boundary"),
+            "time_input": None,
+            "civil_clock": None,
+        }
+        honest_calendar_rules = dict(ref_chart.get("calendar_rules") or {})
+        if len(effective_months) > 1:
+            honest_calendar_rules["effective_birth_month"] = None
+            if "lunar_date" not in boundary_sensitive:
+                boundary_sensitive.append("lunar_date")
         coverage: dict[str, Any] = {
             "mode": cov_mode,
             "candidate_count": len(summaries),
@@ -515,21 +591,18 @@ def calculate_ziwei_birth(
                 ),
                 "gender": canonical_gender(person.gender),
                 "birth_place": person.birth_place or "未提供",
-                "birth_timezone": noon_seed.timezone,
-                "birth_longitude": noon_seed.longitude,
+                "birth_timezone": ref_seed.timezone,
+                "birth_longitude": ref_seed.longitude,
                 "time_algorithm": (
-                    "真太阳时" if noon_seed.applied_true_solar else "直接时间"
+                    "真太阳时" if ref_seed.applied_true_solar else "直接时间"
                 ),
             },
-            "analysis_context": {
-                **ziwei_analysis_context_payload(noon_seed),
-                **context_basis(ref_chart["calendar_basis"]),
-            },
+            "analysis_context": honest_analysis_context,
             "engine": ref_chart["engine"],
             "school": ref_chart["school"],
             "astro_type": ref_chart["astro_type"],
-            "calendar_basis": ref_chart["calendar_basis"],
-            "calendar_rules": ref_chart["calendar_rules"],
+            "calendar_basis": honest_calendar_basis,
+            "calendar_rules": honest_calendar_rules,
             "ruleset": ref_chart["ruleset"],
             "lunar_date": (
                 None if "lunar_date" in boundary_sensitive else ref_chart["lunar_date"]
@@ -694,6 +767,7 @@ def calculate_ziwei_horoscope(
             return single_res
 
         cand_entries: list[dict[str, Any]] = []
+        out_of_lunar_range_slots: list[str] = []
         ref_res: dict[str, Any] | None = None
         for cand in win_cands:
             cand_person = apply_candidate_clock(
@@ -726,6 +800,7 @@ def calculate_ziwei_horoscope(
                 )
             except (ValueError, ParameterError) as exc:
                 if _is_lunar_range_error(exc):
+                    out_of_lunar_range_slots.append(str(cand["slot_id"]))
                     continue
                 raise
             if ref_res is None:
@@ -745,38 +820,47 @@ def calculate_ziwei_horoscope(
                 "所选出生时辰窗口超出农历受支持年份范围（1899-2100）。",
                 [{"path": "birth_date", "code": "out_of_supported_range"}],
             )
+        horo_unavail = ["nominal_age", "scopes"]
+        if out_of_lunar_range_slots:
+            horo_unavail.append("out_of_lunar_range_slots")
+        horo_pinfo = dict(ref_res["person_info"])
+        horo_pinfo.pop("normalized_birth_datetime", None)
+        horo_pinfo["birth_datetime"] = (
+            f"{person.birth_year:04d}-{person.birth_month:02d}-{person.birth_day:02d} "
+            f"({f'{birth_time_window[0]}-{birth_time_window[1]}' if birth_time_window is not None else 'birth_time_unknown'})"
+        )
+        horo_pinfo["birth_time_unknown"] = unknown_hour and birth_time_window is None
+        horo_cov: dict[str, object] = (
+            {
+                "mode": "birth_time_window",
+                "window": list(birth_time_window),
+                "shichen_count": len(cand_entries),
+            }
+            if birth_time_window is not None
+            else {
+                "mode": "birth_time_unknown",
+                "shichen_count": len(cand_entries),
+            }
+        )
+        if out_of_lunar_range_slots:
+            horo_cov["out_of_lunar_range_slots"] = out_of_lunar_range_slots
         out_multi: dict[str, object] = {
             "analysis_type": "紫微斗数运限",
             "status": "partial",
-            "person_info": {
-                **ref_res["person_info"],
-                "birth_datetime": (
-                    f"{person.birth_year:04d}-{person.birth_month:02d}-{person.birth_day:02d} "
-                    f"({f'{birth_time_window[0]}-{birth_time_window[1]}' if birth_time_window is not None else 'birth_time_unknown'})"
-                ),
-            },
+            "person_info": horo_pinfo,
             "analysis_context": ref_res["analysis_context"],
             **(
                 {
                     "birth_time_window": {
                         "window": list(birth_time_window),
-                        "shichen_count": len(win_cands),
-                    },
-                    "coverage": {
-                        "mode": "birth_time_window",
-                        "window": list(birth_time_window),
-                        "shichen_count": len(win_cands),
+                        "shichen_count": len(cand_entries),
                     },
                 }
                 if birth_time_window is not None
-                else {
-                    "coverage": {
-                        "mode": "birth_time_unknown",
-                        "shichen_count": len(win_cands),
-                    },
-                }
+                else {}
             ),
-            "unavailable_fields": ["nominal_age", "scopes"],
+            "coverage": horo_cov,
+            "unavailable_fields": horo_unavail,
             "candidates": cand_entries,
         }
         return out_multi

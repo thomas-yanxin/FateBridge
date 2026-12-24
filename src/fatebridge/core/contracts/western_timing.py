@@ -188,6 +188,11 @@ class PrimaryDirections(PartialOutput):
     asc_sign: str | None = None
     window_start: str | None = None
     window_end: str | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
 
 
 class ProfectionCalculationOptions(PartialOutput):
@@ -224,6 +229,11 @@ class ProfectionChart(PartialOutput):
     profections: list[AnnualProfectionEntry] | None = None
     window_start: str | None = None
     window_end: str | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
 
 
 class MonthlyProfection(PartialOutput):
@@ -306,6 +316,11 @@ class ReturnWindowEntry(PartialOutput):
     aspects_total_count: int | None = None
     aspects_truncated: bool | None = None
     solver: ReturnSolver | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
 
 
 class SolarReturnWindowEntry(ReturnWindowEntry):
@@ -334,6 +349,11 @@ class _ReturnChartCommon(PartialOutput):
     window_end: str | None = None
     returns_total_count: int | None = None
     returns_truncated: bool | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
 
 
 class ReturnChart(_ReturnChartCommon):
@@ -374,6 +394,11 @@ class TransitChart(PartialOutput):
     aspect_events_total_count: int | None = None
     aspect_events_truncated: bool | None = None
     grazing_events: list[TransitAspectEvent] | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
 
 
 class SolarArcChart(PartialOutput):
@@ -391,6 +416,11 @@ class SolarArcChart(PartialOutput):
     aspects_truncated: bool | None = None
     window_start: str | None = None
     window_end: str | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
     aspect_events: list[SolarArcEvent] | None = None
     aspect_events_total_count: int | None = None
     aspect_events_truncated: bool | None = None
@@ -411,6 +441,11 @@ class ChartForYear(PartialOutput):
     year_end: str | None = None
     window_start: str | None = None
     window_end: str | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
 
 
 class SecondaryProgressionChart(PartialOutput):
@@ -460,6 +495,11 @@ class Firdaria(PartialOutput):
     calculation_options: FirdariaCalculationOptions | None = None
     window_start: str | None = None
     window_end: str | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
 
 
 class DecennialExactOffset(PartialOutput):
@@ -506,6 +546,11 @@ class Decennials(PartialOutput):
     calculation_options: DecennialCalculationOptions | None = None
     window_start: str | None = None
     window_end: str | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
 
 
 class ReleasingPeriod(PartialOutput):
@@ -587,6 +632,11 @@ class ZodiacalReleasing(PartialOutput):
     eros: ReleasingTrack | None = None
     window_start: str | None = None
     window_end: str | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
 
 
 class Returns(PartialOutput):
@@ -792,6 +842,11 @@ class HellenisticTimingOutput(ProjectedOutput):
     natal_reference: NatalReference | None = None
     window_start: str | None = None
     window_end: str | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
     # profection
     age_years: int | None = None
     year_start: str | None = None
@@ -871,6 +926,11 @@ class WesternProgressionOutput(ProjectedOutput):
     aspects_truncated: bool | None = None
     window_start: str | None = None
     window_end: str | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
     aspect_events: list[SolarArcEvent] | None = None
     aspect_events_total_count: int | None = None
     aspect_events_truncated: bool | None = None

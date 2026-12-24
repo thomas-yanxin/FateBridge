@@ -288,6 +288,51 @@ def _inject_jie_crossing_slots(
         }
         if len(represented) == 2:
             continue
+        if False not in represented:
+            pre_local = crossing_local - timedelta(seconds=1)
+            if (
+                pre_local.date() == midnight.date()
+                and min_min <= pre_local.hour * 60 + pre_local.minute <= max_min
+                and (
+                    expected_offset is None or pre_local.utcoffset() == expected_offset
+                )
+            ):
+                slots.append(
+                    (
+                        ShichenSlot(
+                            slot_id=(
+                                pre_local.strftime("%H:%M:%S")
+                                if pre_local.second
+                                else pre_local.strftime("%H:%M")
+                            ),
+                            hour=pre_local.hour,
+                            minute=pre_local.minute,
+                            shichen=shichen,
+                        ),
+                        pre_local,
+                    )
+                )
+                represented.add(False)
+        if True not in represented:
+            if expected_offset is None or crossing_local.utcoffset() == expected_offset:
+                slots.append(
+                    (
+                        ShichenSlot(
+                            slot_id=(
+                                crossing_local.strftime("%H:%M:%S")
+                                if crossing_local.second
+                                else crossing_local.strftime("%H:%M")
+                            ),
+                            hour=crossing_local.hour,
+                            minute=crossing_local.minute,
+                            shichen=shichen,
+                        ),
+                        crossing_local,
+                    )
+                )
+                represented.add(True)
+        if len(represented) == 2:
+            continue
         probes = sorted(
             range(lower, upper + 1), key=lambda probe: abs(probe - cross_min)
         )
@@ -336,7 +381,8 @@ def calculate_birth_time_rectification(
     birth_time_window: list[str] | None = None,
     traditions: Sequence[RectificationTradition] = ("bazi", "western"),
     life_events: Sequence[RectificationEvent | Mapping[str, object]] = (),
-    use_true_solar_time: bool = False,
+    use_true_solar_time: bool = True,
+    true_solar_explicit: bool = False,
 ) -> dict[str, object]:
     """Evaluate discrete candidate birth-time slots across traditions and life-event hits."""
     if not (0 <= start_hour <= end_hour <= 23):
@@ -374,15 +420,17 @@ def calculate_birth_time_rectification(
         ),
     )
     if use_true_solar_time and eff_lon is None:
-        raise ParameterError(
-            "use_true_solar_time=True 需要 birth_longitude（或 birth_place）才能计算真太阳时。",
-            [
-                {
-                    "path": "birth_longitude",
-                    "code": "longitude_required_for_true_solar_time",
-                }
-            ],
-        )
+        if true_solar_explicit:
+            raise ParameterError(
+                "use_true_solar_time=True 需要 birth_longitude（或 birth_place）才能计算真太阳时。",
+                [
+                    {
+                        "path": "birth_longitude",
+                        "code": "longitude_required_for_true_solar_time",
+                    }
+                ],
+            )
+        use_true_solar_time = False
     resolved_gender = canonical_gender(gender)
     gender_known = resolved_gender in {"male", "female"}
     if birth_time_window is not None:
@@ -536,13 +584,14 @@ def calculate_birth_time_rectification(
                 birth_day=local_dt.day,
                 birth_hour=local_dt.hour,
                 birth_minute=local_dt.minute,
+                birth_second=local_dt.second if local_dt.second else None,
                 gender=resolved_gender,
                 birth_place=birth_place or "未提供",
                 birth_timezone=tz_name,
                 birth_utc_offset=slot_offset_str,
                 birth_longitude=eff_lon,
                 use_true_solar_time=use_true_solar_time,
-                true_solar_explicit=True,
+                true_solar_explicit=true_solar_explicit,
             )
 
         if "bazi" in deduped_traditions:

@@ -129,8 +129,8 @@ class BirthTimeRectificationRequest(
         description="Optional list of up to 10 dated life events for deterministic candidate x event hit matrix",
     )
     use_true_solar_time: bool = Field(
-        default=False,
-        description="Optional true solar time adjustment for BaZi/Ziwei candidate clocks (default false)",
+        default=True,
+        description="Optional true solar time adjustment for BaZi/Ziwei candidate clocks (default true when longitude is available, matching bazi_birth_chart/ziwei_birth_chart)",
     )
 
     @model_validator(mode="after")
@@ -193,6 +193,8 @@ class BirthTimeRectificationRequest(
         return self
 
     def service_inputs(self) -> dict[str, object]:
-        return self.model_dump(
+        payload = self.model_dump(
             exclude={"birth_date", "birth_calendar", "birth_is_leap_month"}
         )
+        payload["true_solar_explicit"] = "use_true_solar_time" in self.model_fields_set
+        return payload

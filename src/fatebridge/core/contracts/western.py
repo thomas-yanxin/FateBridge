@@ -71,6 +71,9 @@ class WesternCalculationBasis(AuditOutput):
     ayanamsa_model: str | None = None
     ayanamsa_degrees: float | None = None
     ephemeris_source_identity: dict[str, OpenJsonValue] | None = None
+    requested_house_system: str | None = None
+    effective_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
 
 
 class WesternTimingAnalysisContext(AnalysisContext):
@@ -82,6 +85,9 @@ class WesternTimingAnalysisContext(AnalysisContext):
     house_system: str | None = None
     house_system_code: str | int | None = None
     house_system_label_zh: str | None = None
+    natal_house_system: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
     zodiac_type: str | None = None
     orb_profile: str | None = None
 

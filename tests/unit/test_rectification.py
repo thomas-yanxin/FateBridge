@@ -169,6 +169,7 @@ def test_rectification_all_traditions_and_events_strict_validation() -> None:
         start_hour=6,
         end_hour=15,
         traditions=["bazi", "ziwei", "western", "human_design"],
+        use_true_solar_time=False,
         life_events=[
             RectificationEvent(date="2014-06-15", label="graduation"),
             RectificationEvent(date="2020-09-01", label="career_shift"),
@@ -275,6 +276,7 @@ def test_rectification_unknown_gender_marks_partial_and_preserves_structural_dif
         start_hour=0,
         end_hour=5,
         traditions=["bazi", "ziwei"],
+        use_true_solar_time=False,
     )
     res = calculate_birth_time_rectification(**req.service_inputs())
     BirthTimeRectificationOutput.model_validate(res, context={"full_result": True})
@@ -335,6 +337,7 @@ def test_rectification_full_day_late_zi_and_lichun_split() -> None:
         start_hour=0,
         end_hour=23,
         traditions=["bazi"],
+        use_true_solar_time=False,
     )
     BirthTimeRectificationOutput.model_validate(full_res, context={"full_result": True})
     assert len(full_res["candidates"]) == 13
@@ -353,6 +356,7 @@ def test_rectification_full_day_late_zi_and_lichun_split() -> None:
         start_hour=0,
         end_hour=23,
         traditions=["bazi"],
+        use_true_solar_time=False,
     )
     BirthTimeRectificationOutput.model_validate(
         lichun_full, context={"full_result": True}

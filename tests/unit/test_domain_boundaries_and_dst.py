@@ -282,6 +282,7 @@ def test_rectification_dst_and_polar_latitudes() -> None:
             "start_hour": 0,
             "end_hour": 4,
             "traditions": ["bazi"],
+            "use_true_solar_time": False,
         },
         include=["candidates"],
     )

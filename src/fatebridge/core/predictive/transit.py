@@ -949,6 +949,20 @@ def build_transit_analysis(
     }
     if max_hits is not None and len(hits) > max_hits:
         payload["aspects_truncated"] = True
+    from fatebridge.utils.house_systems import (
+        house_system_fields,
+        house_system_name_for_letter,
+    )
+
+    hs_id = getattr(subject, "houses_system_identifier", None)
+    eff_hs = house_system_name_for_letter(hs_id) if isinstance(hs_id, str) else None
+    if eff_hs:
+        payload.update(house_system_fields(eff_hs))
+    if subject.calculation_basis.get("high_latitude_fallback_applied"):
+        payload["requested_house_system"] = subject.calculation_basis.get(
+            "requested_house_system"
+        )
+        payload["high_latitude_fallback_applied"] = True
     if include_natal_reference:
         payload["natal_reference"] = extract_named_points(
             natal_subject, TRANSIT_POINT_NAMES

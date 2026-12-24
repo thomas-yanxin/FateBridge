@@ -296,6 +296,10 @@ class CrossTraditionProfileRequest(
         default=True,
         description="是否在东方命理中启用真太阳时修正（默认开启）",
     )
+    high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
+        default="error",
+        description="西占高纬度象限宫制失败时的回退策略：error（默认，将西占隔离为不可用） / porphyry / whole_sign",
+    )
     psychometrics: dict[PsychometricScale, PsychometricResponseInput] | None = Field(
         default=None,
         description="可选心理测量作答映射（ipip_big_five / jungian_type / romantic_competence / enneagram）",
@@ -473,6 +477,10 @@ class CrossTraditionCompatibilityRequest(
         default=None,
         min_length=1,
         description="指定纳入合盘索引的体系列表：bazi / ziwei / western / vedic / sukuyo / psychometrics",
+    )
+    high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
+        default="error",
+        description="西占高纬度象限宫制失败时的回退策略：error（默认，将西占隔离为不可用） / porphyry / whole_sign",
     )
 
     @model_validator(mode="before")

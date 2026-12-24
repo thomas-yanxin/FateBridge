@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
@@ -567,6 +568,22 @@ class WesternEventChartRequest(WesternChartSystemFields, FateBridgeBaseRequest):
         default="error",
         description="High-latitude quadrant fallback (mundane_ingress only)",
     )
+
+    @classmethod
+    def batch_context_fields(
+        cls, arguments: Mapping[str, object]
+    ) -> frozenset[str] | None:
+        if arguments.get("event_kind") == "mundane_ingress":
+            return frozenset(
+                {
+                    "analysis_year",
+                    "analysis_place",
+                    "analysis_longitude",
+                    "analysis_latitude",
+                    "analysis_timezone",
+                }
+            )
+        return None
 
     @model_validator(mode="after")
     def _validate_event_kind(self) -> "WesternEventChartRequest":

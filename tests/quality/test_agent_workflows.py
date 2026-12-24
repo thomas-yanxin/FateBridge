@@ -153,6 +153,7 @@ def test_workflow_birth_time_rectification_and_event_hits() -> None:
             "start_hour": 6,
             "end_hour": 13,
             "traditions": ["bazi", "ziwei", "western"],
+            "use_true_solar_time": False,
             "life_events": [
                 {"date": "2014-06-15", "label": "graduation"},
             ],

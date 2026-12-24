@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -1406,6 +1407,19 @@ class FlyingStarsRequest(TimeWindowMixin, TimeInput):
     interpretation: XuankongInterpretationRequest | None = None
     city_gate: CityGateRequest | None = None
 
+    @classmethod
+    def batch_context_fields(
+        cls, arguments: Mapping[str, object]
+    ) -> frozenset[str] | None:
+        if arguments.get("scope") == "house_chart":
+            return frozenset()
+        if (
+            arguments.get("effective_year") is not None
+            or arguments.get("solar_month_number") is not None
+        ):
+            return frozenset(cls.model_fields) - {"analysis_datetime"}
+        return None
+
     @model_validator(mode="after")
     def validate_scope_inputs(self) -> "FlyingStarsRequest":
         house_chart_fields = (
@@ -1725,13 +1739,21 @@ class AssessRequest(BazhaiRequest):
                 "提供 xuankong/built_year/period_number 时须在 methods 中选择 xuankong_natal",
                 {"path": "methods"},
             )
-        if (
-            self.monthly is not None
-            and "analysis_timezone" not in self.monthly.model_fields_set
-        ):
-            self.monthly = self.monthly.model_copy(
-                update={"analysis_timezone": self.analysis_timezone}
-            )
+        if self.monthly is not None:
+            monthly_updates: dict[str, Any] = {}
+            if "analysis_timezone" not in self.monthly.model_fields_set:
+                monthly_updates["analysis_timezone"] = self.analysis_timezone
+            if (
+                self.analysis_datetime is not None
+                and self.monthly.analysis_datetime is None
+                and self.monthly.effective_year is None
+                and self.monthly.solar_month_number is None
+            ):
+                monthly_updates["analysis_datetime"] = self.analysis_datetime
+            if monthly_updates:
+                merged_monthly = self.monthly.model_dump(exclude_none=True)
+                merged_monthly.update(monthly_updates)
+                self.monthly = MonthlyRequest.model_validate(merged_monthly)
         if "xuankong_natal" in self.selected_methods:
             natal = self.xuankong or XuankongRequest()
             natal_period_data: dict[str, Any] | None = None

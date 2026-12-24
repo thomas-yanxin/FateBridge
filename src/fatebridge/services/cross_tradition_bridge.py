@@ -36,6 +36,7 @@ from fatebridge.services.sukuyo import calculate_sukuyo_compatibility
 from fatebridge.services.ziwei import calculate_ziwei_birth
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
 from fatebridge.utils.birth_time_window import sample_window_times
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import resolve_birth_place_context
 
 _PSYCHOMETRIC_SCALE_ORDER: tuple[PsychometricScale, ...] = (
@@ -372,6 +373,7 @@ def calculate_cross_tradition_profile(
     psychometrics: Mapping[PsychometricScale, Mapping[int, int]] | None = None,
     life_events: Sequence[Mapping[str, object]] = (),
     traditions: Sequence[ProfileTradition] | None = None,
+    high_latitude_fallback: str = "error",
 ) -> dict[str, JsonValue]:
     """Assemble a unified cross-tradition factual subject profile across birth, astrology, and psychometrics."""
     has_birth_date = (
@@ -552,25 +554,47 @@ def calculate_cross_tradition_profile(
             continue
 
         if trad == "western":
-            w_raw = calculate_core_chart_analysis(
-                birth_year=birth_year,
-                birth_month=birth_month,
-                birth_day=birth_day,
-                birth_hour=None if birth_time_unknown else birth_hour,
-                birth_time_unknown=birth_time_unknown,
-                birth_time_window=birth_time_window,
-                birth_minute=0 if birth_time_unknown else birth_minute,
-                birth_second=(
-                    0 if (birth_time_unknown or birth_second is None) else birth_second
-                ),
-                name=name,
-                birth_place=birth_place,
-                birth_timezone=eff_tz,
-                birth_utc_offset=birth_utc_offset,
-                birth_longitude=eff_lon,
-                birth_latitude=eff_lat,
-                use_true_solar_time=False,
-            )
+            try:
+                w_raw = calculate_core_chart_analysis(
+                    birth_year=birth_year,
+                    birth_month=birth_month,
+                    birth_day=birth_day,
+                    birth_hour=None if birth_time_unknown else birth_hour,
+                    birth_time_unknown=birth_time_unknown,
+                    birth_time_window=birth_time_window,
+                    birth_minute=0 if birth_time_unknown else birth_minute,
+                    birth_second=(
+                        0
+                        if (birth_time_unknown or birth_second is None)
+                        else birth_second
+                    ),
+                    name=name,
+                    birth_place=birth_place,
+                    birth_timezone=eff_tz,
+                    birth_utc_offset=birth_utc_offset,
+                    birth_longitude=eff_lon,
+                    birth_latitude=eff_lat,
+                    use_true_solar_time=False,
+                    high_latitude_fallback=high_latitude_fallback,
+                )
+            except (ValueError, ParameterError) as exc:
+                msg = str(exc)
+                if any(
+                    tok in msg
+                    for tok in (
+                        "supplied latitude",
+                        "geographic poles",
+                        "原生宫头",
+                        "象限宫制",
+                    )
+                ):
+                    _add_unavailable(
+                        "western",
+                        "high_latitude_houses_unavailable",
+                        ["house_system_or_high_latitude_fallback"],
+                    )
+                    continue
+                raise
             _collect_ephemeris_models(w_raw, ephemeris_models)
             _record_sub_unavailable("western", w_raw)
             traditions_out["western"] = _extract_western_profile(w_raw)
@@ -812,6 +836,7 @@ def calculate_cross_tradition_compatibility(
     person2_true_solar_explicit: bool = False,
     person2_psychometrics: Mapping[PsychometricScale, Mapping[int, int]] | None = None,
     traditions: Sequence[CompatibilityTradition] | None = None,
+    high_latitude_fallback: str = "error",
 ) -> dict[str, JsonValue]:
     """Assemble a unified cross-tradition relationship compatibility index across natal and psychometric systems."""
     has_p1_date = (
@@ -1308,43 +1333,63 @@ def calculate_cross_tradition_compatibility(
                     p["birth_time_window"] = list(win)
                 return p
 
-            rel_raw = calculate_relative_chart_analysis(
-                inner_payload=_party_payload(
-                    fallback_name="person1",
-                    nm=person1_name,
-                    by=person1_birth_year,
-                    bm=person1_birth_month,
-                    bd=person1_birth_day,
-                    bh=person1_birth_hour,
-                    bmin=person1_birth_minute,
-                    bsec=person1_birth_second,
-                    unk=person1_birth_time_unknown,
-                    win=person1_birth_time_window,
-                    tz=p1_tz,
-                    off=person1_birth_utc_offset,
-                    lon=p1_lon,
-                    lat=p1_lat,
-                    place=person1_birth_place,
-                ),
-                outer_payload=_party_payload(
-                    fallback_name="person2",
-                    nm=person2_name,
-                    by=person2_birth_year,
-                    bm=person2_birth_month,
-                    bd=person2_birth_day,
-                    bh=person2_birth_hour,
-                    bmin=person2_birth_minute,
-                    bsec=person2_birth_second,
-                    unk=person2_birth_time_unknown,
-                    win=person2_birth_time_window,
-                    tz=p2_tz,
-                    off=person2_birth_utc_offset,
-                    lon=p2_lon,
-                    lat=p2_lat,
-                    place=person2_birth_place,
-                ),
-                relative_mode="compare",
-            )
+            try:
+                rel_raw = calculate_relative_chart_analysis(
+                    inner_payload=_party_payload(
+                        fallback_name="person1",
+                        nm=person1_name,
+                        by=person1_birth_year,
+                        bm=person1_birth_month,
+                        bd=person1_birth_day,
+                        bh=person1_birth_hour,
+                        bmin=person1_birth_minute,
+                        bsec=person1_birth_second,
+                        unk=person1_birth_time_unknown,
+                        win=person1_birth_time_window,
+                        tz=p1_tz,
+                        off=person1_birth_utc_offset,
+                        lon=p1_lon,
+                        lat=p1_lat,
+                        place=person1_birth_place,
+                    ),
+                    outer_payload=_party_payload(
+                        fallback_name="person2",
+                        nm=person2_name,
+                        by=person2_birth_year,
+                        bm=person2_birth_month,
+                        bd=person2_birth_day,
+                        bh=person2_birth_hour,
+                        bmin=person2_birth_minute,
+                        bsec=person2_birth_second,
+                        unk=person2_birth_time_unknown,
+                        win=person2_birth_time_window,
+                        tz=p2_tz,
+                        off=person2_birth_utc_offset,
+                        lon=p2_lon,
+                        lat=p2_lat,
+                        place=person2_birth_place,
+                    ),
+                    relative_mode="compare",
+                    high_latitude_fallback=high_latitude_fallback,
+                )
+            except (ValueError, ParameterError) as exc:
+                msg = str(exc)
+                if any(
+                    tok in msg
+                    for tok in (
+                        "supplied latitude",
+                        "geographic poles",
+                        "原生宫头",
+                        "象限宫制",
+                    )
+                ):
+                    _add_unavailable(
+                        "western",
+                        "high_latitude_houses_unavailable",
+                        ["house_system_or_high_latitude_fallback"],
+                    )
+                    continue
+                raise
             _collect_ephemeris_models(rel_raw, ephemeris_models)
             _record_sub_unavailable("western", rel_raw)
             aspects_raw = [

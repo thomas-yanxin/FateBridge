@@ -113,7 +113,11 @@ def calculate_horary(
         )
         context = {
             "tool": label,
-            "analysis_datetime": analysis_local.isoformat(),
+            "analysis_datetime": (
+                (subject.iso_formatted_local_datetime or analysis_local.isoformat())
+                if analysis_clock_basis == "civil"
+                else analysis_local.isoformat()
+            ),
             "input_calendar": calendar_conversion["input_calendar"],
             "input_date": calendar_conversion["input_date"],
             "timezone": clock_conversion["effective_civil_timezone"],

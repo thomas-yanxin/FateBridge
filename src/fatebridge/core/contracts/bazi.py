@@ -506,8 +506,13 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
         return
     coverage = result.get("coverage") if isinstance(result, Mapping) else None
     cov_mode = coverage.get("mode") if isinstance(coverage, Mapping) else None
+    shichen_count = (
+        coverage.get("shichen_count") if isinstance(coverage, Mapping) else None
+    )
     three_pillar = cov_mode == "three_pillars_hour_unknown" or (
-        cov_mode == "birth_time_window" and result.get("status") == "partial"
+        cov_mode == "birth_time_window"
+        and result.get("status") == "partial"
+        and shichen_count != 1
     )
     sensitive: set[str] = set()
     if isinstance(coverage, Mapping):

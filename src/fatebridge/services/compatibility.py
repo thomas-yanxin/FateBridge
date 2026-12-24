@@ -50,7 +50,6 @@ from fatebridge.core.ziwei.tables import (
 )
 from fatebridge.services._eastern_window import (
     apply_candidate_clock,
-    resolve_dst_safe_shichen_candidates,
     resolve_eastern_birth_time_window,
 )
 from fatebridge.services.birth_context import (
@@ -1174,28 +1173,25 @@ def _ziwei_unknown_compat_bundle(
     natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None,
     cands: list[dict[str, object]] | None = None,
     birth_time_window: list[str] | None = None,
-) -> tuple[dict[str, JsonValue], list[dict[str, JsonValue]], dict[str, object]]:
+) -> tuple[
+    dict[str, JsonValue],
+    list[dict[str, JsonValue]],
+    dict[str, object],
+    dict[str, list[str]],
+]:
     if cands is None:
-        if year_boundary_policy == "lichun" and (
-            person.birth_month == 2 and 2 <= person.birth_day <= 6
-        ):
-            cands = resolve_eastern_birth_time_window(
-                person,
-                ["00:00", "23:59" if day_divide == "forward" else "22:59"],
-                birth_utc_offset=birth_utc_offset,
-                boundary_terms=("立春",),
-            ).candidates
-        else:
-            cands = resolve_dst_safe_shichen_candidates(
-                person,
-                "00:00",
-                "23:59" if day_divide == "forward" else "22:59",
-                birth_utc_offset=birth_utc_offset,
-            )
+        cands = resolve_eastern_birth_time_window(
+            person,
+            ["00:00", "23:59"],
+            birth_utc_offset=birth_utc_offset,
+            boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
+        ).candidates
     cand_rows: list[dict[str, JsonValue]] = []
     ref_chart: dict[str, object] | None = None
+    ref_seed = None
     year_stems: set[str] = set()
     lunar_keys: set[tuple[object, ...]] = set()
+    out_of_lunar_range_slots: list[str] = []
     for cand in cands:
         cand_person = apply_candidate_clock(
             person, cand, fallback_offset=birth_utc_offset
@@ -1224,6 +1220,7 @@ def _ziwei_unknown_compat_bundle(
                     iss.get("code") == "out_of_supported_range" for iss in exc.issues
                 )
             ) or "仅支持公历" in str(exc):
+                out_of_lunar_range_slots.append(str(cand["slot_id"]))
                 continue
             raise
         ming = chart["ming_gong"]
@@ -1248,23 +1245,17 @@ def _ziwei_unknown_compat_bundle(
         )
         if ref_chart is None:
             ref_chart = chart
-    if ref_chart is None:
+            ref_seed = cand_seed
+    if ref_chart is None or ref_seed is None:
         raise ParameterError(
             "所选出生时辰窗口超出农历受支持年份范围（1899-2100）。",
             [{"path": "birth_date", "code": "out_of_supported_range"}],
         )
-    noon_seed = build_ziwei_person_seed(
-        person.model_copy(
-            update={
-                "birth_hour": 12,
-                "birth_minute": 0,
-                "birth_second": None,
-                "birth_time_unknown": False,
-                "birth_utc_offset": None,
-            }
-        ),
-        birth_utc_offset=None,
-    )
+    boundary_sensitive: list[str] = []
+    if len(year_stems) > 1:
+        boundary_sensitive.append("year_stem")
+    if len(lunar_keys) > 1:
+        boundary_sensitive.append("lunar_date")
     summary: dict[str, JsonValue] = {
         "name": person.name or "未提供",
         "gender": canonical_gender(person.gender),
@@ -1275,9 +1266,9 @@ def _ziwei_unknown_compat_bundle(
         ),
         "birth_time_unknown": birth_time_window is None,
         "birth_place": person.birth_place or "未提供",
-        "birth_timezone": noon_seed.timezone,
-        "birth_longitude": noon_seed.longitude,
-        "time_algorithm": "真太阳时" if noon_seed.applied_true_solar else "直接时间",
+        "birth_timezone": ref_seed.timezone,
+        "birth_longitude": ref_seed.longitude,
+        "time_algorithm": "真太阳时" if ref_seed.applied_true_solar else "直接时间",
         "ming_gong": None,
         "shen_gong": None,
         "wuxing_ju": None,
@@ -1288,7 +1279,15 @@ def _ziwei_unknown_compat_bundle(
             cast(JsonValue, ref_chart["lunar_date"]) if len(lunar_keys) == 1 else None
         ),
     }
-    return summary, cand_rows, ref_chart
+    return (
+        summary,
+        cand_rows,
+        ref_chart,
+        {
+            "boundary_sensitive_fields": boundary_sensitive,
+            "out_of_lunar_range_slots": out_of_lunar_range_slots,
+        },
+    )
 
 
 def calculate_ziwei_compatibility(
@@ -1469,6 +1468,8 @@ def calculate_ziwei_compatibility(
         partial_person_summary: dict[str, JsonValue] = {}
         extra_candidates: dict[str, JsonValue] = {}
         ref_chart: dict[str, object] | None = None
+        extra_unavail: list[str] = []
+        extra_cov: dict[str, JsonValue] = {}
         for role, p, unknown, win, win_cands, off in (
             (
                 "person1",
@@ -1488,7 +1489,7 @@ def calculate_ziwei_compatibility(
             ),
         ):
             if unknown or win_cands is not None:
-                p_summary, p_cands, r_chart = _ziwei_unknown_compat_bundle(
+                p_summary, p_cands, r_chart, p_meta = _ziwei_unknown_compat_bundle(
                     p,
                     birth_utc_offset=off,
                     school=school,
@@ -1504,6 +1505,18 @@ def calculate_ziwei_compatibility(
                 )
                 partial_person_summary[role] = p_summary
                 extra_candidates[f"{role}_candidates"] = cast(JsonValue, p_cands)
+                if p_meta["boundary_sensitive_fields"]:
+                    for fld in p_meta["boundary_sensitive_fields"]:
+                        extra_unavail.append(f"{role}.{fld}")
+                    extra_cov[f"{role}_boundary_sensitive_fields"] = cast(
+                        JsonValue, p_meta["boundary_sensitive_fields"]
+                    )
+                if p_meta["out_of_lunar_range_slots"]:
+                    if "out_of_lunar_range_slots" not in extra_unavail:
+                        extra_unavail.append("out_of_lunar_range_slots")
+                    extra_cov[f"{role}_out_of_lunar_range_slots"] = cast(
+                        JsonValue, p_meta["out_of_lunar_range_slots"]
+                    )
                 if ref_chart is None:
                     ref_chart = r_chart
             else:
@@ -1567,12 +1580,14 @@ def calculate_ziwei_compatibility(
                 ),
                 "person1_birth_time_unknown": person1_birth_time_unknown,
                 "person2_birth_time_unknown": person2_birth_time_unknown,
+                **extra_cov,
             },
             **({"birth_time_window": ziwei_win_meta} if ziwei_win_meta else {}),
             "unavailable_fields": [
                 "person1_to_person2_flying_sihua",
                 "person2_to_person1_flying_sihua",
                 "palace_overlay",
+                *extra_unavail,
             ],
             **extra_candidates,
             "provenance": {

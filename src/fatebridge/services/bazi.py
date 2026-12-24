@@ -447,7 +447,76 @@ def calculate_bazi_birth(
                 changsheng_school=changsheng_school,
                 duty_profile=duty_profile,
             )
-            single_result["status"] = "complete"
+            has_analysis_date = any(
+                v is not None for v in (analysis_year, analysis_month, analysis_day)
+            )
+            win_unavail: list[str] = []
+            if start_hm != end_hm:
+                bctx = build_birth_computation_context(
+                    cand_person,
+                    zi_hour_policy=zi_hour_policy,
+                    changsheng_school=changsheng_school,
+                    duty_profile=duty_profile,
+                    window_bounds=(start_hm, end_hm),
+                )
+                nbt = bctx.normalized_birth_time
+                b_date = nbt.input_datetime.date()
+                analysis_dt_win, has_clk_win = _resolve_analysis_date_with_precision(
+                    analysis_year,
+                    analysis_month,
+                    analysis_day,
+                    timezone_name=nbt.timezone,
+                )
+                analysis_cal_win = single_result.get("analysis_calendar")
+                win_overview = _build_timing_overview(
+                    birth_context=bctx,
+                    analysis_date=analysis_dt_win,
+                    analysis_calendar=(
+                        analysis_cal_win if isinstance(analysis_cal_win, dict) else None
+                    ),
+                    include_liushi=has_clk_win,
+                )
+                dayun_ov = dict(win_overview.get("dayun") or {})
+                dayun_ov["start"] = None
+                dayun_ov["end"] = None
+                dayun_ov["start_age_precise"] = None
+                dayun_ov["start_age_unrounded"] = None
+                dayun_ov["child_limit"] = None
+                dayun_ov["dayun_age"] = None
+                dayun_ov["years_in_period"] = None
+                dayun_ov.pop("first_start_at", None)
+                if isinstance(dayun_ov.get("first_dayun"), dict):
+                    fd = dict(dayun_ov["first_dayun"])
+                    fd["start"] = None
+                    fd["end"] = None
+                    fd["age_range"] = None
+                    dayun_ov["first_dayun"] = fd
+                if dayun_ov.get("status") == "dayun_boundary_uncertain":
+                    dayun_ov["current_dayun"] = None
+                    if has_analysis_date:
+                        win_unavail.extend(
+                            [
+                                "timing_overview.dayun.current_dayun",
+                                "dayun_exact_onset_hour",
+                            ]
+                        )
+                elif has_analysis_date:
+                    win_unavail.append("dayun_exact_onset_hour")
+                win_overview["dayun"] = dayun_ov
+                single_result["timing_overview"] = win_overview
+                if has_analysis_date and isinstance(
+                    single_result.get("person_info"), dict
+                ):
+                    pinfo = dict(single_result["person_info"])
+                    pinfo["birth_datetime"] = (
+                        f"{b_date.year:04d}年{b_date.month:02d}月{b_date.day:02d}日 ({start_hm}-{end_hm})"
+                    )
+                    single_result["person_info"] = pinfo
+            if win_unavail:
+                single_result["status"] = "partial"
+                single_result["unavailable_fields"] = win_unavail
+            else:
+                single_result["status"] = "complete"
             single_result["birth_time_window"] = {
                 "window": [start_hm, end_hm],
                 "shichen_count": 1,
@@ -594,6 +663,7 @@ def calculate_bazi_birth(
             intra_month_duty=duty_three,
             coverage=window_coverage,
             candidate_three_pillars=window_three_pillars,
+            window_bounds=(start_hm, end_hm),
         )
         base_analysis = build_destiny_payload(
             scoped_ctx, analysis_type="bazi_birth_chart"
@@ -633,6 +703,17 @@ def calculate_bazi_birth(
             analysis_calendar=analysis_calendar,
             include_liushi=has_clock_time,
         )
+        if isinstance(timing_overview.get("dayun"), dict):
+            dayun_ov = dict(timing_overview["dayun"])
+            dayun_ov["start"] = None
+            dayun_ov["end"] = None
+            dayun_ov["start_age_precise"] = None
+            dayun_ov["start_age_unrounded"] = None
+            dayun_ov["child_limit"] = None
+            dayun_ov["dayun_age"] = None
+            dayun_ov["years_in_period"] = None
+            dayun_ov.pop("first_start_at", None)
+            timing_overview["dayun"] = dayun_ov
         unavail = [
             "hour_pillar",
             "day_master.strength",

@@ -10,9 +10,11 @@ from typing import Any, Literal, TypedDict
 from dateutil.tz import resolve_imaginary
 
 from fatebridge.core.almanac import (
+    BAZI_MONTH_START_TERMS,
     DEFAULT_TIMEZONE,
     elapsed_days_between,
     get_bazi_year,
+    get_solar_terms_for_year,
     localize_datetime,
 )
 from fatebridge.core.bazi.calendar import BaZiCalendar
@@ -29,6 +31,7 @@ from fatebridge.core.bazi.timing import (
     calculate_xiaoyun_pillar,
     calculate_xiaoyun_timeline,
 )
+from fatebridge.core.solar_time import calculate_solar_time_adjustment
 from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.civil_time import (
@@ -232,6 +235,11 @@ class BaziTimingEffectsAnalysis:
         allow_missing_gender: bool = False,
         boundary_sensitive_pillars: Collection[str] | None = None,
         candidate_pillars: Sequence[Mapping[str, tuple[str, str]]] | None = None,
+        probe_instants: Sequence[datetime] | None = None,
+        use_true_solar_time: bool = False,
+        longitude: float | None = None,
+        solar_time_strategy: str = "apparent",
+        zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     ) -> dict[str, Any]:
         """Select active Dayun (or pre-Dayun 小运 + ChildLimit) and compute element effects."""
         if allow_missing_gender and canonical_gender(gender) not in {"male", "female"}:
@@ -267,48 +275,104 @@ class BaziTimingEffectsAnalysis:
             "timeline": timeline,
         }
         birth_time_unknown = "hour" not in birth_pillars
+        has_window_probes = bool(probe_instants)
+        evaluate_uncertainty = birth_time_unknown or has_window_probes
         onset_interval: dict[str, str] | None = None
         first_dayun_differs = False
-        if birth_time_unknown:
+        directions_differ = False
+        day_start_dt = resolution.birth
+        eval_records: list[dict[str, Any]] = []
+        eval_instants: list[datetime] = []
+
+        if evaluate_uncertainty:
             tzinfo = parse_timezone_name(timezone_name)
-            birth_d = localize_datetime(birth_date, timezone_name).date()
-            day_start_naive = datetime(
-                birth_d.year, birth_d.month, birth_d.day, 0, 0, 0
-            )
-            preimages = local_interval_preimages(
-                day_start_naive, day_start_naive + timedelta(days=1), tzinfo
-            )
-            preimage_start = preimages[0][0].as_datetime()
-            preimage_end = preimages[-1][1].as_datetime()
-            assert preimage_start is not None and preimage_end is not None
-            day_start_dt = preimage_start.astimezone(tzinfo)
-            day_end_dt = (preimage_end - timedelta(microseconds=1)).astimezone(tzinfo)
-            early_pillars = BaZiCalendar.get_four_pillars(
-                day_start_dt, timezone_name=timezone_name, civil_datetime=day_start_dt
-            )
-            late_pillars = BaZiCalendar.get_four_pillars(
-                day_end_dt, timezone_name=timezone_name, civil_datetime=day_end_dt
-            )
-            res_early = TimingAnalysis.resolve_dayun_start(
-                day_start_dt, gender, timezone_name
-            )
-            tl_early = TimingAnalysis.build_dayun_timeline(
-                res_early, gender, early_pillars["month"], timezone_name
-            )
-            res_late = TimingAnalysis.resolve_dayun_start(
-                day_end_dt, gender, timezone_name
-            )
-            tl_late = TimingAnalysis.build_dayun_timeline(
-                res_late, gender, late_pillars["month"], timezone_name
-            )
+            if has_window_probes and probe_instants is not None:
+                # Key by UTC instant for exact deduplication
+                by_utc: dict[tuple[int, int], datetime] = {}
+                for dt in probe_instants:
+                    loc = localize_datetime(dt, timezone_name)
+                    by_utc[utc_ordering_key(loc)] = loc
+                eval_instants = [by_utc[k] for k in sorted(by_utc)]
+                day_start_dt = eval_instants[0]
+            else:
+                birth_d = localize_datetime(birth_date, timezone_name).date()
+                day_start_naive = datetime(
+                    birth_d.year, birth_d.month, birth_d.day, 0, 0, 0
+                )
+                preimages = local_interval_preimages(
+                    day_start_naive, day_start_naive + timedelta(days=1), tzinfo
+                )
+                preimage_start = preimages[0][0].as_datetime()
+                preimage_end = preimages[-1][1].as_datetime()
+                assert preimage_start is not None and preimage_end is not None
+                day_start_dt = preimage_start.astimezone(tzinfo)
+                day_end_dt = (preimage_end - timedelta(microseconds=1)).astimezone(
+                    tzinfo
+                )
+                raw_insts = [day_start_dt, day_end_dt]
+                for term in get_solar_terms_for_year(birth_d.year, timezone_name):
+                    if (
+                        term.has_defined_local_clock
+                        and term.moment.date() == birth_d
+                        and term.name in BAZI_MONTH_START_TERMS
+                    ):
+                        pre_t = term.moment - timedelta(seconds=1)
+                        if pre_t.date() == birth_d:
+                            raw_insts.append(pre_t)
+                        raw_insts.append(term.moment)
+                by_utc = {utc_ordering_key(dt): dt for dt in raw_insts}
+                eval_instants = [by_utc[k] for k in sorted(by_utc)]
+
+            def _pillars_for(dt: datetime) -> dict[str, tuple[str, str]]:
+                if use_true_solar_time and longitude is not None:
+                    adj = calculate_solar_time_adjustment(
+                        dt, timezone_name, longitude, strategy=solar_time_strategy
+                    )
+                    solar_naive = dt.replace(tzinfo=None) + timedelta(
+                        minutes=adj["total_correction_minutes"]
+                    )
+                    return BaZiCalendar.get_four_pillars(
+                        solar_naive,
+                        timezone_name=timezone_name,
+                        civil_datetime=dt,
+                        zi_hour_policy=zi_hour_policy,
+                    )
+                return BaZiCalendar.get_four_pillars(
+                    dt,
+                    timezone_name=timezone_name,
+                    civil_datetime=dt,
+                    zi_hour_policy=zi_hour_policy,
+                )
+
+            for dt in eval_instants:
+                p_dt = _pillars_for(dt)
+                res_dt = TimingAnalysis.resolve_dayun_start(dt, gender, timezone_name)
+                tl_dt = TimingAnalysis.build_dayun_timeline(
+                    res_dt, gender, p_dt["month"], timezone_name
+                )
+                onset_dt = parse_iso_datetime(tl_dt["start_at"])
+                eval_records.append(
+                    {
+                        "dt": dt,
+                        "clock": dt.strftime("%H:%M:%S"),
+                        "res": res_dt,
+                        "tl": tl_dt,
+                        "onset": onset_dt,
+                        "direction": (
+                            "forward" if res_dt.forward_direction else "backward"
+                        ),
+                        "first_pillar": tl_dt["periods"][0]["pillar"],
+                    }
+                )
+
             first_dayun_differs = (
-                tl_early["periods"][0]["pillar"] != tl_late["periods"][0]["pillar"]
-                or res_early.forward_direction != res_late.forward_direction
+                len({(r["first_pillar"], r["direction"]) for r in eval_records}) > 1
             )
-            onset_early = parse_iso_datetime(tl_early["start_at"])
-            onset_late = parse_iso_datetime(tl_late["start_at"])
-            earliest_onset = min(onset_early, onset_late, key=utc_ordering_key)
-            latest_onset = max(onset_early, onset_late, key=utc_ordering_key)
+            directions_differ = len({r["direction"] for r in eval_records}) > 1
+            earliest_onset = min(
+                (r["onset"] for r in eval_records), key=utc_ordering_key
+            )
+            latest_onset = max((r["onset"] for r in eval_records), key=utc_ordering_key)
             onset_interval = {
                 "earliest_start_at": earliest_onset.isoformat(),
                 "latest_start_at": latest_onset.isoformat(),
@@ -318,7 +382,7 @@ class BaziTimingEffectsAnalysis:
             moment = localize_datetime(analysis_moment, timezone_name)
             instant = utc_ordering_key(moment)
             context["analysis_at"] = moment.isoformat()
-            birth_floor = day_start_dt if birth_time_unknown else resolution.birth
+            birth_floor = day_start_dt if evaluate_uncertainty else resolution.birth
             if instant < utc_ordering_key(birth_floor):
                 return {
                     "status": "before_birth",
@@ -327,24 +391,19 @@ class BaziTimingEffectsAnalysis:
                     "timing_context": context,
                     "message": "分析时刻早于出生时刻。",
                 }
-            if birth_time_unknown:
+            if evaluate_uncertainty:
                 assert onset_interval is not None
-                before_early = instant < utc_ordering_key(onset_early)
-                before_late = instant < utc_ordering_key(onset_late)
-
-                def _endpoint_state(
-                    clock_label: str,
-                    before_onset: bool,
-                    first_start: datetime,
-                    tl: Mapping[str, Any],
-                ) -> tuple[tuple[str, str | None], dict[str, Any]]:
-                    if before_onset:
+                distinct_states: dict[tuple[str, str | None, str], dict[str, Any]] = {}
+                state_only_set: set[tuple[str, str | None]] = set()
+                for rec in eval_records:
+                    before_rec = instant < utc_ordering_key(rec["onset"])
+                    if before_rec:
                         state: tuple[str, str | None] = ("before_dayun", None)
                     else:
                         matched = next(
                             (
                                 item
-                                for item in tl["periods"]
+                                for item in rec["tl"]["periods"]
                                 if utc_ordering_key(parse_iso_datetime(item["start"]))
                                 <= instant
                                 < utc_ordering_key(parse_iso_datetime(item["end"]))
@@ -356,41 +415,42 @@ class BaziTimingEffectsAnalysis:
                             if matched is not None
                             else ("beyond_calculation", None)
                         )
-                    return state, {
-                        "birth_clock": clock_label,
-                        "status": state[0],
-                        "dayun_pillar": state[1],
-                        "first_start_at": first_start.isoformat(),
-                    }
-
-                early_state, early_rec = _endpoint_state(
-                    "00:00:00", before_early, onset_early, tl_early
-                )
-                late_state, late_rec = _endpoint_state(
-                    "23:59:59", before_late, onset_late, tl_late
-                )
-                if early_state != late_state:
+                    state_only_set.add(state)
+                    skey = (state[0], state[1], rec["direction"])
+                    if skey not in distinct_states:
+                        distinct_states[skey] = {
+                            "birth_clock": rec["clock"],
+                            "status": state[0],
+                            "dayun_pillar": state[1],
+                            "first_start_at": rec["onset"].isoformat(),
+                            "direction": rec["direction"],
+                        }
+                if len(state_only_set) > 1 or directions_differ:
                     context["onset_interval"] = onset_interval
+                    first_cands: list[dict[str, Any]] = []
+                    seen_first: set[tuple[str, str]] = set()
+                    for rec in eval_records:
+                        fk = (rec["first_pillar"], rec["direction"])
+                        if fk not in seen_first:
+                            seen_first.add(fk)
+                            first_cands.append(rec["tl"]["periods"][0])
                     return {
                         "status": "dayun_boundary_uncertain",
-                        "birth_time_unknown": True,
+                        "birth_time_unknown": birth_time_unknown,
                         "onset_window": onset_interval,
                         "onset_interval": onset_interval,
-                        "candidates": [early_rec, late_rec],
-                        "child_limit": timeline["child_limit"],
+                        "candidates": list(distinct_states.values()),
+                        "child_limit": (
+                            None if has_window_probes else timeline["child_limit"]
+                        ),
                         "first_dayun": None if first_dayun_differs else sequence[0],
                         **(
-                            {
-                                "first_dayun_candidates": [
-                                    tl_early["periods"][0],
-                                    tl_late["periods"][0],
-                                ]
-                            }
+                            {"first_dayun_candidates": first_cands}
                             if first_dayun_differs
                             else {}
                         ),
                         "timing_context": context,
-                        "message": "出生时辰未知，分析时刻落于当日不同生时对应的大运交运边界区间内，无法确定单一在运状态。",
+                        "message": "出生时刻范围跨越大运交运边界，无法确定单一在运状态。",
                     }
             start_at = parse_iso_datetime(timeline["start_at"])
             before_start = instant < utc_ordering_key(start_at)
@@ -406,40 +466,34 @@ class BaziTimingEffectsAnalysis:
             )
             dayun_age = elapsed_days_between(start_at, moment) / 365.2425
         else:
-            if birth_time_unknown and first_dayun_differs:
+            if evaluate_uncertainty and first_dayun_differs:
                 assert onset_interval is not None
                 context["onset_interval"] = onset_interval
+                seen_fd: dict[tuple[str, str], dict[str, Any]] = {}
+                first_cands = []
+                for rec in eval_records:
+                    fk = (rec["first_pillar"], rec["direction"])
+                    if fk not in seen_fd:
+                        seen_fd[fk] = {
+                            "birth_clock": rec["clock"],
+                            "first_dayun": rec["first_pillar"],
+                            "direction": rec["direction"],
+                            "first_start_at": rec["onset"].isoformat(),
+                        }
+                        first_cands.append(rec["tl"]["periods"][0])
                 return {
                     "status": "dayun_boundary_uncertain",
-                    "birth_time_unknown": True,
+                    "birth_time_unknown": birth_time_unknown,
                     "onset_window": onset_interval,
                     "onset_interval": onset_interval,
-                    "candidates": [
-                        {
-                            "birth_clock": "00:00:00",
-                            "first_dayun": tl_early["periods"][0]["pillar"],
-                            "direction": (
-                                "forward" if res_early.forward_direction else "backward"
-                            ),
-                            "first_start_at": onset_early.isoformat(),
-                        },
-                        {
-                            "birth_clock": "23:59:59",
-                            "first_dayun": tl_late["periods"][0]["pillar"],
-                            "direction": (
-                                "forward" if res_late.forward_direction else "backward"
-                            ),
-                            "first_start_at": onset_late.isoformat(),
-                        },
-                    ],
-                    "child_limit": timeline["child_limit"],
+                    "candidates": list(seen_fd.values()),
+                    "child_limit": (
+                        None if has_window_probes else timeline["child_limit"]
+                    ),
                     "first_dayun": None,
-                    "first_dayun_candidates": [
-                        tl_early["periods"][0],
-                        tl_late["periods"][0],
-                    ],
+                    "first_dayun_candidates": first_cands,
                     "timing_context": context,
-                    "message": "出生时辰未知且当日跨节或换年干，大运排法随出生时刻变化，无法确定单一在运状态。",
+                    "message": "出生时刻范围跨节或换年干，大运排法随出生时刻变化，无法确定单一在运状态。",
                 }
             moment = None
             elapsed_age = analysis_age - resolution.nominal_days / 3
@@ -461,11 +515,11 @@ class BaziTimingEffectsAnalysis:
                     **(
                         {
                             "first_dayun_candidates": [
-                                tl_early["periods"][0],
-                                tl_late["periods"][0],
+                                rec["tl"]["periods"][0]
+                                for rec in (eval_records[0], eval_records[-1])
                             ]
                         }
-                        if first_dayun_differs
+                        if first_dayun_differs and eval_records
                         else {}
                     ),
                     "timing_context": context,

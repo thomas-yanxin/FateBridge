@@ -312,6 +312,17 @@ def _build_return_entry(
 
     if include_basis:
         entry["calculation_basis"] = chart.calculation_basis
+    hs_id = getattr(chart, "houses_system_identifier", None)
+    eff_hs = house_system_name_for_letter(hs_id) if isinstance(hs_id, str) else None
+    if eff_hs:
+        from fatebridge.utils.house_systems import house_system_fields
+
+        entry.update(house_system_fields(eff_hs))
+    if chart.calculation_basis.get("high_latitude_fallback_applied"):
+        entry["requested_house_system"] = chart.calculation_basis.get(
+            "requested_house_system"
+        )
+        entry["high_latitude_fallback_applied"] = True
     return entry
 
 
@@ -329,6 +340,7 @@ def build_return_payload(
     max_returns: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
+    house_system: str | None = None,
     high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     calendar = utc_calendar(analysis_datetime)
@@ -363,7 +375,7 @@ def build_return_payload(
             float(natal_subject.mean_north_lunar_node.abs_pos) + 180.0
         )
     natal_house_locator = build_natal_house_locator(natal_subject)
-    house_system_name = house_system_name_for_letter(
+    house_system_name = house_system or house_system_name_for_letter(
         natal_subject.houses_system_identifier
     )
     payload: dict[str, Any] = {}

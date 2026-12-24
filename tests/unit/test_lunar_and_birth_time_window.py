@@ -362,7 +362,8 @@ def test_unknown_birth_time_hourly_ziwei_compat_and_relationship() -> None:
     )
     assert zw_unknown["status"] == "partial"
     assert zw_unknown["coverage"]["mode"] == "birth_time_unknown"
-    assert len(zw_unknown["candidates"]) == 12
+    # Under Beijing apparent solar time (~-23m), 00:00..23:59 spans 14 solar shichen regimes (d-1 late_zi .. d+0 late_zi).
+    assert len(zw_unknown["candidates"]) == 14
 
     zw_compat = fatebridge.run(
         "ziwei_compatibility",
@@ -380,7 +381,7 @@ def test_unknown_birth_time_hourly_ziwei_compat_and_relationship() -> None:
     assert zw_compat["status"] == "partial"
     assert zw_compat["coverage"]["person1_birth_time_unknown"] is True
     assert zw_compat["coverage"]["person2_birth_time_unknown"] is False
-    assert len(zw_compat["person1_candidates"]) == 12
+    assert len(zw_compat["person1_candidates"]) == 14
     assert "person2_candidates" not in zw_compat
 
     rel_compare = fatebridge.run(
@@ -848,6 +849,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
             "birth_time_window": ["07:00", "10:30"],
             "birth_place": "北京",
             "traditions": ["bazi"],
+            "use_true_solar_time": False,
         },
         include=["candidates"],
     )

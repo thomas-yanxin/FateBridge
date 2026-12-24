@@ -39,6 +39,7 @@ from fatebridge.services.timing_state import (
     calculate_analysis_age,
     resolve_local_window_bounds,
     serialize_element_effects,
+    window_dayun_probes,
 )
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_time import datetime_fromisoformat_preserving_offset
@@ -82,6 +83,11 @@ def _resolve_active_dayun_context(
         original_element_counts=birth_context.original_element_counts,
         analysis_moment=moment,
         allow_missing_gender=True,
+        probe_instants=window_dayun_probes(birth_context),
+        use_true_solar_time=bool(birth_context.person.use_true_solar_time),
+        longitude=normalized.longitude,
+        solar_time_strategy=normalized.solar_time_strategy or "apparent",
+        zi_hour_policy=birth_context.zi_hour_policy,
     )
     if "dayun_info" in dayun_res:
         info = dayun_res["dayun_info"]

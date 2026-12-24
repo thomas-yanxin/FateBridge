@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -170,6 +171,22 @@ class WesternReturnRequest(
         le=500,
         description="Optional cap on returned entries in window mode (default None returns all passes).",
     )
+
+    @classmethod
+    def batch_context_fields(
+        cls, arguments: Mapping[str, object]
+    ) -> frozenset[str] | None:
+        if arguments.get("return_type") == "planetary":
+            return frozenset(
+                {
+                    "analysis_year",
+                    "analysis_month",
+                    "analysis_day",
+                    "window_start",
+                    "window_end",
+                }
+            )
+        return None
 
     @model_validator(mode="after")
     def _validate_return_options(self) -> WesternReturnRequest:
@@ -496,6 +513,14 @@ class WesternProgressionRequest(WesternAspectTimingRequest):
         )
     )
 
+    @classmethod
+    def batch_context_fields(
+        cls, arguments: Mapping[str, object]
+    ) -> frozenset[str] | None:
+        if arguments.get("technique") == "secondary_progression":
+            return frozenset(cls.model_fields) - {"window_start", "window_end"}
+        return None
+
     @model_validator(mode="after")
     def _validate_secondary_progression_window(self) -> WesternProgressionRequest:
         if self.technique == "secondary_progression" and (
@@ -728,6 +753,17 @@ class WesternTimingRequest(
             "(or techniques is omitted), time window span is capped at 366 days."
         ),
     )
+
+    @classmethod
+    def batch_context_fields(
+        cls, arguments: Mapping[str, object]
+    ) -> frozenset[str] | None:
+        raw_techs = arguments.get("techniques")
+        if isinstance(raw_techs, (list, tuple, set, frozenset)):
+            techs = {t for t in raw_techs if isinstance(t, str)}
+            if techs and not (techs & _ANALYSIS_LOCATION_TECHNIQUES):
+                return frozenset(cls.model_fields) - _ANALYSIS_LOCATION_FIELDS
+        return None
 
     @model_validator(mode="after")
     def _validate_western_timing_guards(self) -> WesternTimingRequest:

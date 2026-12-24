@@ -17,6 +17,7 @@ from fatebridge.utils.runtime import load_runtime_env
 # Load .env before importing modules whose import-time setup configures ephemeris paths.
 load_runtime_env()
 
+from fatebridge.application.execution import result_is_error  # noqa: E402
 from fatebridge.cli_arguments import (  # noqa: E402
     BUILTIN_CLI_COMMANDS,
     build_parser,
@@ -319,6 +320,9 @@ def _run_read_command(args: object) -> int:
                 target = {cid: all_map[cid] for cid in unique_ids}
         else:
             target = all_map
+            all_selected_failed = bool(available) and all(
+                cid in failed_keys for cid in available
+            )
 
         if explicit_spec is not None:
             selected_keys = list(dict.fromkeys(call_ids)) if call_ids else available
@@ -385,6 +389,12 @@ def _run_read_command(args: object) -> int:
                         1,
                     )
         target = data
+        if (
+            isinstance(data, Mapping)
+            and result_is_error(dict(data))
+            and "error_code" in data
+        ):
+            all_selected_failed = True
 
     if fields is not None:
         if not isinstance(target, dict):
@@ -410,6 +420,10 @@ def _run_read_command(args: object) -> int:
                     batch_as_of=batch_as_of,
                     spec_resolver=_spec_for_saved_payload,
                 )
+                if isinstance(target, dict):
+                    all_selected_failed = bool(target) and all(
+                        cid in failed_keys for cid in target
+                    )
             elif is_batch and len(call_ids) == 1:
                 single_cid = call_ids[0]
                 if single_cid not in failed_keys:
@@ -418,6 +432,13 @@ def _run_read_command(args: object) -> int:
                         fields,
                         spec=specs_by_key.get(single_cid),
                         batch_as_of=batch_as_of,
+                    )
+                else:
+                    target = deliver_saved_payload(
+                        target,
+                        fields,
+                        spec=None,
+                        batch_as_of=None,
                     )
             else:
                 single_spec = _spec_for_saved_payload(
@@ -442,6 +463,7 @@ def _build_batch_out_receipt(
     output_file: str,
     output_bytes: int,
 ) -> dict[str, object]:
+    from fatebridge.application.response_delivery import NON_COMPLETE_RESULT_STATUSES
     from fatebridge.application.run_metadata import _inspect_runtime
 
     raw_results = payload.get("results")
@@ -449,6 +471,7 @@ def _build_batch_out_receipt(
     calls: list[dict[str, object]] = []
     warnings_count = 0
     truncated_count = 0
+    degraded_count = 0
     for entry in results:
         if not isinstance(entry, dict):
             continue
@@ -475,7 +498,13 @@ def _build_batch_out_receipt(
         if ok:
             result_obj = entry.get("result")
             warnings: list[object] = []
+            result_status: str | None = None
+            has_conflicts = False
             if isinstance(result_obj, dict):
+                raw_st = result_obj.get("status")
+                if isinstance(raw_st, str):
+                    result_status = raw_st
+                has_conflicts = bool(result_obj.get("conflicts"))
                 metadata = result_obj.get("run_metadata")
                 if isinstance(metadata, dict):
                     if isinstance(metadata.get("warnings"), list):
@@ -489,6 +518,17 @@ def _build_batch_out_receipt(
                         call_entry["engine_is_approximate"] = True
                     if isinstance(metadata.get("ephemeris_model"), str):
                         call_entry["ephemeris_model"] = metadata["ephemeris_model"]
+                    if result_status is None and isinstance(
+                        metadata.get("result_status"), str
+                    ):
+                        result_status = metadata["result_status"]
+                    if metadata.get("has_conflicts") is True:
+                        has_conflicts = True
+            if result_status in NON_COMPLETE_RESULT_STATUSES:
+                call_entry["result_status"] = result_status
+                degraded_count += 1
+            if has_conflicts:
+                call_entry["has_conflicts"] = True
             if warnings:
                 call_entry["warnings"] = warnings
                 warnings_count += len(warnings)
@@ -512,22 +552,32 @@ def _build_batch_out_receipt(
 
     ok_count = payload.get("succeeded")
     failed_count = payload.get("failed")
+    skipped_count = payload.get("skipped")
     resolved_ok = (
-        ok_count if isinstance(ok_count, int) else sum(1 for c in calls if c["ok"])
+        ok_count
+        if isinstance(ok_count, int) and not isinstance(ok_count, bool)
+        else sum(1 for c in calls if c["ok"])
     )
     resolved_failed = (
         failed_count
-        if isinstance(failed_count, int)
+        if isinstance(failed_count, int) and not isinstance(failed_count, bool)
         else sum(1 for c in calls if not c["ok"])
+    )
+    resolved_skipped = (
+        skipped_count
+        if isinstance(skipped_count, int) and not isinstance(skipped_count, bool)
+        else 0
     )
     receipt: dict[str, object] = {
         "status": payload.get("status"),
         "output_file": output_file,
         "output_bytes": output_bytes,
         "summary": {
-            "total": len(calls),
+            "total": resolved_ok + resolved_failed + resolved_skipped,
             "ok": resolved_ok,
             "failed": resolved_failed,
+            "skipped": resolved_skipped,
+            "degraded_count": degraded_count,
             "warnings_count": warnings_count,
             "truncated_count": truncated_count,
         },

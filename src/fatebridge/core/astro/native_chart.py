@@ -164,7 +164,9 @@ def build_native_subject(
     if normalized_zodiac not in {"tropical", "sidereal"}:
         raise ValueError("Unsupported zodiac_type; use tropical or sidereal")
     # Swiss distinguishes the two Sunshine variants I/i.
-    code = house_system if house_system == "i" else house_system.upper()
+    requested_code = house_system if house_system == "i" else house_system.upper()
+    code = requested_code
+    fallback_applied = False
     if len(code) != 1 or not code.isascii():
         raise ValueError(
             "Timing house system must resolve to one Swiss Ephemeris letter"
@@ -232,6 +234,7 @@ def build_native_subject(
                     f"({type(error).__name__}); no substitute house system was used"
                 ) from error
             code = "W" if high_latitude_fallback == "whole_sign" else "O"
+            fallback_applied = True
             cusps, angles = ephemeris_call(
                 "houses_ex",
                 times.ut1,
@@ -416,6 +419,12 @@ def build_native_subject(
         "ayanamsa_model": "lahiri" if sidereal else None,
         "ayanamsa_degrees": offset,
     }
+    if fallback_applied:
+        from fatebridge.utils.house_systems import house_system_name_for_letter
+
+        basis["requested_house_system"] = house_system_name_for_letter(requested_code)
+        basis["effective_house_system"] = house_system_name_for_letter(code)
+        basis["high_latitude_fallback_applied"] = True
     if angle_definition is not None:
         basis["angle_definition"] = angle_definition
     if house_projection is not None:

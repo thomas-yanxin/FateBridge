@@ -12,8 +12,10 @@ from fatebridge.application.location_clock import (
     _CLK_PARTS,
     _context_aware_datetime_string,
     _date_string,
+    _effective_place_location,
     _nonblank_str,
     _param_error,
+    _resolve_context_clock_instant,
     _resolve_location_mapping,
     _strip_overridden_location_fields,
 )
@@ -322,35 +324,76 @@ def _map_analysis_context(
     )
     if is_solar:
         loc.pop("analysis_timezone", None)
-    elif requires_full_analysis_location:
-        eff_place = explicit_args.get("analysis_place") or loc.get("analysis_place")
-        eff_lon = (
-            explicit_args.get("analysis_longitude")
-            if explicit_args.get("analysis_longitude") is not None
-            else loc.get("analysis_longitude")
-        )
-        eff_lat = (
-            explicit_args.get("analysis_latitude")
-            if explicit_args.get("analysis_latitude") is not None
-            else loc.get("analysis_latitude")
-        )
+    else:
         if (
-            _nonblank_str(eff_place) is None
-            and (eff_lon is None or eff_lat is None)
-            and "analysis_timezone" not in explicit_args
+            policy.context_timezone_field is not None
+            and policy.context_timezone_field in target_fields
+            and explicit_args.get(policy.context_timezone_field) is None
         ):
-            loc.pop("analysis_timezone", None)
-            loc.pop("analysis_utc_offset", None)
+            _, _, eff_ctx_tz = _effective_place_location(
+                context.analysis_longitude,
+                context.analysis_latitude,
+                context.analysis_timezone,
+                context._resolved_place,
+            )
+            if eff_ctx_tz is not None:
+                loc[policy.context_timezone_field] = eff_ctx_tz
+        if requires_full_analysis_location:
+            eff_place = explicit_args.get("analysis_place") or loc.get("analysis_place")
+            eff_lon = (
+                explicit_args.get("analysis_longitude")
+                if explicit_args.get("analysis_longitude") is not None
+                else loc.get("analysis_longitude")
+            )
+            eff_lat = (
+                explicit_args.get("analysis_latitude")
+                if explicit_args.get("analysis_latitude") is not None
+                else loc.get("analysis_latitude")
+            )
+            if (
+                _nonblank_str(eff_place) is None
+                and (eff_lon is None or eff_lat is None)
+                and "analysis_timezone" not in explicit_args
+            ):
+                loc.pop("analysis_timezone", None)
+                loc.pop("analysis_utc_offset", None)
 
-    has_ymd = any(
-        explicit_args.get(f"analysis_{k}") is not None
-        for k in ("year", "month", "day", "hour", "minute", "second")
-    )
+    clock_overrides = {
+        k: explicit_args[f"analysis_{k}"]
+        for k in _CLK_PARTS
+        if explicit_args.get(f"analysis_{k}") is not None
+    }
+    has_ymd = bool(clock_overrides)
     overrides_analysis_date = explicit_args.get("analysis_date") is not None
     overrides_analysis_time = explicit_args.get("analysis_time") is not None
     overrides_analysis_dt = explicit_args.get("analysis_datetime") is not None
     candidates: dict[str, object | None] = dict(loc)
-    if not skip_clock and not overrides_analysis_dt:
+    aware_dt: str | None = None
+    if (
+        "analysis_datetime" in target_fields
+        and not overrides_analysis_dt
+        and not skip_clock
+        and not overrides_analysis_date
+        and not overrides_analysis_time
+    ):
+        exp_place = _nonblank_str(explicit_args.get("analysis_place"))
+        exp_tz = _nonblank_str(explicit_args.get("analysis_timezone")) or (
+            resolve_place_location(exp_place, place_field="analysis_place").timezone
+            if exp_place
+            else None
+        )
+        aware_dt = _context_aware_datetime_string(
+            context,
+            clock_overrides=clock_overrides if has_ymd else None,
+            timezone_override=exp_tz,
+            utc_offset_override=_nonblank_str(explicit_args.get("analysis_utc_offset")),
+            has_location_override=exp_place is not None
+            or explicit_args.get("analysis_longitude") is not None
+            or explicit_args.get("analysis_latitude") is not None,
+        )
+        if aware_dt is not None:
+            candidates["analysis_datetime"] = aware_dt
+    if not skip_clock and not overrides_analysis_dt and aware_dt is None:
         for k in _CLK_PARTS:
             if (overrides_analysis_date or has_ymd) and k in {"year", "month", "day"}:
                 if explicit_args.get(f"analysis_{k}") is not None:
@@ -365,31 +408,6 @@ def _map_analysis_context(
                 if overrides_analysis_time:
                     continue
             candidates[f"analysis_{k}"] = getattr(context, f"analysis_{k}")
-    if (
-        "analysis_datetime" in target_fields
-        and explicit_args.get("analysis_datetime") is None
-        and explicit_args.get("effective_year") is None
-        and not skip_clock
-        and not has_ymd
-        and not overrides_analysis_date
-        and not overrides_analysis_time
-    ):
-        exp_place = _nonblank_str(explicit_args.get("analysis_place"))
-        exp_tz = _nonblank_str(explicit_args.get("analysis_timezone")) or (
-            resolve_place_location(exp_place, place_field="analysis_place").timezone
-            if exp_place
-            else None
-        )
-        aware_dt = _context_aware_datetime_string(
-            context,
-            timezone_override=exp_tz,
-            utc_offset_override=_nonblank_str(explicit_args.get("analysis_utc_offset")),
-            has_location_override=exp_place is not None
-            or explicit_args.get("analysis_longitude") is not None
-            or explicit_args.get("analysis_latitude") is not None,
-        )
-        if aware_dt is not None:
-            candidates["analysis_datetime"] = aware_dt
     if policy.true_solar_time_scope == "analysis":
         candidates["use_true_solar_time"] = context.use_true_solar_time
     if context.window_start is not None and explicit_args.get("window_start") is None:
@@ -639,8 +657,9 @@ def resolve_call_with_clock(
     resolved: dict[str, object] = {
         k: deepcopy(v) for k, v in defaults.items() if k in model_fields
     }
+    allowed_context_fields: set[str] | None = None
     if context is not None:
-        hook_args = dict(call_args)
+        hook_args: dict[str, object] = {**defaults, **call_args}
         if call.subject is not None:
             sub_prof = subjects[call.subject]
             if (
@@ -653,6 +672,9 @@ def resolve_call_with_clock(
                 and "birth_time_window" not in hook_args
             ):
                 hook_args["birth_time_window"] = list(sub_prof.birth_time_window)
+        hook = getattr(spec.request_model, "batch_context_fields", None)
+        hook_fields = hook(hook_args) if callable(hook) else None
+        allowed_context_fields = set(hook_fields) if hook_fields is not None else None
         resolved.update(
             _map_analysis_context(
                 context,
@@ -667,6 +689,14 @@ def resolve_call_with_clock(
                 hook_args=hook_args,
             )
         )
+    if (
+        policy.context_timezone_field is not None
+        and policy.context_timezone_field in model_fields
+        and policy.context_timezone_field not in resolved
+        and defaults.get("analysis_timezone") is not None
+        and policy.context_timezone_field not in call_args
+    ):
+        resolved[policy.context_timezone_field] = defaults["analysis_timezone"]
 
     if call.subjects is not None or call.subject is not None:
         for restriction in policy.subject_restrictions:
@@ -799,6 +829,8 @@ def resolve_call_with_clock(
                 has_name_only=subjects[call.subjects[1]].name is not None,
             )
 
+    bound_subjects = _subject_prefixes_for_call(spec, call, subjects)
+    bound_prefixes = {prefix for prefix, _ in bound_subjects}
     for prefix in dict.fromkeys(
         (
             "",
@@ -806,10 +838,11 @@ def resolve_call_with_clock(
             *((policy.optional_pair_prefix,) if policy.optional_pair_prefix else ()),
         )
     ):
-        _strip_overridden_location_fields(
-            resolved, call_args, prefix=f"{prefix}birth_", clear_all_axes=True
-        )
-    for prefix, profile in _subject_prefixes_for_call(spec, call, subjects):
+        if prefix not in bound_prefixes:
+            _strip_overridden_location_fields(
+                resolved, call_args, prefix=f"{prefix}birth_"
+            )
+    for prefix, profile in bound_subjects:
         _strip_overridden_location_fields(
             resolved,
             call_args,
@@ -851,9 +884,8 @@ def resolve_call_with_clock(
         _strip_overridden_location_fields(
             resolved, call_args, prefix="analysis_", place_filled=context._place_filled
         )
-    _strip_overridden_location_fields(
-        resolved, call_args, prefix="analysis_", clear_all_axes=True
-    )
+    else:
+        _strip_overridden_location_fields(resolved, call_args, prefix="analysis_")
 
     # Clear inherited defaults/subject/context date/time fields when call_args provides an alternate form
     for prefix in dict.fromkeys(
@@ -943,42 +975,68 @@ def resolve_call_with_clock(
         resolved[key] = deepcopy(value)
 
     call_as_of: str | None = None
-    has_clock_ovr = any(
+    basis = (
+        call_args.get(policy.context_clock_basis_field)
+        or defaults.get(policy.context_clock_basis_field)
+        if policy.context_clock_basis_field
+        else None
+    )
+    is_solar_call = isinstance(basis, str) and basis in policy.solar_clock_bases
+    partial_clock_overrides = {
+        c: call_args[f"analysis_{c}"]
+        for c in _CLK_PARTS
+        if call_args.get(f"analysis_{c}") is not None
+    }
+    has_non_partial_clock_ovr = any(
         k in call_args
         for k in (
-            *(f"analysis_{c}" for c in _CLK_PARTS),
             "analysis_date",
             "analysis_time",
             "analysis_datetime",
             "analysis_age",
         )
     )
+    has_clock_ovr = bool(partial_clock_overrides) or has_non_partial_clock_ovr
     if (
         context is not None
         and context._resolved_instant is not None
-        and not has_clock_ovr
+        and not is_solar_call
+        and not has_non_partial_clock_ovr
         and defaults.get("analysis_age") is None
         and "analysis_year" in model_fields
-        and "analysis_timezone" not in model_fields
         and "analysis_datetime" not in model_fields
     ):
-        tz_name = _nonblank_str(resolved.get("birth_timezone")) or (
-            resolve_birth_place_context(pn).timezone
-            if (pn := _nonblank_str(resolved.get("birth_place")))
-            else None
-        )
-        if tz_name is not None:
-            local_dt = context._resolved_instant.astimezone(
-                parse_timezone_name(tz_name)
+        effective_instant = (
+            _resolve_context_clock_instant(
+                context,
+                clock_overrides=partial_clock_overrides,
             )
-            lossy_sec = local_dt.second != 0 and "analysis_second" not in model_fields
-            lossy_fold = (
+            if partial_clock_overrides
+            else context._resolved_instant
+        )
+        if "analysis_timezone" in model_fields:
+            tz_name = _nonblank_str(resolved.get("analysis_timezone")) or (
+                resolve_place_location(pn, place_field="analysis_place").timezone
+                if (pn := _nonblank_str(resolved.get("analysis_place")))
+                else None
+            )
+        else:
+            tz_name = _nonblank_str(resolved.get("birth_timezone")) or (
+                resolve_birth_place_context(pn).timezone
+                if (pn := _nonblank_str(resolved.get("birth_place")))
+                else None
+            )
+        if tz_name is not None and effective_instant is not None:
+            local_dt = effective_instant.astimezone(parse_timezone_name(tz_name))
+            is_ambiguous = (
                 local_dt.utcoffset()
                 != local_dt.replace(fold=1 - local_dt.fold).utcoffset()
-                and "analysis_utc_offset" not in model_fields
             )
+            lossy_sec = local_dt.second != 0 and "analysis_second" not in model_fields
+            lossy_fold = is_ambiguous and "analysis_utc_offset" not in model_fields
             if (
-                (lossy_sec or lossy_fold)
+                not has_clock_ovr
+                and (lossy_sec or lossy_fold)
                 and "analysis_hour" in model_fields
                 and not model_fields["analysis_year"].is_required()
             ):
@@ -987,8 +1045,24 @@ def resolve_call_with_clock(
                 call_as_of = _context_aware_datetime_string(context)
             else:
                 for ck in _CLK_PARTS:
-                    if (fn := f"analysis_{ck}") in model_fields:
+                    fn = f"analysis_{ck}"
+                    if fn in model_fields and (
+                        allowed_context_fields is None or fn in allowed_context_fields
+                    ):
                         resolved[fn] = getattr(local_dt, ck)
+                if (
+                    is_ambiguous
+                    and "analysis_utc_offset" in model_fields
+                    and "analysis_utc_offset" not in call_args
+                    and (
+                        allowed_context_fields is None
+                        or "analysis_utc_offset" in allowed_context_fields
+                    )
+                    and (uo := local_dt.utcoffset()) is not None
+                ):
+                    from fatebridge.utils.civil_clock import format_utc_offset
+
+                    resolved["analysis_utc_offset"] = format_utc_offset(uo)
 
     return resolved, call_as_of
 

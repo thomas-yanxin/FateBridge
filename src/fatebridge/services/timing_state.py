@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, TypedDict
 
 from fatebridge.analysis.bazi_timing_effects import (
@@ -11,12 +11,15 @@ from fatebridge.analysis.bazi_timing_effects import (
     ElementShareCountingBasis,
     TimingElementEffects,
 )
+from fatebridge.core.almanac import BAZI_MONTH_START_TERMS, get_solar_terms_for_year
 from fatebridge.core.bazi.policies import YearBoundaryPolicy
 from fatebridge.core.bazi.timing import TimingAnalysis, analyze_timing_interactions
 from fatebridge.core.time_window import resolve_local_window_bounds
+from fatebridge.services._eastern_window import eastern_window_utc_spans
 from fatebridge.services.birth_context import BirthComputationContext
 from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.formatting import format_birth_datetime_display
+from fatebridge.utils.timezones import parse_timezone_name
 
 __all__ = [
     "SerializedTimingElementEffects",
@@ -27,7 +30,55 @@ __all__ = [
     "format_dayun_section",
     "resolve_local_window_bounds",
     "serialize_element_effects",
+    "window_dayun_probes",
 ]
+
+
+def window_dayun_probes(
+    birth_context: BirthComputationContext,
+) -> list[datetime] | None:
+    """Return exact endpoint and intra-window solar-term instants for window Dayun checks."""
+    wb = birth_context.window_bounds
+    if wb is None:
+        return None
+    start_hm, end_hm = wb
+    nbt = birth_context.normalized_birth_time
+    b_date = nbt.input_datetime.date()
+    tz_name = nbt.timezone
+    zone = parse_timezone_name(tz_name)
+    spans = eastern_window_utc_spans(
+        b_date.year,
+        b_date.month,
+        b_date.day,
+        start_hm,
+        end_hm,
+        tz_name,
+        explicit_offset=birth_context.person.birth_utc_offset,
+    )
+    if not spans:
+        return None
+    pts: list[datetime] = []
+    years = {b_date.year - 1, b_date.year, b_date.year + 1}
+    term_utcs: list[datetime] = []
+    for y in sorted(years):
+        for term in get_solar_terms_for_year(y, tz_name):
+            if term.name in BAZI_MONTH_START_TERMS:
+                tu = term.calendar.utc.as_datetime()
+                if tu is not None:
+                    term_utcs.append(tu)
+    for sp_start, sp_end, sp_point in spans:
+        pts.append(sp_start.astimezone(zone))
+        if sp_point:
+            continue
+        last_closed = sp_end - timedelta(seconds=1)
+        pts.append(last_closed.astimezone(zone))
+        for tu in term_utcs:
+            if sp_start < tu < sp_end:
+                pre_t = tu - timedelta(seconds=1)
+                if pre_t >= sp_start:
+                    pts.append(pre_t.astimezone(zone))
+                pts.append(tu.astimezone(zone))
+    return pts or None
 
 
 def build_bazi_person_info(birth_context: BirthComputationContext) -> dict[str, Any]:
@@ -243,9 +294,11 @@ def build_current_timing_state(
     )
     sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
     candidate_pillars = birth_context.candidate_three_pillars or None
+    win_probes = window_dayun_probes(birth_context)
+    nbt = birth_context.normalized_birth_time
     dayun_analysis = BaziTimingEffectsAnalysis.analyze_dayun_effects(
         birth_context.birth_pillars,
-        birth_context.normalized_birth_time.input_datetime,
+        nbt.input_datetime,
         birth_context.person.gender,
         current_age,
         timezone_name=timezone_name,
@@ -254,6 +307,11 @@ def build_current_timing_state(
         allow_missing_gender=True,
         boundary_sensitive_pillars=sensitive_pillars,
         candidate_pillars=candidate_pillars,
+        probe_instants=win_probes,
+        use_true_solar_time=bool(birth_context.person.use_true_solar_time),
+        longitude=nbt.longitude,
+        solar_time_strategy=nbt.solar_time_strategy or "apparent",
+        zi_hour_policy=zi_hour_policy,
     )
     liunian_analysis = BaziTimingEffectsAnalysis.analyze_liunian_effects(
         birth_context.birth_pillars,

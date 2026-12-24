@@ -312,15 +312,9 @@ def _resolve_batch_call_ids(calls: Sequence[BatchCall]) -> list[str]:
     return resolved
 
 
-def _path_matches_omit_pattern(path: str, pattern: str) -> bool:
-    path_parts = path.split(".")
-    pat_parts = pattern.split(".")
-    if len(path_parts) < len(pat_parts):
-        return False
-    return all(
-        pat == "*" or seg == pat
-        for seg, pat in zip(path_parts, pat_parts, strict=False)
-    )
+from fatebridge.application.response_delivery import (
+    _path_matches_omit_pattern,
+)
 
 
 def _omitted_view_hint(

@@ -23,6 +23,7 @@ from fatebridge.utils.places import (
     BirthPlaceResolution,
     resolve_place_location,
 )
+from fatebridge.utils.timezones import parse_timezone_name
 
 _OFFSET_RE = re.compile(r"^(?:Z|[+-]\d{2}:\d{2}(?::\d{2})?)$")
 _DATETIME_OFFSET_SUFFIX_RE = re.compile(r"(?:Z|[+-]\d{2}:\d{2}(?::\d{2})?)$")
@@ -299,17 +300,12 @@ def _strip_overridden_location_fields(
     *,
     prefix: str,
     place_filled: set[str] | frozenset[str] = frozenset(),
-    clear_all_axes: bool = False,
 ) -> None:
     pk, lonk, latk, tzk, offk = (f"{prefix}{s}" for s in _LOC_AXES)
     has_place = _nonblank_str(explicit_args.get(pk)) is not None
     has_coords = (
         explicit_args.get(lonk) is not None or explicit_args.get(latk) is not None
     )
-    if clear_all_axes and (has_place or has_coords):
-        for k in (pk, lonk, latk, tzk, offk):
-            resolved.pop(k, None)
-        return
     if has_place:
         for k in (lonk, latk, tzk, offk):
             if k not in explicit_args:
@@ -326,13 +322,25 @@ def _strip_overridden_location_fields(
                 resolved.pop(k, None)
 
 
-def _context_aware_datetime_string(
+def _format_aware_iso(dt: datetime) -> str:
+    uo = dt.utcoffset()
+    if uo is None:
+        return dt.strftime("%Y-%m-%dT%H:%M:%S")
+    return f"{dt.strftime('%Y-%m-%dT%H:%M:%S')}{format_utc_offset(uo)}"
+
+
+def _is_named_iana_zone(zone: str | None) -> bool:
+    return zone is not None and not _OFFSET_RE.match(zone) and zone.upper() != "UTC"
+
+
+def _resolve_context_clock_instant(
     context: BaseModel,
     *,
+    clock_overrides: Mapping[str, object] | None = None,
     timezone_override: str | None = None,
     utc_offset_override: str | None = None,
     has_location_override: bool = False,
-) -> str | None:
+) -> datetime | None:
     eff_lon, eff_lat, eff_tz = _effective_place_location(
         getattr(context, "analysis_longitude"),
         getattr(context, "analysis_latitude"),
@@ -340,71 +348,155 @@ def _context_aware_datetime_string(
         getattr(context, "_resolved_place", None),
     )
     _ = (eff_lon, eff_lat)
+    resolved_instant: datetime | None = getattr(context, "_resolved_instant", None)
+    ctx_off: str | None = getattr(context, "analysis_utc_offset", None)
     eff_zone = timezone_override if timezone_override is not None else eff_tz
+    tz_changed = timezone_override is not None and timezone_override != eff_tz
     eff_off = (
         utc_offset_override
         if utc_offset_override is not None
+        else (None if (has_location_override or tz_changed) else ctx_off)
+    )
+    norm_off = "+00:00" if eff_off == "Z" else eff_off
+
+    valid_overrides: dict[str, int] = {}
+    if clock_overrides:
+        for k, v in clock_overrides.items():
+            if v is None:
+                continue
+            if not isinstance(v, int) or isinstance(v, bool):
+                return None
+            valid_overrides[k] = v
+
+    if resolved_instant is not None and resolved_instant.utcoffset() is not None:
+        base_local = (
+            resolved_instant.astimezone(parse_timezone_name(eff_tz))
+            if eff_tz is not None and _is_named_iana_zone(eff_tz)
+            else resolved_instant
+        )
+        all_match = all(getattr(base_local, k) == v for k, v in valid_overrides.items())
+        if not valid_overrides or all_match:
+            if utc_offset_override is not None:
+                target_zone = eff_zone or norm_off
+                if target_zone:
+                    wall = base_local.replace(tzinfo=None)
+                    return resolve_civil_clock(
+                        wall,
+                        target_zone,
+                        norm_off,
+                        offset_field="analysis_utc_offset",
+                        timezone_field="analysis_timezone",
+                    )
+            if timezone_override is not None:
+                return resolved_instant.astimezone(
+                    parse_timezone_name(timezone_override)
+                )
+            return resolved_instant
+        merged_parts = {
+            k: valid_overrides.get(k, getattr(base_local, k)) for k in _CLK_PARTS
+        }
+        try:
+            wall = datetime(
+                merged_parts["year"],
+                merged_parts["month"],
+                merged_parts["day"],
+                merged_parts["hour"],
+                merged_parts["minute"],
+                merged_parts["second"],
+            )
+        except ValueError:
+            return None
+        zone = eff_zone or (
+            format_utc_offset(
+                resolved_instant.utcoffset() or timezone.utc.utcoffset(None)
+            )
+        )
+        merge_off = (
+            utc_offset_override
+            if utc_offset_override is not None
+            else (None if _is_named_iana_zone(zone) else norm_off)
+        )
+        return resolve_civil_clock(
+            wall,
+            zone,
+            "+00:00" if merge_off == "Z" else merge_off,
+            offset_field="analysis_utc_offset",
+            timezone_field="analysis_timezone",
+        )
+
+    dstr = _date_string(
+        None,
+        valid_overrides.get("year", getattr(context, "analysis_year")),
+        valid_overrides.get("month", getattr(context, "analysis_month")),
+        valid_overrides.get("day", getattr(context, "analysis_day")),
+    )
+    analysis_hour = valid_overrides.get("hour", getattr(context, "analysis_hour"))
+    if dstr is None or analysis_hour is None:
+        return None
+    mm = valid_overrides.get("minute", getattr(context, "analysis_minute") or 0)
+    ss = valid_overrides.get("second", getattr(context, "analysis_second") or 0)
+    try:
+        wall = datetime.fromisoformat(f"{dstr}T{analysis_hour:02d}:{mm:02d}:{ss:02d}")
+    except ValueError:
+        return None
+    resolved_zone = eff_zone or norm_off
+    if not resolved_zone:
+        return None
+    merge_off = (
+        utc_offset_override
+        if utc_offset_override is not None
         else (
-            None if has_location_override else getattr(context, "analysis_utc_offset")
+            None
+            if (valid_overrides and _is_named_iana_zone(resolved_zone))
+            else norm_off
         )
     )
+    return resolve_civil_clock(
+        wall,
+        resolved_zone,
+        "+00:00" if merge_off == "Z" else merge_off,
+        offset_field="analysis_utc_offset",
+        timezone_field="analysis_timezone",
+    )
+
+
+def _context_aware_datetime_string(
+    context: BaseModel,
+    *,
+    clock_overrides: Mapping[str, object] | None = None,
+    timezone_override: str | None = None,
+    utc_offset_override: str | None = None,
+    has_location_override: bool = False,
+) -> str | None:
+    resolved_instant: datetime | None = getattr(context, "_resolved_instant", None)
     no_ovr = (
-        not has_location_override
+        not clock_overrides
+        and not has_location_override
         and timezone_override is None
         and utc_offset_override is None
     )
-    resolved_instant: datetime | None = getattr(context, "_resolved_instant", None)
     if (
         no_ovr
         and resolved_instant is not None
-        and (uo := resolved_instant.utcoffset()) is not None
+        and resolved_instant.utcoffset() is not None
     ):
-        return (
-            f"{resolved_instant.strftime('%Y-%m-%dT%H:%M:%S')}{format_utc_offset(uo)}"
-        )
-    dstr = _date_string(
-        None,
-        getattr(context, "analysis_year"),
-        getattr(context, "analysis_month"),
-        getattr(context, "analysis_day"),
-    )
+        return _format_aware_iso(resolved_instant)
     analysis_dt: str | None = getattr(context, "analysis_datetime")
     dt_has_off = bool(
         no_ovr and analysis_dt and _DATETIME_OFFSET_SUFFIX_RE.search(analysis_dt)
     )
-    analysis_hour: int | None = getattr(context, "analysis_hour")
-    if dstr is None or analysis_hour is None:
-        return analysis_dt if dt_has_off else None
-    mm = getattr(context, "analysis_minute") or 0
-    ss = getattr(context, "analysis_second") or 0
-    wall = datetime.fromisoformat(f"{dstr}T{analysis_hour:02d}:{mm:02d}:{ss:02d}")
-    norm_off = "+00:00" if eff_off == "Z" else eff_off
-    if dt_has_off:
-        if (
-            eff_zone is not None
-            and not _OFFSET_RE.match(eff_zone)
-            and eff_zone.upper() != "UTC"
-        ):
-            resolve_civil_clock(
-                wall,
-                eff_zone,
-                norm_off,
-                offset_field="analysis_utc_offset",
-                timezone_field="analysis_timezone",
-            )
-        return analysis_dt
-    zone = eff_zone or norm_off
-    return (
-        resolve_civil_clock(
-            wall,
-            zone,
-            norm_off,
-            offset_field="analysis_utc_offset",
-            timezone_field="analysis_timezone",
-        ).isoformat()
-        if zone
-        else None
+    merged = _resolve_context_clock_instant(
+        context,
+        clock_overrides=clock_overrides,
+        timezone_override=timezone_override,
+        utc_offset_override=utc_offset_override,
+        has_location_override=has_location_override,
     )
+    if merged is not None:
+        if dt_has_off:
+            return analysis_dt
+        return _format_aware_iso(merged)
+    return analysis_dt if dt_has_off else None
 
 
 def _parse_context_aware_datetime(text: str) -> datetime | None:

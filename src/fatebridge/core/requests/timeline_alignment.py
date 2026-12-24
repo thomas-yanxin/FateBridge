@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
@@ -99,6 +99,10 @@ class CrossTraditionTimelineRequest(
     use_true_solar_time: bool = Field(
         default=True,
         description="是否在东方命理中启用真太阳时修正（默认开启）",
+    )
+    high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
+        default="error",
+        description="西占高纬度象限宫制失败时的回退策略：error（默认，将西占隔离为不可用） / porphyry / whole_sign",
     )
     window_start: str = Field(  # type: ignore[assignment]
         description="时间窗口起点（YYYY-MM-DD 或 ISO-8601 日期时间，必填）",

@@ -192,6 +192,7 @@ class BatchInputPolicy:
     optional_pair_prefix: str | None = None
     context_clock_basis_field: str | None = None
     solar_clock_bases: tuple[str, ...] = ()
+    context_timezone_field: str | None = None
     true_solar_time_scope: Literal["birth", "analysis"] = "birth"
     psychometric_scale: str | None = None
     psychometric_scale_field: str | None = None

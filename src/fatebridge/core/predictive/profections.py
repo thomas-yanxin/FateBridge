@@ -418,6 +418,20 @@ def build_given_year_payload(
             "timezone": analysis_timezone,
         },
     }
+    from fatebridge.utils.house_systems import (
+        house_system_fields,
+        house_system_name_for_letter,
+    )
+
+    hs_id = getattr(given_year_subject, "houses_system_identifier", None)
+    eff_hs = house_system_name_for_letter(hs_id) if isinstance(hs_id, str) else None
+    if eff_hs:
+        payload.update(house_system_fields(eff_hs))
+    if given_year_subject.calculation_basis.get("high_latitude_fallback_applied"):
+        payload["requested_house_system"] = given_year_subject.calculation_basis.get(
+            "requested_house_system"
+        )
+        payload["high_latitude_fallback_applied"] = True
     if not natal_asc_resolved or not given_year_asc_resolved:
         payload.update(
             status="underdetermined_ascendant",

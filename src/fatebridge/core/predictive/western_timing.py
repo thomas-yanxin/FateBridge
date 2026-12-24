@@ -128,9 +128,12 @@ def _build_western_timing_analysis_context(
     zodiac_type: str,
     analysis_location: dict[str, Any],
     effective_house_system: str | None = None,
+    natal_house_system: str | None = None,
+    requested_house_system: str | None = None,
+    high_latitude_fallback_applied: bool | None = None,
     birth_time_resolved: bool = True,
 ) -> dict[str, Any]:
-    context = {
+    context: dict[str, Any] = {
         "name": birth_info.name,
         "birth_place": birth_info.birth_place,
         "analysis_datetime": analysis_datetime.isoformat(),
@@ -138,6 +141,14 @@ def _build_western_timing_analysis_context(
         "zodiac_type": normalize_zodiac_type(zodiac_type),
         "analysis_location": analysis_location,
     }
+    if natal_house_system is not None and natal_house_system != context.get(
+        "house_system"
+    ):
+        context["natal_house_system"] = natal_house_system
+    if requested_house_system is not None:
+        context["requested_house_system"] = requested_house_system
+    if high_latitude_fallback_applied:
+        context["high_latitude_fallback_applied"] = True
     if birth_time_resolved:
         context["birth_datetime"] = birth_info.local_datetime.isoformat()
         context["age_years"] = round(
@@ -318,18 +329,9 @@ def build_western_timing_tool_payload(
         analysis_latitude=analysis_latitude,
         analysis_timezone=analysis_timezone,
     )
-    effective_house_system = (
+    natal_house_system = (
         house_system_name_for_letter(natal_subject.houses_system_identifier)
         or house_system
-    )
-    analysis_context = _build_western_timing_analysis_context(
-        birth_info,
-        analysis_datetime=analysis_datetime,
-        house_system=house_system,
-        zodiac_type=zodiac_type,
-        analysis_location=analysis_location,
-        effective_house_system=effective_house_system,
-        birth_time_resolved=not birth_time_probe,
     )
 
     payload: dict[str, Any]
@@ -367,6 +369,7 @@ def build_western_timing_tool_payload(
                 max_returns=max_returns,
                 window_start=window_start,
                 window_end=window_end,
+                house_system=house_system,
                 high_latitude_fallback=high_latitude_fallback,
             )
             payload = returns_payload[tool_name]
@@ -500,6 +503,36 @@ def build_western_timing_tool_payload(
     engine_backend = (
         natal_subject.calculation_basis.get("engine_backend") or "fatebridge-offline"
     )
+    payload_hs = payload.get("house_system")
+    effective_hs = (
+        str(payload_hs)
+        if tool_name
+        in {"solar_return", "lunar_return", "transit_chart", "chart_for_year"}
+        and isinstance(payload_hs, str)
+        and payload_hs
+        else natal_house_system
+    )
+    fb_applied = bool(
+        payload.get("high_latitude_fallback_applied")
+        or natal_subject.calculation_basis.get("high_latitude_fallback_applied")
+    )
+    req_hs = (
+        payload.get("requested_house_system")
+        or natal_subject.calculation_basis.get("requested_house_system")
+        or (house_system if fb_applied else None)
+    )
+    analysis_context = _build_western_timing_analysis_context(
+        birth_info,
+        analysis_datetime=analysis_datetime,
+        house_system=house_system,
+        zodiac_type=zodiac_type,
+        analysis_location=analysis_location,
+        effective_house_system=effective_hs,
+        natal_house_system=natal_house_system,
+        requested_house_system=str(req_hs) if isinstance(req_hs, str) else None,
+        high_latitude_fallback_applied=fb_applied or None,
+        birth_time_resolved=not birth_time_probe,
+    )
     out: dict[str, Any] = {
         "analysis_type": STANDALONE_TOOL_ANALYSIS_TYPES[tool_name],
         "engine": engine_backend,
@@ -597,6 +630,7 @@ def build_western_timing_payload(
             max_returns=max_returns,
             window_start=window_start,
             window_end=window_end,
+            house_system=house_system,
             high_latitude_fallback=high_latitude_fallback,
         )
         if returns_include
@@ -783,6 +817,19 @@ def build_western_timing_payload(
         house_system_name_for_letter(natal_subject.houses_system_identifier)
         or house_system
     )
+    relocated_sub_charts: list[dict[str, Any]] = []
+    if isinstance(returns_payload, dict):
+        for rk in ("solar_return", "lunar_return"):
+            if isinstance(returns_payload.get(rk), dict):
+                relocated_sub_charts.append(returns_payload[rk])
+    if isinstance(transit_payload, dict):
+        relocated_sub_charts.append(transit_payload)
+    if isinstance(given_year_payload, dict):
+        relocated_sub_charts.append(given_year_payload)
+    any_fb = bool(
+        natal_subject.calculation_basis.get("high_latitude_fallback_applied")
+        or any(c.get("high_latitude_fallback_applied") for c in relocated_sub_charts)
+    )
     result: dict[str, Any] = {
         "analysis_type": "西占推运与返照分析",
         "calculation_basis": dict(natal_subject.calculation_basis),
@@ -793,6 +840,8 @@ def build_western_timing_payload(
             zodiac_type=zodiac_type,
             analysis_location=analysis_location,
             effective_house_system=effective_house_system,
+            requested_house_system=house_system if any_fb else None,
+            high_latitude_fallback_applied=any_fb or None,
         ),
         "natal_reference": natal_reference,
     }
