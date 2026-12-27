@@ -501,6 +501,15 @@ def test_unknown_birth_time_invariants_across_all_supported_tools() -> None:
     cases: list[tuple[str, dict[str, object], set[str]]] = [
         ("bazi_birth_chart", dict(base_person), {"partial"}),
         (
+            "chinese_zodiac",
+            {
+                "birth_date": "1992-05-15",
+                "birth_time_unknown": True,
+                "birth_timezone": "Asia/Shanghai",
+            },
+            {"complete", "partial"},
+        ),
+        (
             "bazi_compatibility",
             dict(pair_person),
             {"partial"},

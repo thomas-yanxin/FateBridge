@@ -44,7 +44,7 @@ def _normalize_relative_mode(value: str | None) -> str:
     if isinstance(value, str) and value in RELATIVE_MODE_LABELS_ZH:
         return value
     raise ValueError(
-        "relative_mode must be one of: compare, composite, influence, timespace, marks"
+        "relative_mode must be one of: compare, composite, influence, timespace, marks, composite_tertiary"
     )
 
 
@@ -73,6 +73,10 @@ def build_relative_payload(
     require_resolved_birth_timezone(inner_birth.timezone_source)
     require_resolved_birth_timezone(outer_birth.timezone_source)
     normalized_mode = _normalize_relative_mode(relative_mode)
+    if normalized_mode == "composite_tertiary":
+        raise ValueError(
+            "composite_tertiary requires analysis_datetime via build_composite_tertiary_payload"
+        )
     relative_house_system = _resolve_relative_house_system(hsys)
     zodiacal_info = _resolve_relative_zodiacal_mode(zodiacal)
     inner_chart = _build_relative_base_chart(
@@ -355,6 +359,10 @@ def build_unknown_time_relative_payload(
     for sample in (*inner_samples, *outer_samples):
         require_resolved_birth_timezone(sample.timezone_source)
     normalized_mode = _normalize_relative_mode(relative_mode)
+    if normalized_mode == "composite_tertiary":
+        raise ValueError(
+            "composite_tertiary requires analysis_datetime via build_composite_tertiary_payload"
+        )
     if davison_variant not in DAVISON_VARIANTS:
         raise ValueError("davison_variant必须为uncorrected、corrected或spherical")
     if (

@@ -182,6 +182,9 @@ class ProgressionClockOptions(PartialOutput):
     year_basis: str | None = None
     year_key_numerator: int | None = None
     year_key_denominator: int | None = Field(default=None, gt=0)
+    month_basis: str | None = None
+    month_key_numerator: int | None = None
+    month_key_denominator: int | None = Field(default=None, gt=0)
     time_basis: str | None = None
     timestamp_rounding: str | None = None
 

@@ -22,7 +22,7 @@
 
 FateBridge runs local, deterministic Chinese metaphysics, astrology, and psychometrics calculations over MCP, REST API, CLI, and Python SDK. Every call returns structured facts, time conventions, and execution receipts.
 
-The current source exposes **62 business REST routes**, alongside `POST /api/batch` and mounted Streamable HTTP MCP at `/mcp`. Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **62 capabilities** across **13 families**. The central catalog contains 62 entries, with 62 available through the CLI. Query live schemas with `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
+The current source exposes **64 business REST routes**, alongside `POST /api/batch` and mounted Streamable HTTP MCP at `/mcp`. Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **64 capabilities** across **13 families**. The central catalog contains 64 entries, with 64 available through the CLI. Query live schemas with `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
 
 FateBridge's calculation rules are cross-checked against over **1,200** metaphysics and psychology texts and proven in production at **a scale of tens of millions of users**.
 
@@ -222,7 +222,7 @@ This table compares typical toy-library defaults with FateBridge behavior on pro
 
 ## Calculation coverage
 
-All 62 tools belong to 13 families. Run `fatebridge list` or `fatebridge discover` to inspect live schemas, or combine up to 64 heterogeneous calls in one `run_batch` or `POST /api/batch` request:
+All 64 tools belong to 13 families. Run `fatebridge list` or `fatebridge discover` to inspect live schemas, or combine up to 64 heterogeneous calls in one `run_batch` or `POST /api/batch` request:
 
 | Domain | Families and tool counts | Covered capabilities |
 |---|---|---|

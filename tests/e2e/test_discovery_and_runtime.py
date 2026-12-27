@@ -22,7 +22,7 @@ from tests.e2e.conftest import (
 )
 from tests.support.transports import cached_mcp_app
 
-EXPECTED_TOOL_COUNT = 62
+EXPECTED_TOOL_COUNT = 64
 EXPECTED_FAMILY_COUNT = 13
 DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
     "brief",

@@ -22,7 +22,7 @@
 
 FateBridge 在本地通过 MCP、REST API、CLI 和 Python SDK 为 AI 应用提供确定的术数、占星和心理测量计算。每次调用返回结构化事实、时间口径和运行回执。
 
-当前源码提供 **62 个业务 REST 路由**，并在 `/api/batch` 提供批处理入口，在 `/mcp` 挂载 Streamable HTTP MCP 服务。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **62 项业务能力**，覆盖 **13 个 family**。目录共有 62 条记录，CLI 可执行 62 条。运行 `fatebridge discover`、请求 `GET /api/tools` 或调用 MCP `discover_tools` 可获取实时参数与结构定义。
+当前源码提供 **64 个业务 REST 路由**，并在 `/api/batch` 提供批处理入口，在 `/mcp` 挂载 Streamable HTTP MCP 服务。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **64 项业务能力**，覆盖 **13 个 family**。目录共有 64 条记录，CLI 可执行 64 条。运行 `fatebridge discover`、请求 `GET /api/tools` 或调用 MCP `discover_tools` 可获取实时参数与结构定义。
 
 FateBridge 的计算口径与边界规则经 **1,200** 余册术数典籍和心理学文献交叉校对，并在**千万级用户规模**的线上生产环境中经过验证。
 
@@ -222,7 +222,7 @@ fatebridge bazi_birth_chart \
 
 ## 能力范围
 
-全部 62 项能力分布在 13 个 family 中，可通过 `fatebridge list` 或 `fatebridge discover` 实时列出。你可以用 `run_batch` 或 `POST /api/batch` 在同一上下文中组合调用任意体系：
+全部 64 项能力分布在 13 个 family 中，可通过 `fatebridge list` 或 `fatebridge discover` 实时列出。你可以用 `run_batch` 或 `POST /api/batch` 在同一上下文中组合调用任意体系：
 
 | 领域 | 包含的 Family 与工具数 | 覆盖能力 |
 |---|---|---|

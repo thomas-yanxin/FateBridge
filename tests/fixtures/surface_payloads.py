@@ -568,6 +568,20 @@ REST_POST_CASES = {
         },
         "traditions": ["bazi", "western", "psychometrics"],
     },
+    "/api/astrology/sky-calendar": lambda: {
+        "start_date": "2026-03-01",
+        "end_date": "2026-03-31",
+        "timezone": "Asia/Shanghai",
+    },
+    "/api/bazi/zodiac": lambda: {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_minute": 30,
+        "birth_timezone": "Asia/Shanghai",
+        "analysis_year": 2026,
+    },
 }
 
 REST_GET_CASES = {
@@ -1035,6 +1049,26 @@ MCP_CASES = {
                 "jungian_type": {"ratings": [((i + 2) % 5) + 1 for i in range(1, 33)]},
             },
             "traditions": ["bazi", "western", "psychometrics"],
+        },
+    ),
+    "sky_calendar": (
+        "sky_calendar",
+        lambda: {
+            "start_date": "2026-03-01",
+            "end_date": "2026-03-31",
+            "timezone": "Asia/Shanghai",
+        },
+    ),
+    "chinese_zodiac": (
+        "chinese_zodiac",
+        lambda: {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_timezone": "Asia/Shanghai",
+            "analysis_year": 2026,
         },
     ),
 }

@@ -82,6 +82,22 @@ def bind_relationship_chart(
             payload["name"] = "内盘" if prefix == "inner" else "外盘"
         return payload
 
+    optional_ct_kwargs: dict[str, ServiceInput] = {}
+    if arguments["relative_mode"] == "composite_tertiary":
+        for field in (
+            "analysis_datetime",
+            "analysis_year",
+            "analysis_month",
+            "analysis_day",
+            "analysis_hour",
+            "analysis_minute",
+            "analysis_timezone",
+            "composite_progression_method",
+            "tertiary_month_basis",
+            "tertiary_house_method",
+        ):
+            if field in arguments and arguments[field] is not None:
+                optional_ct_kwargs[field] = arguments[field]
     return BoundServiceCall(
         resolve_service(calculate_relative_chart_analysis),
         (),
@@ -96,5 +112,6 @@ def bind_relationship_chart(
                 "composite_house_method", "mc_latitude"
             ),
             "high_latitude_fallback": arguments.get("high_latitude_fallback", "error"),
+            **optional_ct_kwargs,
         },
     )

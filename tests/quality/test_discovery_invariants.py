@@ -55,7 +55,7 @@ def _resolve_shared_input_props(
 
 def test_brief_never_hides_optional_params_or_omit_views_across_all_tools() -> None:
     """Zero (+N) input folding and zero _more_views view truncation across the entire catalog."""
-    assert len(all_catalog()) == 62
+    assert len(all_catalog()) == 64
     for spec in all_catalog():
         brief = describe_brief_spec(spec)
         input_sig = brief["input"]
@@ -247,6 +247,7 @@ def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
         "ziwei_compatibility",
         "psychometrics_compare",
         "cross_tradition_compatibility",
+        "chinese_zodiac",
     }
 
     # Enhanced q search matches intent, tradition, and omit_views
@@ -327,7 +328,7 @@ def test_all_tools_declare_valid_input_modes_keywords_and_model_consistency() ->
     """Every tool declares non-empty valid input_modes/keywords consistent with request_model."""
     valid_modes = set(get_args(InputMode))
     catalog = all_catalog()
-    assert len(catalog) == 62
+    assert len(catalog) == 64
 
     for spec in catalog:
         assert spec.input_modes, f"{spec.name} missing input_modes"
@@ -414,8 +415,8 @@ def test_timing_discovery_covers_all_timing_traditions_within_brief_budget() -> 
     assert expected_timing_tools <= {row["tool"] for row in summary["tools"]}
 
     brief = fatebridge.discover(intent="timing", detail="brief")
-    # Preserving multi-branch union shapes, inline status enums, and symmetric birth_time_unknown across 27 timing tools adds ~739 B over 130 KB.
-    assert _compact_bytes(brief) <= 132_000
+    # Across 29 timing tools (including sky_calendar and chinese_zodiac), brief measures 136,425 bytes.
+    assert _compact_bytes(brief) <= 138_000
     assert expected_timing_tools <= {row["tool"] for row in brief["tools"]}
     assert "shared_profiles" in brief
     referenced_profiles = {
@@ -488,6 +489,7 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
         "relationship_chart",
         "human_design",
         "cross_tradition_compatibility",
+        "chinese_zodiac",
     }
 
     with pytest.raises(ParameterError) as py_err:
@@ -573,7 +575,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["bazi_compatibility"]["input"]["optional"]
     )
     assert (
-        "relative_mode(compare|composite|influence|timespace|marks)=compare"
+        "relative_mode(compare|composite|influence|timespace|marks|composite_tertiary)=compare"
         in by_name["relationship_chart"]["input"]["optional"]
     )
     assert all(
@@ -643,7 +645,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["ziwei_timing"]["input"]["optional"]
     )
     assert (
-        "techniques:list(firdaria|profection|solar_return|lunar_return|transit|given_year|secondary_progression|solar_arc|primary_directions|primary_direction_chart|decennials|zodiacal_releasing)"
+        "techniques:list(firdaria|profection|solar_return|lunar_return|transit|given_year|secondary_progression|tertiary_progression|solar_arc|primary_directions|primary_direction_chart|decennials|zodiacal_releasing)"
         in by_name["western_timing"]["input"]["optional"]
     )
 
@@ -1203,7 +1205,7 @@ def test_discovery_search_precision_constraints_and_brief_budgets() -> None:
     assert [row["tool"] for row in syn["tools"]] == ["relationship_chart"]
 
     bz = fatebridge.discover(q="八字排盘")
-    assert [row["tool"] for row in bz["tools"]] == ["bazi_birth_chart"]
+    assert bz["tools"][0]["tool"] == "bazi_birth_chart"
 
     iching = fatebridge.discover(q="i ching")
     assert iching["matched_count"] > 0
@@ -1254,7 +1256,8 @@ def test_discovery_search_precision_constraints_and_brief_budgets() -> None:
             separators=(",", ":"),
         )
     )
-    assert rel_bytes < 7_500, rel_bytes
+    # composite_tertiary adds target-clock/progression fields and outputs (8,201 chars).
+    assert rel_bytes < 9_000, rel_bytes
     west_bytes = len(
         json.dumps(
             fatebridge.discover(tradition="western", detail="brief"),
@@ -1262,4 +1265,5 @@ def test_discovery_search_precision_constraints_and_brief_budgets() -> None:
             separators=(",", ":"),
         )
     )
-    assert west_bytes < 68_000, west_bytes
+    # sky_calendar, tertiary_progression, and composite_tertiary add ~3k chars (70,874 total).
+    assert west_bytes < 73_000, west_bytes

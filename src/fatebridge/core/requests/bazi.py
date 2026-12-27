@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
-from pydantic import Field, field_validator
+from datetime import date
+from typing import ClassVar
+
+from pydantic import Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import AnalysisDateFields, FateBridgeBaseRequest
 from fatebridge.core.requests.birth import (
     BaziClockRequest,
+    BirthDateShorthandMixin,
+    BirthTimeShorthandMixin,
     BirthTimeWindowMixin,
     OptionalUnknownBirthHour,
     OptionalUnknownBirthHourMixin,
+    _expand_prefixed_birth_time,
+    _strip_fields,
 )
 from fatebridge.utils.data import SEXAGENARY_INDEX
 
@@ -63,3 +71,122 @@ class BaziBirthRequest(
     """Request model for standalone BaZi birth output."""
 
     birth_hour: OptionalUnknownBirthHour = None
+
+
+class ChineseZodiacRequest(
+    BirthTimeShorthandMixin, BirthDateShorthandMixin, FateBridgeBaseRequest
+):
+    """Request model for dual-boundary Chinese zodiac (立春 vs 农历正月初一), 太岁 and pair relations."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "birth_time_unknown=true requires omitting birth_hour and birth_minute",
+        "person2_birth_year, person2_birth_month, and person2_birth_day must be provided all-or-none",
+    )
+
+    birth_year: int = Field(ge=1900, le=2100, description="出生公历年份（1900–2100）")
+    birth_month: int = Field(ge=1, le=12, description="出生公历月份（1–12）")
+    birth_day: int = Field(ge=1, le=31, description="出生公历日期（1–31）")
+    birth_hour: OptionalUnknownBirthHour = None
+    birth_minute: int | None = Field(
+        default=None, ge=0, le=59, description="出生分钟（0–59，可选）"
+    )
+    birth_time_unknown: bool = Field(
+        default=False,
+        description="明确声明出生时刻未知；若生于立春当日将返回双候选与 status='partial'",
+    )
+    birth_timezone: str = Field(
+        default="Asia/Shanghai",
+        description="出生时区（默认 Asia/Shanghai）",
+    )
+    birth_utc_offset: str | None = Field(
+        default=None,
+        description="可选出生民用 UTC 偏移（用于消歧夏令时重复钟时）",
+    )
+    analysis_year: int | None = Field(
+        default=None,
+        ge=1900,
+        le=2100,
+        description="可选分析年份，用于计算值/冲/刑/害/破太岁与合太岁结构关系",
+    )
+    person2_birth_year: int | None = Field(
+        default=None, ge=1900, le=2100, description="可选第二人出生年份"
+    )
+    person2_birth_month: int | None = Field(
+        default=None, ge=1, le=12, description="可选第二人出生月份"
+    )
+    person2_birth_day: int | None = Field(
+        default=None, ge=1, le=31, description="可选第二人出生日期"
+    )
+    person2_birth_hour: OptionalUnknownBirthHour = None
+    person2_birth_minute: int | None = Field(
+        default=None, ge=0, le=59, description="可选第二人出生分钟"
+    )
+    person2_birth_time_unknown: bool = Field(
+        default=False, description="可选声明第二人出生时刻未知"
+    )
+    person2_birth_timezone: str | None = Field(
+        default=None, description="可选第二人出生时区"
+    )
+    person2_birth_utc_offset: str | None = Field(
+        default=None, description="可选第二人出生 UTC 偏移"
+    )
+    person2_birth_time: str | None = Field(
+        default=None,
+        description="可选第二人出生时刻简写 HH:MM（自动补全 person2_birth_hour/minute）",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _expand_person2_birth_time(cls, data: object) -> object:
+        return _expand_prefixed_birth_time(
+            data, prefix="person2_", allow_second_field=False
+        )
+
+    def service_inputs(self) -> dict[str, object]:
+        return _strip_fields(super().service_inputs(), "person2_birth_time")
+
+    @model_validator(mode="after")
+    def _validate_zodiac_request(self) -> "ChineseZodiacRequest":
+        date(self.birth_year, self.birth_month, self.birth_day)
+        if self.birth_time_unknown and (
+            self.birth_hour is not None or self.birth_minute is not None
+        ):
+            raise PydanticCustomError(
+                "conflicting_unknown_birth_time",
+                "birth_time_unknown=True 时不能同时提供 birth_hour / birth_minute",
+                {"path": "birth_hour"},
+            )
+        p2_parts = (
+            ("person2_birth_year", self.person2_birth_year),
+            ("person2_birth_month", self.person2_birth_month),
+            ("person2_birth_day", self.person2_birth_day),
+        )
+        p2_present = [k for k, v in p2_parts if v is not None]
+        if 0 < len(p2_present) < 3:
+            missing = [k for k, v in p2_parts if v is None]
+            raise PydanticCustomError(
+                "incomplete_person2_birth_date",
+                "person2_birth_year/month/day 必须同时提供或同时省略",
+                {"path": missing[0]},
+            )
+        if len(p2_present) == 3:
+            assert (
+                self.person2_birth_year is not None
+                and self.person2_birth_month is not None
+                and self.person2_birth_day is not None
+            )
+            date(
+                self.person2_birth_year,
+                self.person2_birth_month,
+                self.person2_birth_day,
+            )
+            if self.person2_birth_time_unknown and (
+                self.person2_birth_hour is not None
+                or self.person2_birth_minute is not None
+            ):
+                raise PydanticCustomError(
+                    "conflicting_unknown_birth_time",
+                    "person2_birth_time_unknown=True 时不能同时提供 person2_birth_hour / person2_birth_minute",
+                    {"path": "person2_birth_hour"},
+                )
+        return self

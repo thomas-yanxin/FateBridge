@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from fractions import Fraction
 from functools import lru_cache
-from typing import Any
+from typing import Any, Literal
 
 import astronomy
 from typing_extensions import TypedDict
@@ -579,6 +579,21 @@ def _utc_tt_without_rotation(moment: datetime | UTCCalendar) -> float:
 
 SECONDARY_PROGRESSION_YEAR_KEY = Fraction(36524219, 100000)
 
+TertiaryMonthBasis = Literal["tropical_month", "sidereal_month", "synodic_month"]
+TertiaryHouseMethod = Literal["quotidian_at_progressed_utc", "naibod_in_ra"]
+
+TERTIARY_MONTH_KEYS: dict[TertiaryMonthBasis, Fraction] = {
+    "tropical_month": Fraction(27321582, 1000000),
+    "sidereal_month": Fraction(27321661, 1000000),
+    "synodic_month": Fraction(29530588853, 1000000000),
+}
+
+TERTIARY_MONTH_BASIS_LABELS: dict[TertiaryMonthBasis, str] = {
+    "tropical_month": "fixed_27_321582_nominal_days",
+    "sidereal_month": "fixed_27_321661_nominal_days",
+    "synodic_month": "fixed_29_530588853_nominal_days",
+}
+
 
 class ProgressionClockOptions(TypedDict):
     method: str
@@ -589,12 +604,35 @@ class ProgressionClockOptions(TypedDict):
     timestamp_rounding: str
 
 
+class TertiaryProgressionClockOptions(TypedDict):
+    method: str
+    month_basis: str
+    month_key_numerator: int
+    month_key_denominator: int
+    time_basis: str
+    timestamp_rounding: str
+
+
 def secondary_progression_clock_options() -> ProgressionClockOptions:
     return {
         "method": "direct_secondary_progression",
         "year_basis": "fixed_365_24219_nominal_days",
         "year_key_numerator": SECONDARY_PROGRESSION_YEAR_KEY.numerator,
         "year_key_denominator": SECONDARY_PROGRESSION_YEAR_KEY.denominator,
+        "time_basis": "UTC_nominal_elapsed_days",
+        "timestamp_rounding": "nearest_microsecond_ties_to_even_from_birth",
+    }
+
+
+def tertiary_progression_clock_options(
+    month_basis: TertiaryMonthBasis = "tropical_month",
+) -> TertiaryProgressionClockOptions:
+    key = TERTIARY_MONTH_KEYS[month_basis]
+    return {
+        "method": "direct_tertiary_progression",
+        "month_basis": TERTIARY_MONTH_BASIS_LABELS[month_basis],
+        "month_key_numerator": key.numerator,
+        "month_key_denominator": key.denominator,
         "time_basis": "UTC_nominal_elapsed_days",
         "timestamp_rounding": "nearest_microsecond_ties_to_even_from_birth",
     }

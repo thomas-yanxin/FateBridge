@@ -42,6 +42,9 @@ def _validate_bazi_anchors(
 
 
 calculate_bazi_birth = service_ref("fatebridge.services.bazi", "calculate_bazi_birth")
+calculate_chinese_zodiac = service_ref(
+    "fatebridge.services.bazi", "calculate_chinese_zodiac"
+)
 calculate_bazi_source_compare = service_ref(
     "fatebridge.services.source_comparison", "calculate_bazi_source_compare"
 )
@@ -183,5 +186,44 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/bazi/source-comparison",
         cpu_bound=True,
+    ),
+    ToolSpec(
+        name="chinese_zodiac",
+        bind=bind_kwargs(calculate_chinese_zodiac),
+        request_model_loader=request_model_ref(_BAZI_REQ, "ChineseZodiacRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "ChineseZodiacOutput"),
+        summary="十二生肖确定性计算：并行输出立春口径与农历正月初一口径生肖及冲突标注，支持值/冲/刑/害/破太岁与双人地支结构关系。",
+        operation_label_zh="生肖查询",
+        tradition="bazi",
+        epistemic_class="symbolic_calendrical",
+        intent=("natal", "timing", "compatibility"),
+        input_modes=("birth_date_only", "birth_timed", "pair_birth"),
+        keywords=(
+            "生肖",
+            "属相",
+            "十二生肖",
+            "年肖",
+            "立春生肖",
+            "农历生肖",
+            "太岁",
+            "犯太岁",
+            "值太岁",
+            "冲太岁",
+            "生肖配对",
+            "六合",
+            "三合",
+            "六冲",
+            "无需生时",
+            "未知时辰",
+            "chinese zodiac",
+            "zodiac",
+            "taisui",
+            "compatibility",
+        ),
+        rest_path="/api/bazi/zodiac",
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            optional_pair_prefix="person2_",
+        ),
     ),
 ]

@@ -195,6 +195,7 @@ RELATIVE_MODE_LABELS_ZH = {
     "influence": "影响盘",
     "timespace": "时空中点盘",
     "marks": "马克斯盘",
+    "composite_tertiary": "组合三限盘",
 }
 
 

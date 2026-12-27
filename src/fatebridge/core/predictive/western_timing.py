@@ -9,6 +9,7 @@ from typing import Any, Literal
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.birth import AstroBirthInfo, GeocentricBirthInfo
 from fatebridge.core.astro.native_chart import NativeSubject
+from fatebridge.core.astro.time_scales import TertiaryHouseMethod, TertiaryMonthBasis
 from fatebridge.core.astro.western_points import TRANSIT_POINT_NAMES
 from fatebridge.core.execution_context import active_default_omit_paths
 from fatebridge.core.predictive._common import (
@@ -32,7 +33,10 @@ from fatebridge.core.predictive.profections import (
     build_annual_profection_payload,
     build_given_year_payload,
 )
-from fatebridge.core.predictive.progressions import build_secondary_progression_payload
+from fatebridge.core.predictive.progressions import (
+    build_secondary_progression_payload,
+    build_tertiary_progression_payload,
+)
 from fatebridge.core.predictive.returns import build_return_payload
 from fatebridge.core.predictive.solar_arc import build_solar_arc_payload
 from fatebridge.core.predictive.transit import (
@@ -60,6 +64,7 @@ ALL_WESTERN_TIMING_TECHNIQUES = frozenset(
         "transit",
         "given_year",
         "secondary_progression",
+        "tertiary_progression",
         "solar_arc",
         "primary_directions",
         "primary_direction_chart",
@@ -255,6 +260,7 @@ STANDALONE_TOOL_ANALYSIS_TYPES: dict[str, str] = {
     "transit_chart": "西占行运盘",
     "solar_arc": "西占太阳弧",
     "secondary_progression": "西占次限盘",
+    "tertiary_progression": "西占三限盘",
     "chart_for_year": "西占指定年盘",
     "profection": "西占年小限",
     "primary_directions": "西占主限",
@@ -296,6 +302,8 @@ def build_western_timing_tool_payload(
     decennial_start_mode: str = "sect_light",
     decennial_order_type: str = "zodiacal",
     decennial_calendar_type: str = "calendar_360",
+    tertiary_month_basis: TertiaryMonthBasis = "tropical_month",
+    tertiary_house_method: TertiaryHouseMethod = "quotidian_at_progressed_utc",
     birth_time_probe: bool = False,
 ) -> dict[str, Any]:
     if tool_name not in STANDALONE_TOOL_ANALYSIS_TYPES:
@@ -398,6 +406,21 @@ def build_western_timing_tool_payload(
                     window_start=window_start,
                     window_end=window_end,
                 )
+        elif tool_name == "tertiary_progression":
+            progression_payload = build_tertiary_progression_payload(
+                birth_info,
+                natal_subject,
+                analysis_datetime=analysis_datetime,
+                house_system=house_system,
+                zodiac_type=zodiac_type,
+                orb_limit=orb_limit,
+                max_hits=max_hits,
+                high_latitude_fallback=high_latitude_fallback,
+                month_basis=tertiary_month_basis,
+                house_method=tertiary_house_method,
+            )
+            progression_payload.pop("subject")
+            payload = progression_payload
         elif tool_name == "primary_directions":
             payload = build_primary_directions_payload(
                 birth_info,
@@ -580,6 +603,8 @@ def build_western_timing_payload(
     decennial_start_mode: str = "sect_light",
     decennial_order_type: str = "zodiacal",
     decennial_calendar_type: str = "calendar_360",
+    tertiary_month_basis: TertiaryMonthBasis = "tropical_month",
+    tertiary_house_method: TertiaryHouseMethod = "quotidian_at_progressed_utc",
 ) -> dict[str, Any]:
     if techniques is None:
         selected = ALL_WESTERN_TIMING_TECHNIQUES
@@ -707,6 +732,22 @@ def build_western_timing_payload(
                 window_end=window_end,
             )
             directions_section["solar_arc"] = solar_arc_payload
+
+    if "tertiary_progression" in selected:
+        tertiary_payload = build_tertiary_progression_payload(
+            birth_info,
+            natal_subject,
+            analysis_datetime=analysis_datetime,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            orb_limit=orb_limit,
+            max_hits=max_hits,
+            high_latitude_fallback=high_latitude_fallback,
+            month_basis=tertiary_month_basis,
+            house_method=tertiary_house_method,
+        )
+        tertiary_payload.pop("subject")
+        directions_section["tertiary_progression"] = tertiary_payload
 
     primary_directions_payload: dict[str, Any] | None = None
     primary_direction_chart_payload: dict[str, Any] | None = None

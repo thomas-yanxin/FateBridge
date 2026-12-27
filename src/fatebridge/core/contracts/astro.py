@@ -1835,6 +1835,18 @@ class HamburgMidpointChartOutput(ProjectedOutput):
     midpoint_analysis: MidpointAnalysis | None = None
 
 
+class CompositeProgressionContext(PartialOutput):
+    analysis_datetime: str | None = None
+    composite_progression_method: str | None = None
+    tertiary_month_basis: str | None = None
+    tertiary_house_method: str | None = None
+    inner_progressed_datetime: str | None = None
+    outer_progressed_datetime: str | None = None
+    davison_progressed_datetime: str | None = None
+    month_key_numerator: int | None = None
+    month_key_denominator: int | None = Field(default=None, gt=0)
+
+
 class RelationshipChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: Literal["complete", "partial"] | None = None
@@ -1843,6 +1855,9 @@ class RelationshipChartOutput(ProjectedOutput):
     unavailable_fields: list[str] | None = None
     time_sensitive_aspects: list[ChartAspect] | None = None
     chart: Chart | None = None
+    natal_composite_chart: Chart | None = None
+    progression_context: CompositeProgressionContext | None = None
+    composite_tertiary_to_natal_aspects: list[DirectionalContacts] | None = None
     composite_to_inner_aspects: list[DirectionalContacts] | None = None
     composite_to_outer_aspects: list[DirectionalContacts] | None = None
     in_to_out_antiscia: list[RelativeAntiscia] | None = None

@@ -314,6 +314,10 @@ _SEMANTIC_TOOL_ALIASES: dict[str, tuple[str, ...]] = {
     "life_numerology": ("numerology",),
     "life_numerology_profile": ("numerology",),
     "life_numerology_timing": ("numerology",),
+    "tertiary_progression": ("western_progression",),
+    "composite_tertiary": ("relationship_chart",),
+    "ephemeris_calendar": ("sky_calendar",),
+    "zodiac": ("chinese_zodiac",),
 }
 
 

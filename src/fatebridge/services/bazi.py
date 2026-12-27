@@ -875,3 +875,47 @@ def calculate_bazi_birth(
                 unavail.append("element_distribution")
         result["unavailable_fields"] = unavail
     return result
+
+
+def calculate_chinese_zodiac(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int | None = None,
+    birth_minute: int | None = None,
+    birth_time_unknown: bool = False,
+    birth_timezone: str = DEFAULT_TIMEZONE,
+    birth_utc_offset: str | None = None,
+    analysis_year: int | None = None,
+    person2_birth_year: int | None = None,
+    person2_birth_month: int | None = None,
+    person2_birth_day: int | None = None,
+    person2_birth_hour: int | None = None,
+    person2_birth_minute: int | None = None,
+    person2_birth_time_unknown: bool = False,
+    person2_birth_timezone: str | None = None,
+    person2_birth_utc_offset: str | None = None,
+) -> dict[str, object]:
+    """Calculate Chinese zodiac under both 立春 and 农历正月初一 boundaries."""
+    from fatebridge.core.chinese_zodiac import resolve_chinese_zodiac
+
+    return resolve_chinese_zodiac(
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=birth_hour,
+        birth_minute=birth_minute or 0,
+        birth_time_unknown=birth_time_unknown,
+        birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
+        analysis_year=analysis_year,
+        person2_birth_year=person2_birth_year,
+        person2_birth_month=person2_birth_month,
+        person2_birth_day=person2_birth_day,
+        person2_birth_hour=person2_birth_hour,
+        person2_birth_minute=person2_birth_minute or 0,
+        person2_birth_time_unknown=person2_birth_time_unknown,
+        person2_birth_timezone=person2_birth_timezone,
+        person2_birth_utc_offset=person2_birth_utc_offset,
+    )

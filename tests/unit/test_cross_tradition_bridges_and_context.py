@@ -267,7 +267,7 @@ def test_psychometrics_only_subject_and_error_edges() -> None:
 def test_epistemic_envelope_and_provenance_audit_layer() -> None:
     """Zero audit_provenance remains; provenance moves to audit; coverage/conflicts and result_status survive projection."""
     specs = all_catalog()
-    assert len(specs) == 62
+    assert len(specs) == 64
     for spec in specs:
         schema_json = json.dumps(spec.output_model.model_json_schema())
         assert "audit_provenance" not in schema_json, spec.name

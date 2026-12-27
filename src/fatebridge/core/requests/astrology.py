@@ -520,12 +520,13 @@ class AstroRelativeFlatRequest(
     """Flat (non-nested) relative/synastry chart request for tool surfaces."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "inner and outer each require birth_place OR (birth_longitude and birth_latitude); composite_house_method requires relative_mode='composite'",
+        "inner and outer each require birth_place OR (birth_longitude and birth_latitude); composite_house_method requires relative_mode in {'composite', 'composite_tertiary'}",
+        "composite_tertiary requires exact birth hours for both parties and forbids unknown birth times/windows",
     )
 
     davison_variant: Literal["uncorrected", "corrected", "spherical"] = Field(
         default="uncorrected",
-        description="Davison variant for timespace/marks: uncorrected, MC-axis corrected, or spherical geographic midpoint. UT1 arithmetic time mean; nondefault variants require timespace or marks.",
+        description="Davison variant for timespace/marks/davison_tertiary: uncorrected, MC-axis corrected, or spherical geographic midpoint.",
     )
 
     inner_use_true_solar_time: bool = Field(
@@ -590,10 +591,61 @@ class AstroRelativeFlatRequest(
     inner_birth_place: str | None = Field(default=None, description="Inner birth place")
     outer_birth_place: str | None = Field(default=None, description="Outer birth place")
     relative_mode: Literal[
-        "compare", "composite", "influence", "timespace", "marks"
+        "compare",
+        "composite",
+        "influence",
+        "timespace",
+        "marks",
+        "composite_tertiary",
     ] = Field(
         default="compare",
-        description="Canonical relationship mode: compare, composite, influence, timespace, or marks.",
+        description="Canonical relationship mode: compare, composite, influence, timespace, marks, or composite_tertiary.",
+    )
+    analysis_datetime: str | None = Field(
+        default=None,
+        description="Target ISO-8601 datetime (composite_tertiary only).",
+    )
+    analysis_year: int | None = Field(
+        default=None,
+        ge=1,
+        le=9999,
+        description="Target year (composite_tertiary only).",
+    )
+    analysis_month: int | None = Field(
+        default=None, ge=1, le=12, description="Target month (composite_tertiary only)."
+    )
+    analysis_day: int | None = Field(
+        default=None, ge=1, le=31, description="Target day (composite_tertiary only)."
+    )
+    analysis_hour: int | None = Field(
+        default=None, ge=0, le=23, description="Target hour (composite_tertiary only)."
+    )
+    analysis_minute: int | None = Field(
+        default=None,
+        ge=0,
+        le=59,
+        description="Target minute (composite_tertiary only).",
+    )
+    analysis_timezone: str | None = Field(
+        default=None, description="Target timezone (composite_tertiary only)."
+    )
+    composite_progression_method: Literal[
+        "progressed_then_composite", "davison_tertiary"
+    ] = Field(
+        default="progressed_then_composite",
+        description="组合三限算法（仅 composite_tertiary）：progressed_then_composite（默认）或 davison_tertiary。",
+    )
+    tertiary_month_basis: Literal[
+        "tropical_month", "sidereal_month", "synodic_month"
+    ] = Field(
+        default="tropical_month",
+        description="三限月长基准（仅 composite_tertiary）：tropical_month（默认）、sidereal_month 或 synodic_month。",
+    )
+    tertiary_house_method: Literal["quotidian_at_progressed_utc", "naibod_in_ra"] = (
+        Field(
+            default="quotidian_at_progressed_utc",
+            description="三限四轴宫位推算（仅 composite_tertiary）：quotidian_at_progressed_utc（默认）或 naibod_in_ra。",
+        )
     )
     inner_birth_minute: int = Field(
         default=0, ge=0, le=59, description="Inner birth minute"
@@ -646,6 +698,24 @@ class AstroRelativeFlatRequest(
         default="error",
         description="Fallback when quadrant houses fail at high latitudes: error (default), porphyry, or whole_sign.",
     )
+
+    @classmethod
+    def batch_context_fields(
+        cls, explicit_args: Mapping[str, object]
+    ) -> frozenset[str]:
+        if explicit_args.get("relative_mode") == "composite_tertiary":
+            return frozenset(
+                {
+                    "analysis_datetime",
+                    "analysis_year",
+                    "analysis_month",
+                    "analysis_day",
+                    "analysis_hour",
+                    "analysis_minute",
+                    "analysis_timezone",
+                }
+            )
+        return frozenset()
 
     @model_validator(mode="after")
     def _validate_relative_mode_options(self) -> "AstroRelativeFlatRequest":
@@ -710,12 +780,66 @@ class AstroRelativeFlatRequest(
                         {"path": missing_path},
                     )
         if (
-            self.relative_mode != "composite"
+            self.relative_mode not in {"composite", "composite_tertiary"}
             and "composite_house_method" in self.model_fields_set
         ):
             raise PydanticCustomError(
                 "invalid_mode_parameters",
-                "composite_house_method 仅在 relative_mode='composite' 时生效，不能在其他合盘模式下静默忽略",
+                "composite_house_method 仅在 relative_mode='composite' 或 'composite_tertiary' 时生效，不能在其他合盘模式下静默忽略",
                 {"path": "composite_house_method"},
             )
+        ct_fields = frozenset(
+            {
+                "analysis_datetime",
+                "analysis_year",
+                "analysis_month",
+                "analysis_day",
+                "analysis_hour",
+                "analysis_minute",
+                "analysis_timezone",
+                "composite_progression_method",
+                "tertiary_month_basis",
+                "tertiary_house_method",
+            }
+        )
+        if self.relative_mode != "composite_tertiary":
+            bad_ct = sorted(self.model_fields_set & ct_fields)
+            if bad_ct:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"{bad_ct[0]} 仅可用于 relative_mode='composite_tertiary'",
+                    {"path": bad_ct[0]},
+                )
+        else:
+            for prefix in ("inner", "outer"):
+                if getattr(self, f"{prefix}_birth_time_unknown"):
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"composite_tertiary 需要双方精确出生时刻，不支持 {prefix}_birth_time_unknown=True",
+                        {"path": f"{prefix}_birth_time_unknown"},
+                    )
+                if getattr(self, f"{prefix}_birth_time_window", None) is not None:
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"composite_tertiary 需要双方精确出生时刻，不支持 {prefix}_birth_time_window",
+                        {"path": f"{prefix}_birth_time_window"},
+                    )
+            if (
+                self.composite_progression_method == "davison_tertiary"
+                and "composite_house_method" in self.model_fields_set
+            ):
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    "composite_house_method 仅适用于 composite_progression_method='progressed_then_composite'",
+                    {"path": "composite_house_method"},
+                )
+            if (
+                self.composite_progression_method == "progressed_then_composite"
+                and "davison_variant" in self.model_fields_set
+            ):
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    "davison_variant 仅适用于 composite_progression_method='davison_tertiary'",
+                    {"path": "davison_variant"},
+                )
         return self

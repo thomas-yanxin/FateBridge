@@ -1098,6 +1098,22 @@ def calculate_relative_chart_analysis(
     davison_variant: str = "uncorrected",
     composite_house_method: str = "mc_latitude",
     high_latitude_fallback: str = "error",
+    analysis_datetime: str | None = None,
+    analysis_year: int | None = None,
+    analysis_month: int | None = None,
+    analysis_day: int | None = None,
+    analysis_hour: int | None = None,
+    analysis_minute: int | None = None,
+    analysis_timezone: str | None = None,
+    composite_progression_method: Literal[
+        "progressed_then_composite", "davison_tertiary"
+    ] = "progressed_then_composite",
+    tertiary_month_basis: Literal[
+        "tropical_month", "sidereal_month", "synodic_month"
+    ] = "tropical_month",
+    tertiary_house_method: Literal[
+        "quotidian_at_progressed_utc", "naibod_in_ra"
+    ] = "quotidian_at_progressed_utc",
 ) -> dict[str, Any]:
     """
     Build synastry/composite payloads for two parties.
@@ -1241,6 +1257,49 @@ def calculate_relative_chart_analysis(
     inner_b = inner_samples[0]
     outer_b = outer_samples[0]
     assert isinstance(inner_b, AstroBirthInfo) and isinstance(outer_b, AstroBirthInfo)
+    if relative_mode == "composite_tertiary":
+        from fatebridge.core.predictive._common import build_analysis_datetime
+        from fatebridge.core.predictive.composite_tertiary import (
+            build_composite_tertiary_payload,
+        )
+
+        if analysis_timezone and not analysis_datetime and analysis_year is not None:
+            from fatebridge.utils.civil_clock import validate_local_clock
+            from fatebridge.utils.timezones import parse_timezone_name
+
+            tz_obj = parse_timezone_name(analysis_timezone)
+            resolved_analysis_dt = datetime(
+                analysis_year,
+                analysis_month or 1,
+                analysis_day or 1,
+                analysis_hour or 12,
+                analysis_minute or 0,
+                tzinfo=tz_obj,
+            )
+            validate_local_clock(resolved_analysis_dt)
+        else:
+            resolved_analysis_dt = build_analysis_datetime(
+                inner_b,
+                analysis_year=analysis_year,
+                analysis_month=analysis_month,
+                analysis_day=analysis_day,
+                analysis_hour=analysis_hour,
+                analysis_minute=analysis_minute,
+                analysis_datetime=analysis_datetime,
+            )
+        return build_composite_tertiary_payload(
+            inner_birth=inner_b,
+            outer_birth=outer_b,
+            analysis_datetime=resolved_analysis_dt,
+            hsys=house_system,
+            zodiacal=zodiacal,
+            davison_variant=davison_variant,
+            composite_house_method=composite_house_method,
+            composite_progression_method=composite_progression_method,
+            tertiary_month_basis=tertiary_month_basis,
+            tertiary_house_method=tertiary_house_method,
+            high_latitude_fallback=high_latitude_fallback,
+        )
     res = build_relative_payload(
         inner_birth=inner_b,
         outer_birth=outer_b,

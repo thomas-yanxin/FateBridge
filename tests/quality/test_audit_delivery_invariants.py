@@ -80,7 +80,7 @@ def _business_body(payload: dict[str, Any]) -> dict[str, Any]:
 def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() -> None:
     """Clock-free/seed-free tools are byte-identical without as_of; all seed-free tools are byte-identical with pinned as_of."""
     catalog = all_catalog()
-    assert len(catalog) == 62
+    assert len(catalog) == 64
 
     nondeterministic_unpinned: list[str] = []
     nondeterministic_pinned: list[str] = []
@@ -152,7 +152,7 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tool
     None
 ):
     """All catalog tools stay telemetry/audit-free by default, round-trip losslessly via audit/*, and meet budgets."""
-    assert len(all_catalog()) == 62
+    assert len(all_catalog()) == 64
     catalog = all_catalog()
     options = ExecutionOptions(as_of=PINNED_AS_OF)
 
@@ -245,7 +245,7 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tool
     assert not budget_breaches, f"Tools exceeding 10 KiB default cap: {budget_breaches}"
     assert (
         total_default_bytes <= 355_000
-    ), f"Aggregate 62-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
+    ), f"Aggregate 64-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
     assert (
         total_default_bytes < total_audit_bytes
     ), f"Default ({total_default_bytes}) should be smaller than audit ({total_audit_bytes})"
@@ -520,7 +520,7 @@ def test_epistemic_class_declared_for_all_tools_and_projected_cleanly() -> None:
         "cross_tradition_composite",
     }
     specs = all_catalog()
-    assert len(specs) == 62
+    assert len(specs) == 64
     for spec in specs:
         assert spec.epistemic_class in allowed_classes, spec.name
         if spec.tradition == "psychometrics":

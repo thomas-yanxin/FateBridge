@@ -1388,7 +1388,7 @@ def test_cli_help_formatting_across_all_parsers_and_batch_help(
         assert cmd in help_text
 
     specs = all_catalog()
-    assert len(specs) == 62
+    assert len(specs) == 64
     for spec in specs:
         tool_parser = build_parser(command=spec.name)
         tool_sub = next(

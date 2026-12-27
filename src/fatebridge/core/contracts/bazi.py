@@ -1014,3 +1014,119 @@ class LunarCalendarTimeOutput(ProjectedOutput):
     time_ganzhi: str | None = None
     year_ganzhi: str | None = None
     warnings: list[str] | None = None
+
+
+class ZodiacProfile(PartialOutput):
+    year: int | None = None
+    year_ganzhi: str | None = None
+    stem: str | None = None
+    branch: str | None = None
+    zodiac_zh: str | None = None
+    zodiac_en: str | None = None
+    index: int | None = Field(default=None, ge=1, le=12)
+    element: str | None = None
+    yin_yang: Literal["yang", "yin"] | None = None
+    trine_group: list[str] | None = None
+    trine_zodiacs: list[str] | None = None
+    trine_element: str | None = None
+    six_harmony_branch: str | None = None
+    six_harmony_zodiac: str | None = None
+    six_clash_branch: str | None = None
+    six_clash_zodiac: str | None = None
+    six_harm_branch: str | None = None
+    six_harm_zodiac: str | None = None
+    six_destruction_branch: str | None = None
+    six_destruction_zodiac: str | None = None
+    punishment_branches: list[str] | None = None
+
+
+class ZodiacRelationDetail(PartialOutput):
+    branch_a: str | None = None
+    zodiac_a: str | None = None
+    branch_b: str | None = None
+    zodiac_b: str | None = None
+    same_branch: bool | None = None
+    six_harmony: bool | None = None
+    three_harmony: bool | None = None
+    trine_element: str | None = None
+    six_clash: bool | None = None
+    six_harm: bool | None = None
+    six_destruction: bool | None = None
+    punishment: Literal["self_punishment", "group_punishment"] | None = None
+    active_relations: list[str] | None = None
+
+
+class ZodiacTaiSuiEntry(PartialOutput):
+    subject_branch: str | None = None
+    subject_zodiac: str | None = None
+    target_branch: str | None = None
+    target_zodiac: str | None = None
+    tai_sui_tags: list[str] | None = None
+    has_conflict_with_tai_sui: bool | None = None
+    relations: ZodiacRelationDetail | None = None
+
+
+class ZodiacTaiSuiByConvention(PartialOutput):
+    lichun: ZodiacTaiSuiEntry | None = None
+    lunar_new_year: ZodiacTaiSuiEntry | None = None
+
+
+class ZodiacTaiSuiContext(PartialOutput):
+    analysis_year: int | None = None
+    target_year_ganzhi: str | None = None
+    target_branch: str | None = None
+    target_zodiac: str | None = None
+    by_convention: ZodiacTaiSuiByConvention | None = None
+
+
+class ZodiacRelationsByConvention(PartialOutput):
+    lichun: ZodiacRelationDetail | None = None
+    lunar_new_year: ZodiacRelationDetail | None = None
+
+
+class ZodiacCompatibilityContext(PartialOutput):
+    person2_birth_date: str | None = None
+    person2_lichun: ZodiacProfile | None = None
+    person2_lunar_new_year: ZodiacProfile | None = None
+    person2_lichun_candidates: list[ZodiacProfile] | None = None
+    person2_boundary_conflict: bool | None = None
+    relations_by_convention: ZodiacRelationsByConvention | None = None
+
+
+class ZodiacConflict(PartialOutput):
+    kind: str | None = None
+    lichun_zodiac: str | None = None
+    lichun_branch: str | None = None
+    lunar_new_year_zodiac: str | None = None
+    lunar_new_year_branch: str | None = None
+    lichun_datetime: str | None = None
+    lunar_display: str | None = None
+    candidate_branches: list[str] | None = None
+
+
+class ZodiacCoverage(PartialOutput):
+    birth_time_unknown: bool | None = None
+    lichun_resolved: bool | None = None
+    lunar_new_year_resolved: bool | None = None
+    lichun_boundary_time_sensitive: bool | None = None
+    person2_lichun_resolved: bool | None = None
+    person2_lunar_new_year_resolved: bool | None = None
+    person2_lichun_boundary_time_sensitive: bool | None = None
+
+
+class ChineseZodiacOutput(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_type: str | None = None
+    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
+    birth_date: str | None = None
+    birth_timezone: str | None = None
+    lichun_datetime: str | None = None
+    lunar_display: str | None = None
+    lichun: ZodiacProfile | None = None
+    lunar_new_year: ZodiacProfile | None = None
+    lichun_candidates: list[ZodiacProfile] | None = None
+    boundary_conflict: bool | None = None
+    conflicts: list[ZodiacConflict] | None = None
+    coverage: ZodiacCoverage | None = None
+    annual_tai_sui: ZodiacTaiSuiContext | None = None
+    compatibility: ZodiacCompatibilityContext | None = None

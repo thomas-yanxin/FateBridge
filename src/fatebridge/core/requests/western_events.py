@@ -732,3 +732,114 @@ class WesternEventChartRequest(WesternChartSystemFields, FateBridgeBaseRequest):
 
     def service_inputs(self) -> dict[str, object]:
         return self.model_dump(exclude={"analysis_place"})
+
+
+class SkyCalendarRequest(FateBridgeBaseRequest):
+    """Request model for pure astronomical sky calendar event streams."""
+
+    start_date: str = Field(
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="起始公历日期（YYYY-MM-DD）",
+    )
+    end_date: str | None = Field(
+        default=None,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="结束公历日期（含当日；省略时默认 start_date 后 30 天，跨度上限 366 天）",
+    )
+    timezone: str = Field(
+        default="Asia/Shanghai",
+        description="本地显示与日界时区（IANA 时区名或 UTC 偏移，默认 Asia/Shanghai）",
+    )
+    zodiac_type: Literal["tropical", "sidereal"] = Field(
+        default="tropical",
+        description="黄道制：tropical（回归黄道，默认）或 sidereal（恒星黄道 Lahiri）",
+    )
+    bodies: (
+        list[
+            Literal[
+                "sun",
+                "moon",
+                "mercury",
+                "venus",
+                "mars",
+                "jupiter",
+                "saturn",
+                "uranus",
+                "neptune",
+                "pluto",
+            ]
+        ]
+        | None
+    ) = Field(
+        default=None,
+        min_length=1,
+        description="可选星体子集（默认十大星体 sun..pluto）",
+    )
+    event_types: (
+        list[Literal["ingress", "station", "lunation", "eclipse", "mundane_aspect"]]
+        | None
+    ) = Field(
+        default=None,
+        min_length=1,
+        description="可选事件类型子集（默认全部 5 类）",
+    )
+    include_lunar_aspects: StrictBool = Field(
+        default=False,
+        description="是否在 mundane_aspect 中包含月亮与其他星体的精准相位（默认 false；日月相位由 lunation 覆盖）",
+    )
+    max_events: int | None = Field(
+        default=None,
+        ge=1,
+        le=1000,
+        description="可选返回事件条数上限（1–1000）",
+    )
+
+    @model_validator(mode="after")
+    def _validate_sky_calendar(self) -> "SkyCalendarRequest":
+        from fatebridge.utils.civil_time import parse_strict_date_text
+        from fatebridge.utils.timezones import parse_timezone_name
+
+        try:
+            parse_timezone_name(self.timezone)
+        except ValueError as exc:
+            raise PydanticCustomError(
+                "invalid_timezone",
+                f"无效时区: {self.timezone!r}",
+                {"path": "timezone"},
+            ) from exc
+        try:
+            start = parse_strict_date_text(self.start_date)
+        except ValueError as exc:
+            raise PydanticCustomError(
+                "invalid_calendar_date",
+                f"无效起始日期: {self.start_date!r}",
+                {"path": "start_date"},
+            ) from exc
+        if start.year < 1900 or start.year > 2100:
+            raise PydanticCustomError(
+                "date_out_of_range",
+                "星象日历当前支持 1900–2100 年",
+                {"path": "start_date"},
+            )
+        if self.end_date is not None:
+            try:
+                end = parse_strict_date_text(self.end_date)
+            except ValueError as exc:
+                raise PydanticCustomError(
+                    "invalid_calendar_date",
+                    f"无效结束日期: {self.end_date!r}",
+                    {"path": "end_date"},
+                ) from exc
+            if end < start:
+                raise PydanticCustomError(
+                    "invalid_date_window",
+                    f"结束日期 {self.end_date} 早于起始日期 {self.start_date}",
+                    {"path": "end_date"},
+                )
+            if (end - start).days + 1 > 366:
+                raise PydanticCustomError(
+                    "time_window_too_wide",
+                    "星象日历窗口跨度不能超过 366 天",
+                    {"path": "end_date", "max_span_days": 366},
+                )
+        return self

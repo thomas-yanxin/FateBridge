@@ -681,7 +681,7 @@ SPECS: list[ToolSpec] = [
         bind=bind_relationship_chart,
         request_model_loader=request_model_ref(_ASTRO_REQ, "AstroRelativeFlatRequest"),
         output_model_loader=request_model_ref(_ASTRO_OUT, "RelationshipChartOutput"),
-        summary="关系/合盘：比较、影响、组合盘、Davison 变体及 Marks 个人盘。",
+        summary="关系/合盘：比较、影响、组合盘、Davison 变体、Marks 个人盘及组合三限盘。",
         operation_label_zh="关系星盘分析",
         tradition="western",
         epistemic_class="symbolic_astronomical",
@@ -692,12 +692,16 @@ SPECS: list[ToolSpec] = [
             "关系星盘",
             "比较盘",
             "组合盘",
+            "组合三限",
+            "组合三限盘",
+            "时空三限",
             "影响盘",
             "时空中点盘",
             "马克思盘",
             "西占",
             "synastry",
             "composite",
+            "composite tertiary",
             "davison",
             "marks",
             "compatibility",
@@ -733,6 +737,10 @@ SPECS: list[ToolSpec] = [
             "composite_aspects": OmitView(
                 paths=("composite_to_inner_aspects", "composite_to_outer_aspects"),
                 purpose="展开组合盘对双方本命的比较相位。",
+            ),
+            "natal_composite_chart": OmitView(
+                paths=("natal_composite_chart",),
+                purpose="展开组合三限盘对应的本命组合盘或本命时空盘。",
             ),
             "chart_details": OmitView(
                 paths=(

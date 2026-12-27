@@ -36,6 +36,7 @@ WesternTimingTechnique = Literal[
     "transit",
     "given_year",
     "secondary_progression",
+    "tertiary_progression",
     "solar_arc",
     "primary_directions",
     "primary_direction_chart",
@@ -500,16 +501,34 @@ class WesternAspectTimingRequest(
 
 
 class WesternProgressionRequest(WesternAspectTimingRequest):
-    """Request for a solar arc, secondary progression, or given-year chart."""
+    """Request for a solar arc, secondary progression, tertiary progression, or given-year chart."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "secondary_progression uses the natal location and does not accept window_start or window_end",
+        "secondary_progression and tertiary_progression use the natal location and do not accept window_start or window_end",
+        "tertiary_month_basis and tertiary_house_method require technique='tertiary_progression'",
     )
 
-    technique: Literal["solar_arc", "secondary_progression", "given_year"] = Field(
+    technique: Literal[
+        "solar_arc",
+        "secondary_progression",
+        "tertiary_progression",
+        "given_year",
+    ] = Field(
         description=(
-            "solar_arc（太阳弧推进）、secondary_progression（日换年次限盘）或 "
-            "given_year（分析日盘及年、月小限）"
+            "solar_arc（太阳弧推进）、secondary_progression（日换年次限盘）、"
+            "tertiary_progression（日换月三限盘）或 given_year（分析日盘及年、月小限）"
+        )
+    )
+    tertiary_month_basis: Literal[
+        "tropical_month", "sidereal_month", "synodic_month"
+    ] = Field(
+        default="tropical_month",
+        description="三限月长基准（仅 tertiary_progression）：tropical_month（27.321582日，默认）、sidereal_month 或 synodic_month",
+    )
+    tertiary_house_method: Literal["quotidian_at_progressed_utc", "naibod_in_ra"] = (
+        Field(
+            default="quotidian_at_progressed_utc",
+            description="三限四轴宫位推算（仅 tertiary_progression）：quotidian_at_progressed_utc（默认）或 naibod_in_ra",
         )
     )
 
@@ -517,13 +536,16 @@ class WesternProgressionRequest(WesternAspectTimingRequest):
     def batch_context_fields(
         cls, arguments: Mapping[str, object]
     ) -> frozenset[str] | None:
-        if arguments.get("technique") == "secondary_progression":
+        if arguments.get("technique") in {
+            "secondary_progression",
+            "tertiary_progression",
+        }:
             return frozenset(cls.model_fields) - {"window_start", "window_end"}
         return None
 
     @model_validator(mode="after")
-    def _validate_secondary_progression_window(self) -> WesternProgressionRequest:
-        if self.technique == "secondary_progression" and (
+    def _validate_progression_options(self) -> WesternProgressionRequest:
+        if self.technique in {"secondary_progression", "tertiary_progression"} and (
             self.window_start is not None or self.window_end is not None
         ):
             path = "window_start" if self.window_start is not None else "window_end"
@@ -532,6 +554,17 @@ class WesternProgressionRequest(WesternAspectTimingRequest):
                 f"{path} 仅可用于 technique='solar_arc' 或 'given_year'",
                 {"path": path},
             )
+        if self.technique != "tertiary_progression":
+            bad = sorted(
+                self.model_fields_set
+                & {"tertiary_month_basis", "tertiary_house_method"}
+            )
+            if bad:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"{bad[0]} 仅可用于 technique='tertiary_progression'",
+                    {"path": bad[0]},
+                )
         return self
 
 
@@ -689,6 +722,8 @@ _PD_SHARED_FIELDS = frozenset(
 )
 
 
+_TERTIARY_FIELDS = frozenset({"tertiary_month_basis", "tertiary_house_method"})
+
 _ASPECT_HITS_FIELDS = frozenset(WesternAspectHitsFields.model_fields)
 _TECHNIQUE_FIELD_GUARDS: tuple[tuple[frozenset[str], frozenset[str], str], ...] = (
     (
@@ -698,6 +733,11 @@ _TECHNIQUE_FIELD_GUARDS: tuple[tuple[frozenset[str], frozenset[str], str], ...] 
     ),
     (_FIRDARIA_FIELDS, frozenset({"firdaria"}), "firdaria"),
     (_DECENNIALS_FIELDS, frozenset({"decennials"}), "decennials"),
+    (
+        _TERTIARY_FIELDS,
+        frozenset({"tertiary_progression"}),
+        "tertiary_progression",
+    ),
     (
         _RETURN_FIELDS,
         frozenset({"solar_return", "lunar_return"}),
@@ -716,11 +756,12 @@ _TECHNIQUE_FIELD_GUARDS: tuple[tuple[frozenset[str], frozenset[str], str], ...] 
                 "lunar_return",
                 "transit",
                 "secondary_progression",
+                "tertiary_progression",
                 "solar_arc",
                 "given_year",
             }
         ),
-        "solar_return / lunar_return / transit / secondary_progression / solar_arc / given_year",
+        "solar_return / lunar_return / transit / secondary_progression / tertiary_progression / solar_arc / given_year",
     ),
 )
 
@@ -752,6 +793,18 @@ class WesternTimingRequest(
             "when omitted, computes all techniques. When 'transit' is included "
             "(or techniques is omitted), time window span is capped at 366 days."
         ),
+    )
+    tertiary_month_basis: Literal[
+        "tropical_month", "sidereal_month", "synodic_month"
+    ] = Field(
+        default="tropical_month",
+        description="三限月长基准（仅 techniques 含 tertiary_progression）：tropical_month（默认）、sidereal_month 或 synodic_month",
+    )
+    tertiary_house_method: Literal["quotidian_at_progressed_utc", "naibod_in_ra"] = (
+        Field(
+            default="quotidian_at_progressed_utc",
+            description="三限四轴宫位推算（仅 techniques 含 tertiary_progression）：quotidian_at_progressed_utc（默认）或 naibod_in_ra",
+        )
     )
 
     @classmethod

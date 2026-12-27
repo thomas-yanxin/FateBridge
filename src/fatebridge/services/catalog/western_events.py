@@ -23,6 +23,9 @@ _OUT_MODULE = "fatebridge.core.contracts.western_events"
 calculate_western_event_chart = service_ref(
     "fatebridge.services.western_events", "calculate_western_event_chart"
 )
+calculate_sky_calendar = service_ref(
+    "fatebridge.services.western_events", "calculate_sky_calendar"
+)
 
 
 def _validate_event_chart_output(
@@ -157,5 +160,45 @@ SPECS: list[ToolSpec] = [
             context_clock_basis_field="analysis_clock_basis",
             solar_clock_bases=("local_mean_solar", "local_apparent_solar"),
         ),
+    ),
+    ToolSpec(
+        name="sky_calendar",
+        bind=bind_kwargs(calculate_sky_calendar),
+        request_model_loader=request_model_ref(_REQ_MODULE, "SkyCalendarRequest"),
+        output_model_loader=request_model_ref(_OUT_MODULE, "SkyCalendarOutput"),
+        summary="西占星象日历（纯天象事件流，无需生辰）：按时间排序输出行星换座、逆行顺行停滞、新满月与上下弦、日月食及天象精准相位。",
+        operation_label_zh="星象日历",
+        tradition="western",
+        epistemic_class="symbolic_astronomical",
+        intent=("timing", "reference"),
+        input_modes=("reference_lookup", "event_clock"),
+        keywords=(
+            "星象日历",
+            "天象日历",
+            "天象",
+            "水逆",
+            "行星逆行",
+            "顺行",
+            "停滞",
+            "换座",
+            "日食",
+            "月食",
+            "新月",
+            "满月",
+            "月相",
+            "天象相位",
+            "无需生辰",
+            "sky calendar",
+            "ephemeris",
+            "retrograde",
+            "station",
+            "eclipse",
+            "ingress",
+            "lunation",
+            "mundane aspect",
+        ),
+        cpu_bound=True,
+        rest_path="/api/astrology/sky-calendar",
+        batch_policy=BatchInputPolicy(context_timezone_field="timezone"),
     ),
 ]

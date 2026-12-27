@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import timedelta, timezone
-from typing import Any
+from typing import Any, Literal, cast
 
 from pydantic import JsonValue
 
@@ -531,3 +532,29 @@ def calculate_western_event_chart(
         "max_candidate_windows",
     }
     return calculate_election(**{k: v for k, v in kwargs.items() if k in allowed})
+
+
+def calculate_sky_calendar(
+    *,
+    start_date: str,
+    end_date: str | None = None,
+    timezone: str = "Asia/Shanghai",
+    zodiac_type: Literal["tropical", "sidereal"] = "tropical",
+    bodies: Sequence[str] | None = None,
+    event_types: Sequence[str] | None = None,
+    include_lunar_aspects: bool = False,
+    max_events: int | None = None,
+) -> dict[str, object]:
+    """Compute a chronological western astronomical sky calendar event stream."""
+    from fatebridge.core.predictive.sky_calendar import SkyEventType, build_sky_calendar
+
+    return build_sky_calendar(
+        start_date=start_date,
+        end_date=end_date,
+        timezone_name=timezone,
+        zodiac_type=zodiac_type,
+        bodies=bodies,
+        event_types=cast(Sequence[SkyEventType] | None, event_types),
+        include_lunar_aspects=include_lunar_aspects,
+        max_events=max_events,
+    )

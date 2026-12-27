@@ -1074,3 +1074,75 @@ class WesternEventChartOutput(SystemOutput, ProjectedOutput):
     ingress_datetime_local: str | None = None
     ingress_datetime_utc: str | None = None
     points: dict[str, WesternPoint] | None = None
+
+
+class SkyCalendarContext(PartialOutput):
+    start_date: str | None = None
+    end_date: str | None = None
+    timezone: str | None = None
+    zodiac_type: str | None = None
+    bodies: list[str] | None = None
+    event_types: list[str] | None = None
+    include_lunar_aspects: bool | None = None
+    mundane_aspect_policy: str | None = None
+
+
+class SkyCalendarCounts(PartialOutput):
+    ingress: int | None = None
+    station: int | None = None
+    lunation: int | None = None
+    eclipse: int | None = None
+    mundane_aspect: int | None = None
+
+
+class SkyCalendarEvent(PartialOutput):
+    event_type: (
+        Literal["ingress", "station", "lunation", "eclipse", "mundane_aspect"] | None
+    ) = None
+    at_utc: str | None = None
+    at_local: str | None = None
+    body: str | None = None
+    from_sign: str | None = None
+    to_sign: str | None = None
+    sign: str | None = None
+    sign_zh: str | None = None
+    longitude: float | None = None
+    retrograde: bool | None = None
+    station_type: Literal["station_retrograde", "station_direct"] | None = None
+    phase: Literal["new_moon", "first_quarter", "full_moon", "last_quarter"] | None = (
+        None
+    )
+    phase_zh: str | None = None
+    eclipse_body: Literal["solar", "lunar"] | None = None
+    eclipse_kind: str | None = None
+    eclipse_kind_zh: str | None = None
+    obscuration: float | None = None
+    body_a: str | None = None
+    body_b: str | None = None
+    aspect: str | None = None
+    aspect_zh: str | None = None
+    body_a_longitude: float | None = None
+    body_a_sign: str | None = None
+    body_a_retrograde: bool | None = None
+    body_b_longitude: float | None = None
+    body_b_sign: str | None = None
+    body_b_retrograde: bool | None = None
+
+
+class SkyCalendarBasis(AuditOutput):
+    ephemeris_models: list[str] | None = None
+    ephemeris_summary: str | None = None
+    eclipse_and_lunation_engine: str | None = None
+    downgraded_ephemeris: bool | None = None
+
+
+class SkyCalendarOutput(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_type: str | None = None
+    analysis_context: Annotated[SkyCalendarContext | None, FULL_FACT] = None
+    active_retrogrades_at_start: list[str] | None = None
+    event_counts: SkyCalendarCounts | None = None
+    events_total_count: int | None = None
+    events_truncated: bool | None = None
+    events: list[SkyCalendarEvent] | None = None
+    calculation_basis: SkyCalendarBasis | None = AUDIT_FACT

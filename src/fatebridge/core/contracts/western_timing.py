@@ -649,6 +649,7 @@ class Directions(PartialOutput):
     primary_directions: PrimaryDirections | None = None
     primary_direction_chart: PrimaryDirections | None = None
     secondary_progression: SecondaryProgressionChart | None = None
+    tertiary_progression: TertiaryProgressionChart | None = None
     solar_arc: SolarArcChart | None = None
 
 
@@ -740,6 +741,18 @@ class ChartForYearOutput(ChartForYear, ProjectedOutput):
 
 
 class SecondaryProgressionOutput(SecondaryProgressionChart, ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_context: WesternTimingAnalysisContext | None = None
+    analysis_type: str | None = None
+    engine: str | None = None
+    natal_reference: NatalReference | None = None
+
+
+class TertiaryProgressionChart(SecondaryProgressionChart):
+    pass
+
+
+class TertiaryProgressionOutput(TertiaryProgressionChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: WesternTimingAnalysisContext | None = None
     analysis_type: str | None = None

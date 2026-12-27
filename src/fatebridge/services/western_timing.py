@@ -12,6 +12,7 @@ from typing import Any, Literal, TypedDict, cast
 from typing_extensions import NotRequired
 
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
+from fatebridge.core.astro.time_scales import TertiaryHouseMethod, TertiaryMonthBasis
 from fatebridge.core.predictive._common import (
     build_analysis_datetime,
     build_predictive_birth_info,
@@ -79,6 +80,8 @@ def calculate_western_timing_analysis(
     decennial_start_mode: str = "sect_light",
     decennial_order_type: str = "zodiacal",
     decennial_calendar_type: str = "calendar_360",
+    tertiary_month_basis: TertiaryMonthBasis = "tropical_month",
+    tertiary_house_method: TertiaryHouseMethod = "quotidian_at_progressed_utc",
 ) -> dict[str, object]:
     """
     Build a western astrology predictive package with returns, progressions,
@@ -140,6 +143,8 @@ def calculate_western_timing_analysis(
         decennial_start_mode=decennial_start_mode,
         decennial_order_type=decennial_order_type,
         decennial_calendar_type=decennial_calendar_type,
+        tertiary_month_basis=tertiary_month_basis,
+        tertiary_house_method=tertiary_house_method,
     )
 
 
@@ -427,6 +432,8 @@ def _run_timing_tool(
     decennial_start_mode: str = "sect_light",
     decennial_order_type: str = "zodiacal",
     decennial_calendar_type: str = "calendar_360",
+    tertiary_month_basis: TertiaryMonthBasis = "tropical_month",
+    tertiary_house_method: TertiaryHouseMethod = "quotidian_at_progressed_utc",
     birth_time_probe: bool = False,
 ) -> dict[str, object]:
     if tool_name == "transit_chart" and (
@@ -526,6 +533,8 @@ def _run_timing_tool(
         decennial_start_mode=decennial_start_mode,
         decennial_order_type=decennial_order_type,
         decennial_calendar_type=decennial_calendar_type,
+        tertiary_month_basis=tertiary_month_basis,
+        tertiary_house_method=tertiary_house_method,
         birth_time_probe=birth_time_probe,
     )
 
@@ -591,7 +600,12 @@ def calculate_primary_directions(
 
 def calculate_western_progression(
     *,
-    technique: Literal["solar_arc", "secondary_progression", "given_year"],
+    technique: Literal[
+        "solar_arc",
+        "secondary_progression",
+        "tertiary_progression",
+        "given_year",
+    ],
     **kwargs: Any,
 ) -> dict[str, object]:
     tool_name = "chart_for_year" if technique == "given_year" else technique

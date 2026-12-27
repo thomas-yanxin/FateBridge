@@ -1,4 +1,4 @@
-"""次限法（二次推运）。"""
+"""次限法（二次推运）与三限法（三次推运）。"""
 
 from __future__ import annotations
 
@@ -13,12 +13,17 @@ from fatebridge.core.astro.geometry import (
     _house_for_longitude,
     is_prograde_house_partition,
 )
-from fatebridge.core.astro.native_chart import NativeSubject
+from fatebridge.core.astro.native_chart import HOUSE_ATTRIBUTES, NativeSubject
 from fatebridge.core.astro.parts import _build_houses
 from fatebridge.core.astro.time_scales import (
     SECONDARY_PROGRESSION_YEAR_KEY,
+    TERTIARY_MONTH_KEYS,
     ProgressionClockOptions,
+    TertiaryHouseMethod,
+    TertiaryMonthBasis,
+    TertiaryProgressionClockOptions,
     secondary_progression_clock_options,
+    tertiary_progression_clock_options,
 )
 from fatebridge.core.astro.western_points import (
     TRANSIT_POINT_NAMES,
@@ -44,16 +49,25 @@ class ProgressionCalculationOptions(ProgressionClockOptions):
     house_method: str
 
 
+class TertiaryProgressionCalculationOptions(TertiaryProgressionClockOptions):
+    house_method: str
+
+
+def _elapsed_microseconds(
+    birth_utc: UTCCalendar,
+    analysis_datetime: datetime,
+) -> int:
+    delta = utc_calendar(analysis_datetime).elapsed_since(birth_utc)
+    return (delta.days * 86400 + delta.seconds) * 1_000_000 + delta.microseconds
+
+
 def calculate_secondary_progression_clock(
     birth_info: AstroBirthInfo,
     *,
     analysis_datetime: datetime,
 ) -> tuple[UTCCalendar, ProgressionClockOptions]:
     birth_utc = birth_info.utc_calendar
-    delta = utc_calendar(analysis_datetime).elapsed_since(birth_utc)
-    elapsed_microseconds = (
-        delta.days * 86400 + delta.seconds
-    ) * 1_000_000 + delta.microseconds
+    elapsed_microseconds = _elapsed_microseconds(birth_utc, analysis_datetime)
     # Astrolog's documented fixed mean-tropical key, not a measured solar year.
     # The day/year unit cancels: divide elapsed microseconds by the exact key.
     progressed_utc = birth_utc.shifted(
@@ -66,25 +80,44 @@ def calculate_secondary_progression_clock(
     return progressed_utc, secondary_progression_clock_options()
 
 
-def build_secondary_progression_payload(
+def calculate_tertiary_progression_clock(
+    birth_info: AstroBirthInfo,
+    *,
+    analysis_datetime: datetime,
+    month_basis: TertiaryMonthBasis = "tropical_month",
+) -> tuple[UTCCalendar, TertiaryProgressionClockOptions]:
+    if month_basis not in TERTIARY_MONTH_KEYS:
+        raise ValueError(f"Unsupported tertiary month_basis: {month_basis!r}")
+    birth_utc = birth_info.utc_calendar
+    elapsed_microseconds = _elapsed_microseconds(birth_utc, analysis_datetime)
+    key = TERTIARY_MONTH_KEYS[month_basis]
+    progressed_utc = birth_utc.shifted(
+        timedelta(microseconds=round(Fraction(elapsed_microseconds) / key))
+    )
+    return progressed_utc, tertiary_progression_clock_options(month_basis)
+
+
+def _build_progressed_chart_payload(
     birth_info: AstroBirthInfo,
     natal_subject: NativeSubject,
     *,
     analysis_datetime: datetime,
+    progressed_utc: UTCCalendar,
+    clock_options: ProgressionClockOptions | TertiaryProgressionClockOptions,
+    key_fraction: Fraction,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
     orb_limit: float = 1.5,
     max_hits: int | None = None,
     high_latitude_fallback: str = "error",
+    preferred_house_method: str = "naibod_in_ra",
+    name_suffix: str = "progressed",
 ) -> dict[str, Any]:
-    progressed_utc, clock_options = calculate_secondary_progression_clock(
-        birth_info, analysis_datetime=analysis_datetime
-    )
     progressed_local = ZonedCalendar(
         progressed_utc, parse_timezone_name(birth_info.timezone)
     ).require_datetime()
     progressed_subject = build_subject(
-        name=f"{birth_info.name}-progressed",
+        name=f"{birth_info.name}-{name_suffix}",
         local_datetime=progressed_local,
         longitude=birth_info.longitude,
         latitude=birth_info.latitude,
@@ -96,17 +129,17 @@ def build_secondary_progression_payload(
     positions = extract_named_points(progressed_subject, TRANSIT_POINT_NAMES)
     progressed_houses: list[dict[str, Any]] | None = None
 
-    if swe is not None and birth_info.time_scales.tt is not None:
+    use_naibod = (
+        preferred_house_method == "naibod_in_ra"
+        and swe is not None
+        and birth_info.time_scales.tt is not None
+    )
+    if use_naibod:
         pd_ctx = build_primary_direction_equatorial_context(birth_info)
-        delta = utc_calendar(analysis_datetime).elapsed_since(birth_info.utc_calendar)
-        elapsed_us = (
-            delta.days * 86400 + delta.seconds
-        ) * 1_000_000 + delta.microseconds
-        age_years = float(
-            Fraction(elapsed_us) / (SECONDARY_PROGRESSION_YEAR_KEY * 86_400_000_000)
-        )
+        elapsed_us = _elapsed_microseconds(birth_info.utc_calendar, analysis_datetime)
+        progressed_units = float(Fraction(elapsed_us) / (key_fraction * 86_400_000_000))
         prog_armc = (
-            pd_ctx.armc + age_years * PRIMARY_DIRECTION_TIME_KEY_RATES["naibod"]
+            pd_ctx.armc + progressed_units * PRIMARY_DIRECTION_TIME_KEY_RATES["naibod"]
         ) % 360.0
         offset = float(
             progressed_subject.calculation_basis.get(
@@ -177,7 +210,32 @@ def build_secondary_progression_payload(
     else:
         asc_dict = positions["ascendant"]
         mc_dict = positions["midheaven"]
-        house_method = "quotidian_at_progressed_UTC"
+        if preferred_house_method == "quotidian_at_progressed_utc":
+            if is_ascendant_resolved(progressed_subject):
+                cusps = [
+                    float(getattr(progressed_subject, attr).abs_pos)
+                    for attr in HOUSE_ATTRIBUTES
+                ]
+                asc_lon_raw = asc_dict.get("longitude")
+                mc_lon_raw = mc_dict.get("longitude")
+                if (
+                    asc_lon_raw is not None
+                    and mc_lon_raw is not None
+                    and is_prograde_house_partition(cusps)
+                ):
+                    progressed_houses = _build_houses(
+                        float(asc_lon_raw),
+                        house_system,
+                        house_cusps=cusps,
+                        midheaven=float(mc_lon_raw),
+                    )
+                else:
+                    progressed_houses = []
+            else:
+                progressed_houses = []
+            house_method = "quotidian_at_progressed_utc"
+        else:
+            house_method = "quotidian_at_progressed_UTC"
 
     prog_longitudes = {
         name: float(pt["longitude"])
@@ -192,7 +250,7 @@ def build_secondary_progression_payload(
     )
     hits_total_count = len(hits)
     selected_hits = hits[:max_hits] if max_hits is not None else hits
-    calculation_options: ProgressionCalculationOptions = {
+    calculation_options: dict[str, Any] = {
         **clock_options,
         "house_method": house_method,
     }
@@ -213,3 +271,67 @@ def build_secondary_progression_payload(
     if len(selected_hits) < hits_total_count:
         payload["aspects_truncated"] = True
     return payload
+
+
+def build_secondary_progression_payload(
+    birth_info: AstroBirthInfo,
+    natal_subject: NativeSubject,
+    *,
+    analysis_datetime: datetime,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
+    orb_limit: float = 1.5,
+    max_hits: int | None = None,
+    high_latitude_fallback: str = "error",
+) -> dict[str, Any]:
+    progressed_utc, clock_options = calculate_secondary_progression_clock(
+        birth_info, analysis_datetime=analysis_datetime
+    )
+    return _build_progressed_chart_payload(
+        birth_info,
+        natal_subject,
+        analysis_datetime=analysis_datetime,
+        progressed_utc=progressed_utc,
+        clock_options=clock_options,
+        key_fraction=SECONDARY_PROGRESSION_YEAR_KEY,
+        house_system=house_system,
+        zodiac_type=zodiac_type,
+        orb_limit=orb_limit,
+        max_hits=max_hits,
+        high_latitude_fallback=high_latitude_fallback,
+        preferred_house_method="naibod_in_ra",
+        name_suffix="progressed",
+    )
+
+
+def build_tertiary_progression_payload(
+    birth_info: AstroBirthInfo,
+    natal_subject: NativeSubject,
+    *,
+    analysis_datetime: datetime,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
+    orb_limit: float = 1.5,
+    max_hits: int | None = None,
+    high_latitude_fallback: str = "error",
+    month_basis: TertiaryMonthBasis = "tropical_month",
+    house_method: TertiaryHouseMethod = "quotidian_at_progressed_utc",
+) -> dict[str, Any]:
+    progressed_utc, clock_options = calculate_tertiary_progression_clock(
+        birth_info, analysis_datetime=analysis_datetime, month_basis=month_basis
+    )
+    return _build_progressed_chart_payload(
+        birth_info,
+        natal_subject,
+        analysis_datetime=analysis_datetime,
+        progressed_utc=progressed_utc,
+        clock_options=clock_options,
+        key_fraction=TERTIARY_MONTH_KEYS[month_basis],
+        house_system=house_system,
+        zodiac_type=zodiac_type,
+        orb_limit=orb_limit,
+        max_hits=max_hits,
+        high_latitude_fallback=high_latitude_fallback,
+        preferred_house_method=house_method,
+        name_suffix="tertiary",
+    )
