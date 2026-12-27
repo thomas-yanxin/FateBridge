@@ -280,6 +280,25 @@ _FORBIDDEN_DEFAULT_OUTPUT_KEYS = frozenset(
         "likelihood",
         "overall_score",
         "lucky_score",
+        "verdict",
+        "fortune_score",
+        "luck_score",
+        "auspicious_score",
+        "life_advice",
+        "prose_summary",
+        "commentary",
+        "reading_text",
+        "overall_rating",
+        "rating_score",
+        "prediction_score",
+        "guidance",
+        "fortune_level",
+        "luck_rating",
+        "fate_score",
+        "good_or_bad",
+        "prosperity_score",
+        "compatibility_verdict",
+        "narrative",
     }
 )
 
@@ -753,3 +772,55 @@ def test_semantic_tool_aliases_exist_in_catalog() -> None:
         if any(tool not in catalog_names for tool in targets)
     }
     assert not missing, f"Drifted tool names in _SEMANTIC_TOOL_ALIASES: {missing}"
+
+
+def test_no_silent_birth_time_or_coordinate_defaults_in_request_models() -> None:
+    """Request models never default unknown birth times or coordinates, and require explicit unknown flags."""
+    prefixes = ("", "person1_", "person2_", "inner_", "outer_")
+    guarded_suffixes = (
+        "birth_hour",
+        "birth_latitude",
+        "birth_longitude",
+        "birth_place",
+    )
+    bad_defaults: list[tuple[str, str, object]] = []
+    date_only_capable = {"chinese_zodiac", "liuren", "fengshui_minggua"}
+    accepted_omitted: list[tuple[str, object, object]] = []
+
+    for spec in all_catalog():
+        fields = spec.request_model.model_fields
+        for prefix in prefixes:
+            for suffix in guarded_suffixes:
+                fname = f"{prefix}{suffix}"
+                if fname not in fields:
+                    continue
+                default_val = fields[fname].default
+                if default_val is not None and repr(default_val) != "PydanticUndefined":
+                    bad_defaults.append((spec.name, fname, default_val))
+
+        if (
+            "birth_hour" in fields
+            and "birth_time_unknown" in fields
+            and spec.name not in date_only_capable
+        ):
+            payload = dict(example_input(spec) or {})
+            for key in (
+                "birth_hour",
+                "birth_minute",
+                "birth_time",
+                "birth_time_unknown",
+                "birth_time_window",
+            ):
+                payload.pop(key, None)
+            res = run_tool_api(spec.name, payload)
+            if res.get("error_code") != "validation_error":
+                accepted_omitted.append(
+                    (spec.name, res.get("status"), res.get("error_code"))
+                )
+
+    assert (
+        not bad_defaults
+    ), f"Non-None static defaults on birth time or coordinates: {bad_defaults}"
+    assert (
+        not accepted_omitted
+    ), f"Tools accepted omitted birth_hour without birth_time_unknown: {accepted_omitted}"

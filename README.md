@@ -226,8 +226,8 @@ fatebridge bazi_birth_chart \
 
 | 领域 | 包含的 Family 与工具数 | 覆盖能力 |
 |---|---|---|
-| 中国传统术数 | `bazi` (2)、`metaphysics` (8)、`divination` (8)、`fengshui` (5)，以及 `astro` 中的 `guolao_chart` (1) | 八字命盘与出处对照，紫微斗数本命、运限与规则库，大六壬、奇门遁甲、太乙神数、金口诀与三式合参，六爻、梅花易数、周易卦象、参评、河洛理数、速占与占星骰子，八宅、金锁、玄空飞星与方位评估，七政四余 |
-| 西方与印度占星 | `astro` 中的西方和印度占星工具 (6)、`western_timing` (7)、`western_event` (1) | 西方本命盘、专项盘、合盘与星图地理，行星行运、太阳和月亮返照、推进法、古典希腊法达与小限、主限法与全生命周期推运，卜卦、择日与世俗入宫盘，印度吠陀本命与大运 |
+| 中国传统术数 | `bazi` (3)、`metaphysics` (8)、`divination` (8)、`fengshui` (5)，以及 `astro` 中的 `guolao_chart` (1) | 八字命盘、出处对照与十二生肖，紫微斗数本命、运限与规则库，大六壬、奇门遁甲、太乙神数、金口诀与三式合参，六爻、梅花易数、周易卦象、参评、河洛理数、速占与占星骰子，八宅、金锁、玄空飞星与方位评估，七政四余 |
+| 西方与印度占星 | `astro` 中的西方和印度占星工具 (6)、`western_timing` (7)、`western_event` (2) | 西方本命盘、专项盘、合盘与星图地理，行星行运、太阳和月亮返照、推进法、古典希腊法达与小限、主限法与全生命周期推运，卜卦、择日、世俗入宫盘与天象日历，印度吠陀本命与大运 |
 | 跨文化体系与基础历算 | `astro` 中的 `human_design` (1)、`mayan` (1)、`numerology` (1)、`timing` (10)、`knowledge` (1) | 人类图，玛雅历，西方生命灵数，24 节气精算、农历公历互转、黄历择日、生时校正、跨体系画像与时间线对齐，离线地名查询 |
 | 心理测量与跨体系合盘 | `psychometrics` (5)、`compatibility` (5) | IPIP 大五人格、荣格类型、九型人格、恋爱能力与跨量表对比，八字、宿曜、吠陀、紫微合盘及跨体系合盘桥接 |
 
@@ -251,7 +251,7 @@ FateBridge 的天文历算、地理数据和古籍规则均有明确出处：
 
 ## 验证、贡献与许可
 
-截至当前提交，仓库包含 221 个测试文件，共收集 3,798 条测试用例（通过 `uv run --extra dev python -m pytest --collect-only -q tests/` 核对）。其中 3,774 条测试不依赖外部星历文件，可在隔离环境下直接运行（通过 `uv run --extra dev python scripts/run_ci_checks.py` 核对）。
+运行 `uv run --extra dev python -m pytest --collect-only -q tests/` 核对当前收集的测试总数；运行 `uv run --extra dev python scripts/run_ci_checks.py` 在隔离环境下执行不依赖外部星历文件的自包含测试套件。
 
 运行文档校验、契约测试与完整 CI 门禁：
 

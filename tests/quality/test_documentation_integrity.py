@@ -84,3 +84,24 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
             f"{rel_path} canonical batch JSON example must include a non-empty "
             '`"arguments"` dict on at least one call'
         )
+
+
+def test_documented_env_vars_exist_in_runtime_source() -> None:
+    """Every env var name documented in SECURITY.md and .env.example must exist in src/fatebridge/."""
+    root = check_docs.ROOT
+    env_var_re = re.compile(
+        r"\b(?:FATEBRIDGE_[A-Z0-9_]+|API_[A-Z0-9_]+|ALLOWED_ORIGINS)\b"
+    )
+    src_text = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted((root / "src" / "fatebridge").rglob("*.py"))
+    )
+    unknown: dict[str, list[str]] = {}
+    for rel_path in ("SECURITY.md", ".env.example"):
+        doc_vars = sorted(
+            set(env_var_re.findall((root / rel_path).read_text(encoding="utf-8")))
+        )
+        missing = [name for name in doc_vars if name not in src_text]
+        if missing:
+            unknown[rel_path] = missing
+    assert not unknown, f"Documented env vars not found in src/fatebridge/: {unknown}"

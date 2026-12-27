@@ -120,3 +120,51 @@ def test_documented_test_commands_reference_existing_files() -> None:
     assert paths, "README.md 未列出验证测试"
     missing = sorted(p for p in paths if not (REPO_ROOT / p).is_file())
     assert not missing, f"README.md 引用了不存在的测试：{missing}"
+
+
+def test_readme_capability_table_family_counts_match_catalog() -> None:
+    """Verify every family count in README.md and README.en.md capability tables matches live catalog."""
+    from collections import Counter
+
+    expected = Counter(spec.family for spec in all_catalog())
+    row_entry_re = re.compile(
+        r"(?:`[a-z_]+`\s+in\s+`([a-z_]+)`|`([a-z_]+)`\s+中的\s+`[a-z_]+`|`([a-z_]+)`[^,，、()]*?)\s*\((\d+)\)"
+    )
+    section_re_by_doc = {
+        "README.md": re.compile(r"##\s+能力范围\s*\n(.*?)(?=\n##\s)", re.DOTALL),
+        "README.en.md": re.compile(
+            r"##\s+Calculation coverage\s*\n(.*?)(?=\n##\s)", re.DOTALL
+        ),
+    }
+
+    for rel_path, sec_re in section_re_by_doc.items():
+        text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        sec_match = sec_re.search(text)
+        assert sec_match, f"{rel_path}: capability table section not found"
+        table_lines = [
+            line for line in sec_match.group(1).splitlines() if line.startswith("|")
+        ]
+        assert len(table_lines) >= 3, f"{rel_path}: capability table missing rows"
+        parsed: Counter[str] = Counter()
+        for line in table_lines[2:]:
+            cols = [c.strip() for c in line.strip().strip("|").split("|")]
+            assert len(cols) >= 2, f"{rel_path}: malformed table row: {line}"
+            for fam_en, fam_zh, fam_plain, count_str in row_entry_re.findall(cols[1]):
+                family = fam_en or fam_zh or fam_plain
+                parsed[family] += int(count_str)
+        assert dict(sorted(parsed.items())) == dict(sorted(expected.items())), (
+            f"{rel_path} capability table mismatch: "
+            f"documented={dict(sorted(parsed.items()))}, "
+            f"live={dict(sorted(expected.items()))}"
+        )
+
+
+def test_readmes_do_not_hardcode_drifting_test_counts() -> None:
+    """Prevent hardcoded test-file or collected-test totals that drift on every commit."""
+    drifting_re = re.compile(
+        r"\d[\d,]*\s*(?:条测试用例|个测试文件|collected tests|self-contained tests|test files)"
+    )
+    for rel_path in ("README.md", "README.en.md"):
+        text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        hits = drifting_re.findall(text)
+        assert not hits, f"{rel_path} contains hardcoded test counts that drift: {hits}"

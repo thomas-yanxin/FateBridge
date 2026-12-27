@@ -226,8 +226,8 @@ All 64 tools belong to 13 families. Run `fatebridge list` or `fatebridge discove
 
 | Domain | Families and tool counts | Covered capabilities |
 |---|---|---|
-| Chinese metaphysics | `bazi` (2), `metaphysics` (8), `divination` (8), `fengshui` (5), and `guolao_chart` in `astro` (1) | BaZi natal charts and source comparison, Ziwei Doushu natal, timing, and rule tables, Da Liuren, Qimen Dunjia, Taiyi, Jinkoujue, and Sanshi, Liuyao, Meihua, Yijing hexagrams, Canping, Heluo, Suzhan, and astrology dice, Feng Shui Minggua, directions, Flying Stars, and site assessment, plus Guolao Seven Governors |
-| Western and Vedic astrology | Western and Vedic tools in `astro` (6), `western_timing` (7), and `western_event` (1) | Western natal, specialized, relationship, and astrocartography charts, transits, solar and lunar returns, progressions, Hellenistic timing, primary directions, and lifespan techniques, horary, electional, and ingress charts, plus Vedic natal charts and Vimshottari Dasha |
+| Chinese metaphysics | `bazi` (3), `metaphysics` (8), `divination` (8), `fengshui` (5), and `guolao_chart` in `astro` (1) | BaZi natal charts, source comparison, and Chinese zodiac, Ziwei Doushu natal, timing, and rule tables, Da Liuren, Qimen Dunjia, Taiyi, Jinkoujue, and Sanshi, Liuyao, Meihua, Yijing hexagrams, Canping, Heluo, Suzhan, and astrology dice, Feng Shui Minggua, directions, Flying Stars, and site assessment, plus Guolao Seven Governors |
+| Western and Vedic astrology | Western and Vedic tools in `astro` (6), `western_timing` (7), and `western_event` (2) | Western natal, specialized, relationship, and astrocartography charts, transits, solar and lunar returns, progressions, Hellenistic timing, primary directions, and lifespan techniques, horary, electional, ingress charts, and sky calendar, plus Vedic natal charts and Vimshottari Dasha |
 | Cross-cultural and calendrical | `human_design` in `astro` (1), `mayan` (1), `numerology` (1), `timing` (10), and `knowledge` (1) | Human Design, Mayan calendar, Life Numerology, solar-term timelines, lunar and solar conversions, almanac windows, birth-time rectification, cross-tradition profiles and timelines, and offline `place_lookup` |
 | Psychometrics and compatibility | `psychometrics` (5) and `compatibility` (5) | IPIP Big Five, Jungian type, Enneagram, romantic competence, and psychometric comparisons, plus BaZi, Sukuyo, Vedic, Ziwei, and cross-tradition compatibility |
 
@@ -251,7 +251,7 @@ The repository defines clear boundaries between included artifacts and commercia
 
 ## Verification, contributing, and licensing
 
-At this commit, the repository contains 221 test files and 3,798 collected tests (run `uv run --extra dev python -m pytest --collect-only -q tests/` to regenerate). Of those, 3,774 self-contained tests run without external ephemeris files (run `uv run --extra dev python scripts/run_ci_checks.py` to execute them).
+Run `uv run --extra dev python -m pytest --collect-only -q tests/` to inspect the live test count, and run `uv run --extra dev python scripts/run_ci_checks.py` to execute the self-contained suite without external ephemeris files.
 
 Run the documentation checks, contract tests, and full CI gate:
 

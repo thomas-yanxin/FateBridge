@@ -789,3 +789,60 @@ def test_sukuyo_and_rectification_birth_utc_offset_execution() -> None:
         include=["candidates"],
     )
     assert rect_out["candidates"][0]["local_datetime"].endswith("-05:00")
+
+
+def test_no_pre_1_0_pydantic_compat_aliases_or_deprecated_fields() -> None:
+    """Pre-1.0 request/output contracts forbid Pydantic compat aliases and deprecated fields."""
+    import ast
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[2]
+    violations: list[str] = []
+    forbidden_names = frozenset(
+        {"AliasChoices", "validation_alias", "serialization_alias"}
+    )
+    for rel_dir in ("src/fatebridge/core/requests", "src/fatebridge/core/contracts"):
+        for path in sorted((repo_root / rel_dir).rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Name) and node.id in forbidden_names:
+                    violations.append(
+                        f"{path.relative_to(repo_root)}:{node.lineno}: {node.id}"
+                    )
+                elif isinstance(node, ast.keyword) and node.arg in forbidden_names:
+                    violations.append(
+                        f"{path.relative_to(repo_root)}:{node.lineno}: {node.arg}="
+                    )
+                elif (
+                    isinstance(node, ast.keyword)
+                    and node.arg == "deprecated"
+                    and isinstance(node.value, ast.Constant)
+                    and node.value.value is True
+                ):
+                    violations.append(
+                        f"{path.relative_to(repo_root)}:{node.lineno}: deprecated=True"
+                    )
+
+    for spec in all_catalog():
+        for model_label, model_cls in (
+            ("request", spec.request_model),
+            ("output", spec.output_model),
+        ):
+            assert model_cls is not None, (spec.name, model_label)
+            for fname, fi in model_cls.model_fields.items():
+                if fi.validation_alias is not None:
+                    violations.append(
+                        f"{spec.name}.{model_label}.{fname}: validation_alias={fi.validation_alias!r}"
+                    )
+                if fi.serialization_alias is not None:
+                    violations.append(
+                        f"{spec.name}.{model_label}.{fname}: serialization_alias={fi.serialization_alias!r}"
+                    )
+                if fi.deprecated:
+                    violations.append(
+                        f"{spec.name}.{model_label}.{fname}: deprecated={fi.deprecated!r}"
+                    )
+
+    assert (
+        not violations
+    ), f"Pre-1.0 Pydantic compat aliases/deprecations found: {violations}"
