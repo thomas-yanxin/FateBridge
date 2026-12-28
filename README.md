@@ -22,18 +22,21 @@
 
 FateBridge 在本地通过 MCP、REST API、CLI 和 Python SDK 为 AI 应用提供确定的术数、占星和心理测量计算。每次调用返回结构化事实、时间口径和运行回执。
 
-当前源码提供 **64 个业务 REST 路由**，并在 `/api/batch` 提供批处理入口，在 `/mcp` 挂载 Streamable HTTP MCP 服务。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **64 项业务能力**，覆盖 **13 个 family**。目录共有 64 条记录，CLI 可执行 64 条。运行 `fatebridge discover`、请求 `GET /api/tools` 或调用 MCP `discover_tools` 可获取实时参数与结构定义。
+FateBridge **0.1.5** 提供 **64 个业务 REST 路由**，支持 `POST /api/batch` 批处理，并在 `/mcp` 挂载 Streamable HTTP MCP 服务。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **64 项业务能力**，覆盖 **13 个 family**。目录共有 64 条记录，CLI 可执行 64 条。运行 `fatebridge discover`、请求 `GET /api/tools` 或调用 MCP `discover_tools` 可获取实时参数与结构定义。
 
 FateBridge 的计算口径与边界规则经 **1,200** 余册术数典籍和心理学文献交叉校对，并在**千万级用户规模**的线上生产环境中经过验证。
 
 ## 快速开始
 
-安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Python 3.10 或更高版本。
+安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Python 3.10 或更高版本。要使用 CLI、MCP 或 REST 服务，运行以下命令安装并检查版本与 MCP 连接。
 
-选择一种方式安装并自检：
+```bash
+uv tool install --python 3.12 "fatebridge==0.1.5"
+fatebridge --version
+fatebridge doctor --mcp
+```
 
-- 已发布版本，执行 `uv tool install --python 3.12 fatebridge && fatebridge doctor`。
-- 当前源码，克隆仓库并检查环境和星历状态（未发布改动见[未发布变更日志](CHANGELOG.md#unreleased)）：
+要在自己的 Python 项目中导入 SDK，请在项目虚拟环境中运行 `uv pip install "fatebridge==0.1.5"`。从源码开发时，按以下步骤安装开发依赖，之后可通过 `uv run fatebridge` 运行仓库中的版本。
 
 ```bash
 git clone https://github.com/thomas-yanxin/FateBridge.git
@@ -42,7 +45,29 @@ uv sync --extra dev
 uv run --extra dev fatebridge doctor
 ```
 
-运行一条带历史夏令时和西部经度的八字计算命令：
+### 试用 0.1.5 的两个新工具
+
+2024 年 2 月 6 日已过立春，但还没到农历新年。`chinese_zodiac` 会分别返回龙和兔，并标记 `boundary_conflict=true`。
+
+```bash
+fatebridge chinese_zodiac --birth-date 2024-02-06 --birth-timezone Asia/Shanghai \
+  --fields lichun.zodiac_zh lunar_new_year.zodiac_zh boundary_conflict
+```
+
+用 `sky_calendar` 查询三天内的朔望事件。结果中可查看 2026 年 3 月 3 日满月的 UTC 时刻与当地时刻。
+
+```bash
+fatebridge sky_calendar --start-date 2026-03-02 --end-date 2026-03-04 \
+  --event-types lunation --fields events
+```
+
+这两个示例可在全新环境中运行。没有外部星历文件时，若计算采用 Moshier 近似星历，结果会标明 `run_metadata.ephemeris_model="moshier"` 和 `engine_is_approximate=true`。用 `fatebridge doctor` 可查看星历搜索路径和数据准备状态。
+
+从 0.1.4 升级时，若要用 `western_progression` 查询分析日盘及年、月小限，请传入 `technique="given_year"`。`secondary_progression` 现在计算日换年次限盘。生时校正、CLI 回读和 MCP 的变更见[升级说明](https://github.com/thomas-yanxin/FateBridge/blob/v0.1.5/CHANGELOG.md)。
+
+### 复核夏令时和真太阳时
+
+以下八字命盘示例展示历史夏令时与乌鲁木齐经度如何影响时柱。
 
 ```bash
 fatebridge bazi_birth_chart \
@@ -52,7 +77,7 @@ fatebridge bazi_birth_chart \
 	--fields status four_pillars time_algorithm person_info.time_adjustment
 ```
 
-该命令返回如下结果：
+以下摘录命令输出中的四柱和时间修正值。
 
 ```json
 {

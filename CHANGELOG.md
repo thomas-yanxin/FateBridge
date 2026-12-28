@@ -1,10 +1,31 @@
 # Changelog
 
-版本唯一来源为 `src/fatebridge/__init__.py::__version__`。本页记录维护中的变更；已发布代码的历史由 Git 标签保存。
+版本号由 `src/fatebridge/__init__.py::__version__` 定义。每个已发布版本都有对应的 Git 标签。
 
 ## [Unreleased]
 
-- `western_progression` 的 `secondary_progression` 返回日换年次限盘。查询分析日盘及年、月小限时使用 `given_year`。
+## [0.1.5] - 2026-12-28
+
+### 新增
+
+- 工具目录从 62 项扩展到 64 项，覆盖 13 个 family。CLI、Python SDK、REST 与 MCP 均可调用以下两项新工具。
+  - `chinese_zodiac`（`POST /api/bazi/zodiac`）同时返回立春和农历新年两种换年口径的生肖。两者不一致时，`boundary_conflict` 为 `true`。
+  - `sky_calendar`（`POST /api/astrology/sky-calendar`）按时间列出行星换座、顺逆行转换、月相、日月食和行星相位。单次查询最多覆盖 366 天，含起止日期。
+- `western_progression` 与 `western_timing` 支持日换月三限法 `tertiary_progression`。`relationship_chart` 新增组合三限模式 `relative_mode="composite_tertiary"`，要求双方都有确切生时。
+
+### 升级注意事项
+
+- `western_progression` 的 `technique="secondary_progression"` 现在按日换年计算次限盘。需要分析日盘及年、月小限时，请改用 `technique="given_year"`。
+- `birth_time_rectification` 在经度可用时默认按真太阳时校正，与八字和紫微命盘一致。沿用民用时请显式传入 `use_true_solar_time=false`。
+- `fatebridge read` 使用位置参数选择批次中的调用，`--fields` 仅选择输出字段。例如 `fatebridge read result.json chart --fields status` 读取调用 `chart` 的状态。选中的记录全部失败时，命令退出码为 1。
+- Streamable HTTP MCP 改为无状态传输，适用于多进程服务。客户端通过 POST 调用工具，服务端不再返回 `Mcp-Session-Id`，独立 GET 事件流请求返回 HTTP 405。
+
+### 修复
+
+- 批量调用在覆盖地点或时区时保留带偏移量的实际时刻。修复夏令时重复钟点、跨日和跳日的处理，以及生时窗口在交节分钟遗漏候选结果的问题。
+- 八字、紫微及跨体系工具保留未知生时和区间内的差异，避免用中点替代确定时刻。高纬度无法确定宫位时，跨体系结果会标明受影响的体系。
+- 修正金口诀与大六壬的立春换年边界、天象日历的朔望时刻、心理量表并列得分与样本不足时的状态，以及 CLI 回读同名字段时的选择范围。
+- 未指定 `FATEBRIDGE_HOME` 时，若路径长度允许，在已校验的用户星历目录后追加项目的 `ephe/` 目录。人类图严格星历模式在周期查询中缺少数据时返回明确错误。
 
 ## [0.1.4] - 2026-12-08
 

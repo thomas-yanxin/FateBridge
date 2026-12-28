@@ -22,18 +22,21 @@
 
 FateBridge runs local, deterministic Chinese metaphysics, astrology, and psychometrics calculations over MCP, REST API, CLI, and Python SDK. Every call returns structured facts, time conventions, and execution receipts.
 
-The current source exposes **64 business REST routes**, alongside `POST /api/batch` and mounted Streamable HTTP MCP at `/mcp`. Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **64 capabilities** across **13 families**. The central catalog contains 64 entries, with 64 available through the CLI. Query live schemas with `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
+FateBridge **0.1.5** exposes **64 business REST routes**, alongside `POST /api/batch` and Streamable HTTP MCP at `/mcp`. Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **64 capabilities** across **13 families**. The central catalog contains 64 entries, with 64 available through the CLI. Query live schemas with `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
 
 FateBridge's calculation rules are cross-checked against over **1,200** metaphysics and psychology texts and proven in production at **a scale of tens of millions of users**.
 
 ## Quick start
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.10 or newer (source defaults to 3.12, and CI tests Python 3.10 to 3.13).
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.10 or newer. For the CLI, MCP server, or REST API, install the package and check its version and MCP connection.
 
-Choose one installation method and check your environment:
+```bash
+uv tool install --python 3.12 "fatebridge==0.1.5"
+fatebridge --version
+fatebridge doctor --mcp
+```
 
-- For the released package, run `uv tool install --python 3.12 fatebridge && fatebridge doctor`.
-- For the current source, clone the repository and verify the setup (unreleased changes appear in [the unreleased changelog](CHANGELOG.md#unreleased)):
+To import the SDK in a Python project, run `uv pip install "fatebridge==0.1.5"` in the project's virtual environment. For development, install from source as shown below and use `uv run fatebridge` to run the checkout.
 
 ```bash
 git clone https://github.com/thomas-yanxin/FateBridge.git
@@ -42,7 +45,29 @@ uv sync --extra dev
 uv run --extra dev fatebridge doctor
 ```
 
-Run a BaZi chart with historical daylight saving time and a western city longitude:
+### Try the two new tools in 0.1.5
+
+February 6, 2024 falls after Lichun and before Lunar New Year. `chinese_zodiac` returns the Dragon (龙) under the first convention and the Rabbit (兔) under the second, with `boundary_conflict=true`.
+
+```bash
+fatebridge chinese_zodiac --birth-date 2024-02-06 --birth-timezone Asia/Shanghai \
+  --fields lichun.zodiac_zh lunar_new_year.zodiac_zh boundary_conflict
+```
+
+Use `sky_calendar` to find new and full moons in a three-day window. The result includes UTC and local times for the full moon on March 3, 2026.
+
+```bash
+fatebridge sky_calendar --start-date 2026-03-02 --end-date 2026-03-04 \
+  --event-types lunation --fields events
+```
+
+Both examples work in a fresh environment. If external ephemeris files are absent and the calculation uses the Moshier approximation, the result reports `run_metadata.ephemeris_model="moshier"` and `engine_is_approximate=true`. Run `fatebridge doctor` to check search paths and data availability.
+
+When upgrading from 0.1.4, use `technique="given_year"` in `western_progression` for the target date chart and annual and monthly profections. `secondary_progression` now uses one day per year. See the [upgrade notes](https://github.com/thomas-yanxin/FateBridge/blob/v0.1.5/CHANGELOG.md) for changes to birth time rectification, CLI readback, and MCP.
+
+### Check daylight saving time and true solar time
+
+This BaZi chart shows how historical daylight saving time and Urumqi's longitude affect the hour pillar.
 
 ```bash
 fatebridge bazi_birth_chart \
@@ -52,7 +77,7 @@ fatebridge bazi_birth_chart \
 	--fields status four_pillars time_algorithm person_info.time_adjustment
 ```
 
-The command outputs this receipt:
+This excerpt shows the four pillars and the clock corrections.
 
 ```json
 {
