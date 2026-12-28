@@ -656,22 +656,8 @@ def test_natural_query_ranking_and_empty_miss() -> None:
 async def test_mcp_instructions_and_discover_tools_schema_expose_all_facets_within_budget() -> (
     None
 ):
-    """MCP_INSTRUCTIONS and discover_tools schema expose all facets cleanly with wire_size < 6,500."""
-    for hint in (
-        "14 体系",
-        "6 意图",
-        "8 输入形态",
-        "birth_date_only",
-        "event_clock",
-        "explicit_casting",
-        "pair_birth",
-        "spatial",
-        "questionnaire",
-        "reference_lookup",
-        "tradition_profiles",
-        "analysis_*",
-    ):
-        assert hint in MCP_INSTRUCTIONS
+    """MCP_INSTRUCTIONS stays compact and discover_tools schema exposes all facets within wire_size < 6,500."""
+    assert len(MCP_INSTRUCTIONS.encode("utf-8")) <= 650
     assert "return_*" not in MCP_INSTRUCTIONS
 
     async with Client(cached_mcp_app()) as client:

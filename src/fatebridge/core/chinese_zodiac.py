@@ -211,10 +211,11 @@ def _resolve_single_subject(
     lichun_date = lichun_local.date()
     lichun_iso = lichun_local.replace(microsecond=0).isoformat()
 
+    effective_time_unknown = birth_time_unknown or (birth_hour is None)
     lichun_sensitive = False
     lichun_profile: dict[str, object] | None = None
     lichun_candidates: list[dict[str, object]] | None = None
-    if birth_time_unknown and target_date == lichun_date:
+    if effective_time_unknown and target_date == lichun_date:
         lichun_sensitive = True
         lichun_candidates = [
             _zodiac_profile_for_year(birth_year - 1),

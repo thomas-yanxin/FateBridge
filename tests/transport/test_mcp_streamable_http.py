@@ -156,15 +156,8 @@ async def test_create_mcp_http_app_streamable_http_round_trip(
             assert client.server_info is not None
             assert client.server_info.name == "fatebridge"
             instructions = client.instructions or ""
-            for token in (
-                "lunar_to_solar",
-                "birth_time_unknown",
-                "birth_time_rectification",
-                "almanac_window",
-                "cross_tradition_timeline",
-                "$from",
-            ):
-                assert token in instructions
+            assert "discover_tools" in instructions
+            assert len(instructions.encode("utf-8")) <= 650
 
             disc = await client.call_tool(
                 "discover_tools", {"tool": "bazi_birth_chart"}

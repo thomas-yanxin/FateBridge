@@ -144,3 +144,16 @@ def test_annual_tai_sui_and_pair_relations() -> None:
         compat_chong["compatibility"]["relations_by_convention"]["lichun"]["six_clash"]
         is True
     )
+
+
+def test_chinese_zodiac_lichun_day_omitted_birth_hour_returns_partial() -> None:
+    """Omitting birth_hour on Lichun day without birth_time_unknown never guesses post-Lichun."""
+    out = fatebridge.run(
+        "chinese_zodiac",
+        {"birth_year": 2024, "birth_month": 2, "birth_day": 4},
+    )
+    assert out["status"] == "partial"
+    assert out["lichun"] is None
+    assert out["coverage"]["lichun_boundary_time_sensitive"] is True
+    assert out["coverage"]["birth_time_unknown"] is True
+    assert len(out["lichun_candidates"]) == 2

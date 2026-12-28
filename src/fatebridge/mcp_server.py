@@ -53,12 +53,8 @@ _TRADITION_HINT = "|".join(get_args(Tradition))
 _INPUT_MODE_HINT = "|".join(get_args(InputMode))
 
 MCP_INSTRUCTIONS = (
-    "FateBridge 是覆盖 14 体系、6 意图与 8 输入形态的确定性泛心理计算引擎 / deterministic calculation engine，仅输出结构化事实。"
-    "Progressive workflow: (1) discover_tools() 返回索引与 tradition_profiles；支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）或关键词 q（八字/紫微/西占/印占/bazi/vedic/synastry/i ching）筛选。"
-    "(2) 未知参数查 discover_tools(tool='<name>')（默认零盲猜 brief 契约，含 batch；detail='full' 查完整 input_schema，按需加 include_output_schema=true）。"
-    '(3) 执行用 run_calculation，多步/多对象/合盘用 run_batch（共享 subjects、context 自动映射至 analysis_*、defaults、as_of 与 {"$from":"<id>","path":"..."}）。'
-    '(4) 未知生时传 birth_time_unknown=true 或 birth_time_window=["HH:MM","HH:MM"]（严禁猜测），或用 birth_time_rectification；农历支持 birth_calendar="lunar"/lunar_to_solar；择日用 almanac_window，跨流派时间轴用 cross_tradition_timeline。'
-    "(5) 省略视图见 run_metadata.omitted_views；用 include=[view|'audit'|'*'] 或 fields=['a.b'] 展开/投影。isError=true 时按 issues[] 修正，仅 retryable=true 重试。"
+    "FateBridge deterministic calculation MCP server. "
+    "Call discover_tools() before calculations."
 )
 
 

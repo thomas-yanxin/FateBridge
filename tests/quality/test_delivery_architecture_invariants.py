@@ -891,3 +891,19 @@ def test_catalog_cold_start_does_not_import_contracts_or_heavy_libs() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
+
+
+def test_optional_pair_prefix_fields_exist_on_request_models() -> None:
+    """Prevent partial pair-prefix renames that silently break BatchInputPolicy two-subject mapping."""
+    missing: list[str] = []
+    for spec in all_catalog():
+        policy = spec.batch_policy
+        if policy is None or not policy.optional_pair_prefix:
+            continue
+        prefix = policy.optional_pair_prefix
+        fields = spec.request_model.model_fields
+        for component in ("birth_year", "birth_month", "birth_day"):
+            expected = f"{prefix}{component}"
+            if expected not in fields:
+                missing.append(f"{spec.name}: missing {expected!r}")
+    assert not missing, f"Broken optional_pair_prefix contract: {missing}"
