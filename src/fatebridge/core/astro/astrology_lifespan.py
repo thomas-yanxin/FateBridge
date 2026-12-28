@@ -1261,7 +1261,7 @@ KEYPOINTS_PERIOD_NUMBERS: dict[str, int] = {
     "jupiter": 9,
     "moon": 13,
 }
-KEYPOINTS_RELEASE_MODES = {"soul": "身（月亮起）", "body": "命（上升起）"}
+KEYPOINTS_RELEASE_MODES = {"soul": "魂（月亮起）", "body": "身（上升起）"}
 KEYPOINTS_PLANETS = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"]
 
 

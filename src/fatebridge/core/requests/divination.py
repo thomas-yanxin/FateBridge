@@ -372,6 +372,13 @@ class LiuyaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
                 "六爻 lines 必须恰为 6 条，按初爻至上爻排列",
                 {"path": "lines", "expected": 6},
             )
+        if self.method == "time" and (self.coins is not None or self.seed is not None):
+            conflict_field = "coins" if self.coins is not None else "seed"
+            raise PydanticCustomError(
+                "conflicting_casting_input",
+                f"method='time' 不能同时传入 {conflict_field}；请改用 method='coin' 或移除 {conflict_field}",
+                {"path": conflict_field},
+            )
         if self.focus_kind in ("month", "day") and self.focus_line is not None:
             raise PydanticCustomError(
                 "conflicting_focus_line",
@@ -711,7 +718,10 @@ class NumerologyBirthRequest(
     )
     use_true_solar_time: bool = Field(
         default=True,
-        description="Apply true solar time correction (needs birth_longitude); default on — 数算 derives from the BaZi pillars",
+        description=(
+            "Apply true solar time correction when birth_longitude is available "
+            "(defaults to false automatically when omitted without longitude)"
+        ),
     )
 
     @field_validator("birth_latitude", mode="before")

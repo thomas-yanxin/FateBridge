@@ -300,6 +300,41 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, object]:
     layers = {name: layers[name] for name in request.selected_methods}
     layout = analyze_layout(request, layers) if request.placements else None
     palace_overlay = build_palace_overlay(layers)
+    diffs = _differences(layers)
+    annual_layer = layers.get("annual_stars")
+    monthly_layer = layers.get("monthly_stars")
+    if isinstance(annual_layer, dict) and isinstance(monthly_layer, dict):
+        ann_year = annual_layer.get("effective_year") or (
+            annual_layer.get("year_basis", {}).get("effective_year")
+            if isinstance(annual_layer.get("year_basis"), dict)
+            else None
+        )
+        mon_year = (
+            monthly_layer.get("effective_year")
+            or (
+                monthly_layer.get("month_basis", {}).get("effective_year")
+                if isinstance(monthly_layer.get("month_basis"), dict)
+                else None
+            )
+            or (
+                monthly_layer.get("year_basis", {}).get("effective_year")
+                if isinstance(monthly_layer.get("year_basis"), dict)
+                else None
+            )
+        )
+        if ann_year is not None and mon_year is not None and ann_year != mon_year:
+            diffs.append(
+                {
+                    "type": "cross_layer_year_mismatch",
+                    "layers": ["annual_stars", "monthly_stars"],
+                    "annual_effective_year": ann_year,
+                    "monthly_effective_year": mon_year,
+                    "note": (
+                        f"annual_stars 按 {ann_year} 年计算，而 monthly_stars 按 {mon_year} 年计算"
+                        "（因显式传入的 effective_year 与 analysis_datetime 年份不同）。"
+                    ),
+                }
+            )
     return compose_fengshui_result(
-        layers, _differences(layers), layout=layout, palace_overlay=palace_overlay
+        layers, diffs, layout=layout, palace_overlay=palace_overlay
     )

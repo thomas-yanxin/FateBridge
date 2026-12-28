@@ -461,6 +461,7 @@ def bazhai(req: BazhaiRequest) -> dict[str, Any]:
             house = {
                 **data,
                 "sitting_trigram": sitting,
+                "group": "east" if sitting in _EAST_TRIGRAMS else "west",
                 "sectors": sectors(sitting, data["object_id"], "house_sitting_trigram"),
             }
     if house is None and not house_candidates:

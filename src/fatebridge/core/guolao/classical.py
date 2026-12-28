@@ -456,7 +456,7 @@ def dongwei_daxian(
     birth_utc: datetime | None = None,
     target_age: float | None = None,
 ) -> dict[str, Any]:
-    """Compute 洞微大限 (Dongwei 106-year Great Limits) with 3° = 1 year childhood entry."""
+    """Compute 洞微百六限 (Dongwei 100.5-year Great Limits) with 3° = 1 year childhood entry."""
     # Childhood limit (童限) ends at 10 + sun_deg / 3.0 years
     life_years_exact = 10.0 + sun_degree_in_palace / 3.0
     life_years = round(life_years_exact, 4)

@@ -302,7 +302,10 @@ class WesternLifespanTechniqueRequest(
                         {"path": bad[0]},
                     )
 
-        if tech == "numeric_aspect_periods" and self.max_age_years is not None:
+        if (
+            tech in {"numeric_aspect_periods", "balbillus_periods"}
+            and self.max_age_years is not None
+        ):
             if (
                 self.max_age_years < 1
                 or self.max_age_years > 120
@@ -310,7 +313,7 @@ class WesternLifespanTechniqueRequest(
             ):
                 raise PydanticCustomError(
                     "invalid_mode_parameters",
-                    "numeric_aspect_periods 的 max_age_years 须为 1..120 的整数",
+                    f"{tech} 的 max_age_years 须为 1..120 的整数",
                     {"path": "max_age_years"},
                 )
 

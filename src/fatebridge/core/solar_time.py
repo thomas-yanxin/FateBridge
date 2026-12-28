@@ -337,11 +337,7 @@ def normalize_birth_time(
         input_datetime = resolved_clock
 
     if unknown_hour or not person.use_true_solar_time:
-        dst_advisory = (
-            _china_dst_civil_advisory(resolved_clock, timezone_name)
-            if not unknown_hour
-            else None
-        )
+        dst_advisory = _china_dst_civil_advisory(resolved_clock, timezone_name)
         return NormalizedBirthTime(
             input_datetime=input_datetime,
             corrected_datetime=input_datetime,

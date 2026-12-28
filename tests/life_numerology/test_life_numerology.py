@@ -326,7 +326,7 @@ def test_name_profile_pythagorean_vs_chaldean_and_y_vowel_rules() -> None:
     assert np_ch["expression_number"]["raw_sum"] == 34
     assert np_ch["expression_number"]["value"] == 7
     assert np_ch["soul_urge_number"]["raw_sum"] == 19
-    assert np_ch["soul_urge_number"]["karmic_debt"] == 19
+    assert np_ch["soul_urge_number"]["karmic_debt"] is None
     assert np_ch["personality_number"]["raw_sum"] == 15
     assert 9 not in np_ch["karmic_lesson_numbers"]
     assert "digit_9" not in np_ch["digit_counts"]

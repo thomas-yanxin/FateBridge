@@ -141,11 +141,26 @@ class WindowPolicy:
             lo = str(self.min_year) if self.min_year is not None else "*"
             hi = str(self.max_year) if self.max_year is not None else "*"
             clauses.append(f"supported years: {lo}..{hi}")
+        if self.reject_mixed_timezone:
+            clauses.append("match aware vs naive/date-only bounds")
         if self.conditional_note:
             clauses.append(self.conditional_note)
         if not clauses:
             return ""
         return "; ".join(clauses) + "."
+
+
+def _exceeds_max_span_years(
+    start_dt: datetime, end_dt: datetime, max_years: int
+) -> bool:
+    target_year = start_dt.year + max_years
+    if target_year > 9999:
+        return False
+    try:
+        limit_dt = start_dt.replace(year=target_year)
+    except ValueError:
+        limit_dt = start_dt.replace(year=target_year, day=28)
+    return end_dt > limit_dt
 
 
 def parse_window_bound(value: WindowValue, *, is_end: bool = False) -> datetime:
@@ -359,9 +374,8 @@ class TimeWindow:
                             }
                         ],
                     )
-            if (
-                policy.max_span_years is not None
-                and span_seconds > policy.max_span_years * 366 * 86400
+            if policy.max_span_years is not None and _exceeds_max_span_years(
+                start_local, end_local, policy.max_span_years
             ):
                 raise ParameterError(
                     f"时间窗口跨度不能超过 {policy.max_span_years} 年",
@@ -600,9 +614,8 @@ def validate_window_bounds(
                             "max_span_months": policy.max_span_months,
                         },
                     )
-        if (
-            policy.max_span_years is not None
-            and span_seconds > policy.max_span_years * 366 * 86400
+        if policy.max_span_years is not None and _exceeds_max_span_years(
+            ws, we, policy.max_span_years
         ):
             raise PydanticCustomError(
                 "time_window_too_wide",

@@ -404,6 +404,17 @@ def calculate_birth_time_rectification(
             "life_events 最多支持 10 条事件",
             [{"path": "life_events", "code": "max_length"}],
         )
+    birth_date_str = f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d}"
+    for idx, item in enumerate(life_events):
+        ev_date_raw = (
+            item.date if isinstance(item, RectificationEvent) else str(item["date"])
+        )
+        parse_strict_date_text(ev_date_raw)
+        if ev_date_raw < birth_date_str:
+            raise ParameterError(
+                f"life_events[{idx}].date ({ev_date_raw}) 不能早于出生日期 {birth_date_str}",
+                [{"path": f"life_events.{idx}.date", "code": "event_before_birth"}],
+            )
 
     expected_offset_delta = (
         _parse_expected_utc_offset(birth_utc_offset)

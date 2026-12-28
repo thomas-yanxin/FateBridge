@@ -1,5 +1,6 @@
 """Unit tests for the shared Swiss Ephemeris runtime helpers."""
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import local
@@ -143,7 +144,7 @@ def test_default_ephe_dir_absent(
     assert ephemeris_runtime.default_ephe_dir() is None
 
 
-def test_default_ephe_dir_prefers_verified_user_dir_over_project_ephe(
+def test_default_ephe_dir_prefers_verified_user_dir_and_appends_project_ephe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ephe = tmp_path / "ephe"
@@ -154,7 +155,15 @@ def test_default_ephe_dir_prefers_verified_user_dir_over_project_ephe(
     monkeypatch.setattr(
         ephemeris_runtime, "verified_user_ephemeris_dir", lambda: str(user_dir)
     )
+    monkeypatch.setattr(
+        ephemeris_runtime, "ephemeris_search_path_fits", lambda _p: True
+    )
 
+    assert ephemeris_runtime.default_ephe_dir() == f"{user_dir}{os.pathsep}{ephe}"
+
+    monkeypatch.setattr(
+        ephemeris_runtime, "ephemeris_search_path_fits", lambda _p: False
+    )
     assert ephemeris_runtime.default_ephe_dir() == str(user_dir)
 
 

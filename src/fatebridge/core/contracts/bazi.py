@@ -1007,6 +1007,7 @@ class LunarCalendarTimeOutput(ProjectedOutput):
     jieqi: str | None = None
     leap: bool | None = None
     lunar_calendar: LunarCalendar | None = None
+    lunar_date_basis: str | None = None
     month: str | None = None
     month_ganzhi: str | None = None
     month_int: int | None = None

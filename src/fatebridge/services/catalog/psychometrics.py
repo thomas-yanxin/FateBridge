@@ -273,12 +273,23 @@ SPECS: list[ToolSpec] = [
         omit_views={
             "tie_candidates": OmitView(
                 paths=("tritype.tritype_candidates", "candidate_profiles"),
-                purpose="展开并列主导型候选侧翼/箭头档案与完整三元组候选组合。",
-                unomit_when_payload=lambda res: bool(
-                    res.get("has_primary_tie")
-                    or (
-                        isinstance((_tr := res.get("tritype")), dict)
-                        and _tr.get("has_tritype_tie")
+                purpose=(
+                    "展开并列主导型候选侧翼/箭头档案与完整三元组候选组合"
+                    "（非顺答并列时自动展开；顺答产生 >18 个退化候选时需显式 --include tie_candidates）。"
+                ),
+                unomit_when_payload=lambda res: (
+                    not (
+                        isinstance((_diag := res.get("response_diagnostics")), dict)
+                        and _diag.get("is_straightlined")
+                        and isinstance((_tr := res.get("tritype")), dict)
+                        and len(_tr.get("tritype_candidates") or ()) > 18
+                    )
+                    and bool(
+                        res.get("has_primary_tie")
+                        or (
+                            isinstance((_tr := res.get("tritype")), dict)
+                            and _tr.get("has_tritype_tie")
+                        )
                     )
                 ),
             ),

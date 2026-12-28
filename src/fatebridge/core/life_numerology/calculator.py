@@ -151,7 +151,9 @@ def _reduce_single_digit_allow_zero(n: int) -> int:
     return cur
 
 
-def reduce_number(n: int, *, preserve_master: bool = True) -> NumberReduction:
+def reduce_number(
+    n: int, *, preserve_master: bool = True, include_karmic_debt: bool = True
+) -> NumberReduction:
     """Reduce a non-negative integer while preserving its full reduction chain."""
     if n < 0:
         raise ParameterError(
@@ -170,7 +172,11 @@ def reduce_number(n: int, *, preserve_master: bool = True) -> NumberReduction:
             if step in MASTER_NUMBERS:
                 value = step
                 break
-    karmic_debt = next((step for step in chain if step in KARMIC_DEBT_NUMBERS), None)
+    karmic_debt = (
+        next((step for step in chain if step in KARMIC_DEBT_NUMBERS), None)
+        if include_karmic_debt
+        else None
+    )
     return NumberReduction(
         raw_sum=n,
         reduction_chain=tuple(chain),
@@ -648,13 +654,19 @@ def _compute_name_profile(
                 "word_index": word_idx,
                 "word": word,
                 "expression": reduce_number(
-                    sum(word_all), preserve_master=True
+                    sum(word_all),
+                    preserve_master=True,
+                    include_karmic_debt=(system != "chaldean"),
                 ).to_dict(),
                 "soul_urge": reduce_number(
-                    sum(word_vowels), preserve_master=True
+                    sum(word_vowels),
+                    preserve_master=True,
+                    include_karmic_debt=(system != "chaldean"),
                 ).to_dict(),
                 "personality": reduce_number(
-                    sum(word_consonants), preserve_master=True
+                    sum(word_consonants),
+                    preserve_master=True,
+                    include_karmic_debt=(system != "chaldean"),
                 ).to_dict(),
             }
         )
@@ -668,14 +680,25 @@ def _compute_name_profile(
                 }
                 break
 
-    expression_number = reduce_number(sum(all_values), preserve_master=True)
-    soul_urge_number = reduce_number(sum(vowel_values), preserve_master=True)
-    personality_number = reduce_number(sum(consonant_values), preserve_master=True)
+    use_karmic = system != "chaldean"
+    expression_number = reduce_number(
+        sum(all_values), preserve_master=True, include_karmic_debt=use_karmic
+    )
+    soul_urge_number = reduce_number(
+        sum(vowel_values), preserve_master=True, include_karmic_debt=use_karmic
+    )
+    personality_number = reduce_number(
+        sum(consonant_values), preserve_master=True, include_karmic_debt=use_karmic
+    )
     maturity_number = reduce_number(
-        life_path.value + expression_number.value, preserve_master=True
+        life_path.value + expression_number.value,
+        preserve_master=True,
+        include_karmic_debt=use_karmic,
     )
     balance_sum = sum(letter_map[word[0]] for word in words)
-    balance_number = reduce_number(balance_sum, preserve_master=True)
+    balance_number = reduce_number(
+        balance_sum, preserve_master=True, include_karmic_debt=use_karmic
+    )
 
     max_count = max(digit_counts.values())
     hidden_passion_json: list[JsonValue] = [
@@ -1059,7 +1082,7 @@ def _compute_compatibility(
 
 def _build_provenance(system: NumerologySystem) -> dict[str, JsonValue]:
     master_json = _int_list(sorted(MASTER_NUMBERS))
-    karmic_json = _int_list(sorted(KARMIC_DEBT_NUMBERS))
+    karmic_json = _int_list(sorted(KARMIC_DEBT_NUMBERS)) if system != "chaldean" else []
     primary_lines_json: dict[str, JsonValue] = {
         f"line_{line_id}": _int_list(digits) for line_id, digits in PRIMARY_GRID_LINES
     }

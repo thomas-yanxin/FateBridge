@@ -372,16 +372,23 @@ def compare_psychometrics(
     else:
         raise ValueError(f"Unsupported psychometric scale: {scale}")
 
-    status: Literal["complete", "partial"] = (
-        "complete"
-        if s1.get("status") == "complete" and s2.get("status") == "complete"
-        else "partial"
-    )
     unscored_dims: list[str] = [
         key
         for key, row in dimensions.items()
         if isinstance(row, Mapping) and row.get("delta") is None
     ]
+    status: Literal["complete", "partial", "insufficient_items"]
+    if s1.get("status") == "complete" and s2.get("status") == "complete":
+        status = "complete"
+    elif (
+        dimensions
+        and len(unscored_dims) == len(dimensions)
+        and s1.get("status") == "insufficient_items"
+        and s2.get("status") == "insufficient_items"
+    ):
+        status = "insufficient_items"
+    else:
+        status = "partial"
     missing_inputs: list[JsonValue] = []
     if s1.get("status") != "complete":
         missing_inputs.append("person1_answers")

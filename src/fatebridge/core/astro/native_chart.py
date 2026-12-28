@@ -229,8 +229,11 @@ def build_native_subject(
             )
         except house_errors as error:
             if high_latitude_fallback not in {"porphyry", "whole_sign"}:
+                from fatebridge.utils.house_systems import house_system_name_for_letter
+
+                sys_name = house_system_name_for_letter(code) or code
                 raise ValueError(
-                    f"Cannot compute {code} houses at the supplied latitude "
+                    f"Cannot compute {sys_name} houses at the supplied latitude "
                     f"({type(error).__name__}); no substitute house system was used"
                 ) from error
             code = "W" if high_latitude_fallback == "whole_sign" else "O"

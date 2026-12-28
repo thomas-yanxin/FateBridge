@@ -266,6 +266,8 @@ def _calculate_unknown_birth_time_human_design(
         unavailable_fields.append("profile")
     if len(type_candidates) > 1:
         unavailable_fields.append("bodygraph.type")
+    if len(subtype_candidates) > 1:
+        unavailable_fields.append("bodygraph.subtype")
     if len(authority_candidates) > 1:
         unavailable_fields.append("bodygraph.authority")
     if invariant_cross is None:
@@ -536,14 +538,18 @@ def calculate_human_design(
         else unassessed_interval()
     )
     depth = depth_evidence(chart)
-    models = sorted(
-        {
-            a["ephemeris_model"]
-            for values in chart["activations"].values()
-            for a in values
-            if a["id"] in BODY_IDS
-        }
-    )
+    models = {
+        a["ephemeris_model"]
+        for values in chart["activations"].values()
+        for a in values
+        if a["id"] in BODY_IDS
+    }
+    if cycles.get("status") != "not_requested":
+        for row in cycles.get("bodies", ()):
+            if isinstance(row, dict):
+                for m in row.get("observed_ephemeris_models") or ():
+                    models.add(m)
+    sorted_models = sorted(models)
     bg = chart["bodygraph"]
     result: dict[str, Any] = {
         "engine": "human_design_swiss_ephemeris",
@@ -559,7 +565,7 @@ def calculate_human_design(
             "birth_local": clock.local_label,
             "birth_timezone": resolved_timezone,
             "node_mode": node_mode,
-            "ephemeris_model": "+".join(models),
+            "ephemeris_model": "+".join(sorted_models),
             "ephemeris_version": runtime.swe.version if runtime.swe else None,
             "ephemeris_policy": ephemeris_policy,
             "gate_41_start_degrees": GATE_41_START_DEGREES,
@@ -569,7 +575,9 @@ def calculate_human_design(
         from fatebridge.core.human_design.cycles import reference_epoch
 
         try:
-            transit_utc_label, t_tt = reference_epoch(analysis_datetime)
+            transit_utc_label, t_tt = reference_epoch(
+                analysis_datetime, field_name="analysis_datetime"
+            )
         except ValueError as exc:
             raise ParameterError(
                 str(exc),
@@ -578,6 +586,10 @@ def calculate_human_design(
         t_pos = positions_at_tt(
             t_tt, node_mode, require_swiss_files=require_swiss_files
         )
+        for item in t_pos.values():
+            if item.get("ephemeris_model"):
+                models.add(str(item["ephemeris_model"]))
+        result["calculation_policy"]["ephemeris_model"] = "+".join(sorted(models))
         result["transit_overlay"] = {
             "transit_utc": transit_utc_label,
             **transit_overlay(chart, t_pos),

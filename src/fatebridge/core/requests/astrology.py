@@ -603,7 +603,7 @@ class AstroRelativeFlatRequest(
     )
     analysis_datetime: str | None = Field(
         default=None,
-        description="Target ISO-8601 datetime (composite_tertiary only).",
+        description="Target ISO-8601 datetime (composite_tertiary only; omitted defaults to current UTC).",
     )
     analysis_year: int | None = Field(
         default=None,

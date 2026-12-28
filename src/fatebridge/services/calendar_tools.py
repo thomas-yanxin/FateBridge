@@ -1,7 +1,7 @@
 """Solar-term and lunar-calendar query service entry points."""
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fatebridge.core.almanac import build_calendar_context, get_jieqi_year_grid
 from fatebridge.core.bazi.calendar import BaZiCalendar
@@ -192,6 +192,18 @@ def calculate_nongli_time(
         "total_correction_minutes": round(total_correction_minutes, 2),
     }
 
+    utc8_date_str = (
+        civil_datetime.astimezone(timezone(timedelta(hours=8))).date().isoformat()
+        if civil_datetime.tzinfo is not None
+        else str(lunar_calendar.get("civil_utc8_date") or "")
+    )
+    local_date_str = civil_datetime.date().isoformat()
+    if utc8_date_str and utc8_date_str != local_date_str:
+        warnings.append(
+            f"农历按 GB/T 33661-2017 北京时间（UTC+8，对应 {utc8_date_str}）换算，"
+            f"与本地民用日期 {local_date_str}（{timezone_name}）跨日不同；"
+            "若与按本地日扫描的 almanac_window / date_window_search 对照，请留意该口径差异。"
+        )
     result: dict[str, object] = {
         "analysis_type": "lunar_calendar_time",
         "analysis_context": analysis_ctx,
@@ -207,6 +219,7 @@ def calculate_nongli_time(
         "month_int": lunar_calendar.get("month"),
         "day_int": lunar_calendar.get("day"),
         "leap": lunar_calendar.get("is_leap_month", False),
+        "lunar_date_basis": "civil_utc8_gb_t_33661_2017",
         "calendar_context": calendar_context,
         "lunar_calendar": lunar_calendar,
         "four_pillars": create_pillar_dict(pillars),

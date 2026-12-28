@@ -342,8 +342,16 @@ def _calculate_unknown_birth_time_vedic_chart(
         "moon_nakshatra_invariant": moon_nakshatra_invariant,
         "moon_nakshatra_candidates": moon_nakshatra_candidates,
         "rising_nakshatra": None,
-        "rising_nakshatra_status": "unavailable_birth_time_unknown",
-        "ascendant_status": "unavailable_birth_time_unknown",
+        "rising_nakshatra_status": (
+            "unavailable_birth_time_window"
+            if birth_time_window is not None
+            else "unavailable_birth_time_unknown"
+        ),
+        "ascendant_status": (
+            "unavailable_birth_time_window"
+            if birth_time_window is not None
+            else "unavailable_birth_time_unknown"
+        ),
         "sampling_policy": (
             f"birth_time_window_{birth_time_window[0]}_{birth_time_window[1]}"
             if birth_time_window is not None
@@ -1167,20 +1175,30 @@ def calculate_vimshottari(
     downgraded_models = [m for m in sorted_models if is_downgraded_ephemeris_model(m)]
     effective_model = downgraded_models[0] if downgraded_models else summary_model
     has_coords = isinstance(birth, AstroBirthInfo)
+    asc_usable = (
+        has_coords
+        and bool(pos.get("ascendant_resolved", True))
+        and pos["ascendant"] is not None
+    )
+    polar_unresolved = has_coords and not asc_usable
     output: dict[str, object] = {
         **result,
-        "status": "complete" if has_coords else "partial",
+        "status": "complete" if asc_usable else "partial",
         "ephemeris_model": effective_model,
         "ephemeris_models": sorted_models,
         **(
             {
                 "unavailable_fields": ["chara", "ashtottari.applicable"],
                 "coverage": {
-                    "mode": "missing_coordinates",
+                    "mode": (
+                        "polar_ascendant_unresolved"
+                        if polar_unresolved
+                        else "missing_coordinates"
+                    ),
                     "omitted": ["chara", "ashtottari.applicable"],
                 },
             }
-            if not has_coords
+            if not asc_usable
             else {}
         ),
         **(
@@ -1228,7 +1246,7 @@ def calculate_vimshottari(
         window_start=window_start,
         window_end=window_end,
         longitudes=pos["longitudes"],
-        ascendant=pos["ascendant"],
+        ascendant=pos["ascendant"] if asc_usable else None,
     )
     output["chara"] = (
         chara_dasha(
@@ -1240,7 +1258,7 @@ def calculate_vimshottari(
             window_start=window_start,
             window_end=window_end,
         )
-        if pos["ascendant"] is not None
+        if asc_usable
         else None
     )
     return output

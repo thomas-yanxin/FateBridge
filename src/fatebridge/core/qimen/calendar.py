@@ -121,6 +121,8 @@ class JuDecision(TypedDict):
     day_ganzhi: NotRequired[str]
     effective_date: NotRequired[str]
     elapsed_days: NotRequired[float]
+    is_leap_period: NotRequired[bool]
+    display_term: NotRequired[str]
 
 
 def qimen_day_key(day_number: int) -> str:
@@ -278,6 +280,24 @@ def resolve_effective_ganzhi(seed: MetaphysicsSeed) -> tuple[str, str]:
     return ganzhi_text(day_pillar), ganzhi_text(hour_pillar)
 
 
+def _zhirun_leap_dates_from_schedule(
+    schedule: dict[str, tuple[str, str]],
+) -> set[str]:
+    """Identify dates belonging to repeated 15-day Zhirun leap blocks (闰芒种/闰大雪)."""
+    ordered_keys = sorted(schedule)
+    leap_dates: set[str] = set()
+    i = 0
+    prev_term: str | None = None
+    while i < len(ordered_keys):
+        term_name = schedule[ordered_keys[i]][0]
+        block = ordered_keys[i : i + 15]
+        if term_name in {"芒种", "大雪"} and prev_term == term_name:
+            leap_dates.update(block)
+        prev_term = term_name
+        i += 15
+    return leap_dates
+
+
 def resolve_ju_decision(seed: MetaphysicsSeed, ju_method: JuMethod) -> JuDecision:
     """Resolve current Qimen Ju (遁型/局数/三元/节气) under zhirun, chaibu, or maoshan."""
     day_ganzhi, _ = resolve_effective_ganzhi(seed)
@@ -294,6 +314,7 @@ def resolve_ju_decision(seed: MetaphysicsSeed, ju_method: JuMethod) -> JuDecisio
         if resolved_day_ganzhi != day_ganzhi:
             raise ValueError("置闰历表与有效日柱不一致，不能继续起局")
         yuan = qimen_yuan_for_ganzhi(day_ganzhi)
+        is_leap = target_key in _zhirun_leap_dates_from_schedule(yinyangdun_map)
         return {
             "current_term": resolved_term,
             "day_ganzhi": day_ganzhi,
@@ -302,6 +323,8 @@ def resolve_ju_decision(seed: MetaphysicsSeed, ju_method: JuMethod) -> JuDecisio
             "dun_type": "阳遁" if resolved_term in QIMEN_YANG_TERMS else "阴遁",
             "effective_date": target_key,
             "method": "zhirun",
+            "is_leap_period": is_leap,
+            "display_term": f"闰{resolved_term}" if is_leap else resolved_term,
         }
 
     current_term_info = seed.calendar_context["current_solar_term"]

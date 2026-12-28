@@ -139,6 +139,7 @@
       "lookup_mode": "auto"
     },
     "liuyao": {
+      "method": "coin",
       "analysis_year": 2026,
       "analysis_month": 10,
       "analysis_day": 12,

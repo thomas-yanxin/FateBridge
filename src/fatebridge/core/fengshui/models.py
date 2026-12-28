@@ -59,31 +59,47 @@ Trigram = Literal["kan", "gen", "zhen", "xun", "li", "kun", "dui", "qian"]
 NorthReference = Literal["magnetic", "true"]
 Basis = Literal["measured", "user_confirmed"]
 Method = Literal["bazhai", "jinsuo", "annual_stars", "monthly_stars", "xuankong_natal"]
-Mountain = Literal[
-    "zi",
-    "gui",
-    "chou",
-    "gen",
-    "yin",
-    "jia",
-    "mao",
-    "yi",
-    "chen",
-    "xun",
-    "si",
-    "bing",
-    "wu",
-    "ding",
-    "wei",
-    "kun",
-    "shen",
-    "geng",
-    "you",
-    "xin",
-    "xu",
-    "qian",
-    "hai",
-    "ren",
+
+
+def _normalize_mountain_slug(value: object) -> object:
+    if isinstance(value, str):
+        text = value.strip()
+        if text in MOUNTAIN_BY_NAME:
+            for slug, zh in SLUG_TO_MOUNTAIN.items():
+                if zh == text:
+                    return slug
+        return text.lower()
+    return value
+
+
+Mountain = Annotated[
+    Literal[
+        "zi",
+        "gui",
+        "chou",
+        "gen",
+        "yin",
+        "jia",
+        "mao",
+        "yi",
+        "chen",
+        "xun",
+        "si",
+        "bing",
+        "wu",
+        "ding",
+        "wei",
+        "kun",
+        "shen",
+        "geng",
+        "you",
+        "xin",
+        "xu",
+        "qian",
+        "hai",
+        "ren",
+    ],
+    BeforeValidator(_normalize_mountain_slug),
 ]
 Year = int
 

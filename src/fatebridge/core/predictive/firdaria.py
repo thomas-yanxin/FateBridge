@@ -49,17 +49,30 @@ FIRDARIA_NIGHT_NODES_AFTER_MARS_SEQUENCE = [
 ]
 
 
-def _validate_calendar_clock(moment: datetime, role: str) -> None:
+def _validate_calendar_clock(
+    moment: datetime, role: str, *, allow_ambiguous: bool = False
+) -> None:
     if moment.tzinfo is None or moment.utcoffset() is None:
         raise ValueError(f"法达公历周年模式的{role}必须带时区")
-    validate_local_clock(moment, clock_label=f"法达公历周年模式的{role}")
+    validate_local_clock(
+        moment,
+        allow_ambiguous=allow_ambiguous,
+        clock_label=f"法达公历周年模式的{role}",
+    )
 
 
 def validate_calendar_firdaria_inputs(
-    birth_info: AstroBirthInfo, analysis_datetime: datetime
+    birth_info: AstroBirthInfo,
+    analysis_datetime: datetime,
+    *,
+    birth_disambiguated: bool = False,
 ) -> None:
-    """Reject ambiguous clocks before the natal backend can silently resolve them."""
-    _validate_calendar_clock(birth_info.local_datetime, "出生钟时")
+    """Reject ambiguous clocks unless explicitly disambiguated by caller offset."""
+    _validate_calendar_clock(
+        birth_info.local_datetime,
+        "出生钟时",
+        allow_ambiguous=birth_disambiguated,
+    )
     _validate_calendar_clock(analysis_datetime, "分析钟时")
     if utc_calendar(analysis_datetime) < birth_info.utc_calendar:
         raise ValueError("法达公历周年模式的分析时刻不能早于出生时刻")
@@ -68,7 +81,7 @@ def validate_calendar_firdaria_inputs(
 def _calendar_anniversary(birth: datetime, nominal_age: int) -> datetime:
     # The shared anniversary helper clamps Feb 29 without losing the birth anchor.
     moment = resolve_local_birthday_anniversary(birth, birth.year + nominal_age)
-    _validate_calendar_clock(moment, f"{nominal_age} 岁周年边界")
+    _validate_calendar_clock(moment, f"{nominal_age} 岁周年边界", allow_ambiguous=True)
     return moment
 
 
@@ -92,7 +105,12 @@ def _build_calendar_payload(
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
-    validate_calendar_firdaria_inputs(birth_info, analysis_datetime)
+    _validate_calendar_clock(
+        birth_info.local_datetime, "出生钟时", allow_ambiguous=True
+    )
+    _validate_calendar_clock(analysis_datetime, "分析钟时")
+    if utc_calendar(analysis_datetime) < birth_info.utc_calendar:
+        raise ValueError("法达公历周年模式的分析时刻不能早于出生时刻")
     birth = birth_info.local_datetime
     clock = ZonedCalendar.from_datetime(birth)
     target = utc_calendar(analysis_datetime)

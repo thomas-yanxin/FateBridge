@@ -47,7 +47,8 @@ def build_fetch_data_parser(
         default=[],
         help=(
             "Datasets to download or verify (default: de440_solar). "
-            "'all' selects all GitHub Release datasets (de440_solar, de441, solar_spk)."
+            "'se1' is the base 1800-2399 subset (*_18.se1); use 'python -m fatebridge.fetch_ephe --profile human_design' "
+            "for extended century blocks. 'all' selects all GitHub Release datasets (de440_solar, de441, solar_spk)."
         ),
     )
     target.add_argument(

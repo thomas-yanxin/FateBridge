@@ -727,7 +727,72 @@ def _build_unknown_hour_coverage_and_candidates(
                 zi_hour_policy=zi_hour_policy,
             )
         )
-        if day_before_23 != day_at_23:
+        dst_prior_day_pillar: str | None = None
+        midnight_dst_shift = timedelta(0)
+        if use_true_solar_time:
+            try:
+                midnight_local = localize_datetime(
+                    datetime(
+                        birth_date_obj.year,
+                        birth_date_obj.month,
+                        birth_date_obj.day,
+                        0,
+                        0,
+                    ),
+                    timezone_name,
+                )
+                dst_delta = midnight_local.dst()
+                if dst_delta and dst_delta > timedelta(0):
+                    midnight_dst_shift = dst_delta
+                    std_midnight = midnight_local - dst_delta
+                    if std_midnight.date() < birth_date_obj:
+                        dst_prior_day_pillar = "".join(
+                            BaZiCalendar.calculate_day_pillar(
+                                std_midnight.year,
+                                std_midnight.month,
+                                std_midnight.day,
+                                hour=std_midnight.hour,
+                                zi_hour_policy=zi_hour_policy,
+                            )
+                        )
+            except (ValueError, LookupError):
+                dst_prior_day_pillar = None
+        if dst_prior_day_pillar is not None and dst_prior_day_pillar != day_before_23:
+            if "day" not in boundary_sensitive:
+                boundary_sensitive.append("day")
+            shift_mins = int(midnight_dst_shift.total_seconds() // 60)
+            cutoff_end = (
+                datetime(2000, 1, 1, 0, 0) + midnight_dst_shift - timedelta(minutes=1)
+            ).strftime("%H:%M")
+            boundary_warnings.append(
+                f"出生日 {birth_date_obj.isoformat()} 处于时区 {timezone_name} 夏令时期间"
+                f"（拨快 {shift_mins} 分钟），且未提供出生地经度无法做真太阳时日界精算："
+                f"凌晨 00:00–{cutoff_end} 扣除夏令时后落入前一日「{dst_prior_day_pillar}」，"
+                f"其后为「{day_before_23}」；请补充出生地或 birth_longitude 以确定是否跨日。"
+            )
+            day_pillar_candidates = [
+                {
+                    "pillar": dst_prior_day_pillar,
+                    "clock_window": f"00:00-{cutoff_end}",
+                    "selected_as_anchor": False,
+                },
+                {
+                    "pillar": day_before_23,
+                    "clock_window": (
+                        f"{(datetime(2000, 1, 1, 0, 0) + midnight_dst_shift).strftime('%H:%M')}-22:59"
+                    ),
+                    "selected_as_anchor": True,
+                },
+            ]
+            if day_at_23 != day_before_23:
+                day_pillar_candidates.append(
+                    {
+                        "pillar": day_at_23,
+                        "clock_window": "23:00-23:59",
+                        "selected_as_anchor": False,
+                    }
+                )
+        elif day_before_23 != day_at_23:
             if "day" not in boundary_sensitive:
                 boundary_sensitive.append("day")
             boundary_warnings.append(

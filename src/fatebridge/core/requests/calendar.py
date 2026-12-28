@@ -36,7 +36,12 @@ class JieqiYearRequest(FateBridgeBaseRequest):
     """Request model for annual jieqi helper output."""
 
     analysis_year: int = Field(
-        ge=1, le=9999, description="Target year in 1..9999, e.g. 2028"
+        ge=1,
+        le=9999,
+        description=(
+            "Target year in 1..9999, e.g. 2028. Years 1..3002 work offline "
+            "(1800..2200 with analytic fallback); 3003..9999 require DE441 ephemeris files."
+        ),
     )
     analysis_timezone: str | None = Field(
         default="Asia/Shanghai",
@@ -468,10 +473,25 @@ class WesternAspectPredicate(FateBridgeBaseRequest):
 class WesternSearchFilter(FateBridgeBaseRequest):
     """Western tropical ephemeris predicate group for date_window_search."""
 
-    planet_in_sign: dict[str, list[str]] | None = None
-    retrograde_in: list[str] | None = None
-    exclude_retrograde: list[str] | None = None
-    moon_phase_in: list[str] | None = None
+    planet_in_sign: dict[str, list[str]] | None = Field(
+        default=None,
+        description="Body ID -> tropical sign slugs (e.g. {'sun': ['aries']}).",
+    )
+    retrograde_in: list[str] | None = Field(
+        default=None,
+        description="Body IDs required to be retrograde (e.g. ['mercury']).",
+    )
+    exclude_retrograde: list[str] | None = Field(
+        default=None,
+        description="Body IDs required to be direct (not retrograde).",
+    )
+    moon_phase_in: list[str] | None = Field(
+        default=None,
+        description=(
+            "Allowed slugs: new_moon, waxing_crescent, first_quarter, waxing_gibbous, "
+            "full_moon, waning_gibbous, last_quarter, waning_crescent."
+        ),
+    )
     aspects: list[WesternAspectPredicate] | None = None
     exclude_moon_void_of_course: StrictBool = False
 
@@ -481,10 +501,22 @@ class VedicSearchFilter(FateBridgeBaseRequest):
 
     paksha_in: list[Literal["shukla", "krishna"]] | None = None
     tithi_in: list[int] | None = None
-    nakshatra_in: list[str] | None = None
-    yoga_in: list[str] | None = None
-    karana_in: list[str] | None = None
-    sidereal_planet_in_sign: dict[str, list[str]] | None = None
+    nakshatra_in: list[str] | None = Field(
+        default=None,
+        description="Allowed Nakshatra names (e.g. Ashwini, Rohini, Pushya).",
+    )
+    yoga_in: list[str] | None = Field(
+        default=None,
+        description="Allowed Panchanga Yoga names (e.g. Siddha, Amrita).",
+    )
+    karana_in: list[str] | None = Field(
+        default=None,
+        description="Allowed Karana names (e.g. Bava, Balava, Vishti).",
+    )
+    sidereal_planet_in_sign: dict[str, list[str]] | None = Field(
+        default=None,
+        description="Body ID -> sidereal rashi/sign slugs.",
+    )
 
 
 class DateWindowSearchRequest(FateBridgeBaseRequest):

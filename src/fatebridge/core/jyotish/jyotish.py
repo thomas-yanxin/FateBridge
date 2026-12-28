@@ -132,6 +132,12 @@ def build_india(
         ashtakavarga["angle_definition"] = angle_def
         if not asc_resolved:
             ashtakavarga["status"] = "qualified"
+            if isinstance(shadbala_bundle.get("strengths"), dict):
+                dig = shadbala_bundle["strengths"].get("dig_bala")
+                if isinstance(dig, dict):
+                    dig["status"] = "qualified"
+                    dig["ascendant_resolved"] = False
+                    dig["ascendant_status"] = asc_status
         yogas["ascendant_status"] = asc_status
         yogas["ascendant_resolved"] = asc_resolved
         yogas["angle_definition"] = angle_def
@@ -253,6 +259,7 @@ def build_india(
                     "houses",
                     "bhava_chalit",
                     "arudha_padas",
+                    "strengths.dig_bala",
                 ]
             }
             if not asc_resolved

@@ -250,16 +250,17 @@ def build_chart(
     clock_basis = "apparent_solar_clock" if use_solar_clock else "recorded_civil_clock"
     sun_body = next(b for b in bodies if b["id"] == "sun")
     moon_body = next(b for b in bodies if b["id"] == "moon")
-    sun_branch = sun_body["palace_branch"]
+    tropical_sun_lon = raw["states"]["sun"]["longitude"] % 360.0
+    sun_branch = PALACE_BRANCHES[int(tropical_sun_lon // 30)]
     anchor = counting_anchor(
-        raw["states"]["sun"]["longitude"],
+        tropical_sun_lon,
         seasonal_anchor_policy=seasonal_anchor_policy,
     )
     life_branch = compute_life_branch(sun_branch, hour_branch, anchor)
     life_idx = PALACE_BRANCHES.index(life_branch)
     life_lord = PALACE_LORDS[life_idx]
 
-    sun_deg_in_palace = sun_body["zodiac_longitude"] % 30.0
+    sun_deg_in_palace = tropical_sun_lon % 30.0
     if life_degree_method == "ascendant" and asc is not None:
         life_lon = asc % 360.0
         life_deg_in_palace = life_lon % 30.0
@@ -296,7 +297,11 @@ def build_chart(
         "method": "source_hour_count_and_life_degree_v1",
         "life_degree_method": life_degree_method,
         "sun_palace_branch": sun_branch,
-        "sun_palace_basis": "selected_30_degree_palaces",
+        "sun_palace_basis": (
+            "tropical_seasonal_30_degree_palaces"
+            if zi["sidereal"]
+            else "selected_30_degree_palaces"
+        ),
         "birth_hour_branch": hour_branch,
         "birth_clock": birth_clock,
         "clock_basis": clock_basis,
@@ -383,7 +388,7 @@ def build_chart(
             }
         )
 
-    # 洞微大限 (106-year natal sequence)
+    # 洞微百六限 (100.5-year natal sequence)
     effective_birth_utc = (
         birth.effective_utc_calendar.as_datetime()
         if birth.is_leap_second
@@ -542,6 +547,9 @@ def build_chart(
         "validation": {
             "classical_acceptance_passed": False,
             "full_marks_established": False,
-            "limitations": [],
+            "limitations": [
+                "古籍善本逐例全文核验尚未完成，当前输出为程序化研究模型参考结果。",
+                "modern_equatorial/modern_ecliptic 与古度授时历宿界存在岁差及觜参次序差异。",
+            ],
         },
     }

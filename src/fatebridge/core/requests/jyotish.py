@@ -241,7 +241,10 @@ class VimshottariDashaRequest(
     )
     year_basis: Literal[
         "julian_365_25", "sidereal_365_25636", "tropical_365_2425", "savana_360"
-    ] = Field(default="julian_365_25", description="达沙年长口径")
+    ] = Field(
+        default="julian_365_25",
+        description="达沙年长口径（注：tropical_365_2425 为格里高利平均年 365.2425 日）",
+    )
     dasha_depth: int = Field(default=2, ge=2, le=6, description="达沙递归层数（2-6）")
     analysis_timezone: str | None = Field(default=None, description="分析时刻时区")
     analysis_utc_offset: str | None = Field(

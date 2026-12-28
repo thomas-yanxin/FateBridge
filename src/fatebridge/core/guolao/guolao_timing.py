@@ -124,11 +124,9 @@ def enrich_guolao_timing(
         ]
         bodies.append(body)
 
-    # 洞微大限 current period by elapsed Julian years
+    # 洞微百六限 current period by elapsed Julian years (tropical seasonal solar degree)
     target_age = (target_jd_tt - payload["profile"]["julian_day_tt"]) / 365.25
-    sun_deg_in_palace = next(
-        b["zodiac_longitude"] % 30.0 for b in payload["bodies"] if b["id"] == "sun"
-    )
+    sun_deg_in_palace = raw["states"]["sun"]["longitude"] % 30.0
     dongwei = classical.dongwei_daxian(
         life_branch_str=life["branch"],
         sun_degree_in_palace=sun_deg_in_palace,

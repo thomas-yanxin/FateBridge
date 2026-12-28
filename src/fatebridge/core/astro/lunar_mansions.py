@@ -202,6 +202,9 @@ def mansion_at(
         du = offset_deg * table.circle_du / 360
         su_name, deg_in_du, width_du = table.locate(du)
         su28 = su_name + "宿"
+        own_star = next(
+            (b["star"] for b in boundaries if b["su28"] == su28), jiao_edge["star"]
+        )
         return {
             "su28": su28,
             "degree_lord": MANSION_LORDS[su28],
@@ -209,7 +212,8 @@ def mansion_at(
             "degree_in_mansion": float(deg_in_du),
             "mansion_width": float(width_du),
             "boundary_distance": float(min(deg_in_du, width_du - deg_in_du)),
-            "determinative_star": jiao_edge["star"],
+            "determinative_star": own_star,
+            "origin_star": jiao_edge["star"],
             "coordinate_unit": "shoushi_du_365_2575",
             "placement_basis": table.source_id,
         }

@@ -35,7 +35,9 @@ class PsychometricCoverageOutput(PartialOutput):
     """Unified epistemic coverage envelope for psychometric scoring and comparison."""
 
     mode: Literal["questionnaire", "questionnaire_pair"] | None = None
-    requested_analysis_status: Literal["complete", "partial"] | None = None
+    requested_analysis_status: (
+        Literal["complete", "partial", "insufficient_items"] | None
+    ) = None
     answered_count: int | None = None
     missing_count: int | None = None
     total_items: int | None = None

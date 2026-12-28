@@ -153,6 +153,11 @@ def geomagnetic_reference(
         ) % 360
         conversion.update(
             status="model_candidate",
+            formula=(
+                "magnetic=true-east_positive_D (mod360)"
+                if target == "magnetic"
+                else "true=magnetic+east_positive_D (mod360)"
+            ),
             input=bearing_context(bearing_degrees, north_reference),
             candidate=bearing_context(angle, target),
             angle_exact={

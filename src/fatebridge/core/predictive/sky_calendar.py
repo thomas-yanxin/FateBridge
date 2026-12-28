@@ -253,6 +253,45 @@ def _scan_stations(
     return events
 
 
+def _refine_lunation_tt(
+    seed_utc: datetime,
+    target_angle: float,
+    observed_models: set[str],
+) -> datetime:
+    """Refine astronomy-engine lunation seed using Swiss Ephemeris apparent elongation."""
+    seed_tt = ephemeris_time(seed_utc).jd_tt
+    if seed_tt is None:
+        return seed_utc
+    bracket_days = 10.0 / 1440.0  # +/- 10 minutes
+    lo = float(seed_tt) - bracket_days
+    hi = float(seed_tt) + bracket_days
+
+    def diff(jd: float) -> float:
+        sun_lon, _ = _body_lon_speed_tt(
+            "sun", jd, sidereal=False, observed_models=observed_models
+        )
+        moon_lon, _ = _body_lon_speed_tt(
+            "moon", jd, sidereal=False, observed_models=observed_models
+        )
+        return math.remainder((moon_lon - sun_lon) - target_angle, 360.0)
+
+    f_lo = diff(lo)
+    f_hi = diff(hi)
+    if f_lo * f_hi > 0:
+        return seed_utc
+    for _ in range(40):
+        mid = 0.5 * (lo + hi)
+        if (hi - lo) * 86400.0 < 0.05:
+            break
+        f_mid = diff(mid)
+        if f_lo * f_mid <= 0:
+            hi, f_hi = mid, f_mid
+        else:
+            lo, f_lo = mid, f_mid
+    refined_tt = 0.5 * (lo + hi)
+    return seed_utc + timedelta(days=refined_tt - float(seed_tt))
+
+
 def _scan_lunations(
     start_utc: datetime,
     end_utc: datetime,
@@ -264,11 +303,13 @@ def _scan_lunations(
     events: list[dict[str, object]] = []
     mq = astronomy.SearchMoonQuarter(_make_astro_time(start_utc))
     for _ in range(80):
-        peak_utc = _astro_time_to_utc(mq.time)
+        seed_utc = _astro_time_to_utc(mq.time)
+        quarter = int(mq.quarter)
+        peak_utc = _refine_lunation_tt(seed_utc, quarter * 90.0, observed_models)
         if peak_utc >= end_utc:
             break
         if peak_utc >= start_utc:
-            phase_slug, phase_zh = _LUNATION_MAP[int(mq.quarter)]
+            phase_slug, phase_zh = _LUNATION_MAP[quarter]
             peak_tt = ephemeris_time(peak_utc).jd_tt
             assert peak_tt is not None
             moon_lon, _ = _body_lon_speed_tt(
@@ -278,7 +319,11 @@ def _scan_lunations(
                 observed_models=observed_models,
             )
             sign, sign_zh, lon_r = _sign_fields(moon_lon)
-            at_utc = peak_utc.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+            at_utc = (
+                (peak_utc + timedelta(microseconds=500_000))
+                .replace(microsecond=0)
+                .strftime("%Y-%m-%dT%H:%M:%SZ")
+            )
             events.append(
                 {
                     "event_type": "lunation",

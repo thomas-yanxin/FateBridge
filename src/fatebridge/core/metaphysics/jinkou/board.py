@@ -509,6 +509,7 @@ def build_jinkou_board(
         "use_position": use_position,
         "use_position_basis": use_basis,
         "yuejiang": {"branch": jiangshen_branch, "name": jiangshen_name},
+        "jiangshen": {"branch": jiangshen_branch, "name": jiangshen_name},
         "guishen": {
             "start_branch": guiren_start,
             "branch": guishen_branch,

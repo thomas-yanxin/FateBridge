@@ -260,6 +260,7 @@ def _build_childhood_limit(
             "status": "active",
             "nominal_age": nominal_age,
             "first_daxian_age": first_daxian_age,
+            "overlaps_active_decadal": nominal_age >= first_daxian_age,
             "natal_palace_name": palace["palace_name"],
             "branch": branch,
             "palace_ganzhi": palace["palace_ganzhi"],
@@ -1288,6 +1289,11 @@ def build_ziwei_horoscope(
                 "branch_origin": branch_origin,
             }
             if scope_key == "monthly":
+                scope_record["flowing_star_basis"][
+                    "monthly_doujun_branch"
+                ] = monthly_doujun_branch
+                if monthly_doujun_branch != doujun_branch:
+                    scope_record["flowing_star_basis"]["year_boundary_mismatch"] = True
                 if resolved_horoscope_divide == "exact":
                     scope_record["flowing_star_basis"].update(
                         horoscope_divide="exact",

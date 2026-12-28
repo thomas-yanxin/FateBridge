@@ -155,16 +155,30 @@ def default_ephe_dir() -> str | None:
     Precedence when SE_EPHE_PATH is unset:
     1. $FATEBRIDGE_HOME/jpl-de441 (or ~/.fatebridge/jpl-de441) when FATEBRIDGE_JPL_FILE is set and present.
     2. $FATEBRIDGE_HOME/ephe (or ~/.fatebridge/ephe) when verified .se1 files exist.
+       When FATEBRIDGE_HOME is not explicitly set and <repo>/ephe also holds
+       .se1 files, append <repo>/ephe so a minimal user cache does not shadow
+       additional century blocks in the repo.
     3. <repo>/ephe when FATEBRIDGE_HOME is not explicitly set.
     """
     if (jpl_dir := _default_jpl_ephe_dir()) is not None:
         return jpl_dir
-    if (user_dir := verified_user_ephemeris_dir()) is not None:
+    user_dir = verified_user_ephemeris_dir()
+    project_ephe = (
+        PROJECT_ROOT / "ephe" if get_configured_fatebridge_home() is None else None
+    )
+    has_project = project_ephe is not None and has_project_ephemeris_files(project_ephe)
+    if user_dir is not None:
+        if (
+            has_project
+            and project_ephe is not None
+            and Path(user_dir).resolve() != project_ephe.resolve()
+        ):
+            combined = f"{user_dir}{os.pathsep}{project_ephe}"
+            if ephemeris_search_path_fits(combined):
+                return combined
         return user_dir
-    if get_configured_fatebridge_home() is None:
-        candidate = PROJECT_ROOT / "ephe"
-        if has_project_ephemeris_files(candidate):
-            return str(candidate)
+    if has_project and project_ephe is not None:
+        return str(project_ephe)
     return None
 
 

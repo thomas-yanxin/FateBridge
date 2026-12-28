@@ -313,7 +313,9 @@ class PsychometricDimensionDelta(PartialOutput):
 
 class PsychometricsCompareOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
+    status: Annotated[
+        Literal["complete", "partial", "insufficient_items"] | None, FULL_FACT
+    ] = None
     scale: Annotated[
         Literal["ipip_big_five", "jungian_type", "romantic_competence", "enneagram"]
         | None,

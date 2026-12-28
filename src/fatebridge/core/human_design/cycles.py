@@ -42,9 +42,11 @@ REDUCED_FRACTION_PATTERN = re.compile(
 )
 
 
-def validate_reference_precision(value: str) -> None:
+def validate_reference_precision(
+    value: str, *, field_name: str = "cycle_reference_datetime"
+) -> None:
     if re.search(r"[.,]\d{7,}", value):
-        raise ValueError("cycle_reference_datetime 的小数秒最多6位，不静默截断")
+        raise ValueError(f"{field_name} 的小数秒最多6位，不静默截断")
 
 
 def reference_leap_second(value: str) -> ConfirmedLeapSecond | None:
@@ -88,8 +90,10 @@ def _portable_base(match: re.Match[str]) -> datetime:
     )
 
 
-def reference_datetime(value: str) -> datetime:
-    validate_reference_precision(value)
+def reference_datetime(
+    value: str, *, field_name: str = "cycle_reference_datetime"
+) -> datetime:
+    validate_reference_precision(value, field_name=field_name)
     match = REDUCED_FRACTION_PATTERN.fullmatch(value)
     try:
         parsed = datetime_fromisoformat_preserving_offset(value.replace("Z", "+00:00"))
@@ -105,20 +109,22 @@ def reference_datetime(value: str) -> datetime:
     return parsed.replace(microsecond=0) + timedelta(microseconds=micros)
 
 
-def reference_epoch(value: str) -> tuple[str, float]:
-    validate_reference_precision(value)
+def reference_epoch(
+    value: str, *, field_name: str = "cycle_reference_datetime"
+) -> tuple[str, float]:
+    validate_reference_precision(value, field_name=field_name)
     leap = reference_leap_second(value)
     if leap is not None:
         return leap.utc_label, leap.tt.as_float()
-    moment = reference_datetime(value)
+    moment = reference_datetime(value, field_name=field_name)
     if moment.utcoffset() is None:
-        raise ValueError("cycle_reference_datetime 必须带明确时区或UTC偏移")
+        raise ValueError(f"{field_name} 必须带明确时区或UTC偏移")
     moment = moment.astimezone(timezone.utc)
     if not 1800 <= moment.year <= 2600:
-        raise ValueError("cycle_reference_datetime 的UTC年份须在1800至2600之间")
+        raise ValueError(f"{field_name} 的UTC年份须在1800至2600之间")
     tt = ephemeris_time(moment).jd_tt
     if tt is None:
-        raise ValueError("cycle_reference_datetime 无可用TT")
+        raise ValueError(f"{field_name} 无可用TT")
     return moment.isoformat(), tt
 
 
@@ -164,17 +170,15 @@ def _derive_body_contacts(
     target_exact = Fraction(target)
     contacts: list[dict[str, Any]] = []
     end = birth_tt + HORIZON_DAYS
-    model: str | None = None
+    observed_models: set[str] = set()
     first: Row | None = None
 
     def at(t: float) -> Row:
-        nonlocal model
         row = read(t)
         actual = position_flag_model(int(row[3]))
         if require_swiss_files and actual != "swieph":
             raise EphemerisSourceError("required_swiss_backend_unavailable")
-        if model is None:
-            model = actual
+        observed_models.add(actual)
         return row
 
     def crossing(left: Row, lp: Fraction, right: Row, rp: Fraction) -> dict[str, Any]:
@@ -231,16 +235,26 @@ def _derive_body_contacts(
             left, phase = right, right_phase
         status = "sampled_search_completed"
         failure = None
+    except EphemerisSourceError:
+        raise
     except Exception as exc:
         status = "unavailable" if first is None else "partial"
         failure = {"reason": str(exc)}
+
+    if not observed_models:
+        reported_model: str | None = None
+    elif len(observed_models) == 1:
+        reported_model = next(iter(observed_models))
+    else:
+        reported_model = "+".join(sorted(observed_models))
 
     return {
         "body": body,
         "target_arc_degrees": target,
         "birth_jd_tt": birth_tt,
         "natal_longitude": first[1] if first is not None else None,
-        "native_return_flag_model": model,
+        "native_return_flag_model": reported_model,
+        "observed_ephemeris_models": sorted(observed_models),
         "status": status,
         "failure": failure,
         "contacts": contacts,

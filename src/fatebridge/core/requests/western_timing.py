@@ -390,7 +390,7 @@ class WesternDecennialsRequest(WesternTimingBaseRequest):
     )
     decennial_order_type: Literal["zodiacal", "chaldean"] = Field(
         default="zodiacal",
-        description="Subperiod planetary sequence: zodiacal (default) or chaldean.",
+        description="Planetary sequence for L1 major periods and subperiods: zodiacal (default) or chaldean.",
     )
     decennial_calendar_type: Literal["calendar_360", "calendar_365_25"] = Field(
         default="calendar_360",

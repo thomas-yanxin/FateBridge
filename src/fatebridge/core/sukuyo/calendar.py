@@ -1106,8 +1106,13 @@ def day_evidence(
             target_year if target_year is not None else int(context["lunar_year"])
         )
         if resolved_target_year < birth_year:
+            msg = (
+                f"显式传入的 target_year ({resolved_target_year}) 不能早于出生年 ({birth_year})。"
+                if target_year is not None
+                else "目标农历流年早于出生年（当前日期仍在农历年前），请显式传入 target_year。"
+            )
             raise ParameterError(
-                "目标农历流年早于出生年（当前日期仍在农历年前），请显式传入 target_year。",
+                msg,
                 [{"path": "target_year", "code": "invalid_target_year"}],
             )
         result["kuyou_annual"] = kuyou_annual_star(birth_year, resolved_target_year)

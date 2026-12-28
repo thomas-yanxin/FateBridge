@@ -432,7 +432,7 @@ SPECS: list[ToolSpec] = [
         omit_views={
             "dongwei": OmitView(
                 paths=("dongwei_daxian.periods",),
-                purpose="展开 106 年洞微大限起限童限与十二宫限段明细。",
+                purpose="展开 100.5 年（百年零六月）洞微百六限起限童限与十二宫限段明细。",
                 unomit_when=has_time_window,
             ),
             "reference_chart": OmitView(

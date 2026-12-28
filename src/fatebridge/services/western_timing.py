@@ -115,7 +115,11 @@ def calculate_western_timing_analysis(
     if (
         techniques is None or "firdaria" in techniques
     ) and firdaria_year_basis == "calendar_anniversary":
-        validate_calendar_firdaria_inputs(birth_info, resolved_analysis_datetime)
+        validate_calendar_firdaria_inputs(
+            birth_info,
+            resolved_analysis_datetime,
+            birth_disambiguated=birth_utc_offset is not None,
+        )
     return build_western_timing_payload(
         birth_info,
         analysis_datetime=resolved_analysis_datetime,
@@ -502,7 +506,11 @@ def _run_timing_tool(
     )
     if tool_name == "firdaria" and firdaria_year_basis == "calendar_anniversary":
         assert isinstance(birth_info, AstroBirthInfo)
-        validate_calendar_firdaria_inputs(birth_info, resolved_analysis_datetime)
+        validate_calendar_firdaria_inputs(
+            birth_info,
+            resolved_analysis_datetime,
+            birth_disambiguated=birth_utc_offset is not None,
+        )
     return build_western_timing_tool_payload(
         birth_info,
         tool_name=tool_name,

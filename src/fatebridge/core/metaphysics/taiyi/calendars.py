@@ -706,7 +706,8 @@ def period_frame(
         }
 
     hour_slot, ke_in_hour = double_hour_ke_slot(target_clock)
-    hour_accum = hour_slot - double_hour_slot(anchor_clock) + 1
+    anchor_slot, anchor_ke_in_hour = double_hour_ke_slot(anchor_clock)
+    hour_accum = hour_slot - anchor_slot + 1
     if hour_accum < 1:
         raise ValueError("太乙时/分计的时钟序列早于所选至点")
     if mode == "hour":
@@ -719,7 +720,11 @@ def period_frame(
             "target_clock": target_clock,
         }
     if mode == "minute":
-        minute_accum = (hour_accum - 1) * 8 + ke_in_hour + 1
+        minute_accum = (
+            (hour_slot * 8 + ke_in_hour) - (anchor_slot * 8 + anchor_ke_in_hour) + 1
+        )
+        if minute_accum < 1:
+            raise ValueError("太乙分计的时钟序列早于所选至点")
         return {
             "accumulation": minute_accum,
             "yin": term.name == "夏至",

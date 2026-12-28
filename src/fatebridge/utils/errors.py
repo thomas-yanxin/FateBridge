@@ -123,7 +123,7 @@ class EphemerisSourceError(DomainSourceError, ValueError):
     """Safe, enumerated data-consistency failure; no paths or personal input."""
 
     MESSAGES = {
-        "solar_native_unavailable": "Selected native solar model could not solve the requested crossing; no linear approximation is returned",
+        "solar_native_unavailable": "Selected native solar model could not solve the requested crossing (years >3002 without Swiss files require DE441 via 'fatebridge fetch-data de441'); no linear approximation is returned",
         "solar_native_context_unavailable": "Native solar refinement could not verify its actual compressed-file source contexts",
         "solar_term_source_unverified": "Solar-term crossing lacks a verified current model and source record; no approximate boundary is returned",
         "earth_attitude_model_unavailable": "Native nutation and obliquity required for Earth attitude are unavailable",

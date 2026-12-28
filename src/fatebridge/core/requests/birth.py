@@ -782,6 +782,21 @@ class RequiredBirthLocationMixin(BaseModel):
                 )
                 if allow_geocentric:
                     return self
+                if (
+                    lon is None
+                    and lat is None
+                    and (
+                        getattr(self, "birth_time_unknown", False)
+                        or getattr(self, "birth_time_window", None) is not None
+                    )
+                    and not getattr(self, "use_true_solar_time", False)
+                    and not (getattr(self, "birth_timezone", None) or "").strip()
+                ):
+                    raise PydanticCustomError(
+                        "missing_timezone",
+                        "未知出生时辰且省略坐标时，请提供 birth_timezone（或提供 birth_place）",
+                        {"path": "birth_timezone"},
+                    )
                 missing_path = "birth_longitude" if lon is None else "birth_latitude"
                 raise PydanticCustomError(
                     "missing_coordinates",
