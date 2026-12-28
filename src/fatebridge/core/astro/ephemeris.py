@@ -26,6 +26,7 @@ from fatebridge.core.astro.orbits import (
 from fatebridge.core.astro.physical_sources import (
     PhysicalEphemerisTrace,
     assert_physical_configuration,
+    capture_file_data_slots,
 )
 from fatebridge.core.astro.profiles import (
     native_factor_model,
@@ -265,10 +266,7 @@ def _swisseph_planet_state(
             if physical and flag >= 0 and getter is not None:
                 m_tmp = runtime.ephemeris_model_from_retflag(flag)
                 if m_tmp in {"swieph", "jpl"}:
-                    captured_file_data = [
-                        (slot, *getter(slot))
-                        for slot in ((0,) if m_tmp == "jpl" else (0, 1, 2))
-                    ]
+                    captured_file_data = capture_file_data_slots(getter, m_tmp)
     except EphemerisSourceError:
         raise
     except runtime.native_ephemeris_errors() as error:
@@ -303,10 +301,9 @@ def _swisseph_planet_state(
                 if physical and eq_flag >= 0 and getter is not None:
                     eq_m_tmp = runtime.ephemeris_model_from_retflag(eq_flag)
                     if eq_m_tmp in {"swieph", "jpl"}:
-                        captured_eq_file_data = [
-                            (slot, *getter(slot))
-                            for slot in ((0,) if eq_m_tmp == "jpl" else (0, 1, 2))
-                        ]
+                        captured_eq_file_data = capture_file_data_slots(
+                            getter, eq_m_tmp
+                        )
         except EphemerisSourceError:
             raise
         except runtime.native_ephemeris_errors() as error:

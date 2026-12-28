@@ -47,6 +47,10 @@ from fatebridge.core.bazi.relations import (
     collect_target_branch_relations,
 )
 from fatebridge.core.bazi.shensha import timing_shensha
+from fatebridge.core.execution_context import (
+    ephemeris_model_observation_scope,
+    record_observed_ephemeris_model,
+)
 from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.data import (
@@ -343,33 +347,37 @@ def _calculate_liuyue_cached(
     target_clock: ZonedCalendar,
     timezone_name: str,
     _solar_environment: tuple[Any, ...] = (),
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], tuple[str, ...]]:
     local_target_date = target_clock.require_datetime()
-    bazi_year = get_bazi_year(local_target_date, timezone_name)
-    month_context = get_bazi_month_context(local_target_date, timezone_name)
+    with ephemeris_model_observation_scope() as observed:
+        bazi_year = get_bazi_year(local_target_date, timezone_name)
+        month_context = get_bazi_month_context(local_target_date, timezone_name)
     liuyue_stem, liuyue_branch = BaZiCalendar.calculate_month_pillar_by_branch(
         bazi_year, str(month_context["branch"])
     )
     stem_element, stem_polarity = STEM_ELEMENTS[liuyue_stem]
-    return {
-        "year": local_target_date.year,
-        "month": local_target_date.month,
-        "day": local_target_date.day,
-        "analysis_datetime": local_target_date.strftime("%Y-%m-%d %H:%M:%S"),
-        "bazi_year": bazi_year,
-        "stem": liuyue_stem,
-        "branch": liuyue_branch,
-        "pillar": f"{liuyue_stem}{liuyue_branch}",
-        "element": ELEMENT_TO_EN[stem_element],
-        "polarity": stem_polarity.name.lower(),
-        "nayin": get_nayin(liuyue_stem, liuyue_branch),
-        "solar_term_window": {
-            "start_term": month_context["start_term"],
-            "next_term": month_context["next_term"],
-            "days_since_start": month_context["days_since_start"],
-            "days_until_next": month_context["days_until_next"],
+    return (
+        {
+            "year": local_target_date.year,
+            "month": local_target_date.month,
+            "day": local_target_date.day,
+            "analysis_datetime": local_target_date.strftime("%Y-%m-%d %H:%M:%S"),
+            "bazi_year": bazi_year,
+            "stem": liuyue_stem,
+            "branch": liuyue_branch,
+            "pillar": f"{liuyue_stem}{liuyue_branch}",
+            "element": ELEMENT_TO_EN[stem_element],
+            "polarity": stem_polarity.name.lower(),
+            "nayin": get_nayin(liuyue_stem, liuyue_branch),
+            "solar_term_window": {
+                "start_term": month_context["start_term"],
+                "next_term": month_context["next_term"],
+                "days_since_start": month_context["days_since_start"],
+                "days_until_next": month_context["days_until_next"],
+            },
         },
-    }
+        tuple(sorted(observed)),
+    )
 
 
 @lru_cache(maxsize=4096)
@@ -407,7 +415,7 @@ def _calculate_liuri_cached(
     timezone_name: str,
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     _solar_environment: tuple[Any, ...] = (),
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], tuple[str, ...]]:
     local_target_date = target_clock.require_datetime()
     liuri_stem, liuri_branch = BaZiCalendar.calculate_day_pillar(
         local_target_date.year,
@@ -429,7 +437,8 @@ def _calculate_liuri_cached(
         or effective_day != local_target_date.day
     )
     stem_element, stem_polarity = STEM_ELEMENTS[liuri_stem]
-    month_context = get_bazi_month_context(local_target_date, timezone_name)
+    with ephemeris_model_observation_scope() as observed:
+        month_context = get_bazi_month_context(local_target_date, timezone_name)
     weekday_names = [
         "monday",
         "tuesday",
@@ -439,28 +448,31 @@ def _calculate_liuri_cached(
         "saturday",
         "sunday",
     ]
-    return {
-        "year": local_target_date.year,
-        "month": local_target_date.month,
-        "day": local_target_date.day,
-        "analysis_datetime": local_target_date.strftime("%Y-%m-%d %H:%M:%S"),
-        "effective_date": f"{effective_year:04d}-{effective_month:02d}-{effective_day:02d}",
-        "late_zi_rollover_applied": applied_late_zi_rollover,
-        "zi_hour_policy": zi_hour_policy,
-        "stem": liuri_stem,
-        "branch": liuri_branch,
-        "pillar": f"{liuri_stem}{liuri_branch}",
-        "element": ELEMENT_TO_EN[stem_element],
-        "polarity": stem_polarity.name.lower(),
-        "nayin": get_nayin(liuri_stem, liuri_branch),
-        "weekday": weekday_names[local_target_date.weekday()],
-        "solar_term_window": {
-            "start_term": month_context["start_term"],
-            "next_term": month_context["next_term"],
-            "days_since_start": month_context["days_since_start"],
-            "days_until_next": month_context["days_until_next"],
+    return (
+        {
+            "year": local_target_date.year,
+            "month": local_target_date.month,
+            "day": local_target_date.day,
+            "analysis_datetime": local_target_date.strftime("%Y-%m-%d %H:%M:%S"),
+            "effective_date": f"{effective_year:04d}-{effective_month:02d}-{effective_day:02d}",
+            "late_zi_rollover_applied": applied_late_zi_rollover,
+            "zi_hour_policy": zi_hour_policy,
+            "stem": liuri_stem,
+            "branch": liuri_branch,
+            "pillar": f"{liuri_stem}{liuri_branch}",
+            "element": ELEMENT_TO_EN[stem_element],
+            "polarity": stem_polarity.name.lower(),
+            "nayin": get_nayin(liuri_stem, liuri_branch),
+            "weekday": weekday_names[local_target_date.weekday()],
+            "solar_term_window": {
+                "start_term": month_context["start_term"],
+                "next_term": month_context["next_term"],
+                "days_since_start": month_context["days_since_start"],
+                "days_until_next": month_context["days_until_next"],
+            },
         },
-    }
+        tuple(sorted(observed)),
+    )
 
 
 def _format_solar_term_timestamp(term: SolarTerm) -> str:
@@ -661,13 +673,14 @@ class TimingAnalysis:
             target_date or datetime(target_year, target_month, target_day),
             timezone_name,
         )
-        return _copy_timing_info(
-            _calculate_liuyue_cached(
-                ZonedCalendar.from_datetime(local_target_date),
-                timezone_name,
-                get_solar_term_environment_key(year=local_target_date.year),
-            )
+        payload, observed_models = _calculate_liuyue_cached(
+            ZonedCalendar.from_datetime(local_target_date),
+            timezone_name,
+            get_solar_term_environment_key(year=local_target_date.year),
         )
+        for model in observed_models:
+            record_observed_ephemeris_model(model)
+        return _copy_timing_info(payload)
 
     @staticmethod
     def _next_supported_analysis_anchor(
@@ -786,14 +799,15 @@ class TimingAnalysis:
         zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     ) -> dict[str, Any]:
         local_target_date = localize_datetime(target_date, timezone_name)
-        return _copy_timing_info(
-            _calculate_liuri_cached(
-                ZonedCalendar.from_datetime(local_target_date),
-                timezone_name,
-                zi_hour_policy,
-                get_solar_term_environment_key(year=local_target_date.year),
-            )
+        payload, observed_models = _calculate_liuri_cached(
+            ZonedCalendar.from_datetime(local_target_date),
+            timezone_name,
+            zi_hour_policy,
+            get_solar_term_environment_key(year=local_target_date.year),
         )
+        for model in observed_models:
+            record_observed_ephemeris_model(model)
+        return _copy_timing_info(payload)
 
     @staticmethod
     def calculate_liushi(

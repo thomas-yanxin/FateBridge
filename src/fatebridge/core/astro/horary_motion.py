@@ -486,6 +486,9 @@ def native_lunar_contacts(subject: Any) -> dict[str, Any]:
             *result["ambiguous_boundary_contacts"],
         ]:
             epoch = event.get("julian_day_tt", event.get("sign_exit_julian_day_tt"))
+            if epoch is None:
+                event["datetime_utc"] = None
+                continue
             try:
                 event["datetime_utc"] = utc_from_tt(epoch)[0]
             except EphemerisSourceError:

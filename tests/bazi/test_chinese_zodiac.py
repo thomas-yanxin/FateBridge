@@ -157,3 +157,34 @@ def test_chinese_zodiac_lichun_day_omitted_birth_hour_returns_partial() -> None:
     assert out["coverage"]["lichun_boundary_time_sensitive"] is True
     assert out["coverage"]["birth_time_unknown"] is True
     assert len(out["lichun_candidates"]) == 2
+
+
+def test_chinese_zodiac_cold_and_warm_solar_cache_emit_identical_metadata() -> None:
+    """Warm solar-term cache hits replay ephemeris model observations identically to cold runs."""
+    import json
+
+    from fatebridge.core.almanac import get_solar_terms_for_year
+
+    payload = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_minute": 30,
+        "birth_timezone": "Asia/Shanghai",
+        "analysis_year": 2026,
+    }
+    get_solar_terms_for_year.cache_clear()
+    cold = fatebridge.run("chinese_zodiac", payload)
+    warm = fatebridge.run("chinese_zodiac", payload)
+    assert cold["run_metadata"] == warm["run_metadata"]
+    assert json.dumps(cold, sort_keys=True, ensure_ascii=False) == json.dumps(
+        warm, sort_keys=True, ensure_ascii=False
+    )
+
+    get_solar_terms_for_year.cache_clear()
+    cold_audit = fatebridge.run("chinese_zodiac", payload, include=["audit"])
+    warm_audit = fatebridge.run("chinese_zodiac", payload, include=["audit"])
+    assert cold_audit["run_metadata"].get("ephemeris_model") == warm_audit[
+        "run_metadata"
+    ].get("ephemeris_model")

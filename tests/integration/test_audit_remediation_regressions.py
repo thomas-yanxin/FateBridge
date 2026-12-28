@@ -20,7 +20,7 @@ import fatebridge
 from fatebridge.core.contracts.bazi import BaziBirthChartOutput, BaziTimingOutput
 from fatebridge.core.contracts.ziwei import ZiweiBirthChartOutput
 
-CLI = str(Path(sys.executable).with_name("fatebridge"))
+CLI_CMD = [sys.executable, "-m", "fatebridge.cli"]
 
 
 def _iso(text: str) -> datetime:
@@ -1005,19 +1005,19 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
         encoding="utf-8",
     )
     br = subprocess.run(
-        [CLI, "batch", "--request-file", str(cap_req), "--out", str(cap_out)],
+        [*CLI_CMD, "batch", "--request-file", str(cap_req), "--out", str(cap_out)],
         capture_output=True,
         text=True,
         check=True,
     )
     assert br.returncode == 0
     r_bare = subprocess.run(
-        [CLI, "read", str(cap_out), "--fields", "dayun"],
+        [*CLI_CMD, "read", str(cap_out), "--fields", "dayun"],
         capture_output=True,
         text=True,
     )
     r_star = subprocess.run(
-        [CLI, "read", str(cap_out), "--fields", "*.dayun"],
+        [*CLI_CMD, "read", str(cap_out), "--fields", "*.dayun"],
         capture_output=True,
         text=True,
     )
@@ -1032,7 +1032,7 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
 
     # Ambiguous dotted path (dayun.status is valid as both prefixed and inner).
     r_amb = subprocess.run(
-        [CLI, "read", str(cap_out), "--fields", "dayun.status"],
+        [*CLI_CMD, "read", str(cap_out), "--fields", "dayun.status"],
         capture_output=True,
         text=True,
     )
@@ -1068,7 +1068,7 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
         encoding="utf-8",
     )
     sr = subprocess.run(
-        [CLI, "batch", "--request-file", str(stop_req), "--out", str(stop_out)],
+        [*CLI_CMD, "batch", "--request-file", str(stop_req), "--out", str(stop_out)],
         capture_output=True,
         text=True,
     )
@@ -1094,13 +1094,15 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
         encoding="utf-8",
     )
     subprocess.run(
-        [CLI, "batch", "--request-file", str(err_req), "--out", str(err_out)],
+        [*CLI_CMD, "batch", "--request-file", str(err_req), "--out", str(err_out)],
         capture_output=True,
         text=True,
     )
-    r_err0 = subprocess.run([CLI, "read", str(err_out)], capture_output=True, text=True)
+    r_err0 = subprocess.run(
+        [*CLI_CMD, "read", str(err_out)], capture_output=True, text=True
+    )
     r_err2 = subprocess.run(
-        [CLI, "read", str(err_out), "e1", "e2"], capture_output=True, text=True
+        [*CLI_CMD, "read", str(err_out), "e1", "e2"], capture_output=True, text=True
     )
     assert r_err0.returncode == 1 and r_err2.returncode == 1
 
@@ -1117,7 +1119,7 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
     )
     bz_file.write_text(json.dumps(bz_saved, ensure_ascii=False), encoding="utf-8")
     r_om = subprocess.run(
-        [CLI, "read", str(bz_file), "--fields", "timing_overview"],
+        [*CLI_CMD, "read", str(bz_file), "--fields", "timing_overview"],
         capture_output=True,
         text=True,
     )

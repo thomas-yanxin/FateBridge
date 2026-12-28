@@ -48,7 +48,10 @@ from fatebridge.core.ephemeris_runtime import (
     solcross_tt,
     swe,
 )
-from fatebridge.core.execution_context import current_datetime
+from fatebridge.core.execution_context import (
+    current_datetime,
+    record_observed_ephemeris_model,
+)
 from fatebridge.core.solar_term_runtime import solar_term_cache_context
 from fatebridge.utils.civil_time import (
     CivilPoint,
@@ -995,6 +998,11 @@ def get_solar_term(
     return term
 
 
+def _record_solar_term_models(terms: Sequence[SolarTerm]) -> None:
+    for term in terms:
+        record_observed_ephemeris_model(term.ephemeris_model)
+
+
 def _solar_terms_for_context_year(
     year: int,
     timezone_name: str,
@@ -1016,6 +1024,7 @@ def _solar_terms_for_context_year(
             _get_solar_terms_for_year_cached.cache_clear()
             continue
         if solar_term_cache_context(swe, year=context_year) == context:
+            _record_solar_term_models(terms)
             return terms
         _get_solar_terms_for_year_cached.cache_clear()
     raise RuntimeError("星历数据在节气求解期间持续变化，请待安装完成后重试")
@@ -1059,6 +1068,8 @@ def _solar_terms_for_context_years(
             solar_term_cache_context(swe, year=rep_year) == ctx
             for rep_year, ctx in bucket_contexts.values()
         ):
+            for terms in results:
+                _record_solar_term_models(terms)
             return results
         _get_solar_terms_for_year_cached.cache_clear()
     raise RuntimeError("星历数据在节气求解期间持续变化，请待安装完成后重试")

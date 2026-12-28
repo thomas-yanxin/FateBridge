@@ -19,6 +19,10 @@ from fatebridge.core.bazi.policies import (
     DutyProfile,
     ZiHourPolicy,
 )
+from fatebridge.core.execution_context import (
+    ephemeris_model_observation_scope,
+    record_observed_ephemeris_model,
+)
 from fatebridge.utils.civil_time import (
     NominalClockLabel,
     ZonedCalendar,
@@ -330,12 +334,19 @@ class BaZiCalendar:
         timezone_name: str,
         zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
         _solar_environment: tuple[Any, ...] = (),
-    ) -> tuple[tuple[str, str], tuple[str, str], tuple[str, str], tuple[str, str]]:
+    ) -> tuple[
+        tuple[str, str],
+        tuple[str, str],
+        tuple[str, str],
+        tuple[str, str],
+        tuple[str, ...],
+    ]:
         year, month, day = label.date_parts
         hour = label.time_parts[0]
         civil_datetime = civil_calendar.require_datetime()
-        bazi_year = get_bazi_year(civil_datetime, timezone_name)
-        month_context = get_bazi_month_context(civil_datetime, timezone_name)
+        with ephemeris_model_observation_scope() as observed:
+            bazi_year = get_bazi_year(civil_datetime, timezone_name)
+            month_context = get_bazi_month_context(civil_datetime, timezone_name)
         month_branch = str(month_context["branch"])
         return (
             cls.calculate_year_pillar(bazi_year),
@@ -346,6 +357,7 @@ class BaZiCalendar:
             cls.calculate_hour_pillar(
                 year, month, day, hour, zi_hour_policy=zi_hour_policy
             ),
+            tuple(sorted(observed)),
         )
 
     @classmethod
@@ -371,7 +383,7 @@ class BaZiCalendar:
                 raise ValueError("名义日时钟须另附真实民用时刻，不能反推年月交节")
             civil_input = civil_datetime
         civil = localize_datetime(civil_input, timezone_name)
-        year_pillar, month_pillar, day_pillar, hour_pillar = (
+        year_pillar, month_pillar, day_pillar, hour_pillar, observed_models = (
             cls._get_four_pillars_cached(
                 label,
                 ZonedCalendar.from_datetime(civil),
@@ -380,6 +392,8 @@ class BaZiCalendar:
                 get_solar_term_environment_key(year=civil.year),
             )
         )
+        for model in observed_models:
+            record_observed_ephemeris_model(model)
         return {
             "year": year_pillar,
             "month": month_pillar,

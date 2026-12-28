@@ -9,7 +9,7 @@ atomic read set. File sizes and DE headers do not certify positional accuracy.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -37,6 +37,18 @@ def _file_stat(path: Path) -> tuple[int, int, int, int]:
 def assert_physical_configuration(selected: str | None) -> None:
     if configured_ephemeris_path() != selected:
         raise EphemerisSourceError("physical_configuration_changed")
+
+
+def capture_file_data_slots(
+    getter: Callable[[int], tuple[str, float, float, int]],
+    model: str,
+) -> list[tuple[int, str, float, float, int]]:
+    """Snapshot Swiss Ephemeris file slot metadata for the active model."""
+    rows: list[tuple[int, str, float, float, int]] = []
+    for slot in (0,) if model == "jpl" else (0, 1, 2):
+        filename, start, end, de_number = getter(slot)
+        rows.append((slot, filename, start, end, de_number))
+    return rows
 
 
 class PhysicalEphemerisTrace:
@@ -82,10 +94,7 @@ class PhysicalEphemerisTrace:
                 slot_rows = list(file_data)
             else:
                 assert getter is not None
-                slot_rows = [
-                    (slot, *getter(slot))
-                    for slot in ((0,) if model == "jpl" else (0, 1, 2))
-                ]
+                slot_rows = capture_file_data_slots(getter, model)
             for slot, filename, start, end, de_number in slot_rows:
                 if not filename:
                     continue
