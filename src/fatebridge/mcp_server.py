@@ -52,10 +52,7 @@ _INTENT_HINT = "|".join(get_args(Intent))
 _TRADITION_HINT = "|".join(get_args(Tradition))
 _INPUT_MODE_HINT = "|".join(get_args(InputMode))
 
-MCP_INSTRUCTIONS = (
-    "FateBridge deterministic calculation MCP server. "
-    "Call discover_tools() before calculations."
-)
+MCP_INSTRUCTIONS = ""
 
 
 def protocol_result(payload: "ServiceResult", *, failed: bool) -> ToolResult:

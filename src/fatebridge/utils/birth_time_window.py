@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 from pydantic_core import PydanticCustomError
 
-_HHMM_RE = re.compile(r"^(\d{2}):(\d{2})$")
+_HHMM_RE = re.compile(r"([0-9]{2}):([0-9]{2})")
 
 # Partition a single solar calendar day [00:00, 23:59] into 13 non-overlapping
 # shichen slices so early-Zi [00:00, 00:59] and late-Zi [23:00, 23:59] stay
@@ -31,7 +31,7 @@ _SHICHEN_SLICES: tuple[tuple[str, str, str, int, int, bool], ...] = (
 
 def parse_hhmm_minutes(text: str, *, path: str = "birth_time_window") -> int:
     """Parse strict HH:MM (00:00–23:59) into minutes since midnight."""
-    match = _HHMM_RE.match(text)
+    match = _HHMM_RE.fullmatch(text)
     if match is None:
         raise PydanticCustomError(
             "invalid_birth_time_window_format",

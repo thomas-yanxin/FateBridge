@@ -286,4 +286,4 @@ uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrit
 uv run --extra dev python scripts/run_ci_checks.py --full
 ```
 
-When reporting convention bugs or opening pull requests, attach primary-source citations or reproducible input charts. Review [project conventions](AGENTS.md) and [package configuration](pyproject.toml) before editing, and report security vulnerabilities privately under [the security policy](SECURITY.md). Project code uses [the Apache-2.0 license](LICENSE), and third-party notices appear in [the third-party notices](NOTICE).
+When reporting convention bugs or opening pull requests, attach primary-source citations or reproducible input charts. Review [package configuration](pyproject.toml) before editing, and report security vulnerabilities privately under [the security policy](SECURITY.md). Project code uses [the Apache-2.0 license](LICENSE), and third-party notices appear in [the third-party notices](NOTICE).

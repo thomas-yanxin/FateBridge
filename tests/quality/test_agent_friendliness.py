@@ -656,9 +656,8 @@ def test_natural_query_ranking_and_empty_miss() -> None:
 async def test_mcp_instructions_and_discover_tools_schema_expose_all_facets_within_budget() -> (
     None
 ):
-    """MCP_INSTRUCTIONS stays compact and discover_tools schema exposes all facets within wire_size < 6,500."""
-    assert len(MCP_INSTRUCTIONS.encode("utf-8")) <= 650
-    assert "return_*" not in MCP_INSTRUCTIONS
+    """MCP_INSTRUCTIONS stays empty after ablation and discover_tools schema exposes all facets within wire_size < 6,500."""
+    assert MCP_INSTRUCTIONS == ""
 
     async with Client(cached_mcp_app()) as client:
         tools = await client.list_tools()

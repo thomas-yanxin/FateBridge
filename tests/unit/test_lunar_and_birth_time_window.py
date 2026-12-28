@@ -995,3 +995,24 @@ def test_lunar_conversion_marks_date_skipped_in_reference_zone() -> None:
     assert converted["solar_date"] == "2011-12-30"
     candidate = converted["candidates"][0]
     assert candidate["timezone_advisory"]["code"] == "nonexistent_local_date"
+
+
+def test_birth_time_window_rejects_trailing_newline_and_non_ascii_digits() -> None:
+    from pydantic_core import PydanticCustomError
+
+    from fatebridge.utils.birth_time_window import (
+        parse_hhmm_minutes,
+        validate_birth_time_window,
+    )
+
+    assert parse_hhmm_minutes("00:00") == 0
+    assert parse_hhmm_minutes("23:59") == 1439
+    assert validate_birth_time_window(["00:00", "23:59"]) == ("00:00", "23:59")
+
+    for bad in ("08:00\n", " 08:00", "０８:００", "٠٨:٠٠"):
+        with pytest.raises(PydanticCustomError):
+            parse_hhmm_minutes(bad)
+        with pytest.raises(PydanticCustomError):
+            validate_birth_time_window([bad, "12:00"])
+        with pytest.raises(PydanticCustomError):
+            validate_birth_time_window(["08:00", bad])

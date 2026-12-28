@@ -114,12 +114,38 @@ def test_rest_and_mcp_counts_are_plausible() -> None:
 
 
 def test_documented_test_commands_reference_existing_files() -> None:
-    """Keep copyable validation commands usable in README.md."""
-    text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    paths = set(re.findall(r"tests/[A-Za-z0-9_./-]+\.py", text))
-    assert paths, "README.md 未列出验证测试"
-    missing = sorted(p for p in paths if not (REPO_ROOT / p).is_file())
-    assert not missing, f"README.md 引用了不存在的测试：{missing}"
+    """Keep copyable validation commands usable in README.md and README.en.md."""
+    for rel_path in ("README.md", "README.en.md"):
+        text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        paths = set(re.findall(r"tests/[A-Za-z0-9_./-]+\.py", text))
+        assert paths, f"{rel_path} 未列出验证测试"
+        missing = sorted(p for p in paths if not (REPO_ROOT / p).is_file())
+        assert not missing, f"{rel_path} 引用了不存在的测试：{missing}"
+
+
+def test_readme_place_counts_match_sqlite_index() -> None:
+    """Verify offline place counts in README.md and README.en.md match places.sqlite."""
+    import sqlite3
+
+    db_path = REPO_ROOT / "src" / "fatebridge" / "data" / "places" / "places.sqlite"
+    with sqlite3.connect(db_path) as conn:
+        total = int(conn.execute("SELECT COUNT(*) FROM places").fetchone()[0])
+        cn = int(
+            conn.execute("SELECT COUNT(*) FROM places WHERE country = 'CN'").fetchone()[
+                0
+            ]
+        )
+        non_cn = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM places WHERE country != 'CN'"
+            ).fetchone()[0]
+        )
+    assert cn + non_cn == total
+    expected_tokens = (f"{total:,}", f"{cn:,}", f"{non_cn:,}")
+    for rel_path in ("README.md", "README.en.md"):
+        text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        for token in expected_tokens:
+            assert token in text, f"{rel_path}: missing place count {token}"
 
 
 def test_readme_capability_table_family_counts_match_catalog() -> None:

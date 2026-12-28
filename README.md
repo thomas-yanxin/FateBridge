@@ -286,4 +286,4 @@ uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrit
 uv run --extra dev python scripts/run_ci_checks.py --full
 ```
 
-提交针对计算口径的 Issue 或 Pull Request 时，请附上原始典籍出处、天文标准或可复现的输入参数。项目规范见[项目工程规范](AGENTS.md)与[包配置](pyproject.toml)，安全漏洞请按[安全报告流程](SECURITY.md)私下反馈。项目代码采用 [Apache-2.0 许可](LICENSE)，第三方数据与典籍声明见[第三方声明与出处文件](NOTICE)。
+提交针对计算口径的 Issue 或 Pull Request 时，请附上原始典籍出处、天文标准或可复现的输入参数。项目配置见[包配置](pyproject.toml)，安全漏洞请按[安全报告流程](SECURITY.md)私下反馈。项目代码采用 [Apache-2.0 许可](LICENSE)，第三方数据与典籍声明见[第三方声明与出处文件](NOTICE)。
