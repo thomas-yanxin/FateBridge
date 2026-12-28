@@ -1,5 +1,6 @@
 """Verified profile acquisition and cache discovery, independent of cwd."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 from fatebridge import fetch_ephe
 from fatebridge.core import ephemeris_installation as install
 from fatebridge.core import ephemeris_runtime
+from fatebridge.core.ephemeris_paths import MAX_EPHEMERIS_PATH_BYTES
 from fatebridge.core.fengshui.models import HousePeriod
 from tests.support.ephemeris_context import manifest_for_payloads
 
@@ -248,6 +250,9 @@ def test_explicit_project_dest_behind_user_dir_precedence_requires_explicit_path
     for name, data in payloads.items():
         (user_dir / name).write_bytes(data)
     project = tmp_path / "checkout/ephe"
+    monkeypatch.setattr(
+        fetch_ephe, "__file__", str(project.parent / "src/fatebridge/fetch_ephe.py")
+    )
     assert (
         fetch_ephe.main(
             [
@@ -260,7 +265,13 @@ def test_explicit_project_dest_behind_user_dir_precedence_requires_explicit_path
         == 0
     )
     assert install.verified_user_ephemeris_dir() == str(user_dir)
-    assert ephemeris_runtime.default_ephe_dir() == str(user_dir)
+    combined = f"{user_dir}{os.pathsep}{project}"
+    expected = (
+        combined
+        if len(os.fsencode(combined)) <= MAX_EPHEMERIS_PATH_BYTES
+        else str(user_dir)
+    )
+    assert ephemeris_runtime.default_ephe_dir() == expected
     assert "Set SE_EPHE_PATH" in capsys.readouterr().out
 
 
