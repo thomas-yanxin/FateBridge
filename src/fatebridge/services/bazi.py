@@ -31,7 +31,9 @@ from fatebridge.core.execution_context import active_default_omit_paths
 from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.services._eastern_window import (
     apply_candidate_clock,
+    candidate_clock_fields,
     resolve_eastern_birth_time_window,
+    window_counts,
 )
 from fatebridge.services.birth_context import (
     BirthComputationContext,
@@ -549,10 +551,7 @@ def calculate_bazi_birth(
             )
             cand_entries.append(
                 {
-                    "slot_id": cand["slot_id"],
-                    "shichen": cand["shichen"],
-                    "time_range": cand["time_range"],
-                    "overlap_range": cand["overlap_range"],
+                    **candidate_clock_fields(cand),
                     "four_pillars": cand_payload["four_pillars"],
                     "hour_pillar": cand_payload["four_pillars"]["hour"],
                     "day_master_strength": cand_payload["day_master"]["strength"],
@@ -740,7 +739,7 @@ def calculate_bazi_birth(
             "timing_overview": timing_overview,
             "birth_time_window": {
                 "window": [start_hm, end_hm],
-                "shichen_count": len(win_candidates),
+                **window_counts(win_candidates),
             },
             "unavailable_fields": unavail,
             "birth_time_window_candidates": cand_entries,

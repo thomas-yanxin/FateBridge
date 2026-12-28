@@ -199,8 +199,17 @@ def _build_candidate(
     if source is not None:
         candidate["conversion_source"] = source
 
+    from fatebridge.utils.civil_clock import local_interval_preimages
+
     tz = parse_timezone_name(timezone_name)
-    noon = datetime(solar_date.year, solar_date.month, solar_date.day, 12, 0, tzinfo=tz)
+    start = datetime.combine(solar_date, datetime.min.time())
+    if not local_interval_preimages(start, start + timedelta(days=1), tz):
+        candidate["timezone_advisory"] = {
+            "code": "nonexistent_local_date",
+            "message": f"{timezone_name} 跳过了该公历日，无法在当地选择这一天的钟时。",
+        }
+        return candidate
+    noon = start.replace(hour=12, tzinfo=tz)
     advisory = historical_timezone_advisory(noon, timezone_name)
     if advisory is not None:
         candidate["timezone_advisory"] = {

@@ -261,6 +261,13 @@ class WesternSpecializedChartRequest(SolarBirthClockFields):
         "birth_clock_basis != 'civil' requires chart_kind in {'thirteen_sector', 'hamburg_midpoint'} and omitting birth_timezone",
     )
 
+    birth_time: str | None = Field(
+        default=None,
+        description=(
+            "出生时刻简写。hellenistic 仅接受 HH:MM，须省略 birth_second，"
+            "即使为零也不可传。其他盘型接受 HH:MM 或 HH:MM:SS。"
+        ),
+    )
     chart_kind: Literal[
         "thirteen_sector", "hellenistic", "hamburg_midpoint", "harmonic"
     ] = Field(
@@ -400,7 +407,7 @@ class WesternSpecializedChartRequest(SolarBirthClockFields):
         ):
             raise PydanticCustomError(
                 "invalid_mode_parameters",
-                "birth_second 不适用于 chart_kind='hellenistic'",
+                "birth_second 不适用于 chart_kind='hellenistic'，简写请用 HH:MM",
                 {"path": "birth_second"},
             )
 
@@ -479,6 +486,7 @@ class WesternSpecializedChartRequest(SolarBirthClockFields):
 class AstroNatalChartRequest(AstroChartRequest):
     """Natal astrology chart request with optional apparent-solar position layer."""
 
+    birth_second: int = Field(default=0, ge=0, le=59, description="出生秒数 0–59")
     node_mode: Literal["mean", "true"] = Field(
         default="mean",
         description="Lunar node mode: 'mean' (default) or 'true' (osculating true node).",

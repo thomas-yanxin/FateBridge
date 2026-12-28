@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from typing import cast
+
+from pydantic import JsonValue
 
 from fatebridge.core.almanac import BAZI_MONTH_START_TERMS, get_solar_terms_for_year
 from fatebridge.core.solar_time import normalize_birth_time
@@ -32,6 +35,26 @@ class EasternWindowResolution:
     is_single_invariant: bool
     crosses_solar_term: bool
     solar_term_names: tuple[str, ...]
+
+
+def window_counts(candidates: Sequence[Mapping[str, object]]) -> dict[str, int]:
+    slots = {(c.get("effective_date"), c["shichen"]) for c in candidates}
+    return {"shichen_count": len(slots), "candidate_count": len(candidates)}
+
+
+def candidate_clock_fields(cand: Mapping[str, object]) -> dict[str, JsonValue]:
+    return {
+        key: cast(JsonValue, cand[key])
+        for key in (
+            "slot_id",
+            "shichen",
+            "time_range",
+            "overlap_range",
+            "effective_date",
+            "civil_samples",
+        )
+        if key in cand
+    }
 
 
 def _resolve_tz_name(person: PersonInfo) -> str:
@@ -533,6 +556,8 @@ def resolve_eastern_birth_time_window(
                 "branch_en": branch_en_by_slot.get(sl[0]),
                 "time_range": sl[2],
                 "overlap_range": f"{first_sol.strftime('%H:%M')}-{last_sol.strftime('%H:%M')}",
+                "effective_date": _sol_date.isoformat(),
+                "civil_samples": [items[0][0].isoformat(), items[-1][0].isoformat()],
                 "representative_hour": mid_dt.hour,
                 "representative_minute": mid_dt.minute,
                 "representative_second": mid_dt.second,

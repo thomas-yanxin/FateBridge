@@ -625,3 +625,85 @@ async def test_mcp_families_scoping_and_subprocess_cli_boundaries() -> None:
     assert doctor_scoped.payload.get("mcp", {}).get("ok") is True
     assert doctor_scoped.payload.get("mcp_tool_count") == 3
     assert doctor_scoped.payload.get("mcp_capability_count") == 1
+
+
+@pytest.mark.parametrize("option,expected", [("--help", 0), ("--bad-option", 2)])
+def test_api_cli_parses_options_before_listening(option: str, expected: int) -> None:
+    process = subprocess.run(
+        [sys.executable, "-m", "fatebridge.api", option],
+        env={
+            **os.environ,
+            "FATEBRIDGE_API_HOST": "127.0.0.1",
+            "FATEBRIDGE_API_PORT": "0",
+        },
+        timeout=10,
+        text=True,
+        capture_output=True,
+    )
+    assert process.returncode == expected
+    assert "fatebridge-api" in process.stdout + process.stderr
+
+
+def test_birth_clock_shorthand_advertises_only_supported_precision(
+    all_tool_specs: dict[str, dict[str, Any]],
+) -> None:
+    mismatches = []
+    for name, spec in all_tool_specs.items():
+        properties = spec["input_schema"]["properties"]
+        for field, details in properties.items():
+            if field.endswith("birth_time"):
+                seconds = field.removesuffix("time") + "second"
+                if seconds not in properties and "HH:MM:SS" in details.get(
+                    "description", ""
+                ):
+                    mismatches.append((name, field))
+    assert not mismatches
+
+
+def test_discovery_explains_timing_scope_and_age_calendar(
+    all_tool_specs: dict[str, dict[str, Any]],
+) -> None:
+    timing = all_tool_specs["bazi_timing"]["input_schema"]["properties"]
+    defaults = timing["analysis_year"]["description"]
+    assert all(
+        word in defaults for word in ("monthly", "15", "daily", "hourly", "as_of")
+    )
+    ziwei = all_tool_specs["ziwei_timing"]["input_schema"]["properties"]
+    birthday = ziwei["age_divide"]["description"]
+    assert all(word in birthday for word in ("lichun", "公历生日", "农历生日"))
+
+
+def test_discovery_explains_mode_specific_western_inputs(
+    all_tool_specs: dict[str, dict[str, Any]],
+) -> None:
+    specialized = all_tool_specs["western_specialized_chart"]["input_schema"][
+        "properties"
+    ]
+    precision = specialized["birth_time"]["description"]
+    assert "hellenistic" in precision and "HH:MM" in precision
+    bodies = all_tool_specs["sky_calendar"]["input_schema"]["properties"]["bodies"]
+    assert all(
+        x in bodies["description"] for x in ("event_types", "lunation", "eclipse")
+    )
+
+
+def test_eastern_window_describes_equal_and_distinct_endpoints(
+    all_tool_specs: dict[str, dict[str, Any]],
+) -> None:
+    for tool in (
+        "bazi_birth_chart",
+        "bazi_timing",
+        "ziwei_birth_chart",
+        "ziwei_timing",
+        "bazi_compatibility",
+        "ziwei_compatibility",
+    ):
+        fields = all_tool_specs[tool]["input_schema"]["properties"]
+        descriptions = [
+            field["description"]
+            for name, field in fields.items()
+            if name.endswith("birth_time_window")
+        ]
+        assert descriptions
+        for description in descriptions:
+            assert "HH:MM:00" in description and "结束分钟" in description

@@ -53,7 +53,6 @@ from fatebridge.utils.birth_input import PersonInfo, canonical_gender
 from fatebridge.utils.civil_time import utc_ordering_key
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.formatting import create_pillar_dict
-from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 from fatebridge.utils.timezones import parse_timezone_name
 
 
@@ -121,7 +120,8 @@ def calculate_liuren_gods(
     )
     if derivation is not None:
         liuren["birth_year_derivation"] = derivation
-        natal_branch = derivation["natal_branch"]
+    natal_branch = derivation["natal_branch"] if derivation is not None else None
+    if natal_branch is not None:
         apply_year_fate_emptiness(
             liuren["emptiness_evidence"],
             natal=natal_branch,
@@ -585,56 +585,18 @@ def calculate_jinkou_analysis(
     )
     derivation: dict[str, Any] | None = None
     if birth_date is not None:
-        analysis_moment = localize_datetime(seed.input_datetime, seed.timezone)
         derivation = derive_birth_year_fate_from_date(
             birth_date,
             seed.input_datetime.date(),
             analysis_datetime=seed.input_datetime,
             boundary=year_boundary_policy,
             timezone_name=seed.timezone,
+            birth_year_ganzhi=birth_year_ganzhi,
+            natal_branch=natal_branch_zh,
+            year_fate_age=year_fate_age,
         )
-        if (
-            birth_year_ganzhi is not None
-            and birth_year_ganzhi != derivation["birth_year_ganzhi"]
-        ):
-            raise ParameterError(
-                "birth_year_ganzhi 与按 birth_date 换算的出生年干支冲突",
-                [
-                    {
-                        "path": "birth_year_ganzhi",
-                        "code": "conflict_with_birth_date",
-                        "constraints": {"expected": derivation["birth_year_ganzhi"]},
-                    }
-                ],
-            )
-        if (
-            natal_branch_zh is not None
-            and natal_branch_zh != derivation["natal_branch"]
-        ):
-            raise ParameterError(
-                "natal_branch 与按 birth_date 换算的本命年支冲突",
-                [
-                    {
-                        "path": "natal_branch",
-                        "code": "conflict_with_birth_date",
-                        "constraints": {"expected": derivation["natal_branch"]},
-                    }
-                ],
-            )
-        if year_fate_age is not None and year_fate_age != derivation["year_fate_age"]:
-            raise ParameterError(
-                "year_fate_age 与按 birth_date 换算的行年岁序冲突",
-                [
-                    {
-                        "path": "year_fate_age",
-                        "code": "conflict_with_birth_date",
-                        "constraints": {"expected": derivation["year_fate_age"]},
-                    }
-                ],
-            )
-        birth_year_ganzhi = birth_year_ganzhi or derivation["birth_year_ganzhi"]
-        if year_fate_age is None:
-            year_fate_age = derivation["year_fate_age"]
+        birth_year_ganzhi = derivation["birth_year_ganzhi"]
+        year_fate_age = derivation["year_fate_age"]
     natal = confirmed_natal_branch(birth_year_ganzhi, natal_branch_zh, year_fate_age)
     natal_source = (
         "explicit_natal_branch"
@@ -642,12 +604,12 @@ def calculate_jinkou_analysis(
         else (
             "explicit_birth_year_ganzhi"
             if explicit_birth_year_ganzhi is not None
-            else ("derived_from_birth_date" if derivation is not None else None)
+            else ("derived_from_birth_date" if birth_year_ganzhi is not None else None)
         )
     )
     age_basis_value = (
         "derived_from_birth_date"
-        if derivation is not None and explicit_year_fate_age is None
+        if year_fate_age is not None and explicit_year_fate_age is None
         else "explicit_one_based_ordinal"
     )
     seed.calendar_context["ren_calendar_policy"] = require_ren_calendar(

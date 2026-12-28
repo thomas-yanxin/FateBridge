@@ -133,7 +133,11 @@ class ZiweiHoroscopeRequest(
     )
     age_divide: ZiweiAgeDivide = Field(
         default=DEFAULT_ZIWEI_AGE_DIVIDE,
-        description="虚岁换岁口径：normal（正月初一换岁，默认）或 birthday（按农历生日换岁）。",
+        description=(
+            "normal（默认）按 year_boundary_policy 换岁，lunar_new_year 为正月初一，"
+            "lichun 为立春。birthday 在出生时区按生日换岁，lunar_new_year 用农历生日，"
+            "lichun 用公历生日。"
+        ),
     )
     scopes: list[ZiweiScopeName] | None = Field(
         default=None,

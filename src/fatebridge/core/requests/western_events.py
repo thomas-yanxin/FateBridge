@@ -773,7 +773,10 @@ class SkyCalendarRequest(FateBridgeBaseRequest):
     ) = Field(
         default=None,
         min_length=1,
-        description="可选星体子集（默认十大星体 sun..pluto）",
+        description=(
+            "可选星体子集（默认十大星体 sun..pluto），用于换座、留逆和星体间相位。"
+            "月相 lunation 与日月食 eclipse 独立计算，需用 event_types 筛选。"
+        ),
     )
     event_types: (
         list[Literal["ingress", "station", "lunation", "eclipse", "mundane_aspect"]]

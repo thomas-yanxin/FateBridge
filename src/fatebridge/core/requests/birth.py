@@ -141,11 +141,18 @@ class _BirthShorthandMixin(BaseModel):
         cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
         schema = super().__get_pydantic_json_schema__(core_schema, handler)
-        if handler.mode == "validation" and (
-            alternatives := cls.birth_shorthand_requirements()
-        ):
+        if handler.mode == "validation":
             resolved = handler.resolve_ref_schema(schema)
-            for shorthand, components in alternatives.items():
+            for field, details in resolved.get("properties", {}).items():
+                if not field.endswith("birth_time"):
+                    continue
+                prefix = field.removesuffix("time")
+                if f"{prefix}second" not in cls.model_fields:
+                    details["description"] = (
+                        f"出生时刻简写 HH:MM，自动补全 {prefix}hour 和 {prefix}minute。"
+                        "仅支持分钟精度，交界时刻不可直接截掉非零秒。"
+                    )
+            for shorthand, components in cls.birth_shorthand_requirements().items():
                 resolved["properties"][shorthand]["minLength"] = 1
                 for name in components:
                     resolved["required"].remove(name)
@@ -655,6 +662,11 @@ def _validate_prefixed_birth_time_window(model: BaseModel, *, prefix: str = "") 
         )
 
 
+_EASTERN_WINDOW_ENDPOINTS = (
+    "八字和紫微的时辰窗口在起止相同时取 HH:MM:00 单点，起止不同时包含整个结束分钟。"
+)
+
+
 class BirthTimeWindowMixin(BaseModel):
     """Allow an approximate birth time interval ["HH:MM", "HH:MM"] on a solar day."""
 
@@ -662,6 +674,7 @@ class BirthTimeWindowMixin(BaseModel):
         default=None,
         description=(
             '已知大概出生时段 ["HH:MM", "HH:MM"]（同一公历日 00:00–23:59 闭区间，如 ["07:00", "08:59"]）；'
+            f"{_EASTERN_WINDOW_ENDPOINTS}"
             "提供时须省略 birth_time / birth_hour / birth_minute / birth_second，且不能与 birth_time_unknown=True 同时使用。"
         ),
     )
@@ -677,11 +690,11 @@ class PersonPairBirthTimeWindowMixin(BaseModel):
 
     person1_birth_time_window: list[str] | None = Field(
         default=None,
-        description='第一人已知大概出生时段 ["HH:MM", "HH:MM"]（00:00–23:59 闭区间）；提供时须省略 person1_birth_hour/minute/second。',
+        description=f'第一人已知大概出生时段 ["HH:MM", "HH:MM"]（00:00–23:59 闭区间）。{_EASTERN_WINDOW_ENDPOINTS}提供时须省略 person1_birth_hour/minute/second。',
     )
     person2_birth_time_window: list[str] | None = Field(
         default=None,
-        description='第二人已知大概出生时段 ["HH:MM", "HH:MM"]（00:00–23:59 闭区间）；提供时须省略 person2_birth_hour/minute/second。',
+        description=f'第二人已知大概出生时段 ["HH:MM", "HH:MM"]（00:00–23:59 闭区间）。{_EASTERN_WINDOW_ENDPOINTS}提供时须省略 person2_birth_hour/minute/second。',
     )
 
     @model_validator(mode="after")

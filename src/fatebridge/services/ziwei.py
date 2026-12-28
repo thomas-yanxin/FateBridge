@@ -38,7 +38,9 @@ from fatebridge.core.ziwei.tables import (
 )
 from fatebridge.services._eastern_window import (
     apply_candidate_clock,
+    candidate_clock_fields,
     resolve_eastern_birth_time_window,
+    window_counts,
 )
 from fatebridge.utils.birth_input import PersonInfo, canonical_gender
 from fatebridge.utils.civil_clock import format_utc_offset
@@ -303,10 +305,7 @@ def _ziwei_candidate_entry(
     by_name = {p["palace_name"]: p for p in chart["palaces"]}
     ming_palace = by_name.get(ming["name"], {})
     summary = {
-        "slot_id": cand["slot_id"],
-        "shichen": cand["shichen"],
-        "time_range": cand["time_range"],
-        "overlap_range": cand["overlap_range"],
+        **candidate_clock_fields(cand),
         "ming_palace_branch": ming.get("branch"),
         "ming_palace_ganzhi": ming_palace.get("palace_ganzhi"),
         "ming_palace_major_stars": list(
@@ -617,7 +616,7 @@ def calculate_ziwei_birth(
                 {
                     "birth_time_window": {
                         "window": list(birth_time_window),
-                        "shichen_count": len(summaries),
+                        **window_counts(summaries),
                     }
                 }
                 if birth_time_window is not None
@@ -807,10 +806,7 @@ def calculate_ziwei_horoscope(
                 ref_res = cand_res
             cand_entries.append(
                 {
-                    "slot_id": cand["slot_id"],
-                    "shichen": cand["shichen"],
-                    "time_range": cand["time_range"],
-                    "overlap_range": cand["overlap_range"],
+                    **candidate_clock_fields(cand),
                     "nominal_age": cand_res.get("nominal_age"),
                     "scopes": cand_res.get("scopes"),
                 }
@@ -834,12 +830,12 @@ def calculate_ziwei_horoscope(
             {
                 "mode": "birth_time_window",
                 "window": list(birth_time_window),
-                "shichen_count": len(cand_entries),
+                **window_counts(cand_entries),
             }
             if birth_time_window is not None
             else {
                 "mode": "birth_time_unknown",
-                "shichen_count": len(cand_entries),
+                **window_counts(cand_entries),
             }
         )
         if out_of_lunar_range_slots:
@@ -853,7 +849,7 @@ def calculate_ziwei_horoscope(
                 {
                     "birth_time_window": {
                         "window": list(birth_time_window),
-                        "shichen_count": len(cand_entries),
+                        **window_counts(cand_entries),
                     },
                 }
                 if birth_time_window is not None

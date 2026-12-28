@@ -1132,3 +1132,27 @@ def test_firdaria_and_triplicity_project_natal_reference_sect_identically() -> N
     )
     assert firdaria_res["sect"] == firdaria_res["natal_reference"]["sect"] == "day"
     assert triplicity_res["natal_reference"]["sect"] == "day"
+
+
+def test_planetary_age_matches_active_band_before_fourth_birthday() -> None:
+    natal = {
+        name: _point(0.0)
+        for name in ("sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn")
+    }
+    ages = build_planetary_ages_payload(natal, current_age_years=3.999)
+    assert ages["active_planet"] == "moon"
+    assert ages["current_age_years"] < 4
+
+
+def test_harmonic_chart_resolves_place_before_computing_angles() -> None:
+    import fatebridge
+
+    birth = dict(birth_date="2000-02-29", birth_time="08:58:40", birth_place="南京")
+    chart = fatebridge.run("astrology_chart", birth)
+    harmonic = fatebridge.run(
+        "western_specialized_chart", birth | {"chart_kind": "harmonic", "harmonic": 1}
+    )
+    for angle in ("ascendant", "midheaven"):
+        assert harmonic["positions"][angle]["natal_absolute_degree"] == round(
+            chart["angles"][angle]["longitude"], 4
+        )

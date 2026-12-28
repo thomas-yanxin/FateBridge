@@ -649,19 +649,14 @@ def calculate_core_chart_analysis(
                 }
             ],
         )
-    if birth_second and chart_variant not in {
-        "germany",
-        "chart13",
-    }:
+    if birth_second and chart_variant == "hellen_chart":
         raise ParameterError(
-            "nonzero birth_second requires chart_variant=germany or chart13",
+            "hellenistic 仅支持分钟精度，出生时间请用 HH:MM",
             [
                 {
                     "path": "birth_second",
                     "code": "invalid_parameter",
-                    "constraints": {
-                        "required_chart_variants": ["chart13", "germany"],
-                    },
+                    "constraints": {"allowed": [0]},
                 }
             ],
         )

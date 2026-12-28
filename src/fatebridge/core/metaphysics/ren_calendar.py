@@ -26,7 +26,11 @@ from fatebridge.core.metaphysics.common import (
 )
 from fatebridge.core.metaphysics.hko_term_dates import published_date_reference
 from fatebridge.core.solar_term_runtime import loaded_clock_profile_key
-from fatebridge.utils.civil_clock import format_utc_offset, resolve_civil_clock
+from fatebridge.utils.civil_clock import (
+    format_utc_offset,
+    resolve_civil_clock,
+    resolve_civil_day_probes,
+)
 from fatebridge.utils.civil_time import NominalClockLabel, UTCCalendar, utc_calendar
 from fatebridge.utils.data import SEXAGENARY_CYCLE, SEXAGENARY_INDEX
 from fatebridge.utils.errors import EphemerisSourceError, ParameterError
@@ -465,9 +469,29 @@ def liuren_annotation_note(day_ganzhi: str, gan_upper: str) -> dict[str, Any] | 
     }
 
 
-def _year_ganzhi_for_nominal_year(year: int) -> tuple[str, str]:
+def _birth_year_record(boundary: str, year: int, analysis_year: int) -> dict[str, Any]:
     ganzhi = SEXAGENARY_CYCLE[(year - 1984) % 60]
-    return ganzhi, ganzhi[1]
+    return {
+        "boundary": boundary,
+        "birth_year": year,
+        "birth_year_ganzhi": ganzhi,
+        "natal_branch": ganzhi[1],
+        "year_fate_age": analysis_year - year + 1,
+    }
+
+
+def _birth_year_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
+    if len(records) == 1:
+        return records[0]
+    return {
+        "boundary": "lichun",
+        "status": "boundary_ambiguous",
+        "reason": "出生日期跨立春，缺少生时，无法唯一确定本命和行年岁序。",
+        "birth_year_ganzhi": None,
+        "natal_branch": None,
+        "year_fate_age": None,
+        "birth_year_candidates": records,
+    }
 
 
 def derive_birth_year_fate_from_date(
@@ -477,6 +501,9 @@ def derive_birth_year_fate_from_date(
     analysis_datetime: datetime | None = None,
     boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
     timezone_name: str = DEFAULT_BIRTH_TIMEZONE,
+    birth_year_ganzhi: str | None = None,
+    natal_branch: str | None = None,
+    year_fate_age: int | None = None,
 ) -> dict[str, Any]:
     """Derive birth year ganzhi, natal branch, and nominal age with CNY-vs-Lichun check."""
     try:
@@ -499,9 +526,16 @@ def derive_birth_year_fate_from_date(
             [{"path": "birth_date", "code": "birth_after_analysis"}],
         )
 
-    birth_noon = datetime(birth_d.year, birth_d.month, birth_d.day, 12, 0, 0)
-
-    birth_lunar = get_lunar_context(birth_noon, timezone_name=timezone_name)
+    probes = resolve_civil_day_probes(
+        birth_d.year,
+        birth_d.month,
+        birth_d.day,
+        timezone_name,
+        [(0, 0, 0), (23, 59, 59)],
+        offset_field="birth_date",
+        timezone_field="analysis_timezone",
+    )
+    birth_lunar = get_lunar_context(probes[0][1], timezone_name=timezone_name)
     analysis_lunar = get_lunar_context(analysis_moment, timezone_name=timezone_name)
     raw_birth_lunar_year = (
         birth_lunar.get("year") if isinstance(birth_lunar, dict) else None
@@ -520,41 +554,52 @@ def derive_birth_year_fate_from_date(
             [{"path": "analysis_year", "code": "unsupported_calendar_date"}],
         )
 
-    lny_birth_year = raw_birth_lunar_year
-    lny_analysis_year = raw_analysis_lunar_year
-    lny_ganzhi, lny_branch = _year_ganzhi_for_nominal_year(lny_birth_year)
-    lny_age = lny_analysis_year - lny_birth_year + 1
+    lunar = [
+        _birth_year_record(
+            "lunar_new_year", raw_birth_lunar_year, raw_analysis_lunar_year
+        )
+    ]
+    analysis_year = get_bazi_year(analysis_moment, timezone_name)
+    birth_years = dict.fromkeys(
+        get_bazi_year(moment, timezone_name) for _, moment in probes
+    )
+    lichun = [
+        _birth_year_record("lichun", year, analysis_year)
+        for year in birth_years
+        if year <= analysis_year
+    ]
+    primary, alternate = (lichun, lunar) if boundary == "lichun" else (lunar, lichun)
+    for field, value, label in (
+        ("birth_year_ganzhi", birth_year_ganzhi, "出生年干支"),
+        ("natal_branch", natal_branch, "本命年支"),
+        ("year_fate_age", year_fate_age, "行年岁序"),
+    ):
+        if value is None:
+            continue
+        expected = [row[field] for row in primary]
+        if value not in expected:
+            raise ParameterError(
+                f"{field} 与按 birth_date 换算的{label}冲突",
+                [
+                    {
+                        "path": field,
+                        "code": "conflict_with_birth_date",
+                        "constraints": {
+                            "expected": expected[0] if len(expected) == 1 else expected
+                        },
+                    }
+                ],
+            )
+        primary = [row for row in primary if row[field] == value]
 
-    lc_birth_year = get_bazi_year(birth_noon, timezone_name)
-    lc_analysis_year = get_bazi_year(analysis_moment, timezone_name)
-    lc_ganzhi, lc_branch = _year_ganzhi_for_nominal_year(lc_birth_year)
-    lc_age = lc_analysis_year - lc_birth_year + 1
-
-    lny_record = {
-        "boundary": "lunar_new_year",
-        "birth_year": lny_birth_year,
-        "birth_year_ganzhi": lny_ganzhi,
-        "natal_branch": lny_branch,
-        "year_fate_age": lny_age,
-    }
-    lc_record = {
-        "boundary": "lichun",
-        "birth_year": lc_birth_year,
-        "birth_year_ganzhi": lc_ganzhi,
-        "natal_branch": lc_branch,
-        "year_fate_age": lc_age,
-    }
-    primary = lny_record if boundary == "lunar_new_year" else lc_record
-    alternate = lc_record if boundary == "lunar_new_year" else lny_record
-    disagreement = lny_ganzhi != lc_ganzhi or lny_age != lc_age
-    payload: dict[str, Any] = {
-        "birth_date": birth_d.isoformat(),
-        "boundary": boundary,
-        "birth_year_ganzhi": primary["birth_year_ganzhi"],
-        "natal_branch": primary["natal_branch"],
-        "year_fate_age": primary["year_fate_age"],
-        "boundary_disagreement": disagreement,
-    }
+    payload = {"birth_date": birth_d.isoformat(), **_birth_year_summary(primary)}
+    payload.pop("birth_year", None)
+    other = _birth_year_summary(alternate)
+    disagreement = any(
+        payload[field] != other[field]
+        for field in ("birth_year_ganzhi", "year_fate_age")
+    )
+    payload["boundary_disagreement"] = disagreement
     if disagreement:
-        payload["alternate_boundary"] = alternate
+        payload["alternate_boundary"] = other
     return payload

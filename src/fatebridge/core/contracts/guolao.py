@@ -404,6 +404,8 @@ class GuolaoEnYongNanChou(PartialOutput):
     life_degree_lord: str | None = None
     by_life_palace: GuolaoEnYongNanChouTable | None = None
     by_life_degree: GuolaoEnYongNanChouTable | None = None
+    by_life_palace_unavailable_reason: str | None = None
+    by_life_degree_unavailable_reason: str | None = None
 
 
 class GuolaoSiYuSignIndex(PartialOutput):

@@ -271,3 +271,23 @@ def test_wave3_guolao_seasonal_anchor_policy_boundary_and_out_of_range() -> None
             month_basis="chinese_lunar_utc8",
         )
     assert exc_info.value.issues[0]["code"] == "out_of_supported_range"
+
+
+def test_non_element_lord_explains_empty_relationship_table() -> None:
+    import fatebridge
+
+    chart = fatebridge.run(
+        "guolao_chart",
+        dict(
+            birth_date="2000-02-29",
+            birth_time="05:45:10",
+            birth_timezone="Asia/Kathmandu",
+            birth_longitude=85.32,
+            birth_latitude=27.71,
+            gender="female",
+        ),
+    )
+    table = chart["en_yong_nan_chou"]
+    assert table["life_degree_lord"] == "月"
+    assert table["by_life_degree"] == {}
+    assert "五行" in table["by_life_degree_unavailable_reason"]

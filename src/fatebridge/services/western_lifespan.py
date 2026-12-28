@@ -28,7 +28,7 @@ from fatebridge.core.astro.astrology_lifespan import (
     scan_planetary_arc_events,
     scan_sidereal_progression_events,
 )
-from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.birth import AstroBirthInfo, build_astro_birth_info
 from fatebridge.core.astro.ephemeris import _swisseph_planet_state
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.profiles import summarize_observed_models
@@ -41,7 +41,6 @@ from fatebridge.core.astro.western_points import (
 from fatebridge.core.predictive._common import (
     build_analysis_datetime,
     build_natal_subject,
-    build_predictive_birth_info,
     calculate_age_years,
     determine_sect,
     extract_named_longitudes,
@@ -95,7 +94,8 @@ def _prepare_chart(
 ) -> tuple[AstroBirthInfo, NativeSubject, dict[str, Any], str]:
     """Build birth info, natal subject, natal reference, and sect from kwargs."""
     house_system = canonical_house_system_name(house_system)
-    birth_info = build_predictive_birth_info(
+    birth_info = build_astro_birth_info(
+        require_resolved_timezone=True,
         birth_year=birth_kwargs["birth_year"],
         birth_month=birth_kwargs["birth_month"],
         birth_day=birth_kwargs["birth_day"],
@@ -104,8 +104,8 @@ def _prepare_chart(
         birth_second=birth_kwargs.get("birth_second", 0),
         birth_timezone=birth_kwargs.get("birth_timezone"),
         birth_utc_offset=birth_kwargs.get("birth_utc_offset"),
-        birth_longitude=birth_kwargs["birth_longitude"],
-        birth_latitude=birth_kwargs["birth_latitude"],
+        birth_longitude=birth_kwargs.get("birth_longitude"),
+        birth_latitude=birth_kwargs.get("birth_latitude"),
         name=birth_kwargs.get("name"),
         birth_place=birth_kwargs.get("birth_place"),
     )

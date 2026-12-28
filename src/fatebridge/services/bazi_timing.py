@@ -32,8 +32,10 @@ from fatebridge.core.solar_time import calculate_solar_time_adjustment
 from fatebridge.core.time_window import TimeWindow, filter_intervals, overlaps_window
 from fatebridge.services._eastern_window import (
     apply_candidate_clock,
+    candidate_clock_fields,
     eastern_window_utc_spans,
     resolve_eastern_birth_time_window,
+    window_counts,
 )
 from fatebridge.services.birth_context import (
     _window_civil_probes,
@@ -235,10 +237,7 @@ def _window_shichen_timing_candidates(
             first_dayun = str(dayun_tl["periods"][0]["pillar"])
         out.append(
             {
-                "slot_id": cand["slot_id"],
-                "shichen": cand["shichen"],
-                "time_range": cand["time_range"],
-                "overlap_range": cand["overlap_range"],
+                **candidate_clock_fields(cand),
                 "hour_pillar": pillars["hour"],
                 "dayun_direction": dayun_direction,
                 "first_dayun": first_dayun,
@@ -513,12 +512,12 @@ def calculate_bazi_timing_unified(
         res["status"] = "partial"
         res["birth_time_window"] = {
             "window": [start_hm, end_hm],
-            "shichen_count": len(win_cands),
+            **window_counts(win_cands),
         }
         cov = dict(cast(dict[str, object], res.get("coverage") or {}))
         cov["mode"] = "birth_time_window"
         cov["window"] = [start_hm, end_hm]
-        cov["shichen_count"] = len(win_cands)
+        cov.update(window_counts(win_cands))
         res["coverage"] = cov
         res["birth_time_window_candidates"] = _window_shichen_timing_candidates(
             person,

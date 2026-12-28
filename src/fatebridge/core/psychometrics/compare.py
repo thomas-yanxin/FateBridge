@@ -54,6 +54,12 @@ def _diff_pair(
     return None, None
 
 
+def _unrounded_mean(entry: Mapping[str, JsonValue]) -> float | None:
+    if entry["mean"] is None:
+        return None
+    return cast(int, entry["raw_sum"]) / cast(int, entry["answered_count"])
+
+
 def _compare_dimension_entries(
     keys: tuple[str, ...],
     d1: Mapping[str, Mapping[str, JsonValue]],
@@ -67,7 +73,7 @@ def _compare_dimension_entries(
         e2 = d2[key]
         m1 = e1.get("mean")
         m2 = e2.get("mean")
-        delta, abs_delta = _diff_pair(m1, m2)
+        delta, abs_delta = _diff_pair(_unrounded_mean(e1), _unrounded_mean(e2))
         row: dict[str, JsonValue] = {
             "dimension": key,
             "person1": m1,
@@ -105,14 +111,17 @@ def _ipip_pairing(
         smallest = []
     nm1 = cast(Mapping[str, JsonValue], s1["neuroticism_mirror"]).get("mean")
     nm2 = cast(Mapping[str, JsonValue], s2["neuroticism_mirror"]).get("mean")
-    nm_delta, nm_abs = _diff_pair(nm1, nm2)
+    stability = cast(Mapping[str, JsonValue], dimensions["emotional_stability"])
+    stability_delta = cast(float | None, stability["delta"])
     return {
         "largest_abs_delta_dimensions": largest,
         "smallest_abs_delta_dimensions": smallest,
         "person1_neuroticism_mirror_mean": nm1,
         "person2_neuroticism_mirror_mean": nm2,
-        "neuroticism_mirror_delta": nm_delta,
-        "neuroticism_mirror_abs_delta": nm_abs,
+        "neuroticism_mirror_delta": (
+            -stability_delta if stability_delta is not None else None
+        ),
+        "neuroticism_mirror_abs_delta": stability["abs_delta"],
     }
 
 
@@ -418,6 +427,7 @@ def compare_psychometrics(
             "requested_analysis_status": status,
             "person1_status": s1.get("status"),
             "person2_status": s2.get("status"),
+            "scored_dimensions": [k for k in dimensions if k not in unscored_dims],
             "unscored_dimensions": list[JsonValue](unscored_dims),
             "missing_inputs": missing_inputs,
         },

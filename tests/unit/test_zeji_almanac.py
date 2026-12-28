@@ -337,3 +337,28 @@ def test_almanac_window_omit_views_lossless_expansion() -> None:
         if d["solar_term_event"] and d["solar_term_event"]["name"] == "立春"
     )
     assert "before_month_pillar" in lichun["intra_day_jie_transition"]
+
+
+def test_almanac_excludes_skipped_dates_before_filtering() -> None:
+    import fatebridge
+
+    request = dict(
+        start_date="2011-12-29", end_date="2011-12-31", timezone="Pacific/Apia"
+    )
+    result = fatebridge.run("almanac_window", request)
+    assert [row["date"] for row in result["days"]] == ["2011-12-29", "2011-12-31"]
+    assert result["scanned_days_count"] == result["total_matched_count"] == 2
+    assert result["skipped_civil_dates"] == ["2011-12-30"]
+    filtered = fatebridge.run("almanac_window", request | {"day_pillar_in": ["戊午"]})
+    assert filtered["scanned_days_count"] == 2
+    assert filtered["skipped_civil_dates"] == ["2011-12-30"]
+    assert filtered["returned_count"] == 1
+
+
+@pytest.mark.parametrize("day", ["2024-03-10", "2024-11-03"])
+def test_almanac_keeps_short_and_long_dst_dates(day: str) -> None:
+    result = scan_almanac_window(
+        start_date=day, end_date=day, timezone="America/New_York"
+    )
+    assert [row["date"] for row in result["days"]] == [day]
+    assert not result.get("skipped_civil_dates")

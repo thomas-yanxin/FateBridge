@@ -225,6 +225,7 @@ class AlmanacWindowOutput(ProjectedOutput):
     end_date: Annotated[str | None, FULL_FACT] = None
     timezone: Annotated[str | None, FULL_FACT] = None
     scanned_days_count: Annotated[int | None, FULL_FACT] = None
+    skipped_civil_dates: list[str] | None = None
     total_matched_count: Annotated[int | None, FULL_FACT] = None
     returned_count: Annotated[int | None, FULL_FACT] = None
     truncated: Annotated[bool | None, FULL_FACT] = None

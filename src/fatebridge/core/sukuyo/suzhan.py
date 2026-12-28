@@ -213,7 +213,7 @@ def build_suzhan_result(
             "unavailable_fields": (
                 ["chart", "astronomy"]
                 if clock_known
-                else ["birth_hour", "chart", "astronomy"]
+                else ["analysis_hour", "chart", "astronomy"]
             ),
             "coverage": {
                 "mode": layer_status,

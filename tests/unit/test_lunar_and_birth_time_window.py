@@ -936,3 +936,62 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
         batch_unk_err["results"][0]["error"]["issues"][0]["code"]
         == "birth_time_unknown_unsupported"
     )
+
+
+@pytest.mark.parametrize(
+    "tool", ["bazi_birth_chart", "bazi_timing", "bazi_compatibility"]
+)
+def test_term_splits_candidates_within_one_shichen(tool: str) -> None:
+    birth: dict[str, object] = {
+        "birth_date": "2024-02-04",
+        "birth_timezone": "Asia/Shanghai",
+        "birth_time_window": ["16:20", "16:35"],
+        "gender": "male",
+        "use_true_solar_time": False,
+    }
+    if tool == "bazi_compatibility":
+        birth = {f"person1_{k}": v for k, v in birth.items()}
+        birth.update(
+            person2_birth_date="1994-11-24",
+            person2_birth_time_unknown=True,
+            person2_gender="female",
+            person2_use_true_solar_time=False,
+        )
+    result = fatebridge.run(tool, birth, as_of="2026-04-01T12:00:00+08:00")
+    window = result["birth_time_window"]
+    candidates = result["birth_time_window_candidates"]
+    if tool == "bazi_compatibility":
+        window = window["person1"]
+        candidates = candidates["person1"]
+    assert [c["shichen"] for c in candidates] == ["申", "申"]
+    assert window["shichen_count"] == 1
+    assert window["candidate_count"] == 2
+    assert result["status"] == "partial"
+
+
+def test_ziwei_candidates_map_previous_solar_day_to_input_clock() -> None:
+    result = fatebridge.run(
+        "ziwei_birth_chart",
+        dict(
+            birth_date="2024-02-10",
+            birth_timezone="Asia/Shanghai",
+            birth_longitude=104.0,
+            birth_time_window=["00:00", "03:59"],
+            gender="male",
+        ),
+    )
+    first = result["candidates"][0]
+    assert first["shichen"] == "亥"
+    assert first["effective_date"] == "2024-02-09"
+    assert first["civil_samples"][0] == "2024-02-10T00:00:00+08:00"
+    assert first["civil_samples"][1].startswith("2024-02-10T00:")
+
+
+def test_lunar_conversion_marks_date_skipped_in_reference_zone() -> None:
+    converted = fatebridge.run(
+        "lunar_to_solar",
+        dict(lunar_year=2011, lunar_month=12, lunar_day=6, timezone="Pacific/Apia"),
+    )
+    assert converted["solar_date"] == "2011-12-30"
+    candidate = converted["candidates"][0]
+    assert candidate["timezone_advisory"]["code"] == "nonexistent_local_date"

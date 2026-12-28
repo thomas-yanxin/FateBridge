@@ -934,3 +934,39 @@ def test_wave5_psychometrics_norms_and_unavailable_fields() -> None:
     assert rc["status"] == "partial"
     assert "attachment_model.quadrant" in rc["unavailable_fields"]
     assert "engineering_indices.overall_mean" in rc["unavailable_fields"]
+
+
+def test_compare_preserves_equal_differences_before_rounding() -> None:
+    first = {str(i): 3 for i in range(1, 46) if i % 5 in (1, 2, 4)}
+    first.update({"1": 5, "2": 2, "4": 5, "9": 1, "14": 4})
+    second = first | {"1": 4, "2": 3, "4": 4}
+    result = fatebridge.run(
+        "psychometrics_compare",
+        dict(scale="ipip_big_five", person1_answers=first, person2_answers=second),
+    )
+    tied = {"extraversion", "agreeableness", "emotional_stability"}
+    pairing = result["structural_pairing"]
+    for name in tied:
+        assert result["dimensions"][name]["abs_delta"] == round(1 / 9, 4)
+    assert set(pairing["largest_abs_delta_dimensions"]) == tied
+    assert set(pairing["smallest_abs_delta_dimensions"]) == tied
+    stability = result["dimensions"]["emotional_stability"]
+    assert pairing["neuroticism_mirror_delta"] == -stability["delta"]
+
+
+def test_unscorable_questionnaire_and_disjoint_dimensions_have_no_scored_dimensions() -> (
+    None
+):
+    single = fatebridge.run("ipip_big_five", {"responses": {"1": 1}})
+    pair = fatebridge.run(
+        "psychometrics_compare",
+        dict(
+            scale="ipip_big_five",
+            person1_answers={str(i): 4 for i in range(1, 51, 5)},
+            person2_answers={str(i): 2 for i in range(2, 51, 5)},
+        ),
+    )
+    assert all(d["delta"] is None for d in pair["dimensions"].values())
+    for result in (single, pair):
+        assert result["coverage"]["scored_dimensions"] == []
+        assert len(result["coverage"]["unscored_dimensions"]) == 5

@@ -73,7 +73,8 @@ def expand_prefixed_birth_time(
     if has_second_part and s is not None and s > 0 and not allow_second_field:
         raise PydanticCustomError(
             "invalid_birth_time",
-            f"该工具不支持秒级字段 {prefix}birth_second（请省略秒或传 HH:MM）",
+            f"该工具不支持秒级字段 {prefix}birth_second，仅支持 HH:MM。"
+            "如处于换日或交节边界，请先核对前后两分钟的结果。",
             {"path": time_field},
         )
     updated = dict(data)

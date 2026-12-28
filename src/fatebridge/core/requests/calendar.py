@@ -220,7 +220,10 @@ class AlmanacWindowRequest(FateBridgeBaseRequest):
     )
     timezone: str = Field(
         default="Asia/Shanghai",
-        description="时区（IANA 时区名或 UTC 偏移，默认 Asia/Shanghai）",
+        description=(
+            "时区（IANA 时区名或 UTC 偏移，默认 Asia/Shanghai）。"
+            "整日不存在的当地日期列入 skipped_civil_dates，不计入扫描或匹配天数。"
+        ),
     )
     subject_year_branch: EarthlyBranch | None = Field(
         default=None,

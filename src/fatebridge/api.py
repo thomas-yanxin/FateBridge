@@ -1,5 +1,6 @@
 """Serve FateBridge calculations and capability discovery over HTTP."""
 
+import argparse
 import logging
 import time
 import warnings
@@ -513,6 +514,11 @@ async def list_tools(
 
 
 def main() -> None:
+    argparse.ArgumentParser(
+        prog="fatebridge-api",
+        description="启动 FateBridge REST 和 MCP 服务。通过 FATEBRIDGE_API_HOST 和 FATEBRIDGE_API_PORT 配置监听地址与端口。",
+    ).parse_args()
+
     import uvicorn
 
     raw_level = get_log_level().lower()

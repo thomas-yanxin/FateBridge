@@ -1418,17 +1418,27 @@ def calculate_cross_tradition_compatibility(
                     "target": a.get("target"),
                     "aspect": a.get("aspect"),
                     "orb": a.get("orb"),
+                    **{k: a[k] for k in ("orb_range", "invariant") if k in a},
                     "source_chart": a.get("source_chart"),
                     "target_chart": a.get("target_chart"),
                 }
                 for a in aspects_sorted[:10]
             ]
             rel_prof = _as_dict(rel_raw.get("relationship_profile"))
+            house_systems: dict[str, JsonValue] = {}
+            for party, chart in (
+                ("person1", "inner_chart"),
+                ("person2", "outer_chart"),
+            ):
+                profile = _as_dict(_as_dict(rel_raw.get(chart)).get("chart_profile"))
+                if profile.get("house_system") is not None:
+                    house_systems[party] = profile["house_system"]
             traditions_out["western"] = {
                 "status": cast(JsonValue, rel_raw.get("status") or "complete"),
                 "synastry_aspect_count": len(aspects_raw),
                 "tightest_aspects": tightest,
                 "house_system": rel_prof.get("house_system"),
+                "house_systems": house_systems,
             }
             included.append("western")
 

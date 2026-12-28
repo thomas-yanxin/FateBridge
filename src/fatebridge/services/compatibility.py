@@ -50,7 +50,9 @@ from fatebridge.core.ziwei.tables import (
 )
 from fatebridge.services._eastern_window import (
     apply_candidate_clock,
+    candidate_clock_fields,
     resolve_eastern_birth_time_window,
+    window_counts,
 )
 from fatebridge.services.birth_context import (
     build_birth_computation_context,
@@ -155,10 +157,7 @@ def _bazi_window_shichen_candidates(
         chart = build_destiny_payload(ctx)
         rows.append(
             {
-                "slot_id": cast(JsonValue, cand["slot_id"]),
-                "shichen": cast(JsonValue, cand["shichen"]),
-                "time_range": cast(JsonValue, cand["time_range"]),
-                "overlap_range": cast(JsonValue, cand["overlap_range"]),
+                **candidate_clock_fields(cand),
                 "four_pillars": cast(JsonValue, chart["four_pillars"]),
                 "hour_pillar": cast(JsonValue, chart["four_pillars"]["hour"]),
                 "day_master_strength": cast(JsonValue, chart["day_master"]["strength"]),
@@ -235,7 +234,7 @@ def calculate_compatibility_analysis(
                 )
                 window_meta[role] = {
                     "window": list(win),
-                    "shichen_count": len(cands),
+                    **window_counts(cands),
                 }
                 window_candidates[role] = cast(
                     JsonValue,
@@ -1229,9 +1228,7 @@ def _ziwei_unknown_compat_bundle(
         ming_palace = by_name.get(ming["name"], {})
         cand_rows.append(
             {
-                "slot_id": cast(JsonValue, cand["slot_id"]),
-                "shichen": cast(JsonValue, cand["shichen"]),
-                "time_range": cast(JsonValue, cand["time_range"]),
+                **candidate_clock_fields(cand),
                 "ming_palace_branch": cast(JsonValue, ming.get("branch")),
                 "ming_palace_ganzhi": cast(JsonValue, ming_palace.get("palace_ganzhi")),
                 "shen_palace_branch": cast(JsonValue, shen.get("branch")),
@@ -1378,7 +1375,7 @@ def calculate_ziwei_compatibility(
             p1_win_cands = cands
             ziwei_win_meta["person1"] = {
                 "window": list(person1_birth_time_window),
-                "shichen_count": len(cands),
+                **window_counts(cands),
             }
     if person2_birth_time_window is not None:
         p2_probe = build_person_info(
@@ -1421,7 +1418,7 @@ def calculate_ziwei_compatibility(
             p2_win_cands = cands
             ziwei_win_meta["person2"] = {
                 "window": list(person2_birth_time_window),
-                "shichen_count": len(cands),
+                **window_counts(cands),
             }
 
     person1 = build_person_info(

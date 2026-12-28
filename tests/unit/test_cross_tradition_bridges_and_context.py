@@ -631,3 +631,58 @@ def test_cross_tradition_hd_definition_and_bazi_pre_birth_window() -> None:
         item["tradition"] == "bazi" and item["reason"] == "window_precedes_birth"
         for item in tl["unavailable_traditions"]
     )
+
+
+def test_profile_and_western_natal_keep_recorded_seconds() -> None:
+    birth = dict(birth_date="2000-02-29", birth_place="南京", birth_time="08:58:40")
+    profile = fatebridge.run(
+        "cross_tradition_profile", birth | {"traditions": ["western", "bazi"]}
+    )
+    natal = fatebridge.run("astrology_chart", birth)
+    minute = fatebridge.run("astrology_chart", birth | {"birth_time": "08:58"})
+    assert profile.get("status") == "complete"
+    assert "08:58:40" in natal["person_info"]["birth_datetime"]
+    asc = natal["angles"]["ascendant"]["longitude"]
+    assert asc != minute["angles"]["ascendant"]["longitude"]
+    west = profile["traditions"]["western"]
+    assert west["ascendant"]["degree_in_sign"] == pytest.approx(asc % 30)
+
+
+def test_uncertain_synastry_preserves_orb_range_in_compatibility() -> None:
+    result = fatebridge.run(
+        "cross_tradition_compatibility",
+        dict(
+            person1_birth_date="2000-02-29",
+            person1_birth_place="南京",
+            person1_birth_time_unknown=True,
+            person2_birth_date="1997-11-03",
+            person2_birth_place="西安",
+            person2_birth_time="18:36",
+            traditions=["western"],
+        ),
+    )
+    aspects = result["traditions"]["western"]["tightest_aspects"]
+    assert aspects
+    for aspect in aspects:
+        assert aspect["orb_range"]["min"] == aspect["orb"]
+        assert aspect["orb_range"]["max"] >= aspect["orb"]
+
+
+def test_compatibility_reports_each_actual_house_system() -> None:
+    result = fatebridge.run(
+        "cross_tradition_compatibility",
+        dict(
+            person1_birth_date="2000-02-29",
+            person1_birth_time="08:58",
+            person1_birth_timezone="Europe/Oslo",
+            person1_birth_longitude=18.95,
+            person1_birth_latitude=69.65,
+            person2_birth_date="1997-11-03",
+            person2_birth_place="西安",
+            person2_birth_time="18:36",
+            high_latitude_fallback="whole_sign",
+            traditions=["western"],
+        ),
+    )
+    west = result["traditions"]["western"]
+    assert west["house_systems"] == {"person1": "whole_sign", "person2": "placidus"}

@@ -315,3 +315,26 @@ def test_known_clock_without_coordinates_stays_calendar_only() -> None:
                 analysis_timezone="UTC",
                 **chart_options,
             )
+
+
+def test_suzhan_missing_clock_names_a_supported_input():
+    from fatebridge import run
+
+    args = dict(analysis_year=2024, analysis_month=2, analysis_day=10)
+    partial = run("suzhan", args)
+    assert partial["unavailable_fields"] == ["analysis_hour", "chart", "astronomy"]
+    timed = run("suzhan", dict(args, analysis_hour=0))
+    assert timed["unavailable_fields"] == ["chart", "astronomy"]
+    assert timed["analysis_context"]["time"] == "00:00:00"
+
+
+@pytest.mark.parametrize("component", ["analysis_minute", "analysis_second"])
+def test_suzhan_rejects_orphan_clock_components(component):
+    from fatebridge import run
+
+    args = dict(analysis_year=2024, analysis_month=2, analysis_day=10)
+    result = run("suzhan", {**args, component: 15})
+    assert result["status_code"] == 422
+    assert result["issues"][0]["path"] == "analysis_hour"
+    timed = run("suzhan", {**args, component: 15, "analysis_hour": 0})
+    assert "15" in timed["analysis_context"]["time"]

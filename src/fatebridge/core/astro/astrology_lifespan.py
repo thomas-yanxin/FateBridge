@@ -486,9 +486,7 @@ def build_planetary_ages_payload(
         "system": "ptolemy_seven_ages",
         "system_label": "托勒密七年龄段",
         "status": status,
-        "current_age_years": (
-            None if current_age_years is None else round(current_age_years, 2)
-        ),
+        "current_age_years": current_age_years,
         "active_planet": active_planet,
         "active_planet_label": (
             None if active_planet is None else planet_label(active_planet)

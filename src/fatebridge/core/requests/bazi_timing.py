@@ -68,7 +68,15 @@ class TimingAnalysisRequest(
     )
     analysis_year: int | None = Field(
         default=None,
-        description="完全省略全部analysis_*日期分量时，使用本次as_of或执行开始时刻的完整当地瞬间；提供任一日期分量时沿用部分日期规则：缺年/月取当前年/月，缺日取1、缺时分取0。不能与analysis_age组合。 显式日期的不存在或重复钟时须用有效钟时或明确UTC偏移消歧。",
+        description=(
+            "省略全部分析日期分量时使用 as_of 或执行开始时的当地瞬间。"
+            "部分指定时，以下范围内的缺项取该瞬间的当地分量。"
+            "luck_cycles 和 yearly 补到年，comprehensive 和 monthly 补到月，"
+            "daily 补到日，hourly 补到时。其余缺项月、日取 1，时分取 0，"
+            "但 monthly 缺日取 15。仅传年且按立春换年时，comprehensive、"
+            "luck_cycles 和 yearly 锚定该年立春后的首个有效分钟。"
+            "不能与 analysis_age 组合。请避开不存在或重复的当地钟时。"
+        ),
     )
     analysis_age: int | None = Field(
         default=None,

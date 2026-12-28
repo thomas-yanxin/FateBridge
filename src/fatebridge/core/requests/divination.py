@@ -443,6 +443,7 @@ class SuZhanRequest(_LocalChartSystemFields):
     input_constraints: ClassVar[tuple[str, ...]] = (
         "calendar_day_part requires calendar_profile='hinoo_t1299_host27'",
         "target_year requires birth_year",
+        "nonzero analysis_minute or analysis_second requires analysis_hour",
     )
 
     calendar_basis: SukuyoCalendarBasis = Field(
@@ -611,6 +612,14 @@ class SuZhanRequest(_LocalChartSystemFields):
 
     @model_validator(mode="after")
     def day_part_requires_hinoo(self) -> "SuZhanRequest":
+        if self.analysis_hour is None and (
+            self.analysis_minute or self.analysis_second
+        ):
+            raise PydanticCustomError(
+                "missing_analysis_hour",
+                "提供非零分钟或秒数时需指定 analysis_hour",
+                {"path": "analysis_hour"},
+            )
         apply_place_location(
             self,
             place_field="analysis_place",

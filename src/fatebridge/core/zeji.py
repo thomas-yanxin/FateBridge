@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, tzinfo
 from typing import Literal, TypedDict
 
 from dateutil.tz import resolve_imaginary
@@ -22,7 +22,6 @@ from fatebridge.core.almanac import (
     get_bazi_year,
     get_day_ganzhi,
     get_solar_terms_for_year,
-    localize_datetime,
     lunar_supported_range_message,
 )
 from fatebridge.core.bazi.calendar import BaZiCalendar
@@ -33,7 +32,8 @@ from fatebridge.core.ziwei.tables import (
     STEM_EN_TO_ZH,
     STEM_ZH_TO_EN,
 )
-from fatebridge.utils.civil_time import parse_strict_date_text
+from fatebridge.utils.civil_clock import local_interval_preimages
+from fatebridge.utils.civil_time import ZonedCalendar, parse_strict_date_text
 from fatebridge.utils.data import (
     BRANCH_COMBINATIONS,
     BRANCH_CONFLICTS,
@@ -48,7 +48,7 @@ from fatebridge.utils.data import (
     kongwang_for_ganzhi,
 )
 from fatebridge.utils.errors import ParameterError
-from fatebridge.utils.timezones import parse_timezone_name
+from fatebridge.utils.timezones import local_clock_instants, parse_timezone_name
 
 ALMANAC_WINDOW_METHOD_ID = "almanac_zeji_deterministic_v1"
 MAX_ALMANAC_WINDOW_DAYS = 366
@@ -356,6 +356,7 @@ class AlmanacWindowResult(TypedDict):
     end_date: str
     timezone: str
     scanned_days_count: int
+    skipped_civil_dates: list[str]
     total_matched_count: int
     returned_count: int
     truncated: bool
@@ -671,11 +672,19 @@ def _intra_day_jie_transition(
     }
 
 
-def _resolve_local_noon(civil_date: date, timezone_name: str) -> datetime:
-    noon_naive = datetime(civil_date.year, civil_date.month, civil_date.day, 12, 0, 0)
-    localized = localize_datetime(noon_naive, timezone_name)
-    resolved = resolve_imaginary(localized)
+def _resolve_local_noon(civil_date: date, zone: tzinfo) -> datetime | None:
+    start = datetime.combine(civil_date, datetime.min.time())
+    noon = start.replace(hour=12)
+    instants = local_clock_instants(noon, zone)
+    if instants:
+        return instants[0]
+    support = local_interval_preimages(start, start + timedelta(days=1), zone)
+    if not support:
+        return None
+    resolved = resolve_imaginary(noon.replace(tzinfo=zone))
     assert isinstance(resolved, datetime)
+    if resolved.date() != civil_date:
+        return ZonedCalendar(support[0][0], zone).require_datetime()
     return resolved
 
 
@@ -702,7 +711,7 @@ def scan_almanac_window(
 ) -> AlmanacWindowResult:
     """Scan deterministic daily Chinese almanac and Zeji facts over [start_date, end_date]."""
     try:
-        parse_timezone_name(timezone)
+        zone = parse_timezone_name(timezone)
     except ValueError as error:
         raise ParameterError(
             f"无效时区: {timezone!r}",
@@ -882,8 +891,13 @@ def scan_almanac_window(
         return cached.get(civil_date)
 
     matched_days: list[AlmanacDayFact] = []
+    skipped_dates: list[str] = []
     for offset in range(span_days):
         cur = start + timedelta(days=offset)
+        noon = _resolve_local_noon(cur, zone)
+        if noon is None:
+            skipped_dates.append(cur.isoformat())
+            continue
         day_gz = get_day_ganzhi(cur.year, cur.month, cur.day)
         day_stem, day_branch = day_gz[0], day_gz[1]
         if day_pillar_set is not None and day_gz not in day_pillar_set:
@@ -917,7 +931,6 @@ def scan_almanac_window(
         if only_solar_term_days and day_term is None:
             continue
 
-        noon = _resolve_local_noon(cur, timezone)
         month_ctx = get_bazi_month_context(noon, timezone)
         month_branch = str(month_ctx["branch"])
         if month_branch_set is not None and month_branch not in month_branch_set:
@@ -1018,7 +1031,8 @@ def scan_almanac_window(
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
         "timezone": timezone,
-        "scanned_days_count": span_days,
+        "scanned_days_count": span_days - len(skipped_dates),
+        "skipped_civil_dates": skipped_dates,
         "total_matched_count": total_matched,
         "returned_count": len(returned_days),
         "truncated": truncated,

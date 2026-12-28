@@ -353,6 +353,11 @@ def build_chart(
         "by_life_palace": en_yong_nan_chou_table(life_lord),
         "by_life_degree": en_yong_nan_chou_table(life_mansion["degree_lord"]),
     }
+    for key in ("by_life_palace", "by_life_degree"):
+        if not en_yong_nan_chou[key]:
+            en_yong_nan_chou[f"{key}_unavailable_reason"] = (
+                "主星不在五行生克表中，本口径不计算恩用难仇。"
+            )
 
     branches_map = compute_palace_branches(life_branch)
     branch_to_palace = {br: name for name, br in branches_map.items()}
