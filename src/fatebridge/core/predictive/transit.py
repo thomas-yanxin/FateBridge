@@ -40,7 +40,6 @@ from fatebridge.core.predictive._common import (
     extract_named_longitudes,
     extract_named_points,
 )
-from fatebridge.core.solar_model_policy import is_downgraded_ephemeris_model
 from fatebridge.core.time_window import parse_window_bound
 from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
@@ -648,8 +647,6 @@ def _build_transit_range_scan_impl(
                                     observed_models=observed_models,
                                 )
                                 if i in stations and (t_a != ts[i] or t_b != ts[i + 1]):
-                                    # When split by a station inside [ts[i], ts[i+1]],
-                                    # keep entry/exit brackets on this monotonic half.
                                     entry_at = (
                                         _format_tt_utc(
                                             _bisect_orb_boundary(

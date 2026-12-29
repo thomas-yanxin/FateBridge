@@ -39,7 +39,7 @@ from fatebridge.utils.civil_time import CivilPoint, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import parse_timezone_name
 
 MICROSECOND = timedelta(microseconds=1)
-MONTH_CARRY = timedelta(hours=6)  # 30 nominal days / 120 offset seconds per second.
+MONTH_CARRY = timedelta(hours=6)
 
 
 class BirthClockAtInstant(Protocol):
@@ -92,7 +92,6 @@ def build_dayun_wall_cells(
     intervals = [
         (left, right, right - MICROSECOND) for left, right in pairwise(ordered)
     ]
-    # note (dayun): A cut at the inclusive endpoint owns a singleton final cell.
     intervals.append((ordered[-1], high, high))
     cells = []
     for left, right, last in intervals:
@@ -102,7 +101,6 @@ def build_dayun_wall_cells(
         initial_wall, calendar_offset = start.calendar_wall_offset()
         reference_term = start.target_term
         is_forward = start.forward_direction
-        # note (dayun): One elapsed second changes the nominal offset by 120 seconds.
         slope = -119 if is_forward else 121
         final_wall = initial_wall
         is_affine = True
@@ -287,7 +285,6 @@ def collect_dayun_analysis_events(
             width = gap.upper_wall - gap.lower_wall
             gap_start = utc_calendar(gap.instant_utc)
             if gap_start <= analysis < gap_start.shifted(width):
-                # note (dayun): The timeline shifts an imaginary label by the gap width.
                 analysis_walls.append(
                     gap.lower_wall + analysis.elapsed_since(gap_start)
                 )
@@ -332,7 +329,6 @@ def collect_dayun_analysis_events(
                 continue
             seen.add(key)
             if kind == "dayun_analysis_moment":
-                # note (dayun): Check the actual instant because a wall label can repeat in a fold.
                 actual = []
                 for at in {lower - MICROSECOND, lower, upper, upper + MICROSECOND}:
                     if not cell.lower <= at <= cell.last:
@@ -448,7 +444,6 @@ def forward_gaps_for_wall_image(
     end = (high + timedelta(days=1)).replace(tzinfo=timezone.utc)
     if isinstance(zone, timezone):
         return (), start, end
-    # note (clock): Offsets are under 24 hours, so the open scan endpoint cannot hide a relevant gap.
     start = start.replace(microsecond=0)
     if end.microsecond:
         end = end.replace(microsecond=0) + timedelta(seconds=1)
@@ -627,7 +622,6 @@ def collect_dayun_birth_event_probes(
     cuts = {low}
     jie_guards = set()
     events: list[BirthEventRecord] = []
-    # note (dayun): Partition raw civil changes separately from the corrected natal clock.
     birth_zone = parse_timezone_name(template.timezone)
     clock_cuts, _ = birth_civil_clock_cuts(birth_zone, low, high, boundary="date")
     clock_scope = (
@@ -721,7 +715,6 @@ def collect_dayun_birth_event_probes(
     cells = build_dayun_wall_cells(
         template.timezone, gender, future_cuts, high, clock_at
     )
-    # note (dayun): Share the original cells so unrelated probes cannot split inverse brackets.
     future_events, unresolved_cells, future_scan, future_gaps = (
         collect_future_dayun_gap_events(template, analysis_moment, cells)
     )
@@ -738,7 +731,6 @@ def collect_dayun_birth_event_probes(
     unresolved_cells.extend(boundary_unresolved)
     events.sort(key=lambda e: (e["at_utc"], e["kind"]))
     instants = set()
-    # note (dayun): Keep non-grid Jie guards when the first wall label selects a different reference.
     guard_centers = jie_guards | {
         datetime.fromisoformat(boundary)
         for event in events

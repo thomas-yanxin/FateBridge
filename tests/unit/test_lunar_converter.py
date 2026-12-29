@@ -46,7 +46,6 @@ def test_full_1900_to_2100_solar_lunar_solar_round_trip() -> None:
 
 def test_leap_month_ambiguity_and_explicit_disambiguation() -> None:
     """When is_leap_month=None and a matching leap month exists, return status='partial' with both candidates."""
-    # 2023 has leap month 2 (闰二月)
     partial = calculate_lunar_to_solar(lunar_year=2023, lunar_month=2, lunar_day=15)
     assert partial["status"] == "partial"
     assert partial["leap_month_ambiguous"] is True
@@ -85,7 +84,6 @@ def test_leap_month_ambiguity_and_explicit_disambiguation() -> None:
 
 def test_leap_month_day_30_unique_when_only_one_month_has_30_days() -> None:
     """If regular month has 30 days and leap month has 29 (or vice versa), day=30 resolves uniquely."""
-    # Find a year where regular and leap month lengths differ
     found = False
     for year in range(1900, 2100):
         lm = leap_month_for_lunar_year(year)
@@ -115,7 +113,6 @@ def test_leap_month_day_30_unique_when_only_one_month_has_30_days() -> None:
 def test_corrected_years_1933_1954_1978() -> None:
     """Explicitly check corrected lunar years 1933, 1954, 1978."""
     assert set(LUNAR_YEAR_INFO_CORRECTIONS) == {1933, 1954, 1978}
-    # 1933 has leap month 5
     res_1933 = lunar_to_solar(1933, 5, 10, is_leap_month=None)
     assert res_1933["status"] == "partial"
     assert res_1933["leap_month_ambiguous"] is True
@@ -132,7 +129,6 @@ def test_corrected_years_1933_1954_1978() -> None:
             c["is_leap_month"],
         )
 
-    # 1954 and 1978 have no leap month (corrections adjust 29/30 month lengths)
     for year in (1954, 1978):
         assert leap_month_for_lunar_year(year) is None
         res_ny = lunar_to_solar(year, 1, 1)
@@ -166,7 +162,6 @@ def test_boundary_segments_pmo_1900_hko_2100_and_timezone_advisory() -> None:
     r2100_end = lunar_to_solar(2100, 12, 1)
     assert r2100_end["solar_date"] == "2100-12-31"
 
-    # 1940-06-15 in Asia/Shanghai triggers historical DST UTC+9 advisory
     r1940 = lunar_to_solar(1940, 5, 10, timezone="Asia/Shanghai")
     assert r1940["solar_date"] == "1940-06-15"
     assert (
@@ -181,8 +176,6 @@ def test_error_handling_and_request_validation() -> None:
         lunar_to_solar(2023, 3, 1, is_leap_month=True)
     assert err_leap.value.issues[0]["code"] == "invalid_lunar_leap_month"
 
-    # 2023 regular month 1 has 29 days (or find exact 29-day month)
-    # 2023-01-22 is lunar 2023-01-01, 2023-02-20 is lunar 2023-02-01 (29 days in month 1!)
     with pytest.raises(ParameterError) as err_day:
         lunar_to_solar(2023, 1, 30, is_leap_month=False)
     assert err_day.value.issues[0]["code"] == "invalid_lunar_day"

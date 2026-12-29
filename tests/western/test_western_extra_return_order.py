@@ -58,7 +58,6 @@ def test_nearest_returns_keep_the_third_crossing_in_jupiter_retrograde_loop(
     assert past < REFERENCE < future
     assert (past.year, past.month) == (2002, 1)
     assert (future.year, future.month) == (2002, 4)
-    # Independently verify the event equation and each crossing's direction.
     for at, direction in ((past, -1), (future, 1)):
         residual = (
             native_longitude(swe.JUPITER, at, sidereal) - target + 180
@@ -112,8 +111,6 @@ def test_extra_returns_service_uses_native_lahiri_for_natal_and_events() -> None
 def test_scan_keeps_an_exact_root_on_a_shared_cell_boundary(
     monkeypatch: pytest.MonkeyPatch, speed
 ) -> None:
-    # Linear synthetic longitude provides an exact known root at JD1, for both
-    # crossing directions. Its civil adapter preserves the same artificial JD.
     origin = datetime(2000, 1, 1, tzinfo=timezone.utc)
     monkeypatch.setattr(
         astrology_events,
@@ -213,9 +210,6 @@ def test_return_membership_uses_native_tt_before_rounded_display(
 ) -> None:
     source_tt = ephemeris_time(reference).jd_tt
     assert source_tt is not None
-    # A declared five-day source has an exact native equation witness at
-    # the reference. Only the real clock adapter supplies display rounding;
-    # this control does not claim a physical Jupiter ephemeris or root.
     monkeypatch.setattr(
         astrology_events,
         "_planet_motion",
@@ -396,8 +390,6 @@ def test_extra_returns_preserve_the_root_when_utc_has_no_datetime(
     status: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Real Swiss 2.10.03 north-node returns. IERS Bulletin C52 and the
-    # USNO tai-utc.dat affine rows determine the two clock representations.
     year, month, day, hour, minute = birth
     analysis_year, analysis_month, analysis_day = reference
     ephe = Path(__file__).resolve().parents[2] / "ephe"

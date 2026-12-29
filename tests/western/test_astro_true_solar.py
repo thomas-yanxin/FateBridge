@@ -37,8 +37,6 @@ _BIRTH = dict(
 
 
 def test_true_solar_is_off_by_default() -> None:
-    # Tradition: western charts use the recorded civil clock, so the default
-    # leaves 09:55 untouched (no longitude/equation-of-time shift).
     result = calculate_core_chart_analysis(**_BIRTH)
     ts = result["person_info"]["true_solar"]
     assert ts["applied"] is False
@@ -67,10 +65,6 @@ def test_correction_matches_bazi_helper_single_source() -> None:
 
 
 def test_core_chart_request_default_timezone_is_none() -> None:
-    # The 'UTC' default belonged to the request-model layer (REST/MCP/CLI):
-    # Pydantic filled birth_timezone='UTC' when omitted, pre-empting the
-    # place-based inference in build_astro_birth_info. The core chart model must
-    # default to None so an omitted timezone falls through to the birth place.
     from fatebridge.core.requests.astrology import AstroChartRequest
 
     req = AstroChartRequest(
@@ -80,9 +74,6 @@ def test_core_chart_request_default_timezone_is_none() -> None:
 
 
 def test_omitted_timezone_uses_birth_place_not_utc() -> None:
-    # End-to-end through the request layer: a known birth place with no timezone
-    # must infer the place's timezone (as BaZi does), not fall back to 'UTC' and
-    # rotate the whole chart.
     from fatebridge.core.requests.astrology import AstroChartRequest
 
     req = AstroChartRequest(

@@ -139,8 +139,6 @@ def comparative_coordinates(
         systems, exact_frame = {}, {}
         for name, value in points.items():
             identity = name == anchor
-            # x-anchor cancels for the assigned anchor. Other factors retain
-            # both their own reference qualification and that of the anchor.
             bases = _basis(definition, set() if identity else {name, anchor})
             systems[name], exact_frame[name] = _system(
                 value + rotation, aries, bases, identity

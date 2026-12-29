@@ -32,7 +32,6 @@ from fatebridge.core.qimen import build_qimen_with_options, qimen_civil_clock_re
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.data import EARTHLY_BRANCHES
 from fatebridge.utils.formatting import create_pillar_dict
-from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 
 def _build_taiyi_with_options(

@@ -195,7 +195,6 @@ def _aspect_virupa(aspector: str, angle: float) -> float:
 
 def _planet_natures(longitudes: dict[str, float]) -> dict[str, str]:
     elongation = float(_directed_angle(longitudes["sun"], longitudes["moon"]))
-    # Classical waxing / Shukla Paksha benefic Moon; Mercury benefic unless conjoined sole malefic without benefic
     signs = {p: int(longitudes[p] // 30) for p in PLANETS}
     moon_nature = "benefic" if 0 < elongation <= 180 else "malefic"
     benefics = {"jupiter", "venus", *(("moon",) if moon_nature == "benefic" else ())}
@@ -252,7 +251,6 @@ def compute_kala_and_cheshta(
     jd_tt = raw["julian_day_tt"]
     natures = _planet_natures(longitudes)
 
-    # Nathonnatha Bala
     arc = float(
         _directed_angle(
             raw["equatorial"]["sun"]["right_ascension"],
@@ -269,7 +267,6 @@ def compute_kala_and_cheshta(
         for p in PLANETS
     }
 
-    # Paksha Bala (continuous 0-60 virupas for Moon across Full/New Moon; no double-doubling across Kala + Cheshta)
     elong = float(_directed_angle(longitudes["sun"], longitudes["moon"]))
     benefic_paksha = min(elong, 360.0 - elong) / 3.0
     paksha = {}
@@ -281,7 +278,6 @@ def compute_kala_and_cheshta(
                 benefic_paksha if natures[p] == "benefic" else 60.0 - benefic_paksha
             )
 
-    # Tribhaga, Abda, Masa, Dina, Hora
     missing_components: list[str] = []
     tribhaga_lord = solar_ctx.get("tribhaga_lord")
     if isinstance(tribhaga_lord, str) and tribhaga_lord in PLANETS:
@@ -292,7 +288,6 @@ def compute_kala_and_cheshta(
         tribhaga = dict.fromkeys(PLANETS, None)
         missing_components.append("tribhaga_bala")
 
-    # Ahargana for Abda & Masa lords
     ordinal = (
         math.floor(Fraction(jd_ut1) + Fraction(birth_longitude) / 360 + Fraction(1, 2))
         - 1_721_425
@@ -323,7 +318,6 @@ def compute_kala_and_cheshta(
     abda = {p: (15.0 if p == year_lord else 0.0) for p in PLANETS}
     masa = {p: (30.0 if p == month_lord else 0.0) for p in PLANETS}
 
-    # Ayana Bala
     ayana = {}
     for p in PLANETS:
         dec = float(raw["equatorial"][p]["declination"])
@@ -332,7 +326,6 @@ def compute_kala_and_cheshta(
         )
         ayana[p] = (23.45 + signed) * 30.0 / 23.45
 
-    # Pre-war Kala sum & Yuddha (Planetary War)
     war_pairs: list[dict[str, Any]] = []
     if not missing_components:
         prewar = {
@@ -426,7 +419,6 @@ def compute_kala_and_cheshta(
             "war_pairs": war_pairs,
         }
 
-    # Cheshta Bala (Sun = Ayana Bala, Moon = Paksha Bala, 5 stars via Simon1994 secular mean)
     means = (
         simon1994_mean_longitudes(jd_tt) if cheshta_model == "simon1994_j2000" else None
     )
@@ -441,7 +433,6 @@ def compute_kala_and_cheshta(
             mean_lon = means["sun"] if inner else means[p]
             seeghra = means[p] if inner else means["sun"]
         else:
-            # Fallback using tropical ecliptic true longitude vs mean Sun approximation
             mean_lon = float(longitudes["sun"])
             true_lon = float(longitudes[p])
             seeghra = float(longitudes["sun"])
@@ -484,9 +475,6 @@ def compute_bhava_bala(
         lord = RASI_LORDS[sign_idx]
         adhipati = total_virupa_by_planet[lord]
 
-        # Classical Bhava Dig Bala by sign nature of cusp (Nara/Jalachara/Chatushpada/Keeta)
-        # Sagittarius (8): 0-15° Nara (pref=1), 15-30° Chatushpada (pref=10)
-        # Capricorn (9): 0-15° Chatushpada (pref=10), 15-30° Jalachara (pref=4)
         deg_in_sign = cusp % 30.0
         if sign_idx == 7:
             pref = 7
@@ -500,7 +488,6 @@ def compute_bhava_bala(
         dist_h = min(dist_h, 12 - dist_h)
         bhava_dig = round((6 - dist_h) * 10.0, 4)
 
-        # Bhava Drishti Bala: full aspect for Jupiter & benefic Mercury; 0.25 for others (incl. malefic Mercury)
         drishti = 0.0
         for p in PLANETS:
             ang = float(_directed_angle(longitudes[p], cusp))

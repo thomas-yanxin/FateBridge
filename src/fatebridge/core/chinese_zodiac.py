@@ -22,7 +22,6 @@ from fatebridge.utils.data import (
     year_ganzhi,
 )
 
-# 地支六破 (standard twelve-branch destruction pairs)
 _BRANCH_DESTRUCTION_PAIRS: tuple[tuple[str, str], ...] = (
     ("子", "酉"),
     ("丑", "辰"),

@@ -29,7 +29,6 @@ from fatebridge.core.requests.western_timing import (
     WesternHellenisticTimingRequest,
     WesternTimingRequest,
     WesternTransitRequest,
-    WesternZodiacalReleasingRequest,
 )
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.services.western_timing import calculate_timing_tool
@@ -280,7 +279,6 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
     for view_name in ("level_1_timeline", "level_2_timeline", "peak_signs"):
         assert view_name in discovered_views
 
-    # 1. 5-year window crossing L1 boundary for CapricornLot (spirit switches L1 in 2025/2027)
     cap_profile = {
         "technique": "zodiacal_releasing",
         "name": "CapricornLot",
@@ -315,7 +313,6 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
 
     zr = l1_l2_out
     assert len(zr["spirit"]["level_1_timeline"]) == 2
-    # Hierarchical traversal must expand BOTH overlapping L1 parents into L2!
     assert len(zr["spirit"]["level_2_timeline"]) >= 5
     for lot_name in ("spirit", "fortune", "eros"):
         track = zr[lot_name]
@@ -341,7 +338,6 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
             ):
                 assert old_flag not in p
 
-    # 2. lots & max_level filtering + summary without spirit
     fortune_req = WesternHellenisticTimingRequest(
         **DEMO,
         technique="zodiacal_releasing",
@@ -360,7 +356,6 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
     assert "level_4_timeline" not in fortune_full["fortune"]
     assert "summary" not in fortune_full
 
-    # 3. Unresolved ascendant (singular ascendant) sets start_sign_adjusted=False
     from tests.fixtures.surface_payloads import J2000_UNRESOLVED_ASC_SITE
 
     pole = calculate_timing_tool(
@@ -479,9 +474,8 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     assert "aspect_events_truncated" not in tc
     assert all(ing["id"] != "moon" for ing in tc["ingresses"])
     assert all(ev["source"] != "moon" for ev in tc["aspect_events"])
-    assert tc.get("grazing_events")  # Mercury stations inside orb of natal Ascendant
+    assert tc.get("grazing_events")
 
-    # Verify Swiss Ephemeris root precision < 0.01 deg
     bi = build_predictive_birth_info(**DEMO)
     ns = build_natal_subject(bi)
     targets = extract_named_longitudes(ns, TRANSIT_POINT_NAMES)
@@ -513,7 +507,6 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
         )
         assert err < 0.01
 
-    # Opt-in Moon scanning via transit_bodies=["sun", "moon"] scans both aspects & ingresses
     lunar_res = calculate_timing_tool(
         "transit_chart",
         **DEMO,
@@ -532,7 +525,6 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     assert all(ing["id"] in {"sun", "moon"} for ing in lunar_res["ingresses"])
     assert all(ev["source"] in {"sun", "moon"} for ev in lunar_res["aspect_events"])
 
-    # Outer-planet-only 5-year window succeeds and produces clean outer-only events
     outer_bodies = ["jupiter", "saturn", "uranus", "neptune", "pluto"]
     outer_req = spec.request_model.model_validate(
         {
@@ -553,7 +545,6 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     assert all(ing["id"] in set(outer_bodies) for ing in outer_tc["ingresses"])
     assert all(ev["source"] in set(outer_bodies) for ev in outer_tc["aspect_events"])
 
-    # Explicit truncation flags in range scan and single-instant snapshot
     trunc_range_req = spec.request_model.model_validate(
         {
             **DEMO,
@@ -598,7 +589,6 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     assert trunc_snap_out["aspects_truncated"] is True
     assert "hits_truncated" in trunc_snap_out["run_metadata"]["warnings"]
 
-    # Validation checks: outer-only 5y vs inner 366d cap, body list constraints
     with pytest.raises(ValidationError):
         WesternTransitRequest(**DEMO, transit_bodies=[])
     with pytest.raises(ValidationError):
@@ -624,7 +614,6 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
 
 
 def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
-    # 1. PD table & chart modes recursive snake_case under include=["*"]
     for mode in ("table", "chart"):
         sp = SPECS["primary_directions"]
         req = sp.request_model.model_validate(
@@ -639,7 +628,6 @@ def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
         full = deliver_response(raw, spec=sp, include=["*"])
         assert _walk_non_snake_case(full) == []
 
-    # 2. Firdaria far-future window past initial 12 periods (birth 1990, 2070-2085)
     fird_res = calculate_timing_tool(
         "firdaria",
         **DEMO,
@@ -652,7 +640,6 @@ def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
         for p in fird_res["timeline"]
     )
 
-    # 3. Decennials window past initial 7 periods (birth 1990, 2070-2080)
     dec_res = calculate_timing_tool(
         "decennials",
         **DEMO,
@@ -661,7 +648,6 @@ def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
     )
     assert dec_res["timeline"]
 
-    # 4. solar_return, lunar_return, profection, chart_for_year, solar_arc windows
     sr = calculate_timing_tool(
         "solar_return", **DEMO, window_start="2025-01-01", window_end="2027-12-31"
     )
@@ -700,7 +686,6 @@ def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
     )
     assert sa["aspect_events"]
 
-    # 5. Projection onto analysis_context without summary
     wt_spec = SPECS["western_timing"]
     wt_req = wt_spec.request_model.model_validate(DEMO)
     wt_raw = execute_with_receipt(
@@ -729,7 +714,6 @@ def test_western_timing_windowed_default_techniques_and_partial_views() -> None:
         assert "summary" not in payload
         assert _walk_non_snake_case(payload) == []
 
-    # Subset techniques with window_start/window_end
     sp_req = wt_spec.request_model.model_validate(
         {
             **DEMO,
@@ -744,7 +728,6 @@ def test_western_timing_windowed_default_techniques_and_partial_views() -> None:
     sp_out = deliver_response(sp_raw, spec=wt_spec, include=["*"])
     assert sp_out["directions"]["secondary_progression"]["sun"]["longitude"] >= 0
 
-    # Views (given_year) expand given_year cleanly
     unwin_req = wt_spec.request_model.model_validate(DEMO)
     unwin_raw = execute_with_receipt(
         wt_spec, unwin_req, options=ExecutionOptions(as_of=AS_OF)
@@ -805,13 +788,13 @@ def test_window_policy_conditional_notes_on_western_requests() -> None:
         == "<=20y (<=366d with transit; transit single-bound default 30d)"
     )
     assert (
-        WesternZodiacalReleasingRequest.window_policy.compact_badge()
-        == "<=100y (L3<=5y, L4<=90d)"
+        WesternHellenisticTimingRequest.window_policy.compact_badge()
+        == "<=120y (profection/decennials<=20y; zr<=100y (L3<=5y, L4<=90d); firdaria<=120y)"
     )
     for model in (
         WesternTransitRequest,
         WesternTimingRequest,
-        WesternZodiacalReleasingRequest,
+        WesternHellenisticTimingRequest,
     ):
         note = model.window_policy.conditional_note
         assert note is not None

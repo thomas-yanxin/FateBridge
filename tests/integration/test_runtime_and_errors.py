@@ -409,7 +409,6 @@ def test_metadata_failures_are_internal_and_consistent_in_all_transports(
     """Runtime receipt failures must hide exception text on all transports."""
 
     def fail(*args: object, **kwargs: object) -> NoReturn:
-        # note (metadata): Both receipt boundaries accept the full record and neither may expose it on failure.
         raise ValueError("private-server-error")
 
     if stage == "attachment":
@@ -443,7 +442,6 @@ def test_metadata_failures_are_internal_and_consistent_in_all_transports(
     for payload in payloads:
         assert payload["error_code"] == "internal_error"
         assert "private" not in json.dumps(payload)
-    # note (parity): HTTP status and MCP operation labels are transport metadata.
     normalized = [
         {
             key: value

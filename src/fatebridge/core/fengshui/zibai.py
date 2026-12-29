@@ -52,7 +52,6 @@ _BRANCH_TO_DIRECTION = {
     "亥": "northwest",
 }
 
-# 三合局冲煞: 申子辰->south, 寅午戌->north, 巳酉丑->east, 亥卯未->west
 _SANSHA_BY_BRANCH: dict[str, tuple[str, tuple[str, ...]]] = {
     "申": ("south", ("巳", "午", "未")),
     "子": ("south", ("巳", "午", "未")),
@@ -68,7 +67,6 @@ _SANSHA_BY_BRANCH: dict[str, tuple[str, tuple[str, ...]]] = {
     "未": ("west", ("申", "酉", "戌")),
 }
 
-# 年家力士四维方位: 亥子丑->艮(northeast), 寅卯辰->巽(southeast), 巳午未->坤(southwest), 申酉戌->乾(northwest)
 _LISHI_BY_BRANCH: dict[str, str] = {
     "亥": "northeast",
     "子": "northeast",
@@ -89,7 +87,6 @@ _SANSHA_ROLES: tuple[Literal["jiesha", "zaisha", "suisha"], ...] = (
     "suisha",
 )
 
-# Hourly ZiBai: (yang_dun_zi_star, yin_dun_zi_star)
 _HOURLY_ANCHOR_BY_BRANCH: dict[str, tuple[int, int]] = {
     "子": (1, 9),
     "午": (1, 9),
@@ -612,7 +609,6 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
 def daily_stars(moment: datetime, timezone_name: str) -> DailyStarsResult:
     """Compute 《紫白诀》 Daily ZiBai with 晚子时 (23:00–23:59) 子初换日 rollover and 9-palace flight."""
     local = almanac.localize_datetime(moment, timezone_name)
-    # 子初换日: 23:00-23:59 (晚子时) advances day pillar and ZiBai daily segment to the next civil day.
     effective_local = local + timedelta(days=1) if local.hour >= 23 else local
     day_gz = almanac.get_day_ganzhi(
         effective_local.year, effective_local.month, effective_local.day
@@ -659,7 +655,6 @@ def hourly_stars(
 ) -> HourlyStarsResult:
     """Compute 《紫白诀》 Hourly ZiBai with 晚子时 rollover and 9-palace yang/yin flight."""
     local = almanac.localize_datetime(moment, timezone_name)
-    # 子初换日: 23:00-23:59 (晚子时) advances day pillar to the next civil day.
     effective_local = local + timedelta(days=1) if local.hour >= 23 else local
     day_gz = almanac.get_day_ganzhi(
         effective_local.year, effective_local.month, effective_local.day

@@ -3,19 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from fractions import Fraction
 
-from fatebridge.utils.civil_time import CivilPoint, utc_calendar
-
-
-def _datetime_from_julian_day(
-    day: Fraction, *, before: Fraction | None = None
-) -> datetime:
-    calendar = CivilPoint(day, before).as_calendar()
-    moment = calendar.as_datetime()
-    if moment is None:
-        raise ValueError("UTC calendar label is outside Python datetime's year range")
-    return moment
+from fatebridge.utils.civil_time import utc_calendar
 
 
 def _civil_utc_julian_day(target: datetime) -> float:

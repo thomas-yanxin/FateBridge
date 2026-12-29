@@ -49,7 +49,6 @@ def _business(payload: dict[str, object]) -> dict[str, object]:
 async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
     """An agent starting cold can discover, search, call with default delivery, and recover from typos."""
     async with Client(cached_mcp_app()) as client:
-        # 1. Surface exposes discover_tools + run_calculation + run_batch and 0 resources.
         tools = await client.list_tools()
         assert {tool.name for tool in tools} == {
             "discover_tools",
@@ -74,7 +73,6 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         )
         assert direct_call.is_error
 
-        # 2. Step 1: discover_tools() returns family/tradition counts and 2D by_intent index.
         overview = await client.call_tool("discover_tools", {})
         assert not overview.is_error
         assert len(overview.content) == 1
@@ -102,14 +100,12 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             "guolao_chart",
         } <= flat_tools
 
-        # 3. Step 2: q= search narrows to relevant tools.
         searched = await client.call_tool("discover_tools", {"q": "法达"})
         assert not searched.is_error
         assert "hellenistic_timing" in {
             item["tool"] for item in searched.structured_content["tools"]
         }
 
-        # 4. Step 3: discover_tools(tool=...) defaults to brief in unified tools[] envelope; detail='full' pulls schemas & example_input.
         brief_res = await client.call_tool(
             "discover_tools", {"tool": "hellenistic_timing"}
         )
@@ -146,7 +142,6 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             contract_with_out.structured_content["tools"][0].get("output_schema"), dict
         )
 
-        # 5. Step 4: run_calculation uses default delivery and succeeds inline.
         calc_res = await client.call_tool(
             "run_calculation",
             {
@@ -179,7 +174,6 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             == "hellenistic_timing"
         )
 
-        # 6. Error recovery on misspelled tool -> constraints.suggestions.
         bad_tool = await client.call_tool(
             "run_calculation",
             {"tool": "hellenistic_timin", "arguments": example},
@@ -194,7 +188,6 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             in bad_tool.structured_content["issues"][0]["constraints"]["suggestions"]
         )
 
-        # 7. Error recovery on misspelled fields -> constraints.available.
         bad_fields = await client.call_tool(
             "run_calculation",
             {
@@ -433,7 +426,6 @@ def test_catalog_hygiene_across_all_tools() -> None:
         assert FORBIDDEN_SURFACE_KEYS.isdisjoint(out_fields), (spec.name, out_fields)
         assert FORBIDDEN_SURFACE_KEYS.isdisjoint(set(desc)), spec.name
 
-    # No cross-technique parameter leakage on split models.
     return_props = set(specs["western_return"].request_model.model_fields)
     assert not any(
         f.startswith(("firdaria_", "pd_")) for f in return_props
@@ -443,18 +435,15 @@ def test_catalog_hygiene_across_all_tools() -> None:
     assert "saptavargaja_profile" not in natal_props
     assert not any(f.startswith("guolao_") for f in natal_props), natal_props
 
-    # Nested option schemas expose concrete typed properties rather than free-form dicts.
     qimen_schema = specs["qimen"].request_model.model_json_schema()
     assert _resolve_schema_property(qimen_schema, "qimen_options").get("properties")
     sanshi_schema = specs["sanshi_combined_chart"].request_model.model_json_schema()
     for field_name in ("qimen_options", "taiyi_options"):
         assert _resolve_schema_property(sanshi_schema, field_name).get("properties")
 
-    # Confirm default MCP app exposes 3 meta tools and 0 resources.
     app_mcp = create_mcp_app()
     assert app_mcp is not None
 
-    # Confirm spec.family matches each of the 15 catalog modules.
     expected_family_by_module = {
         "astrology": "astro",
         "bazi": "bazi",

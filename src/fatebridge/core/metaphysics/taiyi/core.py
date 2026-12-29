@@ -1514,10 +1514,6 @@ def counter_cycles_text(cycles: CounterCycles) -> str:
     )
 
 
-# ---------------------------------------------------------------------------
-# Annual Ten Spirits / Long Cycles (卷五 三基五福大小游四神)
-# ---------------------------------------------------------------------------
-
 LONG_RULESET_ID = "jinjing_annual_ten_markers_v1"
 LONG_BRANCH_SEQUENCE = tuple("戌亥子丑寅卯辰巳午未申酉")
 TWELVE_PALACES = tuple("123456789") + ("绛", "明", "玉")
@@ -1798,11 +1794,6 @@ def attach_long_cycles(board: TaiyiBoard, year: int) -> None:
     ]
 
 
-# ---------------------------------------------------------------------------
-# Key Ten Essences (金钥匙十精)
-# ---------------------------------------------------------------------------
-
-
 def _held_ring(start: str, held: str) -> tuple[str, ...]:
     ring = RING[RING.index(start) :] + RING[: RING.index(start)]
     return tuple(
@@ -1879,11 +1870,6 @@ def ten_jing_text(ten_jing: KeyTenJingResult) -> str:
     return "；".join(
         f"{r['label']}:{r['palace'] or '中'}" for r in ten_jing["records"].values()
     )
-
-
-# ---------------------------------------------------------------------------
-# Shiji derivation text & Noble source check
-# ---------------------------------------------------------------------------
 
 
 def shiji_derivation(core: Mapping[str, object]) -> ShijiDerivation:
@@ -2007,11 +1993,6 @@ def noble_source_text(assessment: NobleSourceAssessment) -> str:
         f"{assessment.get('day_stem', '')}日{'昼' if assessment.get('is_diurnal') else '夜'}"
         f"贵人起{assessment.get('actual_start_branch', '')}。"
     )
-
-
-# ---------------------------------------------------------------------------
-# Board Assembly & Summary (Compact, high-speed, zero audit bloat)
-# ---------------------------------------------------------------------------
 
 
 def assemble_board(
@@ -2159,10 +2140,6 @@ def calendar_summary(board: TaiyiBoard) -> TaiyiCalendarSummary:
     return summary
 
 
-# ---------------------------------------------------------------------------
-# Taiyi Fate (太乙命法): Twelve Palaces, Life/Body Palaces, 16-Spirit Map
-# ---------------------------------------------------------------------------
-
 TWELVE_FATE_PALACE_NAMES = (
     "命宫",
     "兄弟",
@@ -2189,7 +2166,6 @@ def compute_taiyi_fate_palaces(
     """Compute《太乙命法》命宫/身宫, 十二命宫, and 行年."""
     mg_idx = BRANCHES.index(month_general)
     hr_idx = BRANCHES.index(birth_hour_branch)
-    # Place 月将 on 生时 clockwise; branch at 卯 (idx=3) is 命宫, at 酉 (idx=9) is 身宫.
     life_idx = (mg_idx + (3 - hr_idx)) % 12
     body_idx = (mg_idx + (9 - hr_idx)) % 12
     life_branch = BRANCHES[life_idx]
@@ -2199,7 +2175,6 @@ def compute_taiyi_fate_palaces(
         for i, name in enumerate(TWELVE_FATE_PALACE_NAMES)
     ]
     norm_gender = canonical_gender(gender)
-    # 行年起法：男从丙寅顺行、女从壬申逆行（含命宫起岁参照）；未知性别不默认套用男/女式
     run_start_branch = (
         "寅" if norm_gender == "male" else ("申" if norm_gender == "female" else None)
     )

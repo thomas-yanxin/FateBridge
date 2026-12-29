@@ -154,7 +154,6 @@ def _resolve_core_chart_house_system(
 ) -> dict[str, Any]:
     if hsys in (None, ""):
         default_house_system = CORE_CHART_DEFAULT_HOUSE_SYSTEMS[chart_variant]
-        # These defaults use the local house layout without a Swiss house code.
         if default_house_system in ("whole_sign", "equal"):
             return {
                 "value": None,
@@ -162,10 +161,6 @@ def _resolve_core_chart_house_system(
                 "label_zh": CORE_CHART_DEFAULT_HOUSE_LABELS_ZH[default_house_system],
                 "source": "variant_default",
             }
-        # For swisseph-backed defaults (e.g. "equal_mc"), look up the full spec so
-        # _relative_house_layout has the swisseph_code it needs.  We do NOT call
-        # _resolve_offline_house_system here because that raises when swe is None;
-        # _relative_house_layout already handles swe=None gracefully.
         for code, spec in RELATIVE_HOUSE_SYSTEM_SPECS.items():
             if spec["key"] == default_house_system:
                 return {

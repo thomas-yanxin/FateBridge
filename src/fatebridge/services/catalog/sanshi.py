@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 
 from fatebridge.application.bindings import (
     bind_kwargs,
-    bind_person,
     request_model_ref,
     service_ref,
 )

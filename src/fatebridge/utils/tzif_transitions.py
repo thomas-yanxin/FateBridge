@@ -15,8 +15,6 @@ SECOND_MICROSECONDS = 1_000_000
 NAME = rb"(?:[A-Za-z]{3,}|<[A-Za-z0-9+-]{3,}>)"
 MINUTE_SECOND = rb"(?::[0-5][0-9](?::[0-5][0-9])?)?"
 OFFSET = rb"[+-]?[0-9]{1,2}" + MINUTE_SECOND
-# The locked month rules and their signed clock shifts stay in their rule
-# year. Keep January and December rules on the loaded-clock fallback.
 MONTH_RULE = (
     rb"M(?:[2-9]|10|11)\.[1-5]\.[0-6]"
     rb"(?:/[+-]?(?:[0-9]{1,2}|1[0-5][0-9]|16[0-7])" + MINUTE_SECOND + rb")?"

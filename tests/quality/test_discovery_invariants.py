@@ -83,7 +83,6 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     """Key agent controls, window badges, omit_views, and typed output_shape keys are directly visible."""
     by_name = {spec.name: describe_brief_spec(spec) for spec in all_catalog()}
 
-    # Window badges from WindowPolicy SSoT
     assert (
         by_name["bazi_timing"]["input"]["window"]
         == "<=120y (luck_cycles<=120y; yearly<=20y; monthly<=36m; daily<=31d; hourly<=72h)"
@@ -98,7 +97,6 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
         == "<=30y (solar/lunar<=15y; planetary<=30y)"
     )
 
-    # MRO-derived profiles and complete tool-own optional switches
     assert "analysis_location" in by_name["western_timing"]["input"]["input_profiles"]
     assert "time_window" in by_name["western_timing"]["input"]["input_profiles"]
     assert "techniques" in by_name["western_timing"]["input"]["optional"]
@@ -116,7 +114,6 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     )
     assert "relationship_type" in by_name["bazi_compatibility"]["input"]["optional"]
 
-    # Full omit_views visibility
     assert {"d9", "d10", "strengths", "ashtakavarga"} <= set(
         by_name["vedic_chart"]["evidence_views"]
     )
@@ -128,7 +125,6 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     } <= set(by_name["western_timing"]["evidence_views"])
     assert "career" not in by_name["western_timing"]["evidence_views"]
 
-    # Typed structural output_shape skeletons
     planets_shape = by_name["astrology_chart"]["output_shape"]["planets"]
     assert planets_shape.startswith("[{") and "id" in planets_shape
     assert "sign" in planets_shape and "house" in planets_shape
@@ -177,7 +173,6 @@ def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> No
             for pschema in props.values()
         )
 
-    # Default detail="full" omits output_schema, keeping western_specialized_chart and family="astro" compact.
     western_spec = fatebridge.discover(tool="western_specialized_chart", detail="full")
     assert "output_schema" not in western_spec["tools"][0]
     assert _compact_bytes(western_spec) < 20_000
@@ -186,8 +181,6 @@ def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> No
     assert all("output_schema" not in item for item in astro_full["tools"])
     assert _compact_bytes(astro_full) < 80_000
 
-    # Explicit include_output_schema=True restores output_schema for a single tool,
-    # rejects non-full details, and enforces the multi-tool byte budget.
     western_with_out = fatebridge.discover(
         tool="western_specialized_chart", detail="full", include_output_schema=True
     )
@@ -250,7 +243,6 @@ def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
         "chinese_zodiac",
     }
 
-    # Enhanced q search matches intent, tradition, and omit_views
     assert "relationship_chart" in {
         item["tool"] for item in fatebridge.discover(q="compatibility")["tools"]
     }
@@ -313,7 +305,6 @@ def test_intent_and_tradition_discovery_parity_across_all_four_surfaces(
         "vedic_compatibility",
     }
 
-    # Invalid intent / tradition produce structured 422 errors across surfaces
     with pytest.raises(ParameterError) as py_err:
         fatebridge.discover(intent="bogus")
     assert py_err.value.issues[0]["code"] == "unknown_intent"
@@ -415,7 +406,6 @@ def test_timing_discovery_covers_all_timing_traditions_within_brief_budget() -> 
     assert expected_timing_tools <= {row["tool"] for row in summary["tools"]}
 
     brief = fatebridge.discover(intent="timing", detail="brief")
-    # Across 29 timing tools (including sky_calendar and chinese_zodiac), brief measures 136,425 bytes.
     assert _compact_bytes(brief) <= 138_000
     assert expected_timing_tools <= {row["tool"] for row in brief["tools"]}
     assert "shared_profiles" in brief
@@ -550,7 +540,6 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     """brief closes all 5 blind-guess holes: 100% inline enums (<=64), defaults, nested input_models, divergence-safe shared_profiles, and 0 +N output truncation."""
     by_name = {spec.name: describe_brief_spec(spec) for spec in all_catalog()}
 
-    # Hole #4 & #5 & #3: Zero lossy "omit", zero "+N" in output_shape, zero opaque obj()/list[obj]/union/:enum(N) across all registered tools
     for spec_name, brief_rec in by_name.items():
         for field_key, shape_val in brief_rec["output_shape"].items():
             assert shape_val != "omit", (spec_name, field_key)
@@ -569,7 +558,6 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
             assert ":enum(" not in msig, (spec_name, mname, msig)
             assert "list[enum(" not in msig, (spec_name, mname, msig)
 
-    # Hole #2 & #4: Inline Literal enums (<= 64 items) WITH defaults
     assert (
         "relationship_type(general|marriage|friendship|business|family)=general"
         in by_name["bazi_compatibility"]["input"]["optional"]
@@ -618,7 +606,6 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         "division(thirds|halves)=thirds"
         in by_name["western_lifespan_technique"]["input"]["optional"]
     )
-    # suzhan.activity_details (48 items) is 100% inlined
     assert (
         "activity_details:list(tailoring_garments|"
         in by_name["suzhan"]["input"]["optional"]
@@ -632,12 +619,10 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["western_timing"]["input"]["optional"]
     )
 
-    # Inline list[Literal[...]] enums
     assert (
         "transit_bodies:list(sun|moon|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto)"
         in by_name["transit_chart"]["input"]["optional"]
     )
-    # vedic_chart no longer exposes divisions input switch; d9/d10/divisions are omit_views
     assert "divisions" not in by_name["vedic_chart"]["input"].get("optional", "")
     assert {"d9", "d10", "divisions"} <= set(by_name["vedic_chart"]["evidence_views"])
     assert (
@@ -649,7 +634,6 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["western_timing"]["input"]["optional"]
     )
 
-    # Hole #1: Typed/defaulted shared_profiles + divergence safety (zero phantom fields)
     single_brief_env = fatebridge.discover(tool="bazi_birth_chart", detail="brief")
     assert single_brief_env == fatebridge.discover(
         tools=["bazi_birth_chart"], detail="brief"
@@ -672,22 +656,18 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     )
     assert "=day_rollover_at_23" in single_brief_env["shared_profiles"]["bazi_clock"]
 
-    # Divergence safety: astrology_chart has use_true_solar_time=False and 10-value house_system=None
     astro_opt = str(by_name["astrology_chart"]["input"].get("optional", ""))
     assert "use_true_solar_time:bool=false" in astro_opt
     assert "house_system(whole_sign|" in astro_opt
     assert "zodiac_type(tropical|sidereal)" in astro_opt
-    # western_event_chart exposes house_system + event_kind
     event_opt = str(by_name["western_event_chart"]["input"].get("optional", ""))
     assert "house_system(" in event_opt
-    # fengshui_flying_stars has analysis_timezone=Asia/Shanghai (does not emit misleading location profile)
     fs_ann = by_name["fengshui_flying_stars"]
     assert "location" not in fs_ann["input"].get("input_profiles", [])
     assert "analysis_timezone:str=Asia/Shanghai" in str(
         fs_ann["input"].get("optional", "")
     )
 
-    # Hole #3: Nested input_models (single-tool) & shared_input_models (multi-tool)
     assert "qimen_options:QimenOptions" in str(
         by_name["qimen"]["input"].get("optional", "")
     )
@@ -722,7 +702,6 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         },
     )
     assert liuyao_bad["error_code"] == "validation_error"
-    # Divergent numeric bounds on a shared profile field are never folded under shared_profiles.
     bazi_birth_brief = by_name["bazi_birth_chart"]
     assert "birth_year:int(1900..2100)" in bazi_birth_brief["input"]["optional"]
 
@@ -734,7 +713,6 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     assert "House" in fs_brief["shared_input_models"]
     assert all("input_models" not in row for row in fs_brief["tools"])
 
-    # Default-omitted fields (fname*) reveal real structural skeletons and shared ones hoist into shared_output_shapes
     timing_brief = fatebridge.discover(intent="timing", detail="brief")
     timing_shapes = timing_brief.get("shared_output_shapes", {})
     bazi_timing_rec = next(
@@ -763,7 +741,6 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     assert cal_raw.startswith("#s") and cal_raw in timing_shapes
     assert "solar_datetime" in timing_shapes[cal_raw]
 
-    # Multi-tool brief losslessly factors repeated top-level (#sN) and nested (#mN) output_shape blocks.
     western_brief = fatebridge.discover(tradition="western", detail="brief")
     assert _compact_bytes(western_brief) <= 110_000
     shared_shapes = western_brief.get("shared_output_shapes")
@@ -782,7 +759,6 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         resolved = {k: _expand_shape(v) for k, v in rec["output_shape"].items()}
         assert resolved == by_name[rec["tool"]]["output_shape"], rec["tool"]
 
-    # Single-tool discovery also factors repeated internal sub-schemas losslessly
     rel_brief = fatebridge.discover(tool="relationship_chart", detail="brief")
     rel_shared = rel_brief.get("shared_output_shapes") or {}
     assert rel_shared
@@ -799,7 +775,6 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         k: _expand_single(v) for k, v in rel_brief["tools"][0]["output_shape"].items()
     } == by_name["relationship_chart"]["output_shape"]
 
-    # Discovery recall & precision for return, profection, and synastry queries
     sr_names = {r["tool"] for r in fatebridge.discover(q="solar_return")["tools"]}
     assert "western_return" in sr_names
     pr_names = {r["tool"] for r in fatebridge.discover(q="profections")["tools"]}
@@ -1092,7 +1067,6 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
     None
 ):
     """Generic astrology terms rank all 3 traditions equally, unknown-time enforces birth_date_only, and brief/contracts are lossless."""
-    # 1. Generic "星盘" / "占星" recall western, vedic, and guolao without mid-word fengshui false positives
     for generic_q in ("星盘", "占星"):
         hits = {
             row["tool"]: row["tradition"]
@@ -1105,7 +1079,6 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
         "western"
     }
 
-    # 2. Unknown birth time phrases (spaced and unspaced) enforce hard birth_date_only filter
     for unk_q in ("no birth time", "八字 不知时辰", "八字不知时辰"):
         res = fatebridge.discover(q=unk_q)
         matched = {row["tool"] for row in res["tools"]}
@@ -1121,7 +1094,6 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
     assert err.value.status_code == 404
     assert err.value.issues[0]["code"] == "filtered_out"
 
-    # 3. Lossless brief container types, numeric bounds, defaults, and recursive output shapes
     liuyao_opt = fatebridge.discover(tool="liuyao")["tools"][0]["input"]["optional"]
     assert "lines:list[LiuyaoLineRequest]=[]" in liuyao_opt
     assert "coins:list[int(6..9)]" in liuyao_opt
@@ -1150,11 +1122,9 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
     assert "innate_digit_counts: {digit_1" in _expand_num(num_shape["natal_grid"])
     assert "codes: {i_code" in _expand_num(num_shape["life_code_triangle"])
 
-    # CanpingRow.segments self-recursion hits cycle guard cleanly
     canping_shape = fatebridge.discover(tool="canping")["tools"][0]["output_shape"]
     assert "benming" in canping_shape
 
-    # 4. Ghost contract cleanup verification
     from fatebridge.core.contracts import canping as canping_contracts
     from fatebridge.core.contracts import guolao as guolao_contracts
     from fatebridge.core.contracts import heluo as heluo_contracts
@@ -1256,7 +1226,6 @@ def test_discovery_search_precision_constraints_and_brief_budgets() -> None:
             separators=(",", ":"),
         )
     )
-    # composite_tertiary adds target-clock/progression fields and outputs (8,201 chars).
     assert rel_bytes < 9_000, rel_bytes
     west_bytes = len(
         json.dumps(
@@ -1265,5 +1234,4 @@ def test_discovery_search_precision_constraints_and_brief_budgets() -> None:
             separators=(",", ":"),
         )
     )
-    # sky_calendar, tertiary_progression, and composite_tertiary add ~3k chars (70,874 total).
     assert west_bytes < 73_000, west_bytes

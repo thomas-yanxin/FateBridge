@@ -78,9 +78,6 @@ def enrich_guolao_timing(
     if target_scales.tt is None:
         raise RuntimeError("果老目标时刻缺少可用 TT 星历")
     target_jd_tt = target_scales.tt.as_float()
-    birth_year_num = ephemeris.fast_lichun_year(
-        recorded, payload["profile"]["julian_day_tt"]
-    )
     target_year_num = ephemeris.fast_lichun_year(calendar_clock, target_jd_tt)
     year_stem, year_branch = year_ganzhi(target_year_num)
 
@@ -124,7 +121,6 @@ def enrich_guolao_timing(
         ]
         bodies.append(body)
 
-    # 洞微百六限 current period by elapsed Julian years (natal tropical seasonal solar degree)
     target_age = (target_jd_tt - payload["profile"]["julian_day_tt"]) / 365.25
     natal_sun = next(b for b in payload["bodies"] if b["id"] == "sun")
     sun_deg_in_palace = natal_sun["longitude"] % 30.0

@@ -53,8 +53,6 @@ def _solve(
     p_exact, t_exact, e_exact, lam_exact = (
         Fraction(value) for value in (latitude, armc, obliquity, longitude)
     )
-    # Reduce exact angles before a finite-precision conversion can discard a
-    # small nonzero cardinal offset.
     p, t, e, lam = [
         ctx.mpf(value.numerator) / value.denominator
         for value in (p_exact, t_exact % 360, e_exact % 360, lam_exact % 360)
@@ -63,8 +61,6 @@ def _solve(
         p_exact == 0 and lam_exact % 180 == 90 and abs((e_exact + 180) % 360 - 180) < 90
     )
     if exact_equatorial:
-        # Here z=0, or sp=0 with a positive equatorial amplitude. The
-        # residual is a positive multiple of sin(alpha-theta-90*y).
         delta = (lam_exact - t_exact) % 360
         above = delta <= 90 or delta >= 270
         if not above:
@@ -129,8 +125,6 @@ def _solve(
     if end == 0:
         alternatives.append(Fraction(1))
     budget = 1024 + scale_bits
-    # This numerical sign bracket is checked across private contexts; it is
-    # not an outward-rounded transcendental interval certificate.
     radius = Fraction(1, 10 ** (60 + (scale_bits * 30103 + 99999) // 100000))
 
     def resolved(lower: Fraction, upper: Fraction) -> bool:
@@ -139,7 +133,6 @@ def _solve(
         first, last = sorted(
             (_phase(90 * lower, above, western), _phase(90 * upper, above, western))
         )
-        # A short bracket crossing the circular seam must continue refining.
         if last - first > 180:
             return False
         return (
@@ -193,7 +186,6 @@ def _solve(
                     if resolved(lower, upper):
                         break
                     if value == 0:
-                        # Numerical zero is not a proved singleton root.
                         x = (2 * lower + upper) / 3
                         continue
                 elif value == 0:

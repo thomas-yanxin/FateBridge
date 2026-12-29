@@ -69,7 +69,6 @@ def test_empty_installation_acquires_into_cache_and_discovers_all_four_files(
     assert install.verified_user_ephemeris_dir() == str(directory)
     assert ephemeris_runtime.default_ephe_dir() == str(directory)
     assert "auto-discovers" in capsys.readouterr().out
-    # Read-only verification does not perform a second acquisition.
     assert fetch_ephe.main(["--profile", "fengshui_calendar", "--verify-only"]) == 0
     assert len(calls) == 4
 

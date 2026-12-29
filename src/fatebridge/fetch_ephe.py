@@ -6,7 +6,6 @@ The data files are separately licensed by Astrodienst under AGPL-3.0 or commerci
 from __future__ import annotations
 
 import argparse
-import logging
 import os
 import sys
 import tempfile
@@ -41,11 +40,9 @@ from fatebridge.utils.runtime import get_configured_fatebridge_home, load_runtim
 # note (mirror): This URL serves raw files where the astro.com front serves HTML.
 BASE_URL = load_ephemeris_manifest()["base_url"]
 
-# note (coverage): These planet, Moon and asteroid segments cover CE 1800–2399.
 DEFAULT_FILES = ("sepl_18.se1", "semo_18.se1", "seas_18.se1")
 
 TIMEOUT_SECONDS = 60
-logger = logging.getLogger(__name__)
 
 
 def default_dest() -> Path:

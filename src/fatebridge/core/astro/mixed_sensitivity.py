@@ -131,8 +131,6 @@ def mixed_pair_sensitivity(
         raise ValueError(
             "Mixed sensitivity must retain the nominal birth-time grid point"
         )
-    # IEEE floats are dyadic rationals. Their denominators divide the largest
-    # denominator, so one power-of-two lattice retains exact boundary sides.
     all_values = [*nominal.values(), arc, orb]
     all_values += [v for row in coordinates for v in row.values()]
     all_values += [v for v in arcs if v is not None]
@@ -186,7 +184,6 @@ def mixed_pair_sensitivity(
                     present, unknown, backend_hits, known_orbs = [], [], [], []
                     evaluated = 0
                     for i, (value, sample_arc) in enumerate(zip(bases, sampled_arcs)):
-                        # At coefficient0 the arc is neither required nor read.
                         if numerator == 0:
                             tick = value
                         else:

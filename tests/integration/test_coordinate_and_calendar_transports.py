@@ -104,7 +104,6 @@ def invoke(
         args.extend(["--as-of", as_of])
     for key, value in inputs.items():
         if value is None:
-            # CLI optional flags represent JSON null by omission.
             continue
         else:
             pass
@@ -396,7 +395,6 @@ def test_lunar_calendar_separates_civil_season_and_solar_day_across_surfaces(
     month_pillar: str,
     surface_calls,
 ) -> None:
-    # At 60°E the solar clock is hours behind the civil time in UTC+8.
     response, protocol, code, cli = surface_calls(
         SPECS["lunar_calendar_time"],
         {

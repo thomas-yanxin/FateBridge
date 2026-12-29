@@ -305,8 +305,6 @@ def audit_compressed_endpoints() -> Iterator[None]:
     try:
         yield
     finally:
-        # The private calls changed native caches. A receipt from before this
-        # outer audit cannot describe their current state and must not leak.
         _CONTEXT.set(
             replace(_CONTEXT.get(), audit=previous.audit, last_coordinate=None)
         )
@@ -412,7 +410,7 @@ def _physical_slots(native: _NativeEphemeris, body: int, flags: int) -> tuple[in
     bary = int(getattr(native, "FLG_BARYCTR", 16384))
     origin = flags & (helio | bary)
     if body == 14 and not origin or body == 0 and origin == helio:
-        return ()  # Native reference identities, not physical vectors.
+        return ()
     if body in {1, 14} or not origin:
         return (0, 1)
     return (0,)
@@ -484,8 +482,6 @@ def _post_call_endpoint_guard(
     if operation not in {"calc", "calc_ut"}:
         return result, None
     body = args[1] if len(args) > 1 else kwargs.get("planet")
-    # Physical Sun through Pluto and Earth. Analytical nodes/fictitious factors
-    # can leave unrelated file slots populated and must not trigger this rule.
     if (
         not isinstance(body, int)
         or isinstance(body, bool)
@@ -541,7 +537,6 @@ def _post_call_endpoint_guard(
             raise EphemerisSourceError("compressed_endpoint_unresolved")
         anchors.append(anchor)
         try:
-            # The anchor is always TT, even when the requested operation is UT.
             primed = invoke(native, "calc", (anchor, body, flags), {})
             if not _is_swiss(native, primed):
                 raise EphemerisSourceError("model_changed")
@@ -564,7 +559,6 @@ def _post_call_endpoint_guard(
             _require_observer_windows(native, body, result[1], epoch, selected)
             if len(result[0]) != 6 or not all(math.isfinite(x) for x in result[0]):
                 raise EphemerisSourceError("coordinate_values_unavailable")
-            # calc_ut's TT mapping must survive the context selection too.
             if operation == "calc_ut" and (
                 float(instant)
                 + native.deltat_ex(float(instant), result[1] & _model_mask(native))
@@ -596,8 +590,6 @@ def _post_call_endpoint_guard(
                 else:
                     audit.omitted += 1
             if operation == "calc_ut":
-                # Delta-T can update native tidal/source context. Do not carry
-                # an observation across that native operation.
                 observed = _windows(native)
             return result, observed
         ends = [w[2] for w in selected if abs(epoch - w[2]) <= pad]
@@ -663,8 +655,6 @@ def _lunar_light_path(
     radius = math.hypot(*values[:3])
     if radius <= 0:
         raise EphemerisSourceError("coordinate_values_unavailable")
-    # Same constants as the inspected app_pos_etc_moon: AU metres, c m/s,
-    # and seconds/day. This is a physical epoch, never a residual-based anchor.
     delay = radius * 149597870700.0 / 299792458.0 / 86400.0
     retarded = epoch - delay
     initial = _windows(native)
@@ -1056,8 +1046,6 @@ def _planet_light_path(
             raise EphemerisSourceError("coordinate_values_unavailable")
         return value
 
-    # Probe geometrically first: Moshier has no barycentric-state API, and
-    # an automatic analytical fallback must not become a new native error.
     geometric = state(epoch, body, False, "initial_backend_probe", probe=True)
     if not _is_swiss(native, geometric):
         policy["status"] = "not_applied"
@@ -1087,8 +1075,6 @@ def _planet_light_path(
         w[3] for w in initial
     ] != [w[3] for w in common]:
         raise EphemerisSourceError("dependency_source_window_incoherent")
-    # Explicitly rebuild BOTH reception states after the retarded evaluation.
-    # Replaying only the target can retain an Earth(t) from the newer fit.
     earth, _ = state(epoch, native.EARTH, True, "coherent_observer")
     target, _ = state(epoch, body, True, "coherent_body")
     refined = delay(target, earth)
@@ -1199,8 +1185,6 @@ def compressed_endpoint_call(
         and isinstance(instant, (int, float))
         and isinstance(flags, int)
     )
-    # The process owns these settings; set_ephe_path's cache/model reset must
-    # never be applied to an arbitrary parent's configured native library.
     native.set_ephe_path(configured_path() or "")
     audit.resets += 1
     origin_mask = native.FLG_HELCTR | native.FLG_BARYCTR
@@ -1216,9 +1200,6 @@ def compressed_endpoint_call(
         preflight_origin = native.FLG_HELCTR
     model_probe_flags = None
     if preflight_origin == native.FLG_HELCTR and not identity_reference:
-        # A heliocentric Sun is zero and primes no coefficients. Inspect only
-        # this probe's model, discard its coordinates and clear its possibly
-        # mixed observer state before choosing a Sun-vector preflight.
         probe = invoke(
             native,
             operation,
@@ -1273,8 +1254,6 @@ def compressed_endpoint_call(
             reception_tt += native.deltat_ex(reception_tt, native.FLG_SWIEPH)
         planet = _planet_light_path(native, reception_tt, body, flags, invoke)
         if planet["status"] == "restore_before_native_fallback":
-            # Return backend choice to the original request from a fresh
-            # context. Never run an unsupported barycentric Moshier call.
             native.set_ephe_path(configured_path() or "")
             audit.resets += 1
             _post_call_endpoint_guard(

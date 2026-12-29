@@ -11,7 +11,6 @@ import fatebridge
 from fatebridge.core.astro.time_scales import TERTIARY_MONTH_KEYS
 from fatebridge.core.predictive._common import build_predictive_birth_info
 from fatebridge.core.predictive.progressions import calculate_tertiary_progression_clock
-from fatebridge.utils.errors import ParameterError
 
 _BASE_BIRTH = {
     "name": "张三",
@@ -115,7 +114,6 @@ def test_western_progression_tertiary_quotidian_vs_naibod_and_month_basis(
     assert len(quotidian["houses"]) == 12
     assert len(naibod["houses"]) == 12
 
-    # Synodic month is longer (~29.53d vs ~27.32d), so progressed date is earlier.
     dt_trop = datetime.fromisoformat(quotidian["progressed_datetime"])
     dt_syn = datetime.fromisoformat(synodic["progressed_datetime"])
     assert dt_syn.astimezone(timezone.utc) < dt_trop.astimezone(timezone.utc)
@@ -145,7 +143,6 @@ def test_western_timing_includes_tertiary_when_requested_and_guards_modes(
     assert tp["calculation_options"]["month_basis"] == "fixed_27_321661_nominal_days"
     assert tp["moon"]["longitude"] is not None
 
-    # Default western_timing omits tertiary_progression to preserve default size budget.
     default_wt = fatebridge.run(
         "western_timing",
         {
@@ -158,7 +155,6 @@ def test_western_timing_includes_tertiary_when_requested_and_guards_modes(
     assert "tertiary_progression" not in (default_wt.get("directions") or {})
     assert "tertiary_progression" in default_wt["run_metadata"]["omitted_views"]
 
-    # Mode guards reject tertiary options on secondary_progression and windows on tertiary_progression.
     bad_sec = fatebridge.run(
         "western_progression",
         {

@@ -69,8 +69,6 @@ def evaluate_event_paths(
         return result
     result["status"] = "computed_conditions"
     events = history["events"]
-    # A tangent, overlap with the question epoch, or a continuous exact interval
-    # cannot be ordered by midpoint or alphabetical tie-breaking.
     contacts = [
         e for e in events if e["kind"] == "contact" and e.get("topology") == "crossing"
     ]
@@ -182,10 +180,6 @@ def evaluate_event_paths(
                 and event["bodies"] == [applicant]
                 and event["direction"] * applicant_speed < 0
             ):
-                # The recipient must still move in its current direction when the
-                # applicant reverses (p111). Overlapping closed root brackets,
-                # including a station touching the question epoch, cannot establish
-                # this by sorting their rounded representative instants.
                 recipient_reversal_may_precede = any(
                     e["kind"] == "station"
                     and e["bodies"] == [recipient]
@@ -193,9 +187,6 @@ def evaluate_event_paths(
                     and e["root_bracket_tt"][0] <= event["root_bracket_tt"][1]
                     for e in events
                 )
-                # Unclassified tangencies and continuous exact intervals can
-                # also precede the reversal. Filtering them out of ordinary
-                # crossings does not establish "before first contact".
                 principal_contact_may_precede = any(
                     e["kind"] == "contact"
                     and event_involves(e, querent, quesited)

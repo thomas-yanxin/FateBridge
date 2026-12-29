@@ -89,15 +89,13 @@ def test_liuren_five_element_forward_default_and_ziping_option() -> None:
         assert ls["direction"] == "顺"
         assert ls["changsheng_branch"] == expected_cs
 
-    # Ziping Yin-Yang option remains available
     assert life_stage_cycle("乙", school="ziping_yinyang")["午"] == "长生"
     assert build_life_stages("乙", sky, school="ziping_yinyang")["direction"] == "逆"
 
-    # 日禄 preserves 甲寅乙卯丙戊巳丁己午庚申辛酉壬亥癸子 even on Yin stems
     seed = build_analysis_seed(
         analysis_year=2026,
         analysis_month=4,
-        analysis_day=5,  # 己日 or check day_lu directly
+        analysis_day=5,
         analysis_hour=12,
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,

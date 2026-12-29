@@ -271,7 +271,6 @@ def test_zhirun_continuous_across_2000_to_2029_boundaries() -> None:
         ]
         assert not diffs, (year, diffs)
 
-    # Known 2010-11-24..12-25 transitions under classical 9-day Zhirun must agree across 2010 and 2011 maps.
     m2010 = build_zhirun_map(2010, "Asia/Shanghai")
     m2011 = build_zhirun_map(2011, "Asia/Shanghai")
     assert m2010["20101124"] == m2011["20101124"] == ("小雪", "戊寅")
@@ -308,16 +307,13 @@ def test_qimen_2024_12_23_zhirun_chaibu_maoshan_fei_and_lodging() -> None:
     assert maoshan["ju_term"] == "冬至"
     assert maoshan["ju_text"] == "阳遁一局上元"
 
-    # Debloated audit payload < 20 KB
     assert len(json.dumps(zhirun, ensure_ascii=False)) < 20_000
 
-    # Feipan places 9 stars & 9 gods across all 9 palaces including center
     assert fei["palaces"][4]["star"] == "天禽"
     assert fei["palaces"][4]["god"] is not None
     assert len({p["star"] for p in fei["palaces"]}) == 9
     assert len({p["god"] for p in fei["palaces"]}) == 9
 
-    # Lodging policies
     assert any(
         p["trigram"] == "艮" and p["hosted_stars"] == ["天禽"] for p in gen8["palaces"]
     )
@@ -325,7 +321,6 @@ def test_qimen_2024_12_23_zhirun_chaibu_maoshan_fei_and_lodging() -> None:
         p["trigram"] == "艮" and p["hosted_stars"] == ["天禽"] for p in yg["palaces"]
     )
 
-    # Hidden stems, horse star, void palaces, and empty center door_hexagram
     assert set(zhirun["hidden_stems_palace_map"]) == {
         "kan_1",
         "kun_2",
@@ -341,7 +336,6 @@ def test_qimen_2024_12_23_zhirun_chaibu_maoshan_fei_and_lodging() -> None:
     assert zhirun["horse_star"]["branch"] == "申"
     assert zhirun["void_palaces"]["hour"]
 
-    # Legacy palaceShift and removed palace_shift are both rejected
     for bad_key in ("palaceShift", "palace_shift"):
         bad_shift = run_tool(
             SPECS["qimen"],

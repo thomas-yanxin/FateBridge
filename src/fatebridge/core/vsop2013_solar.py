@@ -131,7 +131,6 @@ class _Source(NativeSolarSourceBase):
             ]
             self.library.fatebridge_vsop2013_solar.restype = ctypes.c_int
             _loaded_image(self.library.fatebridge_vsop2013_solar, loaded)
-            # Verify the required failure before enabling any calculations.
             values = (ctypes.c_double * 6)()
             error = ctypes.create_string_buffer(1024)
             before = self.library.fatebridge_vsop2013_solar(2451545.0, values, error)
@@ -295,7 +294,6 @@ def longitude_crossing_tt(
                 if found:
                     break
             epoch = trial if low < trial < high else (low + high) / 2
-        # Preserve the exact binary64 termination, never a coarse time stop.
         low, high, _ = bisect_forward_crossing(
             lambda point: residual(point)[0], low, high, 48
         )

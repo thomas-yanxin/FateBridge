@@ -224,7 +224,6 @@ def test_ziwei_timing_unwindowed_birthday_includes_target_year() -> None:
         r["lunar_year"] for r in lichun["yearly_list"]
     ]
 
-    # Decade-start birthday/lichun boundary cases (1990 & 1991 Feb 4 22:30 Shanghai).
     for byear, expected_age in ((1990, 34), (1991, 33)):
         r = fatebridge.run(
             "ziwei_timing",
@@ -458,7 +457,6 @@ def test_ziwei_2100_utc_partial_and_c1_normal_age_cross_tz() -> None:
 
 
 def test_ziwei_birthday_cutoff_santiago_fold_and_2101_reject() -> None:
-    # birth 1989-01-26, both bounds 2100-12-30T16:00:00Z must NOT add 113~122/未.
     cutoff = fatebridge.run(
         "ziwei_timing",
         {
@@ -485,7 +483,6 @@ def test_ziwei_birthday_cutoff_santiago_fold_and_2101_reject() -> None:
         for y in cutoff["yearly_list"]
     ] == [(2100, 112, "丑")], cutoff["yearly_list"]
 
-    # Santiago DST fall-back repeated hour (2025-04-06T03:30:00Z) retains 35/寅.
     santiago = fatebridge.run(
         "ziwei_timing",
         {
@@ -507,8 +504,6 @@ def test_ziwei_birthday_cutoff_santiago_fold_and_2101_reject() -> None:
         (y["nominal_age"], y["xiaoxian_branch"]) for y in santiago["yearly_list"]
     ] == [(35, "寅")], santiago["yearly_list"]
 
-    # Shanghai analysis at 2100-12-31 noon with local window 2101-01-01 00:00..01:00
-    # must be rejected as unsupported instead of returning empty complete payload.
     sh_2101 = fatebridge.run(
         "ziwei_timing",
         {
@@ -532,8 +527,6 @@ def test_ziwei_birthday_cutoff_santiago_fold_and_2101_reject() -> None:
 
 
 def test_ziwei_utc_2100_decade_nuuk_dst_and_lichun_post_2100() -> None:
-    # UTC analysis at 2100-12-31 noon with both bounds 2100-12-31T16:00:00Z
-    # must retain decadal 106~115/戌 alongside yearly 111/午.
     utc_2100 = fatebridge.run(
         "ziwei_timing",
         {
@@ -562,8 +555,6 @@ def test_ziwei_utc_2100_decade_nuuk_dst_and_lichun_post_2100() -> None:
         for y in utc_2100["yearly_list"]
     ] == [(2100, 111, "午")], utc_2100["yearly_list"]
 
-    # America/Nuuk spring-forward transition (2025-03-30T01:30:00Z) must emit
-    # only 36/卯 and 36~45/卯 without overlap from previous day.
     nuuk = fatebridge.run(
         "ziwei_timing",
         {
@@ -589,7 +580,6 @@ def test_ziwei_utc_2100_decade_nuuk_dst_and_lichun_post_2100() -> None:
         ("36~45", "卯")
     ], nuuk["decadal_list"]
 
-    # lichun + birthday + horoscope_divide=exact without window covers 2100..2109.
     lichun_2100 = fatebridge.run(
         "ziwei_timing",
         {
@@ -615,7 +605,6 @@ def test_ziwei_utc_2100_decade_nuuk_dst_and_lichun_post_2100() -> None:
 
 
 def test_ziwei_1998_decade_stjohns_buenos_aires_and_lny_unwindowed() -> None:
-    # 1998-05-15 UTC analysis at 2100-12-31T16:00:00Z retains 94~103/酉.
     d98 = fatebridge.run(
         "ziwei_timing",
         {
@@ -640,7 +629,6 @@ def test_ziwei_1998_decade_stjohns_buenos_aires_and_lny_unwindowed() -> None:
         ("94~103", "酉")
     ], d98["decadal_list"]
 
-    # America/St_Johns fall-back rollback at 2010-11-07T03:00:00Z returns 35/亥 & 26~35/亥.
     stj = fatebridge.run(
         "ziwei_timing",
         {
@@ -666,7 +654,6 @@ def test_ziwei_1998_decade_stjohns_buenos_aires_and_lny_unwindowed() -> None:
         ("26~35", "亥")
     ], stj["decadal_list"]
 
-    # Buenos Aires spring-forward at 1974-01-23T03:30:00Z returns only 36/子.
     ba = fatebridge.run(
         "ziwei_timing",
         {
@@ -687,7 +674,6 @@ def test_ziwei_1998_decade_stjohns_buenos_aires_and_lny_unwindowed() -> None:
         (36, "子")
     ], ba["yearly_list"]
 
-    # unwindowed lunar_new_year + birthday + horoscope_divide=exact covers 2100..2109.
     lny_2100 = fatebridge.run(
         "ziwei_timing",
         {
@@ -714,7 +700,6 @@ def test_ziwei_1998_decade_stjohns_buenos_aires_and_lny_unwindowed() -> None:
 
 
 def test_ziwei_stjohns_forward_kiritimati_and_apia_neighbor() -> None:
-    # St. John's 2010-11-07 02:30:00Z and 02:30:59Z return ONLY 36/子 & 36~45/戌.
     for ts in ("2010-11-07T02:30:00Z", "2010-11-07T02:30:59Z"):
         stj = fatebridge.run(
             "ziwei_timing",
@@ -741,7 +726,6 @@ def test_ziwei_stjohns_forward_kiritimati_and_apia_neighbor() -> None:
             ("36~45", "戌")
         ], (ts, stj["decadal_list"])
 
-    # St. John's 1953-10-30 day_divide=forward at 1988-10-30T02:00:00Z returns 35/巳 & 26~35/巳.
     stj_fwd = fatebridge.run(
         "ziwei_timing",
         {
@@ -768,7 +752,6 @@ def test_ziwei_stjohns_forward_kiritimati_and_apia_neighbor() -> None:
         ("26~35", "巳")
     ], stj_fwd["decadal_list"]
 
-    # Kiritimati (+14) vs Pago Pago (-11) at 2100-12-31T10:00:00Z retains 103~112/午.
     kir = fatebridge.run(
         "ziwei_timing",
         {
@@ -798,7 +781,6 @@ def test_ziwei_stjohns_forward_kiritimati_and_apia_neighbor() -> None:
         (112, "丑")
     ], kir["yearly_list"]
 
-    # Apia 1975-12-31 at 2011-07-10T17:00:00Z must NOT fail on skipped neighbor 2011-12-30.
     apia = fatebridge.run(
         "ziwei_timing",
         {
@@ -823,8 +805,6 @@ def test_ziwei_stjohns_forward_kiritimati_and_apia_neighbor() -> None:
 
 
 def test_ziwei_chronological_segments_monthly_disjoint_and_khandyga() -> None:
-    # St. John's 2010-11-07 02:30Z unwindowed must NOT merge noncontiguous age segments,
-    # and explicit 02:00..04:00Z window emits chronological ages [35, 36, 35, 36].
     stj_unwin = fatebridge.run(
         "ziwei_timing",
         {
@@ -875,7 +855,6 @@ def test_ziwei_chronological_segments_monthly_disjoint_and_khandyga() -> None:
         36,
     ], stj_win["yearly_list"]
 
-    # St. John's 1989-10-29T02:30:00Z point window returns ONLY lunar month 10 (乙亥).
     stj_m = fatebridge.run(
         "ziwei_timing",
         {
@@ -897,7 +876,6 @@ def test_ziwei_chronological_segments_monthly_disjoint_and_khandyga() -> None:
         (10, "乙亥")
     ], stj_m["monthly_list"]
 
-    # Asia/Khandyga 1919-12-14T14:58:00Z 133-second rollback returns 15/子 & 6~15/卯.
     kh = fatebridge.run(
         "ziwei_timing",
         {
@@ -930,7 +908,6 @@ def test_ziwei_tzif_unspecified_offset_excluded_from_date_only_bounds() -> None:
 
     from fatebridge.utils.timezones import exact_civil_day_bounds, parse_timezone_name
 
-    # Antarctica/Vostok 1994-01-31 ends at 16:59:59.999999Z, not 23:59:59.999999Z (-00).
     _, end_dt = exact_civil_day_bounds(
         date(1994, 1, 31), parse_timezone_name("Antarctica/Vostok")
     )
@@ -962,7 +939,6 @@ def test_ziwei_tzif_unspecified_offset_excluded_from_date_only_bounds() -> None:
         ("26~35", "酉")
     ], vostok["decadal_list"]
 
-    # Also verify Antarctica/Davis 1964-10-31 ends before -00 and ziwei_timing succeeds.
     _, davis_end = exact_civil_day_bounds(
         date(1964, 10, 31), parse_timezone_name("Antarctica/Davis")
     )
@@ -989,7 +965,6 @@ def test_ziwei_tzif_unspecified_offset_excluded_from_date_only_bounds() -> None:
 
 
 def test_ziwei_vostok_utc_coverage_and_typed_unresolved_offset() -> None:
-    # Vostok birth 1959-02-04 queried on UTC 1994-02-01 retains 35/寅 and 26~35/酉.
     cov = fatebridge.run(
         "ziwei_timing",
         {
@@ -1018,7 +993,6 @@ def test_ziwei_vostok_utc_coverage_and_typed_unresolved_offset() -> None:
         ("26~35", "酉")
     ], cov["decadal_list"]
 
-    # date-only bounds wholly inside TZif -00 periods return HTTP 422 unresolved_timezone_offset.
     for tz_name, day_str in (
         ("Antarctica/Vostok", "1994-02-01"),
         ("Antarctica/Vostok", "1994-06-01"),
@@ -1050,7 +1024,6 @@ def test_ziwei_vostok_utc_coverage_and_typed_unresolved_offset() -> None:
 
 
 def test_ziwei_vostok_7h_gap_between_partial_and_undefined_days() -> None:
-    # Vostok 1994-01-31T17:00Z..23:59:59.999999Z stays continuously covered (35/寅, 26~35/酉).
     gap = fatebridge.run(
         "ziwei_timing",
         {
@@ -1081,7 +1054,6 @@ def test_ziwei_vostok_7h_gap_between_partial_and_undefined_days() -> None:
 
 
 def test_liuyao_explicit_utc_offset_no_unbound_local_error() -> None:
-    # explicit analysis_utc_offset must not trigger UnboundLocalError (F823).
     bat = fatebridge.batch(
         context={"analysis_datetime": "2024-02-10T20:30:00-05:00"},
         calls=[{"tool": "liuyao"}],

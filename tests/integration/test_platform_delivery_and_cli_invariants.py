@@ -60,11 +60,6 @@ def _external_schema_refs(node: object) -> list[str]:
     return refs
 
 
-# ---------------------------------------------------------------------------
-# Batch execution
-# ---------------------------------------------------------------------------
-
-
 def test_batch_place_override_updates_coordinates_and_timezone() -> None:
     """Overriding birth_place per call recomputes longitude/latitude/timezone atomically."""
     subject = {
@@ -250,11 +245,6 @@ def test_batch_context_dst_fold_and_gap_rejected_consistently() -> None:
     )
 
 
-# ---------------------------------------------------------------------------
-# Discovery & delivery
-# ---------------------------------------------------------------------------
-
-
 def test_discovery_brief_profile_immutable_across_queries() -> None:
     """Querying canping (+08:00) never mutates bazi_compatibility or relationship_chart profiles."""
     compat_before = fatebridge.discover(tool="bazi_compatibility")["shared_profiles"]
@@ -377,11 +367,6 @@ def test_liuyao_unseeded_validation_error_preserves_replay_seed() -> None:
         assert "error_code" not in fixed
 
 
-# ---------------------------------------------------------------------------
-# Domain time & location
-# ---------------------------------------------------------------------------
-
-
 def test_ziwei_timing_cny_boundary_uses_local_timezone() -> None:
     """ziwei_timing window_start/end near Asia/Shanghai CNY includes 甲辰 month 1."""
     res = fatebridge.run(
@@ -494,11 +479,6 @@ def test_fengshui_assess_preserves_top_level_timezone() -> None:
         without_monthly["layers"]["monthly_stars"]
         == with_monthly["layers"]["monthly_stars"]
     )
-
-
-# ---------------------------------------------------------------------------
-# OpenAPI, CLI & operational checks
-# ---------------------------------------------------------------------------
 
 
 def test_semantic_discovery_and_trimmed_mcp_batch_example(
@@ -729,8 +709,6 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
     c_aud, d_aud = _run_cli_json(["read", str(zw_file), "--fields", "audit"])
     assert c_aud == 0 and "scopes" not in d_aud and d_aud
 
-    # Single-tool slimmed JSON without run_metadata.tool_name needs --tool for view names,
-    # never guesses from display field analysis_type, and still supports concrete paths without --tool.
     qimen_file = tmp_path / "qimen_hidden_stems.json"
     qimen_payload = fatebridge.run(
         "qimen",
@@ -762,7 +740,6 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
     )
     assert c_qm_view == 0 and d_qm_view == d_qm_path
 
-    # Without --tool or run_metadata.tool_name, view names are not guessed via analysis_type.
     bazi_file = tmp_path / "bazi_no_meta.json"
     bazi_slim = fatebridge.run(
         "bazi_birth_chart", _MALE_BEIJING, include=["calendar_basis"]
@@ -787,7 +764,6 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
     )
     assert c_with_tool == 0 and "calendar_context" in d_with_tool
 
-    # Unknown or conflicting --tool fails cleanly with structured diagnostics.
     c_unk_tool, d_unk_tool = _run_cli_json(
         ["read", str(qimen_file), "--tool", "not_a_real_tool"]
     )
@@ -798,7 +774,6 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
     assert c_conf_tool == 1
     assert d_conf_tool["issues"][0]["code"] == "conflicting_tool_name"
 
-    # Literal {_cols, _rows} object vs record array remain distinct through encode/decode
     literal_obj = {"_cols": ["a", "b", "c"], "_rows": [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}
     records = [
         {"a": 1, "b": 2, "c": 3},
@@ -855,7 +830,6 @@ def test_uniform_errors_readiness_doctor_and_fetch_data(
     assert c_bad_json == 2
     assert r_bad_json["issues"][0]["code"] == "json_invalid"
 
-    # /ready + doctor under explicit DE440 with missing data and auto-download disabled
     monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path / "empty_home"))
     monkeypatch.setenv("FATEBRIDGE_DE440_SOLAR_DIR", str(tmp_path / "missing_de440"))
     monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "de440")
@@ -869,7 +843,6 @@ def test_uniform_errors_readiness_doctor_and_fetch_data(
     doc = diagnose()
     assert doc["mcp_server"]["env"]["FATEBRIDGE_SOLAR_TERM_MODEL"] == "de440"
 
-    # fetch-data Python 3.12 default choices fix + non-retryable conflict
     parser = fetch_data.build_fetch_data_parser()
     parsed = parser.parse_args(["--verify-only"])
     assert parsed.datasets == []
@@ -917,7 +890,6 @@ def test_failure_seed_and_delivery_error_metadata_hygiene(
             audit_meta
         )
 
-    # 2. run_tool delivery failure after execute_with_receipt preserves replay_overrides.seed & warnings
     liuyao_spec = get_spec("liuyao")
     assert liuyao_spec is not None
     delivery_err = run_tool(
@@ -941,7 +913,6 @@ def test_failure_seed_and_delivery_error_metadata_hygiene(
     assert "random_seed_generated" in d_meta["warnings"]
     assert RECEIPT_TELEMETRY_KEYS.isdisjoint(d_meta)
 
-    # 3. execute_with_receipt receipt failure still preserves replay_overrides.seed
     req = liuyao_spec.request_model.model_validate(
         {
             "method": "coin",
@@ -973,7 +944,6 @@ def test_failure_seed_and_delivery_error_metadata_hygiene(
         assert isinstance(builder_err["run_metadata"]["replay_overrides"]["seed"], int)
         assert "random_seed_generated" in builder_err["run_metadata"]["warnings"]
 
-    # 4. Batch delivery error on clock-reading tool suppresses per-call and batch-root as_of
     batch_err = fatebridge.batch(
         subjects={"p1": dict(_MALE_BEIJING)},
         calls=[

@@ -23,7 +23,6 @@ def test_jinkou_oracle_2024_05_20_1430_and_decoupling() -> None:
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    # Build directly without passing liuren board
     board = build_jinkou_board(seed, None, di_fen="申", gender="male")
     JinkouCourse.model_validate(board)
 
@@ -40,7 +39,6 @@ def test_jinkou_oracle_2024_05_20_1430_and_decoupling() -> None:
     assert rows["地分"]["content"] == "申"
     assert [m["name"] for m in board["motions"]] == ["父母动"]
 
-    # Size budget check (< 20 KB)
     assert len(json.dumps(board, ensure_ascii=False)) < 20480
 
 

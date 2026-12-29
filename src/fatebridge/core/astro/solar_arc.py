@@ -382,8 +382,6 @@ def enrich_solar_arc(
         else None
     )
     birth_utc = birth.require_utc_datetime
-    # Reuse the retained source calendar, or the modeled UTC calendar from
-    # the atomic era. Historical inverse LAT keeps its existing clock rule.
     if (
         nominal_clock is None
         and birth.native_epoch is not None
@@ -400,9 +398,6 @@ def enrich_solar_arc(
             if birth.native_epoch is not None
             else utc_clock(birth_utc).tt
         )
-    # Collect ephemeris facts under one lock; expensive pure geometry follows
-    # outside it. Compare each semantic role across the same birth-time grid,
-    # rather than demanding one model across genuinely different epochs.
     with SolarEphemerisBatch() as batch:
         nominal_state = resolve_solar_arc_state(
             birth_utc,
@@ -440,9 +435,6 @@ def enrich_solar_arc(
                         analysis_tt=analysis_scales.tt,
                     )
                 except SolarArcSampleUnavailable as error:
-                    # The nominal chart is valid. Keep this confirmed sample
-                    # as unknown; do not extrapolate, shorten the interval or
-                    # reinterpret a model-range failure as absent geometry.
                     sample_states.append(error)
                     continue
                 indices = computed_state.sun_observation_indices
@@ -588,7 +580,6 @@ def enrich_solar_arc(
         count = uncertainty["sample_count"]
         computed = count - unavailable
         summary = source_pattern_summary(assessments)
-        state_name = summary["sampled_status"]
         unresolved = summary.get("unresolved_reference_sample_count", 0)
         sensitivity.update(
             **(

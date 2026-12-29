@@ -63,8 +63,6 @@ def test_recipient_reversal_that_can_precede_applicant_does_not_certify_pattern(
     elif recipient_station == "touching":
         left = applicant["root_bracket_tt"][1]
         right = math.nextafter(left, math.inf)
-        # Both brackets have the width of one JD float, as the physical solver
-        # can produce. The second midpoint is later, but strict order is unknown.
         assert (left + right) / 2 > applicant["julian_day_tt"]
     else:
         left = history["question_julian_day_tt"]

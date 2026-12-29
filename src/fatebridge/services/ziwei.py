@@ -5,7 +5,7 @@ from __future__ import annotations
 from calendar import monthrange
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
-from typing import Any, cast
+from typing import Any
 
 from fatebridge.core.almanac import GAN
 from fatebridge.core.execution_context import current_datetime
@@ -496,8 +496,6 @@ def calculate_ziwei_birth(
         date_display = (
             f"{person.birth_year:04d}-{person.birth_month:02d}-{person.birth_day:02d}"
         )
-        # Build honest untimed analysis_context and calendar_basis without mixing
-        # a synthetic noon instant with candidate-0's midnight/UTC timestamps.
         honest_analysis_context: dict[str, Any] = {
             "input_datetime": None,
             "corrected_datetime": None,

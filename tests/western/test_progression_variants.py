@@ -42,7 +42,7 @@ def test_vedic_progression_reports_real_aspects() -> None:
     progressed = {
         "sun": 70.0,
         "moon": 199.5,
-    }  # Sun→Moon? 70 vs 200; Sun sextiles natal Sun
+    }
     payload = build_vedic_progression_payload(natal, progressed, orb_limit=1.0)
     for hit in payload["aspects"]:
         angle = _ASPECT_ANGLES[hit["aspect"]]
@@ -81,9 +81,7 @@ def test_declination_parallel_and_contraparallel() -> None:
     natal = {"moon": 20.4, "venus": 15.2}
     payload = build_jaynes_declination_payload(progressed, natal, orb_limit=0.5)
     pairs = {(p["progressed"], p["natal"], p["kind"]) for p in payload["parallels"]}
-    # Sun(+20.0) ∥ Moon(+20.4): same sign, |Δ|=0.4 ≤ 0.5 → parallel.
     assert ("sun", "moon", "parallel") in pairs
-    # Mars(-15.0) vs Venus(+15.2): opposite sign, |sum|=0.2 ≤ 0.5 → contraparallel.
     assert ("mars", "venus", "contraparallel") in pairs
     for p in payload["parallels"]:
         if p["kind"] == "parallel":
@@ -105,7 +103,6 @@ def test_declination_dual_orb_uses_the_nonzero_hemispheres() -> None:
 def test_declination_orb_uses_the_exact_supplied_coordinates() -> None:
     progressed = {"sun": float.fromhex("-0x1.716e5b896cd81p-2")}
     natal = {"sun": float.fromhex("0x1.cd6a946c82fdep-6")}
-    # The exact distance is one 2**-57 degree step above its binary64 image.
     rounded_distance = float.fromhex("0x1.5497b242a4a83p-2")
     outside = build_jaynes_declination_payload(
         progressed, natal, orb_limit=rounded_distance

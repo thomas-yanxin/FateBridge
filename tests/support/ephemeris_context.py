@@ -74,12 +74,9 @@ def empty_ephemeris_path() -> Generator[None, None, None]:
         try:
             with runtime.EPHEMERIS_LOCK:
                 os.environ["SE_EPHE_PATH"] = empty_directory
-                # Pin the native selection policy; its solar fallback may use
-                # an installed DE441 archive even when direct Swiss calls return Moshier.
                 os.environ["FATEBRIDGE_SOLAR_TERM_MODEL"] = "native"
                 runtime.configure_ephemeris_path(empty_directory)
                 _clear_ephemeris_dependent_caches()
-            # REST workers also acquire this lock; never hold it across requests.
             yield
         finally:
             _EMPTY_EPHEMERIS_DEPTH.reset(token)

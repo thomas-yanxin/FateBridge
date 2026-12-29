@@ -49,10 +49,6 @@ class ProgressionCalculationOptions(ProgressionClockOptions):
     house_method: str
 
 
-class TertiaryProgressionCalculationOptions(TertiaryProgressionClockOptions):
-    house_method: str
-
-
 def _elapsed_microseconds(
     birth_utc: UTCCalendar,
     analysis_datetime: datetime,
@@ -68,8 +64,6 @@ def calculate_secondary_progression_clock(
 ) -> tuple[UTCCalendar, ProgressionClockOptions]:
     birth_utc = birth_info.utc_calendar
     elapsed_microseconds = _elapsed_microseconds(birth_utc, analysis_datetime)
-    # Astrolog's documented fixed mean-tropical key, not a measured solar year.
-    # The day/year unit cancels: divide elapsed microseconds by the exact key.
     progressed_utc = birth_utc.shifted(
         timedelta(
             microseconds=round(

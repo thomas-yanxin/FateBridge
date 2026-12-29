@@ -13,7 +13,6 @@ from fatebridge.core.numerology.canping import (
 from fatebridge.services.numerology import calculate_canping_analysis
 from fatebridge.utils.data import get_nayin
 
-# horosa NAYIN_PAIRS (canpingLocal.js:18-29): (ganzhi_a, ganzhi_b, element).
 _HOROSA_NAYIN_PAIRS = [
     ("甲子", "乙丑", "金"),
     ("丙寅", "丁卯", "火"),
@@ -76,11 +75,8 @@ def test_canping_fixed_pillars_keep_numbers_columns_and_readings() -> None:
         "土",
         "亥",
     )
-    # Earth adds 55 to 2000 and the two 子-origin counts, plus 100 per
-    # directional count. The inclusive 亥-to-午 counts are 8 and 6.
     natal = result["benming"]
     assert (natal["num_shun"], natal["num_ni"]) == (2874, 2674)
-    # Luck substitutes each successive branch for the hour against the day palace.
     expected_luck = [
         ("申", 3076, 2476),
         ("酉", 3177, 2377),
@@ -102,8 +98,6 @@ def test_canping_fixed_pillars_keep_numbers_columns_and_readings() -> None:
     assert natal["verses"]["selection_ni"]["column"] == "upper_male"
     assert natal["verses"]["selection_ni"]["source_pdf_page"] == 103
     assert "witnesses" not in natal["verses"]["selection_ni"]
-    # National Archives of Japan, 305-0271, volume 6. The Earth luck cells
-    # are identified by their number and PDF page. Three forward rows are absent locally.
     earth_luck: dict[int, tuple[int | None, str]] = {
         3076: (None, ""),
         3177: (None, ""),
@@ -145,14 +139,13 @@ def test_canping_service_full_shape() -> None:
         birth_timezone="+08:00",
         gender="male",
         method="ming",
-        birth_longitude=121.47,  # Fictional test coordinate, now supplied explicitly.
+        birth_longitude=121.47,
     )
     assert result["analysis_type"] == "邵子参评数 / 金锁银匙"
     assert result["element"] in {"金", "木", "水", "火", "土"}
     assert "ming_gong" not in result
     assert result["canping_timing"]["profile_id"] == "bazi_appendix_v1"
     assert set(result["four_pillars"]) == {"year", "month", "day", "hour"}
-    # Full 120 sexagenary-year labels, with actual date segments.
     assert len(result["liunian_series"]["rows"]) == 120
     assert result["liunian_series"]["year_boundary"] == "lichun"
 
@@ -214,7 +207,6 @@ def test_canping_gu_method_uses_day_branch() -> None:
         hour_branch="午",
         method="gu",
     )
-    # 古法日宫支 = 八字日支; 明法用月支反向 (寅→亥), so the two diverge.
     assert gu["day_palace_branch"] == "巳"
     assert ming["day_palace_branch"] == "亥"
 

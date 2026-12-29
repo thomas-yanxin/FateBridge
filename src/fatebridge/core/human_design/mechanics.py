@@ -170,7 +170,6 @@ CIRCUIT_GROUP: dict[str, str] = {
     "integration": "individual",
 }
 
-# Variable Color & Tone Lookup Tables (Jovian Archive / Ra Uru Hu)
 PHS_DETERMINATION: dict[int, tuple[str, str, str]] = {
     1: ("Appetite", "Consecutive", "Alternating"),
     2: ("Taste", "Open", "Closed"),
@@ -252,9 +251,7 @@ def position_flag_model(return_flags: int) -> str:
 
 
 def _rational_activation(normalized: Fraction) -> dict[str, Any]:
-    units = (
-        (normalized - int(GATE_41_START_DEGREES)) % 360
-    ) * 192  # 1 base = 18.75 arcseconds
+    units = ((normalized - int(GATE_41_START_DEGREES)) % 360) * 192
     index = int(units // 1080)
     within = units - index * 1080
     line_index = int(within // 180)

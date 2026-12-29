@@ -33,7 +33,6 @@ def test_normal_mid_year_zodiac_agrees_across_boundaries(
 
 
 def test_dual_boundary_conflict_between_lichun_and_lunar_new_year() -> None:
-    # 2024 立春 is 2024-02-04 16:27+08:00; 2024 春节 is 2024-02-10.
     out = fatebridge.run(
         "chinese_zodiac",
         {
@@ -69,7 +68,6 @@ def test_unknown_birth_time_on_lichun_day_preserves_both_candidates() -> None:
 
 
 def test_annual_tai_sui_and_pair_relations() -> None:
-    # 2026 is 丙午 (horse). 1996 is 丙子 (rat) -> 子午冲; 1990 is 庚午 (horse) -> 值太岁 + 午午自刑.
     rat_2026 = fatebridge.run(
         "chinese_zodiac",
         {
@@ -94,7 +92,6 @@ def test_annual_tai_sui_and_pair_relations() -> None:
     tags_horse = horse_2026["annual_tai_sui"]["by_convention"]["lichun"]["tai_sui_tags"]
     assert "zhi_tai_sui" in tags_horse and "xing_tai_sui" in tags_horse
 
-    # Pair: 1996 (子鼠) vs 1997 (丑牛) -> six_harmony; 1992 (申猴) -> three_harmony; 1990 (午马) -> six_clash
     compat_he = fatebridge.run(
         "chinese_zodiac",
         {

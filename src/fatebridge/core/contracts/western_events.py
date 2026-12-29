@@ -12,7 +12,6 @@ from fatebridge.core.contracts.astro import (
     FixedStarProfile,
     LongitudeMotionPolicy,
     PlanetaryHours,
-    SolarConditionPolicy,
 )
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
@@ -36,7 +35,7 @@ from fatebridge.core.contracts.western import (
     WesternEventAnalysisContext,
     WesternPoint,
 )
-from fatebridge.core.receipt_models import Object, RunMetadata
+from fatebridge.core.receipt_models import RunMetadata
 
 
 class LillyDignity(PartialOutput):
@@ -1030,14 +1029,12 @@ class WesternEventChartOutput(SystemOutput, ProjectedOutput):
     clock_conversion: WesternEventClockConversion | None = None
     engine: str | None = None
     calculation_basis: WesternCalculationBasis | None = None
-    # shared / overlapping shape across event_kind variants
     reference_geometry: dict[str, OpenJsonValue] | None = None
     backend_convention: dict[str, OpenJsonValue] | None = None
     ascendant: WesternPoint | ElectionAscendant | None = None
     midheaven: WesternPoint | None = None
     moon: HoraryMoon | ElectionMoon | None = None
     planets: dict[str, HoraryPlanet] | dict[str, ElectionPlanet] | None = None
-    # horary
     fortune: LillyFortune | None = None
     fortitudes: LillyFortitudes | None = None
     ephemeris_source_identity: dict[str, OpenJsonValue] | None = AUDIT_FACT
@@ -1052,7 +1049,6 @@ class WesternEventChartOutput(SystemOutput, ProjectedOutput):
     perfection: HoraryPerfection | None = None
     quesited_house: int | None = None
     radicality: HoraryRadicality | None = None
-    # election
     system: str | None = None
     system_label: str | None = None
     significator: str | None = None
@@ -1069,7 +1065,6 @@ class WesternEventChartOutput(SystemOutput, ProjectedOutput):
     candidate_windows_truncated: bool | None = None
     planetary_hour: dict[str, OpenJsonValue] | None = None
     planetary_hour_match: bool | None = None
-    # mundane_ingress
     ingress_term: str | None = None
     ingress_datetime_local: str | None = None
     ingress_datetime_utc: str | None = None

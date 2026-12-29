@@ -40,9 +40,6 @@ def _compare_sun_sources(
     try:
         for source in observed["physical_ephemeris_sources"]:
             cohort.add(source)
-        # The existing comparator names its generic model/slot input
-        # equatorial_Sun. This local adapter compares identities only; the
-        # public native observation retains its actual ecliptic Sun label.
         cohort.add({**chart_source, "by_factor": {"equatorial_Sun": row}})
     except EphemerisSourceError as error:
         raise EphemerisSourceError("event_clock_source_mismatch") from error
@@ -123,7 +120,6 @@ def build_event_subject(
             zodiac_type=zodiac_type,
         )
         if solar is not None:
-            # Native chart must use the very same physical axis as inversion.
             assert expected_time is not None and expected_time.jd_tt is not None
             if (
                 float(abs(subject.ut1.days - expected_time.ut1.days) * 86400) > 0.0002

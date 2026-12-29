@@ -258,7 +258,6 @@ def test_taiyi_evidence_across_real_transports(
 
 
 def test_taiyi_classical_year_oracles() -> None:
-    # 724 CE Kaiyuan 12 = 1937281 -> Yang 49: Taiyi=1(乾), Wenchang=巽, Shiji=辰, main=24, guest=25, suijun=子, heshen=丑
     c724 = yearly_core(724)
     assert c724["accumulation"] == 1937281
     assert c724["kook_number"] == 49
@@ -271,7 +270,6 @@ def test_taiyi_classical_year_oracles() -> None:
     assert c724["suijun"] == "子"
     assert c724["heshen"] == "丑"
 
-    # 2024 CE Jiachen = 1938581 -> Yang 53: Taiyi=2(午), Wenchang=坤, Shiji=亥, main=38, guest=25
     c2024 = yearly_core(2024)
     assert c2024["accumulation"] == 1938581
     assert c2024["kook_number"] == 53
@@ -294,7 +292,6 @@ def test_taiyi_day_minute_and_fate_modes() -> None:
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    # Default key_day_winter_jiazi_v1
     day_key = build_taiyi_board(seed, "male", calculation_mode="day")
     assert day_key["calendar_rules"]["day_profile"] == "key_day_winter_jiazi_v1"
     assert day_key["gates"]["status"] == "computed"
@@ -303,14 +300,12 @@ def test_taiyi_day_minute_and_fate_modes() -> None:
     assert len(day_key["ten_jing"]["records"]) == 9
     assert len(json.dumps(day_key, ensure_ascii=False)) < 25000
 
-    # Minute (刻家太乙)
     minute_b = build_taiyi_board(seed, "male", calculation_mode="minute")
     assert minute_b["calendar_rules"]["calculation_mode"] == "minute"
     assert minute_b["counter_cycles"]["counter_unit"] == "刻"
     assert minute_b["gates"]["status"] == "computed"
     assert type(minute_b["condition_assessment"]["menju_jiangfa"]) is bool
 
-    # Fate (太乙命法)
     fate_b = build_taiyi_board(seed, "male", calculation_mode="fate")
     assert fate_b["calendar_rules"]["calculation_mode"] == "fate"
     assert fate_b["interpretation_scope"]["gender_used"] is True

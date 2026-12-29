@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, cast
 
 from fatebridge.utils.runtime import load_runtime_env
 
-# Load .env before importing modules whose import-time setup configures ephemeris paths.
 load_runtime_env()
 
 from fatebridge.application.execution import result_is_error  # noqa: E402
@@ -30,7 +29,6 @@ from fatebridge.cli_inputs import (  # noqa: E402
 )
 from fatebridge.core.ephemeris_download import auto_download_ephemeris  # noqa: E402
 from fatebridge.core.ephemeris_runtime import configure_ephemeris_path  # noqa: E402
-from fatebridge.fetch_data import run_fetch_data  # noqa: E402
 from fatebridge.services.tool_catalog import (  # noqa: E402
     all_catalog,
     get_spec,
@@ -674,7 +672,6 @@ def run(argv: list[str] | None = None) -> int:
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
-        # note (argparse): The parser has already emitted help or a JSON usage error.
         return int(exc.code) if exc.code is not None else 0
 
     if not args.command:

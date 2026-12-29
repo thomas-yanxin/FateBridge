@@ -29,18 +29,13 @@ CANDIDATE = {
 VALID_VERDICTS = {"auspicious", "workable", "marginal", "avoid"}
 
 
-# Pure scoring primitives (exact, environment-independent).
-
-
 def test_dignity_table() -> None:
     assert _dignity("mars", "capricorn") == "exaltation"
     assert _dignity("mars", "cancer") == "fall"
     assert _dignity("mars", "aries") == "rulership"
     assert _dignity("mars", "libra") == "detriment"
     assert _dignity("venus", "libra") == "rulership"
-    assert _dignity("saturn", "leo") == "detriment"  # opposite its domicile Aquarius
-    # Saturn at Sagittarius27 has a face in Lilly's table. Sign alone cannot
-    # establish peregrine; the election score only consumes major dignities.
+    assert _dignity("saturn", "leo") == "detriment"
     assert _dignity("saturn", "sagittarius") == "no_major_dignity"
 
 

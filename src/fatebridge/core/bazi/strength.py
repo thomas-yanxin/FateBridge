@@ -39,9 +39,6 @@ from fatebridge.utils.data import (
 Pillars = Mapping[str, tuple[str, str]]
 ORDER = ("year", "month", "day", "hour")
 
-# --------------------------------------------------------------------------- #
-# Seasonal climate table (《穷通宝鉴》/《造化元钥》)
-# --------------------------------------------------------------------------- #
 
 DIAOHOU_TABLE: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
     "甲": {
@@ -229,10 +226,6 @@ def seasonal_climate_god(
     }
 
 
-# --------------------------------------------------------------------------- #
-# Quantitative & structural strength engine
-# --------------------------------------------------------------------------- #
-
 PHASE_FACTORS: dict[str, float] = {
     "prosperous": 1.40,
     "prime": 1.20,
@@ -337,7 +330,6 @@ def evaluate_strength_policy(
         if b1 in branches and b2 in branches:
             clashed_branches.update((b1, b2))
 
-    # Visible stems (non-day stems contribute; day stem is the target being weighed)
     for pos in ("year", "month", "hour"):
         if pos not in pillars:
             continue
@@ -350,7 +342,6 @@ def evaluate_strength_policy(
         )
         effective[elem] += policy.reveal_multiplier * factor
 
-    # Branch hidden stems with month weighting + clash attenuation
     for pos in active_order:
         branch = pillars[pos][1]
         weight_base = policy.branch_budget * (
@@ -384,7 +375,6 @@ def evaluate_strength_policy(
                 }
             )
 
-    # Branch triads / half-triads / seasonal meetings bonus
     branch_set = set(branches)
     for group, bureau_elem in BRANCH_TRIPLE_ELEMENTS.items():
         m = classify_triple_members("".join(group), branch_set)
@@ -409,7 +399,6 @@ def evaluate_strength_policy(
     else:
         numerical_label = "balanced"
 
-    # Root checks for structural confirmation
     vigorous_roots = [
         pos
         for pos in active_order
@@ -459,10 +448,6 @@ def evaluate_strength_policy(
         "hidden_stem_ledger": hidden_ledger,
     }
 
-
-# --------------------------------------------------------------------------- #
-# Pattern / Structure & 成败救应 & 喜用神 Adjudication
-# --------------------------------------------------------------------------- #
 
 TEN_GOD_TO_STRUCTURE: dict[str, str] = {
     "正官": "正官格",
@@ -516,7 +501,6 @@ def _adjudicate_special_structure(
     month_elem = BRANCH_ELEMENTS[month_branch][0]
 
     active_order = tuple(p for p in ORDER if p in pillars)
-    # 1. 化气格: day stem combines with adjacent month or hour stem, month supports transformed element, day lacks strong root
     for adj in ("month", "hour"):
         if adj not in pillars:
             continue
@@ -574,7 +558,6 @@ def _adjudicate_special_structure(
                         ],
                     }
 
-    # 2. 专旺格: support >= 0.78 and peer dominant without strong officer/wealth
     peer_elem = roles["peer"]
     if (
         support_share >= 0.78
@@ -598,7 +581,6 @@ def _adjudicate_special_structure(
             ],
         }
 
-    # 3. 从格: rootless or very weak day master (support_share <= 0.18, no vigorous roots)
     has_same_stem_root = any(
         day_stem in BRANCH_HIDDEN_STEMS[pillars[p][1]] for p in active_order
     )
@@ -675,7 +657,6 @@ def _adjudicate_special_structure(
             ],
         }
 
-    # 4. 两神成象: two elements together account for >= 85% and each >= 30%
     sorted_elems = sorted(shares.items(), key=lambda x: x[1], reverse=True)
     if sorted_elems[0][1] + sorted_elems[1][1] >= 0.85 and sorted_elems[1][1] >= 0.30:
         e1 = Element[sorted_elems[0][0].upper()]
@@ -724,7 +705,6 @@ def _adjudicate_month_pattern(
             for s in hidden
             if s in visible_stems and get_shishen(day_stem, s) not in {"比肩", "劫财"}
         ]
-        # 杂气 (辰戌丑未): prefer transparent hidden stem; if multiple, pick highest-rank non-peer; if none, pick 本气
         if transparent:
             pattern_stem = transparent[0]
             rule = (
@@ -741,7 +721,6 @@ def _adjudicate_month_pattern(
             )
         pattern_god = get_shishen(day_stem, pattern_stem)
         if pattern_god in {"比肩", "劫财"} and len(hidden) > 1:
-            # Fallback to secondary non-peer if 本气 is peer
             for s in hidden[1:]:
                 g = get_shishen(day_stem, s)
                 if g not in {"比肩", "劫财"}:
@@ -763,7 +742,6 @@ def _adjudicate_month_pattern(
     }
     key = key_map.get(label, "month_pattern")
 
-    # 成败救应 check
     all_gods = {get_ten_god(day_stem, pillars[p][0]).value for p in non_day_order} | {
         get_ten_god(day_stem, h).value
         for p in active_order
@@ -989,7 +967,6 @@ def analyze_elements_and_structure(
         pillars, phases, DEFAULT_POLICY, changsheng_school=changsheng_school
     )
 
-    # Active classical & structural adjudication
     special = _adjudicate_special_structure(pillars, strength_eval)
     month_pattern = _adjudicate_month_pattern(pillars, strength_eval)
     dominant = special if special is not None else month_pattern
@@ -1043,7 +1020,6 @@ def analyze_elements_and_structure(
         useful = list(fuyi_useful)
         avoid = list(fuyi_avoid)
 
-    # 调候 (Seasonal climate)
     if climate["available"] and not climate["primary_present"]:
         for ce in climate["elements"][:1]:
             if ce not in useful and ce not in avoid and ce not in dominant_avoid:
@@ -1062,7 +1038,6 @@ def analyze_elements_and_structure(
         if ELEMENT_TO_EN[e] not in useful and ELEMENT_TO_EN[e] not in avoid
     ]
 
-    # Ten gods
     ten_gods: dict[str, list[dict[str, str]]] = {}
     for pos, (p_stem, p_branch) in pillars.items():
         rows: list[dict[str, str]] = []
@@ -1095,7 +1070,6 @@ def analyze_elements_and_structure(
     harmony_patterns = check_harmony_patterns(pillars)
     clash_patterns = check_clash_patterns(pillars)
 
-    # Classical structural rule hits (only verifiable structural formations)
     recognized: list[dict[str, Any]] = []
     for label, key in (
         ("羊刃驾杀", "yang_ren_jia_sha"),

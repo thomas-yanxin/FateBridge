@@ -15,7 +15,6 @@ from fatebridge.services.sanshi import calculate_sanshiunited_analysis
 
 
 def test_sanshi_center_5_lodging_symmetry_gen8_and_fei() -> None:
-    # Find a timestamp where a Taiyi marker lands in center 5
     gen8 = calculate_sanshiunited_analysis(
         analysis_year=2024,
         analysis_month=5,
@@ -28,7 +27,6 @@ def test_sanshi_center_5_lodging_symmetry_gen8_and_fei() -> None:
     )
     SanshiCombinedChartOutput.model_validate(gen8)
 
-    # Force a taiyi marker to center 5 to verify Qimen + Liuren symmetric lodging
     fake_taiyi = {
         "core_board": {
             **gen8["taiyi"]["core_board"],
@@ -46,7 +44,6 @@ def test_sanshi_center_5_lodging_symmetry_gen8_and_fei() -> None:
         "寅",
     ]
 
-    # When layout="fei", center 5 keeps Qimen's actual 中五宫 without lodging
     fei_res = calculate_sanshiunited_analysis(
         analysis_year=2024,
         analysis_month=5,
@@ -134,12 +131,10 @@ def test_jinkou_expanded_17_branch_stars() -> None:
         "wugui",
         "feifu",
     ]
-    # 2026 丙午年 (y=午 -> 飞符=戌), 辰月 (m_idx=2 -> 天德=亥, 月德=亥, 五鬼=辰)
     assert checks["feifu"]["target"] == "戌"
     assert checks["tiande"]["target"] == "亥"
     assert checks["yuede"]["target"] == "亥"
     assert checks["wugui"]["target"] == "辰"
-    # Verify 游都/鲁都 clash symmetry & 劫煞/灾煞/华盖/桃花
     day_stem, day_branch = board["branch_stars"]["day_ganzhi"]
     expected_youdu = dict(zip("甲乙丙丁戊己庚辛壬癸", "丑子寅巳申丑子寅巳申"))[day_stem]
     expected_ludu = dict(zip("甲乙丙丁戊己庚辛壬癸", "未午申亥寅未午申亥寅"))[day_stem]

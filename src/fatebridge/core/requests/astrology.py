@@ -49,8 +49,6 @@ NUMERIC_TARGET = re.compile(
 def _exact_target_datetime(
     value: object, validate: ValidatorFunctionWrapHandler
 ) -> datetime:
-    # Match only a fractional tail in the original label after Pydantic has
-    # accepted its syntax. The parser's minute offset cannot cancel that tail.
     moment: datetime = validate(value)
     if isinstance(value, bytes):
         value = value.decode()
@@ -66,8 +64,6 @@ def _exact_target_datetime(
     else:
         return moment
 
-    # Keep Speedate's unit threshold, applied to the supplied value once.
-    # The decimal tuple scales exactly, regardless of the caller's context.
     sign, digits, exponent = timestamp.as_tuple()
     if not isinstance(exponent, int):
         raise ValueError("Target timestamp must be finite")
@@ -295,7 +291,6 @@ class WesternSpecializedChartRequest(SolarBirthClockFields):
         allow_inf_nan=False,
         description="User-confirmed +/- minutes around recorded birth instant (thirteen_sector / hamburg_midpoint only).",
     )
-    # hamburg_midpoint fields
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
         default="error",
         description="High-latitude house fallback (hamburg_midpoint only).",
@@ -324,7 +319,6 @@ class WesternSpecializedChartRequest(SolarBirthClockFields):
         le=200,
         description="Optional cap on mixed-pair groups when analysis_datetime is set (hamburg_midpoint only).",
     )
-    # harmonic fields
     harmonic: int = Field(
         default=9,
         ge=1,

@@ -55,8 +55,6 @@ def normalize_angle(angle: float) -> float:
     if not math.isfinite(angle):
         raise ValueError("Angle must be finite")
     wrapped = angle % 360.0
-    # A tiny negative double can round its modulo to 360.0. Keep the
-    # representable result on the original side of the half-open boundary.
     return math.nextafter(360.0, 0.0) if wrapped == 360.0 else wrapped
 
 
@@ -157,8 +155,6 @@ def _house_for_longitude(
         for index in range(1, 12):
             if continuous_cusps[index] <= continuous_cusps[index - 1]:
                 continuous_cusps[index] += 360
-        # Adding 360 to nextafter(60, -inf) can round it onto 420 and
-        # promote house 12 to house 1. Compare the input doubles exactly.
         continuous_longitude = Fraction(longitude) % 360
         if continuous_longitude < continuous_cusps[0]:
             continuous_longitude += 360
@@ -180,8 +176,6 @@ def _house_for_longitude(
 
 
 def _sector13_for_longitude(longitude: float, ascendant: float) -> int:
-    # Float subtraction/division can promote a point just below a cusp, and
-    # rounding a negative tiny angle modulo 360 can even produce sector 14.
     relative = (Fraction(longitude) - Fraction(ascendant)) % 360
     return int(relative * 13 // 360) + 1
 
@@ -298,10 +292,6 @@ def _angles(
         )
     )
     ascendant = normalize_angle(ascendant)
-    # atan2 selects one of two antipodal horizon/ecliptic intersections. In
-    # polar regions that branch can lie west of the supplied meridian. The
-    # east projection of that candidate has the sign of this expression
-    # (cos(latitude) is non-negative in the geographic latitude domain).
     # Select the eastern intersection, as in Swiss Ephemeris §6.4. This is a
     # geometric convention; at a geographic pole it is not a daily rising.
     east_orientation = _cos_deg(epsilon) + (

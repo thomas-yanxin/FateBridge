@@ -16,12 +16,10 @@ DREAMSPELL_ANCHOR_KIN = 164
 GMT_CORRELATION_CONSTANT = 584283
 CLASSIC_EPOCH_JDN = 584283
 
-# 0.0.0.0.0 = 4 Ahaw 8 Kumk'u, Lord of the Night G9
-_CLASSIC_EPOCH_TZOLKIN_KIN = 160  # 4 Ahaw in 1..260 (1 Imix = 1, 13 Ahaw = 260)
-_CLASSIC_EPOCH_HAAB_DOY = 17 * 20 + 8  # 8 Kumk'u = day 348 of 0..364
-_CLASSIC_EPOCH_NIGHT_LORD = 9  # G9
+_CLASSIC_EPOCH_TZOLKIN_KIN = 160
+_CLASSIC_EPOCH_HAAB_DOY = 17 * 20 + 8
+_CLASSIC_EPOCH_NIGHT_LORD = 9
 
-# Cumulative days before each month in a 365-day non-leap Dreamspell year.
 _NO_LEAP_MONTH_CUM: tuple[int, ...] = (
     0,
     31,
@@ -36,7 +34,7 @@ _NO_LEAP_MONTH_CUM: tuple[int, ...] = (
     304,
     334,
 )
-_JUL26_DOY_365 = _NO_LEAP_MONTH_CUM[6] + 25  # 206
+_JUL26_DOY_365 = _NO_LEAP_MONTH_CUM[6] + 25
 _ANCHOR_ABS_365 = 2013 * 365 + _JUL26_DOY_365
 
 ColorType = Literal["red", "white", "blue", "yellow"]

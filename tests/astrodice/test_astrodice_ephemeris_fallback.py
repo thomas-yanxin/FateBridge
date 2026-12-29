@@ -93,8 +93,6 @@ def test_single_failure_preserves_every_other_native_longitude(
     profile = partial["chart"]["params"]["chart_profile"]
     assert profile["engine_precision"] == "mixed_precision_runtime_model"
     assert profile["engine_backend"] == "swisseph_api_with_analytic_fallback"
-    # A failed analytical node changes computation quality, but does not mix
-    # the physical planets' vector ephemerides. Keep both claims testable.
     expected_model = (
         complete["chart"]["params"]["chart_profile"]["ephemeris_model"]
         if failed_id == "north_node"

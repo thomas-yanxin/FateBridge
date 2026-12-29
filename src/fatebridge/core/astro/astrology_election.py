@@ -41,7 +41,7 @@ _ORIG_NATIVE_PLANETARY_EVENTS = native_planetary_events
 
 BENEFICS = ("venus", "jupiter")
 MALEFICS = ("mars", "saturn")
-ANGLE_ORB = 5.0  # a planet within this of the Asc/MC degree counts as "on the angle"
+ANGLE_ORB = 5.0
 
 PLANET_ATTRIBUTES: dict[str, str] = {
     "sun": "sun",

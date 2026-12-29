@@ -209,12 +209,6 @@ def _progressed_utc_at(
     )
 
 
-# Fixed classical tables.
-
-# Ptolemy's seven ages of man (Tetrabiblos IV.10). Each entry is the *start* age
-# of the band in years; the band runs until the next entry's start (Saturn runs
-# open-ended to the end of life). The order is the natural planetary speed order
-# from fastest (Moon) to slowest (Saturn).
 PTOLEMY_SEVEN_AGES: list[tuple[str, float, float | None]] = [
     ("moon", 0.0, 4.0),
     ("mercury", 4.0, 14.0),
@@ -224,10 +218,6 @@ PTOLEMY_SEVEN_AGES: list[tuple[str, float, float | None]] = [
     ("jupiter", 56.0, 68.0),
     ("saturn", 68.0, None),
 ]
-# Dorothean triplicity rulers — the standard table used for triplicity life-period
-# techniques (distinct from the Ptolemaic variant, which we deliberately do not
-# use here). Each element maps to its day ruler, night ruler, and the cooperating
-# "participating" ruler.
 DOROTHEAN_TRIPLICITY_RULERS: dict[str, dict[str, str]] = {
     "fire": {"day": "sun", "night": "jupiter", "participating": "saturn"},
     "earth": {"day": "venus", "night": "moon", "participating": "mars"},
@@ -241,7 +231,6 @@ ELEMENT_LABELS_ZH: dict[str, str] = {
     "water": "水象",
 }
 
-# Classical planetary period-years (行星期), used to time triplicity stage handovers.
 PLANETARY_PERIOD_YEARS: dict[str, int] = {
     "sun": 19,
     "moon": 25,
@@ -252,11 +241,8 @@ PLANETARY_PERIOD_YEARS: dict[str, int] = {
     "saturn": 30,
 }
 
-# Nominal lifespan (years) divided into triplicity stages (default 75,
-# matching the 星阙/Horosa reference default).
 TRIPLICITY_DEFAULT_LIFESPAN = 75.0
 
-# House angularity classes (角/续/果宫) for a quick ruler-strength readout.
 ANGULAR_HOUSES = {1, 4, 7, 10}
 SUCCEDENT_HOUSES = {2, 5, 8, 11}
 ANGULARITY_LABELS_ZH = {
@@ -265,7 +251,6 @@ ANGULARITY_LABELS_ZH = {
     "cadent": "果宫·衰",
 }
 
-# The eight lunar phases, each spanning 45° of Sun–Moon elongation.
 LUNAR_PHASES: list[tuple[str, str, float]] = [
     ("new", "新月", 0.0),
     ("crescent", "蛾眉月", 45.0),
@@ -276,14 +261,10 @@ LUNAR_PHASES: list[tuple[str, str, float]] = [
     ("last_quarter", "下弦月", 270.0),
     ("balsamic", "残月", 315.0),
 ]
-# Time-key rates for directing the Ascendant in 界推运 (degrees of arc per year).
 DISTRIBUTION_TIME_KEY_RATES: dict[str, float] = {
     "ptolemy": 1.0,
     "naibod": 0.98564733,
 }
-
-
-# Small geometry helpers.
 
 
 def _wrap360(degree: float) -> float:
@@ -341,9 +322,6 @@ def _planet_condition(
     }
 
 
-# 1. 调波盘 (harmonic chart).
-
-
 def build_harmonic_payload(
     natal_reference: dict[str, dict[str, Any]],
     *,
@@ -357,8 +335,6 @@ def build_harmonic_payload(
     """
     longitudes = _natal_longitudes(natal_reference, point_names=TRANSIT_POINT_NAMES)
 
-    # Keep the product before one display conversion: 7 * float(30/7) can
-    # round a value below 30 onto the next sign, and alter orb membership.
     exact_longitudes = {
         point_name: (Fraction(natal_lon) * harmonic) % 360
         for point_name, natal_lon in longitudes.items()
@@ -367,7 +343,6 @@ def build_harmonic_payload(
     for point_name, natal_longitude in longitudes.items():
         exact_longitude = exact_longitudes[point_name]
         displayed_longitude = longitude_float(exact_longitude)
-        # note (Claude Code): Preserve ordinary display values and correct rounding across a whole-degree boundary.
         position_longitude = (
             exact_longitude
             if int(displayed_longitude % 30) != int(exact_longitude % 30)
@@ -438,9 +413,6 @@ def build_harmonic_payload(
     }
 
 
-# 2. 行星年龄 (Ptolemy's seven ages).
-
-
 def build_planetary_ages_payload(
     natal_reference: dict[str, dict[str, Any]],
     *,
@@ -493,9 +465,6 @@ def build_planetary_ages_payload(
         ),
         "bands": bands,
     }
-
-
-# 3. 三分主星推运 (triplicity rulers of the sect light).
 
 
 def build_triplicity_rulers_payload(
@@ -584,9 +553,6 @@ def build_triplicity_rulers_payload(
     }
 
 
-# 4. 月相推运 (progressed lunation phase).
-
-
 def _phase_for_elongation(elongation: Angle) -> tuple[str, str]:
     """Return the (key, label) of the lunar phase containing elongation."""
     band = int((angle_fraction(elongation) % 360) // 45)
@@ -624,8 +590,6 @@ def build_lunation_phase_payload(
 
     birth_day = birth_info.utc_calendar.julian_day_exact()
     max_age = Fraction(effective_max_age)
-    # This is only a search enclosure. Membership below uses the original
-    # exact nominal cap, never this calendar rounding or a formatting cap.
     cap_calendar = nominal_calendar_bracket(birth_day + max_age)[1]
     cap_tt = ephemeris_time(cap_calendar).tt
     if cap_tt is None:
@@ -753,9 +717,6 @@ def build_lunation_phase_payload(
     if window_end is not None:
         payload["window_end"] = window_end
     return payload
-
-
-# 5. 界推运 / 分配法 (distributions through the Egyptian bounds).
 
 
 def _bound_segments_from(
@@ -1041,9 +1002,6 @@ def build_distributions_payload(
     return payload
 
 
-# 6. Balbillus 129年系统 (旺距削减主限).
-
-# Seven-planet "small years" of the Balbillus 129-year system (Σ = 129).
 BALBILLUS_SMALL_YEARS: dict[str, int] = {
     "sun": 19,
     "moon": 25,
@@ -1053,15 +1011,14 @@ BALBILLUS_SMALL_YEARS: dict[str, int] = {
     "venus": 8,
     "mercury": 20,
 }
-# Traditional exaltation degrees (absolute ecliptic longitude).
 BALBILLUS_EXALTATION: dict[str, float] = {
-    "sun": 19.0,  # Aries 19°
-    "moon": 33.0,  # Taurus 3°
-    "saturn": 201.0,  # Libra 21°
-    "jupiter": 105.0,  # Cancer 15°
-    "mars": 298.0,  # Capricorn 28°
-    "venus": 357.0,  # Pisces 27°
-    "mercury": 165.0,  # Virgo 15°
+    "sun": 19.0,
+    "moon": 33.0,
+    "saturn": 201.0,
+    "jupiter": 105.0,
+    "mars": 298.0,
+    "venus": 357.0,
+    "mercury": 165.0,
 }
 # CCAG VIII.4 p237.16-22 assigns complete small years at exaltation and a
 # degree-distance reduction. Keep the declared continuous-angle reading; do
@@ -1253,9 +1210,6 @@ def build_balbillus_payload(
     return payload
 
 
-# 7. 数字相位推运 (120年关键点 / keypoints).
-
-# Seven-planet period numbers for the keypoints (数字相位) technique.
 KEYPOINTS_PERIOD_NUMBERS: dict[str, int] = {
     "saturn": 3,
     "mercury": 8,
@@ -1491,9 +1445,6 @@ def build_yearsystem129_payload(
     return payload
 
 
-# 9. 行星弧方向 (planetaryarc).
-
-
 def build_planetary_arc_payload(
     natal_longitudes: dict[str, float],
     progressed_longitudes: dict[str, float],
@@ -1545,13 +1496,8 @@ def build_planetary_arc_payload(
     return payload
 
 
-# 10. 波斯向运 (Persian Directed).
-
-# 向运星 (promissors): only the seven classical planets advance.
 PERSIAN_MOVERS = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"]
-# 触发的相位 (Ptolemaic set); 0°/180° are symmetric so they fire once, the rest twice (±).
 PERSIAN_ASPECTS = [0, 60, 90, 120, 180]
-# Symbolic rate: every mover gains 1° per year; the tropical year used to date the 应期.
 PERSIAN_RATE_DEG_PER_YEAR = 1.0
 PERSIAN_TROPICAL_YEAR_DAYS = 365.2421904
 
@@ -1683,10 +1629,6 @@ def build_persian_directed_payload(
     return payload
 
 
-# 11. 年龄推进点 (Age Point / Huber).
-
-# Huber 年龄推进点 traverses the 12 Koch houses from the Ascendant, 6 years per
-# house, returning to the Ascendant after a full 72-year cycle (12 × 6).
 AGE_POINT_YEARS_PER_HOUSE = 6.0
 AGE_POINT_CYCLE_YEARS = 72.0
 AGE_POINT_LOW_POINT_RATIO = Fraction(6180339887498949, 10**16)
@@ -1758,7 +1700,6 @@ def build_age_point_payload(
     years_per_house = Fraction(AGE_POINT_YEARS_PER_HOUSE)
     cycle_years = Fraction(AGE_POINT_CYCLE_YEARS)
 
-    # Exact conjunction ages + all Huber aspect crossings (0/30/60/90/120/150/180°).
     contacts: list[tuple[Fraction, str, float]] = []
     aspect_rows: list[tuple[Fraction, dict[str, Any]]] = []
     if not pre_birth:
@@ -1804,7 +1745,6 @@ def build_age_point_payload(
         contacts.sort(key=lambda contact: contact[0])
         aspect_rows.sort(key=lambda item: item[0])
 
-    # Low Points (Talpunkt / 0.618 golden-ratio point within each Koch house).
     low_points: list[dict[str, Any]] = []
     if not pre_birth:
         cycle = 0
@@ -1842,7 +1782,6 @@ def build_age_point_payload(
                 low_points.append(lp_row)
             cycle += 1
 
-    # Per-year timeline: position + house, tagged with a conjunction landing that year.
     points: list[dict[str, Any]] = []
     if not pre_birth:
         for age in range(int(effective_max_age) + 1):
@@ -1932,9 +1871,6 @@ def build_age_point_payload(
     return payload
 
 
-# 12. 恒星推运 (Vedic sidereal secondary progression).
-
-
 def build_vedic_progression_payload(
     progressed_longitudes: dict[str, float],
     natal_longitudes: dict[str, float],
@@ -1977,9 +1913,6 @@ def build_vedic_progression_payload(
     if len(selected_aspects) < aspects_total_count:
         payload["aspects_truncated"] = True
     return payload
-
-
-# 13. 赤纬推运 (Jayne declination progression).
 
 
 _DEFAULT_OBLIQUITY_DEGREES = 23.4392911
@@ -2350,7 +2283,7 @@ def scan_planetary_arc_events(
     margin = 1e-7
     can_subdivide = arc_source == "ascendant" and abs(birth_info.latitude) <= 66.4
 
-    with ExitStack() as stack:
+    with ExitStack():
         if use_naibod_angles:
             pd_ctx = build_primary_direction_equatorial_context(birth_info)
             asc_resolved = is_ascendant_resolved(natal_subject)
@@ -2684,7 +2617,6 @@ def scan_declination_parallel_events(
     events: list[dict[str, Any]] = []
     for prog_body in tracked:
         decls = series[prog_body]
-        # Refine turning points (solstice / station extrema) so double roots split cleanly.
         samples: list[tuple[datetime, float, bool]] = [
             (ts[k], decls[k], False) for k in range(len(ts))
         ]

@@ -11,7 +11,6 @@ from fatebridge.utils.places import resolve_coordinates
 
 
 def test_zero_silent_defaults_and_tst_explicitness() -> None:
-    # 1. mundane_ingress uses Europe/London for London (no +08:00 overwrite) and rejects omitted timezone
     ingress_ok = fatebridge.run(
         "western_event_chart",
         {
@@ -37,7 +36,6 @@ def test_zero_silent_defaults_and_tst_explicitness() -> None:
     assert "error_code" in ingress_no_tz, ingress_no_tz
     assert any(issue["code"] == "missing_timezone" for issue in ingress_no_tz["issues"])
 
-    # 2. timezone_required_with_longitude across qimen, meihua, lunar_calendar_time, numerology, sanshi
     for tool_name, payload in [
         (
             "qimen",
@@ -102,7 +100,6 @@ def test_zero_silent_defaults_and_tst_explicitness() -> None:
             for issue in res["issues"]
         ), (tool_name, res)
 
-    # 3. Explicit use_true_solar_time=True without longitude rejects across lunar_calendar_time, rectification, sanshi
     lct_tst = fatebridge.run(
         "lunar_calendar_time",
         {
@@ -150,7 +147,6 @@ def test_zero_silent_defaults_and_tst_explicitness() -> None:
     assert "error_code" in sanshi_tst, sanshi_tst
     assert any(issue["code"] == "missing_coordinates" for issue in sanshi_tst["issues"])
 
-    # 4. resolve_coordinates no longer falls back to Shanghai; build_local_astro_birth_info rejects missing coords
     assert resolve_coordinates(lat=None, lon=None) == (None, None)
     with pytest.raises(ParameterError):
         build_local_astro_birth_info(
@@ -163,7 +159,6 @@ def test_zero_silent_defaults_and_tst_explicitness() -> None:
 
 
 def test_epistemic_partial_status_and_coverage() -> None:
-    # bazi_birth_chart unknown hour -> status="partial" + unavailable_fields
     bz = fatebridge.run(
         "bazi_birth_chart",
         {
@@ -176,7 +171,6 @@ def test_epistemic_partial_status_and_coverage() -> None:
     assert bz["status"] == "partial"
     assert "hour_pillar" in bz["unavailable_fields"]
 
-    # bazi_timing comprehensive & monthly unknown hour -> status="partial" + unavailable_fields
     for scope in ("comprehensive", "monthly", "daily"):
         bt = fatebridge.run(
             "bazi_timing",
@@ -194,7 +188,6 @@ def test_epistemic_partial_status_and_coverage() -> None:
         assert bt["status"] == "partial", (scope, bt)
         assert bt["unavailable_fields"], (scope, bt)
 
-    # bazi_timing gender="unknown" -> status="partial"
     bt_unk_gender = fatebridge.run(
         "bazi_timing",
         {
@@ -211,7 +204,6 @@ def test_epistemic_partial_status_and_coverage() -> None:
     assert bt_unk_gender["status"] == "partial"
     assert "dayun" in bt_unk_gender["unavailable_fields"]
 
-    # ziwei_birth_chart & ziwei_timing gender="unknown" -> status="partial"
     zw_natal = fatebridge.run(
         "ziwei_birth_chart",
         {
@@ -240,7 +232,6 @@ def test_epistemic_partial_status_and_coverage() -> None:
     assert zw_timing["status"] == "partial"
     assert "scopes.decadal" in zw_timing["unavailable_fields"]
 
-    # liuren yearly_timing birth_time_unknown -> status="partial" + unavailable_fields
     lr = fatebridge.run(
         "liuren",
         {
@@ -258,7 +249,6 @@ def test_epistemic_partial_status_and_coverage() -> None:
     assert lr["status"] == "partial"
     assert "birth_hour" in lr["unavailable_fields"]
 
-    # suzhan without coordinates -> status="partial" + unavailable_fields + coverage
     sz = fatebridge.run(
         "suzhan",
         {
@@ -272,7 +262,6 @@ def test_epistemic_partial_status_and_coverage() -> None:
     assert "chart" in sz["unavailable_fields"]
     assert sz["coverage"]["coordinates_applied"] is False
 
-    # astrology_chart, vedic_chart, human_design unknown hour without window still emit coverage
     for tool_name, extra in [
         ("astrology_chart", {}),
         ("vedic_chart", {}),
@@ -343,7 +332,6 @@ def test_symmetric_birth_time_unknown_on_newly_enabled_tools() -> None:
     assert "birth_time_window" not in tr
     assert "natal_angles" in tr["unavailable_fields"]
 
-    # Host-date invariant (Los Angeles 1992-05-15 in PDT UTC-7 -> HKO UTC+8 crosses midnight!)
     sk_cross = fatebridge.run(
         "sukuyo_compatibility",
         {
@@ -362,7 +350,6 @@ def test_symmetric_birth_time_unknown_on_newly_enabled_tools() -> None:
     assert "person1.natal_su27" in sk_cross["unavailable_fields"]
     assert "birth_time_window" not in sk_cross
 
-    # Host-date invariant complete case (both Asia/Shanghai)
     sk_inv = fatebridge.run(
         "sukuyo_compatibility",
         {

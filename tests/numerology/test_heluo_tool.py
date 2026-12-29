@@ -28,7 +28,7 @@ def test_heluo_documented_anchors() -> None:
         month_zhi="卯",
     )
     assert c1["xian"]["name"] == "天風姤"
-    assert c1["xian"]["yuan"] == 6  # 上九
+    assert c1["xian"]["yuan"] == 6
 
     c2 = calculate(
         four_pillars={"year": "丁巳", "month": "丙午", "day": "壬寅", "hour": "辛丑"},
@@ -53,7 +53,7 @@ def test_heluo_service_shape() -> None:
     )
     assert result["analysis_type"] == "河洛理数"
     assert result["chart"]["xian"]["name"] and result["chart"]["hou"]["name"]
-    assert len(result["dayun"]["all"]) == 12  # 先天 6 段 + 后天 6 段
+    assert len(result["dayun"]["all"]) == 12
     assert result["solar_term"]["term"] == "立夏"
     assert set(result["four_pillars"]) == {"year", "month", "day", "hour"}
 
@@ -61,8 +61,7 @@ def test_heluo_service_shape() -> None:
 def test_heluo_zhizun_bian_er_bu_yi() -> None:
     """三至尊卦(坎為水/水雷屯/水山蹇) 九五阴令/上六阳令『变而不易』特例覆盖。"""
 
-    lines = [0, 1, 0, 0, 1, 0]  # 坎為水
-    # 上六(yuan=6) + 阳令 → 变而不易：只翻爻、不互换上下卦、元堂位不动。
+    lines = [0, 1, 0, 0, 1, 0]
     hou = transform_houtian("坎為水", lines, 6, True)
     assert hou["yuan"] == 6
     assert hou["lines"] == [0, 1, 0, 0, 1, 1]
@@ -137,7 +136,6 @@ def test_heluo_modern_gregorian_year_and_budget() -> None:
 
 
 def test_heluo_window_filter_views_empty_selected_and_source_collections() -> None:
-    import re
 
     from fatebridge.application.execution import run_tool
     from fatebridge.services.tool_catalog import all_catalog
@@ -167,7 +165,6 @@ def test_heluo_window_filter_views_empty_selected_and_source_collections() -> No
         include=["body_relations", "najia"],
     ).payload
     years = [row["year_label"] for row in windowed["heluo_timing"]["annual_rows"]]
-    # 2020-01-01 precedes 2020 Lichun, so Lichun year 2019 overlaps the window start.
     expected_years = [
         row["year_label"] for row in full_timeline if 2019 <= row["year_label"] <= 2030
     ]
@@ -175,7 +172,6 @@ def test_heluo_window_filter_views_empty_selected_and_source_collections() -> No
     assert len(years) < len(full_timeline)
     assert all(2019 <= y <= 2030 for y in years)
 
-    # Single-day pre-Lichun query maps to the prior Lichun year (2025, not 2026)
     pre_lichun = run_tool(
         spec,
         {**args, "window_start": "2026-01-10", "window_end": "2026-01-10"},

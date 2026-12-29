@@ -239,7 +239,7 @@ def test_child_limit_countdown_and_pre_dayun_xiaoyun() -> None:
     assert dy["child_limit"]["days"] == 2
     assert dy["child_limit"]["start_day_ganzhi"] == "丙午"
     assert dy["xiaoyun_info"]["direction"] == "backward"
-    assert dy["xiaoyun_info"]["pillar"] == "己巳"  # age=1 -> nominal_age=2 -> 辛未逆2步
+    assert dy["xiaoyun_info"]["pillar"] == "己巳"
     assert [row["pillar"] for row in dy["xiaoyun_timeline"]] == [
         "庚午",
         "己巳",
@@ -260,7 +260,6 @@ def test_child_limit_countdown_and_pre_dayun_xiaoyun() -> None:
 
 
 def test_active_structure_strength_diaohou_and_month_duty() -> None:
-    # 1. 从财格: 戊日主满盘水木财官无印比根气 (乙卯无丙戊余气)
     cong_cai = {
         "year": ("壬", "子"),
         "month": ("癸", "亥"),
@@ -279,7 +278,6 @@ def test_active_structure_strength_diaohou_and_month_duty() -> None:
     )
     assert "从" in res_cc["strength_model"]["special_structure"]["label"]
 
-    # 2. 专旺格 (曲直仁寿格): 寅卯辰三会东方木局、扶身极旺无金破局
     zhuan_wang = {
         "year": ("甲", "寅"),
         "month": ("乙", "卯"),
@@ -291,9 +289,6 @@ def test_active_structure_strength_diaohou_and_month_duty() -> None:
     assert res_zw["strength_model"]["special_structure"]["key"] == "zhuan_wang_qu_zhi"
     assert "wood" in res_zw["strength_model"]["favorable_elements"]
 
-    # 3. 人元司令分野 profile distinction at day 6.0 of 巳月:
-    # 《三命通会》巳月: 戊7 庚5 丙18 -> day 6.0 is 戊
-    # 《渊海子平》/6tail 巳月: 戊5 庚9 丙16 -> day 6.0 is 庚
     d_sanming = resolve_month_duty("巳", 6.0, day_stem="庚", profile="sanming")
     d_yuanhai = resolve_month_duty("巳", 6.0, day_stem="庚", profile="yuanhai")
     d_6tail = resolve_month_duty("巳", 6.0, day_stem="庚", profile="6tail")
@@ -311,7 +306,7 @@ def test_changsheng_schools_taixi_and_complete_shensha_separation() -> None:
         "year": ("庚", "午"),
         "month": ("辛", "巳"),
         "day": ("甲", "子"),
-        "hour": ("庚", "寅"),  # 甲见庚寅 -> 词馆; 年干庚 -> 午为太极/天乙? 午=年支
+        "hour": ("庚", "寅"),
     }
     taixi = build_taixi(pillars)
     assert taixi["pillar"] == "己丑"
@@ -321,7 +316,6 @@ def test_changsheng_schools_taixi_and_complete_shensha_separation() -> None:
         three_origins=three,
         taixi=taixi,
     )
-    # 年支孤辰 anchored on year_branch (午 -> 申); check natal vs three_origins separation
     assert not any(row["label"] == "年支孤辰" for row in shensha["triggered_natal"])
     shensha_with_shen = build_shensha_profile(
         pillars={**pillars, "hour": ("庚", "申")},
@@ -334,7 +328,6 @@ def test_changsheng_schools_taixi_and_complete_shensha_separation() -> None:
         if row["label"] == "年支孤辰"
     )
     assert gu_chen["anchor"] == "year_branch"
-    # No 胎元/命宫/身宫/胎息 labels mixed inside triggered_natal!
     assert all(
         all(
             hit.get("pillar") not in {"taiyuan", "minggong", "shengong", "taixi"}
@@ -342,9 +335,7 @@ def test_changsheng_schools_taixi_and_complete_shensha_separation() -> None:
         )
         for row in shensha["triggered_natal"]
     )
-    # 词馆 requires full stem+branch (甲见庚寅, hour is 庚寅)
     assert any("词馆" in row["label"] for row in shensha["triggered_natal"])
-    # 天乙贵人 checks both day stem and year stem
     assert any("天乙贵人" in row["label"] for row in shensha["natal_entries"])
     assert set(shensha["kongwang"]["by_pillar"]) == {"year", "month", "day", "hour"}
 
@@ -357,8 +348,8 @@ def test_relations_and_timing_tools_six_breaks_hidden_combos_and_fuyin_fanyin() 
         "hour": ("丙", "戌"),
     }
     clash = check_clash_patterns(pillars)
-    assert ["子", "酉"] in clash["six_break"]  # 子酉破
-    assert any(p["branches"] == ["子", "卯"] for p in clash["punishments"])  # 子卯刑
+    assert ["子", "酉"] in clash["six_break"]
+    assert any(p["branches"] == ["子", "卯"] for p in clash["punishments"])
     harmony = check_harmony_patterns(
         {
             "year": ("甲", "寅"),
@@ -369,12 +360,10 @@ def test_relations_and_timing_tools_six_breaks_hidden_combos_and_fuyin_fanyin() 
     )
     assert harmony["hidden_harmony"]
 
-    # 伏吟 + 岁运并临 on 甲子
     rels_fuyin = collect_target_branch_relations(
         "子", pillars, "liunian", target_stem="甲"
     )
     assert any("fuyin" in r["type"] for r in rels_fuyin)
-    # 天克地冲 (反吟): 庚午 clashes 甲子
     rels_fanyin = collect_target_branch_relations(
         "午", pillars, "liunian", target_stem="庚"
     )
@@ -440,7 +429,6 @@ def test_compact_payload_bloat_and_warm_latency_budgets() -> None:
 
     gc.collect()
     for name, payload in bazi_tools:
-        # Warm cache
         _invoke(SPECS[name], payload)
         t0 = time.perf_counter()
         res = _invoke(SPECS[name], payload)

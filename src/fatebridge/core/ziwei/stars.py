@@ -482,7 +482,6 @@ def natal_star_placement(
     }
 
     if school == "zhongzhou":
-        # 中州派：阴男阳女天伤天使互换；单星截空；加天置大耗、龙德、劫杀
         if resolved_gender in {"male", "female"}:
             yang_male_yin_female = (resolved_gender == "male") == is_yang_stem
             if yang_male_yin_female:
@@ -500,7 +499,6 @@ def natal_star_placement(
                     (ming_branch_idx + 5) % 12
                 ]
         adjective_star_branches["截空"] = jielu_yang if is_yang_stem else jielu_yin
-        # 中州派杂曜大耗：年支对冲，阳支顺一位、阴支逆一位
         yang_branch = year_branch_earth_index % 2 == 0
         adjective_star_branches["大耗"] = EARTHLY_BRANCHES[
             (year_branch_earth_index + 6 + (1 if yang_branch else -1)) % 12

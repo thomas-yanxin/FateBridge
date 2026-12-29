@@ -17,8 +17,6 @@ import pytest
 from fatebridge.core.metaphysics.seed import build_analysis_seed
 from fatebridge.core.ziwei.chart import build_ziwei_chart
 
-# (year, month, day, hour, gender) -> 期望 (五行局, 命宫干支, 命宫大限)
-# 四个 case 均出生在立春之后、正月初一之前（或正月初一之后、立春之前）的年界窗口。
 BOUNDARY_CASES = [
     ((2002, 2, 8, 10, "male"), ("火六局", "丙申", "6~15")),
     ((1995, 2, 3, 2, "male"), ("火六局", "己丑", "6~15")),
@@ -47,7 +45,6 @@ def test_boundary_charts_match_lunar_year() -> None:
 
 
 def test_non_boundary_chart_unaffected() -> None:
-    # 五月出生远离年界，农历年与立春年一致：修复不改变其结果。
     chart = _chart(1990, 5, 15, 10, "male")
     assert chart["ming_gong"]["ganzhi"] == "戊子"
     assert chart["wuxing_ju"]["label"] == "火六局"

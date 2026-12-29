@@ -278,8 +278,6 @@ def planetary_archive(
                 at = (group["source_pointer"][0] - 1) * 8
                 count = 3 * group["coefficient_count"] * group["subintervals"]
                 selected = raw[at : at + count * 8]
-                # Preserve the actual 8-byte words, including signed zero and
-                # every coefficient bit; no float decode/encode is performed.
                 words.extend(selected)
             chunk_count += 1
             if chunk_count == chunk_records or index == records - 1:

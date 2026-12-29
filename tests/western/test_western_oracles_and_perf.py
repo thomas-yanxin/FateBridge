@@ -84,13 +84,11 @@ def test_natal_chart_equal_e_poles_motion_oob_nodes_and_profile_size() -> None:
     planet_ids = {p["id"] for p in eq["planets"]}
     assert "lilith" in planet_ids
 
-    # Check raw pyswisseph True Node parity
     jd_tt = eq["chart_profile"]["julian_day_tt"]
     raw_tn, _ = swe.calc(jd_tt, swe.TRUE_NODE, swe.FLG_SWIEPH | swe.FLG_SPEED)
     node = next(p for p in eq["planets"] if p["id"] == "north_node")
     assert node["longitude"] == pytest.approx(raw_tn[0] % 360.0, abs=1e-6)
 
-    # Geographic pole: Ascendant undefined (None), MC still defined
     pole = calculate_core_chart_analysis(
         **{**NATAL_1990, "birth_latitude": 90.0},
         chart_variant="chart",
@@ -100,7 +98,6 @@ def test_natal_chart_equal_e_poles_motion_oob_nodes_and_profile_size() -> None:
     assert pole["angles"]["midheaven"]["longitude"] is not None
     assert pole["houses"] == []
 
-    # High-latitude quadrant fallback
     arctic = calculate_core_chart_analysis(
         **{**NATAL_1990, "birth_latitude": 70.0},
         chart_variant="chart",
@@ -143,7 +140,6 @@ def test_primary_directions_all_authentic_methods_direct_converse_and_circumpola
             p in sigs for p in ("sun", "moon", "fortune", "ascendant", "midheaven")
         )
 
-    # Circumpolar latitude must degrade gracefully without crashing
     polar_pd = calculate_timing_tool(
         tool_name="primary_directions",
         **{**NATAL_1990, "birth_latitude": 70.0},
@@ -316,7 +312,7 @@ def test_warm_latencies_meet_realtime_budgets() -> None:
         ),
     ]
     for label, fn, limit_ms in cases:
-        fn()  # warmup
+        fn()
         best_ms = float("inf")
         for _ in range(2):
             t0 = time.process_time()
@@ -338,7 +334,6 @@ def test_wave4_alcabitius_conjunction_horary_antiscia_lilith_balance_and_polar_f
         _spherical_direct_arc,
     )
 
-    # 1. Alcabitius mundane conjunction agrees with spherical conjunction across quadrants
     armc, lat = 123.4, 65.0
     a_sph, _ = _spherical_direct_arc(
         10.0,
@@ -362,13 +357,11 @@ def test_wave4_alcabitius_conjunction_horary_antiscia_lilith_balance_and_polar_f
     )
     assert "error" not in pd_mun
 
-    # 2. Antipodal MC cusps align with canonical [0, 180) unique_midpoint
     cusps_a = [(i * 30.0) % 360.0 for i in range(12)]
     cusps_b = [(180.0 + i * 30.0) % 360.0 for i in range(12)]
     mid_cusps = _midpoint_house_cusps(cusps_a, cusps_b, midheaven=0.0)
     assert mid_cusps[9] == pytest.approx(0.0, abs=1e-9)
 
-    # 3. Lilith excluded from element/modality balance
     chart_with_lilith = fatebridge.run(
         "astrology_chart",
         {
@@ -383,7 +376,6 @@ def test_wave4_alcabitius_conjunction_horary_antiscia_lilith_balance_and_polar_f
     )
     assert sum(chart_with_lilith["element_balance"].values()) == 10
 
-    # 4. Polar horary/unresolved ASC removes ascendant from chart_almuten & antiscia_contacts
     from fatebridge.services.western_events import calculate_western_event_chart
     from tests.fixtures.surface_payloads import J2000_UNRESOLVED_ASC_SITE
 

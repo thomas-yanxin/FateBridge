@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from typing import Any
 
@@ -13,8 +12,6 @@ from fatebridge.services.tool_catalog import all_catalog
 SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
-# Explicitly documented domain-standard, numeric, and celestial-entity map keys
-# that represent dynamic domain identifiers rather than schema field names.
 DOMAIN_CODE_RE = re.compile(
     r"^(?:D([1-9]|[1-5][0-9]|60)|[A-Z][0-9]{2}|AL|UL|A([2-9]|1[0-1]))$"
 )
@@ -388,7 +385,6 @@ def test_output_models_statically_forbid_editorial_verdict_and_summary_fields() 
 
 def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
     """Verify view gating, schema completeness, and neutral defaults on key divination/event tools."""
-    # 1. suzhan without analysis_hour omits activity/clothing fields from candidate_days by default
     suzhan_default = run_tool_api(
         "suzhan",
         {
@@ -418,7 +414,6 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
         "clothing_reference" in d for d in suzhan_with_view["sukuyo"]["candidate_days"]
     )
 
-    # 2. western_event_chart(election) defaults topic_id="general" and omits heuristic score in scan windows
     election_out = run_tool_api(
         "western_event_chart",
         {
@@ -437,7 +432,6 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
     assert election_out["topic_id"] == "general"
     assert all("score" not in w for w in election_out["candidate_windows"])
 
-    # 3. heluo declares nayin_relation/gregorian_bounds in schema and gates selected_texts behind classical_texts
     from fatebridge.core.contracts.heluo import HeluoTimingRow
 
     row_props = HeluoTimingRow.model_json_schema()["properties"]
@@ -463,7 +457,6 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
     heluo_texts = run_tool_api("heluo", heluo_args, include=["classical_texts"])
     assert "selected_texts" in heluo_texts["heluo_timing"]
 
-    # 4. canping and liuyao gate classical texts by default and restore on include
     canping_args = {
         "birth_year": 1990,
         "birth_month": 5,

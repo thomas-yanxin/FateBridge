@@ -651,8 +651,6 @@ def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
         for fname in entry.field_specs
     }
 
-    # Flat models that declare canonical clock/system fields directly without inheriting the mixin.
-    # Sort by field-spec match quality and size so the closest canonical profile owns its fields once.
     def _flat_profile_sort_key(
         item: tuple[str, _LiveProfileEntry],
     ) -> tuple[int, int, str]:
@@ -682,7 +680,6 @@ def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
             if len(matched_profiles) > before:
                 accounted_fields.update(entry.field_specs)
 
-    # Remove redundant subset profiles when a strict superset profile already matched (e.g. analysis_date under analysis_clock).
     subsumed: set[str] = set()
     for p_sub in matched_profiles:
         entry_sub = registry.get(p_sub)
@@ -874,7 +871,6 @@ def _merge_omit_trees(
         elif isinstance(merged[key], dict) and isinstance(val, dict):
             sub_primary = merged[key]
             assert isinstance(sub_primary, dict)
-            # Empty dict `{}` denotes a leaf omit and takes precedence over deeper paths.
             if sub_primary and val:
                 merged[key] = _merge_omit_trees(sub_primary, val)
             else:

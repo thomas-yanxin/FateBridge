@@ -111,7 +111,6 @@ def collect_fortitude_inputs(subject: Any) -> dict[str, Any]:
             if planet in models and models[planet] != model:
                 raise EphemerisSourceError("model_changed")
             models[planet] = model
-            # Same epoch-dependent display offset used by NativeSubject.
             offset_angle = (
                 native_lahiri_ayanamsha(julian_day_tt=epoch) if sidereal else 0.0
             )
@@ -126,8 +125,6 @@ def collect_fortitude_inputs(subject: Any) -> dict[str, Any]:
                     discrepancy = abs(
                         (points[-1] - Fraction(nominal) + 180) % 360 - 180
                     )
-                    # Rounding of the NativeSubject display subtraction only;
-                    # no physical uncertainty or provider error is certified.
                     coordinate_allowance = 8 * max(
                         math.ulp(max(1.0, abs(nominal))),
                         math.ulp(max(1.0, float(points[-1]))),

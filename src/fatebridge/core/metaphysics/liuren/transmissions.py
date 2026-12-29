@@ -429,7 +429,6 @@ def classify_transmission_pattern(
         labels = [detail]
         reason = f"按{style}{detail}取三传{initial}{middle}{final}。"
 
-    # Classical 64-lesson / 毕法赋 structural labels derived solely from board symbols.
     extra_names: list[str] = []
     idx = [EARTHLY_BRANCHES.index(b) for b in transmissions]
     steps = [(b - a) % 12 for a, b in zip(idx, idx[1:])]

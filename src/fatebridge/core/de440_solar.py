@@ -270,8 +270,6 @@ def cache_clear() -> None:
 
 
 def _selected_profile(profile_id: str) -> _Profile:
-    # Preserve the established zero-argument default loader (and its source
-    # failure contract); historical data have a distinct cache entry.
     return _profile() if profile_id == MODEL_ID else _profile(profile_id)
 
 
@@ -494,7 +492,6 @@ def _brent_crossing(
         mid = 0.5 * (lo + hi)
         if mid in (lo, hi):
             break
-        # Try secant / inverse-quadratic step inside the interior of (lo, hi).
         cand: float | None = None
         if w_hi != w_lo:
             s = hi - w_hi * (hi - lo) / (w_hi - w_lo)
@@ -509,7 +506,6 @@ def _brent_crossing(
             prev, fprev = lo, flo
             lo, flo = cand, fc
             w_lo = fc
-            # Illinois damping if left endpoint updated twice in a row.
             if prev > lo or fprev < 0.0:
                 w_hi *= 0.5
         else:
@@ -519,7 +515,6 @@ def _brent_crossing(
             if fprev >= 0.0:
                 w_lo *= 0.5
         if fc == 0.0:
-            # Keep strict lo < hi with flo < 0 <= fhi.
             probe = max(lo, hi - tol)
             if probe > lo and residual(probe) < 0.0:
                 lo = probe

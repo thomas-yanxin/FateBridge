@@ -70,8 +70,6 @@ def source_session(
             session.check()
             session.trace.finish()
         except Exception:
-            # A native damaged-file exception may precede normal verification.
-            # Prefer a verified change diagnosis; otherwise preserve the error.
             session.check()
             session.trace.finish()
             raise

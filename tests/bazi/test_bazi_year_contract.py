@@ -24,7 +24,6 @@ def test_bazi_year_schemas_match_internal_person_limits(tool_name: str) -> None:
         internal["maximum"],
     )
     for year, month, day in [(1900, 1, 1), (2100, 12, 31)]:
-        # Retain the existing full boundary years, not only their safer dates.
         obj = spec.request_model.model_validate(
             {
                 "birth_year": year,
@@ -77,7 +76,6 @@ def test_boundary_years_retain_bazi_and_explicit_lunar_sources(
             calendar["lunar_calendar"]["conversion_source"]["method_id"]
             == "hko_2100_month_starts_v1"
         )
-    # Finite source tables at both ends preserve the full birth-year contract.
     assert calendar["lunar_calendar_support"]["supported_range"] == {
         "start": "1900-01-01",
         "end": "2100-12-31",

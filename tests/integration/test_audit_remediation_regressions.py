@@ -27,11 +27,6 @@ def _iso(text: str) -> datetime:
     return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
-# ---------------------------------------------------------------------------
-# Priority #1 + Siblings: shared UTC instant & duplicate clock components
-# ---------------------------------------------------------------------------
-
-
 def test_shared_utc_instant_preserved_across_places_and_tools() -> None:
     utc_str = "2027-11-03T12:10:00Z"
     expected_utc = _iso(utc_str)
@@ -60,7 +55,6 @@ def test_shared_utc_instant_preserved_across_places_and_tools() -> None:
                 "fields": ["analysis_datetime", "moon.longitude"],
             }
         )
-    # Non-analysis_datetime tools that DO accept analysis_timezone (Sibling 1A)
     for i, (place, _) in enumerate(places):
         calls.append(
             {
@@ -96,7 +90,6 @@ def test_shared_utc_instant_preserved_across_places_and_tools() -> None:
         )
         moon_lons.add(round(shared["moon"]["longitude"], 9))
     assert len(moon_lons) == 1
-    # All three qimen calls convert the same UTC instant into their respective local timezones.
     assert by_id["qimen_0"]["analysis_context"]["timezone"] == "America/New_York"
     assert by_id["qimen_1"]["analysis_context"]["timezone"] == "Asia/Tokyo"
     assert by_id["qimen_2"]["analysis_context"]["timezone"] == "Asia/Shanghai"
@@ -159,7 +152,6 @@ def test_duplicate_minute_and_timezone_override_do_not_shift_or_crash() -> None:
                 "arguments": {"analysis_minute": 10, "return_type": "solar"},
                 "fields": ["return_datetime"],
             },
-            # Sibling 1B: analysis_timezone override alone under pinned UTC instant
             {
                 "id": "fs_tz",
                 "tool": "fengshui_flying_stars",
@@ -190,11 +182,6 @@ def test_duplicate_minute_and_timezone_override_do_not_shift_or_crash() -> None:
     assert _iso(
         by_id["fs_tz"]["layers"]["monthly_stars"]["time_context"]["local_moment"]
     ) == _iso("2027-11-03T08:10:00-04:00")
-
-
-# ---------------------------------------------------------------------------
-# Priority #2: explicit timezone preserved across layered coordinates
-# ---------------------------------------------------------------------------
 
 
 def test_explicit_context_and_subject_timezone_preserved_with_coords() -> None:
@@ -316,11 +303,6 @@ def test_birth_split_timezone_and_coords_all_succeed() -> None:
     assert res["failed"] == 0, [x for x in res["results"] if not x["ok"]]
 
 
-# ---------------------------------------------------------------------------
-# Secondary: almanac/date_window_search timezone, fengshui synthesis, modes
-# ---------------------------------------------------------------------------
-
-
 def test_calendar_window_tools_inherit_context_timezone_not_lunar_to_solar() -> None:
     res = fatebridge.batch(
         [
@@ -352,7 +334,6 @@ def test_calendar_window_tools_inherit_context_timezone_not_lunar_to_solar() -> 
     assert by_id["search"]["timezone"] == "America/Los_Angeles"
     assert by_id["search"]["scanned_count"] == 23
     assert by_id["almanac"]["timezone"] == "America/Los_Angeles"
-    # lunar_to_solar is a pure reference lookup; it must not inherit consultation timezone.
     assert by_id["l2s"]["solar_date"] == "2024-02-10"
 
 
@@ -472,7 +453,6 @@ def test_mixed_batch_blocks_forbidden_context_fields_including_defaults() -> Non
     )
     assert res["failed"] == 0, [x for x in res["results"] if not x["ok"]]
 
-    # Mode supplied via defaults must also trigger batch_context_fields.
     res_def = fatebridge.batch(
         [
             {
@@ -493,11 +473,6 @@ def test_mixed_batch_blocks_forbidden_context_fields_including_defaults() -> Non
     assert res_def["failed"] == 0, res_def
 
 
-# ---------------------------------------------------------------------------
-# Priority #3 + Siblings: BaZi windows, Lichun, 22:51 gap, handoff, timeline
-# ---------------------------------------------------------------------------
-
-
 def test_bazi_single_shichen_dayun_uncertainty_and_cross_shichen_scoping() -> None:
     base = {
         "birth_date": "1992-05-12",
@@ -505,7 +480,6 @@ def test_bazi_single_shichen_dayun_uncertainty_and_cross_shichen_scoping() -> No
         "birth_place": "上海",
         "gender": "female",
     }
-    # 08:00-08:20 spans 辛丑 (08:00-08:08) and 壬寅 (08:09-08:20) at 2024-08-11 12:00.
     bc = fatebridge.run(
         "bazi_birth_chart",
         {
@@ -565,7 +539,6 @@ def test_bazi_single_shichen_dayun_uncertainty_and_cross_shichen_scoping() -> No
     assert bt_monthly["status"] == "partial"
     assert "dayun_exact_onset_hour" in bt_monthly["unavailable_fields"]
 
-    # Cross-shichen 08:40-09:05: every minute is 壬寅, must NOT inject 00:00/23:59 辛丑!
     multi = fatebridge.run(
         "bazi_timing",
         {
@@ -585,7 +558,6 @@ def test_bazi_single_shichen_dayun_uncertainty_and_cross_shichen_scoping() -> No
 
 
 def test_window_gap_2251_lichun_minute_and_rectification_handoff() -> None:
-    # 1. No missing minute (22:51) in Shanghai 22:40-23:05
     gap = fatebridge.run(
         "bazi_timing",
         {
@@ -602,7 +574,6 @@ def test_window_gap_2251_lichun_minute_and_rectification_handoff() -> None:
     assert cands[0]["clock_window"] == "22:40-22:50"
     assert cands[1]["clock_window"] == "22:51-23:05"
 
-    # 2. Lichun 1992-02-04 21:48:16 inside ["21:00", "21:48"]
     lichun_bt = fatebridge.run(
         "bazi_timing",
         {
@@ -620,7 +591,6 @@ def test_window_gap_2251_lichun_minute_and_rectification_handoff() -> None:
     dirs = {r["direction"] for r in lichun_bt["dayun_boundary_ranges"]}
     assert dirs == {"backward", "forward"}
 
-    # 3. Urumqi default TST handoff parity between bazi_birth_chart and birth_time_rectification
     bz = fatebridge.run(
         "bazi_birth_chart",
         {
@@ -645,7 +615,6 @@ def test_window_gap_2251_lichun_minute_and_rectification_handoff() -> None:
 
 
 def test_timeline_prenatal_western_window_and_dst_utc_endpoints() -> None:
-    # Prenatal window AND birth_time_unknown=True must both return unavailable with 0 events.
     for extra in (
         {"birth_time_window": ["08:00", "08:20"]},
         {"birth_time_unknown": True},
@@ -669,7 +638,6 @@ def test_timeline_prenatal_western_window_and_dst_utc_endpoints() -> None:
             for u in tl_pre["unavailable_traditions"]
         )
 
-    # Western annual profection conflict (House 1 vs House 12) must not collapse to 12.
     tl_prof = fatebridge.run(
         "cross_tradition_timeline",
         {
@@ -686,7 +654,6 @@ def test_timeline_prenatal_western_window_and_dst_utc_endpoints() -> None:
         e for e in tl_prof["events"] if e.get("event_kind") == "annual_profection"
     ]
 
-    # Western Firdaria conflict (Venus/Venus vs Sun/Mars) must not collapse.
     tl_fird = fatebridge.run(
         "cross_tradition_timeline",
         {
@@ -703,7 +670,6 @@ def test_timeline_prenatal_western_window_and_dst_utc_endpoints() -> None:
     assert "western.firdaria" in tl_fird["unavailable_fields"]
     assert not [e for e in tl_fird["events"] if e.get("event_kind") == "firdaria_sub"]
 
-    # DST spring gap and fall fold UTC endpoints succeed in birth-window mode.
     for ws, we in (
         ("2025-03-09T02:00:00Z", "2025-03-09T02:30:00Z"),
         ("2025-11-02T01:00:00Z", "2025-11-02T01:30:00Z"),
@@ -722,11 +688,6 @@ def test_timeline_prenatal_western_window_and_dst_utc_endpoints() -> None:
         )
         assert "error" not in tl_dst
         assert tl_dst["status"] in {"complete", "partial"}
-
-
-# ---------------------------------------------------------------------------
-# Priority #4 + Siblings: ZiWei uncertainty, untimed context, downstream
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("birth_date", ["2024-02-10", "1992-02-04"])
@@ -765,7 +726,6 @@ def test_ziwei_unknown_matches_full_day_window_and_is_context_honest(
     assert unk["calendar_basis"]["civil_instant_utc"] is None
     assert set(unk["unavailable_fields"]) == set(win["unavailable_fields"])
 
-    # Downstream: ziwei_compatibility & cross_tradition_profile propagate uncertainty.
     compat = fatebridge.run(
         "ziwei_compatibility",
         {
@@ -797,7 +757,6 @@ def test_ziwei_unknown_matches_full_day_window_and_is_context_honest(
 
 
 def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
-    # 1. Positive TST crossing forward to CNY (2024-02-09 Harbin)
     harbin = fatebridge.run(
         "ziwei_birth_chart",
         {
@@ -810,7 +769,6 @@ def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
     assert harbin["year_stem"] is None
     assert harbin["lunar_date"] is None
 
-    # 2. 23:34 Lichun crossing under year_boundary_policy="lichun" (2017-02-03 Beijing)
     lichun_23 = fatebridge.run(
         "ziwei_birth_chart",
         {
@@ -824,7 +782,6 @@ def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
     )
     assert lichun_23["year_stem"] is None
 
-    # 3. Leap-month boundary (2023-03-22 Beijing, 闰二月初一)
     leap_zw = fatebridge.run(
         "ziwei_birth_chart",
         {
@@ -836,7 +793,6 @@ def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
     )
     assert leap_zw["lunar_date"] is None
 
-    # 4. Large negative TST (1990-05-15 Beijing DST): 亥时 must be present!
     dst_bj = fatebridge.run(
         "ziwei_birth_chart",
         {
@@ -848,7 +804,6 @@ def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
     )
     assert "亥" in {c["shichen"] for c in dst_bj["candidates"]}
 
-    # 5. ziwei_timing must not leak candidate-0 normalized_birth_datetime
     zt = fatebridge.run(
         "ziwei_timing",
         {
@@ -863,13 +818,7 @@ def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
     assert "normalized_birth_datetime" not in zt["person_info"]
 
 
-# ---------------------------------------------------------------------------
-# Secondary: Polar isolation, relocated house receipts, election/horary DST
-# ---------------------------------------------------------------------------
-
-
 def test_polar_isolation_relocated_receipts_and_dst_event_offsets() -> None:
-    # 69.65°N default isolates Western cleanly without crashing multi-tradition calls.
     for tool, extra in (
         ("cross_tradition_profile", {"traditions": ["bazi", "western"]}),
         (
@@ -900,7 +849,6 @@ def test_polar_isolation_relocated_receipts_and_dst_event_offsets() -> None:
             for u in res["unavailable_traditions"]
         )
 
-    # Explicit high_latitude_fallback="whole_sign" succeeds and discloses receipt.
     sr = fatebridge.run(
         "western_return",
         {
@@ -921,7 +869,6 @@ def test_polar_isolation_relocated_receipts_and_dst_event_offsets() -> None:
     assert sr["house_system"] == "whole_sign"
     assert sr["high_latitude_fallback_applied"] is True
 
-    # DST fall-back election & horary emit distinct offset-aware analysis_datetime.
     for extra in (
         {"event_kind": "election", "topic_id": "general"},
         {"event_kind": "horary", "quesited_house": 7},
@@ -964,15 +911,9 @@ def test_polar_isolation_relocated_receipts_and_dst_event_offsets() -> None:
         )
 
 
-# ---------------------------------------------------------------------------
-# Priority #5 + Siblings: CLI readback, summaries, exit codes, omitted views
-# ---------------------------------------------------------------------------
-
-
 def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
     tmp_path: Path,
 ) -> None:
-    # 1. ID colliding with field name `dayun`: `--fields dayun` MUST equal `--fields *.dayun`.
     cap_req = tmp_path / "cap_req.json"
     cap_out = tmp_path / "cap.json"
     cap_req.write_text(
@@ -1030,7 +971,6 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
     assert "person_info" not in d_bare["dayun"]
     assert d_bare == d_star
 
-    # Ambiguous dotted path (dayun.status is valid as both prefixed and inner).
     r_amb = subprocess.run(
         [*CLI_CMD, "read", str(cap_out), "--fields", "dayun.status"],
         capture_output=True,
@@ -1039,7 +979,6 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
     assert r_amb.returncode == 1
     assert json.loads(r_amb.stdout)["issues"][0]["code"] == "ambiguous_projection_path"
 
-    # 2. stop_on_error reports skipped count and submitted total.
     stop_req = tmp_path / "stop_req.json"
     stop_out = tmp_path / "stop.json"
     stop_req.write_text(
@@ -1079,7 +1018,6 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
     assert summary["skipped"] == 1
     assert summary["degraded_count"] == 1
 
-    # 3. All-error saved file exits 1 with or without explicit call_ids.
     err_req = tmp_path / "err_req.json"
     err_out = tmp_path / "err.json"
     err_req.write_text(
@@ -1106,7 +1044,6 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
     )
     assert r_err0.returncode == 1 and r_err2.returncode == 1
 
-    # 4. Reading an unsaved omitted view fails with omitted_in_saved_payload.
     bz_file = tmp_path / "bz.json"
     bz_saved = fatebridge.run(
         "bazi_birth_chart",
@@ -1128,6 +1065,5 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
     assert err_om["issues"][0]["code"] == "omitted_in_saved_payload"
     assert err_om["issues"][0]["constraints"]["required_include"] == ["timing_overview"]
 
-    # 5. Online projection preserves ambiguous/not_found in run_metadata.result_status.
     amb = fatebridge.run("place_lookup", {"query": "朝阳"}, fields=["candidates"])
     assert amb["run_metadata"]["result_status"] == "ambiguous"

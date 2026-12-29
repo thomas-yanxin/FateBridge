@@ -489,12 +489,6 @@ class _FateBridgeRequestFields(_BirthClockFieldsBase):
         return self
 
 
-class FateBridgeRequest(_FateBridgeRequestFields):
-    """Request model for individual destiny analysis"""
-
-    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
-
-
 class BaziClockRequest(_FateBridgeRequestFields):
     """Known clock components and explicit civil-offset selection for BaZi."""
 

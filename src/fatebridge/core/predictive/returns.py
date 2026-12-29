@@ -125,8 +125,6 @@ def governing_return_tt(
             bracket = (left, right)
         left, previous = right, current
     if abs(previous) <= 1e-10:
-        # A locally nonmonotone native longitude can make refinement discard
-        # the exact zero already observed at the analysis point.
         return analysis_tt
     if bracket is None:
         raise ValueError(
@@ -403,9 +401,6 @@ def build_return_payload(
                 observed_models=observed_models,
             )
         if solved == times.jd_tt:
-            # This civil input witnesses the same native scalar query, not
-            # equality of the exact TT points or a continuous physical root.
-            # Preserve its known label instead of inverting the rounded JD.
             epoch = PhysicalEpoch(
                 times, calendar.isoformat(), calendar.as_datetime(), False
             )

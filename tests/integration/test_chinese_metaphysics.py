@@ -47,17 +47,14 @@ def test_calculate_ziwei_birth_returns_twelve_palaces() -> None:
     for palace in palaces:
         assert "stars" not in palace
         assert "stars_detail" in palace
-        # a star-less palace must still carry stars_detail as an empty list
         assert isinstance(palace["stars_detail"], list)
         for detail in palace["stars_detail"]:
             assert set(detail.keys()) == {"name", "label", "brightness", "mutagen"}
             assert detail["label"].startswith(detail["name"])
 
-    # at least one major star must carry a non-null brightness
     all_details = [d for p in palaces for d in p["stars_detail"]]
     assert any(d["brightness"] is not None for d in all_details)
 
-    # mutagen parsing: any 化X suffix in legacy stars surfaces in detail.mutagen
     for palace in palaces:
         for detail in palace["stars_detail"]:
             if detail["mutagen"] is not None:
@@ -137,9 +134,6 @@ def test_calculate_liuren_runyear_uses_birth_context() -> None:
 def test_liuren_runyear_independent_of_birth_pillars(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # 大六壬行年以「分析时刻」起课，不依赖出生四柱的构建。
-    # 回归测试：曾有一处废弃的 _build_person_seed(person) 调用，会让非法出生数据
-    # 误使整个行年分析报错。即便出生四柱构建失败，行年分析也应正常返回。
     import fatebridge.core.metaphysics.seed as seed_mod
 
     def _boom(*args, **kwargs):
@@ -174,8 +168,6 @@ def test_liuren_runyear_independent_of_birth_pillars(
 
 
 def test_calculate_liuren_gods_distinguishes_liuhe_style() -> None:
-    # A 六合 relation is not a transmission method. Multiple thieves require
-    # 涉害 after 比用, rather than unconditionally being labelled 重审.
     result = calculate_liuren_gods(
         analysis_year=2028,
         analysis_month=4,
@@ -197,7 +189,6 @@ def test_calculate_liuren_gods_distinguishes_liuhe_style() -> None:
 
 
 def test_calculate_liuren_gods_uses_zeike_transmission_rule() -> None:
-    # Independent daliurenpython reference: 辛酉日, +5 sky offset.
     result = calculate_liuren_gods(
         analysis_year=2028,
         analysis_month=4,
@@ -218,8 +209,6 @@ def test_calculate_liuren_gods_uses_zeike_transmission_rule() -> None:
 
 
 def test_calculate_liuren_gods_uses_fanyin_transmission_rule() -> None:
-    # 经典返吟条件：月将 与 占时 正好相冲。 2026-01-01 冬至期 月将=丑，故占时需落 未时
-    # (丑冲未)，即 13:00-15:00。14:00 = 未时。
     result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=1,
@@ -234,16 +223,12 @@ def test_calculate_liuren_gods_uses_fanyin_transmission_rule() -> None:
     transmissions = result["three_transmissions"]
     assert result["board_style"] == "返吟"
     assert transmissions["method"] == "返吟贼克"
-    # 阴日 (乙)：初=支上 (亥的上神=sky[亥]=巳)；中=初之冲=亥；末=sky[中]=巳。
     assert transmissions["initial"]["branch"] == "巳"
     assert transmissions["middle"]["branch"] == "亥"
     assert transmissions["final"]["branch"] == "巳"
 
 
 def test_calculate_liuren_gods_uses_fuyin_transmission_rule() -> None:
-    # 六乙日伏吟 first lesson is a genuine 下贼上 (乙木克辰土), so the
-    # stem's upper god starts the chain. Initial self-punishment then moves
-    # to the branch god; a self-punishing middle moves to its opposing god.
     result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=1,
@@ -264,8 +249,6 @@ def test_calculate_liuren_gods_uses_fuyin_transmission_rule() -> None:
 
 
 def test_calculate_liuren_gods_prefers_zeike_over_yaoke() -> None:
-    # 2026-01-01 18:00 (乙亥日酉时, 月将丑) 四课上下存在 下贼上 (课4 未克卯)，
-    # 依 贼克优先 于 遥克 原则，应以 重审 为课体，而非 遥克。选用课 index=4。
     result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=1,
@@ -283,8 +266,6 @@ def test_calculate_liuren_gods_prefers_zeike_over_yaoke() -> None:
 
 
 def test_calculate_liuren_gods_bazhuan_day_still_prefers_direct_clash() -> None:
-    # 甲寅日 is an 八专 day, but 酉金克甲木 in the first lesson takes
-    # precedence over the no-clash 八专 method.
     result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=2,
@@ -317,8 +298,6 @@ def test_calculate_liuren_gods_remote_clash_precedes_bieze() -> None:
 
 
 def test_calculate_liuren_gods_marks_zhongshen_detail() -> None:
-    # 重审课 = 下贼上。 2026-01-06 09:00 (庚辰日巳时) 月将=丑。四课中 课2 上子下辰为下贼上
-    # (辰土克子水)，发用从 课2，整体课体为 "重审"。
     result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=1,
@@ -465,8 +444,6 @@ def test_calculate_taiyi_analysis_returns_sixteen_palaces() -> None:
 
     assert result["analysis_type"] == "太乙神数"
     assert result["style_label"]
-    # 金镜年计核心：724年的积年1937281逐年加一，2026年为1938583，55局。
-    # 完整主客算独立验收见 test_taiyi_accuracy.py；软件同源一致不认证原典。
     assert result["taiyi_palace"] == "艮"
     assert result["wenchang_palace"] == "申"
     assert len(result["palace_marks"]) == 16
@@ -495,7 +472,6 @@ def test_calculate_jinkou_analysis_returns_four_positions() -> None:
     assert result["overview"]["di_fen"] == "酉"
     assert result["overview"]["month_general"]["branch"] == "戌"
     assert result["overview"]["yuejiang"]["branch"] == "申"
-    # 金口诀戊日夜贵未：未贵、午蛇……酉太阴，不能借用大六壬天盘。
     assert result["overview"]["guishen"]["name"] == "太阴"
     assert result["overview"]["guishen"]["branch"] == "酉"
     assert result["overview"]["board_style"] == "金口诀四位"
@@ -526,7 +502,6 @@ def test_calculate_jinkou_analysis_does_not_borrow_liuren_transmission_rule() ->
 
     assert "liuren" not in result and "liuren" not in result
     assert result["overview"]["board_style_detail"] == "三阴一阳"
-    # 丙子日巳时巳位：癸 / 天空戌 / 大吉丑 / 巳，唯一阳位是贵神。
     assert result["overview"]["use_position"] == "贵神"
     assert all(item["label"] not in {"课体", "取传"} for item in result["shensha"])
 
@@ -591,7 +566,7 @@ def test_calculate_ziwei_horoscope_returns_six_scopes() -> None:
     )
     assert result["analysis_type"] == "紫微斗数运限"
     assert result["engine"] == "fatebridge-offline"
-    assert result["nominal_age"] == 2026 - 1994 + 1  # 虚岁 drives 大限 selection
+    assert result["nominal_age"] == 2026 - 1994 + 1
     assert set(result["scopes"]) == {
         "decadal",
         "minor_limit",

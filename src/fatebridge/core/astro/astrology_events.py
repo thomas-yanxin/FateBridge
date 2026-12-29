@@ -33,8 +33,6 @@ from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.errors import EphemerisSourceError
 
-# Cardinal solar ingresses → (target tropical longitude, anchor month/day used to
-# pick the right yearly crossing). Spring equinox is the standard mundane year.
 CARDINAL_INGRESSES: dict[str, dict[str, float]] = {
     "春分": {"longitude": 0.0, "anchor_month": 3, "anchor_day": 20},
     "夏至": {"longitude": 90.0, "anchor_month": 6, "anchor_day": 21},
@@ -55,9 +53,6 @@ class ReturnBodySpec(TypedDict):
     label: str
 
 
-# Geocentric return periods (days) used to bound the contiguous scan window.
-# Inner planets (Mercury/Venus) orbit the Sun and return geocentrically once per
-# ~365.25 days (with retrograde loops resolved via station splitting).
 RETURN_BODIES: dict[str, ReturnBodySpec] = {
     "pluto": {"planet_id": 9, "period_days": 90560.0, "label": "冥王星返照"},
     "neptune": {"planet_id": 8, "period_days": 60195.0, "label": "海王星返照"},
@@ -121,22 +116,18 @@ SYSTEM_BARYCENTER_BODIES: frozenset[str] = frozenset(
 )
 THEORETICAL_NODE_BODIES: frozenset[str] = frozenset({"north_node", "true_node"})
 GOLDEN_RATIO_RECIPROCAL = (math.sqrt(5.0) - 1.0) / 2.0
-# Strict upper bounds on geocentric apparent ecliptic longitude speed (deg/day)
-# with >1.5x-2x headroom across millennia (tropical and sidereal Lahiri).
-# Used for exact Lipschitz step-skipping and local station-cell bounds on
-# native Swiss Ephemeris runs.
 MAX_GEOCENTRIC_SPEED_DEG_PER_DAY: dict[int, float] = {
-    0: 1.5,  # sun (peak ~1.02 deg/day)
-    2: 2.8,  # mercury (peak ~2.20 deg/day)
-    3: 1.6,  # venus (peak ~1.26 deg/day)
-    4: 1.0,  # mars (peak ~0.79 deg/day)
-    5: 0.35,  # jupiter (peak ~0.24 deg/day)
-    6: 0.20,  # saturn (peak ~0.13 deg/day)
-    7: 0.10,  # uranus (peak ~0.065 deg/day)
-    8: 0.07,  # neptune (peak ~0.041 deg/day)
-    9: 0.08,  # pluto (peak ~0.041 deg/day)
-    10: 0.08,  # mean north node (~0.053 deg/day)
-    15: 0.30,  # chiron (perihelion peak ~0.17 deg/day)
+    0: 1.5,
+    2: 2.8,
+    3: 1.6,
+    4: 1.0,
+    5: 0.35,
+    6: 0.20,
+    7: 0.10,
+    8: 0.07,
+    9: 0.08,
+    10: 0.08,
+    15: 0.30,
 }
 _MAX_ADAPTIVE_SKIP_DAYS = 1500.0
 _STATION_GOLDEN_THRESHOLD_DEG = 0.01

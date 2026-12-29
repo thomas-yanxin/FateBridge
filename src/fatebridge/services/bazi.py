@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import calendar
-from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -245,7 +244,6 @@ def _guard_birth_chart_derivations(
     def _p_str(cand: dict[str, tuple[str, str]]) -> dict[str, str]:
         return {k: f"{v[0]}{v[1]}" for k, v in cand.items()}
 
-    # 1. Taiyuan (month-pillar + day_stem ten_god)
     base_taiyuan = dict(cand_records[0][1]["taiyuan"])
     if "month" in sensitive:
         three_origins = {
@@ -281,7 +279,6 @@ def _guard_birth_chart_derivations(
     else:
         three_origins = {"taiyuan": base_taiyuan}
 
-    # 2. Taixi (day-pillar)
     if "day" in sensitive:
         seen_day_taixi: dict[str, dict[str, Any]] = {}
         for cand, _, c_taixi, _ in cand_records:
@@ -307,8 +304,6 @@ def _guard_birth_chart_derivations(
     else:
         taixi = dict(cand_records[0][2])
 
-    # 3. Kongwang
-    base_kw = cand_records[0][3]["kongwang"]
     kw_by_pillar: dict[str, Any] = {}
     for pos in ("year", "month", "day"):
         vals = [c_sh["kongwang"]["by_pillar"][pos] for _, _, _, c_sh in cand_records]
@@ -342,7 +337,6 @@ def _guard_birth_chart_derivations(
         ],
     }
 
-    # 4. Natal entries, triggered natal, and three_origins_entries
     def _merge_label_entries(
         lists: list[list[dict[str, str]]],
     ) -> list[dict[str, Any]]:

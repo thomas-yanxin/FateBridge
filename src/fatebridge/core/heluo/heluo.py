@@ -138,7 +138,6 @@ def build_heluo_result(
     hour_zhi = seed.pillars["hour"][1]
     birth_year = seed.input_datetime.year
 
-    # 四柱的时柱可用真太阳时；太阳交节仍以原始民用时刻代表的绝对瞬间判断。
     st = _heluo_solar_term(
         seed.input_datetime.year,
         seed.input_datetime.month,
@@ -156,8 +155,6 @@ def build_heluo_result(
         month_zhi=month_zhi,
         month_yang_ling=st["yang_ling"],
     )
-    # Only this adapter has established the birth instant against solar terms.
-    # A boolean supplied to the fixed-pillar domain function alone proves no date.
     chart["yang_ling_basis"] = "solstice_instant"
     chart["yuantang_derivation"]["half_year"].update(
         basis="solstice_instant", birth_instant_utc=st["anchor_utc"]
@@ -165,16 +162,10 @@ def build_heluo_result(
     dayun_raw = _heluo_da_yun(chart["xian"], chart["hou"], chart["cycle_year"])
     dayun_all = [{k: v for k, v in p.items() if k != "lines"} for p in dayun_raw["all"]]
     if window_start is not None or window_end is not None:
-        ws_bound = (
+        if window_start is not None:
             parse_local_window_bound(window_start, seed.timezone, is_end=False)
-            if window_start is not None
-            else None
-        )
-        we_bound = (
+        if window_end is not None:
             parse_local_window_bound(window_end, seed.timezone, is_end=True)
-            if window_end is not None
-            else None
-        )
         dayun_all = [
             p
             for p in dayun_all
@@ -231,7 +222,6 @@ def build_heluo_result(
     attach_birth_clock(evidence, clock)
     attach_pillar_links(evidence, pillar_links)
     jiehou = jiehou_evidence(st)
-    # Slim solar boundary_context dependencies after cross-validation
     st["boundary_context"]["dependencies"] = [
         {
             "role": dep["role"],

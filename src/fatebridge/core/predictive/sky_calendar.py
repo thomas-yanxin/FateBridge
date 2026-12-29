@@ -158,7 +158,6 @@ def _scan_ingresses(
         )
         next_sign_idx = int(next_lon // 30.0) % 12
         if next_sign_idx != prev_sign_idx:
-            # Handle wrap-around cleanly (Pisces 11 <-> Aries 0).
             diff = math.remainder(next_lon - prev_lon, 360.0)
             if diff >= 0.0:
                 target_idx = (prev_sign_idx + 1) % 12
@@ -192,7 +191,7 @@ def _scan_ingresses(
                     **({"retrograde": True} if exact_spd < 0.0 else {}),
                 }
             )
-        t, prev_lon, prev_spd, prev_sign_idx = (
+        t, prev_lon, _prev_spd, prev_sign_idx = (
             t_next,
             next_lon,
             next_spd,
@@ -262,7 +261,7 @@ def _refine_lunation_tt(
     seed_tt = ephemeris_time(seed_utc).jd_tt
     if seed_tt is None:
         return seed_utc
-    bracket_days = 10.0 / 1440.0  # +/- 10 minutes
+    bracket_days = 10.0 / 1440.0
     lo = float(seed_tt) - bracket_days
     hi = float(seed_tt) + bracket_days
 
@@ -447,7 +446,6 @@ def _scan_mundane_aspects(
         for body_b in bodies[i + 1 :]:
             pair = {body_a, body_b}
             if pair == {"sun", "moon"}:
-                # Covered by lunation events (new/quarter/full moon).
                 continue
             if "moon" in pair and not include_lunar_aspects:
                 continue

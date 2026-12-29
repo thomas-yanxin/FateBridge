@@ -8,7 +8,6 @@ from fatebridge.core.metaphysics.taiyi import PALACES
 
 CornerLodging = Literal["unassessed", "first_branch", "second_branch", "both"]
 
-# Taiyi number -> (trigram, Qimen palace index, compass bearing)
 PHYSICAL: dict[int, tuple[str, int, str]] = {
     1: ("乾", 6, "西北"),
     2: ("离", 9, "南"),
@@ -66,7 +65,6 @@ def liuren_at_taiyi_palace(
     if number == 5:
         if corner_lodging == "unassessed":
             return {"status": "not_assessed", "reason": "中宫无直接地支，不自动寄宫"}
-        # 中宫按奇门/太乙寄宫策略寄坤二（未/申）或艮八（丑/寅）
         if center_lodged_trigram == "艮":
             center_branches = SECTOR_BRANCHES[3]
             status = "center_lodged_gen8"
@@ -115,7 +113,6 @@ def _qimen_center_lodged_trigram(qimen: dict[str, Any]) -> str | None:
         return "艮" if "阴" in str(qimen.get("dun_type", "")) else "坤"
     if policy == "kun2":
         return "坤"
-    # Fallback when lodging_policy was projected out: check earth-plate center lodging
     return "坤"
 
 

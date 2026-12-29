@@ -192,8 +192,6 @@ def _adapt_chart_objects(
             else None
         )
         projected_phase = Fraction(phase_text) if phase_text is not None else None
-        # An unchanged native layout retains the core classification. A changed
-        # layout uses original coordinates or the core's working projection.
         house_id: int | None
         if geometry is None:
             house_id = None
@@ -236,8 +234,6 @@ def _adapt_chart_objects(
             )
         )
 
-    # Reuse the canonical lot, computed from the true ASC and solar horizon.
-    # First cusp != ASC for whole-sign/equal-MC/Vehlow; a Sun in H1 can be day.
     fortune = ((core_payload.get("classical") or {}).get("lots") or {}).get("fortune")
     if fortune is not None:
         phase_text = (

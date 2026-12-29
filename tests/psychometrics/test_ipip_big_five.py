@@ -161,7 +161,6 @@ def test_forward_and_reverse_scoring_exact_arithmetic() -> None:
     assert min_result["neuroticism_mirror"]["mean"] == 5.0
     assert min_result["neuroticism_mirror"]["pomp_score"] == 100.0
 
-    # All raw=5 tests exact positive/negative key counts per domain: 10 + 4*pos_count.
     all_five = score_ipip_big_five({i: 5 for i in range(1, 51)})
     assert all_five["domains"]["extraversion"]["raw_sum"] == 30
     assert all_five["domains"]["extraversion"]["mean"] == 3.0
@@ -191,7 +190,6 @@ def test_forward_and_reverse_scoring_exact_arithmetic() -> None:
         "is_straightlined": True,
         "max_consecutive_identical_run": 50,
     }
-    # Spot check reverse scoring (6 - raw) on item 4 (-1) and forward on item 5 (+1).
     item4 = next(r for r in all_five["item_breakdown"] if r["item_id"] == 4)
     item5 = next(r for r in all_five["item_breakdown"] if r["item_id"] == 5)
     assert (item4["raw_score"], item4["keying"], item4["scored_value"]) == (5, -1, 1)
@@ -199,20 +197,15 @@ def test_forward_and_reverse_scoring_exact_arithmetic() -> None:
 
 
 def test_missing_item_proration_and_insufficient_threshold() -> None:
-    # Extraversion: 8/10 answered (missing 41, 46) -> prorated.
-    # Agreeableness: 9/10 answered (missing 47) -> prorated.
-    # Conscientiousness: 7/10 answered (missing 38, 43, 48) -> insufficient_items (mean None).
-    # Emotional stability: 10/10 answered -> complete.
-    # Intellect: 0/10 answered -> insufficient_items.
     answers: dict[int, int] = {}
     for item in ITEMS_BY_DOMAIN["extraversion"][:8]:
-        answers[item.item_id] = 4 if item.keying == 1 else 2  # each scored 4
+        answers[item.item_id] = 4 if item.keying == 1 else 2
     for item in ITEMS_BY_DOMAIN["agreeableness"][:9]:
-        answers[item.item_id] = 5 if item.keying == 1 else 1  # each scored 5
+        answers[item.item_id] = 5 if item.keying == 1 else 1
     for item in ITEMS_BY_DOMAIN["conscientiousness"][:7]:
-        answers[item.item_id] = 3  # each scored 3
+        answers[item.item_id] = 3
     for item in ITEMS_BY_DOMAIN["emotional_stability"]:
-        answers[item.item_id] = 2 if item.keying == 1 else 4  # each scored 2
+        answers[item.item_id] = 2 if item.keying == 1 else 4
 
     res = score_ipip_big_five(answers)
     assert res["status"] == "partial"
@@ -556,7 +549,6 @@ def test_all_four_psychometric_scales_share_identical_response_diagnostics() -> 
     assert five_fives[0]["all_answered_identical"] is True
     assert five_fives[0]["max_consecutive_identical_run"] == 5
 
-    # Gapped identical items must NOT fire is_straightlined, while preserving all_answered_identical=True.
     from fatebridge.core.psychometrics.engine import compute_response_diagnostics
 
     gapped_answers_common = {1: 5, 8: 5, 16: 5, 24: 5, 30: 5}
@@ -589,7 +581,6 @@ def test_all_four_psychometric_scales_share_identical_response_diagnostics() -> 
     assert gapped_no_item_ids["max_consecutive_identical_run"] == 1
     assert gapped_no_item_ids["is_straightlined"] is False
 
-    # Contiguous run of >=5 identical items triggers is_straightlined even when not all items are identical.
     mixed_run = compute_response_diagnostics({1: 5, 2: 5, 3: 5, 4: 5, 5: 5, 6: 4})
     assert mixed_run["all_answered_identical"] is False
     assert mixed_run["max_consecutive_identical_run"] == 5

@@ -574,12 +574,10 @@ class WesternLifespanTechniqueOutput(SystemOutput, ProjectedOutput):
     max_age_years: float | None = None
     window_start: str | None = None
     window_end: str | None = None
-    # planetary_ages
     active_planet: str | None = None
     active_planet_label: str | None = None
     current_age_years: float | None = None
     bands: list[AgeBand] | None = None
-    # triplicity_ruler_periods
     division: str | None = None
     element: str | None = None
     element_label: str | None = None
@@ -590,7 +588,6 @@ class WesternLifespanTechniqueOutput(SystemOutput, ProjectedOutput):
     sect_light_sign: str | None = None
     sect_light_sign_label: str | None = None
     stages: list[TriplicityStage] | None = None
-    # lunar_phase_progressions
     method_id: str | None = None
     progression_options: (
         ProgressionClockOptions | ProgressionCalculationOptions | None
@@ -603,7 +600,6 @@ class WesternLifespanTechniqueOutput(SystemOutput, ProjectedOutput):
     natal_phase_label: str | None = None
     phase_ingresses: list[PhaseIngress] | None = None
     phase_ingress_count: int | None = None
-    # bounds_directions / balbillus_periods / planetary_periods_129_years
     ascendant_absolute_degree: float | None = None
     direction_model: str | None = None
     direction_model_label: str | None = None
@@ -619,7 +615,6 @@ class WesternLifespanTechniqueOutput(SystemOutput, ProjectedOutput):
     sequence_model: str | None = None
     sequence_model_label: str | None = None
     total_cycle_years: int | None = None
-    # numeric_aspect_periods
     release_mode: str | None = None
     release_mode_label: str | None = None
     release_sign_index: int | None = None
@@ -627,7 +622,6 @@ class WesternLifespanTechniqueOutput(SystemOutput, ProjectedOutput):
     activations: list[KeypointActivation] | None = None
     activation_count: int | None = None
     activations_total_count: int | None = None
-    # planetary_arc_directions / sidereal_progressions / persian_directions / declination_progressions
     progressed_datetime: str | None = None
     calculation_options: (
         ProgressionCalculationOptions
@@ -651,14 +645,12 @@ class WesternLifespanTechniqueOutput(SystemOutput, ProjectedOutput):
     target_bodies: list[str] | None = None
     scanned_movers: list[str] | None = None
     scanned_targets: list[str] | None = None
-    # age_point
     cycle_years: float | None = None
     years_per_house: float | None = None
     points: list[AgePointPosition] | None = None
     point_count: int | None = None
     contacts: list[AgePointContact] | None = None
     low_points: list[AgePointLowPoint] | None = None
-    # declination_progressions
     out_of_bounds: DeclinationOutOfBounds | None = None
     out_of_bounds_events: list[OutOfBoundsEvent] | None = None
     body_declinations: dict[str, Object] | None = None
@@ -694,18 +686,14 @@ class WesternSpecializedChartOutput(ProjectedOutput):
     person_info: ChartPerson | None = None
     planetary_hours: PlanetaryHours | None = None
     planets: PlanetsField = None
-    # thirteen_sector
     thirteen_sectors: list[ThirteenSector] | None = None
     sector_profile: SectorProfile | None = AUDIT_FACT
     birth_time_sensitivity: SpecialtyTimeSensitivity | None = None
-    # hellenistic
     hellenistic: Hellenistic | None = None
-    # hamburg_midpoint
     base_chart: Chart | None = None
     midpoint_aspects: list[MidpointAspect] | None = None
     midpoints: list[Midpoint] | None = None
     midpoint_analysis: MidpointAnalysis | None = None
-    # harmonic
     calculation_basis: WesternCalculationBasis | None = None
     analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None

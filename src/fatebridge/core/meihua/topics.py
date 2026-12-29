@@ -10,7 +10,6 @@ from typing import Any, Literal, TypedDict, get_args
 from fatebridge.core.hexagram_relations import relationship_by_role
 from fatebridge.core.meihua.relations import (
     meihua_seasonal_strength,
-    meihua_stage_relations,
     meihua_traditional_readings,
 )
 from fatebridge.core.meihua.texts import load_meihua_json, render_yaoci_text

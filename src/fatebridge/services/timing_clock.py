@@ -97,7 +97,6 @@ def resolve_analysis_moment(
     ]
     precision: Literal["execution_clock", "minute"]
     if not provided:
-        # note (clock): Keep seconds and the selected fold from the frozen instant.
         moment = current_datetime(zone, timezone_name)
         aware = moment
         defaulted = list(DATE_FIELDS)
@@ -156,7 +155,6 @@ def resolve_analysis_moment(
                     )
                     fixed[field] = value
             values.append(value)
-        # note (clock): Explicit components return a naive wall label after validation.
         moment = datetime(values[0], values[1], values[2], values[3], values[4])
         aware = moment.replace(tzinfo=zone)
         try:

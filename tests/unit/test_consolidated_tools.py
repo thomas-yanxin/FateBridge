@@ -401,7 +401,6 @@ def test_western_consolidated_tools_all_variants(
     )
     assert bad_spec["error_code"] == "validation_error"
 
-    # Astrology natal chart no longer has chart_variant switch; specialized charts live in western_specialized_chart.
     assert "chart_variant" not in AstroChartRequest.model_fields
     assert "chart_kind" in WesternSpecializedChartRequest.model_fields
     assert get_spec("western_specialized_chart") is not None

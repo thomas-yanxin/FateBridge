@@ -79,7 +79,6 @@ class FateBridgeBaseRequest(StrictNumericBaseModel):
 
     @model_validator(mode="after")
     def _validate_calendar_dates(self) -> "FateBridgeBaseRequest":
-        # note (civil date): Component ranges alone cannot reject February 30.
         errors: list[InitErrorDetails] = []
         for prefix in (
             "birth_",

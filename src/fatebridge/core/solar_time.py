@@ -14,10 +14,7 @@ from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_birth_place_
 from fatebridge.utils.timezones import (
     invalid_timezone_message as _invalid_timezone_message,
 )
-from fatebridge.utils.timezones import (
-    parse_timezone_name,  # Shared parsing for civil and astronomical calculations.
-)
-from fatebridge.utils.timezones import validate_local_clock
+from fatebridge.utils.timezones import parse_timezone_name, validate_local_clock
 
 SOLAR_TIME_STRATEGY_APPARENT = "apparent"
 
@@ -50,8 +47,6 @@ class NormalizedBirthTime:
     daylight_saving_minutes: float
     total_correction_minutes: float
     applied: bool
-    # 仅当经度是从 birth_place 推断、且只匹配到省级中心点（而非具体市县）时填充：
-    # 告知调用方此次校正用的是省级代表经度，未量化实际出生点的误差界。
     resolution_advisory: str | None = None
     civil_clock_advisory: dict[str, Any] | None = None
     equation_of_time_method: str | None = None
@@ -73,8 +68,6 @@ class NormalizedBirthTime:
             "daylight_saving_minutes": round(self.daylight_saving_minutes, 2),
             "total_correction_minutes": round(self.total_correction_minutes, 2),
         }
-        # 仅在有提示时才加入此键：保持无歧义场景（用户显式传经度、市县级匹配）
-        # 的输出结构不变，避免给既有消费者凭空多一个 null 字段。
         if self.resolution_advisory is not None:
             summary["resolution_advisory"] = self.resolution_advisory
         if self.civil_clock_advisory is not None:
@@ -165,14 +158,6 @@ def calculate_solar_time_adjustment(
     elif standard_meridian <= -150.0 and longitude_delta >= 300.0:
         longitude_delta -= 360.0
     longitude_correction_minutes = 4 * longitude_delta
-    # Chinese metaphysics conventions use 标准时 (standard civil time) as the
-    # base before applying longitude / equation-of-time corrections. When the
-    # user's wall-clock input was recorded during a DST period (e.g. China's
-    # 夏令时 1986-1991, historic European/US DST dates), the naive clock is an
-    # hour ahead of standard time. We subtract the DST amount here so that the
-    # resulting normalized datetime reflects true solar time anchored at the
-    # standard meridian — otherwise users born near 时辰 boundaries during a
-    # DST period land in the wrong hour pillar.
     dst_offset_minutes = daylight_saving.total_seconds() / 60
 
     if strategy == SOLAR_TIME_STRATEGY_APPARENT:
@@ -187,13 +172,6 @@ def calculate_solar_time_adjustment(
             longitude_correction_minutes + equation_of_time_minutes - dst_offset_minutes
         )
     elif strategy == SOLAR_TIME_STRATEGY_LONGITUDE_ONLY:
-        # Some local metaphysics techniques use a longitude-only civil-time
-        # correction without the equation-of-time term. The sign of the
-        # longitude correction must match the SOLAR_TIME_STRATEGY_APPARENT
-        # branch: east of the standard meridian -> solar time runs AHEAD of
-        # the wall clock, so we ADD longitude_correction_minutes (which is
-        # positive east of meridian) and subtract the DST offset to rebase
-        # onto standard time before applying the longitude delta.
         equation_of_time_minutes = 0.0
         total_correction_minutes = longitude_correction_minutes - dst_offset_minutes
     else:
@@ -361,7 +339,6 @@ def normalize_birth_time(
 
     if longitude is None:
         place = person.birth_place
-        # 显式请求真太阳时却无经度可用 → fail-loud（与用户显式无效请求的处理一致）。
         if person.true_solar_explicit:
             longitude_field = field_prefix + "birth_longitude"
             message = (
@@ -380,8 +357,6 @@ def normalize_birth_time(
                 ],
                 status_code=400,
             )
-        # 真太阳时是「默认开」而非显式要求，且无经度可解 → 降级为钟表时间，并透明
-        # 提示精度损失（与省级 fallback 的 advisory 同一模式），而不是让默认路径报错。
         dst_advisory = _china_dst_civil_advisory(resolved_clock, timezone_name)
         advisory_text = (
             "未提供可解析的出生地或 birth_longitude，真太阳时校正未生效，结果按"
@@ -418,15 +393,10 @@ def normalize_birth_time(
     equation_of_time_minutes = adjustment["equation_of_time_minutes"]
     daylight_saving_minutes = adjustment["daylight_saving_minutes"]
     total_correction_minutes = adjustment["total_correction_minutes"]
-    # Apparent-solar output is a clock label, not another civil instant.
     corrected_datetime = input_datetime.replace(tzinfo=None) + timedelta(
         minutes=total_correction_minutes
     )
 
-    # 经度来自 birth_place 且只匹配到省级中心点时，校正用的是省级近似经度（如
-    # 「江苏省南通市海安市」只识别出省份「江苏」119.42°，与海安实际 ~120.47° 相差
-    # 约 1°≈4 分钟）。此时给出明确提示，让调用方知道精度限制并可改传 birth_longitude，
-    # 而不是把省级近似当成市县级精度静默使用。
     resolution_advisory = None
     if longitude_source != "birth_longitude" and resolution_level == "province":
         resolution_advisory = (

@@ -142,7 +142,6 @@ def test_month_ordinal_thirteen_preserves_year_and_calendar_new_year_still_chang
 def test_target_liuyue_respects_selected_leap_month_policy(
     policy, expected_stems
 ) -> None:
-    # Bug 1.4 fix: 2025-08-08 is 闰六月十五, 2025-08-09 is 闰六月十六.
     person = _person("2023-04-06")
     for target_day, expected_stem in zip((8, 9), expected_stems):
         timing = calculate_ziwei_horoscope(

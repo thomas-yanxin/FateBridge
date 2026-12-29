@@ -71,10 +71,8 @@ def _subject_house_system(subject: Any) -> str | None:
     return None
 
 
-# The seven traditional planets in Chaldean order.
 TRADITIONAL_PLANETS = list(CHALDEAN_ORDER)
 
-# Ptolemaic aspects only — horary does not judge by minor aspects.
 PTOLEMAIC_ASPECTS: list[tuple[str, str, float]] = [
     ("conjunction", "合", 0.0),
     ("sextile", "六合", 60.0),
@@ -83,8 +81,6 @@ PTOLEMAIC_ASPECTS: list[tuple[str, str, float]] = [
     ("opposition", "冲", 180.0),
 ]
 
-# Question topic → quesited house (whole derived-house logic kept simple: the
-# turned house is not modelled; the radical house of the matter is used).
 HOUSE_BY_CATEGORY: dict[str, int] = {
     "general": 1,
     "wealth": 2,

@@ -183,11 +183,9 @@ def test_assess_allows_effective_year_and_query_at_together_and_4_layer_overlay(
 
 
 def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
-    # Finite float accepts integer 0 and defaults height_km_wgs84=0.0, evidence=None
     geo = GeomagneticReference(latitude=0, longitude=0, decimal_year=2026)
     assert geo.height_km_wgs84 == 0.0 and geo.evidence is None
 
-    # House defaults north_reference='magnetic' and supports facing_mountain when facing_degrees omitted
     h_deg = House(facing_degrees=180)
     assert h_deg.north_reference == "magnetic"
     assert House(facing_degrees=180, north_reference="true").north_reference == "true"
@@ -198,7 +196,6 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
     with pytest.raises(ValidationError):
         House(facing_mountain="wu", sitting_trigram="li")
 
-    # Placement auto-assigns object_id in BazhaiRequest and auto-populates facing_role
     p = Placement(purpose="bed", facing_direction="east")
     assert p.facing_role == "headboard"
     with pytest.raises(ValidationError):
@@ -230,7 +227,6 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
     assert bz.occupants[0].subject_id == "occupant_1"
     assert bz.placements[0].object_id == "placement_1"
 
-    # EnvironmentFeature defaults and JinsuoRequest auto-IDs
     js = JinsuoRequest.model_validate(
         {"features": [{"direction": "north", "classification": "sand"}]}
     )
@@ -238,7 +234,6 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
     assert js.features[0].classification_basis == "user_confirmed"
     assert js.features[0].evidence is None
 
-    # HousePeriod defaults
     hp1 = HousePeriod(period_number=8, analysis_timezone="Asia/Shanghai")
     assert hp1.basis == "expert_confirmed" and hp1.evidence is None
     hp2 = HousePeriod(event_year=2004)
@@ -246,7 +241,6 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
     hp3 = HousePeriod(basis="confirmed_major_renovation", event_year=2024)
     assert hp3.qualifies_for_period_reset is True
 
-    # Old timezone_name is strictly rejected on all Fengshui time inputs
     for cls in (
         MingguaRequest,
         models.Occupant,
@@ -258,7 +252,6 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
         with pytest.raises(ValidationError):
             cls.model_validate({"timezone_name": "Asia/Shanghai"})
 
-    # XuankongRequest & AssessRequest propagation + auto-methods + layout_analysis
     xk = XuankongRequest.model_validate(
         {
             "house": {"facing_degrees": 180},
@@ -358,8 +351,6 @@ def test_removed_switches_and_constant_ruleset_ids() -> None:
         with pytest.raises(ValidationError):
             cls.model_validate(bad_kwargs)
 
-    # MonthlyRequest with analysis_datetime always computes daily_stars & hourly_stars;
-    # daily_hourly_palaces stays omitted by default via omit_views.
     monthly_raw = calculate_monthly_stars(
         models.MonthlyRequest(analysis_datetime="2026-02-04T12:00:00+08:00")
     )
@@ -382,13 +373,11 @@ def test_removed_switches_and_constant_ruleset_ids() -> None:
     assert "palaces" not in m_default["layers"]["monthly_stars"]["hourly_stars"]
     assert "daily_hourly_palaces" in m_default["run_metadata"]["omitted_views"]
 
-    # Assess without placements skips layout_analysis
     no_layout = calculate_fengshui_assessment(
         AssessRequest.model_validate({"effective_year": 2026})
     )
     assert "layout_analysis" not in no_layout
 
-    # Xuankong interpretation keeps constant ruleset_id output and optional doctrine overlays
     xk_res = calculate_xuankong_natal(
         XuankongRequest.model_validate(
             {

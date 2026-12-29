@@ -31,11 +31,6 @@ DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
 )
 
 
-# ---------------------------------------------------------------------------
-# Progressive Discovery & Surface Schema Parity
-# ---------------------------------------------------------------------------
-
-
 def test_catalog_has_62_tools_13_families_and_clean_output_schemas(
     all_tool_specs: dict[str, dict[str, Any]],
 ) -> None:
@@ -155,7 +150,6 @@ async def test_discovery_smart_default_detail_and_batch_parity_across_surfaces(
 ) -> None:
     import fatebridge
 
-    # 1. Exact tool with omitted detail defaults to "brief" across all 4 surfaces.
     py_brief = fatebridge.discover(tool="bazi_birth_chart")
     mcp_brief = await call_mcp_tool(
         mcp_client, "discover_tools", {"tool": "bazi_birth_chart"}
@@ -168,7 +162,6 @@ async def test_discovery_smart_default_detail_and_batch_parity_across_surfaces(
     assert py_brief == mcp_brief.payload == rest_brief.payload == cli_brief.payload
     assert py_brief["detail"] == "brief"
 
-    # 2. tool="batch" returns uniform batch interface across all 4 surfaces.
     py_batch = fatebridge.discover(tool="batch")
     mcp_batch = await call_mcp_tool(mcp_client, "discover_tools", {"tool": "batch"})
     rest_batch = call_rest(rest_client, "GET", "/api/tools", params={"tool": "batch"})
@@ -188,7 +181,6 @@ async def test_discovery_filtering_parity_across_surfaces(
 ) -> None:
     import fatebridge
 
-    # 1. family="psychometrics"
     py_fam = fatebridge.discover(family="psychometrics", detail="summary")
     mcp_fam = await call_mcp_tool(
         mcp_client, "discover_tools", {"family": "psychometrics", "detail": "summary"}
@@ -211,7 +203,6 @@ async def test_discovery_filtering_parity_across_surfaces(
     for payload in (py_fam, mcp_fam.payload, rest_fam.payload, cli_fam.payload):
         assert {item["tool"] for item in payload["tools"]} == expected_psychometrics
 
-    # 2. q="法达"
     py_q = fatebridge.discover(q="法达", detail="brief")
     mcp_q = await call_mcp_tool(
         mcp_client, "discover_tools", {"q": "法达", "detail": "brief"}
@@ -226,7 +217,6 @@ async def test_discovery_filtering_parity_across_surfaces(
     for payload in (py_q, mcp_q.payload, cli_q.payload):
         assert {item["tool"] for item in payload["tools"]} == q_names
 
-    # 3. tools filtering across REST, MCP, CLI & Python SDK
     target_tools = ["qimen", "liuren"]
     mcp_tools = await call_mcp_tool(
         mcp_client,
@@ -406,11 +396,6 @@ async def test_mcp_and_openapi_schemas_parity(
     assert {"include", "fields"}.issubset(batch_call_rest_props)
 
 
-# ---------------------------------------------------------------------------
-# Ephemeris & Runtime Endpoints
-# ---------------------------------------------------------------------------
-
-
 def test_health_ready_and_metrics_auth_exempt_endpoints(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -436,7 +421,6 @@ def test_health_ready_and_metrics_auth_exempt_endpoints(
             assert ready_json["checks"]["core_api"]["ok"] is True
             assert ready_json["checks"]["offline_astrology"]["ok"] is True
 
-            # Auth-protected calc fails without key; /metrics remains auth-exempt
             unauth = client.post("/api/divination/gua", json={"queries": ["乾"]})
             assert unauth.status_code == 401
 
@@ -606,7 +590,6 @@ async def test_mcp_families_scoping_and_subprocess_cli_boundaries() -> None:
         assert not blocked.ok
         assert blocked.payload.get("error_code") == "unknown_tool"
 
-    # Process-boundary subprocess checks: --help, doctor --mcp, and --family scoping
     help_out = call_cli(["--help"], use_subprocess=True)
     assert help_out.ok and help_out.exit_code == 0
 

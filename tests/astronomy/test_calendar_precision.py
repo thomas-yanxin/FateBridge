@@ -48,7 +48,6 @@ def test_solar_adjustment_does_not_move_seasonal_boundary(
         for term in get_solar_terms_for_year(2024, "Asia/Shanghai")
         if term.name == term_name
     )
-    # West/east longitude puts the corrected clock on the opposite side.
     moment = (term.moment + timedelta(minutes=direction * 2)).replace(second=0)
     person = _person(moment, longitude=60 if direction > 0 else 180)
     context = _build_birth_computation_context(person)

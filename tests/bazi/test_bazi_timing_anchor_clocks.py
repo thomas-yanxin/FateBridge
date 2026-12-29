@@ -34,8 +34,6 @@ def test_anchor_skips_unrepresentable_gap_repeat_and_historical_clock(
     validate_local_clock(anchor)
     assert anchor.second == 0 and anchor.microsecond == 0
     assert anchor.astimezone(timezone.utc) > moment.astimezone(timezone.utc)
-    # The previous whole local minute is either before the event or cannot be
-    # sent through the public IANA/minute contract without ambiguity.
     previous = anchor - timedelta(minutes=1)
     if previous.astimezone(timezone.utc) > moment.astimezone(timezone.utc):
         with pytest.raises(ValueError):
@@ -53,7 +51,6 @@ def test_exact_term_minute_keeps_the_documented_strictly_after_policy() -> None:
 
 def test_repeated_hour_anchor_never_replays_before_its_source_instant() -> None:
     zone = parse_timezone_name("America/New_York")
-    # A fully specified UTC instant is the second 01:30 local occurrence.
     moment = datetime(2025, 11, 2, 6, 30, 30, tzinfo=timezone.utc).astimezone(zone)
     assert moment.fold == 1
     term = SolarTerm("立冬", ZonedCalendar.from_datetime(moment))
@@ -130,9 +127,6 @@ def test_timeline_window_does_not_floor_a_fractional_computed_boundary(
         )
 
     monkeypatch.setattr(timing, "get_solar_terms_for_year", source)
-    # This synthetic event tests serialization, not a claimed astronomical
-    # reference or an accuracy score for its manually assigned date. Isolate
-    # the provider check instead of labelling manually assigned terms Swiss.
     monkeypatch.setattr(timing, "require_calculated_solar_term", lambda term: None)
     result = TimingAnalysis.calculate_liuyue_timeline(2028)
     window = result[0]["gregorian_window"]

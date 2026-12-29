@@ -77,7 +77,6 @@ def test_western_lifespan_technique_all_12_techniques_and_harmonic_chart(
 
 
 def test_western_lifespan_technique_per_technique_validation_and_omit_views() -> None:
-    # Forbidden cross-technique fields
     bad_cases = [
         {"technique": "age_point", "house_system": "placidus"},
         {"technique": "sidereal_progressions", "zodiac_type": "tropical"},
@@ -105,14 +104,12 @@ def test_western_lifespan_technique_per_technique_validation_and_omit_views() ->
         err = fatebridge.run("western_lifespan_technique", {**_ASTRO_BIRTH, **extra})
         assert err["error_code"] == "validation_error", (extra, err)
 
-    # persian_directions allows max_hits up to 2000
     pd_ok = fatebridge.run(
         "western_lifespan_technique",
         {**_ASTRO_BIRTH, "technique": "persian_directions", "max_hits": 600},
     )
     assert "error" not in pd_ok
 
-    # aspects omit_when flips cleanly between persian_directions/age_point and arc/sidereal
     persian_default = fatebridge.run(
         "western_lifespan_technique",
         {**_ASTRO_BIRTH, "technique": "persian_directions"},
@@ -159,7 +156,6 @@ def test_western_lifespan_technique_per_technique_validation_and_omit_views() ->
     )
     assert "parallels" in decl_default
 
-    # Shared batch context with analysis_year does not break non-date lifespan techniques
     batch_res = fatebridge.batch(
         subjects={"p1": _CANONICAL_PERSON},
         context={"analysis_year": 2026, "analysis_month": 6, "analysis_day": 15},
@@ -204,7 +200,6 @@ def test_bazi_overview_folded_into_compact_bazi_birth_chart() -> None:
         default_bytes <= 3600
     ), f"bazi_birth_chart default size {default_bytes} > 3600"
 
-    # Full output retains all bazi_overview + bazi_birth_chart fields
     full_res = fatebridge.run("bazi_birth_chart", _CANONICAL_PERSON, include=["*"])
     for key in (
         "person_info",
@@ -228,7 +223,6 @@ def test_bazi_overview_folded_into_compact_bazi_birth_chart() -> None:
     ):
         assert key in full_res, key
 
-    # Explicit analysis_year un-omits timing_overview automatically
     dated_res = fatebridge.run(
         "bazi_birth_chart", {**_CANONICAL_PERSON, "analysis_year": 2026}
     )
@@ -252,7 +246,6 @@ def test_birth_clock_base_gender_and_birth_date_ergonomics() -> None:
     assert "gender" not in natal_inputs
     assert "birth_date" not in natal_inputs
 
-    # Same canonical person dict succeeds directly on fatebridge.run across traditions
     for tool_name, extra in (
         ("bazi_birth_chart", {}),
         ("bazi_timing", {}),
@@ -265,7 +258,6 @@ def test_birth_clock_base_gender_and_birth_date_ergonomics() -> None:
         res = fatebridge.run(tool_name, {**_CANONICAL_PERSON, **extra})
         assert "error" not in res, (tool_name, res)
 
-    # Rejects conflicts, invalid dates, bad format, and unknown extra fields
     for bad in (
         {**_CANONICAL_PERSON, "birth_year": 1991},
         {**_CANONICAL_PERSON, "birth_month": 6},
@@ -281,7 +273,6 @@ def test_birth_clock_base_gender_and_birth_date_ergonomics() -> None:
 def test_batch_cross_call_from_piping_and_error_isolation() -> None:
     specs = {spec.name: spec for spec in all_catalog()}
 
-    # 1. Pipe scalar + list-indexed values across calls
     req_ok = BatchRequest.model_validate(
         {
             "calls": [
@@ -306,7 +297,6 @@ def test_batch_cross_call_from_piping_and_error_isolation() -> None:
             ]
         }
     )
-    # Note: datetime_local is ISO datetime; test valid YYYY-MM-DD piping via analysis_date from bazi -> bazi_timing!
     assert req_ok.calls[1].id == "bazi"
 
     pipe_res = fatebridge.batch(
@@ -353,12 +343,10 @@ def test_batch_cross_call_from_piping_and_error_isolation() -> None:
             },
         ],
     )
-    # First 3 calls succeed; 4th demonstrates list-element $from resolution (fails on unknown gua name, not $from!)
     by_id = {entry["id"]: entry for entry in pipe_res["results"]}
     assert by_id["chart"]["ok"] is True
     assert by_id["yearly"]["ok"] is True, by_id["yearly"]
     assert by_id["terms"]["ok"] is True
-    # Confirm list-element $from actually resolved "小寒" into gua_lookup instead of unresolved_call_reference
     assert by_id["lookup_list_pipe"]["error"][
         "error_code"
     ] != "validation_error" or all(
@@ -366,7 +354,6 @@ def test_batch_cross_call_from_piping_and_error_isolation() -> None:
         for issue in by_id["lookup_list_pipe"]["error"].get("issues", [])
     )
 
-    # 2. Successful nested list index piping: solar_terms.0.year? Use bazi_timing(scope=yearly) -> yearly_timeline.0.year!
     chain_res = fatebridge.batch(
         subjects={"p1": _CANONICAL_PERSON},
         calls=[
@@ -396,7 +383,6 @@ def test_batch_cross_call_from_piping_and_error_isolation() -> None:
         == chain_res["results"][0]["result"]["yearly_timeline"][0]["year"]
     )
 
-    # 3. Forward reference, unknown call ID, missing path, out-of-range index, failed dependency
     err_batch = execute_batch(
         specs,
         BatchRequest.model_validate(
@@ -552,7 +538,6 @@ def test_pair_birth_date_shorthand_end_to_end_and_batch_from_discovery() -> None
 
 
 def test_subject_mapping_window_suzhan_override_and_hd_partner_guards() -> None:
-    # 1. Optional-hour tools without birth_time_window support must return birth_time_window_unsupported
     win_subj = {
         "p1": {
             "birth_date": "1990-02-04",
@@ -573,7 +558,6 @@ def test_subject_mapping_window_suzhan_override_and_hd_partner_guards() -> None:
         assert item["ok"] is False
         assert item["error"]["issues"][0]["code"] == "birth_time_window_unsupported"
 
-    # 2. suzhan (optional analysis_hour, birth_date_only) must accept birth_time_unknown=True subject
     unk_subj = {
         "p1": {
             "birth_date": "1990-05-15",
@@ -588,7 +572,6 @@ def test_subject_mapping_window_suzhan_override_and_hd_partner_guards() -> None:
     )
     assert res_suzhan["status"] == "ok", res_suzhan
 
-    # 3. call.arguments birth_date cleanly overrides subject birth_year/month/day
     base_subj = {
         "p1": {
             "birth_date": "1990-05-15",
@@ -615,7 +598,6 @@ def test_subject_mapping_window_suzhan_override_and_hd_partner_guards() -> None:
         in res_override["results"][0]["result"]["person_info"]["birth_datetime"]
     )
 
-    # 4. human_design partner with unknown/window time raises structured subjects.1 error
     hd_err = fatebridge.batch(
         [{"id": "hd", "tool": "human_design", "subjects": ["timed", "unk"]}],
         subjects={
@@ -642,7 +624,6 @@ def test_batch_from_omitted_view_partial_defaults_and_explicit_seed_cache(
 ) -> None:
     import fatebridge.application.execution as exec_mod
 
-    # 1. $from referencing an omitted view gives omitted_view + required_include hint
     omitted_ref = fatebridge.batch(
         [
             {
@@ -671,7 +652,6 @@ def test_batch_from_omitted_view_partial_defaults_and_explicit_seed_cache(
     assert omitted_issue["constraints"]["omitted_view"] == "calendar_basis"
     assert omitted_issue["constraints"]["required_include"] == ["calendar_basis"]
 
-    # 2. $from reading null from a status="partial" upstream reports partial_dependency_value
     partial_ref = fatebridge.batch(
         [
             {
@@ -694,7 +674,6 @@ def test_batch_from_omitted_view_partial_defaults_and_explicit_seed_cache(
     assert partial_issue["code"] == "partial_dependency_value"
     assert len(partial_issue["constraints"]["candidates"]) == 2
 
-    # 3. $from in defaults is rejected clearly
     bad_defaults = fatebridge.batch(
         [{"id": "bz", "tool": "bazi_birth_chart"}],
         defaults={"birth_date": {"$from": "other", "path": "solar_date"}},
@@ -702,7 +681,6 @@ def test_batch_from_omitted_view_partial_defaults_and_explicit_seed_cache(
     assert bad_defaults["error_code"] == "validation_error"
     assert bad_defaults["issues"][0]["code"] == "unsupported_reference_in_defaults"
 
-    # 4. Explicit deterministic seed hits business_cache in execute_batch
     call_count = 0
     orig_invoke = exec_mod.invoke_validated_service
 

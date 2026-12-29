@@ -44,11 +44,6 @@ def _assert_python_parameter_error(
     return issues
 
 
-# ---------------------------------------------------------------------------
-# Three-Pillar Mode (`birth_time_unknown=True`)
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "tool_name",
@@ -148,11 +143,8 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
     if tool_name == "bazi_timing":
         assert strip_run_metadata(batch_res) == expected_biz
     elif tool_name == "bazi_birth_chart":
-        # Context analysis_datetime overrides as_of analysis_date; natal four_pillars match
         assert batch_res["four_pillars"] == expected_biz["four_pillars"]
     else:
-        # Context analysis_datetime carries explicit +08:00 offset compatible with analysis_place;
-        # BatchAnalysisContext preserves place-resolved Asia/Shanghai and SubjectProfile resolves birth_place.
         assert batch_res["analysis_context"]["timezone"] == "Asia/Shanghai"
         assert expected_biz["analysis_context"]["timezone"] == "Asia/Shanghai"
         for key in (
@@ -288,11 +280,6 @@ async def test_three_pillar_negative_cases_422_across_surfaces(
         assert issues and issues[0]["code"] == expected_code
 
 
-# ---------------------------------------------------------------------------
-# Unified `ErrorEnvelope` & 4-Surface Parity
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.asyncio
 async def test_composable_delivery_controls_across_surfaces(
     mcp_client: Client,
@@ -300,7 +287,6 @@ async def test_composable_delivery_controls_across_surfaces(
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,
 ) -> None:
-    # 1. include=["audit"] + fields=["day_master"] keeps full receipt + strict business projection across all surfaces
     tool_name = "bazi_birth_chart"
     payload = augmented_inputs_for(tool_name, all_tool_specs)
     rest_path = rest_path_for(tool_name, all_tool_specs)
@@ -371,7 +357,6 @@ async def test_composable_delivery_controls_across_surfaces(
             } <= set(meta)
         assert "audit" not in (meta.get("omitted_views") or [])
 
-    # 2. Empty include=[] / fields=[] compose cleanly without 422
     empty_combo = call_python_run(
         "gua_lookup",
         augmented_inputs_for("gua_lookup", all_tool_specs),
@@ -381,7 +366,6 @@ async def test_composable_delivery_controls_across_surfaces(
     )
     assert empty_combo.ok
 
-    # 3. View-name fields ("calendar_basis") resolves its path cleanly
     view_field_out = call_python_run(
         tool_name, payload, as_of=e2e_as_of, fields=["day_master", "calendar_basis"]
     )
@@ -465,7 +449,6 @@ async def test_extra_forbidden_typo_and_synonym_across_surfaces(
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,
 ) -> None:
-    # 1. Domain argument typo: birth_huor -> suggests birth_hour + allowed_fields
     tool_name = "bazi_birth_chart"
     bad_payload = {**augmented_inputs_for(tool_name, all_tool_specs), "birth_huor": 10}
     rest_path = rest_path_for(tool_name, all_tool_specs)
@@ -495,7 +478,6 @@ async def test_extra_forbidden_typo_and_synonym_across_surfaces(
         assert "birth_hour" in issue["constraints"]["suggestions"]
         assert "birth_hour" in issue["constraints"]["allowed_fields"]
 
-    # 2. BatchCall synonym (`params` -> `arguments`)
     syn_batch = {
         "as_of": e2e_as_of,
         "calls": [
@@ -517,7 +499,6 @@ async def test_extra_forbidden_typo_and_synonym_across_surfaces(
         assert issue["constraints"]["suggestions"][0] == "arguments"
         assert "arguments" in issue["constraints"]["allowed_fields"]
 
-    # 3. Python SDK parity for extra_forbidden constraints
     py_out = call_python_run(tool_name, bad_payload, as_of=e2e_as_of)
     assert not py_out.ok
     py_issue = extract_error_issues(py_out.payload)[0]
@@ -537,7 +518,6 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
 ) -> None:
     import fatebridge.api as api
 
-    # 1. Invalid calendar date (Feb 31 -> 422 invalid_calendar_date) across 4 surfaces
     feb31 = {
         "birth_year": 1990,
         "birth_month": 2,
@@ -567,7 +547,6 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
         issues = extract_error_issues(out.payload)
         assert issues and issues[0]["code"] == "invalid_calendar_date"
 
-    # 2. unknown_tool 404 + suggestions on MCP run_calculation, MCP run_batch, REST /api/tools
     mcp_unk = await call_mcp_tool(
         mcp_client, "run_calculation", {"tool": "bazi_birth_chrat", "arguments": {}}
     )
@@ -604,8 +583,6 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
     assert rest_unk_issues and rest_unk_issues[0]["code"] == "unknown_tool"
     assert "bazi_birth_chart" in rest_unk_issues[0]["constraints"]["suggestions"]
 
-    # 3. CLI usage_error (exit 2) for legacy --detail flag and missing batch --request-file;
-    #    CLI --request-file partial JSON missing required business fields -> validation_error (exit 1)
     cli_detail = call_cli_tool(
         "gua_lookup",
         augmented_inputs_for("gua_lookup", all_tool_specs),
@@ -628,7 +605,6 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
         for issue in extract_error_issues(cli_partial_file.payload)
     )
 
-    # 3b. REST unmatched route -> not_found (404) & wrong HTTP method -> method_not_allowed (405)
     rest_not_found = call_rest(rest_client, "GET", "/api/does-not-exist-route")
     assert not rest_not_found.ok and rest_not_found.status_code == 404
     assert rest_not_found.payload.get("error_code") == "not_found"
@@ -639,7 +615,6 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
     assert not rest_method_not_allowed.ok and rest_method_not_allowed.status_code == 405
     assert rest_method_not_allowed.payload.get("error_code") == "method_not_allowed"
 
-    # 4. REST 401 authentication_required with WWW-Authenticate: APIKey
     api._reset_runtime_state_for_tests()
     monkeypatch.setattr(
         api,
@@ -713,7 +688,6 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
 ) -> None:
     import fatebridge
 
-    # 1. Python SDK run() returns structured envelopes for unknown tool & non-mapping arguments
     unk = fatebridge.run("bazi_birth_chat")
     assert unk["error_code"] == "unknown_tool"
     assert unk["status_code"] == 404
@@ -726,7 +700,6 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
     assert non_map["retryable"] is False
     assert non_map["issues"][0]["code"] == "dict_type"
 
-    # 2. run_calculation vs run_batch stray domain parameter hints
     mcp_calc_stray = await call_mcp_tool(
         mcp_client,
         "run_calculation",
@@ -748,7 +721,6 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
         == "工具专属参数应放在 calls[].arguments 对象内"
     )
 
-    # 3. Unknown birth_place allowed when explicit coordinates or timezone or "未提供" is given
     ok_coord = fatebridge.run(
         "bazi_birth_chart",
         {

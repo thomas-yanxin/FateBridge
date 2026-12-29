@@ -102,7 +102,6 @@ def projectable_objects(
 def leaves(
     value: JsonValue, path: tuple[str, ...] = ()
 ) -> Iterator[tuple[str, JsonValue]]:
-    # Traverse objects and arrays-of-objects (`array.*.leaf`) to mirror wildcard projection.
     if isinstance(value, dict) and value:
         if any("." in key or key.strip() != key for key in value):
             yield ".".join(path), value
@@ -318,7 +317,6 @@ def test_each_coverage_and_layer_field_projects_on_native_mcp_rest_and_cli(
 ) -> None:
     spec = SPECS[f"fengshui_{name}"]
     inputs = payload(name)
-    # Assess exposes several independent rule layers, including the natal one.
     if name == "assess":
         natal = payload("xuankong_house_chart")
         inputs["house"] = natal.pop("house")

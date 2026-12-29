@@ -138,9 +138,6 @@ def test_bazi_birth_chart_compact_dayun_omits_hidden_stems() -> None:
 
 
 def test_timing_shensha_jiangxing_guoyin_guchen_guasu_exact_anchors() -> None:
-    # year_branch=寅 -> jiangxing=午, guchen=巳, guasu=丑
-    # day_stem=甲 -> guoyin_noble=戌
-    # day_branch=申 -> jiangxing=子
     pillars = {
         "year": ("庚", "寅"),
         "month": ("戊", "寅"),
@@ -167,13 +164,11 @@ def test_timing_shensha_jiangxing_guoyin_guchen_guasu_exact_anchors() -> None:
     assert {"name": "guasu", "anchor": "year_branch"} in stars_chou
     assert {"name": "guchen", "anchor": "year_branch"} not in stars_chou
 
-    # day_branch=申 (申酉戌 -> guchen=亥, guasu=未) must NOT trigger year-anchored guchen/guasu
     stars_hai = timing_shensha(pillars, "乙", "亥")
     assert all(s["name"] != "guchen" for s in stars_hai)
     stars_wei = timing_shensha(pillars, "丁", "未")
     assert all(s["name"] != "guasu" for s in stars_wei)
 
-    # Dual jiangxing hit when year_branch and day_branch share the same three-harmony group
     same_group_pillars = {
         "year": ("庚", "寅"),
         "month": ("戊", "寅"),
@@ -259,10 +254,6 @@ def test_timing_shensha_day_branch_jiangxing_matches_canonical_table(
 
 
 def test_bazi_timing_and_luck_cycles_surface_new_timing_shensha_stars() -> None:
-    # 1990-05-15 10:30 Beijing: year pillar 庚午 (year_branch=午 -> jiangxing=午, guchen=申, guasu=辰)
-    # 2026 is 丙午 (liunian branch=午 -> year_branch jiangxing)
-    # 2028 is 戊申 (liunian branch=申 -> year_branch guchen)
-    # 2024 is 甲辰 (liunian branch=辰 -> year_branch guasu)
     base: dict[str, Any] = {
         "name": "测试者",
         "gender": "male",
@@ -290,8 +281,6 @@ def test_bazi_timing_and_luck_cycles_surface_new_timing_shensha_stars() -> None:
         for star in timing_out["dayun"]["shensha"] + timing_out["liunian"]["shensha"]:
             assert set(star) == {"name", "anchor"}
 
-    # Verify dayun.shensha hits guchen (甲申 Dayun, branch=申 -> year_branch=午 guchen=申)
-    # and matches between bazi_timing and scope=luck_cycles
     timing_2026 = _run_tool(
         "bazi_timing",
         {**base, "analysis_year": 2026, "analysis_month": 5, "analysis_day": 15},
@@ -312,10 +301,8 @@ def test_bazi_timing_and_luck_cycles_surface_new_timing_shensha_stars() -> None:
     assert timing_2026["dayun"]["branch"] == "申"
     assert {"name": "guchen", "anchor": "year_branch"} in luck_2026["dayun"]["shensha"]
 
-    # Verify guoyin_noble surfaces on liunian.shensha for the chart's day_stem
     day_stem = timing_2026["four_pillars"]["day"]["stem"]
     guoyin_branch = GUO_YIN_TARGETS[day_stem]
-    # 2024 is 甲辰 (branch index 4); compute year offset to guoyin_branch
     offset = (EARTHLY_BRANCHES.index(guoyin_branch) - EARTHLY_BRANCHES.index("辰")) % 12
     hit_out = _run_tool(
         "bazi_timing",

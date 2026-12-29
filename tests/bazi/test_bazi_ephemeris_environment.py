@@ -30,7 +30,6 @@ def clear_solar_caches() -> None:
 
 @pytest.fixture
 def preserve_provider(monkeypatch):
-    # Native selection retains Swiss files or uses an installed DE441 source.
     monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "native")
     env = os.environ.get("SE_EPHE_PATH")
     previous = runtime.configured_ephemeris_path()
@@ -54,7 +53,6 @@ def select_provider(path):
 def test_all_three_derived_caches_follow_an_injected_environment_epoch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Hand-controlled dependencies test cache identity, not celestial accuracy.
     state = {"epoch": 0}
     clear_solar_caches()
     for module in (calendar, timing):
@@ -115,16 +113,13 @@ def test_real_file_to_bundled_source_switch_keeps_matching_pillars_and_windows(
         )
     else:
         pass
-    # Keep the first instant before both roots and the second between Moshier
-    # (17:36:59.5 UTC) and SWIEPH (>17:37:00 UTC) so switching models without
-    # clearing caches must move the boundary.
     with TemporaryDirectory(prefix="bazi-model-switch-") as empty:
         for path, model, boundary_branch, boundary_start in [
             (folder, "swieph", "子", "大雪"),
             (empty, "moshier", "丑", "小寒"),
             (folder, "swieph", "子", "大雪"),
         ]:
-            select_provider(path)  # Intentionally no cache clearing here.
+            select_provider(path)
             term = next(
                 t
                 for t in almanac.get_solar_terms_for_year(1904, "UTC")

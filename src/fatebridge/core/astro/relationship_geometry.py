@@ -132,7 +132,6 @@ def geographic_midpoint(
     half_lat_diff_degrees = (Fraction(second_latitude) - Fraction(first_latitude)) / 2
     half_lat_diff = math.radians(float(half_lat_diff_degrees))
     half_lon_diff = math.radians(float(delta / 2))
-    # note (precision): Take the exact complements before converting to radians near a zero cosine.
     cos_half_lon = math.sin(math.radians(float((180 - abs(delta)) / 2)))
     cos_half_lat = math.sin(math.radians(float(90 - abs(half_lat_diff_degrees))))
     x = math.cos(mean_lat) * cos_half_lat * cos_half_lon
@@ -148,7 +147,6 @@ def geographic_midpoint(
 
 
 def _tropical_mc(ut1: float | UT1Instant, longitude: float) -> float:
-    # note (midheaven): The equator avoids polar ASC errors without changing the meridian.
     _, angles = runtime.ephemeris_call("houses_ex", ut1, 0.0, longitude, b"E")
     return normalize_angle(float(angles[1]))
 

@@ -13,7 +13,6 @@ from fatebridge.utils.birth_input import create_person_info
 
 
 def test_oracle_zhongzhou_school_and_astro_types() -> None:
-    # Oracle 5: 1989-05-23 08:40, 己巳阴年, 男 -> 阴男
     person = create_person_info(
         birth_year=1989,
         birth_month=5,
@@ -27,13 +26,11 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
     default_chart = calculate_ziwei_birth(person)
     zz_chart = calculate_ziwei_birth(person, school="zhongzhou")
 
-    # 命主 by year branch 巳 = 武曲, 身主 by year branch 巳 = 天机
     assert zz_chart["chart_masters"]["life"]["selection_basis"] == "natal_year_branch"
     assert zz_chart["chart_masters"]["life"]["basis_branch"] == "巳"
     assert zz_chart["chart_masters"]["life"]["star"] == "武曲"
     assert zz_chart["chart_masters"]["body"]["star"] == "天机"
 
-    # 阴男天伤/天使互换: 天伤在疾厄宫, 天使在仆役宫
     by_name_def = {
         p["palace_name"]: {s["name"] for s in p["stars_detail"]}
         for p in default_chart["palaces"]
@@ -45,7 +42,6 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
     assert "天伤" in by_name_def["仆役宫"] and "天使" in by_name_def["疾厄宫"]
     assert "天伤" in by_name_zz["疾厄宫"] and "天使" in by_name_zz["仆役宫"]
 
-    # 岁前称 岁破
     all_zz_stars = {s for stars in by_name_zz.values() for s in stars}
     assert "截空" in all_zz_stars
     assert "截路" not in all_zz_stars and "空亡" not in all_zz_stars
@@ -58,7 +54,6 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
     ]
     assert "岁破" in suiqian_names and "大耗" not in suiqian_names
 
-    # 中州派默认绑定中州四化（庚干：阳武府同）与5级庙旺表 ziwei_doushu_zz（庙旺平闲陷）
     assert zz_chart["ruleset"]["sihua_rule"] == "zhongzhou"
     assert zz_chart["ruleset"]["brightness_rule"] == "ziwei_doushu_zz"
     zz_grades = {
@@ -89,7 +84,6 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
         "ji": "天同",
     }
 
-    # 天地人三盘: earth 以身宫为命宫, human 以福德宫为命宫
     earth = calculate_ziwei_birth(person, school="zhongzhou", astro_type="earth")
     human = calculate_ziwei_birth(person, school="zhongzhou", astro_type="human")
     assert earth["ming_gong"]["branch"] == zz_chart["shen_gong"]["branch"]
@@ -100,7 +94,6 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
 
 
 def test_oracle_feixing_qintian_and_geng_variants() -> None:
-    # Oracle 6: 1990-05-15 14:30, 庚午年, 男
     person = create_person_info(
         birth_year=1990,
         birth_month=5,
@@ -141,7 +134,6 @@ def test_oracle_feixing_qintian_and_geng_variants() -> None:
 
 
 def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> None:
-    # 2002-02-08 10:00 (post-Lichun 壬午, pre-CNY 辛巳)
     person = create_person_info(
         birth_year=2002,
         birth_month=2,
@@ -157,7 +149,6 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
     assert normal["year_stem"] == "辛"
     assert exact["year_stem"] == "壬"
 
-    # age_divide="birthday": born 1990-05-15 (lunar 四月廿一), query 2024-02-10 (CNY 1, before birthday)
     p2 = create_person_info(
         birth_year=1990,
         birth_month=5,
@@ -187,7 +178,6 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
     assert h_normal["nominal_age"] == 35
     assert h_bday["nominal_age"] == 34
 
-    # horoscope_divide="exact" on 2023-04-05 12:00 (post-Qingming 丙辰 vs lunar leap 2 乙卯)
     h_exact = calculate_ziwei_horoscope(
         p2,
         analysis_year=2023,
@@ -200,8 +190,6 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
     assert liuyue["flowing_star_basis"]["stem"] == "丙"
     assert liuyue["flowing_star_basis"]["branch"] == "辰"
 
-    # 2024-02-05 (post-Lichun 甲辰, pre-CNY 癸卯): year_divide="exact" counts Lichun years,
-    # uses effective Lichun year_branch_cycle for 小限, and aligns 流月 with horoscope_divide.
     h_2024_exact_normal_month = calculate_ziwei_horoscope(
         p2,
         analysis_year=2024,
@@ -241,7 +229,6 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         == "寅"
     )
 
-    # 小限起宫 for 2002-02-08 (post-Lichun 壬午, pre-CNY 辛巳) uses effective Lichun 午年 -> 辰起顺行
     h_xiaoxian_exact = calculate_ziwei_horoscope(
         person,
         analysis_year=2024,
@@ -251,10 +238,8 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         year_boundary_policy="lichun",
     )
     assert h_xiaoxian_exact["nominal_age"] == 23
-    # 午年男性小限1岁在辰，23岁 -> (辰 + 22) % 12 = 寅
     assert h_xiaoxian_exact["scopes"]["minor_limit"]["branch"] == "寅"
 
-    # Windowed yearly_list with year_divide="lichun" for 2024-02-05..2024-02-08 (post-Lichun, pre-CNY)
     h_win_yearly_exact = calculate_ziwei_horoscope(
         p2,
         analysis_year=2024,

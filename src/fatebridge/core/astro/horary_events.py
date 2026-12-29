@@ -81,7 +81,6 @@ def _root(
         fa_f = float_function(a) if fa_init is None else fa_init
         fb_f = float_function(b) if fb_init is None else fb_init
         if fa_f != 0.0 and fb_f != 0.0 and (fa_f < 0.0) != (fb_f < 0.0):
-            # Illinois-modified safeguarded secant collapses both endpoints in ~5-7 evals.
             fa_s, fb_s = fa_f, fb_f
             last_side = 0
             for step in range(48):
@@ -135,8 +134,6 @@ def _root(
         mid = (a + b) / 2
         if mid in (a, b):
             return a, b
-        # Safeguarded secant accelerates smooth planetary crossings from ~53 to ~8 evals
-        # while bisecting every 3rd step guarantees adjacent-double convergence.
         cand = mid
         if step % 3 != 2:
             dfa = float(fa)
@@ -203,8 +200,6 @@ def solve_planetary_events(
         kind: str, actors: tuple[str, ...], bracket: TtRootBracket, **facts: Any
     ) -> None:
         at = sum(bracket) / 2
-        # Roots shared by neighbouring scan cells are one event; no decimal
-        # rounding or post-hoc time tolerance is used to merge distinct roots.
         for previous in reversed(events):
             if previous["kind"] != kind or previous["bodies"] != list(actors):
                 continue
@@ -404,7 +399,6 @@ def solve_planetary_events(
     ingress_rays = tuple(range(0, 360, 30))
     contact_rays = tuple(RAYS)
 
-    # Pre-sample regular grid once; skip closure creation & crossings() on non-hit cells.
     step_times: list[float] = []
     cur_t = left
     while cur_t < end:
@@ -431,7 +425,6 @@ def solve_planetary_events(
             p_lons[n_steps] = s["longitude"]
             p_spds[n_steps] = s["speed"]
         if stride_p > 1:
-            # Linearly fill interior half-step positions strictly for broad-phase ray-hit guard.
             for k in range(0, n_steps, stride_p):
                 k_end = min(n_steps, k + stride_p)
                 if k_end - k <= 1:

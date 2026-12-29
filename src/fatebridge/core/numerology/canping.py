@@ -16,7 +16,6 @@ BRANCH_NUM: dict[str, int] = {
     branch: index + 1 for index, branch in enumerate(BRANCHES)
 }
 
-# 明法（胖胖熊）：月支(月建/八字月支)反向取日宫支。
 MONTH_TO_DAY_PALACE: dict[str, str] = {
     "寅": "亥",
     "卯": "戌",
@@ -32,7 +31,6 @@ MONTH_TO_DAY_PALACE: dict[str, str] = {
     "丑": "子",
 }
 
-# 水火 +27、土 +50、木金 +0；水1 火2 木3 金4 土5。
 ELEMENT_ADD: dict[str, int] = {"水": 27, "火": 27, "土": 50, "木": 0, "金": 0}
 ELEMENT_PEI: dict[str, int] = {"水": 1, "火": 2, "木": 3, "金": 4, "土": 5}
 PART_NAMES: dict[str, str] = {

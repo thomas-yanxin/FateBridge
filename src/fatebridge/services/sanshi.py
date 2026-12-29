@@ -173,8 +173,6 @@ def calculate_liuren_runyear(
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
-    # 大六壬行年以「分析时刻」起课，不依赖出生四柱；
-    # 出生民用时刻用于先后核对与出生农历年，不构建出生四柱。
     seed = build_analysis_seed(
         analysis_year=analysis_year,
         analysis_month=analysis_month,
@@ -211,8 +209,6 @@ def calculate_liuren_runyear(
         recorded_offset=person.birth_utc_offset,
     )
     birth_clock.update(birth_zone_source)
-    # A same-zone datetime comparison ignores fold and orders wall labels.
-    # Birth/analysis chronology must instead compare physical UTC instants.
     analysis_civil = localize_datetime(seed.input_datetime, seed.timezone)
     if unknown_hour:
         analysis_in_birth = localize_datetime(analysis_civil, birth_zone)

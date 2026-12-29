@@ -107,7 +107,6 @@ def test_mundane_primary_directions_51_5n_match_across_house_methods() -> None:
     assert arcs["placidus"] == pytest.approx(arcs["campanus"], abs=1e-6)
     assert 110.0 <= arcs["placidus"] <= 125.0
 
-    # Converse direction should invert the sign of applied arc cleanly.
     conv = calculate_timing_tool(
         "primary_directions",
         **LONDON_BIRTH,
@@ -181,7 +180,6 @@ def test_bounds_directions_51_5n_uses_oblique_ascension_rising_times() -> None:
     )
     assert first_period["end_age_years"] == expected_oa_age
     naive_zodiacal_end = first_period["bound_end_degree"] - (asc_lon % 30.0)
-    # At 51.5°N Leo rising ascends far faster/slower than 1°/yr ecliptic arc.
     assert abs(first_period["end_age_years"] - naive_zodiacal_end) > 1.0
 
 
@@ -210,7 +208,6 @@ def test_van_dam_and_solar_arc_pd_time_keys_solve_nonlinear_bisection_at_age_90(
             pd_max_age_years=100.0,
         )
         assert "error" not in payload, payload
-        # At age 90, Sun advances ~87.2-87.4° (~88.7 days from equinox), not 90°.
         assert 86.5 < payload["current_arc_degrees"] < 88.2
         assert payload["current_coordinate_points"]["sun"]["coordinate_system"] == (
             "right_ascension"
@@ -304,7 +301,6 @@ def test_transit_projects_onto_natal_houses_and_includes_applying_flag() -> None
     assert scan["aspect_events"]
     assert all(isinstance(ev["applying"], bool) for ev in scan["aspect_events"])
 
-    # Sidereal non-prograde houses use natal-epoch ayanamsa cleanly.
     sidereal_birth = build_predictive_birth_info(**LONDON_BIRTH)
     sidereal_subject = build_natal_subject(sidereal_birth, zodiac_type="sidereal")
     assert build_natal_house_locator(sidereal_subject) is not None
@@ -321,7 +317,6 @@ def test_secondary_progression_uses_naibod_in_ra_and_includes_outer_planets() ->
     sp = wt["directions"]["secondary_progression"]
     assert sp["calculation_options"]["house_method"] == "naibod_in_ra"
     assert set(sp["positions"]) == set(TRANSIT_POINT_NAMES)
-    # After 36 years, Naibod MC advances ~35.5° (~1°/yr), not Quotidian 360°/yr spin.
     natal_mc = wt["natal_reference"]["midheaven"]["longitude"]
     prog_mc = sp["midheaven"]["longitude"]
     delta_mc = (prog_mc - natal_mc) % 360.0

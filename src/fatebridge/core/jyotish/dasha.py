@@ -11,8 +11,6 @@ from typing import Any, TypedDict
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.reference import NAKSHATRAS
 from fatebridge.core.jyotish.vargas import (
-    EXALTATION,
-    LABELS,
     RASI_LORDS,
     longitude_ratio,
 )
@@ -644,29 +642,27 @@ def ashtottari_dasha(
     origin = utc_calendar(birth_utc) if isinstance(birth_utc, datetime) else birth_utc
     target = utc_calendar(analysis)
     seed = nakshatra(moon_longitude)
-    # Canonical 27-nakshatra grouping starting Ardra (6), dropping Abhijit from Saturn:
-    # Sun=4, Moon=3, Mars=4, Mercury=3, Saturn=3, Jupiter=3, Rahu=4, Venus=3 (total=27)
-    n_idx = (seed["index"] - 6) % 27  # Ardra=0
+    n_idx = (seed["index"] - 6) % 27
     if n_idx < 4:
-        first_idx, span, offset_n = 0, 4, n_idx  # Sun: Ardra..Ashlesha
+        first_idx, span, offset_n = 0, 4, n_idx
     elif n_idx < 7:
-        first_idx, span, offset_n = 1, 3, n_idx - 4  # Moon: Magha..Uttara Phalguni
+        first_idx, span, offset_n = 1, 3, n_idx - 4
     elif n_idx < 11:
-        first_idx, span, offset_n = 2, 4, n_idx - 7  # Mars: Hasta..Vishakha
+        first_idx, span, offset_n = 2, 4, n_idx - 7
     elif n_idx < 14:
-        first_idx, span, offset_n = 3, 3, n_idx - 11  # Mercury: Anuradha..Mula
+        first_idx, span, offset_n = 3, 3, n_idx - 11
     elif n_idx < 17:
         first_idx, span, offset_n = (
             4,
             3,
             n_idx - 14,
-        )  # Saturn: P.Ashadha, U.Ashadha, Shravana
+        )
     elif n_idx < 20:
-        first_idx, span, offset_n = 5, 3, n_idx - 17  # Jupiter: Dhanishta..P.Bhadrapada
+        first_idx, span, offset_n = 5, 3, n_idx - 17
     elif n_idx < 24:
-        first_idx, span, offset_n = 6, 4, n_idx - 20  # Rahu: U.Bhadrapada..Bharani
+        first_idx, span, offset_n = 6, 4, n_idx - 20
     else:
-        first_idx, span, offset_n = 7, 3, n_idx - 24  # Venus: Krittika..Mrigashira
+        first_idx, span, offset_n = 7, 3, n_idx - 24
 
     applicable: bool | None = None
     applicability_basis = "not_evaluated_without_chart"
@@ -810,16 +806,11 @@ def chara_dasha(
         )
     }
     asc_sign = int(ascendant // 30)
-    # 9th from Lagna determines Savya (+1) or Apasavya (-1): odd-footed -> forward, even-footed -> reverse
     ninth_sign = (asc_sign + 8) % 12
     savya_from_lagna = ninth_sign in {0, 1, 2, 6, 7, 8}
     step_dir = 1 if savya_from_lagna else -1
     sign_order = [(asc_sign + step_dir * i) % 12 for i in range(12)]
 
-    # K.N. Rao dual lords: Scorpio (7): Mars/Ketu; Aquarius (10): Saturn/Rahu
-    # 1. If one is in own sign and other elsewhere -> pick the one outside.
-    # 2. Pick lord conjoined with more planets.
-    # 3. Tie-break: higher degree in sign.
     def _effective_lord_sign(s_idx: int) -> tuple[str, int]:
         if s_idx == 7:
             cands = ("mars", "ketu")

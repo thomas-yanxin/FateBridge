@@ -79,7 +79,6 @@ def test_fengshui_flying_stars_valid_from_replays_inclusively() -> None:
 def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     tmp_path, monkeypatch
 ) -> None:
-    # Effective-year with date-only window in non-UTC timezone matches local day boundary.
     yr_win = fatebridge.run(
         "fengshui_flying_stars",
         {
@@ -107,7 +106,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     if instant["layers"]["monthly_stars"].get("status") == "partial":
         assert win["layers"]["monthly_stars"].get("status") == "partial"
 
-    # 100ms window wholly inside Moshier boundary uncertainty band must remain partial.
     t0 = "2024-02-04T16:27:07.800000+08:00"
     t1 = "2024-02-04T16:27:07.900000+08:00"
     for scope, key in (("annual", "annual_stars"), ("monthly", "monthly_stars")):
@@ -121,7 +119,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
         if inst["layers"][key].get("status") == "partial":
             assert span["layers"][key].get("status") == "partial"
 
-    # Mixed date-only and offset-aware bounds use analysis_timezone consistently.
     mixed_ok = fatebridge.run(
         "fengshui_flying_stars",
         {
@@ -145,7 +142,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     assert mixed_rev["error_code"] == "validation_error"
     assert mixed_rev["issues"][0]["code"] == "invalid_time_window"
 
-    # Year bounds must stay enforced without UTC OverflowError on year 0001 or year 2200.
     low_yr = fatebridge.run(
         "fengshui_flying_stars",
         {
@@ -194,7 +190,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     assert high_dt["error_code"] == "validation_error"
     assert high_dt["issues"][0]["code"] == "time_window_out_of_range"
 
-    # Moshier window where only one endpoint lies in uncertainty band must remain partial.
     for scope, key in (("annual", "annual_stars"), ("monthly", "monthly_stars")):
         edge_span = fatebridge.run(
             "fengshui_flying_stars",
@@ -206,7 +201,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
         )
         assert edge_span["layers"][key].get("status") == "partial", (scope, edge_span)
 
-    # Valid civil-year edge instants must not be rejected due to UTC conversion shift.
     for ws, we in (
         ("1801-01-01T00:00:00+08:00", "1801-01-01T01:00:00+08:00"),
         ("2199-12-31T20:00:00-08:00", "2199-12-31T23:00:00-08:00"),
@@ -222,7 +216,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
         )
         assert "error_code" not in edge_ok, (ws, we, edge_ok)
 
-    # Multi-period Moshier window ending inside uncertainty band keeps all periods & marks partial.
     ann_multi = fatebridge.run(
         "fengshui_flying_stars",
         {
@@ -247,7 +240,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     assert mon_multi["status"] == "partial"
     assert len(mon_multi["layers"]["monthly_stars"]["periods"]) == 26
 
-    # Windows crossing out of [min_year, max_year] on either bound must return 422.
     for ws, we in (
         ("2199-12-31T20:00:00-08:00", "2200-12-31T20:00:00-08:00"),
         ("1800-01-01T00:00:00+08:00", "1801-01-01T00:00:00+08:00"),
@@ -265,7 +257,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
         assert oor["status_code"] == 422
         assert oor["issues"][0]["code"] == "time_window_out_of_range"
 
-    # Shanghai 50-year annual window (1974-03-01..2024-02-29) must succeed.
     fifty = fatebridge.run(
         "fengshui_flying_stars",
         {
@@ -278,7 +269,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     assert "error_code" not in fifty, fifty
     assert len(fifty["layers"]["annual_stars"]["periods"]) == 51
 
-    # Moshier candidate intervals must be present and replay to exact provisional year/month & -1us prior.
     from datetime import datetime, timedelta
 
     cand_ann = fatebridge.run(
@@ -345,7 +335,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
         == 12
     )
 
-    # Mixed naive datetime (both uppercase T and lowercase t) + date-only window succeed with periods.
     for scope, key in (("annual", "annual_stars"), ("monthly", "monthly_stars")):
         for sep in ("T", "t"):
             naive_mix = fatebridge.run(
@@ -362,8 +351,6 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
 
 
 def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
-    # parent analysis_timezone="UTC" must apply before MonthlyRequest validates
-    # mixed aware + date-only window bounds.
     inherited = fatebridge.run(
         "fengshui_assess",
         {
@@ -393,8 +380,6 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
         == explicit["layers"]["monthly_stars"]["periods"]
     )
 
-    # Asia/Beirut DST fall-back repeated hour (2025-10-25T21:30:00Z .. date 2025-10-25)
-    # must resolve date-only end to end-of-second-occurrence (+02:00) and succeed.
     beirut = fatebridge.run(
         "fengshui_assess",
         {
@@ -423,7 +408,6 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
         == beirut_exp["layers"]["monthly_stars"]["periods"]
     )
 
-    # Antarctica/Casey midnight offset jump (2010-03-04T15:30:00Z .. 2010-03-04).
     casey = fatebridge.run(
         "fengshui_assess",
         {
@@ -437,7 +421,6 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
     assert "error_code" not in casey, casey
     assert len(casey["layers"]["monthly_stars"]["periods"]) == 1
 
-    # America/Toronto 1919-03-31 00:00->00:30 spring-forward transition.
     for scope, key in (("annual", "annual_stars"), ("monthly", "monthly_stars")):
         tor = fatebridge.run(
             "fengshui_flying_stars",
@@ -451,8 +434,6 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
         assert "error_code" not in tor, (scope, tor)
         assert len(tor["layers"][key]["periods"]) == 1, (scope, tor)
 
-    # max_span_months with default_timezone must convert mixed bounds to local tz
-    # (New York 38-month leak rejected; Kwajalein valid 36-month window accepted).
     ny_38 = {
         "analysis_timezone": "America/New_York",
         "window_start": "2021-01-31T23:00:00",
@@ -497,7 +478,6 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
     )
     assert "error_code" not in kw_as, kw_as
 
-    # extreme-year parse_local_window_bound must not overflow on neighbor probes.
     from datetime import timezone
 
     from fatebridge.core.time_window import parse_local_window_bound
@@ -509,7 +489,6 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
 
 
 def test_fengshui_assess_nested_occupant_ignores_default_ny_timezone() -> None:
-    # nested fengshui_assess occupant without timezone uses Shanghai, not defaults.birth_timezone.
     res = fatebridge.batch(
         calls=[
             {"tool": "fengshui_assess", "subject": "s"},

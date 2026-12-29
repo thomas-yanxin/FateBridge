@@ -49,8 +49,6 @@ def test_every_retained_layering_matches_independent_direct_factor_arithmetic(
                     continue
                 else:
                     pass
-                # Compute all four actual factor coordinates before summing;
-                # do not reuse the production grouping/coefficient expression.
                 x = [
                     Fraction(natal[n]) + bit * Fraction(arc)
                     for n, bit in zip(names, bits)
@@ -127,7 +125,6 @@ def test_one_directed_factor_on_each_side_cancels_without_creating_timing_signal
     "arc", [math.nextafter(18.0, -math.inf), 18.0, math.nextafter(18.0, math.inf)]
 )
 def test_half_arc_inclusive_orb_preserves_nextafter_boundary_side(arc) -> None:
-    # Base difference -10; at arc18 the residual is exactly -1degree.
     result = mixed_pair_geometry({"A": 0, "B": 20, "C": 10, "D": 30}, arc)
     rows = result["dials"]["90"]["arc_dependent_contacts"]
     match = [

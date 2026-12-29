@@ -91,9 +91,6 @@ def prepare_jpl_call(
     if not filename or Path(filename).name != name or not Path(filename).is_file():
         raise EphemerisSourceError("jpl_file_unavailable")
     jpl_header(Path(filename))
-    # These are the flagged functions used by managed chart calculations.
-    # Unflagged native helpers (e.g. time_equ) retain their own documented
-    # algorithms; this mode does not relabel them as JPL-vector calculations.
     flag_arguments = {
         "calc": (2, "flags", module.FLG_SWIEPH | module.FLG_SPEED),
         "calc_ut": (2, "flags", module.FLG_SWIEPH | module.FLG_SPEED),
@@ -107,7 +104,6 @@ def prepare_jpl_call(
         return args, kwargs, False
     index, key, default = flag_arguments[operation]
     flags = args[index] if len(args) > index else kwargs.get(key, default)
-    # The negative Delta-T flag has a separate historical calibration meaning.
     if flags < 0:
         return args, kwargs, False
     if flags & module.FLG_MOSEPH:

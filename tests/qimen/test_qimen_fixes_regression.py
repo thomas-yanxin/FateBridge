@@ -105,18 +105,13 @@ def test_all_1080_fei_boards_preserve_9_stars_gods_and_8_doors(
 
 def test_zhirun_min_lead_days_is_9_classical_intercalation() -> None:
     assert QIMEN_ZHIRUN_MIN_LEAD_DAYS == 9
-    # Prev Daxue is 甲午 (idx 30, futou 庚寅=26? No: 甲午=30, futou=甲午=30 -> lead 0)
-    # Use initial Daxue at ord=100 (癸卯, idx 39 -> futou 甲午=30, lead=9) vs ord=99 (壬寅, idx 38, lead=8).
     sched_8 = build_continuous_zhirun_schedule(((99, "壬寅"),), ((280, 464),))
     sched_9 = build_continuous_zhirun_schedule(((100, "癸卯"),), ((280, 464),))
-    # With 8-day lead, first Daxue is NOT repeated -> Winter Solstice starts after 15 days (ord 106)
     assert sched_8["00010416"][0] == "冬至"
-    # With 9-day lead, first Daxue IS repeated -> ord 106 is still Daxue
     assert sched_9["00010416"][0] == "大雪"
 
 
 def test_fuyin_hidden_stems_enter_center_and_patterns_fixes() -> None:
-    # 阳遁一局 甲子时: 坎一伏吟 -> 暗干入中五 ("中" -> "戊")
     seed_fuyin = _make_seed(
         day_ganzhi="甲子",
         time_ganzhi="甲子",
@@ -126,8 +121,6 @@ def test_fuyin_hidden_stems_enter_center_and_patterns_fixes() -> None:
     fuyin_board = build_qimen_board(seed_fuyin, ju_method="chaibu")
     assert fuyin_board["hidden_stems_palace_map"]["zhong_5"] == "戊"
 
-    # 青龙返首 (戊+丙) & 飞鸟跌穴 (丙+戊) must fire even outside 甲子旬 (e.g. 甲戌旬!)
-    # Check 戊/丙 combinations in 甲戌旬 across all 9 Yang-dun ju
     found_fan = False
     found_niao = False
     for ju in range(1, 10):
@@ -149,7 +142,6 @@ def test_fuyin_hidden_stems_enter_center_and_patterns_fixes() -> None:
                 current_term="冬至",
                 days_since_current=1.0,
             )
-            # Build with chaibu for matching ju: use ju directly via service or seed term
             from fatebridge.core.qimen.patterns import enrich_qimen_evidence
 
             leader = build_qimen_leaders(hour_gz, e, dun_type="阳遁")
@@ -178,7 +170,6 @@ def test_fuyin_hidden_stems_enter_center_and_patterns_fixes() -> None:
                     found_niao = True
     assert found_fan and found_niao
 
-    # 人假 in FIVE_JIA + 六仪入墓 + deduplicated dragon_dun
     assert ("human_jia", "人假", "惊门", frozenset("壬"), "九天") in FIVE_JIA
     res = calculate_qimen_analysis(
         analysis_year=2026,
@@ -194,7 +185,6 @@ def test_fuyin_hidden_stems_enter_center_and_patterns_fixes() -> None:
     assert not hasattr(qimen_contracts, "QimenOptions")
     assert "options_applied" not in QimenOutput.model_fields
     assert "reference" not in QimenOutput.model_fields
-    # Ensure every palace has instrument_tombs list & no duplicate dragon_dun per palace
     dragon_palaces = [
         p["palace"] for p in res["patterns"] if p["rule_id"] == "dragon_dun"
     ]
@@ -207,7 +197,6 @@ def test_fuyin_hidden_stems_enter_center_and_patterns_fixes() -> None:
 def test_wave6_qimen_fei_yin_dun_and_jia_day_patterns() -> None:
     from fatebridge.services.sanshi import calculate_qimen_analysis
 
-    # 2024-02-20 is a 甲寅 day; hidden stem for 甲寅 is 癸 -> 伏干格/飞干格 check 癸 vs 庚
     jia_day = calculate_qimen_analysis(
         analysis_year=2024,
         analysis_month=2,
@@ -236,7 +225,6 @@ def test_wave6_qimen_fei_yin_dun_and_jia_day_patterns() -> None:
     if has_gui_geng:
         assert "飞干格" in names
 
-    # Yin Dun Feipan preserves 9 unique stars/gods and center 5 palace on Ju 1
     fei_yin = calculate_qimen_analysis(
         analysis_year=2024,
         analysis_month=12,

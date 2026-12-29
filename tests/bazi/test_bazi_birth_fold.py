@@ -124,7 +124,6 @@ def test_selected_timezone_is_kept_for_future_dayun_boundaries() -> None:
         fixed["start_details"]["elapsed_seconds"]
         == named["start_details"]["elapsed_seconds"]
     )
-    # Same instant and nominal calendar offset, but future Shanghai is +08.
     assert fixed["calendar_offset"] == named["calendar_offset"]
     assert datetime.fromisoformat(named["start_at"]).astimezone(
         timezone.utc

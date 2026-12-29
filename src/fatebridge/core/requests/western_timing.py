@@ -137,15 +137,6 @@ class _WesternReturnTimingFields(
     )
 
 
-class WesternSolarReturnRequest(_WesternReturnTimingFields):
-    """Request model for solar return timing."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=15,
-        default_span_days=366,
-    )
-
-
 class WesternReturnRequest(
     AnalysisLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
 ):
@@ -363,15 +354,6 @@ class WesternHellenisticTimingRequest(WesternTimingBaseRequest):
         return self
 
 
-class WesternLunarReturnRequest(_WesternReturnTimingFields):
-    """Request model for lunar return timing."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=15,
-        default_span_days=60,
-    )
-
-
 class WesternDecennialsRequest(WesternTimingBaseRequest):
     """Request model for Hellenistic Decennials planetary periods."""
 
@@ -485,10 +467,6 @@ class WesternPrimaryDirectionsRequest(WesternPrimaryDirectionsBaseRequest):
     )
 
 
-class WesternPrimaryDirectionsChartRequest(WesternPrimaryDirectionsBaseRequest):
-    """Internal base contract preserved for WesternTimingRequest compatibility."""
-
-
 class WesternAspectTimingRequest(
     AnalysisLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
 ):
@@ -569,57 +547,6 @@ class WesternProgressionRequest(WesternAspectTimingRequest):
 
 
 _OUTER_TRANSIT_BODIES = frozenset({"jupiter", "saturn", "uranus", "neptune", "pluto"})
-
-
-class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
-    """Request model for zodiacal releasing timing with optional lot/level/window filters."""
-
-    input_constraints: ClassVar[tuple[str, ...]] = (
-        "max_level=4 limits window to <=90d; max_level=3 limits window to <=5y",
-    )
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=100,
-        conditional_note="L3<=5y, L4<=90d",
-    )
-
-    lots: list[Literal["spirit", "fortune", "eros"]] | None = Field(
-        default=None,
-        min_length=1,
-        description="Optional subset of lots to include: spirit, fortune, eros.",
-    )
-    max_level: int | None = Field(
-        default=None,
-        ge=1,
-        le=4,
-        description=(
-            "Maximum releasing level (1..4). Unwindowed defaults to 4; "
-            "windowed queries default to 2 (L3 window cap: <=5 years; L4 window cap: <=90 days)."
-        ),
-    )
-
-    @model_validator(mode="after")
-    def _validate_zr_level_window_caps(self) -> WesternZodiacalReleasingRequest:
-        if self.window_start is None or self.window_end is None:
-            return self
-        effective_level = self.max_level if self.max_level is not None else 2
-        span_seconds = (
-            parse_window_bound(self.window_end, is_end=True)
-            - parse_window_bound(self.window_start, is_end=False)
-        ).total_seconds()
-        if effective_level >= 4 and span_seconds > 90 * 86400:
-            raise PydanticCustomError(
-                "time_window_too_wide",
-                "zodiacal_releasing L4 (max_level=4) 时间窗口跨度不能超过 90 天",
-                {"path": "window_end", "max_span_days": 90, "max_level": 4},
-            )
-        if effective_level == 3 and span_seconds > 5 * 366 * 86400:
-            raise PydanticCustomError(
-                "time_window_too_wide",
-                "zodiacal_releasing L3 (max_level=3) 时间窗口跨度不能超过 5 年",
-                {"path": "window_end", "max_span_years": 5, "max_level": 3},
-            )
-        return self
 
 
 _TRANSIT_WINDOW_CLOCK = (

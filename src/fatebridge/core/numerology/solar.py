@@ -108,8 +108,6 @@ def resolve_projection_boundary(
         VSOP2013_SOFTWARE_YEARS if mode == "vsop2013" else VALIDATED_SOFTWARE_YEARS
     )
     in_public_range = low_year <= year <= high_year
-    # Fast path: almanac._solar_terms_for_context_year(term_index=2) uses swe.solcross_tt (~0.05ms)
-    # for all Swiss Ephemeris years (1800..2420) when mode is auto/swiss/native!
     if mode in {"auto", "swiss", "native"} and jpl is None and 1800 <= year <= 2420:
         context_year = (
             year if in_public_range else (low_year if year < low_year else high_year)

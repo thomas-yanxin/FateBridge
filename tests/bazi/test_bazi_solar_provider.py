@@ -27,16 +27,12 @@ def clear_solar_caches():
 
 @pytest.fixture
 def failed_solver(monkeypatch):
-    # This original fault injects only the native solver. Its entire cohort
-    # remains a native-control regression; default-source faults are separate.
     monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "native")
     clear_solar_caches()
     monkeypatch.setattr(almanac, "_solar_term_utc_via_swe", lambda *a, **kw: None)
     try:
         yield
     finally:
-        # A negative-path test must not leave successful coarse values in the
-        # shared year or derived caches for the next test/provider.
         clear_solar_caches()
 
 
@@ -114,8 +110,6 @@ def test_pure_sexagenary_arithmetic_does_not_require_astronomy(failed_solver) ->
 def test_actual_consumed_boundary_is_checked_even_when_other_terms_are_available(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Keep all calculated values, alter ONLY one term's provenance. The
-    # guard must inspect the consumed object, not another year/provider probe.
     terms = almanac.get_solar_terms_for_year(2026)
     tainted = tuple(
         replace(t, resolution_provider="linear_1900_fallback") if t.name == name else t

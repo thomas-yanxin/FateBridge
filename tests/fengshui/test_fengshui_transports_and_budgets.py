@@ -287,7 +287,6 @@ def test_include_and_fields_compose_and_view_fields_work_across_surfaces(
     assert set(cli_out) == {"status", "run_metadata"}
     assert {"run_id", "tool_name", "engine"} <= set(cli_out["run_metadata"])
 
-    # View-name + wildcard fields work directly on fengshui_flying_stars (house_chart)
     xk_spec = SPECS["flying_stars"]
     xk_raw = execute_with_receipt(
         xk_spec,
@@ -366,8 +365,6 @@ def test_xuankong_evidence_views_via_include() -> None:
 def test_wildcard_default_omit_over_empty_lists() -> None:
     options = ExecutionOptions(as_of=AS_OF)
 
-    # Empty occupants=[] in fengshui_school_analysis(bazhai) must not emit occupants.* in omitted_fields,
-    # and explicitly including the declared wildcard pattern must succeed cleanly.
     bz_spec = SPECS["school_analysis"]
     bz_req = bz_spec.request_model.model_validate(
         {
@@ -395,7 +392,6 @@ def test_wildcard_default_omit_over_empty_lists() -> None:
     )
     assert bz_inc["layers"]["bazhai"]["occupants"] == []
 
-    # Empty candidates=[] on partial fengshui_flying_stars(house_chart) behaves identically.
     xk_spec = SPECS["flying_stars"]
     xk_req = xk_spec.request_model.model_validate({"scope": "house_chart"})
     xk_raw = execute_with_receipt(xk_spec, xk_req, options=options)
@@ -564,7 +560,6 @@ def test_minggua_gender_defaults_to_unknown_and_rejects_chinese() -> None:
 
 
 def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None:
-    # Single-point match
     matched = annual_stars(
         AnnualRequest(
             effective_year=2026,
@@ -576,7 +571,6 @@ def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None
     assert matched["effective_year"] == 2026
     assert matched["palaces"]
 
-    # Single-point mismatch
     unmatched = annual_stars(
         AnnualRequest(
             effective_year=2024,
@@ -588,8 +582,6 @@ def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None
     assert unmatched["palaces"] == {}
     assert unmatched["periods"] == []
 
-    # Half-open end exclusion: 2025 Lichun year ends at 2026 Lichun (~2026-02-04T04:01+08:00),
-    # so starting at 2026-02-05 excludes 2025.
     excluded = annual_stars(
         AnnualRequest(
             effective_year=2025,
@@ -599,7 +591,6 @@ def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None
     )
     assert excluded["window_matched"] is False
 
-    # Annual range scan without effective_year
     annual_scan = annual_stars(
         AnnualRequest(window_start="2026-03-01", window_end="2028-12-31")
     )
@@ -608,7 +599,6 @@ def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None
     assert [p["effective_year"] for p in periods] == [2026, 2027, 2028]
     assert all(p["start"] and p["end"] and p["palaces"] for p in periods)
 
-    # Monthly range scan without query_at / effective_solar_year
     monthly_scan = monthly_stars(
         MonthlyRequest(window_start="2026-02-10", window_end="2026-04-20")
     )
@@ -623,7 +613,6 @@ def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None
     ]
     assert all(p["start"] and p["end"] and p["palaces"] for p in m_periods)
 
-    # Monthly single-point mismatch
     m_unmatched = monthly_stars(
         MonthlyRequest(
             effective_year=2026,
@@ -636,7 +625,6 @@ def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None
     assert m_unmatched["palaces"] == {}
     assert m_unmatched["periods"] == []
 
-    # Validation guards: single-sided bound, inverted window, bad syntax, over-span
     for bad in (
         {"window_start": "2026-01-01"},
         {"window_start": "2028-01-01", "window_end": "2026-01-01"},
@@ -717,7 +705,6 @@ def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> 
             )
             assert not _walk_bad_elements(out), (name, arg, _walk_bad_elements(out)[:5])
 
-    # Specific structured dict/list non-null checks
     dir_empty = deliver_response(
         execute_with_receipt(
             specs["fengshui_directions"],
@@ -869,6 +856,5 @@ def test_fengshui_evidence_views_and_summary_truthfulness() -> None:
     annual_scan_out = cast(
         dict[str, Any], deliver_response(annual_scan_raw, spec=annual_spec)
     )
-    # 2025 Lichun solar year ends at 2026-02-04 Lichun, overlapping 2026-01-01.
     assert "summary" not in annual_scan_out
     assert len(annual_scan_out["layers"]["annual_stars"]["periods"]) == 4

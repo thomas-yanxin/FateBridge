@@ -34,7 +34,6 @@ def test_timeline_excludes_pre_birth_events() -> None:
             "window_end": "1991-01-01",
         },
     )
-    # Birth is 1990-05-15T01:30:00Z (China DST +09:00).
     for ev in res["events"]:
         end_or_at = ev.get("end_at") or ev["at"]
         assert end_or_at >= "1990-05-15T01:30:00Z", ev
@@ -155,7 +154,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
     assert sk.get("issues"), sk
     assert sk["issues"][0]["path"] == "person2_birth_timezone", sk
 
-    # Ziwei partner window with mismatched offset must preserve person2_ prefix.
     p2_win = fb.run(
         "ziwei_compatibility",
         {
@@ -174,7 +172,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
     assert p2_win["error_code"] == "validation_error", p2_win
     assert p2_win["issues"][0]["path"] == "person2_birth_utc_offset", p2_win
 
-    # Nonexistent DST spring-forward window for partner 2 must preserve person2_ prefix.
     p2_gap = fb.run(
         "ziwei_compatibility",
         {
@@ -192,7 +189,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
     assert p2_gap["error_code"] == "validation_error", p2_gap
     assert p2_gap["issues"][0]["path"] == "person2_birth_utc_offset", p2_gap
 
-    # Adding explicit -05:00 to partner 2 spring-forward gap must still report person2_birth_utc_offset.
     p2_gap_off = fb.run(
         "ziwei_compatibility",
         {
@@ -211,7 +207,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
     assert p2_gap_off["error_code"] == "validation_error", p2_gap_off
     assert p2_gap_off["issues"][0]["path"] == "person2_birth_utc_offset", p2_gap_off
 
-    # F16 with Beijing birth hour 08 must clamp date-only window cleanly.
     f16_08 = fb.run(
         "cross_tradition_timeline",
         {
@@ -229,7 +224,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
         "bazi",
     }
 
-    # F16 with naive datetime window_start="1990-05-15T00:00:00" must clamp cleanly.
     f16_naive = fb.run(
         "cross_tradition_timeline",
         {
@@ -247,7 +241,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
         "bazi",
     }
 
-    # BaZi, Sukuyo, and Vedic partner error prefixes/structured issues.
     bz_gap = fb.run(
         "bazi_compatibility",
         {
@@ -295,7 +288,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
     assert vd_tz["error_code"] == "validation_error", vd_tz
     assert vd_tz["issues"][0]["path"] == "person2_birth_timezone", vd_tz
 
-    # 2100 timeline window must succeed with all 3 traditions (no 422 for lunar year 2104).
     tl_2100 = fb.run(
         "cross_tradition_timeline",
         {
@@ -313,7 +305,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
         "bazi",
     }
 
-    # Date-only partner skipped date in Pacific/Apia must preserve structured issues.
     sk_apia = fb.run(
         "sukuyo_compatibility",
         {
@@ -327,8 +318,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
     assert sk_apia["issues"][0]["path"] == "person2_birth_date", sk_apia
     assert sk_apia["issues"][0]["code"] == "nonexistent_local_date", sk_apia
 
-    # Beijing 1970-05-15 10:30, 10-year window crossing China DST (1980-07-01..1990-06-30)
-    # must succeed without false time_window_too_wide.
     tl_dst_10y = fb.run(
         "cross_tradition_timeline",
         {
@@ -358,8 +347,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
         "bazi",
     }
 
-    # Multi-year unsupported Ziwei timeline (2100-12-31T15:59:59Z .. 2110-12-31T15:59:59Z)
-    # must reject with HTTP 422 instead of returning complete with 1 second of coverage.
     tl_post_2100 = fb.run(
         "cross_tradition_timeline",
         {
@@ -380,7 +367,6 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
     assert tl_post_2100.get("error_code") == "validation_error", tl_post_2100
     assert tl_post_2100.get("status_code") == 422, tl_post_2100
 
-    # Explicit ISO end past 2100-12-31T15:59:59.999999Z must NOT be silently clamped.
     tl_post_2100_same_day = fb.run(
         "cross_tradition_timeline",
         {

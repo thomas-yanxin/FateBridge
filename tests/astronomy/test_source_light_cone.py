@@ -17,8 +17,6 @@ from fatebridge.utils.errors import EphemerisSourceError
 def test_stationary_source_selects_exact_rational_first_post_light_cone(
     observation,
 ) -> None:
-    # The constant one-AU source gives an independent exact root. These are
-    # mathematical TT carriers, not claimed observed dates or source accuracy.
     exact = Fraction(observation) - Fraction(149597870700, 299792458 * 86400)
     expected = float(exact)
     if Fraction(expected) < exact:
@@ -46,7 +44,6 @@ def test_subluminal_linear_source_has_certified_adjacent_root_not_cycle_acceptan
     velocity = c / 100
 
     def source(at):
-        # Independent linear trajectory whose unrounded root is the midpoint.
         distance = float(
             c * (Fraction(observation) - midpoint)
             + velocity * (Fraction(at) - midpoint)
@@ -82,8 +79,6 @@ def test_unbracketed_source_still_fails_after_the_original_twenty_steps() -> Non
     calls = []
 
     def no_light_cone(at):
-        # A numerical source violating the subluminal prerequisite: F stays
-        # positive. Its endless proposals must never become a computed place.
         calls.append(at)
         return (
             LIGHT_SPEED_AU_DAY * (observation - at) + 1.0,
@@ -109,8 +104,6 @@ def test_unbracketed_source_still_fails_after_the_original_twenty_steps() -> Non
 def test_real_j2000_source_refines_its_fine_clock_bracket(offset) -> None:
     from fatebridge.core.astro.analytic_observer import AnalyticObserver
 
-    # This real source previously exhausted the combined twenty-step loop.
-    # Its fine elapsed-TT bracket must resolve without an epsilon or JD loss.
     source = AnalyticObserver()
     observation = 2451545.0007387605 - 2451545.0 + offset
     earth = source._source_state("Earth", observation).position

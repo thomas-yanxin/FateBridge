@@ -33,12 +33,10 @@ from fatebridge.core.heluo.judgment import _structure_name as _name
 from fatebridge.core.heluo.judgment import nominal_hou_day, term_assignment
 from fatebridge.core.heluo.texts import _gua_tables, gua_lines, yao_name
 from fatebridge.core.heluo.timing import CYCLE as HELUO_CYCLE
-from fatebridge.core.numerology.timing import source_readings
 from fatebridge.core.receipt_models import RunMetadata
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar
 from fatebridge.utils.timezones import parse_timezone_name
 
-# note (schema): Keep the Heluo order distinct from the shared five-element order.
 HeluoBodyElement = Annotated[Literal["金", "木", "水", "火", "土"], Field()]
 
 
@@ -908,7 +906,6 @@ class HeluoZhongzong(PartialOutput):
     source_pdf_page: int | None = None
     yang_count: int | None = Field(default=None, ge=0, le=6)
     yin_count: int | None = Field(default=None, ge=0, le=6)
-    # note (schema): Preserve the published order when the opposite literal is cached.
     minority_polarity: Annotated[Literal["yang", "yin"], Field()] | None = None
     minority_pos: int | None = Field(default=None, ge=1, le=6)
     match: bool | None = None

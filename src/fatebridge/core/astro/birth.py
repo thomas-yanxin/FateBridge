@@ -368,7 +368,6 @@ def build_astro_birth_info(
         and (coordinate_source == "birth_place" or timezone_source == "birth_place")
         else None
     )
-    effective_second = 0 if birth_second is None else birth_second
     if birth_clock_basis != "civil":
         if birth_utc_offset is not None:
             raise ParameterError(
@@ -456,8 +455,6 @@ def build_astro_birth_info(
     )
     recorded_datetime = local_datetime
     _ = carrier_second
-    # Always preserve the physical civil instant; solar_datetime is a wall-clock
-    # label only, never a shifted zone timestamp.
     correction_minutes = 0.0
     solar_datetime = None
     if use_true_solar_time:

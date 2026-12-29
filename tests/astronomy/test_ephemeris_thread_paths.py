@@ -35,7 +35,6 @@ def test_managed_paths_reconcile_shared_and_per_thread_native_state(
     monkeypatch.setattr(runtime, "_configured_path", "/configured")
     assert runtime.ephemeris_call("deltat_ex", 2451545, 2) == "/configured"
     with ThreadPoolExecutor(max_workers=1) as worker:
-        # Even a TLS library must initialize a new thread on the same path.
         assert (
             worker.submit(runtime.ephemeris_call, "deltat_ex", 2451545, 2).result()
             == "/configured"
@@ -52,8 +51,6 @@ def test_managed_paths_reconcile_shared_and_per_thread_native_state(
                 worker.submit(runtime.ephemeris_call, "deltat_ex", 2451546, 2).result()
                 == "/temporary"
             )
-        # The original thread's local signature still says/configured. A
-        # process-global native path was changed by the other thread anyway.
         assert runtime.ephemeris_call("deltat_ex", 2451547, 2) == "/configured"
 
         def preserve_third_party_path():

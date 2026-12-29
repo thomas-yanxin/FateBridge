@@ -457,7 +457,6 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
                 found.extend(bad_keys(item, f"{path}[{idx}]"))
         return found
 
-    # 1. Scope filter + TimeWindowMixin filtering + byte budget
     win = fatebridge.run(
         "ziwei_timing",
         **BIRTH,
@@ -496,7 +495,6 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
     for row in [*zh["decadal_list"], *zh["yearly_list"], *zh["monthly_list"]]:
         assert {"palace_name", "palace_branch", "palace_ganzhi"}.issubset(row.keys())
 
-    # 2. Infant pre-decade palace_map omitted by default, {} when included, and unwindowed infant <= 10240 B
     infant = fatebridge.run(
         "ziwei_timing",
         **{**BIRTH, "gender": "unknown"},
@@ -538,7 +536,6 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
     )
     assert "palace_map" in infant_2024["run_metadata"]["omitted_views"]
 
-    # 3. Zero Chinese / camelCase keys across include=['*'] on all 3 ZiWei tools + brightness sources
     for tool_name, kwargs in [
         (
             "ziwei_birth_chart",
@@ -566,7 +563,6 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
     assert len(ev0["adjacent_branches"]) == 2
     assert ev0["anhe_branch"] in set("子丑寅卯辰巳午未申酉戌亥")
 
-    # 4. Chinese scope enum rejected with 422
     bad_scope = fatebridge.run("ziwei_timing", **BIRTH, **TARGET, scopes=["大限"])
     assert bad_scope.get("error_code") == "validation_error"
 
@@ -582,7 +578,6 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
         birth_timezone="Asia/Shanghai",
     )
 
-    # Case A: analysis_year=2026 without month/day + May 2026 window resolves lunar year 2026 months 3 & 4
     case_a = fatebridge.run(
         "ziwei_timing",
         **adult_base,
@@ -594,7 +589,6 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
         (row["lunar_year"], row["lunar_month"]) for row in case_a["monthly_list"]
     ] == [(2026, 3), (2026, 4)]
 
-    # Case B: explicit 2026-05-15 with pre-CNY 2026-01-01..2026-02-15 window (lunar year 2025)
     case_b = fatebridge.run(
         "ziwei_timing",
         **adult_base,
@@ -611,7 +605,6 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
         (row["lunar_year"], row["lunar_month"]) for row in case_b["monthly_list"]
     ] == [(2025, 11), (2025, 12)]
 
-    # Pre-CNY target date 2026-01-15 (lunar 2025) with 2026-01-01..2026-03-01 window returns 2025 months 11 & 12 plus 2026 month 1
     pre_cny = fatebridge.run(
         "ziwei_timing",
         **adult_base,
@@ -625,7 +618,6 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
         (row["lunar_year"], row["lunar_month"]) for row in pre_cny["monthly_list"]
     ] == [(2025, 11), (2025, 12), (2026, 1)]
 
-    # Decadal window strictly before 2025 CNY (2025-01-29) matches 2015..2024, not 2025..2034
     decadal = fatebridge.run(
         "ziwei_timing",
         birth_year=1990,
@@ -647,7 +639,6 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
 
 
 def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -> None:
-    # 1. Non-windowed default omits all three list views; include/fields restore them losslessly
     default_out = fatebridge.run("ziwei_timing", **BIRTH, **TARGET)
     omitted_views = default_out["run_metadata"]["omitted_views"]
     for view in ("yearly_list", "monthly_list", "decadal_list"):
@@ -664,7 +655,6 @@ def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -
     assert len(projected["yearly_list"]) == 10
     assert len(projected["monthly_list"]) == 12
 
-    # 2. Short window (<= 60 months) auto-unomits yearly_list & monthly_list, omits decadal_list
     short_win = fatebridge.run(
         "ziwei_timing",
         **BIRTH,
@@ -676,7 +666,6 @@ def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -
     assert "decadal_list" not in short_win
     assert "decadal_list" in short_win["run_metadata"]["omitted_views"]
 
-    # 3. Long window (> 60 months) auto-unomits decadal_list & yearly_list, omits monthly_list
     long_win = fatebridge.run(
         "ziwei_timing",
         **BIRTH,
@@ -736,7 +725,6 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(
         horoscope_divide="exact",
     )
 
-    # 1. 2023-04-05 (leap lunar 2, post-Qingming): default, monthly_list, and flowing_stars budgets + flowing_star_basis
     qm_default = fatebridge.run(
         "ziwei_timing",
         **base,
@@ -786,7 +774,6 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(
         == qm_months["scopes"]["monthly"]["mutagen"]
     )
 
-    # 2. 2024-02-05 (post-Lichun, pre-CNY) vs 2024-02-15 (post-CNY) + windowed 2024-02-05..2024-02-08
     pre_cny = fatebridge.run(
         "ziwei_timing",
         **base,

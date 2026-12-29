@@ -860,7 +860,6 @@ class HellenisticTimingOutput(ProjectedOutput):
     house_system_label_zh: str | None = None
     requested_house_system: str | None = None
     high_latitude_fallback_applied: bool | None = None
-    # profection
     age_years: int | None = None
     year_start: str | None = None
     year_end: str | None = None
@@ -879,20 +878,17 @@ class HellenisticTimingOutput(ProjectedOutput):
     monthly_sign: str | None = None
     monthly_sign_label: str | None = None
     profections: list[AnnualProfectionEntry] | None = None
-    # zodiacal_releasing
     status: str | None = None
     ascendant_resolved: bool | None = None
     unavailable_reason: str | None = None
     spirit: ReleasingTrack | None = None
     fortune: ReleasingTrack | None = None
     eros: ReleasingTrack | None = None
-    # firdaria
     sect: str | None = None
     sect_label: str | None = None
     current_major: FirdariaMajor | None = None
     current_sub: FirdariaPeriod | None = None
     timeline: list[FirdariaMajor | DecennialPeriod] | None = None
-    # decennials
     base_order: list[str] | None = None
     resolved_start_planet: str | None = None
     resolved_start_planet_label: str | None = None

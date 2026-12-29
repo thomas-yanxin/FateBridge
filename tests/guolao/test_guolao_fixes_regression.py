@@ -50,14 +50,12 @@ def test_all_60_jiazi_nayin_changsheng_and_12_de_sha_and_shensha() -> None:
         assert gods["di_wang"] == BRANCHES[(cs_idx + 4) % 12]
         assert gods["de_sha"] == expected_desha[branch]
         assert isinstance(gods["kong_wang"], list) and len(gods["kong_wang"]) == 2
-        # 甲子旬空戌亥, 甲戌旬空申酉, ...
         xun_start = (idx // 10) * 10
         assert gods["kong_wang"] == [
             BRANCHES[(xun_start + 10) % 12],
             BRANCHES[(xun_start + 11) % 12],
         ]
 
-    # Month-branch tian_hao / di_hao never duplicate si_fu / da_hao across 12 months
     expected_tian_hao = {
         "寅": "子",
         "申": "子",
@@ -119,7 +117,6 @@ def test_sidereal_ecliptic_mansion_alignment_and_zi_shen_flag() -> None:
     )
     jiao_sid = next(b for b in sid_ec["mansion_boundaries"] if b["su28"] == "角宿")
     jiao_trop = next(b for b in trop_ec["mansion_boundaries"] if b["su28"] == "角宿")
-    # In Lahiri sidereal frame, Spica (角宿) sits near 180° (0° Libra), ~23.7° below tropical
     assert 179.9 < jiao_sid["longitude"] < 180.1
     assert (jiao_trop["longitude"] - jiao_sid["longitude"]) % 360.0 == pytest.approx(
         sid_ec["chart_profile"]["ayanamsa_degrees"], abs=1e-4
@@ -127,12 +124,10 @@ def test_sidereal_ecliptic_mansion_alignment_and_zi_shen_flag() -> None:
     assert sid_ec["zi_shen_precession_inverted"] is True
     assert trop_ec["zi_shen_precession_inverted"] is True
 
-    # Shoushi classical frame never inverts 觜/参
     shoushi = calculate_guolao_chart(
         **payload, zodiac_type="sidereal", mansion_frame="shoushi_ecliptic"
     )
     assert shoushi["zi_shen_precession_inverted"] is False
-    # Sun mansion in sidereal modern_ecliptic matches Sun zodiac_longitude against sidereal boundaries
     sun_sid = next(b for b in sid_ec["bodies"] if b["id"] == "sun")
     assert sun_sid["mansion"]["longitude"] == pytest.approx(
         sun_sid["zodiac_longitude"], abs=1e-4
@@ -140,7 +135,6 @@ def test_sidereal_ecliptic_mansion_alignment_and_zi_shen_flag() -> None:
 
 
 def test_dongwei_fractional_birth_year_and_ascendant_life_degree() -> None:
-    # Late-December birth: fractional year must be ~1990.99, not integer 1990.0
     dec_chart = calculate_guolao_chart(
         birth_year=1990,
         birth_month=12,
@@ -156,7 +150,6 @@ def test_dongwei_fractional_birth_year_and_ascendant_life_degree() -> None:
     first_period = dec_chart["dongwei_daxian"]["periods"][0]
     assert first_period["start_year"] > 1990.99
 
-    # life_degree_method="ascendant" in sidereal must match angles.ascendant.longitude (no double ayanamsha subtraction)
     asc_sid = calculate_guolao_chart(
         birth_year=1990,
         birth_month=4,
@@ -174,7 +167,6 @@ def test_dongwei_fractional_birth_year_and_ascendant_life_degree() -> None:
         asc_sid["angles"]["ascendant"]["longitude"], abs=1e-5
     )
 
-    # Kong_wang appears in both corresponding functional palaces
     kw_branches = asc_sid["god_positions"]["branches"]["kong_wang"]
     assert len(kw_branches) == 2
     for br in kw_branches:
@@ -206,7 +198,6 @@ def test_guolao_leap_second_60_solar_clock_dongwei_and_timing() -> None:
             {**leap_payload, "birth_year": 2020, "birth_month": 5, "birth_day": 15}
         )
 
-    # solar_datetime accounts for +1s when birth_second == 60
     birth_59 = build_astro_birth_info(
         **{**leap_payload, "birth_second": 59}, use_true_solar_time=True
     )
@@ -216,7 +207,6 @@ def test_guolao_leap_second_60_solar_clock_dongwei_and_timing() -> None:
         birth_60.solar_datetime - birth_59.solar_datetime
     ).total_seconds() == pytest.approx(1.0, abs=1e-3)
 
-    # Fractional birth year and Dongwei start_utc do not fall back to :59 carrier
     assert guolao.fractional_birth_year(birth_60) == pytest.approx(2017.0, abs=1e-9)
     chart = calculate_guolao_chart(
         **leap_payload,
@@ -231,7 +221,6 @@ def test_guolao_leap_second_60_solar_clock_dongwei_and_timing() -> None:
         == "2017-01-01T00:00:00+00:00"
     )
 
-    # Timing rejects 1s before :60 (23:59:59Z)
     with pytest.raises(ValueError, match="不能早于"):
         guolao_timing.enrich_guolao_timing(
             chart,

@@ -310,7 +310,6 @@ def collect_natal_event_probes(
             }
         )
     positions = {instant: index for index, instant in enumerate(ordered_instants)}
-    # note (clock): The separate end probe retains any state outside the last half-open region.
     regions: list[NatalEventRegion] = [
         {
             "start_utc": left.isoformat(),

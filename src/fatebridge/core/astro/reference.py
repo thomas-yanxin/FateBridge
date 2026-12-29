@@ -25,10 +25,6 @@ PHYSICAL_BODIES = (
 )
 
 
-# 本质尊贵 (essential dignity)。仅古典七曜有庙旺落陷之分；天王 / 海王 / 冥王及
-# 交点等无古典本质尊贵，dignity 记为 {}。
-# 入庙(domicile)：行星所主之宫；入旺(exaltation)：曜升之宫；
-# 落陷(detriment)：庙之对宫；失势(fall)：旺之对宫。
 DIGNITY_LABELS_ZH = {
     "rulership": "庙",
     "exaltation": "旺",
@@ -104,14 +100,11 @@ SU28 = [
 PLANET_SEQUENCE = [*PHYSICAL_BODIES, "north_node"]
 
 
-# 月亮交点（虚点）。元素 / 模式平衡按行星本体统计，不计交点。
 NODE_BODIES = frozenset({"north_node", "south_node"})
 
-# 非物理星体 / 瑞士星历解析虚点（不依赖 .se1 物理星历文件，不计入物理星历来源追踪）。
 NON_PHYSICAL_BODIES = NODE_BODIES | frozenset({"true_node", "lilith"})
 
 
-# 元素 / 模式平衡的统计口径说明（随盘面输出，供解读时标明基准）。
 BALANCE_BASIS = "行星本体计入；月亮交点（虚点）不计入元素/模式统计"
 
 
@@ -167,8 +160,6 @@ STATION_SPEED_THRESHOLDS: dict[str, float] = {
 TRADITIONAL_PLANETS = list(PHYSICAL_BODIES[:7])
 
 
-# 顺序敏感的 ``TRADITIONAL_PLANETS`` 用于 ``list(...)`` 与有序推导；成员判断
-# (``x in ...``) 另用此 frozenset，避免对 list 做线性扫描。两者内容一致。
 TRADITIONAL_PLANET_IDS = frozenset(TRADITIONAL_PLANETS)
 
 
@@ -217,10 +208,6 @@ RELATIVE_HOUSE_SYSTEM_SPECS: dict[int, dict[str, Any]] = {
 
 
 CORE_CHART_DEFAULT_HOUSE_SYSTEMS: dict[str, HouseSystem] = {
-    # Placidus is the de-facto default of modern Western (tropical) astrology
-    # software, so the natal chart matches what users see elsewhere.  chart13's
-    # equal-from-MC default is intentional (its 13-sign frame is not quadrant
-    # native), and the traditional charts stay whole-sign by tradition.
     "chart": "placidus",
     "chart13": "equal_mc",
     "hellen_chart": "whole_sign",

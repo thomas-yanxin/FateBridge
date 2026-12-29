@@ -7,8 +7,6 @@ from pathlib import Path
 
 import pytest
 
-# Production runtime defaults to lightweight root/envelope boundary checks;
-# test suites keep full Pydantic + internal domain self-validation enabled.
 os.environ.setdefault("FATEBRIDGE_STRICT_OUTPUT_VALIDATION", "1")
 
 pytest_plugins = (

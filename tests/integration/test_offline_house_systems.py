@@ -23,8 +23,6 @@ from fatebridge.core.astro.parts import _build_houses
 from fatebridge.core.astro.profiles import _resolve_offline_house_system
 from fatebridge.services.astrology import calculate_core_chart_analysis
 
-# Synthetic birth: ascendant and MC+90 fall in different signs, so equal_mc and
-# equal-from-ascendant genuinely diverge here.
 _SYNTH = dict(
     name="测试样例",
     birth_year=1990,
@@ -59,10 +57,6 @@ def test_offline_equal_mc_is_mc_anchored_not_ascendant(
 ) -> None:
     """With swisseph disabled, equal_mc cusps anchor on the MC, not the ASC."""
     monkeypatch.setattr(astrology_core, "swe", None)
-    # chart13 still defaults to equal_mc, so it drives the lenient offline
-    # equal_mc fallback this regression guards. (The natal `chart` default is now
-    # Placidus, which fails loud offline — covered by the test below. Explicit
-    # hsys=8 offline also fails loud, so it can't reach the MC+90 fallback.)
     chart = calculate_core_chart_analysis(**{**_SYNTH, "chart_variant": "chart13"})
 
     profile = chart["chart_profile"]
@@ -73,8 +67,6 @@ def test_offline_equal_mc_is_mc_anchored_not_ascendant(
     midheaven = chart["angles"]["midheaven"]["longitude"]
     first_cusp = chart["houses"][0]["cusp_longitude"]
 
-    # The anchor is MC+90, and (for this birth) that is NOT the ascendant — the
-    # exact distinction the bug erased.
     assert first_cusp == pytest.approx(normalize_angle(midheaven + 90.0), abs=1e-4)
     assert first_cusp != pytest.approx(normalize_angle(ascendant), abs=1e-2)
 
@@ -85,8 +77,6 @@ def test_offline_equal_mc_matches_swisseph(monkeypatch: pytest.MonkeyPatch) -> N
         pytest.skip("swisseph not installed")
     else:
         pass
-    # chart13 still defaults to equal_mc (the natal `chart` default is now
-    # Placidus), so it exercises the offline equal_mc fallback against swisseph.
     synth13 = {**_SYNTH, "chart_variant": "chart13"}
     online = {
         p["id"]: p["house"] for p in calculate_core_chart_analysis(**synth13)["planets"]
@@ -109,7 +99,6 @@ def test_offline_quadrant_request_fails_loud(monkeypatch: pytest.MonkeyPatch) ->
     consumer could easily fail to notice).
     """
     monkeypatch.setattr(astrology_core, "swe", None)
-    # placidus is a quadrant system that genuinely needs swisseph.
     with pytest.raises(ValueError, match="swisseph"):
         build_core_chart_payload(_birth_info(), chart_variant="chart", hsys="placidus")
 

@@ -572,7 +572,6 @@ def _omitted_saved_field_issue(
             }
         return None
     if path in omit_view_names and path not in payload:
-        # Only report omitted if the view's own paths are actually absent from payload.
         view_obj = spec.omit_views.get(path) if spec is not None else None
         if view_obj is None or not any(
             _path_exists_in_payload(payload, vp) for vp in view_obj.paths
@@ -770,7 +769,6 @@ def deliver_saved_multi_call(
                 _raise_unknown_projection_path(token, unknown_available)
             continue
 
-        # Check dotted call-prefixed candidate vs unprefixed inner path
         if "." in token:
             head, subpath = token.split(".", 1)
             if not subpath or not is_valid_projection_path(token):
@@ -779,7 +777,6 @@ def deliver_saved_multi_call(
                     [{"path": token, "code": "invalid_projection_path"}],
                 )
             if head in target:
-                # Evaluate as call-prefixed on head
                 prefixed_valid = False
                 prefixed_omitted: dict[str, object] | None = None
                 if head in failed_set:
@@ -800,7 +797,6 @@ def deliver_saved_multi_call(
                         _validate_saved_entry_field(h_entry, subpath, h_spec)
                     )
 
-                # Evaluate as unprefixed inner path across all calls
                 inner_matches: list[str] = []
                 for cid, hydrated in hydrated_entries.items():
                     spec = _resolve_entry_spec(
@@ -836,7 +832,6 @@ def deliver_saved_multi_call(
                     for cid in inner_matches:
                         per_call_fields.setdefault(cid, []).append(token)
                     continue
-                # Neither matched — report helpful error for prefixed path
                 if head in hydrated_entries:
                     h_entry = hydrated_entries[head]
                     h_spec = _resolve_entry_spec(
@@ -874,7 +869,6 @@ def deliver_saved_multi_call(
                         ],
                     )
 
-        # Unprefixed token (including ALL bare names like "dayun", "status", "audit")
         has_unprefixed = True
         matched_any = False
         omitted_issues: list[dict[str, object]] = []

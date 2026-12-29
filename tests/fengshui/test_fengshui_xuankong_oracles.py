@@ -102,7 +102,6 @@ def test_all_432_shen_charts_against_frozen_edition_corpus() -> None:
 
 
 def test_ti_gua_five_yellow_does_not_replace_oracle() -> None:
-    # §6 #5: Period 7, 264.0° (酉兼庚, replacement)
     res = xuankong_natal(_natal_req(7, 264.0))
     assert res["status"] == "complete"
     assert "chart" not in res
@@ -113,13 +112,11 @@ def test_ti_gua_five_yellow_does_not_replace_oracle() -> None:
     assert chart["sitting"]["name"] == "卯"
     assert chart["facing_subband"] == "jianxiang_replacement"
     assert chart["adjacent_mountain"] == "庚"
-    # Sitting 卯(E) seed=5 borrows P7 heaven 酉(yin), flies 5 reverse without replacement
     m_trace = chart["flight_details"]["mountain"]
     assert m_trace["seed_star_number"] == 5
     assert m_trace["five_yellow_kept_without_replacement"] is True
     assert m_trace["center_star_number"] == 5
     assert m_trace["flight"] == "reverse"
-    # Facing base[W]=9 -> 酉(9, yin reverse)
     f_trace = chart["flight_details"]["facing"]
     assert f_trace["seed_star_number"] == 9
     assert f_trace["center_star_number"] == 9
@@ -127,7 +124,6 @@ def test_ti_gua_five_yellow_does_not_replace_oracle() -> None:
 
 
 def test_lianzhu_consecutive_triples_oracle() -> None:
-    # §6 #1: Period 7, 150° (亥山巳向, lower) -> every palace is cyclic consecutive triple mod 9
     res = xuankong_natal(_natal_req(7, 150.0))
     assert len(res["candidates"]) == 1
     chart = res["candidates"][0]
@@ -144,7 +140,6 @@ def test_lianzhu_consecutive_triples_oracle() -> None:
 
 
 def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
-    # Canonical 离宫真打劫: Period 7, 165° (壬山丙向, lower) -> 双星到向 at s, (s, e, nw) parental triples
     res_li = xuankong_natal(_natal_req(7, 165.0))
     assert len(res_li["candidates"]) == 1
     chart_li = res_li["candidates"][0]
@@ -163,7 +158,6 @@ def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
     }
     assert robbery_li["kan_gong_dajie"]["matched"] is False
 
-    # Canonical 坎宫假打劫: Period 7, 0° (午山子向, lower) -> 双星到向 at n, (n, se, w) parental triples
     res_kan = xuankong_natal(_natal_req(7, 0.0))
     assert len(res_kan["candidates"]) == 1
     chart_kan = res_kan["candidates"][0]
@@ -182,7 +176,6 @@ def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
     }
     assert robbery_kan["li_gong_dajie"]["matched"] is False
 
-    # Period 8, 225° (艮山坤向, lower) is parental_triples (全局父母三般卦) but NOT 双星到向 -> qixing_dajie=False
     res_non = xuankong_natal(_natal_req(8, 225.0))
     patterns_non = res_non["candidates"][0]["structure"]["classical_patterns"]
     assert patterns_non["parental_triples"]["all_nine_match"] is True
@@ -191,7 +184,6 @@ def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
 
 
 def test_lingxing_ruqiu_and_eval_period_distribution_oracle() -> None:
-    # §6 #3: Period 8, 150° (亥山巳向), current_period_number=9 -> mountain 9 in Center
     res_hai = xuankong_natal(_natal_req(8, 150.0, current_period_number=9))
     st = res_hai["candidates"][0]["structure"]
     assert st["lingxing_ruqiu"]["lingxing_ruqiu"] is False
@@ -199,7 +191,6 @@ def test_lingxing_ruqiu_and_eval_period_distribution_oracle() -> None:
     assert st["eval_lingxing_ruqiu"]["lingxing_ruqiu"] is True
     assert st["eval_period_distribution"]["eval_period_number"] == 9
 
-    # Period 8, 330° (巳山亥向), current_period_number=9 -> facing 9 in Center
     res_si = xuankong_natal(_natal_req(8, 330.0, current_period_number=9))
     eval_rq = res_si["candidates"][0]["structure"]["eval_lingxing_ruqiu"]
     assert eval_rq["facing_in_center"] is True
@@ -207,7 +198,6 @@ def test_lingxing_ruqiu_and_eval_period_distribution_oracle() -> None:
 
 
 def test_kongwang_and_exact_dividing_line_candidates() -> None:
-    # §6 #4: 22.5 -> da_kongwang; 37.5 -> yinyang_chacuo; 180.0 -> zhengxiang
     r22 = xuankong_natal(_natal_req(8, 22.5))
     assert r22["orientation_context"]["kongwang"] == "da_kongwang"
     assert len(r22["candidates"]) == 2
@@ -222,7 +212,6 @@ def test_kongwang_and_exact_dividing_line_candidates() -> None:
     assert r180["orientation_context"]["facing_subband"] == "zhengxiang"
     assert r180["status"] == "complete"
 
-    # Exact 64.5° dividing line produces [lower, replacement], while nextafter picks one
     assert (
         xuankong_natal(_natal_req(7, math.nextafter(64.5, -math.inf)))["candidates"][0][
             "chart_mode"
@@ -255,7 +244,6 @@ def test_city_gate_pure_geometric_complete_and_primary_secondary() -> None:
     assert cg["status"] == "complete"
     assert cg["missing_inputs"] == []
     gates = {g["direction"]: g for g in cg["candidates"][0]["gates"]}
-    # Facing 午(s, 9): adjacent se(4, 4-9 HeTu) = primary; sw(2) = secondary
     assert gates["southeast"]["gate_type"] == "primary"
     assert gates["southeast"]["gate_type_zh"] == "正城门"
     assert gates["southeast"]["hetu_generation_pair"] is True
@@ -301,7 +289,6 @@ def test_natal_interpretation_timeliness_host_guest_and_lingzheng() -> None:
 
 
 def test_city_gate_shengqi_star_usability() -> None:
-    # Period 8, 315° (巽山乾向): primary gate n (1-6 HeTu) flies 4 forward -> star 9 (生气星) at n -> usable=True
     res = xuankong_natal(
         _natal_req(
             8,
@@ -324,7 +311,6 @@ def test_city_gate_shengqi_star_usability() -> None:
 
 
 def test_subband_and_chart_mode_consistency_and_diyun_and_double_stars() -> None:
-    # Check 0.5° increments across 360°: facing_subband never contradicts chart_mode
     for step in range(720):
         deg = step * 0.5
         res = xuankong_natal(_natal_req(8, deg))
@@ -334,7 +320,6 @@ def test_subband_and_chart_mode_consistency_and_diyun_and_double_stars() -> None
             else:
                 assert cand["facing_subband"] == "jianxiang_replacement"
 
-    # P7 壬山丙向(lower): facing center star = 2 -> (5-2)%9+1 = 4 periods = 80 years
     res_p7 = xuankong_natal(_natal_req(7, 165.0))
     st_p7 = res_p7["candidates"][0]["structure"]
     assert st_p7["diyun"]["facing_center_star"] == 2

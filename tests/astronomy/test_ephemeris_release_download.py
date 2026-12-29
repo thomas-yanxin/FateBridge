@@ -6,8 +6,6 @@ import hashlib
 import io
 import json
 import os
-import subprocess
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -146,18 +144,14 @@ def test_fetch_dataset_downloads_verifies_skips_and_cleans_up_on_mismatch(
     assert paths[0].read_bytes() == payload
     assert len(requested) == 1
 
-    # Second run verifies offline without hitting HTTP.
     dl.fetch_dataset("de440_solar", dest=dest, manifest=manifest)
     assert len(requested) == 1
 
-    # Verify-only passes offline.
     dl.fetch_dataset("de440_solar", dest=dest, verify_only=True, manifest=manifest)
 
-    # Force re-downloads via HTTP.
     dl.fetch_dataset("de440_solar", dest=dest, force=True, manifest=manifest)
     assert len(requested) == 2
 
-    # Corrupt response from server with mismatched Content-Length fails and leaves no partial file.
     bad_dest = tmp_path / "bad-dest"
     monkeypatch.setattr(
         dl.urllib.request,
@@ -168,7 +162,6 @@ def test_fetch_dataset_downloads_verifies_skips_and_cleans_up_on_mismatch(
         dl.fetch_dataset("de440_solar", dest=bad_dest, manifest=manifest)
     assert not (bad_dest / "atlas.bin.gz").exists()
 
-    # Matching Content-Length but corrupt bytes must fail SHA-256 and leave no partial file.
     monkeypatch.setattr(
         dl.urllib.request,
         "urlopen",
@@ -201,7 +194,6 @@ def test_cli_fetch_data_and_module_entry(
     assert payload["datasets"]["de440_solar"]["file_count"] == 1
     assert (tmp_path / "de440-solar" / "de440-solar-record-atlas-v1.bin.gz").is_file()
 
-    # Verify standalone module entry (--verify-only).
     mod_code = fetch_data.main(["de440_solar", "--verify-only"])
     assert mod_code == 0
     mod_out = json.loads(capsys.readouterr().out)
@@ -225,17 +217,14 @@ def test_auto_download_de440_solar_via_env_and_cli_flag(
         {"de440_solar": {"de440-solar-record-atlas-v1.bin.gz": atlas_bytes}},
     )
 
-    # Disabled by default -> returns None without downloading.
     assert de440_solar.resolved_atlas_path(allow_auto_download=True) is None
     assert not (tmp_path / "de440-solar").exists()
 
-    # Enabled via env -> downloads into $FATEBRIDGE_HOME/de440-solar/.
     monkeypatch.setenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", "1")
     resolved = de440_solar.resolved_atlas_path(allow_auto_download=True)
     assert resolved == tmp_path / "de440-solar" / "de440-solar-record-atlas-v1.bin.gz"
     assert resolved.read_bytes() == atlas_bytes
 
-    # Failed download raises EphemerisSourceError("ephemeris_download_failed").
     monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path / "home2"))
     monkeypatch.setattr(
         dl.urllib.request,
@@ -248,7 +237,6 @@ def test_auto_download_de440_solar_via_env_and_cli_flag(
         de440_solar.resolved_atlas_path(allow_auto_download=True)
     assert err.value.reason == "ephemeris_download_failed"
 
-    # CLI --auto-download-ephemeris flag activates ContextVar during tool run.
     observed_flags: list[bool] = []
     monkeypatch.delenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", raising=False)
     monkeypatch.setattr(
@@ -289,7 +277,6 @@ def test_auto_download_de441_and_se1_into_fatebridge_home(
     monkeypatch.delenv("FATEBRIDGE_DE441_DIR", raising=False)
     monkeypatch.delenv("SE_EPHE_PATH", raising=False)
 
-    # DE441: build fake manifest matching all 14 chunks.
     de441_meta = json.loads(
         (
             Path(__file__).resolve().parents[2]
@@ -302,17 +289,14 @@ def test_auto_download_de441_and_se1_into_fatebridge_home(
     }
     _stub_release_manifest(monkeypatch, {"de441": de441_payloads})
 
-    # Boolean "1" without explicit FATEBRIDGE_DE441_DIR does NOT auto-pull 628 MB DE441.
     monkeypatch.setenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", "1")
     assert de441_source.resolved_archive_dir(allow_auto_download=True) is None
 
-    # Explicit "de441" downloads all chunks into $FATEBRIDGE_HOME/de441/.
     monkeypatch.setenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", "de441")
     de441_dir = de441_source.resolved_archive_dir(allow_auto_download=True)
     assert de441_dir == tmp_path / "de441"
     assert all((de441_dir / name).is_file() for name in de441_payloads)
 
-    # SE1: stub Swiss manifest and verify ensure_swiss_ephemeris().
     se1_payload = b"SW-test-se1"
     se1_manifest = {
         "schema_version": 1,
@@ -367,7 +351,7 @@ def test_disabled_auto_download_keeps_ephemeris_and_solar_cache_key_o1(
     original_configured = ephemeris_runtime._configured_path
     ephemeris_runtime.configure_ephemeris_path("")
     try:
-        # 1. With auto-download disabled, repeated Swiss calls must never probe disk.
+
         def fail_probe(*_args: object, **_kwargs: object) -> object:
             raise AssertionError(
                 "Filesystem probe must not run when auto-download is off"
@@ -385,7 +369,6 @@ def test_disabled_auto_download_keeps_ephemeris_and_solar_cache_key_o1(
                     ephemeris_runtime.swe.FLG_SWIEPH,
                 )
 
-        # 2. Repeated solar_term_cache_context calls probe DE440/DE441 once per generation/env.
         de440_probes = 0
         de441_probes = 0
         real_atlas_available = de440_solar.atlas_available
@@ -413,19 +396,16 @@ def test_disabled_auto_download_keeps_ephemeris_and_solar_cache_key_o1(
         assert de440_probes == 1
         assert de441_probes == 1
 
-        # Bumping ephemeris generation invalidates both cached probes.
         ephemeris_runtime.bump_ephemeris_generation()
         solar_model_policy.solar_model_cache_key(year=2026)
         assert de440_probes == 2
         assert de441_probes == 2
 
-        # Clearing DE440 caches invalidates the DE440 probe.
         de440_solar.cache_clear()
         solar_model_policy.solar_model_cache_key(year=2026)
         assert de440_probes == 3
         assert de441_probes == 2
 
-        # Switching auto-download policy invalidates both cached probes.
         with dl.auto_download_ephemeris(False):
             solar_model_policy.solar_model_cache_key(year=2026)
         assert de440_probes == 4
@@ -463,7 +443,6 @@ def test_ensure_dataset_stat_cached_sha256_detects_tamper_symlink_and_manifest_c
     assert dl.ensure_dataset("de440_solar", dest=dest, auto_download=False) == dest
     assert verify_calls == 1
 
-    # Same byte count but tampered bytes must fail SHA-256 verification.
     tampered = b"X" * len(payload)
     target.write_bytes(tampered)
     os.utime(
@@ -472,7 +451,6 @@ def test_ensure_dataset_stat_cached_sha256_detects_tamper_symlink_and_manifest_c
     assert dl.ensure_dataset("de440_solar", dest=dest, auto_download=False) is None
     assert verify_calls == 2
 
-    # Restoring valid bytes passes; monkeypatching manifest invalidates cache dynamically.
     target.write_bytes(payload)
     os.utime(
         target, ns=(target.stat().st_atime_ns + 2000, target.stat().st_mtime_ns + 2000)
@@ -484,7 +462,6 @@ def test_ensure_dataset_stat_cached_sha256_detects_tamper_symlink_and_manifest_c
     )
     assert dl.ensure_dataset("de440_solar", dest=dest, auto_download=False) is None
 
-    # Symlink at target path must be rejected even if it points to valid bytes.
     real_file = tmp_path / "real-atlas.bin.gz"
     real_file.write_bytes(payload)
     target.unlink()

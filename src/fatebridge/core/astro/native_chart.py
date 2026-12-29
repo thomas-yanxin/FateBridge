@@ -209,7 +209,6 @@ def build_native_subject(
         if sidereal
         else 0.0
     )
-    # Fail if a requested quadrant system is undefined unless fallback requested.
     swe_error = getattr(swe, "Error", None)
     house_errors = (
         (swe_error,)

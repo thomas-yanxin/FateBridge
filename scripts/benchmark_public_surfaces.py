@@ -212,7 +212,6 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
 
         import fatebridge
 
-        # Warm the import once outside cold measurements; cold subprocesses spawn clean processes.
         fatebridge.discover()
 
         rows: list[BenchmarkRow] = []

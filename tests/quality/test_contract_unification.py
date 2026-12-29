@@ -34,9 +34,6 @@ from fatebridge.utils.house_systems import HOUSE_SYSTEM_NAME_TO_LETTER
 
 SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
-# Explicit external-standard / numeric string enum literals that legitimately
-# do not start with a lowercase letter (e.g., library identifier "6tail",
-# harmonic/dial angle strings "90"/"45"/"22.5").
 ALLOWED_NON_SNAKE_ENUM_LITERALS: frozenset[str] = frozenset(
     {"6tail", "90", "45", "22.5"}
 )
@@ -248,7 +245,6 @@ def test_output_contracts_strict_snake_case_flat_envelopes_and_unified_astro_ent
 
     assert "liuren" not in LiurenChartOutput.model_fields
 
-    # Vedic varga charts use lowercase d1..d60, never D1..D60.
     vedic_schema = by_name["vedic_chart"].output_model.model_json_schema()
     vedic_props = {
         value
@@ -258,7 +254,6 @@ def test_output_contracts_strict_snake_case_flat_envelopes_and_unified_astro_ent
     assert {"d1", "d9", "d10", "d60"} <= vedic_props
     assert not ({"D1", "D9", "D10", "D60"} & vedic_props)
 
-    # Astrology entity contracts and Jyotish ayanamsa spelling use unified field names.
     for entity_cls in (
         WesternPoint,
         HoraryPlanet,
@@ -275,7 +270,6 @@ def test_output_contracts_strict_snake_case_flat_envelopes_and_unified_astro_ent
             not legacy
         ), f"{entity_cls.__name__} still defines legacy fields: {legacy}"
 
-    # Legacy output compatibility duplicates must stay absent.
     for profile_cls in (ChartProfile, RelationshipProfile):
         legacy_profile_fields = set(profile_cls.model_fields) & {"hsys", "zodiacal"}
         assert (
@@ -374,7 +368,6 @@ def test_universal_batch_subjects_and_context_interoperability_across_16_tools()
     by_id = {entry["id"]: entry["result"] for entry in payload["results"]}
     assert all(entry["ok"] for entry in payload["results"])
 
-    # Flat top-level shapes on single-purpose tools (no legacy wrapper keys)
     assert "ming_gong" in by_id["ziwei"] and "ziwei_birth" not in by_id["ziwei"]
     assert "charts" in by_id["vedic"] and "vedic_chart" not in by_id["vedic"]
     assert "d1" in by_id["vedic"]["charts"] and "D1" not in by_id["vedic"]["charts"]
@@ -385,7 +378,6 @@ def test_universal_batch_subjects_and_context_interoperability_across_16_tools()
     assert "palaces" in by_id["qimen"] and "qimen" not in by_id["qimen"]
     assert "significators" in by_id["horary"] and "horary_chart" not in by_id["horary"]
 
-    # Every tool's returned keys are strict snake_case (except $ref / dynamic data keys)
     for call_id, result in by_id.items():
         if isinstance(result, dict):
             top_keys = [k for k in result if k != "run_metadata"]
@@ -508,7 +500,6 @@ def test_naming_unification_guards() -> None:
     from fatebridge.core.fengshui.models import MingguaRequest
     from fatebridge.services.tool_catalog import get_spec
 
-    # 1. Western house is integer and NatalReference.sect is flat string
     assert WesternPoint.model_fields["house"].annotation is not None
     assert "int" in str(WesternPoint.model_fields["house"].annotation)
     assert "int" in str(ElectionPlanet.model_fields["house"].annotation)
@@ -516,7 +507,6 @@ def test_naming_unification_guards() -> None:
     assert "Literal" in str(NatalReference.model_fields["sect"].annotation)
     assert "sect_label" in NatalReference.model_fields
 
-    # 2. Psychometrics response_diagnostics & no response_validity
     for model in (
         IpipBigFiveOutput,
         JungianTypeOutput,
@@ -526,19 +516,16 @@ def test_naming_unification_guards() -> None:
         assert "response_diagnostics" in model.model_fields
         assert "response_validity" not in model.model_fields
 
-    # 3. Calendar outputs: no person_info on lunar_calendar_time, unified solar_terms
     assert "person_info" not in LunarCalendarTimeOutput.model_fields
     assert "solar_terms" in SolarTermsForYearOutput.model_fields
     assert "solar_terms" in SolarTermTimelineOutput.model_fields
 
-    # 4. Minggua uses effective_birth_year + canonical birth_year; Feng Shui views match; Sukuyo REST route unified
     assert "effective_birth_year" in MingguaRequest.model_fields
     assert "birth_year" in MingguaRequest.model_fields
     assert "annual_stars_details" in get_spec("fengshui_flying_stars").omit_views
     assert "monthly_stars_details" in get_spec("fengshui_flying_stars").omit_views
     assert get_spec("sukuyo_compatibility").rest_path == "/api/sukuyo/compatibility"
 
-    # 5. Discovery: order-invariant shared_profiles, run_batch alias, and clear counts
     summary = fatebridge.discover(detail="summary")
     assert summary["counts"]["mcp_protocol_tools"] == 3
     assert summary["counts"]["mcp_capabilities"] == summary["counts"]["total"]

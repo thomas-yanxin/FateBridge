@@ -127,7 +127,6 @@ def _solve_limb_end_tt(
 
     def _progress(jd: float) -> float:
         delta = (measure_fn(jd) - origin_val) % 360.0
-        # Guard tiny negative jitter near t=start_tt wrapping to ~360.
         if delta > 330.0 and (jd - start_tt) < 0.25:
             delta -= 360.0
         return delta - rem_deg
@@ -275,7 +274,6 @@ def fast_solar_context(
         and prev_rise <= jd_ut1 < next_rise
         and (next_rise - prev_rise) <= _MAX_DIURNAL_SOLAR_SPAN_DAYS
     ):
-        # Local civil weekday (or solar mean fallback) of opening sunrise
         try:
             if local_tz is not None:
                 ry, rm, rd, rh = swe.revjul(prev_rise, swe.GREG_CAL)
@@ -319,7 +317,6 @@ def fast_solar_context(
             }
         )
 
-    # Active day/night arc for Tribhaga Bala
     events = []
     if prev_rise is not None and prev_rise <= jd_ut1:
         events.append((prev_rise, "rise"))
@@ -379,7 +376,6 @@ def compute_panchanga(
     sun = Fraction(sn, sd)
     moon = Fraction(mn, md)
 
-    # 1. Tithi
     elongation = (moon - sun) % 360
     tithi_zero = int(elongation // 12)
     tithi_number = tithi_zero + 1
@@ -396,7 +392,6 @@ def compute_panchanga(
         tithi_zh = f"{'白分' if paksha == 'shukla' else '黑分'}{num_zh}"
         tithi_lord = TITHI_LORDS[pos % 8]
 
-    # 2. Yoga
     lunisolar_sum = (sun + moon) % 360
     yoga_span = Fraction(40, 3)
     yoga_zero = int(lunisolar_sum // yoga_span)
@@ -404,7 +399,6 @@ def compute_panchanga(
     yoga_elapsed = (lunisolar_sum - yoga_start) / yoga_span
     yoga_name, yoga_zh = YOGAS[yoga_zero]
 
-    # 3. Karana
     half_idx = int(elongation // 6)
     karana_start = half_idx * 6
     karana_elapsed = (elongation - karana_start) / 6
@@ -420,7 +414,6 @@ def compute_panchanga(
         karana_name, karana_zh = MOVABLE_KARANAS[(half_idx - 1) % 7]
         karana_kind = "movable"
 
-    # 4. Vara
     weekday_sun0: int | None = None
     opening_date = None
     opening_sunrise = None

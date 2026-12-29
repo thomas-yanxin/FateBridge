@@ -373,13 +373,6 @@ def _encode_json_bytes(payload: object) -> bytes:
     ).encode("utf-8")
 
 
-def _json_response(payload: object) -> Response:
-    return Response(
-        content=_encode_json_bytes(payload),
-        media_type="application/json",
-    )
-
-
 def register_batch_route(app: FastAPI, specs: list[ToolSpec]) -> None:
     """Mount POST /api/batch for stateless multi-subject, multi-tool execution."""
     specs_by_name = {spec.name: spec for spec in specs}

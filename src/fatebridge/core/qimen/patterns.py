@@ -517,7 +517,6 @@ def enrich_qimen_evidence(
             else None
         )
 
-        # Wonder tombs (三奇入墓) & Six-instrument tombs (六仪入墓)
         tombs = [s for s in palace["heaven_stems"] if WONDER_TOMBS.get(s) == trigram]
         palace["wonder_tombs"] = tombs
         for sky in tombs:
@@ -543,7 +542,6 @@ def enrich_qimen_evidence(
                 }
             )
 
-        # Six-instrument punishment (六仪击刑)
         punished = [
             {"xun_head": h, "hidden_stem": s, "punished_branch": b}
             for h, (s, b, t) in PUNISHMENT_BY_HEAD.items()
@@ -579,7 +577,6 @@ def enrich_qimen_evidence(
                 }
             )
 
-        # Stem-pair & combination patterns
         _append_palace_patterns(
             patterns,
             palace=palace,
@@ -595,7 +592,6 @@ def enrich_qimen_evidence(
         for p in board["palaces"]
     }
 
-    # Global structure checks (伏吟, 反吟, 五不遇时, 天显时格)
     outer = [p for p in board["palaces"] if p["trigram"] != "中"]
     day_stem, hour_stem = board["day_ganzhi"][0], board["time_ganzhi"][0]
     stems_order = "甲乙丙丁戊己庚辛壬癸"
@@ -649,7 +645,6 @@ def enrich_qimen_evidence(
             }
         )
 
-    # Annotate auspicious patterns with same-palace conflicts or hour-void constraints
     conflicts_by_palace: dict[str, list[str]] = {}
     for pat in patterns:
         if pat["rule_id"] in CONFLICTING_PATTERN_IDS:
@@ -844,7 +839,6 @@ def _append_palace_patterns(
                     }
                 )
 
-        # Nine Duns (人/神/鬼/风/云/龙/虎遁) + 三诈 + 五假
         if sky == "丁" and door == "休门" and god == "太阴":
             patterns.append(
                 {
@@ -911,7 +905,6 @@ def _append_palace_patterns(
                 }
             )
 
-    # 三诈 & 五假
     wonders = [s for s in palace["heaven_stems"] if s in "乙丙丁"]
     if wonders and door in GOOD_DOORS and god in THREE_DECEPTIONS:
         rule_id, name = THREE_DECEPTIONS[god]

@@ -9,7 +9,6 @@ from fatebridge.core.metaphysics.common import LIUREN_GUIREN_DAY, LIUREN_GUIREN_
 GuirenProfile = Literal["liuren_common_v1", "tanyuan_xieji_v1"]
 DEFAULT_GUIREN_PROFILE: GuirenProfile = "liuren_common_v1"
 
-# 探原·卷上·日贵人歌 / 夜贵人歌 (author explicitly follows 协纪辨方).
 TANYUAN_DAY = dict(zip("甲乙丙丁戊己庚辛壬癸", "未申酉亥丑子丑寅卯巳"))
 TANYUAN_NIGHT = dict(zip("甲乙丙丁戊己庚辛壬癸", "丑子亥酉未申未午巳卯"))
 

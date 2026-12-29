@@ -38,17 +38,14 @@ def test_bazi_compatibility_unknown_hour_invariance_and_no_20pct_cutoff() -> Non
         request=req,
     )
     assert compact_json_bytes(out) <= DEFAULT_PAYLOAD_BUDGET_BYTES
-    # 1990-05-15 year pillar is invariant (庚午), so nayin is settled.
     assert out["nayin_comparison"]["person1_year_nayin"] == "路旁土"
     assert "status" not in out["nayin_comparison"]
 
-    # Day pillar varies (庚辰 vs 辛巳), so non-invariant day synergy stays unset/qualified.
     synergy = out["day_pillar_synergy"]
     assert synergy["status"] == "boundary_ambiguous"
     assert synergy["person1_day_pillar"] is None
     assert len(synergy["candidates"]) == 2
 
-    # Engineering 20% complementarity cutoff must not appear as settled default core.
     elem_comp = out["element_complementarity"]
     assert elem_comp["basis"] == "element_distribution_without_20pct_engineering_cutoff"
     assert "person1_lacks_filled_by_person2" not in elem_comp
@@ -57,7 +54,6 @@ def test_bazi_compatibility_unknown_hour_invariance_and_no_20pct_cutoff() -> Non
 
 def test_bazi_compatibility_lichun_year_sensitivity_in_nayin() -> None:
     specs = {s.name: s for s in get_specs(["bazi_compatibility"])}
-    # 2000-02-04 spans 己卯 (城头土/earth) -> 庚辰 (白蜡金/metal) across 立春.
     req = TwoPersonCompatibilityRequest(
         person1_birth_year=2000,
         person1_birth_month=2,

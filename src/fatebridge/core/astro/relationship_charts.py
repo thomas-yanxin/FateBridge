@@ -371,7 +371,6 @@ def _build_relative_base_chart(
         include_fixed_stars=not is_geocentric,
         high_latitude_fallback=high_latitude_fallback,
     )
-    # note (recast): A derived event uses the same native zodiac, houses, and time basis as a natal chart.
     return {
         key: base_chart[key]
         for key in (

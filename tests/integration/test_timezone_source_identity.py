@@ -128,8 +128,6 @@ def test_factory_zone_cannot_supply_a_defined_offset() -> None:
     ],
 )
 def test_mixed_tzif_clock_types_report_unresolved_offset(zone: str, wall) -> None:
-    # IANA 2026f transitions between -00 and a known station offset.
-    # The stored zero for -00 cannot establish a civil gap or overlap.
     with pytest.raises(PydanticCustomError) as caught:
         resolve_civil_clock(wall, zone)
     assert caught.value.type == "unresolved_timezone_offset"

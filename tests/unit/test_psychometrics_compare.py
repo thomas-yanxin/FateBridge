@@ -44,7 +44,6 @@ def test_psychometrics_compare_ipip_big_five() -> None:
 
 
 def test_psychometrics_compare_jungian_type_letters_and_functions() -> None:
-    # Make person1 high on positive-keyed items (keying=+1 -> I/S/T/J? let's verify deltas & letters)
     p1 = {i: (5 if i % 4 in (1, 2) else 1) for i in range(1, JUNGIAN_ITEMS + 1)}
     p2 = {i: (1 if i % 4 in (1, 2) else 5) for i in range(1, JUNGIAN_ITEMS + 1)}
     req = PsychometricsCompareRequest(
@@ -74,7 +73,6 @@ def test_psychometrics_compare_jungian_type_letters_and_functions() -> None:
 
 
 def test_psychometrics_compare_romantic_competence_quadrants() -> None:
-    # Secure-leaning vs uniform midpoint
     p1 = {
         i: (5 if ((i - 1) // 5) % 2 == 0 else 1) for i in range(1, ROMANTIC_ITEMS + 1)
     }
@@ -138,7 +136,6 @@ def test_psychometrics_compare_enneagram_centers_and_partial() -> None:
     assert pairing["same_dominant_center"] is False
     assert set(pairing["center_deltas"].keys()) == {"gut", "heart", "head"}
 
-    # Partial answers (only items 1..5 for person1)
     partial_req = PsychometricsCompareRequest(
         scale="enneagram",
         person1_answers={"1": 5, "10": 4, "19": 5, "28": 4},

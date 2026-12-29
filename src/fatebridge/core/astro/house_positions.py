@@ -140,9 +140,6 @@ class EclipticHouseProjection:
                     latitude=self._latitude,
                     armc=self.armc,
                     obliquity=self.obliquity,
-                    # A rounded [0,360) float can move an almost-zero input
-                    # enough to cross a T phase boundary near a pole. Preserve
-                    # the supplied binary64 value for the precision solver.
                     longitude=backend_longitude,
                     native_position=position,
                 )
@@ -260,8 +257,6 @@ class EclipticHouseProjection:
                 "boundary_policy": "geometric_phase_plus_forward_offset_not_longitude_cusp_snap",
                 "input_precision_scope": "exact_supplied_binary64_angles_and_rational_derived_longitudes_when_recorded",
                 "maximum_physical_error_arcseconds": None,
-                # The per-chart projector is also consumed by later lots. Keep
-                # those actual calls in the same record rather than truncating.
                 "checks": self._precision_records,
             }
             if self._native_pole_convention:
@@ -370,7 +365,6 @@ def build_ecliptic_house_projection(
     if runtime.swe is None:
         raise ValueError("非单圈宫头的原生落宫投影需要Swiss Ephemeris")
     with runtime.preserve_ephemeris_path():
-        # ARMC is an equatorial Earth-rotation angle, not a sidereal longitude.
         sunshine = house_code in (b"I", b"i")
         options = {"_return_sun_declination": True} if sunshine else {}
         house_result = runtime.ephemeris_call(

@@ -10,7 +10,6 @@ from typing import Literal
 
 LOGGER = logging.getLogger(__name__)
 
-# note (src layout): The developer .env is relative to the checkout root.
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ENV_PATH = PROJECT_ROOT / ".env"
 

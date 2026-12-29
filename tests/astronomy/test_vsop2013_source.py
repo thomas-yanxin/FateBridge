@@ -166,8 +166,6 @@ def test_vsop2013_aa1996_and_de441_default_paths_and_overrides(
     fetch_aa1996.main([])
     assert built_outputs == [("vsop2013", None), ("aa1996", None)]
 
-    # Unset manifest env vars resolve to $FATEBRIDGE_HOME/<model>/manifest.json,
-    # and explicit env vars override that default.
     monkeypatch.delenv(solar.MANIFEST_ENV, raising=False)
     monkeypatch.delenv(aa1996_solar.MANIFEST_ENV, raising=False)
     default_vsop_manifest = custom_home / "vsop2013/manifest.json"
@@ -196,8 +194,6 @@ def test_vsop2013_aa1996_and_de441_default_paths_and_overrides(
         solar._selected()
     assert missing_override.value.reason == "solar_vsop2013_unavailable"
 
-    # DE441 auto-discovers complete chunks in $FATEBRIDGE_HOME/de441, ignores an
-    # absent default dir, and rejects an explicitly configured missing dir.
     monkeypatch.delenv("FATEBRIDGE_DE441_DIR", raising=False)
     assert de441_source.resolved_archive_dir() is None
     assert not de441_source.de441_dir_explicitly_configured()

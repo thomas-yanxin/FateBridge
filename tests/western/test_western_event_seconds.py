@@ -95,7 +95,6 @@ def test_lmt_second_label_is_a_ut1_label_and_not_truncated_to_the_minute() -> No
         clock_basis="local_mean_solar",
         zodiac_type="tropical",
     )
-    # At15E, 01:00:59 LMT is00:00:59 UT1. The UTC label differs by DUT1.
     expected = 2451544.5 + 59 / 86400
     assert abs(subject.julian_day - expected) * 86400 <= 0.0002
     assert receipt["input_wall_datetime"].endswith("01:00:59")

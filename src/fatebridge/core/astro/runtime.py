@@ -27,9 +27,6 @@ def native_ephemeris_errors() -> tuple[type[BaseException], ...]:
     return _native_ephemeris_errors(swe)
 
 
-# Log the first swisseph runtime failure so operators notice a broken ephemeris
-# install instead of silently degrading to the approximation engine. Further
-# failures are suppressed to avoid flooding the logs.
 _SWE_LOG_LOCK = Lock()
 SWE_RUNTIME_FAILURE_LOGGED = False
 

@@ -43,7 +43,6 @@ DOWNGRADED_EPHEMERIS_MODELS: frozenset[str] = frozenset(
         "moshier",
         "mixed",
         MODEL_ID,
-        # note (ephemeris): Bounded DE441 source coverage keeps the downgraded status.
         DE441_MODEL_ID,
         FENGSHUI_APPROXIMATE_EPHEMERIS_MODEL,
         ORBITAL_FALLBACK_EPHEMERIS_MODEL,
@@ -175,8 +174,6 @@ def solar_year_cache_bucket(year: int) -> int:
 
 
 def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
-    # Keys bind immutable packaged source identities or configured native data.
-    # The selected calculation verifies the bytes it uses.
     mode = solar_model_policy()
     if (
         mode == "analytic"
@@ -208,8 +205,6 @@ def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
     ):
         return mode, "native_swiss_runtime"
     if year is not None and mode in {"auto", "de440"} and not de440_selected(year):
-        # Use the native source policy outside the packaged year grid.
-        # Explicit de440 has already rejected an out-of-range year above.
         return mode, "native_outside_packaged_years", *_de441_fallback_cache_token()
     if mode == "vsop2013":
         if (

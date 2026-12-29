@@ -58,7 +58,6 @@ BRANCH_TO_EN: dict[str, str] = {
     "亥": "hai",
 }
 
-# 地支六破 (Six Breaks)
 BRANCH_BREAK_PAIRS: tuple[tuple[str, str], ...] = (
     ("子", "酉"),
     ("午", "卯"),
@@ -71,7 +70,6 @@ BRANCH_BREAKS: dict[str, str] = {
     left: right for a, b in BRANCH_BREAK_PAIRS for left, right in ((a, b), (b, a))
 }
 
-# 通禄暗合 / 通合 (Hidden-Stem Secret Harmonies)
 BRANCH_HIDDEN_COMBINATIONS: dict[frozenset[str], str] = {
     frozenset({"寅", "丑"}): "甲己合土/丙辛合水/戊癸合火（通禄暗合）",
     frozenset({"午", "亥"}): "丁壬合木/甲己合土（通禄暗合）",
@@ -86,7 +84,6 @@ _STEM_COMBINATION_ELEMENT: dict[frozenset[str], str] = {
 _STEM_CLASH_SET: set[frozenset[str]] = {frozenset(pair) for pair in STEM_FOUR_CLASHES}
 _TOMB_BRANCHES: frozenset[str] = frozenset({"辰", "戌", "丑", "未"})
 
-# 拱禄拱贵十组 (《三命通会·拱禄拱贵》)
 _ARCH_LU_GUI_TABLE: dict[tuple[str, str, str], tuple[str, str]] = {
     ("癸", "亥", "丑"): ("arch_lu", "子"),
     ("癸", "丑", "亥"): ("arch_lu", "子"),

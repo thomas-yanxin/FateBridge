@@ -9,15 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
-    AnalysisDateFields,
     AstroHouseValidatorMixin,
     CardinalIngress,
     FateBridgeBaseRequest,
     WesternChartSystemFields,
     apply_place_location,
 )
-from fatebridge.core.requests.western_lifespan import AstroLifespanRequest
-from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.utils.house_systems import TWELVE_HOUSE_SYSTEM_NOTE, HouseSystem
 
@@ -92,37 +89,6 @@ class AstroMundaneRequest(
 
     def service_inputs(self) -> dict[str, object]:
         return self.model_dump(exclude={"analysis_place"})
-
-
-class AstroExtraReturnsRequest(
-    TimeWindowMixin, AnalysisDateFields, AstroLifespanRequest
-):
-    """Request model for the 多重回归 (Saturn/Jupiter/node returns) tool."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=30,
-        default_span_days=3653,
-    )
-    max_returns: int | None = Field(
-        default=None,
-        ge=1,
-        le=500,
-        description="Optional cap on returns_in_window per body when window_start or window_end is set (default null returns all passes in window).",
-    )
-
-    @model_validator(mode="after")
-    def _validate_extra_returns_window_options(self) -> "AstroExtraReturnsRequest":
-        if (
-            self.window_start is None
-            and self.window_end is None
-            and "max_returns" in self.model_fields_set
-        ):
-            raise PydanticCustomError(
-                "invalid_mode_parameters",
-                "max_returns 仅在传入 window_start 或 window_end 时生效，未传时间窗口时不能显式指定",
-                {"path": "max_returns"},
-            )
-        return self
 
 
 class LillyRadicalityContext(BaseModel):
@@ -524,7 +490,6 @@ class WesternEventChartRequest(WesternChartSystemFields, FateBridgeBaseRequest):
         default=None,
         description="起盘地点名称（支持离线地名库自动补全坐标与民用时区）",
     )
-    # horary fields
     category: Literal[
         "general",
         "wealth",
@@ -545,7 +510,6 @@ class WesternEventChartRequest(WesternChartSystemFields, FateBridgeBaseRequest):
     radicality_context: LillyRadicalityContext | None = None
     turned_from_house: int | None = Field(default=None, ge=1, le=12)
     turned_house: int | None = Field(default=None, ge=1, le=12)
-    # election fields
     topic_id: Literal[
         "marriage",
         "business",
@@ -560,7 +524,6 @@ class WesternEventChartRequest(WesternChartSystemFields, FateBridgeBaseRequest):
     ] = "general"
     search_window_hours: int = Field(default=0, ge=0, le=168)
     max_candidate_windows: int | None = Field(default=None, ge=1, le=169)
-    # mundane fields
     ingress_term: CardinalIngress = Field(
         default="vernal_equinox",
         description="Cardinal ingress (mundane_ingress only): vernal_equinox/summer_solstice/autumnal_equinox/winter_solstice",

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import datetime
 
 import pytest
 from pydantic import ValidationError
@@ -71,7 +71,6 @@ def test_reference_almanac_facts_and_purity() -> None:
         )
         assert day["daily_flying_star"]["dun_half"] == zibai["segment"]["dun_half"]
 
-    # Zero prose summary or subjective auspiciousness/advice keys
     all_keys = _walk_keys(res)
     assert not (
         all_keys
@@ -89,7 +88,6 @@ def test_reference_almanac_facts_and_purity() -> None:
 
 def test_jianchu_12_cycle_across_jieqi_month_transitions() -> None:
     """Jianchu advances +1 daily within a solar month and repeats on Jie month transitions."""
-    # February & March 2026 cover 立春 (2026-02-04) and 惊蛰 (2026-03-05)
     res = scan_almanac_window(start_date="2026-02-01", end_date="2026-03-10")
     days = res["days"]
     assert len(days) == 38
@@ -114,10 +112,8 @@ def test_jianchu_12_cycle_across_jieqi_month_transitions() -> None:
         if prev_day["month_pillar"]["branch"] == cur_day["month_pillar"]["branch"]:
             assert cur_jc == (prev_jc + 1) % 12
         else:
-            # 交节重值: both month branch and day branch advance by +1, so Jianchu repeats
             assert cur_jc == prev_jc
 
-    # Check intra_day_jie_transition on 立春 (2026-02-04, early morning -> noon is post-Lichun)
     lichun_day = next(
         d
         for d in days
@@ -154,51 +150,43 @@ def test_28_mansion_continuous_cycle_and_weekday_lock_over_leap_year() -> None:
 
 def test_branch_relations_all_six_types() -> None:
     """Verify clash, combine, trine (peak/arch/complete), harm, punishment, and destruction."""
-    # Scan 12 consecutive days starting 2026-01-01 (covers all 12 earthly branches)
     res = scan_almanac_window(
         start_date="2026-01-01",
         end_date="2026-01-12",
-        subject_year_branch="wu",  # 午
-        subject_day_branch="shen",  # 申
+        subject_year_branch="wu",
+        subject_day_branch="shen",
     )
     by_day_branch = {d["day_pillar"]["branch"]: d for d in res["days"]}
     assert len(by_day_branch) == 12
 
-    # 子 vs 午: clash (六冲); 子 vs 申: trine 水局 peak_pair (半合)
     zi_rel = by_day_branch["子"]["branch_relations"]
     assert zi_rel is not None
     assert zi_rel["subject_year"]["clash"] is True
     assert zi_rel["subject_day"]["trine"] == "水局"
     assert zi_rel["subject_day"]["trine_membership"] == "peak_pair"
 
-    # 未 vs 午: combine (六合)
     wei_rel = by_day_branch["未"]["branch_relations"]
     assert wei_rel is not None
     assert wei_rel["subject_year"]["combine"] is True
 
-    # 丑 vs 午: harm (六害)
     chou_rel = by_day_branch["丑"]["branch_relations"]
     assert chou_rel is not None
     assert chou_rel["subject_year"]["harm"] is True
 
-    # 午 vs 午: self_punishment (自刑)
     wu_rel = by_day_branch["午"]["branch_relations"]
     assert wu_rel is not None
     assert wu_rel["subject_year"]["punishment"] == "self_punishment"
 
-    # 卯 vs 午: destruction (六破)
     mao_rel = by_day_branch["卯"]["branch_relations"]
     assert mao_rel is not None
     assert mao_rel["subject_year"]["destruction"] is True
 
-    # 巳 vs 申: combine (六合) + pair_punishment (相刑) + destruction (六破)
     si_rel = by_day_branch["巳"]["branch_relations"]
     assert si_rel is not None
     assert si_rel["subject_day"]["combine"] is True
     assert si_rel["subject_day"]["punishment"] == "pair_punishment"
     assert si_rel["subject_day"]["destruction"] is True
 
-    # Complete trine (申子辰) and complete three_punishment (寅巳申)
     res_trine = scan_almanac_window(
         start_date="2026-01-01",
         end_date="2026-01-12",
@@ -219,7 +207,6 @@ def test_branch_relations_all_six_types() -> None:
 
 def test_filters_truncation_and_validation_errors() -> None:
     """Verify jianchu_in, exclude_clash_branches, only_solar_term_days, max_days, and error cases."""
-    # Filter by jianchu_in (mix of English slug and Chinese char) + exclude_clash_branches
     req = AlmanacWindowRequest(
         start_date="2026-01-01",
         end_date="2026-03-31",
@@ -239,7 +226,6 @@ def test_filters_truncation_and_validation_errors() -> None:
         assert day["jianchu_12"]["slug"] in {"cheng", "kai"}
         assert day["clash_branch"] not in {"午", "卯"}
 
-    # only_solar_term_days over 2026 (24 solar terms)
     terms_res = scan_almanac_window(
         start_date="2026-01-01",
         end_date="2026-12-31",
@@ -250,7 +236,6 @@ def test_filters_truncation_and_validation_errors() -> None:
     assert terms_res["truncated"] is False
     assert all(d["solar_term_event"] is not None for d in terms_res["days"])
 
-    # Invalid ranges
     with pytest.raises(ValidationError):
         AlmanacWindowRequest(start_date="2026-02-01", end_date="2026-01-31")
     with pytest.raises(ValidationError):
@@ -269,7 +254,6 @@ def test_filters_truncation_and_validation_errors() -> None:
 
 def test_huangdao_12_and_exclude_jianchu_filters() -> None:
     """Verify deterministic Huangdao-12 cycle across month groups plus exclude_jianchu and huangdao_only."""
-    # Check all 6 month-branch groups start Qinglong on exact classical branch
     expected_starts = {
         "寅": "子",
         "申": "子",
@@ -292,7 +276,6 @@ def test_huangdao_12_and_exclude_jianchu_filters() -> None:
         assert hd["is_huangdao"] is True
         assert hd["category"] == "yellow"
 
-    # Full 2026 scan with exclude_jianchu=["破", "wei"] and huangdao_only=True
     req = AlmanacWindowRequest(
         start_date="2026-05-01",
         end_date="2026-05-12",

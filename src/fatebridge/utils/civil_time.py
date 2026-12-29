@@ -122,7 +122,6 @@ def _iso_date_end(value: str) -> int:
     if value[4] == "-":
         if value[5] != "W":
             return 10
-        # YYYY-Www-HH uses a dash separator after the reduced week date.
         return 10 if value[8:9] == "-" and not "0" <= value[10:11] <= "9" else 8
     if value[4] != "W":
         return 8
@@ -164,7 +163,6 @@ def parse_microsecond_iso_datetime(value: str) -> tuple[datetime, int]:
     ):
         hour, minute, digits = reduced.groups()
         unit_seconds = 3600 if minute is None else 60
-        # Keep all scaled digits for the UTC grid calculation below.
         scaled = Context(prec=len(digits) + 4).multiply(
             Decimal("0." + digits), unit_seconds
         )
@@ -201,13 +199,10 @@ def parse_microsecond_iso_datetime(value: str) -> tuple[datetime, int]:
     negative = sign[0] == "-"
 
     if not offset and offset_digits:
-        # Recover the compact zero-second offset too.
         micros = int(offset_digits[:6].ljust(6, "0"))
         offset = timedelta(microseconds=-micros if negative else micros)
         moment = moment.replace(tzinfo=timezone(offset))
 
-    # A positive offset's tail must cancel the wall tail. A negative
-    # offset's tail must add to the wall tail to reach the next microsecond.
     carry = 0
     if negative and offset_tail:
         offset_tail = offset_tail[:-1].translate(NINES_COMPLEMENT) + str(
@@ -413,8 +408,6 @@ class UTCCalendar:
 
     @property
     def date_parts(self) -> tuple[int, int, int]:
-        # Gregorian leap rules repeat exactly every400 years. The remainder
-        # is representable by date even when the actual UTC year is not.
         return gregorian_date_parts(self.ordinal)
 
     @property

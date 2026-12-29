@@ -77,12 +77,7 @@ def project_direction(
             "declination": declination,
             "equatorial_horizontal_norm": horizontal,
         }
-    # Keep the signed raw angle until sector classification, so a tiny
-    # negative angle is not rounded by float addition to exactly360deg.
     if obliquity == 0.0:
-        # The rotation is exactly the identity. A trig round-trip can turn
-        # longitude30 into29.999999999999996 and select the previous house.
-        # Preserve the original angular input, including either side of zero.
         raw_ra = longitude
         declination = latitude
     else:

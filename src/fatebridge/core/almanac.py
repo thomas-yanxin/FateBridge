@@ -67,8 +67,6 @@ from fatebridge.utils.timezones import is_unspecified_local_time, parse_timezone
 
 logger = logging.getLogger(__name__)
 
-# Solar ecliptic longitude (tropical) at which each term occurs.
-# Mapping follows SOLAR_TERM_NAMES order starting at 小寒 = 285°.
 SOLAR_TERM_LONGITUDES = tuple((285 + 15 * i) % 360 for i in range(24))
 
 
@@ -383,7 +381,7 @@ DAY_GANZHI_JDN_OFFSET = 49
 
 _ORIG_EPHEMERIS_CALL = ephemeris_call
 _ORIG_SWE = swe
-_ORIG_SOLAR_TERM_VIA_SWE = None  # bound after _solar_term_utc_via_swe definition
+_ORIG_SOLAR_TERM_VIA_SWE = None
 
 
 class SolarTermProvenance(TypedDict, total=False):
@@ -400,7 +398,6 @@ class SolarTermProvenance(TypedDict, total=False):
 class SolarTerm:
     name: str
     calendar: ZonedCalendar
-    # Retflags/library details remain internal; public records expose provider/model.
     resolution_provider: str = "unknown"
     ephemeris_model: str = "unknown"
     ephemeris_retflags: tuple[int, ...] = ()
@@ -416,8 +413,6 @@ class SolarTerm:
         display_day = self.calendar.utc.julian_day_exact()
         if point.day >= display_day:
             return
-        # Zone transitions, folds and local dates change on the clock grid.
-        # The lower neighbor owns the exact point before a forward rounding.
         lower, _ = point.nominal_calendar_bracket()
         earlier = ZonedCalendar(lower, self.calendar.zone)
         exact = earlier.rule_sample()
@@ -651,8 +646,6 @@ def _solar_term_utc_via_swe(
     refinement_context: tuple[tuple[str, float, float, int], ...] | None = None
 
     def sun_longitude(jd: float) -> float:
-        # Planetary dynamics use TT. A UTC wall-clock JD is not UT1, and an
-        # UT1 root cannot be labelled UTC with revjul().
         native_result = None
         if swe is not None:
             try:
@@ -716,7 +709,6 @@ def _solar_term_utc_via_swe(
             raise EphemerisSourceError("solar_configuration_changed")
         return longitude
 
-    # Find a daily bracket in the target direction from the monthly anchor.
     def wrapped_diff(jd: float) -> float:
         return math.remainder(sun_longitude(jd) - target_longitude, 360.0)
 
@@ -739,13 +731,9 @@ def _solar_term_utc_via_swe(
             else:
                 low, high = previous_jd, jd
                 left, right = previous_diff, current_diff
-            # An exact root on the backward limit still needs its earlier
-            # side, as did an exact first sample in the original full scan.
             if step < 0.0 and current_diff == 0.0:
                 crossing = (jd - 1.0, jd)
                 break
-            # Both directions must produce the same forward crossing bracket,
-            # excluding a sign change across the opposite-side angular wrap.
             if left < 0.0 <= right and right - left < 90.0:
                 crossing = (low, high)
                 break
@@ -755,18 +743,10 @@ def _solar_term_utc_via_swe(
             return None
 
         low, high = crossing
-        # Coarse samples may use another model near a file boundary.
-        # Only the consumed root bracket and refinement may
-        # establish the returned model/flags. Recheck both ends before pinning.
         refining = True
         left, right = wrapped_diff(low), wrapped_diff(high)
         if not left < 0 <= right or right - left >= 90:
             raise RuntimeError("Selected source does not bracket the solar crossing")
-        # A coarse search can retain an earlier .se1 file through its
-        # overlap with the nominal file. Pin one same-epoch source before
-        # refinement, then recheck the bracket under that source. The public
-        # Ren interval and its adjacent guard years fit the built-in preflight.
-        # Use the actual TT bracket for the same policy as its reobserver.
         if models == {"swieph"} and native_solar_source.swiss_solar_context_required(
             (low + high) / 2.0
         ):
@@ -785,7 +765,7 @@ def _solar_term_utc_via_swe(
                 raise RuntimeError(
                     "Refinement source no longer brackets the solar crossing"
                 )
-        for _ in range(48):  # 2^-48 days is well below any needed precision
+        for _ in range(48):
             mid = (low + high) / 2.0
             if mid in (low, high):
                 break
@@ -793,8 +773,6 @@ def _solar_term_utc_via_swe(
                 low = mid
             else:
                 high = mid
-        # The adjacent lower float is still before the numerical crossing.
-        # A rounded midpoint can choose it and publish a pre-crossing boundary.
         resolved_jd = high
         point = TTInstant.from_float(resolved_jd)
         civil_point = solar_term_clock.native_solar_root_point(point)
@@ -830,7 +808,6 @@ def _solar_term_utc_via_swe(
                 )
         return moment
     except EphemerisSourceError:
-        # A selected strict source must not silently become a linear year.
         raise
     except native_ephemeris_errors(
         swe
@@ -1222,8 +1199,6 @@ def _calculate_solar_terms_for_year(
     return tuple(terms)
 
 
-# Preserve the existing cache-maintenance API for callers and tests. The
-# actual cache is keyed by the private data-environment token as well.
 for _cache_attribute in ("cache_clear", "cache_info", "cache_parameters"):
     setattr(
         get_solar_terms_for_year,
@@ -1251,8 +1226,6 @@ def get_solar_term_environment_key(*, year: int | None = None) -> tuple[Any, ...
     """
     if year is None:
         return solar_term_cache_context(swe)
-    # Month boundaries read adjacent years too. Their selected source must
-    # stay in the derived-cache identity even when the input year is outside.
     contexts = []
     for candidate in range(year - 1, year + 2):
         source_year = _solar_term_source_year(candidate, year)
@@ -1298,9 +1271,6 @@ def _adjacent_term_window(moment: datetime, timezone_name: str) -> list[SolarTer
     window = list(get_solar_terms_for_year(year, timezone_name))
     by_name = {term.name: term for term in window}
     key = utc_calendar(local_moment).julian_day_exact()
-    # The current year already brackets ordinary dates. Only the December /
-    # January endpoints can need adjacent-year boundaries; never solve two
-    # unrelated full grids, especially at the civil-year representation ends.
     if key < by_name["小寒"].point.day:
         neighbor, indices = year - 1, (22, 23)
     elif key >= by_name["大雪"].point.day:
@@ -1480,7 +1450,6 @@ def get_lunar_context(
         if civil_datetime is None:
             raise ValueError("名义钟表标签须另附真实民用时刻，不能反推交节瞬间")
         civil_input = civil_datetime
-    # Check the source domain before materializing a bounded Gregorian date.
     if not (
         LUNAR_SUPPORTED_SOLAR_START.toordinal()
         <= label.ordinal
@@ -1531,7 +1500,6 @@ def get_lunar_context(
         if not hour_unknown and "hour" in pillars:
             context["time_ganzhi"] = f"{pillars['hour'][0]}{pillars['hour'][1]}"
             context["meihua"] = derive_meihua_hexagram(
-                # 梅花年月日時取数采用同一农历年、月、日；八字年柱仍以立春分界。
                 year_branch=ZHI[(lunar.year - 4) % 12],
                 lunar_month=lunar.month,
                 lunar_day=lunar.day,
@@ -1593,8 +1561,6 @@ def build_calendar_context(
 
     result: dict[str, Any] = {
         "timezone": timezone_name,
-        # Use the same fractional civil clock consumed by term comparisons.
-        # Truncation here makes opposite sides of a boundary print identically.
         "solar_datetime": (
             date.fromordinal(label.ordinal).isoformat()
             if hour_unknown

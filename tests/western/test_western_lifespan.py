@@ -65,27 +65,20 @@ def _point(longitude: float, sign: str = "aries", **extra) -> dict:
     }
 
 
-# Pure-builder math (exact values).
-
-
 def test_harmonic_multiplies_longitude_mod_360() -> None:
     natal = {
         "sun": _point(40.0),
         "moon": _point(60.0),
     }
     payload = build_harmonic_payload(natal, harmonic=9, orb_limit=2.0)
-    # 40 * 9 = 360 -> 0 ; 60 * 9 = 540 -> 180
     assert payload["positions"]["sun"]["longitude"] == 0.0
     assert payload["positions"]["moon"]["longitude"] == 180.0
-    # 0 vs 180 are 180° apart -> not a conjunction within orb 2.
     assert payload["resonant_conjunctions"] == []
 
 
 def test_harmonic_detects_conjunction_within_orb() -> None:
-    # 10*9=90 ; 11*9=99 -> 9° apart, outside orb 2 but 10 vs 10.5 collapses:
     natal = {"sun": _point(10.0), "moon": _point(10.5)}
     payload = build_harmonic_payload(natal, harmonic=2, orb_limit=2.0)
-    # 10*2=20 ; 10.5*2=21 -> 1° apart -> conjunction.
     assert len(payload["resonant_conjunctions"]) == 1
     assert payload["resonant_conjunctions"][0]["separation_degree"] == 1.0
 
@@ -105,12 +98,10 @@ def test_planetary_ages_table_is_ptolemaic_and_flags_active_band() -> None:
     payload = build_planetary_ages_payload(natal, current_age_years=30.0)
     planets = [band["planet"] for band in payload["bands"]]
     assert planets == ["moon", "mercury", "venus", "sun", "mars", "jupiter", "saturn"]
-    # Age 30 falls in the Sun band (22-41).
     assert payload["active_planet"] == "sun"
     sun_band = next(b for b in payload["bands"] if b["planet"] == "sun")
     assert sun_band["start_age"] == 22.0 and sun_band["end_age"] == 41.0
     assert sun_band["active"] is True
-    # Saturn band is open-ended.
     saturn_band = next(b for b in payload["bands"] if b["planet"] == "saturn")
     assert saturn_band["end_age"] is None
 
@@ -126,7 +117,6 @@ def test_planetary_ages_without_reference_has_no_active_band() -> None:
 
 
 def test_triplicity_rulers_order_by_sect_day() -> None:
-    # Sun in Leo (Fire) by day -> day order: Sun, Jupiter, Saturn.
     natal = {"sun": _point(125.0, sign="leo"), "moon": _point(0.0, sign="aries")}
     payload = build_triplicity_rulers_payload(natal, sect="day")
     assert payload["element"] == "fire"
@@ -138,8 +128,6 @@ def test_triplicity_rulers_order_by_sect_day() -> None:
 
 
 def test_triplicity_rulers_order_by_sect_night() -> None:
-    # Night birth reads the Moon as the sect light; Moon in Taurus (Earth)
-    # -> night order: Moon, Venus, Mars.
     natal = {"sun": _point(0.0, sign="aries"), "moon": _point(40.0, sign="taurus")}
     payload = build_triplicity_rulers_payload(natal, sect="night")
     assert payload["element"] == "earth"
@@ -148,14 +136,12 @@ def test_triplicity_rulers_order_by_sect_night() -> None:
 
 
 def test_triplicity_age_bands_match_reference_default() -> None:
-    # Default max_age_years 75, thirds -> 0-25 / 25-50 / 50-75 (matches Horosa reference).
     natal = {"sun": _point(125.0, sign="leo"), "moon": _point(0.0, sign="aries")}
     payload = build_triplicity_rulers_payload(natal, sect="day")
     assert payload["max_age_years"] == 75.0
     assert payload["division"] == "thirds"
     bands = [(s["start_age"], s["end_age"]) for s in payload["stages"]]
     assert bands == [(0.0, 25.0), (25.0, 50.0), (50.0, 75.0)]
-    # Planetary period years exposed per ruler (Sun=19, Jupiter=12, Saturn=30).
     assert [s["planetary_period_years"] for s in payload["stages"]] == [19, 12, 30]
 
 
@@ -165,7 +151,6 @@ def test_triplicity_halves_division() -> None:
         natal, sect="day", max_age_years=80.0, division="halves"
     )
     bands = [(s["start_age"], s["end_age"]) for s in payload["stages"]]
-    # main 0-40, secondary 40-80, participating spans the whole life.
     assert bands == [(0.0, 40.0), (40.0, 80.0), (0.0, 80.0)]
 
 
@@ -183,7 +168,6 @@ def test_dorothean_triplicity_table_is_canonical() -> None:
 
 
 def test_distributions_first_period_starts_at_ascendant_bound() -> None:
-    # Ascendant at 2° Aries -> Jupiter bound (0-6°), Ptolemy 1°/yr.
     natal = {
         "ascendant": _point(2.0, sign="aries"),
         "midheaven": _point(272.0, sign="capricorn"),
@@ -199,9 +183,7 @@ def test_distributions_first_period_starts_at_ascendant_bound() -> None:
     first = payload["periods"][0]
     assert first["distributor"] == "jupiter"
     assert first["start_age_years"] == 0.0
-    # Asc at 2° in a bound ending at 6° -> 4° of arc -> 4 years at 1°/yr.
     assert abs(first["end_age_years"] - 4.0) < 1e-6
-    # Sun at 20° Aries -> 18° from Asc -> participant contact at age 18.
     contacts = {
         p["planet"]: p["contact_age_years"]
         for period in payload["periods"]
@@ -236,7 +218,6 @@ def test_balbillus_order_sorts_by_longitude_then_rotates() -> None:
         "saturn": 300.0,
     }
     payload = build_balbillus_payload(_seven_planet_natal(lons), start_planet="mercury")
-    # Ascending by longitude is Sun..Saturn; rotated to start at Mercury.
     assert payload["zodiacal_order"] == [
         "mercury",
         "venus",
@@ -261,7 +242,6 @@ def test_keypoints_period_numbers_table() -> None:
 
 
 def test_keypoints_position_number_and_activation() -> None:
-    # Release = Moon at 0° Aries (sign 0). Sun at 60° Gemini (sign 2) -> k = 3.
     natal = _seven_planet_natal(
         {
             "sun": 60.0,
@@ -278,9 +258,7 @@ def test_keypoints_position_number_and_activation() -> None:
     assert sun_pos["position_number"] == 3
     assert sun_pos["period_number"] == 18
     by_age = {row["age"]: row for row in payload["activations"]}
-    # Age 3 = multiple of k(3) -> Sun position-active.
     assert any(x["id"] == "sun" for x in by_age[3]["position_active"])
-    # Age 18 = multiple of Sun's period (18) -> Sun period-active.
     assert any(x["id"] == "sun" for x in by_age[18]["period_active"])
 
 
@@ -295,12 +273,10 @@ def test_yearsystem129_uses_full_small_years_in_balbillus_order() -> None:
         "saturn": 300.0,
     }
     payload = build_yearsystem129_payload(_seven_planet_natal(lons), start_planet="sun")
-    # Full small-years, no exaltation reduction.
     first = payload["periods"][0]
     assert first["planet"] == "sun"
     assert first["duration_years"] == float(BALBILLUS_SMALL_YEARS["sun"])
     assert payload["total_cycle_years"] == 129
-    # Same zodiacal ordering primitive as Balbillus.
     assert payload["zodiacal_order"][0] == "sun"
     assert payload["sequence_model"] == "zodiacal"
 
@@ -308,7 +284,6 @@ def test_yearsystem129_uses_full_small_years_in_balbillus_order() -> None:
 def test_planetary_arc_directs_whole_chart_by_source_arc() -> None:
     natal = {"sun": 10.0, "moon": 100.0, "mars": 200.0}
     progressed = {"sun": 40.0, "moon": 130.0, "mars": 250.0}
-    # arc_source=moon -> arc = 130-100 = 30; every point advances 30°.
     payload = build_planetary_arc_payload(
         natal, progressed, arc_source="moon", orb_limit=1.0
     )
@@ -323,9 +298,6 @@ def test_planetary_arc_with_sun_source_equals_solar_arc() -> None:
     pa = calculate_planetary_arc(**BIRTH, arc_source="sun", **common)
     sa = calculate_timing_tool("solar_arc", **BIRTH, **common)
     assert abs(pa["arc_degrees"] - sa["arc_degrees"]) < 1e-6
-
-
-# Service envelope contract.
 
 
 def test_services_return_envelope_with_snapshot_and_no_error() -> None:
@@ -473,8 +445,6 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
     w_start, w_end = "2025-01-01", "2030-12-31"
     windowed_args = {**BIRTH, "window_start": w_start, "window_end": w_end}
 
-    # All 10 time-indexed lifespan tools accept window_start/window_end, deliver <= 16 KB,
-    # and un-omit filtered sub-arrays via default_omit_resolver where applicable.
     windowed_expectations = [
         ("lunar_phase_progressions", "phase_ingresses"),
         ("bounds_directions", "periods"),
@@ -508,7 +478,6 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
             for sp in delivered["periods"][0]["subperiods"]:
                 assert sp["end_date"] >= w_start and sp["start_date"] <= w_end
         elif tool_name == "persian_directions":
-            # BIRTH (1995) in 2025-2030 is ages 29.5..35.6; verify window filter ran cleanly
             for row in delivered["aspects"]:
                 assert w_start <= row["date"] <= w_end
             assert delivered["aspect_count"] == len(delivered["aspects"])
@@ -520,7 +489,6 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
             for row in delivered[timeline_key]:
                 assert w_start <= row["peak_at"][:10] <= w_end
 
-    # Explicit max_hits=40 caps planetary_arc_directions <= 16 KiB and surfaces truncation signals.
     pa_spec = SPECS["western_lifespan_technique"]
     pa_capped_req = pa_spec.request_model.model_validate(
         {**windowed_args, "technique": "planetary_arc_directions", "max_hits": 40}
@@ -532,7 +500,6 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
     assert pa_capped_del["aspect_events_truncated"] is True
     assert "hits_truncated" in pa_capped_del["run_metadata"]["warnings"]
 
-    # Pre-birth window returns empty [] cleanly (never None).
     pre_birth_args = {**BIRTH, "window_start": "1950-01-01", "window_end": "1960-01-01"}
     for tool_name, timeline_key in windowed_expectations:
         req = spec.request_model.model_validate(
@@ -542,7 +509,6 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
         delivered = deliver_response(raw, spec=spec, request=req)
         assert delivered[timeline_key] == []
 
-    # Every western_lifespan / specialized chart tool publishes evidence_views including natal_reference.
     for tool_name in ("western_specialized_chart", "western_lifespan_technique"):
         views = evidence_views(SPECS[tool_name]) or {}
         assert "natal_reference" in views
@@ -592,7 +558,6 @@ def test_planetary_arc_angles_fast_and_complete_over_50_years() -> None:
         assert res_50yr["aspect_events_truncated"] is True
         assert res_50yr["aspect_events_total_count"] > 40
 
-        # Verify Naibod-in-RA snapshot parity and angular precision < 0.001° on sample hits.
         for ev in res_50yr["aspect_events"][:10]:
             t_peak = datetime.strptime(ev["peak_at"], "%Y-%m-%dT%H:%M:%SZ").replace(
                 tzinfo=timezone.utc
@@ -797,10 +762,6 @@ def test_planetary_arc_fast_path_matches_fallback_across_epochs_and_latitudes(
 def test_balbillus_matches_source_exaltation_and_129_subperiod_shares(
     planet: str, exaltation: float, years: int, distance: int, fraction: float | int
 ) -> None:
-    # Independent literal controls for the selected continuous-angle reading:
-    # CCAG VIII.4 (1921), p237.16-28 and p238.1-2:
-    # https://archive.org/download/ccagtome-08-part-3/CCAGTome08Part4.pdf
-    # Full small years at exaltation, half at the opposite degree.
     natal = {
         name: {"longitude": longitude}
         for name, longitude in (
@@ -818,9 +779,6 @@ def test_balbillus_matches_source_exaltation_and_129_subperiod_shares(
     first = result["periods"][0]
     assert first["planet"] == planet
     assert first["duration_years"] == years * fraction
-    # The critical edition corrects the manuscript total 119 to 129 and Sun 119
-    # to 19 in note 24. Each parent gives its own period these seven proportions;
-    # no child's separately reduced duration or final filler enters this rule.
     source_years = {
         "sun": 19,
         "moon": 25,
@@ -865,8 +823,6 @@ def test_harmonic_product_keeps_the_supplied_coordinate_on_its_side_of_each_sign
 
 
 def test_harmonic_conjunction_orb_uses_the_product_before_float_display() -> None:
-    # 1.6 is a binary double above the exact decimal; the exact separation
-    # of these supplied values times 20 exceeds 2, although float products tie.
     result = build_harmonic_payload(
         {"sun": {"longitude": 1.5}, "moon": {"longitude": 1.6}},
         harmonic=20,
@@ -1027,10 +983,6 @@ def test_derived_calculations_reach_all_three_transports(
         assert not calculation["reduction_model"]["fitted_offsets_used"]
         assert "whole_procedure_certified" not in calculation["reduction_model"]
     if tool == "zodiacal_releasing":
-        # Independent Kerykeion 6.0.5 natal factories agree on Can/Leo and
-        # Lib/Lib. Brennan/Schaim episode 192 fixes Fortune as angular reference
-        # and shifts only same-sign Spirit. Kerykeion's missing shift and its
-        # tropical-year convention are not used as the historical rule oracle.
         calculation = outputs[0]
         spirit = calculation["spirit"]
         fortune, natal_spirit, origin, peaks, relative, phase = {
@@ -1076,8 +1028,6 @@ def test_derived_calculations_reach_all_three_transports(
         assert first["relative_sign_index"] == relative
         assert first["phase"] == phase
         assert first["is_peak_period"] == (phase == "angular")
-        # Published 20x360 days from the physical birth instant. A civil-time
-        # addition used to add an hour when the historical DST offset changed.
         source_boundary = {
             1990: "2010-02-01T14:30:00+08:00",
             1984: "2003-10-02T05:30:00+10:00",

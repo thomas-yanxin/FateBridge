@@ -96,11 +96,6 @@ def _client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     return TestClient(api_module.app)
 
 
-# ---------------------------------------------------------------------------
-# 1. Shared Engine Tests
-# ---------------------------------------------------------------------------
-
-
 def test_shared_engine_list_and_score_contract() -> None:
     spec = ScaleSpec(
         scale_id="mini_test",
@@ -142,11 +137,6 @@ def test_shared_engine_list_and_score_contract() -> None:
     assert dim["prorated_sum"] == 15.0
     assert dim["mean"] == 5.0
     assert dim["missing_item_ids"] == [3]
-
-
-# ---------------------------------------------------------------------------
-# 2. Jungian Type (32-item) Tests
-# ---------------------------------------------------------------------------
 
 
 def _jungian_answers_for_type(type_code: str, high_val: int = 5) -> dict[int, int]:
@@ -247,7 +237,6 @@ def test_jungian_all_16_types_and_grant_stacks(
 
 
 def test_jungian_ties_clarity_bands_and_proration() -> None:
-    # All 3s -> complete tie across all 4 axes (XXXX, 16 candidates, no Grant stack).
     all_mid = score_jungian_type({i: 3 for i in range(1, 33)})
     assert all_mid["ie_classification"] == "tie"
     assert all_mid["type_code"] == "XXXX"
@@ -273,12 +262,9 @@ def test_jungian_ties_clarity_bands_and_proration() -> None:
         assert all_mid["engineering_indices"]["clarity_bands"][axis] == "tie"
         assert all_mid["dichotomies"][axis]["polarity_score"] == 0.0
 
-    # Single-axis tie on ie, slight/moderate/clear on sn/tf/jp.
-    answers = _jungian_answers_for_type(
-        "ENFP", high_val=4
-    )  # mean=4.0 -> clear (margin 1.0)
+    answers = _jungian_answers_for_type("ENFP", high_val=4)
     for item in ITEMS_BY_AXIS["ie"]:
-        answers[item.item_id] = 3  # tie on ie -> XNFP
+        answers[item.item_id] = 3
     one_tie = score_jungian_type(answers)
     assert one_tie["ie_classification"] == "tie"
     assert one_tie["type_code"] == "XNFP"
@@ -288,7 +274,6 @@ def test_jungian_ties_clarity_bands_and_proration() -> None:
     assert one_tie["cognitive_function_stack"] is None
     assert one_tie["engineering_indices"]["clarity_bands"]["sn"] == "clear"
 
-    # Proration: 6/8 on ie (prorated), 5/8 on jp (insufficient -> type_code=None).
     partial_ans = _jungian_answers_for_type("INTJ", high_val=5)
     for item in ITEMS_BY_AXIS["ie"][6:]:
         del partial_ans[item.item_id]
@@ -306,17 +291,11 @@ def test_jungian_ties_clarity_bands_and_proration() -> None:
     assert partial["cognitive_function_stack"] is None
     assert partial["temperament_code"] == "NT"
 
-    # Partial with a scored axis tied -> has_tie is True (Kleene OR).
     partial_tie_ans = dict(partial_ans)
     for item in ITEMS_BY_AXIS["sn"]:
         partial_tie_ans[item.item_id] = 3
     partial_tie = score_jungian_type(partial_tie_ans)
     assert partial_tie["has_tie"] is True
-
-
-# ---------------------------------------------------------------------------
-# 3. Romantic Competence (30-item) Tests
-# ---------------------------------------------------------------------------
 
 
 def _romantic_answers_by_dim(
@@ -340,7 +319,6 @@ def test_romantic_competence_items_and_quadrants() -> None:
         assert list_romantic_competence_items(dimension=dim)["item_count"] == 6
     assert list_romantic_competence_items()["item_count"] == 30
 
-    # Secure quadrant: security=5, intimacy=5 -> anxiety=1.0, avoidance=1.0, dist=0.0
     sec_ans = _romantic_answers_by_dim(
         {
             "attachment_security": 5,
@@ -387,7 +365,6 @@ def test_romantic_competence_items_and_quadrants() -> None:
         "boundary_autonomy",
     ]
 
-    # Preoccupied: low security (1 -> anxiety=5), high intimacy (5 -> avoidance=1)
     pre_ans = _romantic_answers_by_dim(
         {
             "attachment_security": 1,
@@ -403,7 +380,6 @@ def test_romantic_competence_items_and_quadrants() -> None:
     assert pre["attachment_model"]["avoidance_margin"] == 2.0
     assert pre["engineering_indices"]["distance_from_secure_origin"] == 4.0
 
-    # Dismissing avoidant: high security (5 -> anxiety=1), low intimacy (1 -> avoidance=5)
     dis_ans = _romantic_answers_by_dim(
         {
             "attachment_security": 5,
@@ -418,7 +394,6 @@ def test_romantic_competence_items_and_quadrants() -> None:
         == "dismissing_avoidant"
     )
 
-    # Fearful avoidant: low security (1 -> anxiety=5), low intimacy (1 -> avoidance=5)
     fear_ans = _romantic_answers_by_dim({dim: 1 for dim in ROMANTIC_DIMENSION_ORDER})
     fear = score_romantic_competence(fear_ans)
     assert fear["attachment_model"]["quadrant"] == "fearful_avoidant"
@@ -427,11 +402,10 @@ def test_romantic_competence_items_and_quadrants() -> None:
     )
     assert fear["engineering_indices"]["overall_index_100"] == 0.0
 
-    # Borderline: single axis on midpoint (anxiety=3.0, avoidance=2.0 -> 2 candidates)
     border_pair_ans = _romantic_answers_by_dim(
         {
-            "attachment_security": 3,  # anxiety=3.0
-            "intimacy_openness": 4,  # avoidance=2.0
+            "attachment_security": 3,
+            "intimacy_openness": 4,
             "communication_repair": 4,
             "empathy_attunement": 4,
             "boundary_autonomy": 4,
@@ -442,7 +416,6 @@ def test_romantic_competence_items_and_quadrants() -> None:
     assert border_pair["is_borderline"] is True
     assert border_pair["candidate_quadrants"] == ["secure", "preoccupied"]
 
-    # Borderline: both axes on midpoint 3.0 -> all 4 quadrants & straightlined diagnostics
     border_ans = _romantic_answers_by_dim({dim: 3 for dim in ROMANTIC_DIMENSION_ORDER})
     border_res = score_romantic_competence(border_ans)
     assert border_res["attachment_model"]["quadrant"] == "borderline"
@@ -465,7 +438,6 @@ def test_romantic_competence_items_and_quadrants() -> None:
 
 def test_romantic_competence_proration_and_insufficient() -> None:
     ans = _romantic_answers_by_dim({dim: 4 for dim in ROMANTIC_DIMENSION_ORDER})
-    # 5/6 on attachment_security -> prorated; 4/6 on boundary_autonomy -> insufficient
     del ans[ROMANTIC_ITEMS_BY_DIMENSION["attachment_security"][5].item_id]
     for item in ROMANTIC_ITEMS_BY_DIMENSION["boundary_autonomy"][4:]:
         del ans[item.item_id]
@@ -489,7 +461,6 @@ def test_romantic_competence_proration_and_insufficient() -> None:
     assert res["composite"]["unscored_dimensions"] == ["boundary_autonomy"]
     assert res["engineering_indices"]["overall_mean"] is None
 
-    # Kleene OR for is_borderline when one attachment axis is missing.
     anx_only_non_mid = _romantic_answers_by_dim(
         {dim: 4 for dim in ROMANTIC_DIMENSION_ORDER}
     )
@@ -511,11 +482,6 @@ def test_romantic_competence_proration_and_insufficient() -> None:
     assert res_true_borderline["attachment_model"]["is_borderline"] is True
 
 
-# ---------------------------------------------------------------------------
-# 4. Enneagram (45-item) Tests
-# ---------------------------------------------------------------------------
-
-
 def _enneagram_answers_by_type(scores: dict[int, int]) -> dict[int, int]:
     answers: dict[int, int] = {}
     for type_num in range(1, 10):
@@ -533,8 +499,6 @@ def test_enneagram_items_and_full_profile() -> None:
         assert list_enneagram_items(type_key=type_key)["item_count"] == 5
     assert list_enneagram_items()["item_count"] == 45
 
-    # Primary=4 (5.0), right wing 5 (4.0) > left wing 3 (2.0) -> 4w5;
-    # gut top = 9 (4.4), heart top = 4 (5.0), head top = 5 (4.0) -> Tritype 495.
     ans = _enneagram_answers_by_type(
         {
             1: 2,
@@ -548,7 +512,6 @@ def test_enneagram_items_and_full_profile() -> None:
             9: 4,
         }
     )
-    # Bump type 9 slightly by +2 raw points (mean 4.4)
     t9_items = ITEMS_BY_TYPE["type_9"]
     ans[t9_items[0].item_id] = 5
     ans[t9_items[1].item_id] = 5
@@ -560,7 +523,7 @@ def test_enneagram_items_and_full_profile() -> None:
     assert res["primary_type"] == 4
     assert res["primary_type_candidates"] == [4]
     assert res["has_primary_tie"] is False
-    assert res["top_margin"] == 0.6  # 5.0 - 4.4
+    assert res["top_margin"] == 0.6
 
     assert res["wing"]["wing_type"] == 5
     assert res["wing"]["wing_code"] == "4w5"
@@ -588,7 +551,7 @@ def test_enneagram_items_and_full_profile() -> None:
     assert abs(ips_sum - 1.0) < 0.005
     assert abs(z_sum) < 0.005
     assert [row["type_number"] for row in res["ranking"]][:3] == [4, 9, 5]
-    assert res["profile_differentiation"] == 4.0  # 5.0 - 1.0
+    assert res["profile_differentiation"] == 4.0
     assert res["response_diagnostics"]["answered_count"] == 45
     assert res["response_diagnostics"]["is_straightlined"] is False
 
@@ -622,7 +585,6 @@ def test_enneagram_items_and_full_profile() -> None:
 
 
 def test_enneagram_wing_wraparound_ties_and_proration() -> None:
-    # Wrap 9 -> 1 (9w1) and 1 -> 9 (1w9).
     ans_9w1 = _enneagram_answers_by_type({i: 2 for i in range(1, 10)})
     ans_9w1.update(
         _enneagram_answers_by_type(
@@ -646,7 +608,6 @@ def test_enneagram_wing_wraparound_ties_and_proration() -> None:
     assert res_1w9["wing"]["wing_type"] == 9
     assert res_1w9["wing"]["wing_code"] == "1w9"
 
-    # Balanced wing when left == right.
     ans_bal = _enneagram_answers_by_type(
         {1: 5, 9: 3, 2: 3, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1, 8: 1}
     )
@@ -656,7 +617,6 @@ def test_enneagram_wing_wraparound_ties_and_proration() -> None:
     assert res_bal["wing"]["wing_code"] is None
     assert res_bal["wing"]["wing_candidates"] == [2, 9]
 
-    # Flat profile -> lossless tie across all 9 types, z_score == 0.0.
     flat = score_enneagram({i: 3 for i in range(1, 46)})
     assert flat["primary_type"] is None
     assert flat["has_primary_tie"] is True
@@ -668,7 +628,6 @@ def test_enneagram_wing_wraparound_ties_and_proration() -> None:
     assert flat["response_diagnostics"]["is_straightlined"] is True
     assert all(flat["types"][k]["z_score"] == 0.0 for k in TYPE_ORDER)
 
-    # Two-way primary tie + tied tritype ordering permutations
     tie_45_ans = _enneagram_answers_by_type(
         {1: 2, 2: 2, 3: 2, 4: 5, 5: 5, 6: 2, 7: 2, 8: 2, 9: 3}
     )
@@ -693,7 +652,6 @@ def test_enneagram_wing_wraparound_ties_and_proration() -> None:
         == "Apache-2.0"
     )
 
-    # Proration: 4/5 on type_1 -> prorated; 3/5 on type_2 -> insufficient.
     partial_ans = dict(ans_1w9)
     del partial_ans[ITEMS_BY_TYPE["type_1"][4].item_id]
     del partial_ans[ITEMS_BY_TYPE["type_2"][3].item_id]
@@ -706,11 +664,6 @@ def test_enneagram_wing_wraparound_ties_and_proration() -> None:
     assert partial["primary_type"] is None
     assert partial["has_primary_tie"] is None
     assert partial["ranking"] == []
-
-
-# ---------------------------------------------------------------------------
-# 5. Request Validation, Services & Transport Parity (REST / MCP / CLI)
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -794,7 +747,6 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
         spec = catalog_by_name[tool_name]
         assert spec.output_model is not None
 
-        # REST list_items + full score
         rest_list = client.post(
             rest_path, params={"include": "*"}, json={"action": "list_items"}
         )
@@ -840,7 +792,6 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
         )
         _assert_strict_snake_case_keys(rest_full_body)
 
-        # CLI parity
         assert cli_run([tool_name, "--action", "list_items", "--include", "*"]) == 0
         cli_list_body = json.loads(capsys.readouterr().out)
         assert cli_list_body["item_count"] == item_total
@@ -923,7 +874,6 @@ def test_wave5_psychometrics_norms_and_unavailable_fields() -> None:
     assert enn["norms_available"] is False
     assert enn["z_score_basis"] == "within_person_ipsative"
 
-    # Omit attachment_security items -> dependent attachment_model & overall indices listed in unavailable_fields
     rc_ans = {
         item.item_id: 4
         for dim, items in RC_ITEMS.items()

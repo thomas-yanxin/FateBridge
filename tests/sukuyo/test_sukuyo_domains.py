@@ -371,7 +371,6 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
     )
     assert req.birth_year == 1990 and req.target_year == 2024 and req.urgent is True
 
-    # 1. Urgent Ryohan inversion wired into assess_activity (2024-09-10: lunar 8/8, in_ryohan, 危->斗=壊)
     urgent_res = fatebridge.run(
         "suzhan",
         analysis_year=2024,
@@ -397,7 +396,6 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
         for r in sanjiu_rules
     )
 
-    # 2. 甘露 inverted + 罗刹 explicitly preserved in Ryohan (2024-09-05 & 2024-09-06)
     rasetsu_day = fatebridge.run(
         "suzhan",
         analysis_year=2024,
@@ -448,7 +446,6 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
         for r in ganro_rules
     )
 
-    # 3. Leap month with leap_month_policy="unresolved" guards Ryohan
     leap_res = fatebridge.run(
         "suzhan",
         analysis_year=2025,
@@ -463,7 +460,6 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
     assert leap_res["sukuyo"]["ryohan"]["in_ryohan"] is None
     assert leap_res["sukuyo"]["activity_assessment"]["ryohan_applied"] is False
 
-    # 4. suzhan via run_batch with subject_mode="date_clock"
     catalog = {spec.name: spec for spec in all_catalog()}
     suzhan_batch = BatchRequest.model_validate(
         {
@@ -501,7 +497,6 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
 def test_wave3_suzhan_place_timezone_and_pre_cny_kuyou_error() -> None:
     import fatebridge
     from fatebridge.core.requests.divination import SuZhanRequest
-    from fatebridge.utils.errors import ParameterError
 
     req_ny = SuZhanRequest.model_validate(
         {

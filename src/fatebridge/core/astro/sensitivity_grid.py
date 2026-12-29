@@ -27,7 +27,7 @@ class RecordedBirthSample:
     @property
     def tt(self) -> TTInstant:
         point = self.epoch.time.tt
-        assert point is not None  # PhysicalEpoch requires TT.
+        assert point is not None
         return point
 
     @property
@@ -39,8 +39,6 @@ class RecordedBirthSample:
         if label is None:
             return None
         if self.epoch.utc_is_leap_second:
-            # Both sides of an insertion share this nominal limit. The
-            # continuous nondecreasing extension holds it for all of :60.
             following_ordinal = date.fromisoformat(label[:10]).toordinal() + 1
             return CivilPoint(UTCCalendar(following_ordinal, 0).julian_day_exact())
         return utc_point_from_tt(self.tt)
@@ -78,7 +76,7 @@ def shift_civil_recorded_sample(
         label = utc_calendar(center.epoch.utc_datetime).shifted(offset)
     else:
         source = center.epoch.source_calendar
-        assert source is not None  # A forward civil center has a source calendar.
+        assert source is not None
         label = source.as_calendar().shifted(offset)
     if label.ordinal >= date(1972, 1, 1).toordinal() and utc_clock(label).tt == tt:
         return civil_recorded_sample(label)
@@ -133,7 +131,7 @@ def recorded_birth_grid(
         if anchor is not None and anchor.year >= 1972:
             ordinary = anchor + timedelta(seconds=30 * index)
             ordinary_tt = utc_clock(ordinary).tt
-            assert ordinary_tt is not None  # From a modern ordinary UTC label.
+            assert ordinary_tt is not None
             if (
                 start < ordinary_tt.days < stop
                 and ordinary != nominal.epoch.utc_datetime
@@ -146,9 +144,6 @@ def recorded_birth_grid(
                     PhysicalEpoch.from_tt(TTInstant(point))
                 )
 
-    # The start-anchored modern label schedule can cross a +1 second
-    # insertion. Optional subdivision points can move within that pair to
-    # avoid requiring a :60 sample solely to satisfy the cadence cap.
     ordered = sorted(points)
     for left, right in zip(ordered, ordered[1:]):
         if right - left <= CADENCE:

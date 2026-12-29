@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator
 from typing import Any
 
@@ -92,11 +91,6 @@ def _assert_default_vs_full_invariants(
         ), f"{label}: {omitted_path!r} missing in include=['*']"
 
 
-# ---------------------------------------------------------------------------
-# 82-Tool & 6-Mode Isomorphism, `omitted_fields`, Hygiene & <=10 KiB Budget
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("tool_name", ALL_TOOL_NAMES)
 def test_all_tools_default_vs_full_budget_and_hygiene(
     tool_name: str,
@@ -129,11 +123,6 @@ def test_supplemental_modes_default_vs_full_budget_and_hygiene(
     assert default_out.ok, f"{case_id} default failed: {default_out.payload}"
     assert full_out.ok, f"{case_id} include=['*'] failed: {full_out.payload}"
     _assert_default_vs_full_invariants(case_id, default_out.payload, full_out.payload)
-
-
-# ---------------------------------------------------------------------------
-# Evidence Views & Wildcard `default_omit` Restoration
-# ---------------------------------------------------------------------------
 
 
 def test_all_tools_evidence_views_and_wildcard_default_omit(
@@ -224,11 +213,6 @@ def test_all_tools_evidence_views_and_wildcard_default_omit(
         assert wildcard_path not in (
             restored.payload["run_metadata"].get("omitted_fields") or []
         )
-
-
-# ---------------------------------------------------------------------------
-# 5-Surface Delivery Parity (default / view / dotted / * / fields)
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -352,11 +336,6 @@ async def test_five_surface_delivery_parity_across_modes(
                 }
 
 
-# ---------------------------------------------------------------------------
-# Scope Parameters & Explicit `*_total_count` Bounds
-# ---------------------------------------------------------------------------
-
-
 def _iter_dict_nodes_with_ancestors(
     obj: Any,
     prefix: str = "",
@@ -421,7 +400,6 @@ def test_astro_and_western_scope_limits_and_total_counts(
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,
 ) -> None:
-    # 1. astrology_chart max_aspects
     astro_base = augmented_inputs_for("astrology_chart", all_tool_specs)
     astro_full = call_python_run(
         "astrology_chart", astro_base, as_of=e2e_as_of, include=["*"]
@@ -441,7 +419,6 @@ def test_astro_and_western_scope_limits_and_total_counts(
         astro_full.payload["aspects"]
     )
 
-    # 2. transit_chart window (1d vs 90d valid, >366d default -> 422) & max_hits (2 vs all, 0/201 -> 422)
     tr_base = augmented_inputs_for("transit_chart", all_tool_specs)
     tr_1 = call_python_run(
         "transit_chart",
@@ -490,7 +467,6 @@ def test_astro_and_western_scope_limits_and_total_counts(
         )
         assert not err.ok and err.status_code == 422
 
-    # 3. western_event_chart(election) search_window_hours (0 vs 24 valid, -1/169 -> 422)
     el_base = {
         **augmented_inputs_for("western_event_chart", all_tool_specs),
         "event_kind": "election",
@@ -522,7 +498,6 @@ def test_astro_and_western_scope_limits_and_total_counts(
         )
         assert not err.ok and err.status_code == 422
 
-    # 4. orb_limit & max_age_years monotonic scope & boundaries
     base = augmented_inputs_for("western_lifespan_technique", all_tool_specs)
     for tech in (
         "planetary_arc_directions",
@@ -611,7 +586,6 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,
 ) -> None:
-    # bazi_timing(scope=yearly) window span (<= 20 years)
     yt_base = {**augmented_inputs_for("bazi_timing", all_tool_specs), "scope": "yearly"}
     y0 = int(yt_base["analysis_year"])
     assert call_python_run(
@@ -626,7 +600,6 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     )
     assert not yt_err.ok and yt_err.status_code == 422
 
-    # bazi_timing(scope=monthly) window span (<= 36 months)
     mt_base = {
         **augmented_inputs_for("bazi_timing", all_tool_specs),
         "scope": "monthly",
@@ -659,7 +632,6 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
         )
         assert not err.ok and err.status_code == 422
 
-    # bazi_timing(scope=daily) window span (<= 31 days; under day_rollover_at_23 civil 23:00..23:59 overlaps next day)
     dt_base = {**augmented_inputs_for("bazi_timing", all_tool_specs), "scope": "daily"}
     assert (
         len(
@@ -712,7 +684,6 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     )
     assert not err.ok and err.status_code == 422
 
-    # solar_terms_for_year jieqis filter
     st = call_python_run(
         "solar_terms_for_year",
         {"analysis_year": 2026, "jieqis": ["立春", "春分"]},
@@ -776,7 +747,6 @@ def test_audit_and_business_array_union_and_nested_omit_precedence(
     encoded_planets = encode_columnar(audit_only.payload["planets"])
     assert decode_columnar(encoded_planets) == audit_only.payload["planets"]
 
-    # Nested-omit precedence in _omit_node
     sample = {
         "dayun": [
             {"index": 1, "pillar": "甲子", "verses": ["v1"]},
@@ -803,7 +773,6 @@ def test_audit_and_business_array_union_and_nested_omit_precedence(
     assert both_included == sample
     assert none_omitted == []
 
-    # Including only child path without omitted parent list must not leak unlabelled shells.
     no_shells, parent_omitted = prune_omitted_paths(
         sample,
         default_omit=("dayun", "dayun.*.verses"),
@@ -812,6 +781,5 @@ def test_audit_and_business_array_union_and_nested_omit_precedence(
     assert "dayun" not in no_shells
     assert parent_omitted == ["dayun"]
 
-    # Explicit fields projection of child path works directly.
     explicit = project_fields(sample, ["dayun.*.verses"])
     assert explicit == {"dayun": [{"verses": ["v1"]}, {"verses": ["v2"]}]}

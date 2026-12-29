@@ -72,9 +72,6 @@ def solve_light_cone(
             and math.nextafter(lower.epoch, math.inf) == upper.epoch
         ):
             break
-        # Use the same exact source differences as the sign test. Subtracting
-        # an independently rounded distance/c from observation can miss a fine
-        # elapsed-epoch root by many ULPs. Rationalize F before updating e.
         denominator = LIGHT_SPEED_AU_DAY_EXACT * (
             Fraction(distance) + LIGHT_SPEED_AU_DAY_EXACT * delay
         )

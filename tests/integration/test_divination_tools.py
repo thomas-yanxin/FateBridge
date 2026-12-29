@@ -264,14 +264,12 @@ def test_calculate_liuyao_analysis_time_casts_when_no_hexagram_supplied() -> Non
     装卦，而不是返回一个与时刻无关的固定演示卦。"""
     result = calculate_liuyao_analysis(**_ANALYSIS_CLOCK)
 
-    # 2028-04-06 09:33 +08:00 的时间起卦：本卦地水师(010000)、动6爻、之卦山水蒙(010001)。
     assert result["current_code"] == "010000"
     assert result["changed_code"] == "010001"
     assert result["moving_lines"] == [6]
     assert result["current_hexagram"]["name"] == "地水师"
     assert result["changed_hexagram"]["name"] == "山水蒙"
     assert result["cast"]["method"] == "time_meihua"
-    # 2028-04-06 日干=辛，按"庚辛日起白虎"的规则，初爻六神应为白虎。
     assert result["lines"][0]["god"] == "白虎"
     assert result["lines"][5]["change"] is True
 
@@ -318,9 +316,7 @@ def test_calculate_liuyao_coin_casting_from_explicit_tosses() -> None:
         coins=[7, 8, 7, 9, 8, 6],
     )
 
-    # 值: 7→阳1, 8→阴0, 7→阳1, 9→阳1, 8→阴0, 6→阴0 → 本卦 101100。
     assert result["current_code"] == "101100"
-    # 动爻: 9(老阳,第4爻) 与 6(老阴,第6爻)。翻转后 → 101001。
     assert result["changed_code"] == "101001"
     assert result["moving_lines"] == [4, 6]
     assert result["cast"]["method"] == "coin"
@@ -346,7 +342,6 @@ def test_calculate_liuyao_coin_casting_random_is_seedable() -> None:
     assert first["current_code"] == second["current_code"]
     assert first["changed_code"] == second["changed_code"]
     assert first["moving_lines"] == second["moving_lines"]
-    # 动爻只能落在老阴(6)/老阳(9)的掷上。
     moving_positions = {t["position"] for t in first["cast"]["tosses"] if t["moving"]}
     assert moving_positions == set(first["moving_lines"])
     for toss in first["cast"]["tosses"]:
@@ -421,8 +416,6 @@ def test_suzhan_uses_shared_local_chart_runtime(surface_calls) -> None:
 
     assert local_chart["chart"]["houses"] == suzhan_result["chart"]["houses"]
     assert local_chart["chart"]["angles"] == suzhan_result["chart"]["angles"]
-    # The mansion label and degree share the declared model; physical zodiac
-    # and house facts use the same chart runtime.
     mansion_fields = {"su28", "su28_degree"}
     assert {k: v for k, v in local_sun.items() if k not in mansion_fields} == {
         k: suzhan_sun[k] for k in local_sun if k not in mansion_fields
@@ -848,7 +841,6 @@ def test_calculate_sanshiunited_analysis_returns_local_aggregation() -> None:
     assert result["qimen"]["dun_type"] == "阳遁"
     assert result["qimen"]["ju_number"] == 6
     assert result["taiyi"]["core_board"]["main_calculation"] == "陽遁五十七局"
-    # 贵人乘午，实际落地盘丑，应按地盘位置顺布。
     assert result["liuren"]["patterns"][0]["name"] == "贵人顺行格"
     assert "four_pillars" in result
     assert result["qimen"]["zhifu"]["star"] == "天任"
@@ -897,7 +889,6 @@ def test_calculate_sanshiunited_qimen_options_preserve_default_taiyi() -> None:
 
 
 def test_calculate_sanshiunited_analysis_supports_true_solar_time() -> None:
-    # 三式默认已开真太阳时；显式关掉得到钟表时间基线，与开启态对比。
     default_result = calculate_sanshiunited_analysis(
         analysis_year=2026,
         analysis_month=4,
@@ -1044,13 +1035,10 @@ def test_meihua_uses_distinct_cuo_and_zong_fields(lunar_day, hour_branch) -> Non
 
 
 def test_normalize_date_text_zero_pads_single_digits() -> None:
-    # Both slash and dash separators, padded or not, must normalize.
     assert _normalize_date_text("2026/4/23") == "2026-04-23"
     assert _normalize_date_text("2026/04/23") == "2026-04-23"
     assert _normalize_date_text("2026-4-23") == "2026-04-23"
     assert _normalize_date_text("2026-04-23") == "2026-04-23"
-    # Non-matching inputs pass through unchanged so callers get a useful
-    # fromisoformat error message rather than silently corrupted data.
     assert _normalize_date_text("not-a-date") == "not-a-date"
 
 
@@ -1080,7 +1068,5 @@ def test_liuyao_moving_lines_honor_supplied_codes() -> None:
         changed_code="110000",
     )
     assert result["moving_lines"] == [3]
-    # Line 6 (上爻) had a hardcoded change=True in the old default seed — it
-    # must now correctly report no change.
     assert result["lines"][5]["change"] is False
     assert "is_fuyin_line" not in result["lines"][5]

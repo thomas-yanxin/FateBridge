@@ -63,5 +63,4 @@ def test_native_terms_match_published_hko_minutes(
     assert actual.utcoffset() == expected.utcoffset()
     assert abs((actual - expected).total_seconds()) <= 60
 
-    # Verify direct core helper agrees identically with the public interface.
     assert any(t.name == name for t in get_solar_terms_for_year(2026, "Asia/Hong_Kong"))

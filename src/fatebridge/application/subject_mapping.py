@@ -309,7 +309,6 @@ def _safe_astimezone(inst: datetime, tz_obj: tzinfo) -> datetime | None:
     if src_off is None:
         return None
     base_wall = inst.replace(tzinfo=None)
-    # Seed from local offset at base_wall to avoid UTC overflow at year 0001/9999.
     seed_offs: list[timedelta] = []
     for fold in (0, 1):
         cand = base_wall.replace(tzinfo=tz_obj, fold=fold)
@@ -500,7 +499,6 @@ def _resolve_cleanup_context_offset(
             )
         except (ParameterError, ValueError, OverflowError):
             edited_clean = None
-    # Tier 1: exact match on edited source instant.
     if (
         edited_clean is not None
         and (
@@ -521,7 +519,6 @@ def _resolve_cleanup_context_offset(
         )
     ):
         return off, edited_clean
-    # Tier 2: exact match on unedited context instant (beats approximate edited match).
     if (
         off := _matching_context_utc_offset(
             context._resolved_instant,
@@ -531,7 +528,6 @@ def _resolve_cleanup_context_offset(
         )
     ) is not None:
         return off, context._resolved_instant
-    # Subject-owned confirmed occurrence beats approximate context projections.
     if subject_valid_off is not None:
         return (
             subject_valid_off,
@@ -541,7 +537,6 @@ def _resolve_cleanup_context_offset(
                 else None
             ),
         )
-    # Tier 3b: boundary 1-second physical proximity to a unique valid occurrence of target_wall.
     if (
         edited_clean is not None
         and _instant_diff_seconds(edited_clean, context._resolved_instant) != 0
@@ -575,7 +570,6 @@ def _resolve_cleanup_context_offset(
                     )
             if len(near_matches) == 1:
                 return near_matches[0]
-    # Tier 3a: approximate match on edited source instant.
     if (
         edited_clean is not None
         and _instant_diff_seconds(edited_clean, context._resolved_instant) != 0
@@ -583,7 +577,6 @@ def _resolve_cleanup_context_offset(
         is not None
     ):
         return off, edited_clean
-    # Tier 4: approximate match on unedited context instant.
     if (
         off := _projected_same_hour_offset(
             context._resolved_instant, target_wall, tz_name
@@ -2040,7 +2033,6 @@ def resolve_call_with_clock(
     else:
         _strip_overridden_location_fields(resolved, call_args, prefix="analysis_")
 
-    # Clear inherited defaults/subject/context date/time fields when call_args provides an alternate form
     for prefix in dict.fromkeys(
         (
             "",
@@ -2472,7 +2464,6 @@ def resolve_call_with_clock(
         )
         unk_proj_local: datetime | None = None
         fill_only_missing = False
-        # Tier A: exact match against projected unedited context clock.
         if ctx_proj_local is not None:
             unk_src_local: datetime | None = None
             if unk_date_ctx_tz is not None:
@@ -2508,7 +2499,6 @@ def resolve_call_with_clock(
                 )
             ):
                 unk_proj_local = ctx_proj_local
-        # Tier B: strict-int edited instant projected into destination zone (representation-invariant).
         if unk_proj_local is None and unk_raw_proj is not None:
             if unk_coherent_proj is not None:
                 unk_proj_local = unk_coherent_proj
@@ -2524,7 +2514,6 @@ def resolve_call_with_clock(
                 and _valid_merged_date(unk_raw_ed)
             ):
                 unk_proj_local = unk_raw_ed
-        # Tier C: fill only missing date parts from projected unedited context clock.
         if (
             unk_proj_local is None
             and ctx_proj_local is not None

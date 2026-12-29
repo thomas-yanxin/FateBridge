@@ -59,8 +59,6 @@ def phase_crossings_tt(
         phase = angle_fraction(phase_at(left))
         start_residual = phase % step_degrees
         if start_residual < max_residual:
-            # The first eligible grid point can already be just past a crossing.
-            # Only consult its predecessor for a point within the root tolerance.
             previous = left
             crosses_at_start = start_residual == 0
             if not crosses_at_start:

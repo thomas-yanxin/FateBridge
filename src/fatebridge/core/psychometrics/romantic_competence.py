@@ -79,9 +79,7 @@ def _item(
     )
 
 
-# 30-item open 1..5 Likert scale: 5 dimensions x 6 items (3 +1 forward, 3 -1 reverse).
 ROMANTIC_COMPETENCE_ITEMS: tuple[ScaleItem, ...] = (
-    # Round 1 (+1)
     _item(
         1,
         "attachment_security",
@@ -117,7 +115,6 @@ ROMANTIC_COMPETENCE_ITEMS: tuple[ScaleItem, ...] = (
         "I maintain my own interests and personal standards while being in a committed relationship.",
         "在亲密关系中，我仍能保持自己的兴趣爱好与个人原则。",
     ),
-    # Round 2 (-1)
     _item(
         6,
         "attachment_security",
@@ -153,7 +150,6 @@ ROMANTIC_COMPETENCE_ITEMS: tuple[ScaleItem, ...] = (
         "I often agree to things I do not want just to keep my partner happy.",
         "为了迎合伴侣开心，我经常勉强答应自己并不愿意的事。",
     ),
-    # Round 3 (+1)
     _item(
         11,
         "attachment_security",
@@ -189,7 +185,6 @@ ROMANTIC_COMPETENCE_ITEMS: tuple[ScaleItem, ...] = (
         "I can say no kindly and clearly when a partner's request crosses my limits.",
         "当伴侣的要求超出我的底线时，我能温和而清晰地说不。",
     ),
-    # Round 4 (-1)
     _item(
         16,
         "attachment_security",
@@ -225,7 +220,6 @@ ROMANTIC_COMPETENCE_ITEMS: tuple[ScaleItem, ...] = (
         "My daily mood and sense of self-worth depend almost entirely on my partner's approval.",
         "我每天的心情和自我价值感几乎完全取决于伴侣的认可。",
     ),
-    # Round 5 (+1)
     _item(
         21,
         "attachment_security",
@@ -261,7 +255,6 @@ ROMANTIC_COMPETENCE_ITEMS: tuple[ScaleItem, ...] = (
         "I respect my partner's independent friendships and personal space without resentment.",
         "我能尊重伴侣独立的社交圈和个人空间，而不会心生怨怼。",
     ),
-    # Round 6 (-1)
     _item(
         26,
         "attachment_security",
@@ -478,8 +471,6 @@ def score_romantic_competence(
         if distance_from_secure_origin is not None
         else None
     )
-    # Preserve Kleene OR (matching tests/psychometrics/test_psychometrics_suite.py):
-    # if one axis equals 3.0, the chart is borderline even when the other is None.
     is_borderline: bool | None
     if anxiety_score == MIDPOINT or avoidance_score == MIDPOINT:
         is_borderline = True

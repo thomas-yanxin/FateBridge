@@ -142,8 +142,6 @@ def _uk_postal_address_matches(
             (match.start, match.end) for match in places
         } & components.keys()
         named_qualifiers = {(match.start, match.end) for match in contexts}
-        # Only the full field immediately before the postcode can provide a
-        # point here. Preserve complete qualifiers for the resolver to check.
         if (
             town[0] < address_end
             or named_places != {town}
@@ -223,8 +221,6 @@ def _matches(
         if not ids and not qualifiers:
             continue
         raw_start, raw_end = positions[start], positions[end - 1] + 1
-        # Cased city names need a token edge. Uncased Chinese names may
-        # be concatenated, with the resolver checking their hierarchy.
         if (
             raw_start > 0
             and _is_place_word_char(alias[0])
@@ -238,8 +234,6 @@ def _matches(
         ):
             continue
         places.extend(_Match(key, start, end, alias) for key in (ids or ()))
-        # Two-letter ISO/state codes are qualifiers only when uppercase in
-        # the original input; words such as "in" must not mean India.
         short_code = len(alias) <= 3 and alias.isascii() and alias.isalpha()
         if short_code and (raw_start, raw_end) not in uppercase_code_spans:
             continue
@@ -273,8 +267,6 @@ def _matches(
     if postal is not None:
         places, contexts = postal
     place_by_id = index.get_places([m.key for m in places])
-    # Discard crossing aliases first: 台南市北区 contains 市北区, but the
-    # Shandong name must not suppress the correct 北区 inside that suffix.
     places = [
         m
         for m in places
@@ -285,8 +277,6 @@ def _matches(
             for n in places
         )
     ]
-    # A complete name outranks a different name embedded inside it: 河北省 is
-    # not 河北区, 连云港市 is not 连云区, 南投县 is not 南投市.
     places = [
         m
         for m in places
@@ -295,9 +285,6 @@ def _matches(
             for n in places
         )
     ]
-    # In compact lists of complete directory names or qualifiers, every
-    # named place field needs an owner. Postal layouts already assign roles
-    # to their fields, and other free text may have unnamed address parts.
     place_fields: dict[tuple[int, int], set[str]] = defaultdict(set)
     if postal is None and len(components) > 1:
         for match in places:
@@ -361,8 +348,6 @@ def resolve_birth_place_context(birth_place: str | None) -> BirthPlaceResolution
 @lru_cache(maxsize=1024)
 def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolution:
     normalized, matches, contexts, place_fields = _matches(birth_place)
-    # An exact name is stronger than embedded shorter names (notably 长沙县
-    # versus 长沙市). Qualifiers are applied below before legacy preferences.
     exact = [m for m in matches if m.start == 0 and m.end == len(normalized)]
     pool = exact or matches
     qualifier_options: dict[tuple[int, int], set[str]] = defaultdict(set)
@@ -372,8 +357,6 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
             numeric_contexts.append(context)
         else:
             qualifier_options[context.start, context.end].add(context.key)
-    # One span can name several jurisdictions (CA = Canada or California).
-    # A contained short alias is part of the longer qualifier at that position.
     qualifiers = [
         (start, end, options)
         for (start, end), options in qualifier_options.items()
@@ -391,8 +374,6 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
         entry = place_by_id[match.key]
         ancestors = _ancestors(match.key)
         if not exact:
-            # Reject names crossing an earlier administrative name boundary:
-            # 上海安亭 contains 海安, 黑龙江 contains 龙江, 河南开封 contains 南开.
             if any(
                 m.start < match.start < m.end < match.end
                 and place_by_id[m.key]["level"] in {"province", "municipality", "city"}
@@ -400,8 +381,6 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
                 for m in matches
             ):
                 continue
-        # TW/HK/MO are GeoNames region qualifiers, represented in the China
-        # catalog with their proper local civil timezone.
         region = (
             "TW"
             if entry["timezone"] == "Asia/Taipei"
@@ -427,8 +406,6 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
         parent_matches = [
             m for m in matches if m.key in ancestors and not match.overlaps(m)
         ]
-        # A country name embedded in a matched ancestor belongs to that name.
-        # For example, 蒙古 in 内蒙古自治区 does not qualify a Chinese city.
         explicit_qualifiers = [
             options
             for start, end, options in qualifiers
@@ -452,8 +429,6 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
                 and place_by_id[m.key]["level"] in {"province", "municipality", "city"}
                 and place_by_id[m.key]["country"] == "CN"
             ]
-            # A longer parent alias can contain a shorter unrelated one. Keep
-            # the longest at each position, e.g. 广西 versus 西安 pinyin.
             anchors = [
                 m
                 for m in anchors
@@ -471,9 +446,6 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
                 for m in anchors
             ):
                 continue
-            # Also reject contradictory CN county/district spans on container
-            # candidates when the matched alias carries an explicit admin suffix
-            # (e.g. "北京市浦东新区" or "上海市海淀区") and lies outside the tree.
             contradicts_county = False
             if entry["level"] in {"province", "municipality", "city"}:
                 county_spans: dict[tuple[int, int], list[Any]] = {}
@@ -520,8 +492,6 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
                         break
             if contradicts_county:
                 continue
-        # GeoNames numeric admin codes are local to a country and can also
-        # appear as house or postal numbers. Keep their positive match signal.
         numeric_admin_match = any(
             context.key == f"admin1:{match.key}" and not match.overlaps(context)
             for context in numeric_contexts
@@ -586,8 +556,6 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
                     scored = canonical
         best = max(s for s, _ in scored)
         winners = {m.key: m for s, m in scored if s == best}
-        # Explicit context always wins over the few stable, established aliases
-        # (London means the UK by default, but Canada/London resolves to Ontario).
         if preferred in winners:
             winner = winners[preferred]
             return _resolve(

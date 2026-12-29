@@ -11,7 +11,6 @@ from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.requests.western_timing import (
-    WesternPrimaryDirectionsChartRequest,
     WesternPrimaryDirectionsRequest,
     WesternTimingRequest,
     WesternTransitRequest,
@@ -46,11 +45,9 @@ def test_western_timing_default_bounds_timelines_and_deduplicates_blocks() -> No
     default_res = calculate_western_timing_analysis(**DEMO)
     assert "error" not in default_res, default_res
 
-    # Transits omit duplicate embedded natal_reference inside western_timing.
     assert "natal_reference" not in default_res["transits"]["current_transit"]
     assert default_res["natal_reference"]["lots"]
 
-    # Primary directions always compute full timeline without timeline_truncated flag.
     pd = default_res["directions"]["primary_directions"]
     assert pd["current_window"]
     assert pd["past_window"]
@@ -59,7 +56,6 @@ def test_western_timing_default_bounds_timelines_and_deduplicates_blocks() -> No
     assert "timeline_truncated" not in pd
     assert len(pd["timeline"]) == pd["total_timeline_count"] > 50
 
-    # Primary direction chart always populates bounds_overlay and omits duplicated coordinates when embedded.
     pdc = default_res["directions"]["primary_direction_chart"]
     assert pdc["aspects"]
     assert "show_pd_bounds" not in pdc
@@ -76,7 +72,6 @@ def test_western_timing_default_bounds_timelines_and_deduplicates_blocks() -> No
     ):
         assert dup_key not in pdc
 
-    # Time lords always compute full timelines in raw domain output (omit_views trims default delivery).
     zr = default_res["time_lords"]["zodiacal_releasing"]
     for track_name in ("spirit", "fortune", "eros"):
         track = zr[track_name]
@@ -116,7 +111,7 @@ def test_western_timing_rejects_removed_switches_and_exposes_firdaria_timeline_v
         with pytest.raises(ValidationError):
             WesternPrimaryDirectionsRequest(**DEMO, **{bad_key: bad_val})  # type: ignore[arg-type]
     with pytest.raises(ValidationError):
-        WesternPrimaryDirectionsChartRequest(**DEMO, show_pd_bounds=True)  # type: ignore[call-arg]
+        WesternPrimaryDirectionsRequest(mode="chart", **DEMO, show_pd_bounds=True)  # type: ignore[call-arg]
 
     spec = next(s for s in all_catalog() if s.name == "western_timing")
     req = spec.request_model.model_validate(DEMO)
@@ -288,7 +283,6 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
     import fatebridge.core.predictive.transit as tr
     import fatebridge.core.predictive.western_timing as wt
 
-    # 1. earth_attitude called once per PrimaryDirectionEquatorialContext (and pair).
     ea_calls = 0
     orig_ea = eq_dir.earth_attitude
 
@@ -327,7 +321,6 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
     )
     assert ea_calls == 1
 
-    # 2. firdaria calendar_anniversary stops once 12 major periods are built.
     anniv_calls = 0
     orig_anniv = fird._calendar_anniversary
 
@@ -346,8 +339,6 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
     assert len(fird_res["timeline"]) == 12
     assert anniv_calls == 12
 
-    # 3. transit collect_aspect_hits called once (exact_hits filtered from hits),
-    # and given_year reuses analysis_subject + transit_hits + profection dates.
     transit_aspect_calls = 0
     orig_collect_tr = tr.collect_aspect_hits
 

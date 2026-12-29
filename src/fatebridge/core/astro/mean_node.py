@@ -62,9 +62,6 @@ def mean_lunar_node(
     for coefficient in reversed(COEFFICIENTS[:-1]):
         derivative = derivative * t + longitude
         longitude = longitude * t + coefficient
-    # Exact segment membership also distinguishes immediately adjacent floats
-    # at the published rational knots. The source's float quotient can round
-    # those distinct epochs onto a knot and misidentify its derivative.
     index, remainder = divmod(point.days - ORIGIN, STEP)
     difference = VALUES[index + 1] - VALUES[index]
     correction = VALUES[index] + remainder / STEP * difference
@@ -86,6 +83,4 @@ def mean_lunar_node(
     }
     if remainder or difference == VALUES[index] - VALUES[index - 1]:
         state["longitude_speed"] = rate
-    # At a genuine correction-slope corner there is no unique instantaneous
-    # derivative. The coordinate stays defined; motion remains unavailable.
     return state

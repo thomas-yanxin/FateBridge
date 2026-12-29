@@ -81,8 +81,8 @@ def test_cross_chart_includes_six_breaks_and_hidden_combinations() -> None:
     }
     merged = cross_chart_relations(first, second)
     kinds = {row["kind"] for row in merged["pairs"]}
-    assert "six_break" in kinds  # 子-酉
-    assert "hidden_harmony" in kinds  # 寅-丑, 午-亥
+    assert "six_break" in kinds
+    assert "hidden_harmony" in kinds
 
     assert ["子", "酉"] in check_clash_patterns(
         {
@@ -121,8 +121,8 @@ def test_nayin_day_pillar_synergy_complementarity_and_cross_shensha() -> None:
     assert nayin["relation"] == "same_element"
 
     synergy = analyze_day_pillar_synergy(first, second)
-    assert synergy["stem_combination"] is True  # 甲己合
-    assert synergy["branch_six_harmony"] is True  # 子丑合
+    assert synergy["stem_combination"] is True
+    assert synergy["branch_six_harmony"] is True
     assert synergy["yuanyang_he"] is True
 
     comp = analyze_element_complementarity(

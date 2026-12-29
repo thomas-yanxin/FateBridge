@@ -24,10 +24,6 @@ from fatebridge.core.astro.terrestrial_observer import (
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.ut1_epoch import UT1Instant
 
-# R is the length of the horizon normal projected onto the ecliptic plane.
-# Normalizing the intersection amplifies perturbations by roughly 1/R. Below
-# sqrt(eps), half the double's significant bits can be lost. These are numerical
-# diagnostics, not bounds on observation, clock, location or model errors.
 INTERSECTION_CONDITION_THRESHOLD = math.sqrt(sys.float_info.epsilon)
 INTERSECTION_RESOLUTION_GUARD = 64 * sys.float_info.epsilon
 UNRESOLVED_ASCENDANT_STATUSES = frozenset(

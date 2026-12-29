@@ -132,7 +132,6 @@ def test_horary_querent_is_ascendant_ruler_and_quesited_house_matches_topic() ->
     asc_sign = result["ascendant"]["sign"]
     assert result["significators"]["querent"]["id"] == RULER_BY_SIGN[asc_sign]
     assert result["quesited_house"] == HOUSE_BY_CATEGORY["marriage"] == 7
-    # QUESTION has Mars & Venus changing signs before direct contact and 19 intervening hits.
     assert result["perfection"]["status"] == "post_ingress_contact_unverified"
     assert "perfected" not in result["perfection"]
     assert result["perfection"]["verified_routes"] == []
@@ -191,7 +190,6 @@ def test_horary_envelope_has_moon_block() -> None:
 def test_horary_saturn_station_identity_and_event_order_reach_three_surfaces(
     surface_calls,
 ):
-    # JPL Horizons target 6 (system barycenter), IAU2006/2000A true ecliptic.
     reference_tt = 2459875.672683134
     fields = [
         "perfection.event_history",
@@ -286,7 +284,6 @@ def test_horary_antiscia_canonical_keys_and_inapplicable_empty_dicts() -> None:
     spec = SPECS["western_event_chart"]
     opts = ExecutionOptions(as_of=AS_OF)
 
-    # 1. Antiscia contacts use canonical source/target/aspect/orb keys.
     req_std = spec.request_model.model_validate(
         {"event_kind": "horary", **QUESTION, "category": "marriage"}
     )
@@ -299,7 +296,6 @@ def test_horary_antiscia_canonical_keys_and_inapplicable_empty_dicts() -> None:
         assert set(row.keys()) == {"source", "target", "aspect", "orb"}
         assert row["aspect"] in {"antiscia", "contra_antiscia"}
 
-    # 2. Absent lunar contacts in p126_127_dwelling emit {} rather than None.
     req_gen = spec.request_model.model_validate(
         {
             "event_kind": "horary",
@@ -321,7 +317,6 @@ def test_horary_antiscia_canonical_keys_and_inapplicable_empty_dicts() -> None:
     assert dwelling["prior_lunar_contact"] == {}
     assert dwelling["next_lunar_contact"] == {}
 
-    # 3. Polar unresolved ascendant emits {} for unresolvable dict containers.
     req_polar = spec.request_model.model_validate(
         {
             "event_kind": "horary",
@@ -460,7 +455,6 @@ def test_horary_three_valued_perfection_real_charts_and_controls() -> None:
     ]
     assert len(h9["perfection"]["refuted_routes"]) == 2
 
-    # Verified direct control: all conditions True, before_ingress True, zero intervening.
     verified_direct = _summarize_perfection(
         "venus",
         "mars",
@@ -497,7 +491,6 @@ def test_horary_three_valued_perfection_real_charts_and_controls() -> None:
     assert verified_direct["perfection_routes"] == ["direct"]
     assert len(verified_direct["verified_routes"]) == 1
 
-    # Verified collection control + direct obstruction must not wipe collection.
     verified_collection = _summarize_perfection(
         "venus",
         "mars",
@@ -545,7 +538,6 @@ def test_horary_three_valued_perfection_real_charts_and_controls() -> None:
     assert verified_collection["obstructions"] == ["refranation"]
     assert len(verified_collection["refuted_routes"]) == 1
 
-    # Overlapping ingress/contact brackets leave before_ingress unknown (None).
     overlapping = _summarize_perfection(
         "venus",
         "mars",
@@ -578,7 +570,6 @@ def test_horary_three_valued_perfection_real_charts_and_controls() -> None:
     assert overlapping["status"] == "direct_ingress_unverified"
     assert overlapping["verified_routes"] == []
 
-    # Direct passed=False is never ignored even when future_contact is present.
     refuted_all = _summarize_perfection(
         "venus",
         "mars",
@@ -609,7 +600,6 @@ def test_horary_three_valued_perfection_real_charts_and_controls() -> None:
     assert refuted_all["perfection_routes"] == []
     assert len(refuted_all["refuted_routes"]) == 1
 
-    # Unknown chart sect (is_diurnal=None) must stay partial in chart_almuten.
     from fatebridge.core.astro.astrology_horary import build_horary_payload
 
     subj_unknown_sect = synthetic_subject()

@@ -49,7 +49,6 @@ def test_longitude_crossing_rejects_scan_steps_that_cannot_advance(
 
 
 def test_cardinal_ingress_dates_match_known_2026_values() -> None:
-    # Externally known UTC dates for 2026 (Sun reaching 0/90/180/270°).
     expected = {"春分": (3, 20), "夏至": (6, 21), "秋分": (9, 23), "冬至": (12, 21)}
     for term, (month, day) in expected.items():
         moment = find_cardinal_ingress_utc(2026, term)
@@ -58,7 +57,6 @@ def test_cardinal_ingress_dates_match_known_2026_values() -> None:
 
 
 def test_find_planet_returns_brackets_reference_and_hits_natal_longitude() -> None:
-    # Saturn's natal longitude in 1990, returns around 2025.
     natal_utc = datetime(1990, 4, 6, 1, 33, tzinfo=timezone.utc)
     natal_lon = planet_longitude_at_utc(6, natal_utc)
     reference = datetime(2025, 1, 1, tzinfo=timezone.utc)
@@ -66,13 +64,11 @@ def test_find_planet_returns_brackets_reference_and_hits_natal_longitude() -> No
         6, natal_lon, period_days=10759.22, reference_utc=reference, past=1, future=1
     )
     assert moments, "expected at least one Saturn return"
-    # Every solved moment must put Saturn back on its natal longitude.
     for moment in moments:
         assert abs(planet_longitude_at_utc(6, moment) - natal_lon) < 0.01
 
 
 def test_node_return_resolves_despite_retrograde_motion() -> None:
-    # The mean node moves retrograde; the crossing finder must still bracket it.
     natal_utc = datetime(1990, 4, 6, 1, 33, tzinfo=timezone.utc)
     node_lon = planet_longitude_at_utc(10, natal_utc)
     reference = datetime(2025, 1, 1, tzinfo=timezone.utc)
@@ -197,14 +193,11 @@ def test_extrareturns_reports_recent_and_next_for_each_body() -> None:
             continue
         assert item["next_return"] is not None, item["id"]
         if item["id"] == "chiron":
-            # Chiron period ~50.7y: first return has not occurred by age 34.6; no pre-birth phantom return.
             assert item["most_recent_return"] is None, item["id"]
             continue
         if item["id"] == "uranus":
-            # Uranus period ~84y: check post-birth recent return or None without pre-birth leakage.
             continue
         assert item["most_recent_return"] is not None, item["id"]
-        # most-recent precedes next.
         assert (
             item["most_recent_return"]["datetime_utc"]
             < item["next_return"]["datetime_utc"]
@@ -299,7 +292,6 @@ def test_extrareturns_window_filters_returns_and_respects_birth_floor() -> None:
             assert w_start <= m["datetime_utc"][:10] <= w_end
     assert "summary" not in delivered
 
-    # Pre-birth window returns empty list cleanly without pre-birth leakage.
     pre = calculate_extrareturns(
         **BIRTH,
         analysis_year=2025,

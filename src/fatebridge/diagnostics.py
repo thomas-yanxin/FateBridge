@@ -87,7 +87,6 @@ class _StdioProbeError(RuntimeError):
 
 
 async def _probe_stdio(env: dict[str, str]) -> StdioProbeResult:
-    # note (installed entry): Launch outside the checkout to exercise installed imports and data.
     with tempfile.TemporaryDirectory(prefix="fatebridge-doctor-") as directory:
         with tempfile.TemporaryFile(
             mode="w+", encoding="utf-8", errors="replace"
@@ -136,7 +135,6 @@ async def _probe_stdio(env: dict[str, str]) -> StdioProbeResult:
                     stage = "shutdown"
                 return output
             except Exception as exc:
-                # note (diagnostics): Report the stage and a bounded tail of child stderr.
                 log.seek(0, os.SEEK_END)
                 log.seek(max(0, log.tell() - STDIO_LOG_TAIL_BYTES))
                 raise _StdioProbeError(stage, exc, log.read()) from exc
@@ -333,7 +331,6 @@ def diagnose(
     dependencies: dict[str, DependencyStatus] = {}
     for dependency in importlib.metadata.requires(pkg_name) or []:
         requirement = Requirement(dependency)
-        # note (markers): Include active platform dependencies and exclude unselected extras.
         if requirement.marker and not requirement.marker.evaluate({"extra": ""}):
             continue
         try:

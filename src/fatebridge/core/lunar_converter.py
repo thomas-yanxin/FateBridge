@@ -78,7 +78,6 @@ class LunarToSolarResult(TypedDict):
     provenance: LunarAuditProvenance
 
 
-# (solar_start, max_supported_day_in_month, full_month_length_or_None)
 _MonthSpan = tuple[date, int, int | None]
 
 
@@ -93,7 +92,6 @@ def _build_lunar_reverse_index() -> (
     months: dict[tuple[int, int, bool], _MonthSpan] = {}
     leap_months: dict[int, int] = {}
 
-    # 1. PMO 1900 January prefix (lunar 1899-12, days 1..30)
     prefix = _load_1900_prefix()
     months[(int(prefix["lunar_year"]), int(prefix["lunar_month"]), False)] = (
         LUNAR_PREFIX_START,
@@ -101,7 +99,6 @@ def _build_lunar_reverse_index() -> (
         30,
     )
 
-    # 2. 1900-2099 via lunardate + LUNAR_YEAR_INFO_CORRECTIONS
     for year in range(1900, 2100):
         corrected = LUNAR_YEAR_INFO_CORRECTIONS.get(year)
         if corrected is not None:
@@ -129,7 +126,6 @@ def _build_lunar_reverse_index() -> (
                         length = 29
                     months[(year, month, is_leap)] = (start, length, length)
 
-    # 3. HKO 2100 supplement (lunar 2100, months 1..12 up to 2100-12-31)
     starts, sup_months, sup_leap, sup_year, _ = _load_2100_supplement()
     for idx, month in enumerate(sup_months):
         is_leap = sup_leap[idx]
@@ -137,7 +133,6 @@ def _build_lunar_reverse_index() -> (
             length = (starts[idx + 1] - starts[idx]).days
             months[(sup_year, month, is_leap)] = (starts[idx], length, length)
         else:
-            # Month 12 begins on 2100-12-31 (supported range ends 2100-12-31).
             supported_days = (LUNAR_SUPPLEMENT_END - starts[idx]).days + 1
             months[(sup_year, month, is_leap)] = (starts[idx], supported_days, None)
 
@@ -160,7 +155,6 @@ def _build_candidate(
     month_length_days: int | None,
     timezone_name: str,
 ) -> LunarSolarCandidate:
-    # Self-check round-trip against forward converter in core.almanac.
     forward = _lunar_date_from_solar(solar_date)
     if (
         forward.year,
@@ -301,7 +295,6 @@ def lunar_to_solar(
             )
         selected = [(True, start + timedelta(days=lunar_day - 1), full_length)]
     else:
-        # is_leap_month is None: collect every valid month (regular and/or leap).
         selected = []
         if regular_span is not None:
             r_start, r_max, r_len = regular_span

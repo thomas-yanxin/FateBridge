@@ -112,58 +112,6 @@ class TaiyiOptions(FateBridgeBaseRequest):
         return self
 
 
-class LiurenChartRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
-    """Request model for Liu Ren divination."""
-
-    guiren_profile: GuirenProfile = Field(
-        default=DEFAULT_GUIREN_PROFILE,
-        description="大六壬昼夜贵人表：liuren_common_v1 为既有表；tanyuan_xieji_v1 按探原日夜贵人歌。",
-    )
-    is_diurnal: bool | None = Field(
-        default=None,
-        description="显式昼贵/夜贵：true 昼、false 夜；省略按 diurnal_mode（默认卯至申昼、酉至寅夜）。",
-    )
-    diurnal_mode: DiurnalMode = Field(
-        default="clock",
-        description="昼夜贵人分界：clock（默认卯至申昼）或 sunrise_sunset（需经纬度按日出日没定昼夜）。",
-    )
-    month_general_mode: MonthGeneralMode = Field(
-        default="solar_term",
-        description="月将换将规则：solar_term（默认中气换将）或 true_solar_longitude（太阳真黄经30度过宫）。",
-    )
-    analysis_latitude: float | None = Field(
-        default=None,
-        ge=-90,
-        le=90,
-        description="起课纬度（与 analysis_longitude 合用供 sunrise_sunset 昼夜界定）",
-    )
-    shehai_method: ShehaiMethod = Field(
-        default="depth_first",
-        description="涉害取传法：depth_first（默认深浅度法）或 meng_zhong_first（孟仲季法）。",
-    )
-    harm_include_terminal: bool = Field(
-        default=False,
-        description="涉害计数是否包含地支本位终点（默认 false）。",
-    )
-    gender: Gender | None = Field(
-        default="unknown",
-        description="性别（可选）。规范值：male / female / unknown；省略默认 unknown。",
-    )
-    use_true_solar_time: bool = Field(
-        default=True,
-        description="Enable true solar time correction (default on — 式占 keys off the apparent-solar 时辰)",
-    )
-    birth_date: str | None = Field(
-        default=None,
-        pattern=r"^\d{4}-\d{2}-\d{2}$",
-        description="问课对象公历出生日期（YYYY-MM-DD），自动换算出生年干支、本命年支与行年岁序",
-    )
-    year_boundary_policy: Literal["lunar_new_year", "lichun"] = Field(
-        default="lunar_new_year",
-        description="换年口径：lunar_new_year（正月初一，默认）或 lichun（立春）；跨界时报告分歧",
-    )
-
-
 class LiurenYearlyTimingRequest(
     TimeWindowMixin,
     OptionalUnknownBirthHourMixin,

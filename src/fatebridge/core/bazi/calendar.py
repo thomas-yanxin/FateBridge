@@ -41,7 +41,7 @@ from fatebridge.utils.data import (
     year_ganzhi,
 )
 
-LATE_ZI_HOUR = 23  # 23:00-23:59 属晚子时 / 夜子时
+LATE_ZI_HOUR = 23
 
 ZI_HOUR_POLICIES: tuple[ZiHourPolicy, ...] = (
     "day_rollover_at_23",
@@ -114,7 +114,6 @@ _CHANGSHENG_TABLES: dict[str, dict[str, tuple[str, int]]] = {
 LU_SEATS = dict(zip("甲乙丙丁戊己庚辛壬癸", "寅卯巳午巳午申酉亥子"))
 YANG_BLADE_SEATS = dict(zip("甲丙戊庚壬", "卯午午酉子"))
 
-# 人元司令分野 (30-day nominal schedules per month branch)
 MONTH_DUTY_SCHEDULES: dict[str, dict[str, tuple[tuple[str, int], ...]]] = {
     "sanming": {
         "寅": (("戊", 5), ("丙", 5), ("甲", 20)),

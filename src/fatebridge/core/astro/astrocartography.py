@@ -246,7 +246,6 @@ def _horizon_half_circle_orbs_deg(
     phi = math.radians(site_lat_deg)
     dec = math.radians(dec_deg)
     h_rad = math.radians(hour_angle_deg)
-    # Projection of observer onto meridian tangent U (pole-facing horizon endpoint) and V (east/west).
     p_u = -math.cos(phi) * math.cos(h_rad) * math.sin(dec) + math.sin(phi) * math.cos(
         dec
     )

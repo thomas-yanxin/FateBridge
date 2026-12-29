@@ -19,23 +19,21 @@ NadiName = Literal["adi", "madhya", "antya"]
 
 MANGLIK_HOUSES: frozenset[int] = frozenset({1, 2, 4, 7, 8, 12})
 
-# Varna rank by Rashi index (0=Aries .. 11=Pisces)
 _VARNA_BY_RASHI: tuple[tuple[VarnaName, int], ...] = (
-    ("kshatriya", 3),  # 0 Aries
-    ("vaishya", 2),  # 1 Taurus
-    ("shudra", 1),  # 2 Gemini
-    ("brahmin", 4),  # 3 Cancer
-    ("kshatriya", 3),  # 4 Leo
-    ("vaishya", 2),  # 5 Virgo
-    ("shudra", 1),  # 6 Libra
-    ("brahmin", 4),  # 7 Scorpio
-    ("kshatriya", 3),  # 8 Sagittarius
-    ("vaishya", 2),  # 9 Capricorn
-    ("shudra", 1),  # 10 Aquarius
-    ("brahmin", 4),  # 11 Pisces
+    ("kshatriya", 3),
+    ("vaishya", 2),
+    ("shudra", 1),
+    ("brahmin", 4),
+    ("kshatriya", 3),
+    ("vaishya", 2),
+    ("shudra", 1),
+    ("brahmin", 4),
+    ("kshatriya", 3),
+    ("vaishya", 2),
+    ("shudra", 1),
+    ("brahmin", 4),
 )
 
-# Standard Muhurta Chintamani symmetric Vashya compatibility table (max 2.0)
 _VASHYA_MATRIX: dict[tuple[VashyaName, VashyaName], float] = {
     ("chatushpada", "chatushpada"): 2.0,
     ("chatushpada", "manav"): 1.0,
@@ -77,35 +75,34 @@ _TARA_NAMES: dict[int, str] = {
 }
 _INAUSPICIOUS_TARAS: frozenset[int] = frozenset({3, 5, 7})
 
-# 27 Nakshatras -> 14 Yoni animals (1-based index -> animal)
 _YONI_BY_NAKSHATRA: tuple[str, ...] = (
-    "horse",  # 1 Ashwini
-    "elephant",  # 2 Bharani
-    "sheep",  # 3 Krittika
-    "serpent",  # 4 Rohini
-    "serpent",  # 5 Mrigashira
-    "dog",  # 6 Ardra
-    "cat",  # 7 Punarvasu
-    "sheep",  # 8 Pushya
-    "cat",  # 9 Ashlesha
-    "rat",  # 10 Magha
-    "rat",  # 11 Purva Phalguni
-    "cow",  # 12 Uttara Phalguni
-    "buffalo",  # 13 Hasta
-    "tiger",  # 14 Chitra
-    "buffalo",  # 15 Swati
-    "tiger",  # 16 Vishakha
-    "deer",  # 17 Anuradha
-    "deer",  # 18 Jyeshtha
-    "dog",  # 19 Mula
-    "monkey",  # 20 Purva Ashadha
-    "mongoose",  # 21 Uttara Ashadha
-    "monkey",  # 22 Shravana
-    "lion",  # 23 Dhanishta
-    "horse",  # 24 Shatabhisha
-    "lion",  # 25 Purva Bhadrapada
-    "cow",  # 26 Uttara Bhadrapada
-    "elephant",  # 27 Revati
+    "horse",
+    "elephant",
+    "sheep",
+    "serpent",
+    "serpent",
+    "dog",
+    "cat",
+    "sheep",
+    "cat",
+    "rat",
+    "rat",
+    "cow",
+    "buffalo",
+    "tiger",
+    "buffalo",
+    "tiger",
+    "deer",
+    "deer",
+    "dog",
+    "monkey",
+    "mongoose",
+    "monkey",
+    "lion",
+    "horse",
+    "lion",
+    "cow",
+    "elephant",
 )
 
 _YONI_ANIMALS: tuple[str, ...] = (
@@ -125,27 +122,24 @@ _YONI_ANIMALS: tuple[str, ...] = (
     "lion",
 )
 
-# Classical 14x14 Yoni matrix rows ordered by _YONI_ANIMALS (Muhurta Chintamani)
 _YONI_MATRIX_ROWS: tuple[tuple[int, ...], ...] = (
-    # ho el sh se do ca ra co bu ti de mo mg li
-    (4, 2, 2, 3, 2, 2, 2, 1, 0, 1, 3, 3, 2, 1),  # horse
-    (2, 4, 3, 3, 2, 2, 2, 2, 3, 1, 2, 3, 2, 0),  # elephant
-    (2, 3, 4, 2, 1, 2, 1, 3, 3, 1, 2, 0, 3, 1),  # sheep
-    (3, 3, 2, 4, 2, 1, 1, 1, 1, 2, 2, 2, 0, 2),  # serpent
-    (2, 2, 1, 2, 4, 2, 1, 2, 2, 1, 0, 2, 2, 1),  # dog
-    (2, 2, 2, 1, 2, 4, 0, 2, 2, 1, 3, 3, 2, 1),  # cat
-    (2, 2, 1, 1, 1, 0, 4, 2, 2, 2, 2, 2, 1, 2),  # rat
-    (1, 2, 3, 1, 2, 2, 2, 4, 3, 0, 3, 2, 2, 1),  # cow
-    (0, 3, 3, 1, 2, 2, 2, 3, 4, 1, 2, 2, 2, 1),  # buffalo
-    (1, 1, 1, 2, 1, 1, 2, 0, 1, 4, 1, 1, 2, 1),  # tiger
-    (3, 2, 2, 2, 0, 3, 2, 3, 2, 1, 4, 2, 2, 1),  # deer
-    (3, 3, 0, 2, 2, 3, 2, 2, 2, 1, 2, 4, 3, 2),  # monkey
-    (2, 2, 3, 0, 2, 2, 1, 2, 2, 2, 2, 3, 4, 2),  # mongoose
-    (1, 0, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 2, 4),  # lion
+    (4, 2, 2, 3, 2, 2, 2, 1, 0, 1, 3, 3, 2, 1),
+    (2, 4, 3, 3, 2, 2, 2, 2, 3, 1, 2, 3, 2, 0),
+    (2, 3, 4, 2, 1, 2, 1, 3, 3, 1, 2, 0, 3, 1),
+    (3, 3, 2, 4, 2, 1, 1, 1, 1, 2, 2, 2, 0, 2),
+    (2, 2, 1, 2, 4, 2, 1, 2, 2, 1, 0, 2, 2, 1),
+    (2, 2, 2, 1, 2, 4, 0, 2, 2, 1, 3, 3, 2, 1),
+    (2, 2, 1, 1, 1, 0, 4, 2, 2, 2, 2, 2, 1, 2),
+    (1, 2, 3, 1, 2, 2, 2, 4, 3, 0, 3, 2, 2, 1),
+    (0, 3, 3, 1, 2, 2, 2, 3, 4, 1, 2, 2, 2, 1),
+    (1, 1, 1, 2, 1, 1, 2, 0, 1, 4, 1, 1, 2, 1),
+    (3, 2, 2, 2, 0, 3, 2, 3, 2, 1, 4, 2, 2, 1),
+    (3, 3, 0, 2, 2, 3, 2, 2, 2, 1, 2, 4, 3, 2),
+    (2, 2, 3, 0, 2, 2, 1, 2, 2, 2, 2, 3, 4, 2),
+    (1, 0, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 2, 4),
 )
 _YONI_INDEX: dict[str, int] = {animal: idx for idx, animal in enumerate(_YONI_ANIMALS)}
 
-# Classical Parashari permanent Graha friendships (Sun..Saturn)
 _GRAHA_RELATIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "sun": (frozenset({"moon", "mars", "jupiter"}), frozenset({"venus", "saturn"})),
     "moon": (frozenset({"sun", "mercury"}), frozenset()),
@@ -339,17 +333,14 @@ def compute_ashtakoota(
         person1_gender, person2_gender
     )
 
-    # 1. Varna (max 1.0)
     varna1, rank1 = _VARNA_BY_RASHI[person1.rashi_index]
     varna2, rank2 = _VARNA_BY_RASHI[person2.rashi_index]
     var_rank = rank1 if first_role == "person1" else rank2
     vadhu_rank = rank2 if second_role == "person2" else rank1
     varna_pts = 1.0 if var_rank >= vadhu_rank else 0.0
 
-    # 2. Vashya (max 2.0)
     vashya_pts = _VASHYA_MATRIX[(person1.vashya, person2.vashya)]
 
-    # 3. Tara (max 3.0)
     n1 = person1.nakshatra_index
     n2 = person2.nakshatra_index
     tara_12 = ((n2 - n1) % 27) % 9 + 1
@@ -363,17 +354,14 @@ def compute_ashtakoota(
     else:
         tara_pts = 0.0
 
-    # 4. Yoni (max 4.0)
     yoni1 = _YONI_BY_NAKSHATRA[n1 - 1]
     yoni2 = _YONI_BY_NAKSHATRA[n2 - 1]
     yoni_pts = float(_YONI_MATRIX_ROWS[_YONI_INDEX[yoni1]][_YONI_INDEX[yoni2]])
 
-    # 5. Graha Maitri (max 5.0)
     maitri_pts, rel12, rel21 = _graha_maitri_points(
         person1.rashi_lord, person2.rashi_lord
     )
 
-    # 6. Gana (max 6.0)
     gana1 = _GANA_BY_NAKSHATRA[n1]
     gana2 = _GANA_BY_NAKSHATRA[n2]
     var_gana = gana1 if first_role == "person1" else gana2
@@ -389,12 +377,10 @@ def compute_ashtakoota(
     else:
         gana_pts = 0.0
 
-    # 7. Bhakoot (max 7.0)
     pair_type = _bhakoot_pair_type(person1.rashi_index, person2.rashi_index)
     bhakoot_dosha_present = pair_type in {"2/12", "5/9", "6/8"}
     bhakoot_pts = 0.0 if bhakoot_dosha_present else 7.0
 
-    # 8. Nadi (max 8.0)
     nadi1 = _NADI_BY_NAKSHATRA[n1]
     nadi2 = _NADI_BY_NAKSHATRA[n2]
     nadi_dosha_present = nadi1 == nadi2

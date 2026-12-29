@@ -81,9 +81,6 @@ def test_core_chart_variants_expose_variant_specific_fields() -> None:
 
 
 def test_core_chart_can_infer_coordinates_from_birth_place() -> None:
-    # Integration with the published representative point, not an assertion
-    # that every birth in Beijing occurred at one surveyed location. AreaCity's
-    # GCJ-02 source point must not silently travel to the engine as WGS84.
     beijing = get_place_index().get_place("CN:110000")
     assert beijing is not None
     assert beijing["source"] == "areacity"
@@ -136,8 +133,6 @@ def test_core_chart_can_infer_coordinates_from_birth_place() -> None:
 
 
 def test_core_chart_infers_coordinates_for_prefecture_city() -> None:
-    # "南通" had longitude in the offline catalog but no latitude, so the core
-    # chart used to reject a BaZi-resolvable place. Latitude now travels with it.
     chart = calculate_core_chart_analysis(
         chart_variant="chart",
         name="测试者",
@@ -186,11 +181,7 @@ def test_core_chart_prefers_local_ephemeris_runtime_when_available() -> None:
     birth_payload = astro_payload()
 
     chart = calculate_core_chart_analysis(chart_variant="chart", **birth_payload)
-    # The core chart defaults to the civil (zone) clock per western convention;
-    # build the reference birth info the same way so the expected Swiss-Ephemeris
-    # positions line up.
     birth_info = build_astro_birth_info(**birth_payload, use_true_solar_time=False)
-    # Public civil clock is UTC; planets require TT, not a UTC JD passed as UT1.
     tt, _ = swe.utc_to_jd(
         birth_info.utc_datetime.year,
         birth_info.utc_datetime.month,
@@ -207,11 +198,6 @@ def test_core_chart_prefers_local_ephemeris_runtime_when_available() -> None:
 
     assert chart["chart_profile"]["engine_precision"] == "ephemeris_runtime_model"
     assert chart["chart_profile"]["engine_backend"] == "swisseph_api"
-    # The runtime honestly reports which ephemeris model actually served the
-    # positions. "swieph"/"jpl" when data files are installed; "moshier" when
-    # swisseph silently downgraded to its built-in model because no .se1 files
-    # are present; "mixed" when (as with no data files) the analytical lunar node
-    # resolves via swieph while the planets fall back to moshier.
     assert chart["chart_profile"]["ephemeris_model"] in {
         "swieph",
         "moshier",
@@ -308,11 +294,6 @@ def test_germany_chart_respects_core_house_and_zodiac_overrides() -> None:
 
 
 def test_house_system_offline_defaults_are_consistent() -> None:
-    # The Western tropical-quadrant charts (natal + relative/synastry) share one
-    # default house system so a person's natal chart and its synastry chart agree
-    # on houses. That default is Placidus (P / 3), the de-facto Western convention.
-    # Local suzhan and optional otherbu sky contexts keep equal_mc (D / 8).
-    # Dice symbols themselves have no astronomical house-system calculation.
     from fatebridge.core.requests.astrology import AstroRelativeFlatRequest
     from fatebridge.core.requests.divination import OtherBuRequest, SuZhanRequest
 
@@ -862,8 +843,6 @@ def test_relative_invalid_mode_raises_validation_error() -> None:
 
 
 def test_offline_angles_match_swisseph_across_charts() -> None:
-    # The offline _angles fallback (used when swisseph is unavailable) must
-    # agree with the swisseph-backed angles, not be 180° / several degrees off.
     from datetime import datetime, timezone
 
     pytest.importorskip("swisseph")
@@ -889,11 +868,8 @@ def test_julian_day_uses_same_proleptic_gregorian_calendar_as_timing() -> None:
     from datetime import datetime, timezone
 
     swe = pytest.importorskip("swisseph")
-    # Modern dates: proleptic Gregorian, unchanged.
     jd_modern = _civil_utc_julian_day(datetime(1990, 6, 15, 12, tzinfo=timezone.utc))
     assert jd_modern == pytest.approx(swe.julday(1990, 6, 15, 12.0, swe.GREG_CAL))
-    # ISO/Python datetime is Gregorian even before 1582. Julian civil input
-    # needs explicit conversion, never an implicit calendar switch.
     jd_old = _civil_utc_julian_day(datetime(1500, 1, 1, 12, tzinfo=timezone.utc))
     assert jd_old == pytest.approx(swe.julday(1500, 1, 1, 12.0, swe.GREG_CAL))
 
@@ -978,7 +954,6 @@ def test_cli_no_true_solar_time_flag_actually_disables_correction() -> None:
     assert off["person_info"]["true_solar"]["applied"] is False
     assert off["person_info"]["birth_datetime"].startswith("1988-08-08T08:08:00")
     assert on["person_info"]["true_solar"]["applied"] is True
-    # Western default is the civil clock: no flag → no correction.
     assert default["person_info"]["true_solar"]["applied"] is False
 
 
@@ -1107,7 +1082,6 @@ def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None
 
     specs = {s.name: s for s in all_catalog()}
 
-    # 1. Post-pruning structural layers & canonical aspect/dignity on natal charts
     for tool_name, extra, omitted_keys, present_keys in (
         ("astrology_chart", {}, ("houses",), ("planets", "aspects")),
         (
@@ -1135,7 +1109,6 @@ def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None
         for key in present_keys:
             assert key in delivered, (tool_name, key)
 
-    # 2. Relationship chart canonical aspect/midpoint/antiscia schemas
     rel_spec = specs["relationship_chart"]
     rel_ex = example_input(rel_spec)
     rel_req = rel_spec.request_model.model_validate(rel_ex)
@@ -1163,7 +1136,6 @@ def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None
             "orb",
         }
 
-    # 3. Deleted legacy aliases must be rejected cleanly
     for bad_mode in ("Comp", "Composite", "Synastry", "TimeSpace", "Marks", 0, 1):
         with pytest.raises(ValidationError):
             AstroRelativeFlatRequest.model_validate(
@@ -1274,8 +1246,6 @@ def test_build_temperament_preserves_ties_without_bias_and_handles_missing_compo
     from fatebridge.core.classical_western import build_temperament
     from fatebridge.core.contracts.astro import Temperament
 
-    # Clear winner: Aries Asc (hot/dry), Mars (hot/dry), Leo Sun (hot/dry) + Sun (hot/dry), Sag Moon (hot/dry) + Moon (cold/moist)
-    # Tally: hot=5, cold=1, dry=5, moist=1 -> choleric
     clear = build_temperament("aries", "mars", "leo", "sagittarius")
     assert clear["status"] == "determined"
     assert clear["thermal"] == "hot"
@@ -1288,11 +1258,6 @@ def test_build_temperament_preserves_ties_without_bias_and_handles_missing_compo
     assert "tie_break_policy" not in clear
     Temperament.model_validate(clear)
 
-    # Single-axis thermal tie:
-    # Libra Asc (hot/moist), Venus (cold/moist), Taurus Sun (cold/dry) + Sun (hot/dry), Cancer Moon (cold/moist) + Moon (cold/moist)
-    # Wait: let's construct exact tally:
-    # Libra Asc (hot=1, moist=1), Venus (cold=1, moist=1), Leo Sun (hot=1, dry=1) + Sun (hot=1, dry=1), Cancer Moon (cold=1, moist=1) + Moon (cold=1, moist=1)
-    # -> hot=3, cold=3 (tie!), moist=4, dry=2 (moist wins!)
     thermal_tied = build_temperament("libra", "venus", "leo", "cancer")
     assert thermal_tied["tally"] == {"hot": 3, "cold": 3, "dry": 2, "moist": 4}
     assert thermal_tied["status"] == "tied"
@@ -1308,11 +1273,6 @@ def test_build_temperament_preserves_ties_without_bias_and_handles_missing_compo
     ]
     Temperament.model_validate(thermal_tied)
 
-    # Single-axis hygral tie:
-    # Aries Asc (hot=1, dry=1), Mars (hot=1, dry=1), Cancer Sun (cold=1, moist=1) + Sun (hot=1, dry=1), Pisces Moon (cold=1, moist=1) + Moon (cold=1, moist=1)
-    # -> hot=3, cold=3 (both tie!), let's make hot win & dry/moist tie:
-    # Leo Asc (hot=1, dry=1), Sun ruler (hot=1, dry=1), Gemini Sun (hot=1, moist=1) + Sun (hot=1, dry=1), Cancer Moon (cold=1, moist=1) + Moon (cold=1, moist=1)
-    # -> hot=4, cold=2 (hot wins!), dry=3, moist=3 (hygral tie!)
     hygral_tied = build_temperament("leo", "sun", "gemini", "cancer")
     assert hygral_tied["tally"] == {"hot": 4, "cold": 2, "dry": 3, "moist": 3}
     assert hygral_tied["status"] == "tied"
@@ -1328,9 +1288,6 @@ def test_build_temperament_preserves_ties_without_bias_and_handles_missing_compo
     ]
     Temperament.model_validate(hygral_tied)
 
-    # Dual-axis tie:
-    # Aries Asc (hot=1, dry=1), Mars (hot=1, dry=1), Cancer Sun (cold=1, moist=1) + Sun (hot=1, dry=1), Pisces Moon (cold=1, moist=1) + Moon (cold=1, moist=1)
-    # -> hot=3, cold=3 (tie!), dry=3, moist=3 (tie!)
     dual_tied = build_temperament("aries", "mars", "cancer", "pisces")
     assert dual_tied["tally"] == {"hot": 3, "cold": 3, "dry": 3, "moist": 3}
     assert dual_tied["status"] == "tied"
@@ -1348,7 +1305,6 @@ def test_build_temperament_preserves_ties_without_bias_and_handles_missing_compo
     ]
     Temperament.model_validate(dual_tied)
 
-    # Missing sun_sign or moon_sign marks status="partial" with unknown_components.
     partial_sun = build_temperament("aries", "mars", None, "pisces")
     assert partial_sun["status"] == "partial"
     assert partial_sun["unknown_components"] == ["sun_sign"]

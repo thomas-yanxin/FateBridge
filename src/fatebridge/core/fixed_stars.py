@@ -148,8 +148,6 @@ def conjunction_hits(
     """Classify before rounding; the next float outside a limit is outside."""
     if not math.isfinite(orb) or not 0 <= orb <= 180:
         raise ValueError("Fixed-star orb must be finite and between 0 and 180 degrees")
-    # Reduce the supplied doubles exactly before testing the limit. Near the
-    # 0/360 wrap, two float subtractions can round an outside value onto 1°.
     point_floats = {name: normalize_angle(value) for name, value in points.items()}
     point_angles: dict[str, Fraction] | None = None
     attributions = nature_rules()["stars"]
@@ -207,7 +205,6 @@ def build_layer(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     if not math.isfinite(julian_day_ut1):
         raise ValueError("Fixed-star UT1 Julian day must be finite")
-    # Validate arguments even when the physical layer will be unavailable.
     conjunction_hits(points, {}, labels, orb=orb)
     if julian_day_tt is None and runtime.swe is not None:
         julian_day_tt = tt_from_ut1(julian_day_ut1)

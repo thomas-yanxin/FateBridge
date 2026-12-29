@@ -24,7 +24,6 @@ RASI_WEIGHTS = (7, 10, 8, 4, 10, 6, 7, 8, 9, 5, 11, 12)
 GRAHA_WEIGHTS = (5, 5, 8, 5, 10, 7, 5)
 BAV_TOTALS = dict(zip(REFERENCES, (48, 49, 39, 54, 56, 52, 39, 49)))
 
-# Rao 2000 BAV relative houses 1..12; columns follow REFERENCES
 RAO_HOUSE_ROWS = (
     (
         "10100010",
@@ -140,7 +139,6 @@ RAO_HOUSE_ROWS = (
     ),
 )
 
-# Aiyar 1905 Brihat Jataka IX.1-7 positive relative houses (1-based)
 AIYAR_POSITIVE_HOUSES: dict[str, dict[str, tuple[int, ...]]] = {
     "sun": {
         "sun": (1, 2, 4, 7, 8, 9, 10, 11),
@@ -299,7 +297,6 @@ def reduce_pinda(values: Sequence[int], signs: Mapping[str, int]) -> dict[str, A
             sodhita[a] = sodhita[b] = 0 if va == vb else min(va, vb)
         else:
             empty, full = (b, a) if fa else (a, b)
-            # Clear empty co-owned sign when equal nonzero (fixes None cascade)
             sodhita[empty] = 0 if trinal[empty] <= trinal[full] else trinal[full]
 
     rasi_pinda = sum(v * w for v, w in zip(sodhita, RASI_WEIGHTS))

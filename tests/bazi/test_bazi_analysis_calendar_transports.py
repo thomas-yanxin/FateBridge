@@ -129,9 +129,6 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
         assert ["".join(p) for p in shared.values()] == expected_pillars
     assert natal["timing_overview"]["liunian"]["pillar"] == expected_pillars[0]
     assert natal["timing_overview"]["liuyue"]["pillar"] == expected_pillars[1]
-    # HKO T2024c.txt, https://www.hko.gov.hk/tc/gts/time/calendar/text/files/T2024c.txt:
-    # Feb 3 = 十二月廿四; Feb 4 = 廿五 / 立春; Feb 9 = 三十; Feb 10 = 正月初一.
-    # These UTC+08 daily labels certify neither exact term instants nor pillar rules.
     assert (lunar["year"], lunar["month"], lunar["day"]) == lunar_date
     if expected_date == "2024-02-04":
         assert context["next_solar_term"]["name"] == "立春"
@@ -139,7 +136,6 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
             expected_date
         )
 
-    # The public calendar entry must deliver the same complete calendar facts.
     controls["fields"] = ["calendar_context", "four_pillars"]
     cal_dt = datetime.fromisoformat(expected_solar_dt)
     http, protocol, code, cli = surface_calls(

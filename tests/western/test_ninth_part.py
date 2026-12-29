@@ -30,20 +30,18 @@ _NATAL = dict(
 
 
 def test_each_triplicity_opens_on_its_cardinal_sign() -> None:
-    # 0° of any sign → the cardinal sign of its element.
-    assert ninth_part("aries", 0.0) == "aries"  # fire
+    assert ninth_part("aries", 0.0) == "aries"
     assert ninth_part("leo", 0.0) == "aries"
-    assert ninth_part("taurus", 0.0) == "capricorn"  # earth
-    assert ninth_part("gemini", 0.0) == "libra"  # air
-    assert ninth_part("cancer", 0.0) == "cancer"  # water
+    assert ninth_part("taurus", 0.0) == "capricorn"
+    assert ninth_part("gemini", 0.0) == "libra"
+    assert ninth_part("cancer", 0.0) == "cancer"
 
 
 def test_parts_advance_one_sign_every_three_and_a_third_degrees() -> None:
-    # Aries: part boundaries at 0, 3°20′, 6°40′ … advance Aries→Taurus→Gemini…
     assert ninth_part("aries", 3.0) == "aries"
     assert ninth_part("aries", 3.4) == "taurus"
-    assert ninth_part("aries", 13.34) == "leo"  # 5th part
-    assert ninth_part("aries", 29.9) == "sagittarius"  # 9th part
+    assert ninth_part("aries", 13.34) == "leo"
+    assert ninth_part("aries", 29.9) == "sagittarius"
 
 
 def test_non_zodiacal_sign_is_none() -> None:
@@ -54,7 +52,6 @@ def test_non_zodiacal_sign_is_none() -> None:
 def test_chart_planets_carry_ninth_part() -> None:
     info = build_astro_birth_info(use_true_solar_time=True, **_NATAL)
     planets = build_core_chart_payload(info, "hellen_chart")["classical"]["planets"]
-    # Sun at ~18.3° Sagittarius (fire → start Aries, 5th part) → Virgo.
     assert planets["sun"]["ninth_part"] == "virgo"
     for entry in planets.values():
         assert "ninth_part" in entry

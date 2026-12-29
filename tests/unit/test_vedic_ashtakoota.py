@@ -18,7 +18,6 @@ from fatebridge.services.compatibility import calculate_vedic_compatibility
 def test_ashtakoota_identical_nakshatra_and_pada_nadi_dosha_without_cancellation() -> (
     None
 ):
-    # Both Moon at 1° Aries (Ashwini pada 1, Aries, Ketu lord / Mars rashi lord)
     s1 = moon_lunar_state(1.0)
     s2 = moon_lunar_state(2.0)
     res = compute_ashtakoota(
@@ -43,7 +42,6 @@ def test_ashtakoota_identical_nakshatra_and_pada_nadi_dosha_without_cancellation
 
 
 def test_ashtakoota_parihara_cancellations_nadi_bhakoot_manglik() -> None:
-    # Ashwini pada 1 (1°) vs Ashwini pada 2 (4°) -> same nakshatra, different pada
     s1 = moon_lunar_state(1.0)
     s2 = moon_lunar_state(4.0)
     res_nadi = compute_ashtakoota(
@@ -61,7 +59,6 @@ def test_ashtakoota_parihara_cancellations_nadi_bhakoot_manglik() -> None:
         in res_nadi["parihara_cancellations"]
     )
 
-    # Aries (1°, Mars) vs Scorpio (225°, Mars) -> 6/8 Bhakoot dosha cancelled by same rashi lord
     s_aries = moon_lunar_state(1.0)
     s_scorpio = moon_lunar_state(225.0)
     res_bhakoot = compute_ashtakoota(
@@ -110,7 +107,6 @@ def test_vedic_compatibility_timed_pair_contract_and_no_prose() -> None:
 
 
 def test_vedic_compatibility_unknown_birth_time_invariant_lunar_day() -> None:
-    # 1995-01-15 in Asia/Kolkata: Moon stays in Gemini / Ardra (Manav) across the civil day
     req = VedicCompatibilityRequest(
         person1_birth_year=1995,
         person1_birth_month=1,
@@ -142,7 +138,6 @@ def test_vedic_compatibility_unknown_birth_time_invariant_lunar_day() -> None:
 def test_vedic_compatibility_unknown_birth_time_boundary_crossing_returns_partial() -> (
     None
 ):
-    # 1995-03-01 in Asia/Kolkata: Moon crosses Shatabhisha -> Purva Bhadrapada
     req = VedicCompatibilityRequest(
         person1_birth_year=1995,
         person1_birth_month=3,

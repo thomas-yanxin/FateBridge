@@ -9,9 +9,6 @@ from pydantic_core import PydanticCustomError
 
 _HHMM_RE = re.compile(r"([0-9]{2}):([0-9]{2})")
 
-# Partition a single solar calendar day [00:00, 23:59] into 13 non-overlapping
-# shichen slices so early-Zi [00:00, 00:59] and late-Zi [23:00, 23:59] stay
-# distinct for zi_hour_policy / day_divide sensitivity.
 _SHICHEN_SLICES: tuple[tuple[str, str, str, int, int, bool], ...] = (
     ("early_zi", "子", "Zi (00:00-00:59)", 0, 59, False),
     ("chou", "丑", "Chou (01:00-02:59)", 60, 179, False),

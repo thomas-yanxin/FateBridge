@@ -68,20 +68,17 @@ def test_number_reduction_master_and_karmic_debt() -> None:
         assert red.value == expected_single
         assert red.is_master_number is False
 
-    # Karmic debt detected in intermediate step of chain (1990 -> 19 -> 10 -> 1)
     r_1990 = reduce_number(1990)
     assert r_1990.reduction_chain == (1990, 19, 10, 1)
     assert r_1990.karmic_debt == 19
     assert r_1990.value == 1
 
-    # No master preservation option
     r_no_master = reduce_number(29, preserve_master=False)
     assert r_no_master.value == 2
     assert r_no_master.is_master_number is False
 
 
 def test_life_path_methods_agree_and_disagree_and_talent_digits() -> None:
-    # 1990-05-15: component-first = 5 + 6 + 1 = 12 -> 3; straight = 30 -> 3
     res_agree = calculate_numerology_profile(
         birth_year=1990, birth_month=5, birth_day=15
     )
@@ -97,7 +94,6 @@ def test_life_path_methods_agree_and_disagree_and_talent_digits() -> None:
     assert res_agree["generation_number"]["karmic_debt"] == 19
     assert res_agree["generation_number"]["value"] == 1
 
-    # 1984-05-06: component-first = 5 + 6 + 22 = 33; straight = 33 -> agree on Master 33
     res_33 = calculate_numerology_profile(birth_year=1984, birth_month=5, birth_day=6)
     assert res_33["life_path"]["value"] == 33
     assert res_33["life_path"]["is_master_number"] is True
@@ -105,7 +101,6 @@ def test_life_path_methods_agree_and_disagree_and_talent_digits() -> None:
     assert res_33["life_path_methods_agree"] is True
     assert res_33["talent_digits"] == [3, 3]
 
-    # 1983-11-08: component-first = 11 + 8 + 3 = 22 (Master 22); straight = 31 -> 4
     res_disagree = calculate_numerology_profile(
         birth_year=1983, birth_month=11, birth_day=8
     )
@@ -113,7 +108,6 @@ def test_life_path_methods_agree_and_disagree_and_talent_digits() -> None:
     assert res_disagree["life_path_straight_sum"]["value"] == 4
     assert res_disagree["life_path_methods_agree"] is False
 
-    # Single-digit straight sum edge case (2000-01-01 = 4)
     res_single = calculate_numerology_profile(
         birth_year=2000, birth_month=1, birth_day=1
     )
@@ -123,8 +117,6 @@ def test_life_path_methods_agree_and_disagree_and_talent_digits() -> None:
 
 
 def test_natal_grid_counts_and_all_primary_and_minor_lines() -> None:
-    # 1990-05-15 -> digits: 1,9,9,5,1,5 + talent [3,0] + straight 3 -> 1(2), 3(2), 5(2), 9(2)
-    # Present: [1, 3, 5, 9] -> forms 1_5_9!
     res = calculate_numerology_profile(birth_year=1990, birth_month=5, birth_day=15)
     grid = res["natal_grid"]
     assert set(grid["innate_digit_counts"].keys()) == {
@@ -139,14 +131,11 @@ def test_natal_grid_counts_and_all_primary_and_minor_lines() -> None:
     assert grid["primary_lines"] == ["1_5_9"]
     assert grid["minor_diagonals"] == []
 
-    # 1975-03-11 -> 1,9,7,5,3,1,1 + sum=27 -> 2,7 & 9 -> [1, 2, 3, 5, 7, 9] -> 1_2_3, 1_5_9, and 3_5_7!
     res_diag = calculate_numerology_profile(
         birth_year=1975, birth_month=3, birth_day=11
     )
     assert res_diag["natal_grid"]["primary_lines"] == ["1_2_3", "1_5_9", "3_5_7"]
 
-    # Date covering 1,2,3,4,5,6,7,8,9: e.g. 1978-06-24 -> 1,9,7,8,6,2,4 + sum=37 -> 3,7 & 1
-    # Contains 1,2,3,4,6,7,8,9 (missing 5): forms 1_2_3, 7_8_9, 1_4_7, 3_6_9 + all 4 minor diagonals!
     res_lines = calculate_numerology_profile(
         birth_year=1978, birth_month=6, birth_day=24
     )
@@ -156,7 +145,6 @@ def test_natal_grid_counts_and_all_primary_and_minor_lines() -> None:
     assert grid2["primary_lines"] == ["1_2_3", "7_8_9", "1_4_7", "3_6_9"]
     assert grid2["minor_diagonals"] == ["2_4", "2_6", "4_8", "6_8"]
 
-    # Date with 4,5,6 and 2,5,8: 1945-06-28 -> 1,9,4,5,6,2,8 + sum=35 -> 3,5 & 8 -> all 1..6,8,9 (missing 7)
     res_mid = calculate_numerology_profile(birth_year=1945, birth_month=6, birth_day=28)
     grid3 = res_mid["natal_grid"]
     assert "4_5_6" in grid3["primary_lines"]
@@ -164,7 +152,6 @@ def test_natal_grid_counts_and_all_primary_and_minor_lines() -> None:
 
 
 def test_life_code_triangle_exact_calculation() -> None:
-    # 1990-05-15 -> DD=15, MM=05, CC=19, YY=90
     res = calculate_numerology_profile(birth_year=1990, birth_month=5, birth_day=15)
     tri = res["life_code_triangle"]
     assert tri["row_1"] == [1, 5, 0, 5, 1, 9, 9, 0]
@@ -214,7 +201,6 @@ def test_life_code_triangle_exact_calculation() -> None:
     }
     assert tri["subconscious_code"] == 9
 
-    # 2000-05-15 -> year_last_two="00" triggers 0 + 0 = 5 rule -> L=5
     res_2000 = calculate_numerology_profile(
         birth_year=2000, birth_month=5, birth_day=15
     )
@@ -230,7 +216,6 @@ def test_life_code_triangle_exact_calculation() -> None:
 
 
 def test_lifespan_cycles_exact_boundaries() -> None:
-    # 1990-05-15 -> LP=3 -> p1_end = 36 - 3 = 33
     res = calculate_numerology_profile(birth_year=1990, birth_month=5, birth_day=15)
     cycles = res["lifespan_cycles"]
     pinnacles = cycles["pinnacles"]
@@ -243,7 +228,6 @@ def test_lifespan_cycles_exact_boundaries() -> None:
         (43, 51),
         (52, None),
     ]
-    # M=5, D=6, Y=1 -> P1=11, P2=7, P3=18->9, P4=6
     assert [p["number"]["value"] for p in pinnacles] == [11, 7, 9, 6]
 
     assert [(c["start_age"], c["end_age"]) for c in challenges] == [
@@ -252,7 +236,6 @@ def test_lifespan_cycles_exact_boundaries() -> None:
         (43, 51),
         (52, None),
     ]
-    # C1=|5-6|=1, C2=|6-1|=5, C3=|1-5|=4, C4=|5-1|=4
     assert [c["number"] for c in challenges] == [1, 5, 4, 4]
 
     assert [(p["start_age"], p["end_age"]) for p in periods] == [
@@ -264,7 +247,6 @@ def test_lifespan_cycles_exact_boundaries() -> None:
 
 
 def test_name_profile_pythagorean_vs_chaldean_and_y_vowel_rules() -> None:
-    # Accent folding
     assert normalize_numerology_name("José María García") == [
         "JOSE",
         "MARIA",
@@ -276,13 +258,6 @@ def test_name_profile_pythagorean_vs_chaldean_and_y_vowel_rules() -> None:
     with pytest.raises(ParameterError):
         normalize_numerology_name("   12345!  ")
 
-    # Pythagorean on "John Doe"
-    # J(1) O(6) H(8) N(5)  D(4) O(6) E(5)
-    # All = 1+6+8+5+4+6+5 = 35 -> 8
-    # Vowels: O(6), O(6), E(5) = 17 -> 8
-    # Consonants: J(1), H(8), N(5), D(4) = 18 -> 9
-    # Balance: J(1) + D(4) = 5
-    # Cornerstone: J(1), Capstone: N(5), First vowel: O(6)
     py_res = calculate_numerology_profile(
         birth_year=1990,
         birth_month=5,
@@ -298,20 +273,16 @@ def test_name_profile_pythagorean_vs_chaldean_and_y_vowel_rules() -> None:
     assert np_py["soul_urge_number"]["value"] == 8
     assert np_py["personality_number"]["raw_sum"] == 18
     assert np_py["personality_number"]["value"] == 9
-    # Maturity: LP(3) + Exp(8) = 11 (Master 11)
     assert np_py["maturity_number"]["raw_sum"] == 11
     assert np_py["maturity_number"]["value"] == 11
     assert np_py["balance_number"]["value"] == 5
     assert np_py["cornerstone"] == {"letter": "J", "value": 1}
     assert np_py["capstone"] == {"letter": "N", "value": 5}
     assert np_py["first_vowel"] == {"letter": "O", "value": 6}
-    # Counts in JOHN DOE: 1(J), 4(D), 5(N,E -> 2), 6(O,O -> 2), 8(H)
     assert np_py["hidden_passion_numbers"] == [5, 6]
     assert np_py["karmic_lesson_numbers"] == [2, 3, 7, 9]
     assert np_py["subconscious_self_number"] == 5
 
-    # Chaldean on "John Doe"
-    # J(1) O(7) H(5) N(5)  D(4) O(7) E(5) -> sum = 34 -> 7
     ch_res = calculate_numerology_profile(
         birth_year=1990,
         birth_month=5,
@@ -331,7 +302,6 @@ def test_name_profile_pythagorean_vs_chaldean_and_y_vowel_rules() -> None:
     assert 9 not in np_ch["karmic_lesson_numbers"]
     assert "digit_9" not in np_ch["digit_counts"]
 
-    # Deterministic Y vowel classification
     y_cases = [
         ("Mary", [False, True, False, True]),
         ("Lynn", [False, True, False, False]),
@@ -382,7 +352,6 @@ def test_numerology_scores_canonical_spellings_equally(
 
 
 def test_timing_and_letter_transits_and_essence() -> None:
-    # Born 1990-05-15; analysis 2026-05-14 -> age 35 (before birthday!)
     res_before = calculate_numerology_profile(
         birth_year=1990,
         birth_month=5,
@@ -394,21 +363,20 @@ def test_timing_and_letter_transits_and_essence() -> None:
     )
     t_before = res_before["timing"]
     assert t_before["age"] == 35
-    assert t_before["active_pinnacle_index"] == 2  # LP=3: P1 0..33, P2 34..42
+    assert t_before["active_pinnacle_index"] == 2
     assert t_before["active_challenge_index"] == 2
-    assert t_before["active_period_cycle_index"] == 2  # C1 0..33, C2 34..60
-    assert t_before["universal_year"]["value"] == 1  # 2026 -> 10 -> 1
-    assert t_before["universal_month"]["value"] == 6  # 1 + 5
-    assert t_before["universal_day"]["value"] == 11  # 6 + 5 = 11 (Master 11)
-    assert t_before["personal_year"]["value"] == 3  # 5 + 6 + 1 = 12 -> 3
-    assert t_before["personal_month"]["value"] == 8  # 3 + 5
+    assert t_before["active_period_cycle_index"] == 2
+    assert t_before["universal_year"]["value"] == 1
+    assert t_before["universal_month"]["value"] == 6
+    assert t_before["universal_day"]["value"] == 11
+    assert t_before["personal_year"]["value"] == 3
+    assert t_before["personal_month"]["value"] == 8
     assert (
         t_before["personal_day"]["value"] == 13
         or t_before["personal_day"]["karmic_debt"] == 13
     )
-    assert t_before["personal_day"]["value"] == 4  # 8 + 5 = 13 -> 4
+    assert t_before["personal_day"]["value"] == 4
 
-    # Verify transit letters (JOHN total=20, age=35 -> offset=15 -> N(5) covering 35..39)
     transits = {item["track"]: item for item in t_before["transit_letters"]}
     assert set(transits.keys()) == {"physical", "mental", "spiritual"}
     assert transits["physical"]["letter"] == "N"
@@ -418,7 +386,6 @@ def test_timing_and_letter_transits_and_essence() -> None:
     expected_essence_sum = sum(item["value"] for item in transits.values())
     assert t_before["essence_number"]["raw_sum"] == expected_essence_sum
 
-    # On birthday 2026-05-15 -> age 36, and analysis_datetime matches
     res_on = calculate_numerology_profile(
         birth_year=1990,
         birth_month=5,
@@ -428,7 +395,6 @@ def test_timing_and_letter_transits_and_essence() -> None:
     assert res_on["timing"]["age"] == 36
     assert res_on["timing"]["analysis_date"] == "2026-05-15"
 
-    # Analysis before birth raises ParameterError
     with pytest.raises(ParameterError):
         calculate_numerology_profile(
             birth_year=1990,
@@ -465,7 +431,6 @@ def test_compatibility_and_grid_complementarity() -> None:
         set(range(1, 10)) - (p1_present | p2_present)
     )
     assert compat["person2_name_profile"]["normalized_name"] == "JANE SMITH"
-    # p1 LP = 3, p2 (1992-03-02): 3 + 2 + 3 = 8 -> sum = 11 (Master 11), diff = 5
     assert compat["person2_core"]["life_path"]["value"] == 8
     assert compat["life_path_sum_reduction"]["value"] == 11
     assert compat["life_path_difference"] == 5
@@ -480,7 +445,6 @@ def test_request_validation_and_strict_output_contract_and_omit_views(
     assert spec.tradition == "numerology"
     assert spec.rest_path == "/api/numerology/profile"
 
-    # Invalid calendar dates and mismatched groups rejected
     with pytest.raises(ValidationError):
         NumerologyRequest(birth_year=2025, birth_month=2, birth_day=29)
     with pytest.raises(ValidationError):
@@ -519,7 +483,6 @@ def test_request_validation_and_strict_output_contract_and_omit_views(
         "person2_full_name": "Jane Smith",
     }
 
-    # Default run_tool omits letter_breakdown, lifespan_cycles, and provenance (audit)
     default_outcome = execution.run_tool(spec, args)
     assert not default_outcome.failed
     default_payload = default_outcome.payload
@@ -538,7 +501,6 @@ def test_request_validation_and_strict_output_contract_and_omit_views(
     }
     _assert_strict_snake_case_and_no_cjk_keys(default_payload)
 
-    # include=["*"] returns full payload including provenance, lifespan_cycles, letter_breakdown
     full_outcome = execution.run_tool(spec, args, include=["*"])
     assert not full_outcome.failed
     full_payload = full_outcome.payload
@@ -548,20 +510,17 @@ def test_request_validation_and_strict_output_contract_and_omit_views(
     NumerologyOutput.model_validate(full_payload, context={"full_result": True})
     _assert_strict_snake_case_and_no_cjk_keys(full_payload)
 
-    # include=["audit"] returns provenance while keeping omit_views omitted
     audit_outcome = execution.run_tool(spec, args, include=["audit"])
     assert not audit_outcome.failed
     assert "provenance" in audit_outcome.payload
     assert "lifespan_cycles" not in audit_outcome.payload
 
-    # fields projection works cleanly
     proj_outcome = execution.run_tool(
         spec, args, fields=["life_path", "natal_grid.primary_lines"]
     )
     assert not proj_outcome.failed
     assert set(proj_outcome.payload.keys()) == {"life_path", "natal_grid"}
 
-    # Direct service call with non-ASCII full_name raises ParameterError; SDK run returns 422 envelope
     import fatebridge
     from fatebridge.utils.errors import ParameterError
 
@@ -619,7 +578,6 @@ def test_schemas_birth_only_and_individual_omit_views(
     out_schema = NumerologyOutput.model_json_schema()
     assert _walk_schema_properties(out_schema, out_schema.get("$defs", {})) == []
 
-    # Birth-date-only call passes strict validation and omits only lifespan_cycles + audit
     birth_only = execution.run_tool(
         spec, {"birth_year": 1990, "birth_month": 5, "birth_day": 15}
     )
@@ -632,7 +590,6 @@ def test_schemas_birth_only_and_individual_omit_views(
         "lifespan_cycles",
     }
 
-    # Chaldean + individual omit_view expansion
     chaldean_out = execution.run_tool(
         spec,
         {
@@ -651,7 +608,6 @@ def test_schemas_birth_only_and_individual_omit_views(
 
 
 def test_expert_numerology_fixes_transits_rollover_grid_and_word_numbers() -> None:
-    # 1. Two-word name uses surname fallback for mental transit track (Decoz/Goodwin)
     two_word = calculate_numerology_profile(
         birth_year=1990,
         birth_month=5,
@@ -668,12 +624,10 @@ def test_expert_numerology_fixes_transits_rollover_grid_and_word_numbers() -> No
     assert tracks["mental"]["source_text"] == "DOE"
     assert tracks["spiritual"]["source_text"] == "DOE"
 
-    # 2. Pre-birthday analysis shows Jan 1 vs birthday-rollover personal year divergence
     assert timing["personal_year"]["value"] == 3
     assert timing["personal_year_birthday_rollover"]["value"] == 2
     assert timing["personal_year_methods_agree"] is False
 
-    # 3. Single-word name uses single_name_fallback across all 3 tracks
     one_word = calculate_numerology_profile(
         birth_year=1990,
         birth_month=5,
@@ -687,14 +641,10 @@ def test_expert_numerology_fixes_transits_rollover_grid_and_word_numbers() -> No
     assert one_word["timing"]["personal_year_methods_agree"] is True
     assert len(one_word["timing"]["transit_letters"]) == 3
 
-    # 4. word_numbers per word on multi-word name
     assert len(two_word["name_profile"]["word_numbers"]) == 2
     assert two_word["name_profile"]["word_numbers"][0]["word"] == "JOHN"
     assert two_word["name_profile"]["word_numbers"][1]["word"] == "DOE"
 
-    # 5. Grid innate vs full lines, empty lines, and multi-step intermediate_chain_digits
-    # 1998-01-01 -> innate digits: 1,9,9,8,1,1 -> present [1,8,9], missing [2,3,4,5,6,7]
-    # straight sum = 29 -> 11 -> 2 -> talent_digits=[2,9], intermediate_chain_digits=[1,1]
     res_1998 = calculate_numerology_profile(birth_year=1998, birth_month=1, birth_day=1)
     assert res_1998["talent_digits"] == [2, 9]
     assert res_1998["intermediate_chain_digits"] == [1, 1]
@@ -704,9 +654,8 @@ def test_expert_numerology_fixes_transits_rollover_grid_and_word_numbers() -> No
     assert "4_5_6" in grid["innate_empty_lines"]
     assert "3_5_7" in grid["innate_empty_lines"]
     assert "4_5_6" in grid["full_empty_lines"]
-    assert "1_2_3" not in grid["full_empty_lines"]  # 2 is filled by straight sum!
+    assert "1_2_3" not in grid["full_empty_lines"]
 
-    # 6. Timing preserves master numbers in month/day/sum: 1990-11-11 on 2027-11-11 (UY=11, a_m=11 -> UM=22)
     res_master_t = calculate_numerology_profile(
         birth_year=1990,
         birth_month=11,

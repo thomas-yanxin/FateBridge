@@ -56,7 +56,6 @@ def test_complete_shadbala_profiles_and_ishta_kashta_and_bhava_bala() -> None:
         assert 0.0 <= ik["ishta_phala"] <= 60.0
         assert 0.0 <= ik["kashta_phala"] <= 60.0
 
-    # Different profiles must yield distinct Saptavargaja / Drekkana values
     assert (
         santh["strengths"]["sthana_bala"]["summary"]["sun"]["total_virupa"]
         != raman["strengths"]["sthana_bala"]["summary"]["sun"]["total_virupa"]
@@ -64,7 +63,6 @@ def test_complete_shadbala_profiles_and_ishta_kashta_and_bhava_bala() -> None:
         != raman["strengths"]["sthana_bala"]["summary"]["venus"]["total_virupa"]
     )
 
-    # 12 houses Bhava Bala
     bhava = santh["strengths"]["bhava_bala"]
     assert len(bhava) == 12
     assert [row["house"] for row in bhava] == list(range(1, 13))
@@ -76,7 +74,6 @@ def test_complete_shadbala_profiles_and_ishta_kashta_and_bhava_bala() -> None:
 def test_raman_76_77_planetary_war_exact_formula() -> None:
     birth = build_astro_birth_info(**astro_payload())
     raw = positions(birth)
-    # Place Mars at 40.2° and Jupiter at 40.7° (0.5° separation -> lower longitude Mars wins)
     raw["longitudes"]["mars"] = 40.2
     raw["longitudes"]["jupiter"] = 40.7
     sthana = compute_sthana_bala(raw["longitudes"], raw["ascendant"])

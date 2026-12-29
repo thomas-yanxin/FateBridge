@@ -12,7 +12,6 @@ from typing import Any, Literal, SupportsAbs
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.astrology_tables import CHALDEAN_ORDER
 from fatebridge.core.astro.birth import AstroBirthInfo
-from fatebridge.core.astro.cartesian import Matrix
 from fatebridge.core.astro.earth_attitude import earth_attitude
 from fatebridge.core.astro.ephemeris import fast_swe_call
 from fatebridge.core.astro.equatorial_directions import (
@@ -30,8 +29,6 @@ from fatebridge.core.astro.geometry import (
     project_equatorial_to_ecliptic,
 )
 from fatebridge.core.astro.reference_frames import rotate_spherical
-from fatebridge.core.astro.tt_epoch import TTInstant
-from fatebridge.core.astro.ut1_epoch import UT1Instant
 from fatebridge.core.astro.western_points import (
     ASPECT_DEGREE_TO_META,
     HOUSE_NAME_TO_NUMBER,
@@ -44,7 +41,7 @@ from fatebridge.core.astro.western_points import (
     point_attribute_name,
     resolve_egyptian_bound,
 )
-from fatebridge.core.ephemeris_runtime import native_ephemeris_errors, swe
+from fatebridge.core.ephemeris_runtime import swe
 from fatebridge.core.execution_context import active_default_omit_paths
 from fatebridge.core.predictive._common import (
     LOT_KEY_BY_POINT_NAME,
@@ -331,8 +328,6 @@ def _solve_solar_time_key_age(
     hi = grid_t[idx]
     f_lo = grid_arc[idx - 1] - arc_deg
     base_coord = _solar_time_key_coord(pd_time_key, tt0, sidereal=sidereal)
-    # Within [lo, hi] (< 5 days) and cumulative arc <= grid_arc[idx] (well under 360° per lap),
-    # track exact continuous motion relative to grid_arc[idx - 1].
     coord_lo = _solar_time_key_coord(pd_time_key, tt0 + lo, sidereal=sidereal)
     arc_at_lo = grid_arc[idx - 1]
     for _ in range(36):
@@ -502,7 +497,6 @@ def _spherical_direct_arc(
         e_p_deg = math.degrees(theta + math.asin(u_p))
         return (prom_ra - armc - e_p_deg) % 360.0, None
 
-    # Alcabitius (Gansten Ch. 3): proportional pole on semi-arc + Asc/MC oblique ascension
     if sig_name in {"ascendant", "house_1"}:
         term = tan_phi * math.tan(dec_p)
         if abs(term) >= 1.0:
@@ -1161,8 +1155,6 @@ def build_primary_direction_analysis(
                                     }
                                 )
                                 continue
-                            # In mundane mode, 90° equals 1 quadrant (semi-arc); invert to exact ΔRAMC.
-                            # Alcabitius uses Gansten Ch.3 proportional significator pole for conjunctions.
                             if canon_method == "alcabitius" and variant == 0.0:
                                 direct_arc, _ = _spherical_direct_arc(
                                     prom_ra,
@@ -1199,7 +1191,6 @@ def build_primary_direction_analysis(
                                 else direct_arc
                             )
                         else:
-                            # Zodiacal aspect point on ecliptic (exact latitude on conjunction)
                             target_prom_lon = (prom_lon + variant) % 360.0
                             target_prom_lat = prom_lat if aspect_deg == 0 else 0.0
                             if aspect_deg == 0 and prom in equatorial:

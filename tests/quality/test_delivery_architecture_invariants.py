@@ -52,11 +52,6 @@ def _resolve_batch_refs(value: Any, shared: dict[str, Any]) -> Any:
     return value
 
 
-# ---------------------------------------------------------------------------
-# 1. Taxonomy & Plugin/Family SSoT
-# ---------------------------------------------------------------------------
-
-
 def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
     assert len(all_catalog()) == 64
     for plugin in all_plugins():
@@ -87,11 +82,6 @@ def test_agent_examples_json_contains_no_dual_source_evidence_views() -> None:
             ), f"{tool_name} still carries dual-source evidence_views in agent_examples.json"
 
 
-# ---------------------------------------------------------------------------
-# 2. Zero Zombie OmitViews & SSoT Alignment
-# ---------------------------------------------------------------------------
-
-
 def test_omit_views_are_ssot_with_zero_zombies() -> None:
     for spec in all_catalog():
         assert isinstance(spec.omit_views, dict)
@@ -114,11 +104,6 @@ def test_omit_views_are_ssot_with_zero_zombies() -> None:
             assert derived[view_name]["fields"] == list(view.paths)
 
 
-# ---------------------------------------------------------------------------
-# 3. Zero Parent/Child Omitted Contradictions
-# ---------------------------------------------------------------------------
-
-
 def test_astrology_chart_partial_classical_include_has_no_contradiction() -> None:
     res = fatebridge.run(
         "astrology_chart",
@@ -133,11 +118,6 @@ def test_astrology_chart_partial_classical_include_has_no_contradiction() -> Non
     assert "classical" not in omitted_fields
     assert any(path.startswith("classical.") for path in omitted_fields)
     assert "classical.sect" not in omitted_fields
-
-
-# ---------------------------------------------------------------------------
-# 4. Request-Intent Precedence (unomit_when)
-# ---------------------------------------------------------------------------
 
 
 def test_western_timing_explicit_techniques_auto_unomit() -> None:
@@ -237,11 +217,6 @@ def test_astrology_chart_non_native_apparent_model_auto_unomits() -> None:
     )
 
 
-# ---------------------------------------------------------------------------
-# 5. Slim run_metadata Contract
-# ---------------------------------------------------------------------------
-
-
 def test_slim_run_metadata_omits_empty_boilerplate_and_replay_shell() -> None:
     res = fatebridge.run("bazi_birth_chart", {**_BIRTH_SAMPLE, "analysis_year": 2025})
     meta = res["run_metadata"]
@@ -282,11 +257,6 @@ def test_slim_run_metadata_omits_empty_boilerplate_and_replay_shell() -> None:
     ):
         assert key in audit_meta, key
     assert AUDIT_VIEW_NAME not in audit_meta.get("omitted_views", [])
-
-
-# ---------------------------------------------------------------------------
-# 6. Batch $ref Hoisting, Redundant Metadata Strip & Ergonomics
-# ---------------------------------------------------------------------------
 
 
 def _normalize_geocoder_source(payload: dict[str, Any]) -> dict[str, Any]:
@@ -333,7 +303,6 @@ def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> No
         ):
             assert hidden not in meta, hidden
 
-    # Verify lossless resolution against standalone call
     standalone_chart = _normalize_geocoder_source(
         fatebridge.run("bazi_birth_chart", dict(_BIRTH_SAMPLE), as_of=as_of)
     )
@@ -393,9 +362,8 @@ def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:
     ]
     bj_asc = sr_standalone_bj["ascendant"]["longitude"]
     assert sr_asc == pytest.approx(wt_asc, abs=1e-4)
-    assert abs(sr_asc - bj_asc) > 5.0  # Relocated from Beijing to Shanghai
+    assert abs(sr_asc - bj_asc) > 5.0
 
-    # context.use_true_solar_time=True must NOT leak into birth_fields tool astrology_chart
     ac_standalone = fatebridge.run("astrology_chart", dict(_CLOCK_BIRTH_SAMPLE))
     assert batch["results"][2]["result"]["angles"]["ascendant"][
         "longitude"
@@ -405,7 +373,6 @@ def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:
 def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_hints() -> (
     None
 ):
-    # 1. subject on subject_mode="none" tool
     sub_res = fatebridge.batch(
         calls=[
             {
@@ -423,7 +390,6 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
         for issue in sub_res["results"][0]["error"]["issues"]
     )
 
-    # 2. unused key in request.defaults
     def_res = fatebridge.batch(
         calls=[
             {
@@ -439,7 +405,6 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
         issue["code"] == "unused_default_argument" for issue in def_res["issues"]
     )
 
-    # 3. BatchCall extra_forbidden hints "arguments"
     call_res = fatebridge.batch(
         calls=[
             {
@@ -452,7 +417,6 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
     assert call_res["error_code"] == "validation_error"
     assert any("arguments" in issue["message"] for issue in call_res["issues"])
 
-    # 4. AnalysisContext extra_forbidden hints analysis_year synonym
     ctx_res = fatebridge.batch(
         calls=[{"id": "st", "tool": "solar_terms_for_year"}],
         context={"year": 2026},
@@ -463,7 +427,6 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
         for issue in ctx_res["issues"]
     )
 
-    # 5. SubjectProfile timezone suggests birth_timezone
     tz_res = fatebridge.batch(
         calls=[{"id": "ov", "tool": "bazi_birth_chart", "subject": "p1"}],
         subjects={"p1": {"birth_year": 1990, "timezone": "Asia/Shanghai"}},
@@ -552,14 +515,12 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
         "birth_latitude": 39.9042,
     }
 
-    # 1. ipip_big_five -> item_breakdown view
     ipip_base = {"action": "score", "ratings": [3] * 50}
     ipip_default = fatebridge.run("ipip_big_five", ipip_base)
     assert "item_breakdown" not in ipip_default
     ipip_full = fatebridge.run("ipip_big_five", ipip_base, include=["item_breakdown"])
     assert len(ipip_full["item_breakdown"]) == 50
 
-    # 2. vimshottari_dasha -> yogini / ashtottari / chara views
     vd_default = fatebridge.run("vimshottari_dasha", vedic_birth)
     for key in ("yogini", "ashtottari", "chara"):
         assert key not in vd_default
@@ -568,15 +529,12 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
     )
     assert {"yogini", "ashtottari", "chara"} <= set(vd_inc)
 
-    # 3. vedic_chart -> d9 / d10 / divisions views
     vc = fatebridge.run("vedic_chart", vedic_birth, fields=["d9", "d10"])
     assert set(vc["charts"]) == {"d9", "d10"}
 
-    # 4. primary_directions -> full timeline via include=["timeline"]
     pd_full = fatebridge.run("primary_directions", astro_birth, include=["timeline"])
     assert len(pd_full["timeline"]) == pd_full["total_timeline_count"]
 
-    # 5. primary_directions(chart) -> bounds_overlay via include=["bounds_overlay"]
     pdc = fatebridge.run(
         "primary_directions",
         {**astro_birth, "mode": "chart"},
@@ -584,13 +542,11 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
     )
     assert pdc["bounds_overlay"]["enabled"] is True
 
-    # 6. western_timing -> firdaria_timeline via include=["firdaria_timeline"]
     wt_default = fatebridge.run("western_timing", astro_birth)
     assert "timeline" not in wt_default["time_lords"]["firdaria"]
     wt_ft = fatebridge.run("western_timing", astro_birth, include=["firdaria_timeline"])
     assert len(wt_ft["time_lords"]["firdaria"]["timeline"]) >= 9
 
-    # 7. fengshui_flying_stars(monthly) -> daily_hourly_palaces view
     fs_m = fatebridge.run(
         "fengshui_flying_stars",
         {"scope": "monthly", "analysis_datetime": "2026-04-06T10:30:00+08:00"},
@@ -599,7 +555,6 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
     assert "palaces" in fs_m["layers"]["monthly_stars"]["daily_stars"]
     assert "palaces" in fs_m["layers"]["monthly_stars"]["hourly_stars"]
 
-    # 8. fengshui_assess -> layout_analysis computed automatically when placements present
     fs_a = fatebridge.run(
         "fengshui_assess",
         {
@@ -613,14 +568,8 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
     assert "adjustment_options" not in fs_a["layout_analysis"]
 
 
-# ---------------------------------------------------------------------------
-# 7. Unified Single-Call Semantics & Single Fact-Ownership Invariants
-# ---------------------------------------------------------------------------
-
-
 def test_unified_single_call_and_batch_receipt_semantics() -> None:
     """Strict CallControls validation, batch run_metadata.as_of/audit projection, distinct run_ids, and no failed as_of leak."""
-    # 1. SDK include="audit" (str) and include=123 (int) BOTH return structured 422 validation_error
     for bad_include in ("audit", 123):
         err = fatebridge.run(
             "gua_lookup", {"queries": ["乾"]}, include=bad_include  # type: ignore[arg-type]
@@ -629,7 +578,6 @@ def test_unified_single_call_and_batch_receipt_semantics() -> None:
         assert err["status_code"] == 422, bad_include
         assert err["retryable"] is False, bad_include
 
-    # 2. Batch fields=["run_metadata.as_of"] and fields=["audit"] return as_of cleanly (never {})
     pinned = "2026-10-12T12:00:00+08:00"
     res = fatebridge.batch(
         calls=[
@@ -666,13 +614,11 @@ def test_unified_single_call_and_batch_receipt_semantics() -> None:
     assert by_id["only_audit"]["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
     assert by_id["only_audit"]["run_metadata"]["run_id"]
 
-    # 3. Duplicate calls inside one batch get distinct run_ids (no stale receipt replay)
     assert (
         by_id["dup_1"]["run_metadata"]["run_id"]
         != by_id["dup_2"]["run_metadata"]["run_id"]
     )
 
-    # 4. Failed call inside batch never leaks as_of onto the outer batch envelope
     failed_batch = fatebridge.batch(
         subjects={"p1": dict(_BIRTH_SAMPLE)},
         calls=[
@@ -696,7 +642,6 @@ def test_single_fact_ownership_invariants() -> None:
     from fatebridge.core.public_output import AUDIT_TIER_EXTRA_KEY, AUDIT_TIER_VALUE
     from fatebridge.core.receipt_models import RECEIPT_TELEMETRY_KEYS, RunMetadata
 
-    # 1. mayan_calendar and numerology succeed in batch with subjects=["p1", "p2"]
     batch_pair = fatebridge.batch(
         subjects={
             "p1": {
@@ -716,7 +661,6 @@ def test_single_fact_ownership_invariants() -> None:
     assert "compatibility" in batch_pair["results"][0]["result"]
     assert "compatibility" in batch_pair["results"][1]["result"]
 
-    # 2. Zero @calculation_guard decorators remain in src/fatebridge/services/
     services_dir = Path("src/fatebridge/services")
     guard_hits = [
         path.name
@@ -728,7 +672,6 @@ def test_single_fact_ownership_invariants() -> None:
         encoding="utf-8"
     )
 
-    # 3. RECEIPT_TELEMETRY_KEYS equals the exact set of audit_field() fields on RunMetadata
     declared_audit_receipt_fields = frozenset(
         fname
         for fname, fi in RunMetadata.model_fields.items()
@@ -737,7 +680,6 @@ def test_single_fact_ownership_invariants() -> None:
     )
     assert RECEIPT_TELEMETRY_KEYS == declared_audit_receipt_fields
 
-    # 4. CLI --tradition, --intent, --input-mode help strings contain 100% of canonical values
     import argparse
 
     root_parser = build_parser(command="__root__")
@@ -759,7 +701,6 @@ def test_single_fact_ownership_invariants() -> None:
     for val in get_args(InputMode):
         assert val in help_by_flag["--input-mode"], f"CLI --input-mode missing {val!r}"
 
-    # 5. Zero vendor-specific env vars anywhere in src/fatebridge/
     vendor_env_re = re.compile(
         r"\b(CODEX|CLAUDE|CURSOR|ANTIGRAVITY|WINDSURF)_[A-Z0-9_]+\b"
     )

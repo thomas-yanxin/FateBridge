@@ -106,7 +106,6 @@ def test_invalid_cached_file_is_repaired_and_reused(
     assert fetch_ephe.fetch_one(NAME, tmp_path, manifest=catalog) == target
     assert target.read_bytes() == VALID
     assert set(tmp_path.iterdir()) == {target}
-    # Verified reuse must not perform another download.
     monkeypatch.setattr(
         fetch_ephe, "_download", lambda *a, **kw: pytest.fail("network")
     )

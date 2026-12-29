@@ -104,7 +104,6 @@ def test_daxian_palace_age_range_contains_nominal_age() -> None:
 
 
 def test_active_childhood_limit_and_batch_horizons() -> None:
-    # Ages 1..6 map to 命/财/疾/夫/福/官
     expected = ("命宫", "财帛宫", "疾厄宫", "夫妻宫", "福德宫", "官禄宫")
     for offset, palace_name in enumerate(expected):
         h = _horoscope_for(BIRTH, dict(year=1994 + offset, month=9, day=1, hour=12))
@@ -186,7 +185,6 @@ def test_exact_horoscope_single_point_matches_monthly_list_across_cny_and_leap(
             window_end=window_end,
         )
 
-    # 1. 2023-04-05 12:00 (leap lunar 2, post-Qingming 丙辰)
     h_qingming = _run_exact(dict(year=2023, month=4, day=5, hour=12))
     m_scope = h_qingming["scopes"]["monthly"]
     assert m_scope["flowing_star_basis"]["horoscope_divide"] == "exact"
@@ -212,7 +210,6 @@ def test_exact_horoscope_single_point_matches_monthly_list_across_cny_and_leap(
     assert len(h_qingming_win["monthly_list"]) == 1
     assert h_qingming_win["monthly_list"][0] == item_qm
 
-    # 2. 2024-02-05 (post-Lichun, pre-CNY) vs 2024-02-15 (post-CNY): same solar 丙寅月
     h_pre_cny = _run_exact(dict(year=2024, month=2, day=5, hour=12))
     h_post_cny = _run_exact(dict(year=2024, month=2, day=15, hour=12))
     for key in ("branch", "natal_palace_name", "palace_ganzhi", "stem", "mutagen"):
@@ -243,7 +240,6 @@ def test_exact_horoscope_single_point_matches_monthly_list_across_cny_and_leap(
 def test_exact_monthly_list_respects_birth_between_cny_and_lichun(
     year_divide: str,
 ) -> None:
-    # Born 1995-02-03: post-CNY (1995-01-31), pre-Lichun (1995-02-04) -> lunar 1995, solar 1994
     person = create_person_info(
         birth_year=1995,
         birth_month=2,
@@ -277,8 +273,6 @@ def test_exact_monthly_list_respects_birth_between_cny_and_lichun(
 
 
 def test_lunar_window_upper_bound_intersection_and_coverage_truncation() -> None:
-    # Born 2000-05-15 (lunar 2000): decade 96~105 spans 2095..2104 (>2100),
-    # and window 2095-01-01..2100-12-31 pads we_yr=2101.
     birth_2000 = dict(
         birth_year=2000,
         birth_month=5,
@@ -309,7 +303,6 @@ def test_lunar_window_upper_bound_intersection_and_coverage_truncation() -> None
         for item in cov["unverified_bounds"]
     )
 
-    # Full public ziwei_timing run also passes strict contract validation with coverage
     api_out = fatebridge.run(
         "ziwei_timing",
         **birth_2000,
@@ -324,7 +317,6 @@ def test_lunar_window_upper_bound_intersection_and_coverage_truncation() -> None
     assert api_out["coverage"]["status"] == "partial"
     assert "decadal_list" in api_out["coverage"]["truncated_sections"]
 
-    # Late-2100 window also intersects monthly_list month 12 (starts 2100-12-31) cleanly.
     h_dec = _horoscope_for(
         birth_2000,
         dict(year=2100, month=12, day=31, hour=12),
@@ -339,10 +331,8 @@ def test_lunar_window_upper_bound_intersection_and_coverage_truncation() -> None
     ]
     assert "monthly_list" in h_dec["coverage"]["truncated_sections"]
 
-    # Normal in-range query omits coverage.
     assert "coverage" not in _horoscope_for(BIRTH, TARGET)
 
-    # Window exceeding 2100-12-31 still raises unsupported_calendar_date.
     with pytest.raises(ParameterError) as exc_info:
         _horoscope_for(
             birth_2000,
@@ -354,7 +344,6 @@ def test_lunar_window_upper_bound_intersection_and_coverage_truncation() -> None
 
 
 def test_age_divide_birthday_supports_year_2100_and_clamps_to_supplement_end() -> None:
-    # 1. Lunar birthday in mid-2100 (2000-07-15 -> lunar 2000-06-14)
     birth_mid = dict(
         birth_year=2000,
         birth_month=7,
@@ -376,7 +365,6 @@ def test_age_divide_birthday_supports_year_2100_and_clamps_to_supplement_end() -
     assert h_mid["yearly_list"][2]["end"].startswith("2100-12-31")
     assert any(row["end_year"] > 2100 for row in h_mid["decadal_list"])
 
-    # 2. Lunar birthday in late lunar month 12 (2001-01-15 -> lunar 2000-12-21, after 2100-12-31)
     birth_late = dict(
         birth_year=2001,
         birth_month=1,
@@ -398,7 +386,6 @@ def test_age_divide_birthday_supports_year_2100_and_clamps_to_supplement_end() -
 
 
 def test_wave3_ziwei_soul_body_lichun_birthday_and_cny_lichun_sync() -> None:
-    # 1. soul_star and body_star populated on unknown-hour birth chart
     unk = fatebridge.run(
         "ziwei_birth_chart",
         birth_year=1990,
@@ -411,7 +398,6 @@ def test_wave3_ziwei_soul_body_lichun_birthday_and_cny_lichun_sync() -> None:
     assert unk["candidates"][0]["soul_star"] is not None
     assert unk["candidates"][0]["body_star"] is not None
 
-    # 2. Jan 1–Lichun birth (2000-01-20) under lichun+birthday produces continuous nominal ages 1, 2
     jan_birth = create_person_info(
         birth_year=2000,
         birth_month=1,
@@ -442,7 +428,6 @@ def test_wave3_ziwei_soul_body_lichun_birthday_and_cny_lichun_sync() -> None:
         (2000, 2),
     ]
 
-    # 3. CNY–Lichun (2023-01-25: post-CNY 2023, pre-Lichun 2022) unwindowed vs windowed monthly_list sync + provenance
     t_cny = build_ziwei_analysis_seed(
         analysis_year=2023, analysis_month=1, analysis_day=25, analysis_hour=12
     )

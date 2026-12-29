@@ -39,7 +39,6 @@ BIRTH_INPUTS = dict(
 )
 BIRTH = datetime(1972, 7, 1, tzinfo=timezone.utc)
 TARGET = datetime(2002, 7, 1, tzinfo=timezone.utc)
-# FLINT 3.6.0: 946684800000000 µs / (36524219/100000), nearest µs.
 PROGRESSED = datetime(1972, 7, 30, 23, 58, 57, 147239, tzinfo=timezone.utc)
 
 
@@ -123,7 +122,6 @@ def test_vedic_natal_reference_and_progressed_positions_share_native_lahiri() ->
 def test_vedic_progression_from_extended_utc_analysis_clock(
     zone: str, hour: int, minute: int, target, expected: str
 ) -> None:
-    # Fixed TZif offsets and exact rational nominal-day quotient.
     year, month, day = target
     result = calculate_vedicprog(
         birth_year=1900,
@@ -170,13 +168,12 @@ def test_progressions_from_birth_at_utc_year_zero(
         analysis_month=1,
         analysis_day=1,
     )
-    # Fixed integer Gregorian clock, with coordinates verified per source.
     progressed = datetime(1, 2, 4, 23, 54, 49, 419529, tzinfo=timezone.utc)
     with nullcontext() if use_files else empty_ephemeris_path():
         vedic = calculate_vedicprog(**inputs)
         jayne = calculate_jaynesprog(**inputs)
         expected_moon = (
-            263.81542724496  # Frozen independent Swiss C reference.
+            263.81542724496
             if use_files
             else native_coordinates(swe.MOON, progressed, sidereal=True)[0]
         )

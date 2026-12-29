@@ -37,8 +37,6 @@ def test_zhirun_service_accepts_civil_endpoints_with_independent_day_facts(
     yuan: str,
     effective_date: str,
 ) -> None:
-    # Isolate the existing default, rather than inherit a deliberately narrow
-    # explicit model/JPL selection. Do not replace native paths or source data.
     monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "auto")
     monkeypatch.delenv("FATEBRIDGE_JPL_FILE", raising=False)
     year, month, day, hour = parts
@@ -63,7 +61,6 @@ def test_zhirun_service_accepts_civil_endpoints_with_independent_day_facts(
     assert qimen["ju_decision"]["day_ganzhi"] == day_ganzhi
     assert qimen["ju_decision"]["yuan"] == yuan
 
-    # Structural completion is not an oracle for the calculated ju/star/door.
     palaces = qimen["palaces"]
     assert len(palaces) == 9
     assert {palace["index"] for palace in palaces} == set(range(1, 10))

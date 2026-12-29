@@ -96,7 +96,7 @@ def specialty_sample_times(
 
 def sample_time_receipt(sample: SpecialtySampleTime) -> dict[str, object]:
     recorded, effective = sample.recorded.epoch, sample.effective
-    assert effective.time.tt is not None  # PhysicalEpoch requires exact TT.
+    assert effective.time.tt is not None
     return {
         "recorded_tt_jd_exact": str(sample.recorded.tt.days),
         "recorded_ut1_jd_exact": str(recorded.time.ut1.days),

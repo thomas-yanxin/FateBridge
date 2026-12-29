@@ -258,7 +258,6 @@ def test_canping_classical_texts_gating_on_dayun_verses() -> None:
         use_true_solar_time=False,
     )
 
-    # 1. Single-year windowed: periods un-omitted, but dayun.*.verses remains gated.
     req_single = spec.request_model.model_validate(
         {**base, "window_start": "2026-01-01", "window_end": "2026-12-31"}
     )
@@ -268,7 +267,6 @@ def test_canping_classical_texts_gating_on_dayun_verses() -> None:
     assert all("verses" not in row for row in out_single["dayun"])
     assert "classical_texts" in out_single["run_metadata"]["omitted_views"]
 
-    # 2. Cross-dayun windowed: multiple dayun entries present, all verses still omitted.
     req_cross = spec.request_model.model_validate(
         {**base, "window_start": "2020-01-01", "window_end": "2035-12-31"}
     )
@@ -278,7 +276,6 @@ def test_canping_classical_texts_gating_on_dayun_verses() -> None:
     assert all("verses" not in row for row in out_cross["dayun"])
     assert "classical_texts" in out_cross["run_metadata"]["omitted_views"]
 
-    # 3. Non-windowed include=["periods"]: full dayun list, verses still omitted.
     req_plain = spec.request_model.model_validate(base)
     raw_plain = execute_with_receipt(spec, req_plain)
     out_periods = deliver_response(
@@ -289,7 +286,6 @@ def test_canping_classical_texts_gating_on_dayun_verses() -> None:
     assert "verses" not in out_periods["benming"]
     assert "classical_texts" in out_periods["run_metadata"]["omitted_views"]
 
-    # 4. Non-windowed include=["periods", "classical_texts"]: verses restored everywhere.
     out_both = deliver_response(
         raw_plain,
         spec=spec,
@@ -303,7 +299,6 @@ def test_canping_classical_texts_gating_on_dayun_verses() -> None:
         out_both["run_metadata"].get("omitted_views") or []
     )
 
-    # 5. Targeted analysis_datetime: canping_timing.selected.verses gated by default, restored with classical_texts.
     req_targeted = spec.request_model.model_validate(
         {**base, "analysis_datetime": "2026-06-15T12:00:00+08:00"}
     )

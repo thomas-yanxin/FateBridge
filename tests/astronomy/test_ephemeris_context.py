@@ -26,8 +26,6 @@ def test_moshier_model_and_caller_state_are_isolated(
     previous_path = runtime.configured_ephemeris_path()
     previous_configured = runtime._configured_path
     previous_env = os.environ.get("SE_EPHE_PATH")
-    # Synthetic ordinal operands populate only the cache. They are not solar
-    # term dates, a real chart, or an expected ju/astronomical reference.
     cache_operands = ((1, "甲子"), 196, 365)
     cached(*cache_operands)
     assert cached.cache_info().currsize > 0

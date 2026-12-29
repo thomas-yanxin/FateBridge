@@ -445,9 +445,6 @@ def calculate_meihua_analysis(
     meihua = deepcopy(raw_meihua) if raw_meihua else None
 
     if not meihua:
-        # A missing lunar context is a runtime-dependency problem, not a
-        # user-input problem, so surface it as 503 with an explicit
-        # error_code so clients and the HTTP layer can distinguish it.
         return {
             "error": "当前环境缺少农历上下文，无法生成梅花时卦。",
             "analysis_type": "梅花时卦分析",

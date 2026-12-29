@@ -120,8 +120,6 @@ class _Source(NativeSolarSourceBase):
         values = (ctypes.c_double * 6)()
         error = ctypes.create_string_buffer(1024)
         flags = self.library.fatebridge_aa1996_solar(jd_tt, values, error)
-        # Exact options: apparent/geocentric/date ecliptic, Moshier category,
-        # speed. This category flag does not identify the custom orbital model.
         if flags != 260 or not all(math.isfinite(x) for x in values):
             raise EphemerisSourceError("solar_aa1996_calculation")
         return float(values[0]) % 360.0, int(flags)

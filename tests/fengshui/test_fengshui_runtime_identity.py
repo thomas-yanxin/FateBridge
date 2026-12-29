@@ -52,7 +52,6 @@ def test_used_calendar_fallback_reaches_outer_receipt_even_away_from_boundary(
         }
 
     monkeypatch.setattr(calendar, "lichun_resolution", fallback)
-    # bazhai and xuankong bind this helper explicitly as well.
     from fatebridge.core.fengshui import bazhai, xuankong
 
     monkeypatch.setattr(bazhai, "lichun_resolution", fallback)
@@ -84,7 +83,6 @@ def test_no_false_degradation_from_unused_solver_or_statistical_uncertainty(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(calendar.almanac, "swe", None)
-    # No solar-term lookup is needed for a confirmed effective birth year.
     monkeypatch.setattr(
         calendar, "lichun_resolution", lambda *a: pytest.fail("unused solver called")
     )

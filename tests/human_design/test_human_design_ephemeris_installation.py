@@ -15,9 +15,6 @@ from tests.support.ephemeris_context import manifest_for_payloads
 
 @pytest.fixture(autouse=True)
 def preserve_operator_ephemeris_configuration():
-    # The empty operator path is an intentional case, not the configuration
-    # of later tests. Autouse teardown follows monkeypatch's environment
-    # restoration; restore the managed path before restoring native C state.
     previous = ephemeris_runtime._configured_path
     with ephemeris_runtime.preserve_ephemeris_path():
         try:
@@ -55,8 +52,6 @@ def test_profile_covers_public_birth_extrema_design_and_optional_cycle_horizon()
     None
 ):
     schema = HumanDesignRequest.model_json_schema()["properties"]
-    # Account conservatively for any legal civil UTC offset, the uncertainty
-    # interval, and the actual existing Design search bracket/horizon.
     uncertainty_schema = schema["birth_time_uncertainty_minutes"]
     max_uncertainty = max(
         branch["maximum"]
@@ -125,9 +120,6 @@ def test_each_missing_file_keeps_full_human_design_profile_incomplete(
     assert not status["all_files_verified"]
     assert not status["files"][missing]["verified"]
     assert sum(row["verified"] for row in status["files"].values()) == 8
-    # Paired planet+moon segments remain auto-discoverable when only an
-    # optional asteroid file is absent. Discovery must never be interpreted as a
-    # complete Human Design data/accuracy certificate.
     assert (install.verified_user_ephemeris_dir() is not None) == missing.startswith(
         "seas_"
     )

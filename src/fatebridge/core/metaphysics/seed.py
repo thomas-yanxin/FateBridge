@@ -82,7 +82,6 @@ class AnalysisClockContext(TypedDict):
 def _build_person_seed(
     person: PersonInfo, *, birth_utc_offset: str | None = None
 ) -> MetaphysicsSeed:
-    # note (birth clock): Zi Wei and BaZi both include the equation of time at hour boundaries.
     normalized_birth_time = normalize_birth_time(
         person,
         solar_time_strategy=SOLAR_TIME_STRATEGY_APPARENT,

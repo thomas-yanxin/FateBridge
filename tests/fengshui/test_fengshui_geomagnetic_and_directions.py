@@ -81,7 +81,6 @@ def test_wmm2025_strict_exclusive_2030_upper_bound() -> None:
 
 
 def test_igrf14_historical_and_auto_dispatch() -> None:
-    # §6 #8(b): Shanghai 2008.5 -> D ≈ -5.3°
     sh = geomagnetic_reference(
         GeomagneticReference(
             latitude=31.2304,
@@ -98,7 +97,6 @@ def test_igrf14_historical_and_auto_dispatch() -> None:
     assert sh["conversion"]["status"] == "model_candidate"
     assert sh["conversion"]["candidate"]["north_reference"] == "true"
 
-    # Boundary epochs 1900.0 and 2030.0 work cleanly via IGRF-14
     for yr in (1900.0, 1984.5, 2030.0):
         res = geomagnetic_reference(
             GeomagneticReference(
@@ -113,7 +111,6 @@ def test_igrf14_historical_and_auto_dispatch() -> None:
         assert res["selected_model_id"] == "igrf14_v1"
         assert math.isfinite(res["field"]["declination_degrees_east"])
 
-    # Explicit wmm2025_v1 rejects pre-2025 epochs
     with pytest.raises(ValidationError):
         GeomagneticReference(
             model_id="wmm2025_v1",
@@ -280,7 +277,6 @@ def test_fenjin_120_all_120_divisions() -> None:
     assert sum(1 for s in slots if s["classification"] == "guijia") == 24
     assert sum(1 for s in slots if s["classification"] == "guxu") == 48
     assert all(s["stem"] in {"丙", "丁", "庚", "辛"} for s in slots if s["usable"])
-    # 182° (午 +2°) -> 庚午 (xiang, usable=True); 177° (午 -3°) -> 丙午 (wang, usable=True)
     assert classify_fenjin_120(182.0)["ganzhi"] == "庚午"
     assert classify_fenjin_120(182.0)["usable"] is True
     assert classify_fenjin_120(177.0)["ganzhi"] == "丙午"

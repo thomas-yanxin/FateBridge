@@ -6,10 +6,6 @@ import pytest
 
 from fatebridge.utils.data import get_shishen, get_ten_god
 
-# Independent oracle: the generating ring is wood -> fire -> earth -> metal ->
-# water. Adjacent stem pairs share an element; their first stem is yang, second
-# yin. The controlling ring advances two positions. No production relationship,
-# element, polarity, or ten-god mapping table is reused here.
 STEMS = "甲乙丙丁戊己庚辛壬癸"
 RELATIONS = {
     0: ("比肩", "劫财", "与日主同五行"),
@@ -39,8 +35,6 @@ def test_all_stem_pairs_match_both_calculators(day, other) -> None:
     assert get_shishen(day, other) == expected
 
 
-# 三命通会卷五's named 甲见庚/乙见辛七杀 example supplies a second,
-# concrete anchor rather than relying solely on the cyclic oracle.
 @pytest.mark.parametrize("day,other", [("甲", "庚"), ("乙", "辛")])
 def test_classical_seven_killings_examples(day: str, other: str) -> None:
     assert independent_relation(day, other)[0] == "七杀"

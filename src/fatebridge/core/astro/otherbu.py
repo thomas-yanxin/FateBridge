@@ -105,7 +105,6 @@ def build_otherbu_result(
     first_longitude = (
         (SIGNS.index(normalized_sign) - (normalized_house - 1)) % 12
     ) * 30.0
-    # A die encodes a sign, not an exact longitude. Never copy sky bodies into it.
     dice_chart = {
         "params": {
             "chart_kind": "symbolic_whole_sign_diagram",

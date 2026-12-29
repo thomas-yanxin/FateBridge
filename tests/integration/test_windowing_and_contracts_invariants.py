@@ -9,7 +9,6 @@ import fatebridge
 from fatebridge.core.contracts import astro as astro_contracts
 from fatebridge.core.contracts import bazi as bazi_contracts
 from fatebridge.core.contracts import western_timing as western_contracts
-from fatebridge.core.fengshui.models import MonthlyRequest
 from fatebridge.core.requests.astrology import (
     AstroGermanyRequest,
     AstroRelativeFlatRequest,
@@ -21,16 +20,12 @@ from fatebridge.core.requests.bazi_timing import (
     LiuyueAnalysisRequest,
     TimingAnalysisRequest,
 )
-from fatebridge.core.requests.jyotish import VimshottariDashaRequest
-from fatebridge.core.requests.psychometrics import IpipBigFiveRequest
 from fatebridge.core.requests.western_events import AstroElectionRequest
 from fatebridge.core.requests.western_timing import (
-    WesternLunarReturnRequest,
-    WesternPrimaryDirectionsRequest,
-    WesternSolarReturnRequest,
+    WesternHellenisticTimingRequest,
+    WesternReturnRequest,
     WesternTimingRequest,
     WesternTransitRequest,
-    WesternZodiacalReleasingRequest,
 )
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.services.tool_catalog import all_catalog
@@ -79,7 +74,6 @@ def test_every_windowed_request_model_declares_window_policy_and_emits_schema_me
 
 
 def test_window_policy_fail_fast_limits_and_exclusivity() -> None:
-    # WesternTimingRequest dynamic 366d transit cap vs multi-year non-transit
     with pytest.raises(ValidationError) as exc_wt:
         WesternTimingRequest(
             **_BIRTH_ASTRO,
@@ -96,7 +90,6 @@ def test_window_policy_fail_fast_limits_and_exclusivity() -> None:
     )
     assert ok_non_transit.window_end == "2028-12-31"
 
-    # BaZi hourly 72h & daily 31d & monthly 36m fail at request boundary
     with pytest.raises(ValidationError):
         LiushiAnalysisRequest(
             **_BIRTH_BAZI,
@@ -118,7 +111,6 @@ def test_window_policy_fail_fast_limits_and_exclusivity() -> None:
 
 
 def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None:
-    # Multi-year window WITHOUT analysis_* or include_*_list
     out = fatebridge.run(
         "ziwei_timing",
         birth_year=1990,
@@ -134,12 +126,10 @@ def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None
     assert out["analysis_context"]["basis"] == "window_anchor_start"
     assert out["analysis_context"]["analysis_year"] == 2024
     years = [row["lunar_year"] for row in out["yearly_list"]]
-    # Spans across decadal boundary (2024 vs 2025..2034)
     assert {2024, 2025, 2026}.issubset(set(years))
     month_years = {row["lunar_year"] for row in out["monthly_list"]}
     assert {2024, 2025, 2026}.issubset(month_years)
 
-    # Long (>60m) window auto-enables decadal_list + yearly_list while keeping monthly_list omitted
     long_win = fatebridge.run(
         "ziwei_timing",
         birth_year=1990,
@@ -155,7 +145,6 @@ def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None
     assert long_win["yearly_list"]
     assert long_win["decadal_list"]
 
-    # Explicit fields=["yearly_list"] projects strictly to yearly_list without extra switches
     only_years = fatebridge.run(
         "ziwei_timing",
         birth_year=1990,
@@ -172,9 +161,9 @@ def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None
 
 
 def test_zodiacal_releasing_no_window_periods_and_level_caps() -> None:
-    # L4 > 90 days rejected at request boundary
     with pytest.raises(ValidationError) as exc_l4:
-        WesternZodiacalReleasingRequest(
+        WesternHellenisticTimingRequest(
+            technique="zodiacal_releasing",
             **_BIRTH_ASTRO,
             window_start="2026-01-01",
             window_end="2026-06-01",
@@ -182,9 +171,9 @@ def test_zodiacal_releasing_no_window_periods_and_level_caps() -> None:
         )
     assert any(e["type"] == "time_window_too_wide" for e in exc_l4.value.errors())
 
-    # L3 > 5 years rejected at request boundary
     with pytest.raises(ValidationError) as exc_l3:
-        WesternZodiacalReleasingRequest(
+        WesternHellenisticTimingRequest(
+            technique="zodiacal_releasing",
             **_BIRTH_ASTRO,
             window_start="2026-01-01",
             window_end="2033-01-01",
@@ -192,7 +181,6 @@ def test_zodiacal_releasing_no_window_periods_and_level_caps() -> None:
         )
     assert any(e["type"] == "time_window_too_wide" for e in exc_l3.value.errors())
 
-    # Windowed output has no duplicate window_periods field
     out = fatebridge.run(
         "hellenistic_timing",
         technique="zodiacal_releasing",
@@ -210,7 +198,6 @@ def test_zodiacal_releasing_no_window_periods_and_level_caps() -> None:
 
 
 def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
-    # PD chart window far from analysis_datetime still returns aspects in window
     pd_chart = fatebridge.run(
         "primary_directions",
         mode="chart",
@@ -230,7 +217,6 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
         "2045-01-01" <= h["event_datetime"][:10] <= "2050-12-31" for h in aspects
     )
 
-    # bazi_timing luck_cycles window pushdown
     luck_full = fatebridge.run(
         "bazi_timing", scope="luck_cycles", **_BIRTH_BAZI, analysis_year=2026
     )
@@ -244,7 +230,6 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
     )
     assert 1 <= len(luck_win["dayun_timeline"]) < len(luck_full["dayun_timeline"])
 
-    # guolao_chart window pushdown
     gl_full = fatebridge.run(
         "guolao_chart", **_BIRTH_ASTRO, include=["dongwei_daxian.periods"]
     )
@@ -262,26 +247,26 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
 
 def test_analysis_location_mixin_atomic_validation_and_wiring() -> None:
     for cls in (
-        WesternLunarReturnRequest,
-        WesternSolarReturnRequest,
+        WesternReturnRequest,
         WesternTransitRequest,
         WesternTimingRequest,
     ):
         assert issubclass(cls, AnalysisLocationMixin)
 
-    # Partial relocation rejected atomically
     with pytest.raises(ValidationError) as exc:
-        WesternSolarReturnRequest(**_BIRTH_ASTRO, analysis_longitude=0.0)
+        WesternReturnRequest(
+            return_type="solar", **_BIRTH_ASTRO, analysis_longitude=0.0
+        )
     assert any(e["type"] == "incomplete_analysis_location" for e in exc.value.errors())
 
-    # analysis_place resolves all three atomically
-    req = WesternSolarReturnRequest(**_BIRTH_ASTRO, analysis_place="伦敦")
+    req = WesternReturnRequest(
+        return_type="solar", **_BIRTH_ASTRO, analysis_place="伦敦"
+    )
     assert req.analysis_longitude is not None
     assert req.analysis_latitude is not None
     assert req.analysis_timezone is not None
     assert "analysis_place" not in req.service_inputs()
 
-    # Wired end-to-end on transit_chart
     res = fatebridge.run("transit_chart", **_BIRTH_ASTRO, analysis_place="伦敦")
     assert "error" not in res, res
     assert (
@@ -291,7 +276,6 @@ def test_analysis_location_mixin_atomic_validation_and_wiring() -> None:
 
 
 def test_silent_mode_conflicts_fail_closed() -> None:
-    # Mode conflicts fail closed
     with pytest.raises(ValidationError):
         TimingAnalysisRequest(**_BIRTH_BAZI, analysis_year=2026, analysis_age=36)
     with pytest.raises(ValidationError):
@@ -346,7 +330,6 @@ def test_silent_mode_conflicts_fail_closed() -> None:
             firdaria_night_order="nodes_after_mars",
         )
 
-    # transit_bodies honored in snapshot mode
     snap = fatebridge.run(
         "transit_chart",
         **_BIRTH_ASTRO,
@@ -373,7 +356,6 @@ def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
     assert "retrograde" in western_contracts.TransitIngress.model_fields
     assert "retrograde" in western_contracts.TransitAspectEvent.model_fields
 
-    # ChartPlanet runtime fields complete
     for field in (
         "longitude_speed",
         "retrograde",
@@ -383,7 +365,6 @@ def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
     ):
         assert field in astro_contracts.ChartPlanet.model_fields
 
-    # BaZi timeline items share canonical typed envelope + identical person_info
     core_keys = {
         "order",
         "start",

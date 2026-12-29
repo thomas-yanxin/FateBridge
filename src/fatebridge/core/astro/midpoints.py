@@ -266,7 +266,6 @@ def midpoint_geometry(
                     }
                 )
 
-        # Single sorted circular sweep for four-factor axis hits: O(A log A + hits)
         sorted_axes = sorted(
             ((float(axis) % p_float, a, b, axis) for a, b, axis in distinct_axes),
             key=lambda item: item[0],

@@ -161,7 +161,6 @@ def test_birth_place_resolves_its_own_coordinates_never_silent_beijing() -> None
     assert direct["person_info"]["birth_latitude"] == pytest.approx(shanghai.latitude)
     assert direct["person_info"]["birth_timezone"] == "Asia/Shanghai"
 
-    # Without birth_place or explicit coordinates, reject rather than fabricating Beijing.
     with pytest.raises(ValidationError):
         GuolaoChartRequest.model_validate(
             {
@@ -315,8 +314,6 @@ def test_true_solar_time_shifts_life_palace_hour_branch_without_moving_planets()
     assert civil_res["life_palace"]["clock_basis"] == "recorded_civil_clock"
     assert civil_res["life_palace"]["birth_clock"] == "1999-07-02T11:30:00+08:00"
 
-    # Astronomical longitudes and angles stay identical (changes_instant=False),
-    # while the life palace shifts by one hour branch (午 -> 巳).
     assert [b["longitude"] for b in solar_res["bodies"]] == [
         b["longitude"] for b in civil_res["bodies"]
     ]

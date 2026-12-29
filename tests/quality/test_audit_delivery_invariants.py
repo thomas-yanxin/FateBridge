@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 from typing import Any
 
-import pytest
-
 import fatebridge
 from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
@@ -19,7 +17,6 @@ from fatebridge.core.public_output import (
 )
 from fatebridge.core.receipt_models import RECEIPT_TELEMETRY_KEYS, RunMetadata
 from fatebridge.services.tool_catalog import all_catalog
-from fatebridge.utils.errors import ParameterError
 
 PINNED_AS_OF = "2026-10-12T12:00:00+08:00"
 FULL_RECEIPT_KEYS = frozenset(
@@ -88,7 +85,6 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() ->
     for spec in catalog:
         args = dict(example_input(spec) or {})
 
-        # 1. Unpinned consecutive runs
         out1 = fatebridge.run(spec.name, args)
         out2 = fatebridge.run(spec.name, args)
         meta1 = out1.get("run_metadata") or {}
@@ -100,7 +96,6 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() ->
             if _compact_json(out1) != _compact_json(out2):
                 nondeterministic_unpinned.append(spec.name)
 
-        # 2. Pinned as_of consecutive runs
         p1 = fatebridge.run(spec.name, args, as_of=PINNED_AS_OF)
         p2 = fatebridge.run(spec.name, args, as_of=PINNED_AS_OF)
         p_meta1 = p1.get("run_metadata") or {}
@@ -117,7 +112,6 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() ->
         f"{nondeterministic_pinned}"
     )
 
-    # 3. Clock-free batch without as_of omits top-level as_of and is byte-identical
     batch_kwargs: dict[str, Any] = {
         "subjects": {
             "p1": {
@@ -173,13 +167,11 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tool
         )
         full_out = deliver_response(raw, spec=spec, request=request, include=["*"])
 
-        # Contract validation on all 3 tiers
         assert spec.output_model is not None
         spec.output_model.model_validate(default_out)
         spec.output_model.model_validate(audit_out)
         spec.output_model.model_validate(full_out)
 
-        # 1. Zero high-entropy telemetry in default run_metadata
         meta = default_out.get("run_metadata") or {}
         bad_meta = [k for k in RECEIPT_TELEMETRY_KEYS if k in meta]
         clock_read = bool(meta.get("clock_timezones")) or (
@@ -190,7 +182,6 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tool
         if bad_meta:
             telemetry_leaks[spec.name] = sorted(bad_meta)
 
-        # 2. Zero academic/engineering audit leakage outside run_metadata
         leaks = _walk_audit_leaks(default_out)
         if leaks:
             audit_leaks[spec.name] = leaks[:10]
@@ -199,7 +190,6 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tool
             k for k in default_out if k != "run_metadata"
         ), spec.name
 
-        # 3. Lossless include=["audit"] round-trip
         audit_meta = audit_out.get("run_metadata") or {}
         assert FULL_RECEIPT_KEYS <= set(audit_meta), (
             spec.name,
@@ -218,13 +208,11 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tool
             audit_domain_views,
         )
 
-        # 4. Lossless include=["*"] round-trip
         full_meta = full_out.get("run_metadata") or {}
         assert FULL_RECEIPT_KEYS <= set(full_meta), spec.name
         assert not full_meta.get("omitted_views"), spec.name
         assert not full_meta.get("omitted_fields"), spec.name
 
-        # 5. Monotonic isomorphic nesting: default <= audit <= full
         _assert_isomorphic_subset(
             _business_body(default_out), _business_body(audit_out), path=spec.name
         )
@@ -232,7 +220,6 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tool
             _business_body(audit_out), _business_body(full_out), path=spec.name
         )
 
-        # 6. Per-tool and aggregate byte budgets
         default_size = len(_compact_json(default_out).encode("utf-8"))
         audit_size = len(_compact_json(audit_out).encode("utf-8"))
         total_default_bytes += default_size
@@ -266,7 +253,6 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         "birth_place": "北京",
     }
 
-    # 1. Clean clock-free fields projection -> no run_metadata at all; explicit run_id -> exact leaf
     clean = fatebridge.run("ziwei_birth_chart", bazi_birth, fields=["ming_gong"])
     assert set(clean) == {"ming_gong"}
     clean_id = fatebridge.run(
@@ -275,7 +261,6 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     assert set(clean_id) == {"run_metadata"}
     assert set(clean_id["run_metadata"]) == {"run_id"}
 
-    # 2. Explicit receipt field projection preserves any active ephemeris degradation alert alongside run_id
     explicit_id = fatebridge.run(
         "bazi_birth_chart",
         {**bazi_birth, "analysis_year": 2025},
@@ -295,7 +280,6 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         assert "ephemeris_model" in explicit_id["run_metadata"]
         assert "warnings" in explicit_id["run_metadata"]
 
-    # 3. Actionable alert preserved on fields projection without telemetry leakage
     clock_alert = fatebridge.run(
         "bazi_birth_chart",
         bazi_birth,
@@ -308,7 +292,6 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     assert meta["as_of"] == "2026-10-12T04:00:00Z"
     assert RECEIPT_TELEMETRY_KEYS.isdisjoint(meta)
 
-    # 4. Typo on include=["audi"] returns unified error envelope suggesting "audit"
     typo_err = fatebridge.run("bazi_birth_chart", bazi_birth, include=["audi"])
     assert typo_err["error_code"] == "validation_error"
     assert typo_err["status_code"] == 422
@@ -318,7 +301,6 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     assert AUDIT_VIEW_NAME in issue["constraints"]["available"]
     assert AUDIT_VIEW_NAME in issue["constraints"]["suggestions"]
 
-    # 5. Composable include=["audit"] + fields=["day_master"] keeps full receipt and strict business slice
     audited_proj = fatebridge.run(
         "bazi_birth_chart",
         bazi_birth,
@@ -331,7 +313,6 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         audited_proj["run_metadata"].get("omitted_views") or []
     )
 
-    # 6. fields=["four_pillars", "audit"] returns projected fields + domain audit fields + full receipt
     fields_with_audit = fatebridge.run(
         "bazi_birth_chart",
         bazi_birth,
@@ -341,7 +322,6 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     assert "day_master" not in fields_with_audit
     assert FULL_RECEIPT_KEYS <= set(fields_with_audit["run_metadata"])
 
-    # 6b. fields=["audit"] returns domain audit fields + full receipt, while fields=["run_metadata"] is receipt-only
     audit_only = fatebridge.run(
         "bazi_birth_chart", bazi_birth, fields=[AUDIT_VIEW_NAME]
     )
@@ -355,7 +335,6 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     assert set(receipt_only) == {"run_metadata"}
     assert FULL_RECEIPT_KEYS <= set(receipt_only["run_metadata"])
 
-    # 7. View-name fields + composable include + fields on bazi_timing and ziwei_timing
     timing_view_proj = fatebridge.run(
         "bazi_timing",
         {**bazi_birth, "analysis_year": 2026, "analysis_month": 6, "analysis_day": 15},
@@ -378,7 +357,6 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     }
     assert set(composed_timing["interaction_analysis"]) == {"relations"}
 
-    # 8. Wildcard fields and view-name fields on ziwei_timing
     ziwei_birth = {
         "birth_year": 1990,
         "birth_month": 5,
@@ -398,7 +376,6 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         for scope_val in ziwei_view["scopes"].values()
     )
 
-    # 9. Unknown field path reports root keys + view names in constraints.available
     bad_field_err = fatebridge.run("bazi_birth_chart", bazi_birth, fields=["patternz"])
     assert bad_field_err["error_code"] == "validation_error"
     assert bad_field_err["status_code"] == 422
@@ -467,7 +444,6 @@ def test_hits_truncated_and_ephemeris_model_metadata_invariants() -> None:
     assert "hits_truncated" in raw_trunc["run_metadata"]["warnings"]
     assert raw_trunc["run_metadata"]["ephemeris_model"] == "swieph"
 
-    # Non-approximate core delivery omits ephemeris_model while preserving hits_truncated warning
     default_trunc = deliver_response(raw_trunc, spec=truncated_spec, request=req)
     assert "ephemeris_model" not in default_trunc["run_metadata"]
     assert "hits_truncated" in default_trunc["run_metadata"]["warnings"]
@@ -479,7 +455,6 @@ def test_hits_truncated_and_ephemeris_model_metadata_invariants() -> None:
     assert "hits_truncated" in proj_trunc["run_metadata"]["warnings"]
     assert "ephemeris_model" not in proj_trunc["run_metadata"]
 
-    # Degraded Moshier run retains ephemeris_model in default and fields projection
     degraded_spec = ToolSpec(
         name="dummy_degraded",
         bind=lambda req: (

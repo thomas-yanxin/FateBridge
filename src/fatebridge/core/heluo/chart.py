@@ -65,7 +65,6 @@ ZHI_ZUN = frozenset({"坎為水", "水雷屯", "水山蹇"})
 NAYIN_GENERATES = {"木": "火", "火": "土", "土": "金", "金": "水", "水": "木"}
 NAYIN_CONTROLS = {"木": "土", "土": "水", "水": "火", "火": "金", "金": "木"}
 
-# 元堂十二辟卦（十二消息卦）: month branch -> sovereign hexagram & waxing/waning phase.
 TWELVE_SOVEREIGN_HEXAGRAMS: tuple[dict[str, Any], ...] = (
     {
         "month_branch": "子",

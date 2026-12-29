@@ -64,11 +64,9 @@ def test_yue_luo_hai_gong_wu_qu_shou_yuan_and_ri_yue_zhao_bi() -> None:
 
 
 def test_jun_chen_qing_hui_and_quan_lu_sheng_feng() -> None:
-    # 2023-05-26 20h has 火星 in 命宫 -> violates no_sha_in_ming
     sha_in_ming = build_ziwei_chart(_seed(2023, 5, 26, 20), "male")
     assert "jun_chen_qing_hui" not in _matched_ids(sha_in_ming)
 
-    # 2023-01-24 20h has 紫微+左辅 in 命宫, 右弼 in 迁移宫(三方四正), and no sha in 命宫
     met_chart = build_ziwei_chart(_seed(2023, 1, 24, 20), "male")
     assert "jun_chen_qing_hui" in _matched_ids(met_chart)
 

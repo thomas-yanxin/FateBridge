@@ -489,7 +489,6 @@ def test_rest_response_cache_bypasses_receipt_fields_and_parity_unknown_time(
         != b2.json()["results"][0]["result"]["run_metadata"]["run_id"]
     )
 
-    # REST parity with SDK/MCP for birth_time_unknown on birth_timed-only routes
     unk_resp = rest.post(
         "/api/calendar/solar-term-timeline",
         json={
@@ -506,7 +505,6 @@ def test_rest_response_cache_bypasses_receipt_fields_and_parity_unknown_time(
         "birth_time_rectification" in unk_json["issues"][0]["constraints"]["next_tools"]
     )
 
-    # AnalysisContext rejects invalid Gregorian non-leap Feb 29 consistently with and without hour
     bad_ctx = rest.post(
         "/api/batch",
         json={

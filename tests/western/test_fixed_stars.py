@@ -24,22 +24,12 @@ _NATAL = dict(
 )
 
 
-# ── pure: catalogue + precession ──────────────────────────────────────────────
-
-
 def test_catalogue_is_well_formed() -> None:
     assert len(FIXED_STARS) == 20
     for star, data in FIXED_STARS.items():
-        assert data["nature"]  # at least one Ptolemaic nature (traditional attr)
-        assert data["cn"]  # traditional Chinese name
-        # The engine returns positions; the assistant provides interpretation.
+        assert data["nature"]
+        assert data["cn"]
         assert "gloss" not in data
-
-
-# ── pure: conjunction detection ───────────────────────────────────────────────
-
-
-# ── integration: real chart ───────────────────────────────────────────────────
 
 
 @pytest.fixture(scope="module")
@@ -49,11 +39,7 @@ def natal_stars():
 
 
 def test_natal_chart_surfaces_antares_on_mercury(natal_stars) -> None:
-    # Real sky: Antares sits ~0.1° from this chart's Mercury.
     antares = [h for h in natal_stars if h["star"] == "Antares"]
     assert antares, "expected Antares conjunct a chart point"
     assert antares[0]["point"] == "mercury"
     assert antares[0]["orb"] < 0.2
-
-
-# ── calibration: vendored table vs authoritative swisseph (local only) ────────

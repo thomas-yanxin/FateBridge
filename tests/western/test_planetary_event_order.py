@@ -33,7 +33,7 @@ def contact(
     [
         (None, True),
         ((3, 4, "crossing"), True),
-        ((2, 3, "crossing"), None),  # a shared endpoint is not strict order
+        ((2, 3, "crossing"), None),
         ((1.5, 2.5, "crossing"), None),
         ((0.25, 0.5, "tangent_unclassified"), None),
         ((-0.5, 0.5, "crossing"), None),

@@ -34,7 +34,6 @@ from fatebridge.services.fengshui import (
 
 MONTHLY_FIXTURE = Path(__file__).parent / "fixtures" / "monthly-integrity-v1.json"
 
-# 《八宅明镜》大游年歌 64-cell oracle: sitting -> {palace_dir: star_name}
 BAZHAI_64_ORACLE: dict[str, dict[str, str]] = {
     "坎": {
         "N": "伏位",
@@ -204,29 +203,25 @@ def test_monthly_zibai_36_centers_and_lichun_rollover() -> None:
 
 
 def test_daily_and_hourly_zibai_oracles() -> None:
-    # §6 #6: 2026-02-04T12:00:00+08:00 (between 立春 & 雨水 -> [冬至, 雨水), 己酉 day index=45)
     t1 = datetime.fromisoformat("2026-02-04T12:00:00+08:00")
     d1 = daily_stars(t1, "Asia/Shanghai")
     assert d1["day_ganzhi"] == "己酉"
     assert d1["segment"]["anchor_term"] == "冬至"
     assert d1["segment"]["jiazi_anchor_star"] == 1
     assert d1["segment"]["progression_direction"] == "ascending"
-    assert d1["center_star_number"] == 1  # wrap9(1 + 45) == 1
+    assert d1["center_star_number"] == 1
     assert d1["palaces"]["northwest"]["daily_star_number"] == 2
 
-    # 己酉 -> 酉 ∈ {子午卯酉} after 冬至 -> 子=1 ascending; 12:00 = 午(idx=6) -> 7
     h1 = hourly_stars(t1, "Asia/Shanghai")
     assert h1["day_branch"] == "酉" and h1["hour_branch"] == "午"
     assert h1["zi_anchor_star"] == 1 and h1["center_star_number"] == 7
 
-    # 2026-02-06T12:00:00+08:00 is 辛亥 day -> 亥 ∈ {寅申巳亥} after 冬至 -> 子=7 ascending
     t2 = datetime.fromisoformat("2026-02-06T12:00:00+08:00")
     h2 = hourly_stars(t2, "Asia/Shanghai")
     assert h2["day_branch"] == "亥" and h2["zi_anchor_star"] == 7
     assert h2["progression_direction"] == "ascending"
-    assert h2["center_star_number"] == 4  # wrap9(7 + 6) == 4
+    assert h2["center_star_number"] == 4
 
-    # Summer solstice yin_dun descending + reverse 9-palace flight (2026-07-15T12:00:00+08:00)
     t3 = datetime.fromisoformat("2026-07-15T12:00:00+08:00")
     d3 = daily_stars(t3, "Asia/Shanghai")
     assert d3["segment"]["dun_half"] == "yin_dun"
@@ -258,7 +253,6 @@ def test_daily_zibai_2026_365_day_continuity_and_late_zi_rollover() -> None:
         d_noon = daily_stars(day_noon, "Asia/Shanghai")
         d_pre_zi = daily_stars(day_pre_zi, "Asia/Shanghai")
         d_late = daily_stars(day_late, "Asia/Shanghai")
-        # 00:00-22:59 stays within the civil day; 23:00-23:59 (晚子时) rolls over to next day
         assert (
             d_start["center_star_number"]
             == d_noon["center_star_number"]
@@ -285,12 +279,10 @@ def test_daily_zibai_2026_365_day_continuity_and_late_zi_rollover() -> None:
             if step == 0:
                 turnarounds += 1
         prev_center = cur
-    # Two solstice Jiazi turnarounds in 2026 (2026-06-18->19: 9->9, 2026-12-15->16: 1->1)
     assert turnarounds == 2
 
 
 def test_hourly_zibai_late_zi_day_rollover() -> None:
-    # 2026-02-04 is 己酉; 23:30 advances to 庚戌 (戌 ∈ 辰戌丑未 -> 4) matching 2026-02-05 00:30
     pre_zi_daily = daily_stars(
         datetime.fromisoformat("2026-02-04T22:59:00+08:00"), "Asia/Shanghai"
     )
@@ -320,7 +312,6 @@ def test_hourly_zibai_late_zi_day_rollover() -> None:
 
 
 def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
-    # §6 #7: Verify all 64 cells against 《八宅明镜》大游年歌
     abbr_map = {
         "n": "north",
         "ne": "northeast",
@@ -338,7 +329,6 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
                 computed[abbr_map[direction.lower()]]["star"]["name"] == expected_star
             )
 
-    # MingGua 1990-05-15 male -> 坎1 East; female -> 艮8 West; raw 5 substitution
     m1990 = minggua(MingguaRequest(birth_date="1990-05-15", gender="male"))
     assert m1990["candidates"][0]["trigram"] == "坎"
     assert m1990["candidates"][0]["palace_number"] == 1
@@ -351,21 +341,16 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
     assert m_five_female["candidates"][0]["substitution"] is True
     assert m_five_female["candidates"][0]["trigram"] == "艮"
 
-    # 阳宅三要: East 4-house coherence (坎/离/震/巽); stove uses facing_direction (火门向吉)
     sanyao = yangzhai_sanyao(
         "坎",
         [
-            Placement(
-                object_id="door", purpose="door", location_direction="southeast"
-            ),  # 巽木
-            Placement(
-                object_id="bed", purpose="bed", location_direction="north"
-            ),  # 坎水
+            Placement(object_id="door", purpose="door", location_direction="southeast"),
+            Placement(object_id="bed", purpose="bed", location_direction="north"),
             Placement(
                 object_id="stove",
                 purpose="stove",
-                location_direction="northeast",  # 灶压凶方 (艮土 West-4)
-                facing_direction="east",  # 火门向吉 (震木 East-4)
+                location_direction="northeast",
+                facing_direction="east",
             ),
         ],
     )
@@ -378,7 +363,6 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
     assert sanyao["relations"]["door_to_master"]["younian_star"]["name"] == "生气"
     assert sanyao["relations"]["door_to_master"]["element_label"] == "主生门"
 
-    # Stove with only location_direction (no facing_direction) does not enter sanyao stove node
     sanyao_no_fire_mouth = yangzhai_sanyao(
         "坎",
         [
@@ -398,7 +382,7 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
             {
                 "house": {
                     "facing_degrees": 135.0,
-                },  # sitting 乾, defaults north_reference="magnetic"
+                },
                 "occupants": [
                     {
                         "effective_birth_year": 1990,
@@ -574,8 +558,6 @@ def test_fengshui_jinsuo_golden_values() -> None:
 
 
 def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() -> None:
-    # Golden Bazhai: 坐坎向离 (180°), 1990 male (坎1 East) + 1990 female (艮8 West),
-    # door@se(巽木), bed@n(坎水, facing e 震木), stove@ne(艮土, facing s 离火火门).
     req = BazhaiRequest.model_validate(
         {
             "house": {"object_id": "home", "facing_degrees": 180.0},
@@ -619,7 +601,6 @@ def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() 
     bz = out["layers"]["bazhai"]
     assert bz["house"]["sitting_trigram"] == "坎"
     sanyao = bz["yangzhai_sanyao"]
-    # Stove sits at ne (West-4, 五鬼凶方) but faces s (离 East-4) -> east_four_coherent!
     assert sanyao["complete_sanyao"] is True
     assert sanyao["east_west_coherence"] == "east_four_coherent"
     assert sanyao["nodes"]["stove"]["direction"] == "south"
@@ -647,7 +628,6 @@ def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() 
     assert any(c["kind"] == "personal_direction_difference" for c in out["conflicts"])
     assert any(c["kind"] == "house_person_scope_difference" for c in out["conflicts"])
 
-    # Assess wires monthly_stars, daily_stars, and hourly_stars into layout_analysis
     assess_req = AssessRequest.model_validate(
         {
             "methods": ["monthly_stars"],
@@ -680,7 +660,6 @@ def test_wave6_xuankong_ren_diurnal_zibai_and_xikan() -> None:
     from fatebridge.core.metaphysics.ren_diurnal import resolve_diurnal
     from fatebridge.services.fengshui import compose_fengshui_result
 
-    # Xuankong replacement candidate flags ti_gua_applied=True (mode == "replacement")
     xk = xuankong_natal(
         XuankongRequest.model_validate(
             {
@@ -692,11 +671,9 @@ def test_wave6_xuankong_ren_diurnal_zibai_and_xikan() -> None:
     repl = next(c for c in xk["candidates"] if c["chart_mode"] == "replacement")
     assert repl["ti_gua_applied"] is True
 
-    # ZiBai solar segment at lower bound year 1800
     seg1800 = zibai_solar_segment(datetime(1800, 1, 15, 12, 0), "Asia/Shanghai")
     assert seg1800["jiazi_anchor_star"] > 0
 
-    # Ren diurnal winter Beijing 06:30+08:00 is before sunrise (~07:35), must be night
     ren = resolve_diurnal(
         "卯",
         diurnal_mode="sunrise_sunset",
@@ -706,7 +683,6 @@ def test_wave6_xuankong_ren_diurnal_zibai_and_xikan() -> None:
     )
     assert ren["is_diurnal"] is False
 
-    # compose_fengshui_result propagates partial status and missing_inputs
     composed = compose_fengshui_result(
         layers={
             "xuankong_natal": {
@@ -722,5 +698,4 @@ def test_wave6_xuankong_ren_diurnal_zibai_and_xikan() -> None:
     assert composed["status"] == "partial"
     assert "facing_degrees" in composed["coverage"]["missing_inputs"]
 
-    # Hexagram lookup supports classical "习坎" alias
     assert lookup_hexagram_by_name("习坎")["name"] == "坎为水"

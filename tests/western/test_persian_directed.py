@@ -8,8 +8,6 @@ from decimal import Decimal, localcontext
 from fatebridge.core.astro.astrology_lifespan import build_persian_directed_payload
 from fatebridge.services.western_lifespan import calculate_persian_directed
 
-# Natal inputs captured from 星阙's chart_1998_predictive.json. Keep the original
-# object order for exact ties and the original floats for near ties.
 _CAPTURE_BIRTH = dt.datetime(1998, 2, 20, 20, 48)
 _CAPTURE_LONGITUDES: dict[str, float] = {
     "ceres": 0.3154204091126323,
@@ -110,15 +108,12 @@ def test_independent_decimal_chronology_and_dates() -> None:
     ]
     assert payload["aspect_count"] == len(actual) == 120
     assert actual == independent
-    # Published date anchors include a wrapped contact and the last kept hit.
     assert actual[:2] == [
         (0.32, "mars", 0, "intp_perg", "1998-06-17"),
         (1.21, "moon", 60, "jupiter_venus", "1999-05-09"),
     ]
     assert (7.96, "venus", 60, "ceres", "2006-02-07") in actual
     assert actual[-1] == (20.81, "venus", 120, "intp_apog", "2018-12-14")
-    # The MC and fourth cusp contacts are earlier than the IC and tenth cusp
-    # contacts, even though all four display the same age.
     assert actual[32:36] == [
         (8.78, "jupiter", 120, "midheaven", "2006-12-01"),
         (8.78, "jupiter", 120, "house_4", "2006-12-01"),
@@ -138,7 +133,6 @@ def test_age_limit_includes_exact_boundary() -> None:
     ] == [(89.0, "house_1"), (90.0, "house_2")]
 
 
-# This separate cast uses explicit coordinates to test the public service wiring.
 _BIRTH_1998 = dict(
     birth_year=1998,
     birth_month=2,
@@ -148,7 +142,7 @@ _BIRTH_1998 = dict(
     birth_timezone="Asia/Shanghai",
     birth_longitude=120.0,
     birth_latitude=30.0,
-    use_true_solar_time=False,  # match 星阙's raw-time /chart
+    use_true_solar_time=False,
 )
 
 
@@ -163,7 +157,6 @@ def test_end_to_end_runs_and_is_bounded() -> None:
         in {"sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"}
         for h in hits
     )
-    # FateBridge scope: 10 planets + Asc/MC + 12 cusps appear as targets.
     for h in hits:
         sig = h["significator"]
         assert sig.startswith("house_") or sig in {

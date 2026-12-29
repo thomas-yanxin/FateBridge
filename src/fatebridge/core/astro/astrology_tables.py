@@ -18,7 +18,6 @@ SIGNS = [
     "pisces",
 ]
 
-# Chaldean (slowest-first) traditional planetary order.
 CHALDEAN_ORDER: tuple[str, ...] = (
     "saturn",
     "jupiter",

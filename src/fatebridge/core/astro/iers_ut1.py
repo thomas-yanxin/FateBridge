@@ -196,7 +196,6 @@ class C04Table:
             raise ValueError("IERS C04 time series is incomplete or nonmonotonic")
         self.samples = tuple(samples)
         self.tt = tuple(sample.tt.days for sample in samples)
-        # Published UT1 locates an inverse bracket; it is not the modern axis.
         self.ut1 = tuple(sample.ut1 for sample in samples)
         self.mirror = data["mirror"]
         qualified_mjd = date(1984, 1, 1).toordinal() - 678576

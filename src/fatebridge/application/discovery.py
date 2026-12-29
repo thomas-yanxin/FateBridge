@@ -289,7 +289,6 @@ def _term_matches_token(term: str, tok: str) -> bool:
         return True
     if len(tok) < 2 or len(term) < 2:
         return False
-    # Allow compound Chinese technical aliases (e.g. "八字排盘") while keeping ASCII boundary-aware.
     if term.isascii():
         return bool(re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", tok))
     return term in tok
@@ -383,7 +382,6 @@ def _matches_tier_c(tok: str, view_names_cf: str, view_purposes_cf: str) -> bool
         )
     if not view_purposes_cf:
         return False
-    # Require at least one non-CJK edge so e.g. "星盘" never matches inside "飞星盘面".
     cjk_edge = (
         rf"(?<![\u4e00-\u9fff]){re.escape(tok)}|{re.escape(tok)}(?![\u4e00-\u9fff])"
     )
@@ -671,7 +669,6 @@ def _factor_shared_output_shapes(
         else:
             working_shapes.append(None)
 
-    # Second pass: hoist repeated nested {...} sub-model blocks across records & #s/#m entries.
     seq_m = 1
     brace_blocks = lru_cache(maxsize=None)(_balanced_brace_blocks)
     while True:
@@ -689,7 +686,6 @@ def _factor_shared_output_shapes(
                     if block != val:
                         block_counts[block] += 1
 
-        # Reuse any existing #s/#m token whose whole body appears nested inside another string.
         reused = False
         for existing_tok, existing_val in list(shared_shapes.items()):
             if existing_val.startswith("{") and block_counts.get(existing_val, 0) >= 1:

@@ -103,8 +103,6 @@ class SolarEphemerisBatch:
         )
 
     def check_native(self, source: dict[str, Any], natal_index: int) -> None:
-        # Same TT epoch: require the same observed data identities, not
-        # merely the same DE edition (adjacent files may overlap in time).
         native = sun_source(source)["by_factor"]["sun"]
         current = self.source(natal_index)["by_factor"]["sun"]
         if (native["model"], sorted(native["file_ids"])) != (

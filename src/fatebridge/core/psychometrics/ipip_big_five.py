@@ -13,7 +13,6 @@ from fatebridge.core.psychometrics.engine import (
     DimensionStatus,
     ScaleItem,
     ScaleSpec,
-    ScaleStatus,
     build_scale_provenance,
     compute_response_diagnostics,
     list_scale_items,

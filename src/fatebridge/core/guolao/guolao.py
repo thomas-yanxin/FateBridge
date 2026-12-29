@@ -245,7 +245,6 @@ def build_chart(
             record["su28"] = mansion["su28"]
             planets.append(record)
 
-    # 命宫 & 命度
     use_solar_clock = bool(
         birth.applied_true_solar and birth.solar_datetime is not None
     )
@@ -254,7 +253,6 @@ def build_chart(
     hour_branch = BRANCHES[((life_clock.hour + 1) // 2) % 12]
     birth_clock = life_clock.isoformat() if use_solar_clock else birth.local_isoformat
     clock_basis = "apparent_solar_clock" if use_solar_clock else "recorded_civil_clock"
-    sun_body = next(b for b in bodies if b["id"] == "sun")
     moon_body = next(b for b in bodies if b["id"] == "moon")
     tropical_sun_lon = raw["states"]["sun"]["longitude"] % 360.0
     sun_branch = PALACE_BRANCHES[int(tropical_sun_lon // 30)]
@@ -322,7 +320,6 @@ def build_chart(
         "degree_status": degree_status,
     }
 
-    # 身宫 (Body Palace = Moon palace in Guolao Xingzong)
     body_palace = {
         "branch": moon_body["palace_branch"],
         "palace_lord": moon_body["palace_lord"],
@@ -333,7 +330,6 @@ def build_chart(
         "basis": "moon_palace_classic_guolao",
     }
 
-    # Fast LiChun Year Pillar + 十干化曜 + 33 神煞
     selected_year = fast_lichun_year(birth.local_datetime, raw["julian_day_tt"])
     year_stem, year_branch = year_ganzhi(selected_year)
     month_branch = _jie_month_branch(raw["states"]["sun"]["longitude"])
@@ -357,7 +353,6 @@ def build_chart(
         for name, br in all_33_gods.items()
     }
 
-    # 恩用难仇 (by 命宫主 & 命度主) + 12 functional palaces
     en_yong_nan_chou = {
         "life_palace_lord": life_lord,
         "life_degree_lord": life_mansion["degree_lord"],
@@ -404,7 +399,6 @@ def build_chart(
             }
         )
 
-    # 洞微百六限 (100.5-year natal sequence)
     effective_birth_utc = (
         birth.effective_utc_calendar.as_datetime()
         if birth.is_leap_second

@@ -29,7 +29,6 @@ def frozen_now(monkeypatch, request):
     class FrozenDatetime(datetime):
         @classmethod
         def now(cls, tz=None):
-            # Model a UTC server even when the developer's machine uses Shanghai.
             if tz is None:
                 return instant.replace(tzinfo=None)
             else:

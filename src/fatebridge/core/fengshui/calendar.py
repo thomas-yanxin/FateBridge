@@ -54,11 +54,6 @@ def sanyuan_period_index(year: int) -> int:
     return (year - SANYUAN_EPOCH_YEAR) // 20
 
 
-def sanyuan_period_number(year: int) -> int:
-    """Return 1..9 JiuYun period number anchored on 1864 = Period 1."""
-    return sanyuan_period_index(year) % 9 + 1
-
-
 def sanyuan_period_bounds(index: int) -> tuple[int, int, int]:
     """Return (number_1_to_9, start_year, end_year) for a 0-based 20-year index."""
     start_year = SANYUAN_EPOCH_YEAR + index * 20
@@ -717,7 +712,6 @@ def solar_month_context(
     return result
 
 
-# Six ZiBai seasonal anchor segments: (term_name, jiazi_anchor, direction_sign, half)
 ZIBAI_DAY_SEGMENTS: tuple[tuple[str, int, int, str], ...] = (
     ("冬至", 1, 1, "yang_dun"),
     ("雨水", 7, 1, "yang_dun"),

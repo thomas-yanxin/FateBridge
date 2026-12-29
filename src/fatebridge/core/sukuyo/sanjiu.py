@@ -65,7 +65,6 @@ LINGBI_SOURCE = (
     Path(__file__).resolve().parents[2] / "data/sukuyo_kenyu_selected_lingbi.json"
 )
 
-# 九執當年星 (九曜星): nominal age 1..9 cycle (余数1=羅睺 ... 9=木曜).
 KUYOU_CYCLE: tuple[dict[str, Any], ...] = (
     {"ordinal": 1, "star": "羅睺星", "luminary": "羅睺"},
     {"ordinal": 2, "star": "土曜星", "luminary": "土"},

@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from fatebridge.application.description import describe_brief_spec
 from fatebridge.core.human_design.cycles import cycle_summary
-from fatebridge.core.human_design.mechanics import composite_bodygraph, transit_overlay
+from fatebridge.core.human_design.mechanics import transit_overlay
 from fatebridge.core.requests.human_design import HumanDesignRequest
 from fatebridge.services.human_design import calculate_human_design
 from fatebridge.services.tool_catalog import all_catalog
@@ -92,13 +92,11 @@ def test_composite_and_transit_do_not_reuse_personality_design_labels() -> None:
     for sources in comp_bg["gate_sources"].values():
         assert set(sources) <= {"person_a", "person_b"}
 
-    # Direct transit_overlay check
     overlay = transit_overlay(res, {"sun": {"longitude": 70.0}})
     assert "combined_type" in overlay and "combined_authority" in overlay
 
 
 def test_sixth_line_phase_wired_from_saturn_and_chiron_contacts() -> None:
-    # Live pre-Saturn return (1990-05-15 at 2015-01-01, 6/2 profile) -> pre_saturn_return
     pre_saturn = calculate_human_design(
         birth_year=1990,
         birth_month=5,
@@ -115,7 +113,6 @@ def test_sixth_line_phase_wired_from_saturn_and_chiron_contacts() -> None:
         == "pre_saturn_return"
     )
 
-    # All 3 resolved phases + 2 retrograde transition windows + non-6th profile
     def _ctx(sat_rel: str | None, chi_rel: str | None) -> dict[str, object]:
         return {
             "status": "computed_finite_search",

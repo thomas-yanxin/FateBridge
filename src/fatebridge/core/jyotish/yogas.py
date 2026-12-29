@@ -17,8 +17,6 @@ KENDRAS = {1, 4, 7, 10}
 TRIKONAS = {1, 5, 9}
 DUSTHANAS = {6, 8, 12}
 
-# Gulika / Mandi rising eighth-portion index (0-based out of 8 equal parts of day/night)
-# Sunday(0)..Saturday(6): day portion of Saturn is 7,6,5,4,3,2,1 (0-based 6,5,4,3,2,1,0)
 _DAY_SATURN_SLICE = (6, 5, 4, 3, 2, 1, 0)
 _NIGHT_SATURN_SLICE = (2, 1, 0, 6, 5, 4, 3)
 
@@ -49,7 +47,7 @@ def arudha_padas(longitudes: dict[str, float], ascendant: float) -> dict[str, An
         # BPHS exception: Pada cannot fall in the house itself (dist==0) or 7th from it (dist==6)
         rel = (pada_sign - house_sign) % 12
         if rel in (0, 6):
-            pada_sign = (pada_sign + 9) % 12  # 10th from that sign (0-based +9)
+            pada_sign = (pada_sign + 9) % 12
         code = "al" if house == 1 else "ul" if house == 12 else f"a{house}"
         padas[code] = {
             "house": house,
@@ -79,7 +77,6 @@ def upagrahas_and_special_lagnas(
     indrachapa = (360.0 - parivesha) % 360.0
     upaketu = (indrachapa + 16.0 + 40.0 / 60.0) % 360.0
 
-    # Special Lagnas (15°/hour for Bhava, 30°/hour for Hora, 75°/hour = 1 sign/ghati for Ghatika from sunrise Sun)
     hora_lagna = ghatika_lagna = bhava_lagna = gulika_jd = None
     sunrise_jd = (
         solar_context.get("opening_sunrise_jd_ut1")
@@ -87,7 +84,6 @@ def upagrahas_and_special_lagnas(
         else None
     )
     if isinstance(solar_context, dict) and isinstance(sunrise_jd, float):
-        # Gulika time: Saturn's portion of day/night divided into 8 parts
         day_lord = solar_context.get("day_lord")
         weekday_sun0 = WEEK.index(day_lord) if day_lord in WEEK else 0
         is_day = solar_context.get("is_day")
@@ -234,7 +230,6 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
 
     matched: list[dict[str, Any]] = []
 
-    # 1. Pancha Mahapurusha Yogas
     mahapurusha_names = {
         "mars": "Ruchaka",
         "mercury": "Bhadra",
@@ -253,7 +248,6 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
                 }
             )
 
-    # 2. Gajakesari Yoga (Jupiter in Kendra from Moon)
     if ((signs["jupiter"] - signs["moon"]) % 12 + 1) in KENDRAS:
         matched.append(
             {
@@ -263,7 +257,6 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
             }
         )
 
-    # 3. Budhaditya Yoga
     if signs["sun"] == signs["moon"] or signs["sun"] == signs["mercury"]:
         if signs["sun"] == signs["mercury"]:
             matched.append(
@@ -274,7 +267,6 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
                 }
             )
 
-    # 4. Rajayoga (Kendra lord + Trikona lord linked by conjunction or mutual aspect)
     kendra_lords = {house_lord[h] for h in KENDRAS}
     trikona_lords = {house_lord[h] for h in TRIKONAS}
     for kl in sorted(kendra_lords):
@@ -284,7 +276,6 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
                     {"name": "Rajayoga", "category": "rajayoga", "planets": [kl, tl]}
                 )
 
-    # 5. Dhana Yoga (2nd/11th with 1st/5th/9th lord)
     wealth_lords = {house_lord[2], house_lord[11]}
     trine_lords = {house_lord[1], house_lord[5], house_lord[9]}
     for wl in sorted(wealth_lords):
@@ -294,7 +285,6 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
                     {"name": "Dhana", "category": "dhana_yoga", "planets": [wl, tl]}
                 )
 
-    # 6. Viparita Rajayoga (Harsha=6 in 6/8/12, Sarala=8 in 6/8/12, Vimala=12 in 6/8/12)
     for h, yname in ((6, "Harsha"), (8, "Sarala"), (12, "Vimala")):
         lord = house_lord[h]
         if houses[lord] in DUSTHANAS:
@@ -306,7 +296,6 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
                 }
             )
 
-    # 7. Neecha Bhanga (Debilitated planet whose dispositor or exaltation lord is in Kendra from Lagna/Moon)
     for p, ex_sign in EXALTATION.items():
         deb_sign = (ex_sign + 6) % 12
         if signs[p] == deb_sign:
@@ -326,7 +315,6 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
                     }
                 )
 
-    # 8. Kemadruma Yoga (no physical planet in 2nd/12th from Moon, cancelled if Kendra from Lagna/Moon occupied)
     moon_s = signs["moon"]
     adj_signs = {(moon_s + 1) % 12, (moon_s - 1) % 12}
     flanking = [
@@ -348,7 +336,6 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
             }
         )
 
-    # 9. Kala Sarpa (all 7 grahas strictly within Rahu->Ketu or Ketu->Rahu half-circle)
     rahu_lon = longitudes["rahu"] % 360.0
     ketu_lon = longitudes["ketu"] % 360.0
     all_rk = all(

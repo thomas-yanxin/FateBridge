@@ -180,6 +180,7 @@ def test_firdaria_calendar_anniversary_honors_explicit_utc_offset() -> None:
     assert bad["error_code"] == "validation_error"
 
 
+@pytest.mark.local_data
 def test_human_design_require_data_files_fails_loud_in_cycle_search(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

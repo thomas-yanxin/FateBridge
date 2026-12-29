@@ -69,9 +69,6 @@ def _precision_geometry(
         if abs(latitude) == 90:
             return None
     gap = abs((common[0] - common[1] + 180) % 360 - 180)
-    # A native intersection may be snapped to a cardinal longitude even when
-    # its reported ASC is far from MC/IC. |A| also screens for a small horizon
-    # normal without needing another ephemeris call for ordinary geometries.
     phi, theta = map(math.radians, (latitude, common[2]))
     a = math.cos(phi) * math.cos(theta)
     if min(gap, 180 - gap) > 1.0 and abs(a) > SELECTOR_WORK_GATE:
@@ -103,9 +100,6 @@ def _precision_geometry(
         [math.cos(phi) * math.cos(e), math.sin(phi) * math.sin(e) * math.sin(theta)]
     )
     norm = math.hypot(a, b)
-    # Keep the existing unresolved-input convention. sqrt(epsilon) diagnoses
-    # conditioning; it is not the resolution guard and must not suppress a
-    # resolvable intersection that needs higher precision.
     if norm <= INTERSECTION_RESOLUTION_GUARD:
         return None
     if norm > SELECTOR_WORK_GATE and abs(selector) > SELECTOR_WORK_GATE:
@@ -185,8 +179,6 @@ def _canonical_house_axes(
     public = (corrected, float(physical[1]), *native_angles[2:])
     separation = abs((native_angles[1] - public[1] + 180) % 360 - 180)
     ascendant_separation = abs((native_angles[0] - public[0] + 180) % 360 - 180)
-    # These are the two branches of a plane intersection, not a numerical
-    # accuracy threshold. Always retain the common physical-axis calculation.
     if separation <= 90 and ascendant_separation <= 90 and precision is None:
         return public, None, model, physical
     exchanged = "／".join(
@@ -298,7 +290,6 @@ def canonical_house_geometry(
             if old != new
         ]
     elif house_code in (b"A", b"E", b"V"):
-        # Swiss A/E are the same Ascendant-anchored equal house method.
         cusps = tuple(
             combine_longitudes(
                 float(public[0]), -15.0 if house_code == b"V" else 0.0, index * 30.0
@@ -311,9 +302,6 @@ def canonical_house_geometry(
             if old != new
         ]
     elif house_code == b"P":
-        # Placidus cusp1/7 are the horizon endpoints. The intermediate time-
-        # fraction cusps remain native; they are not reconstructed by linear
-        # longitude interpolation or relabelled as another house method.
         values = list(cusps)
         for index, shift in ((0, 0), (6, 180)):
             corrected, action = aligned_longitude(

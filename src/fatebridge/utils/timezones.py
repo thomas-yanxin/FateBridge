@@ -292,8 +292,6 @@ def validate_local_clock(
         exists = after <= before
         ambiguous = after < before
         if not exists or (ambiguous and not allow_ambiguous):
-            # The numeric fold/gap classification may use a TZif placeholder.
-            # Only two defined local types can establish a civil clock change.
             _require_defined_local_clock(first, clock_label)
             _require_defined_local_clock(second, clock_label)
     else:
@@ -357,8 +355,6 @@ def timezone_rules_metadata(timezone_name: str) -> dict[str, str]:
 @lru_cache(maxsize=128)
 def _parse_timezone_name_cached(value: str) -> _ParsedTimezone:
     if value.upper() == "GMT":
-        # GMT is a known zero offset, with its own declared abbreviation.
-        # Retain that label without depending on a named-zone resource.
         return _ParsedTimezone(timezone(timedelta(0), "GMT"))
     if value.upper() in {"UTC", "Z"}:
         return _ParsedTimezone(timezone.utc)
@@ -385,8 +381,6 @@ def _parse_timezone_name_cached(value: str) -> _ParsedTimezone:
         )
         return _ParsedTimezone(fixed_zone)
     if HOURS.fullmatch(value):
-        # Preserve Unicode-digit and arbitrary decimal input scope. Compute
-        # exactly before the final, explicitly reported microsecond step.
         decimal_text = "".join(str(int(c)) if c.isdecimal() else c for c in value)
         normalized = (
             decimal_text.rstrip("0").rstrip(".")
@@ -397,8 +391,6 @@ def _parse_timezone_name_cached(value: str) -> _ParsedTimezone:
         if offset_hours.copy_abs() > Decimal(15):
             raise _InvalidTimezoneError(invalid_timezone_message(value))
         with localcontext() as context:
-            # The ten-digit multiplier remains exact for long inputs. Do not
-            # inherit a caller's decimal precision or exponent limits.
             context.prec = max(28, len(normalized) + 16)
             context.Emin = min(context.Emin, -len(normalized) - 32)
             context.Emax = max(context.Emax, 32)
@@ -428,8 +420,6 @@ def _parse_timezone_name_cached(value: str) -> _ParsedTimezone:
         zone = ZoneInfo.from_file(BytesIO(data), key=value)
     except (ValueError, EOFError, struct.error, AssertionError) as error:
         raise EphemerisSourceError("timezone_rules_invalid") from error
-    # A fixed designation can be checked before any wall label is supplied.
-    # For zones that change over time, qualify the selected local type later.
     if zone.tzname(None) in UNSPECIFIED_LOCAL_DESIGNATIONS:
         raise PydanticCustomError(
             "unresolved_timezone_offset", UNRESOLVED_OFFSET_MESSAGE

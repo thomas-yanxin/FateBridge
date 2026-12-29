@@ -261,7 +261,6 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
         assert mcp_res.is_error
         assert mcp_res.structured_content["status_code"] == 422
 
-    # Invalid window order and dasha_depth out of range return 422
     for bad_vim in (
         {**astro_payload(), "window_start": "2028-01-01", "window_end": "2025-01-01"},
         {**astro_payload(), "dasha_depth": 7},
@@ -271,7 +270,6 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
         rest_vim = client_http.post(SPECS["vimshottari_dasha"].rest_path, json=bad_vim)
         assert rest_vim.status_code == 422
 
-    # Windowed depth=3 vimshottari_dasha & vedic_chart include=['d10'] parity across REST/MCP/CLI
     vim_args = {
         **astro_payload(),
         "dasha_depth": 3,
@@ -409,14 +407,12 @@ def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
         "birth_timezone": "America/New_York",
         "birth_place": "New York",
     }
-    # Omitted offset on fold -> ambiguous_local_time on both tools
     for tool in ("vedic_chart", "vimshottari_dasha"):
         ambig = fatebridge.run(tool, nyc_fold)
         assert ambig["error_code"] == "validation_error"
         assert ambig["status_code"] in {400, 422}
         assert ambig["issues"][0]["code"] == "ambiguous_local_time"
 
-    # Explicit -04:00 vs -05:00 -> UTC instants exactly 1 hour apart; direct & batch match
     edt = call_surfaces(
         monkeypatch,
         capsys,
@@ -436,7 +432,6 @@ def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
     assert (est_utc - edt_utc).total_seconds() == 3600
     assert edt["person_info"]["birth_timezone"] == "America/New_York"
 
-    # vimshottari_dasha birth_utc_offset + analysis_utc_offset on NYC fold (direct & batch)
     dasha_fold = {
         **nyc_fold,
         "birth_utc_offset": "-04:00",
@@ -502,7 +497,6 @@ def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
         == dasha_est["analysis_context"]
     )
 
-    # Spring-forward gap 2024-03-10 02:30 America/New_York still rejected even with offset
     gap = {
         "birth_year": 2024,
         "birth_month": 3,
@@ -518,7 +512,6 @@ def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
     assert gap_err["status_code"] in {400, 422}
     assert gap_err["issues"][0]["code"] == "nonexistent_local_time"
 
-    # Birth leap second 60 still validates and preserves :60
     leap_res = fatebridge.run(
         "vimshottari_dasha",
         {

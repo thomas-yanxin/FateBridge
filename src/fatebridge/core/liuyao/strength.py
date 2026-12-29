@@ -18,7 +18,6 @@ GENERATES = ELEMENT_GENERATES
 CONTROLS = ELEMENT_CONTROLS
 COMBINES = dict(zip("子丑寅亥卯戌辰酉巳申午未", "丑子亥寅戌卯酉辰申巳未午"))
 
-# 《增删卜易》进神七组 (另注：多爻变时 戌->丑 若跨宫可另参考)
 ADVANCES = {
     "亥": "子",
     "寅": "卯",
@@ -37,7 +36,6 @@ THREE_HARMONY_GROUPS: tuple[tuple[str, str], ...] = (
     ("亥卯未", "木"),
 )
 
-# 增删卜易 四长生/帝旺/墓/绝表（火生在寅顺数，午帝旺、戌墓、亥绝）
 STAGES: dict[str, dict[str, str]] = {
     "金": {"巳": "长生", "酉": "帝旺", "丑": "墓", "寅": "绝"},
     "木": {"亥": "长生", "卯": "帝旺", "未": "墓", "申": "绝"},

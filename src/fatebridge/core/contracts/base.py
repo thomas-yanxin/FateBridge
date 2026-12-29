@@ -47,7 +47,6 @@ def audit_field(
     return Field(default=default, json_schema_extra=extra, **kwargs)
 
 
-# note (public schema): Extension values retain their unrestricted wire schema.
 OpenJsonValue = Annotated[JsonValue, SkipValidation(), WithJsonSchema({})]
 
 

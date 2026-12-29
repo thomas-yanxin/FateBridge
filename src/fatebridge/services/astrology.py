@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Literal
 
 from fatebridge.core.astro import runtime
@@ -493,7 +493,6 @@ def _calculate_unknown_birth_time_astro_chart(
     )
 
     first_chart = charts[0][2]
-    first_info = charts[0][1]
     base_profile = dict(first_chart["chart_profile"])
     chart_profile: dict[str, object] = {
         "chart_type": base_profile.get("chart_type", "chart"),

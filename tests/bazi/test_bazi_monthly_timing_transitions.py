@@ -55,12 +55,10 @@ def test_monthly_timing_sampling_metadata_and_gregorian_liunian_transition() -> 
         "at_end": {"year": 2026, "pillar": "丙午"},
         "boundary": "2026-01-01T00:00:00",
     }
-    # Non-transitioning month omits intra_month_transitions
     chou_months = [row for row in greg_out["monthly_timeline"] if row["branch"] == "丑"]
     assert len(chou_months) == 1
     assert "intra_month_transitions" not in chou_months[0]
 
-    # With lichun policy, 丑月 (大雪 -> 小寒) does not cross a liunian boundary
     lichun_req = TimingAnalysisRequest(**base_kwargs, year_boundary_policy="lichun")
     lichun_canon = execute_with_receipt(spec, lichun_req)
     lichun_out = deliver_response(lichun_canon, spec=spec, request=lichun_req)
@@ -88,7 +86,6 @@ def test_monthly_timing_intra_month_dayun_transition_and_before_dayun() -> None:
     second_start = datetime.fromisoformat(periods[1]["start"])
 
     spec = get_specs(["bazi_timing"])[0]
-    # Window around first_dayun onset (before_dayun -> active dayun)
     before_req = TimingAnalysisRequest(
         scope="monthly",
         birth_year=1990,
@@ -118,7 +115,6 @@ def test_monthly_timing_intra_month_dayun_transition_and_before_dayun() -> None:
     assert before_transitions[0]["at_end"]["status"] == "active"
     assert before_transitions[0]["at_end"]["pillar"] == periods[0]["pillar"]
 
-    # Window around period 0 -> period 1 dayun transition
     next_req = TimingAnalysisRequest(
         scope="monthly",
         birth_year=1990,

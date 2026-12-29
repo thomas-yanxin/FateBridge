@@ -195,7 +195,7 @@ def test_date_window_search_granularity_and_ten_year_outer_planets() -> None:
         },
     )
     assert hour_res["granularity"] == "hour"
-    assert hour_res["total_matched_count"] == 2  # 11:00 and 12:00
+    assert hour_res["total_matched_count"] == 2
 
     outer_res = fatebridge.run(
         "date_window_search",

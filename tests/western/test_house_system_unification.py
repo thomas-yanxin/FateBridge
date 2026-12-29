@@ -39,15 +39,12 @@ def test_normalize_rejects_legacy_codes_letters_and_aliases(legacy: object) -> N
 
 
 def test_unknown_never_substitutes_a_default_chart() -> None:
-    # Explicit invalid selectors fail; only a missing override uses a default.
     with pytest.raises(ValueError):
         normalize_house_system(99)
     with pytest.raises(ValueError):
         normalize_house_system("not-a-system")
     assert normalize_house_system(None, default="regiomontanus") == "R"
-    assert (
-        normalize_house_system("whole_sign", default="regiomontanus") == "W"
-    )  # valid name wins over default
+    assert normalize_house_system("whole_sign", default="regiomontanus") == "W"
 
 
 @pytest.mark.parametrize(

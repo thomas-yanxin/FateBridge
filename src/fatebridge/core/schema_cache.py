@@ -247,8 +247,6 @@ class _SchemaRevision:
 
 
 def _revision(model: type[BaseModel]) -> _SchemaRevision:
-    # Resolve deferred models before choosing the key. A forced model_rebuild
-    # replaces the core schema, so it also invalidates the cached contract.
     if not model.__pydantic_complete__:
         model.model_rebuild()
     return _SchemaRevision(model.__pydantic_core_schema__)

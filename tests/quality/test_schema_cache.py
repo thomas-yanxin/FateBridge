@@ -30,7 +30,6 @@ class _ExplicitTitleModel(BaseModel):
 
 
 class _EdgeModel(BaseModel):
-    # Property names that collide with JSON Schema keywords must stay untouched.
     title: str | None = None
     anyOf: list[str] | None = None
     default: int | None = None
@@ -58,7 +57,6 @@ def test_compact_schema_strips_auto_titles_and_preserves_explicit_metadata() -> 
     assert "title" not in edge
     assert "title" not in edge["$defs"]["_Nested"]
     assert "title" not in edge["$defs"]["_SampleEnum"]
-    # User property literally named "title" is preserved as a property key, not stripped.
     assert edge["properties"]["title"] == {"type": ["string", "null"]}
     assert edge["properties"]["anyOf"] == {
         "type": ["array", "null"],
@@ -78,13 +76,11 @@ def test_compact_schema_collapses_nullable_types_and_preserves_validation_semant
     validator = Draft202012Validator(schema)
     props = schema["properties"]
 
-    # Nullable primitive with numeric bounds collapses cleanly without default: null.
     assert props["constrained_hour"] == {
         "type": ["integer", "null"],
         "minimum": 0,
         "maximum": 23,
     }
-    # Nullable Literal / const collapses to type + enum including null.
     assert props["nullable_literal"] == {
         "type": ["string", "null"],
         "enum": ["a", "b", None],
@@ -93,16 +89,12 @@ def test_compact_schema_collapses_nullable_types_and_preserves_validation_semant
         "type": ["string", "null"],
         "enum": ["only", None],
     }
-    # Multi-type primitive union collapses to type array.
     assert props["multi_union"] == {"type": ["integer", "string", "null"]}
-    # Nullable $ref retains Draft 2020-12 anyOf (sibling $ref + type is logical AND).
     assert props["nullable_ref"] == {
         "anyOf": [{"$ref": "#/$defs/_Nested"}, {"type": "null"}]
     }
-    # Non-null defaults are never dropped.
     assert props["non_null_default"] == {"default": True, "type": "boolean"}
 
-    # Semantic equivalence checks across valid and invalid inputs.
     assert validator.is_valid({"required_int": 1})
     assert validator.is_valid(
         {

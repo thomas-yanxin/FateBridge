@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, TypedDict, cast
 
 from fatebridge.core.astro import runtime
-from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.human_design.cycles import calculate_cycle_context, cycle_summary
 from fatebridge.core.human_design.depth import depth_evidence
 from fatebridge.core.human_design.mechanics import (
@@ -185,7 +184,6 @@ def _calculate_unknown_birth_time_human_design(
         else None
     )
     if birth_time_window is not None:
-        # Ensure DST spring-forward windows sample the valid preimage start and grid.
         span_step = timedelta(
             seconds=(
                 1800
@@ -223,8 +221,6 @@ def _calculate_unknown_birth_time_human_design(
             chart_at(utc_dt, node_mode, require_swiss_files=require_swiss_files),
         )
 
-    # Adaptively bisect adjacent samples only when both endpoints lie inside the
-    # same connected civil-clock preimage interval (never crossing DST folds).
     sorted_initial = sorted(ordered_utcs)
     pending: list[tuple[datetime, datetime, int]] = []
     for i in range(len(sorted_initial) - 1):
@@ -260,7 +256,6 @@ def _calculate_unknown_birth_time_human_design(
     gate_sets = [set(c["bodygraph"]["activated_gates"]) for c in sample_charts]
     invariant_gates = sorted(set.intersection(*gate_sets))
     all_gates = sorted(set.union(*gate_sets))
-    invariant_gate_set = set(invariant_gates)
 
     channel_sets = [
         {str(ch["id"]) for ch in c["bodygraph"]["channels"]} for c in sample_charts
@@ -642,7 +637,6 @@ def calculate_human_design(
                 for m in row.get("observed_ephemeris_models") or ():
                     models.add(m)
     sorted_models = sorted(models)
-    bg = chart["bodygraph"]
     result: dict[str, Any] = {
         "engine": "human_design_swiss_ephemeris",
         "method_id": "human_design_public_mechanics_v2",

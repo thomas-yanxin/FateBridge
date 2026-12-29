@@ -157,9 +157,6 @@ def test_sunshine_projection_retains_its_own_declination(code: bytes) -> None:
 
 @pytest.mark.parametrize("code", [b"A", b"E"])
 def test_equal_house_aliases_match_independent_polar_vector(code: bytes) -> None:
-    # The 100-digit vector oracle uses the actual reported angle model.
-    # Swiss documents A/E as the same method, with cusp 1 at the Ascendant:
-    # https://www.astro.com/swisseph/swephprg.htm
     jd_ut1, latitude, longitude = 2415020.5208333335, -89.0, -105.40281632765013
     with preserve_ephemeris_path():
         cusps, axes = ephemeris_call("houses_ex", jd_ut1, latitude, longitude, code)

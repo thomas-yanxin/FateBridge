@@ -15,8 +15,6 @@ from fatebridge.services.dayun_birth_events import (
 
 
 def short_clock(delta, hour=1):
-    # Two changes inside one hour, equal offsets at both scan endpoints.
-    # Explicit TZif data makes coarse endpoint sampling fail observably.
     first = int(datetime(2020, 1, 1, hour, tzinfo=timezone.utc).timestamp())
     header = b"TZif\0" + b"\0" * 15 + struct.pack(">6l", 0, 0, 0, 2, 2, 8)
     data = header + struct.pack(">2l", first, first + 1800) + bytes((1, 0))

@@ -584,13 +584,11 @@ def _resolve_queried_interval(
     origin_year = ZonedCalendar(birth_label.utc, tz).local_parts[0]
     query_civil_year = query_clock.local_parts[0]
 
-    # Determine which Lichun year [match_year, match_year+1) contains query_day.
     if not birth_year <= query_civil_year <= birth_year + horizon:
         if query_civil_year < birth_year:
             raise ValueError("查询时刻不能早于出生时刻。")
         raise ValueError("查询时刻超出本次年序范围；不外推。")
 
-    # Solve Lichun for query_civil_year (1 boundary call) to tell before vs after Lichun.
     pivot = resolve_projection_boundary(
         query_civil_year,
         zone,

@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import os
 from contextlib import contextmanager
-from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from threading import RLock, local
@@ -43,7 +42,6 @@ from fatebridge.core.ephemeris_paths import (
     ephemeris_search_path_fits,
 )
 from fatebridge.core.execution_context import (
-    ephemeris_model_observation_scope,
     record_observed_ephemeris_model,
 )
 from fatebridge.core.jpl_ephemeris import (
@@ -63,10 +61,6 @@ try:  # pragma: no cover - optional runtime dependency
 except ImportError:  # pragma: no cover - exercised only in minimal installs
     swe = None  # type: ignore[assignment]
 
-# Repo root that holds the optional ``ephe/`` data directory (gitignored .se1
-# files, never redistributed, so they live outside the package). Module lives at
-# ``<root>/src/fatebridge/core/ephemeris_runtime.py``, so the root is three
-# parents up.
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 EPHEMERIS_LOCK = RLock()
 _configured_path: str | None = None
@@ -241,7 +235,6 @@ def configure_ephemeris_path(path: str | None = None) -> str | None:
         resolved = _validated_ephemeris_path(
             env_se_ephe or (path if path is not None else default_ephe_dir())
         )
-        # Initialisation and reset also matter with no custom data directory.
         swe.set_ephe_path(resolved or "")
         signature = (id(swe), resolved)
         THREAD_STATE.signature = signature

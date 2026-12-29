@@ -78,7 +78,6 @@ def test_new_year_eve_chart_and_flows_share_the_placement_date(
     assert age["target_lunar_year"] == lunar["year"]
     assert horoscope["nominal_age"] == age["nominal_age"] == 1
 
-    # Query 10.5h later on CNY Day 1: forward=age 1, current=age 2 (Bug 1.2 fix!)
     new_year = {
         **EVE_TARGET,
         "analysis_day": 10,
@@ -115,7 +114,6 @@ def test_forward_day_divide_rolls_target_nominal_age_and_xiaoxian_together() -> 
     assert liunian["palace_ganzhi"].endswith("辰")
     assert liunian["stem"] == "甲"
     assert h["nominal_age"] == 35
-    # 小限 at age 35 for 午年男 (start 辰 + 34 % 12 = +10 -> 寅)
     xiaoxian = h["scopes"]["minor_limit"]
     assert xiaoxian["branch"] == "寅"
 
@@ -248,28 +246,24 @@ def test_target_civil_year_is_distinct_from_birth_zone_age_clock() -> None:
 @pytest.mark.parametrize(
     "as_of,partial_kwargs,expected_local,expected_utc",
     [
-        # NYC spring-forward 2024-03-10: clock_now is EDT (-04:00), synthesized midnight is EST (-05:00)
         (
             "2024-03-10T03:30:00-04:00",
             {"analysis_year": 2024, "analysis_month": 3},
             "2024-03-10 00:00:00",
             "2024-03-10T05:00:00+00:00",
         ),
-        # NYC fall-back 2024-11-03: clock_now is fold=1 EST (-05:00), synthesized midnight is EDT (-04:00)
         (
             "2024-11-03T01:30:00-05:00",
             {"analysis_year": 2024, "analysis_month": 11},
             "2024-11-03 00:00:00",
             "2024-11-03T04:00:00+00:00",
         ),
-        # Cross-season winter -> summer: clock_now is EST (-05:00), partial July resolves EDT (-04:00)
         (
             "2024-01-15T12:00:00-05:00",
             {"analysis_month": 7},
             "2024-07-15 00:00:00",
             "2024-07-15T04:00:00+00:00",
         ),
-        # Cross-season summer -> winter: clock_now is EDT (-04:00), partial January resolves EST (-05:00)
         (
             "2024-07-15T12:00:00-04:00",
             {"analysis_month": 1},

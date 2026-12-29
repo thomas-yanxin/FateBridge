@@ -171,7 +171,6 @@ OBJECT_RELATIONS_TYPES: dict[ObjectRelationsGroup, tuple[int, ...]] = {
     "rejection": (2, 5, 8),
 }
 
-# Classic Riso-Hudson / Ichazo integration (growth) and disintegration (stress) lines.
 INTEGRATION_ARROW: dict[int, int] = {
     1: 7,
     2: 4,
@@ -213,9 +212,7 @@ def _item(
     )
 
 
-# 45-item open 1..5 Likert scale: 9 types x 5 items each (+1 keying), interleaved across 5 rounds.
 ENNEAGRAM_ITEMS: tuple[ScaleItem, ...] = (
-    # Round 1
     _item(
         1,
         "type_1",
@@ -270,7 +267,6 @@ ENNEAGRAM_ITEMS: tuple[ScaleItem, ...] = (
         "I strive to keep peace around me and can easily see validity in multiple opposing views.",
         "我习惯维护周围的和谐气氛，很容易理解不同立场各自合理的地方。",
     ),
-    # Round 2
     _item(
         10,
         "type_1",
@@ -325,7 +321,6 @@ ENNEAGRAM_ITEMS: tuple[ScaleItem, ...] = (
         "Confrontation drains me, so I often delay difficult disagreements to preserve calm.",
         "正面冲突让我很疲惫，因此我常把棘手的分歧往后放以维持平静。",
     ),
-    # Round 3
     _item(
         19,
         "type_1",
@@ -380,7 +375,6 @@ ENNEAGRAM_ITEMS: tuple[ScaleItem, ...] = (
         "When overwhelmed by expectations, I tend to tune out into comfortable routines.",
         "面对过多期待与压力时，我容易抽离出来，沉浸在熟悉的日常习惯里。",
     ),
-    # Round 4
     _item(
         28,
         "type_1",
@@ -435,7 +429,6 @@ ENNEAGRAM_ITEMS: tuple[ScaleItem, ...] = (
         "I sometimes lose track of my own priority while going along with what others want.",
         "顺应他人意愿的过程中，我有时会忽略自己真正最想要什么。",
     ),
-    # Round 5
     _item(
         37,
         "type_1",

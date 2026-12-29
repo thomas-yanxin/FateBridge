@@ -276,7 +276,6 @@ def enrich_specialty_sensitivity(
             for sample in sensitivity["samples"]
         ]
         summary = source_pattern_summary(assessments)
-        state = summary["sampled_status"]
         sensitivity["source_pattern"] = {
             "source_id": "udo_rudolph_1996_abc_excerpt",
             "basis_expression": "mars+jupiter-zeus=midheaven",
@@ -287,8 +286,6 @@ def enrich_specialty_sensitivity(
         payload["birth_time_sensitivity"] = sensitivity
         if sensitivity["status"] != "sampled":
             return None
-        # Native sample coherence alone does not cover the already computed
-        # nominal equal13 positions. Different models are not pure clock effects.
         nominal_cohort = PhysicalSourceCohort()
         try:
             nominal_cohort.add(payload["chart_profile"]["physical_ephemeris_source"])

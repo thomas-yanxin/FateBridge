@@ -231,7 +231,6 @@ class ToolSpec:
     output_model_loader: Callable[[], type[BaseModel] | None] | None = field(
         default=None, repr=False, compare=False
     )
-    # note (output validation): Complete service results must include these roots before projection.
     required_output_fields: tuple[str, ...] = ()
     required_output_validator: RequiredOutputValidator | None = None
     output_validators: tuple[OutputValidator, ...] = ()

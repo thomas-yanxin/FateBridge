@@ -89,7 +89,6 @@ def inspect_markdown(text: str) -> Document:
                 suffix += 1
                 anchor = f"{slug}-{suffix}"
             document.anchors.add(anchor)
-        # Code spans are literal even when they contain Markdown-like text.
         prose = re.sub(r"(`+).*?\1", "", line)
         html.feed(prose + "\n")
         definition = DEFINITION.match(prose)

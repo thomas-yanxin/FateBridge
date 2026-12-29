@@ -1844,9 +1844,6 @@ class AssessRequest(BazhaiRequest):
         return self
 
 
-# --- Per-Tool Projection-Compatible Output Models (<6 KB schemas) ---
-
-
 class Coverage(PartialOutput):
     implemented_layers: list[str] | None = None
     missing_inputs: list[str] | None = None

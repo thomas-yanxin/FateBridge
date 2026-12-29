@@ -50,7 +50,6 @@ def test_batch_rejects_nonzero_birth_second_when_target_lacks_second() -> None:
         "code": "unsupported_birth_second",
     }
 
-    # Overriding only birth_hour must still reject inherited nonzero birth_second.
     hour_only = fb.batch(
         calls=[
             {
@@ -68,7 +67,6 @@ def test_batch_rejects_nonzero_birth_second_when_target_lacks_second() -> None:
         == "unsupported_birth_second"
     )
 
-    # Explicit birth_time_unknown=True override must bypass inherited birth_second.
     unk_ovr = fb.batch(
         calls=[
             {
@@ -165,7 +163,6 @@ def test_transit_no_false_grazing_at_orb_local_maximum() -> None:
     merc_exact = [e for e in res["aspect_events"] if e["target"] == "mercury"]
     assert len(merc_exact) == 2
 
-    # Sidereal Jupiter-Neptune grazing opposition (Feb-Apr 2026) must remain reported.
     sid = fb.run(
         "transit_chart",
         {
@@ -185,7 +182,6 @@ def test_transit_no_false_grazing_at_orb_local_maximum() -> None:
         for e in sid["grazing_events"]
     ), sid["grazing_events"]
 
-    # Grid-phase shifted bounds (03:40:00Z) must retain the grazing opposition.
     sid_shifted = fb.run(
         "transit_chart",
         {
@@ -205,7 +201,6 @@ def test_transit_no_false_grazing_at_orb_local_maximum() -> None:
         for e in sid_shifted["grazing_events"]
     ), sid_shifted["grazing_events"]
 
-    # Shifted bounds must still reject the Venus-Mercury false grazing.
     res_shifted = fb.run(
         "transit_chart",
         {
@@ -320,7 +315,6 @@ def test_return_inclusive_birth_instant_accepted_and_preserved() -> None:
     )
     assert after_birth["returns_total_count"] == 0
 
-    # Shanghai birth 1991-05-13 10:30 exact birth return must be found at birth (not 1990).
     b91 = {
         **_BASE_BIRTH,
         "birth_date": "1991-05-13",

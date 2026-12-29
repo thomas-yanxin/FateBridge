@@ -17,28 +17,25 @@ import pytest
 
 from fatebridge.core.requests.astrology import AstroChartRequest
 from fatebridge.core.requests.bazi import BaziBirthRequest
-from fatebridge.core.requests.birth import FateBridgeRequest
 from fatebridge.core.requests.compatibility import TwoPersonCompatibilityRequest
 from fatebridge.core.requests.divination import (
     CanpingRequest,
     HeluoRequest,
 )
 from fatebridge.core.requests.sanshi import (
-    LiurenChartRequest,
+    LiurenUnifiedRequest,
     QimenAnalysisRequest,
     SanShiUnitedRequest,
 )
 from fatebridge.core.requests.ziwei import ZiweiBirthRequest
 
-# 所有中式体系：缺省 use_true_solar_time 必须为 True。
 _CHINESE_MODELS = [
-    FateBridgeRequest,
     BaziBirthRequest,
     ZiweiBirthRequest,
     CanpingRequest,
     HeluoRequest,
     SanShiUnitedRequest,
-    LiurenChartRequest,
+    LiurenUnifiedRequest,
     QimenAnalysisRequest,
 ]
 
@@ -47,14 +44,11 @@ _MIN_BIRTH = dict(birth_year=2000, birth_month=12, birth_day=10, birth_hour=9)
 
 @pytest.mark.parametrize("model", _CHINESE_MODELS, ids=lambda m: m.__name__)
 def test_chinese_models_default_true_solar_on(model: type) -> None:
-    # Inspect the field default directly so the assertion does not depend on each
-    # model's other required fields (date / analysis_* etc.).
     assert model.model_fields["use_true_solar_time"].default is True
 
 
 def test_western_core_chart_defaults_true_solar_off() -> None:
     assert AstroChartRequest.model_fields["use_true_solar_time"].default is False
-    # And end-to-end through construction (omitted flag stays off).
     req = AstroChartRequest(**_MIN_BIRTH, birth_place="上海")
     assert req.use_true_solar_time is False
 
@@ -82,5 +76,5 @@ def test_compatibility_both_persons_default_true_solar_on() -> None:
 def test_explicit_flags_override_default_both_directions() -> None:
     off = AstroChartRequest(**_MIN_BIRTH, birth_place="上海", use_true_solar_time=True)
     assert off.use_true_solar_time is True
-    on = FateBridgeRequest(**_MIN_BIRTH, use_true_solar_time=False)
+    on = BaziBirthRequest(**_MIN_BIRTH, use_true_solar_time=False)
     assert on.use_true_solar_time is False

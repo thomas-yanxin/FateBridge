@@ -59,8 +59,6 @@ def finite_solar_ray(
         u[0] * earth_helio[1] - u[1] * earth_helio[0],
     )
     impact = math.hypot(*cross) / SOLAR_RADIUS_AU
-    # Only a floating-arithmetic margin; physical ephemeris/limb uncertainty
-    # is not bounded by this number. Never infer optical contact from it.
     margin = 64 * math.ulp(max(distance, solar_distance)) / SOLAR_RADIUS_AU
     if along <= 0:
         domain = "sun_behind_observer"

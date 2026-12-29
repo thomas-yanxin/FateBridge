@@ -13,7 +13,6 @@ from fatebridge.core.contracts.astro import (
     LongitudeMotionPolicy,
 )
 from fatebridge.core.contracts.base import (
-    FULL_FACT,
     AuditOutput,
     OpenJsonValue,
     PartialOutput,

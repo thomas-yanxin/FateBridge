@@ -93,7 +93,6 @@ def cross_chart_relations(first: Pillars, second: Pillars) -> dict[str, Any]:
             if set(relation["branches"]) <= {b for _, b in natal.values()}
         ]
 
-    # Preserve directional_punishments summary for consumers
     directional_punishments = [
         {
             "source": row["positions"][0],

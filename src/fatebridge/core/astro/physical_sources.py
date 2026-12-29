@@ -87,8 +87,6 @@ class PhysicalEphemerisTrace:
             status = "identity_unavailable"
         unidentified = False
         getter = getattr(runtime.swe, "get_current_file_data", None)
-        # Analytical fallback can leave old Swiss slots populated. Do not
-        # attribute those stale contexts to a Moshier calculation.
         if model in {"swieph", "jpl"} and (file_data is not None or getter is not None):
             if file_data is not None:
                 slot_rows = list(file_data)

@@ -7,7 +7,6 @@ from typing import Annotated, Literal
 from pydantic import Field, JsonValue, ValidationInfo, model_validator
 
 from fatebridge.core.contracts.base import (
-    AUDIT_FACT,
     FULL_FACT,
     PartialOutput,
     ProjectedOutput,

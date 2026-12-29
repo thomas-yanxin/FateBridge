@@ -255,7 +255,6 @@ def execute_with_receipt(
                 )
             )
         except Exception as exc:
-            # note (execution): Receipt failures use the server-output error envelope.
             failure = OutputContractError("执行元数据生成失败")
             failure.__cause__ = exc
             return _attach_failure_replay_metadata(

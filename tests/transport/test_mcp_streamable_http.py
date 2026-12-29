@@ -310,7 +310,6 @@ async def test_api_mounted_mcp_works_alongside_rest_and_enforces_auth(
 
     try:
         with TestClient(api_module.app) as raw_client:
-            # POST /mcp must not 307-redirect and must reject unauthenticated calls with 401 + CORS.
             unauth_mcp = raw_client.post(
                 "/mcp",
                 json=_INIT_PAYLOAD,
@@ -325,7 +324,6 @@ async def test_api_mounted_mcp_works_alongside_rest_and_enforces_auth(
             )
             assert unauth_mcp.json()["error_code"] == "authentication_required"
 
-            # REST endpoints remain guarded alongside /mcp.
             unauth_rest = raw_client.post("/api/bazi/birth-chart", json=_BIRTH_ARGS)
             assert unauth_rest.status_code == 401
 
@@ -338,7 +336,6 @@ async def test_api_mounted_mcp_works_alongside_rest_and_enforces_auth(
             assert auth_rest.status_code == 200
             assert auth_rest.json()["four_pillars"]["day"]["stem"] == "庚"
 
-            # Direct POST /mcp initialize returns 200 without trailing-slash redirect.
             direct_init = raw_client.post(
                 "/mcp",
                 json=_INIT_PAYLOAD,
@@ -348,7 +345,6 @@ async def test_api_mounted_mcp_works_alongside_rest_and_enforces_auth(
             assert direct_init.status_code == 200
             assert "mcp-session-id" not in direct_init.headers
 
-            # Metrics label /mcp accurately and OpenAPI omits raw Starlette /mcp mount.
             metrics_text = raw_client.get("/metrics").text
             assert (
                 'fatebridge_http_requests_total{method="POST",path="/mcp",status="401"} 1.0'

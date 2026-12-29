@@ -25,7 +25,6 @@ from fatebridge.utils.house_systems import (
     UnsupportedGauquelinError,
     resolve_offline_house_code,
 )
-from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 
 def _resolve_suzhan_chart_options(
@@ -161,11 +160,6 @@ def build_suzhan_result(
             "not_computed_missing_coordinates"
             if clock_known
             else "not_computed_birth_time_unknown"
-        )
-        reason = (
-            "历日宿已按所给钟时和时区计算。排星图及天文宿位需提供完整经纬度。"
-            if clock_known
-            else "钟时未知，已交付历法与候选证据。排星图及天文宿位需确认钟时和经纬度。"
         )
         calendar = calendar_mansion(
             date_text,

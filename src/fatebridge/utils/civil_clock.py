@@ -147,8 +147,6 @@ def resolve_civil_clock(
     candidates = local.replace(fold=0), local.replace(fold=1)
     for candidate in candidates:
         if candidate.utcoffset() == expected:
-            # The parsed types are fold-aware. Validate the selected member
-            # and keep fold=0 for an ordinary label with equal offsets.
             validate_local_clock(
                 candidate,
                 allow_ambiguous=True,
@@ -359,11 +357,8 @@ def local_interval_preimages(
         return [(wall_start.shifted(-fixed_offset), wall_end.shifted(-fixed_offset))]
     if not isinstance(zone, ZoneInfo):
         raise ValueError("Local intervals require ZoneInfo or a fixed UTC offset")
-    # Every Python timezone offset is strictly less than 24 hours in magnitude.
     lower, upper = wall_start.shifted(-DAY), wall_end.shifted(DAY)
     if lower.ordinal <= FIRST_UTC.ordinal or upper.ordinal >= LAST_UTC.ordinal:
-        # A foreign ZoneInfo may contain explicit transitions at these dates.
-        # Its name cannot qualify the IANA initial/future rule projection.
         try:
             source_zone = parse_timezone_name(zone.key) if zone.key else None
         except ValueError:

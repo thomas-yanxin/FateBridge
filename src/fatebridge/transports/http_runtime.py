@@ -64,7 +64,6 @@ class ApiKeyAuthenticator:
         if not submitted_secret:
             return None
 
-        # note (authentication): Compare every credential so a match does not end the scan early.
         submitted_bytes = submitted_secret.encode("utf-8")
         matched_credential_id: str | None = None
         for credential in self.known_credentials:

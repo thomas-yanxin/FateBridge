@@ -72,7 +72,6 @@ class _JsonErrorParser(argparse.ArgumentParser):
         allow_abbrev: bool = False,
     ) -> None:
         super().__init__(prog=prog, description=description, allow_abbrev=allow_abbrev)
-        # note (argparse): Accept negative numbers, negative UTC offsets, and negative DMS strings as positional values.
         self._negative_number_matcher = re.compile(
             r"^-(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|\d{1,2}:\d{2}(?::\d{2})?|\d+(?:\.\d+)?[NSEWnsew]\d+(?:\.\d+)?)$"
         )
@@ -240,7 +239,6 @@ def _argument_type(annotation: object) -> object:
     """Unwrap field types for lexical parsing before Pydantic validates values."""
     if get_origin(annotation) is Annotated:
         return _argument_type(get_args(annotation)[0])
-    # note (unions): Keep textual branches lexical so named house systems reach validation.
     if get_origin(annotation) in UNION_ORIGINS:
         members = [a for a in get_args(annotation) if a is not type(None)]
         resolved = [_argument_type(a) for a in members]
@@ -330,7 +328,6 @@ def _add_field_argument(
     allow_null = _allows_none(field.annotation)
     origin = get_origin(annotation)
     required = field.is_required() and not relax_required
-    # note (precedence): Keep only explicit flags so model defaults cannot mask file values.
     default = argparse.SUPPRESS
     flag = "--" + name.replace("_", "-")
     help_text = field.description or ""

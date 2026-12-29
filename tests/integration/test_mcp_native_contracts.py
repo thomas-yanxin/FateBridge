@@ -10,7 +10,7 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-from fatebridge.core.requests.birth import FateBridgeRequest
+from fatebridge.core.requests.bazi import BaziBirthRequest
 from fatebridge.core.schema_cache import model_schema
 from fatebridge.mcp_server import create_mcp_app
 from tests.support.transports import call_calculation, describe_capability
@@ -144,7 +144,7 @@ async def test_real_mcp_exposes_constraints_descriptions_and_keeps_canonical_nam
     async with Client(create_mcp_app(families="bazi")) as client:
         schema = (await describe_capability(client, tool_name))["input_schema"]
         month = schema["properties"]["birth_month"]
-        reference = model_schema(FateBridgeRequest)["properties"]["birth_month"]
+        reference = model_schema(BaziBirthRequest)["properties"]["birth_month"]
         assert month == reference
         assert "useTrueSolarTime" not in schema["properties"]
         with pytest.raises(ToolError):

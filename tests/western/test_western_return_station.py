@@ -106,8 +106,6 @@ def test_native_speed_is_only_a_split_guide_and_cannot_invent_a_longitude_contac
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     origin = synthetic_clock(monkeypatch)
-    # The deliberately inaccurate speed reverses at0.5 while the actual
-    # longitude is monotone and has exactly one root at0.25.
     monkeypatch.setattr(
         astrology_events,
         "_planet_motion",
@@ -222,7 +220,6 @@ def test_return_contact_uses_actual_longitude_extremum(
     result = astrology_events.resolve_planet_returns(
         5, 120 + target_offset, period_days=720, reference_utc=origin, past=0, future=2
     )
-    # The synthetic coordinate reaches the target only near the prescribed turn.
     assert len(result.future) == expected_count
     expected_days = [turn] if target_offset == 0 else [turn - 0.01, turn + 0.01]
     for event, expected_day in zip(result.future, expected_days):
@@ -386,12 +383,10 @@ def test_adaptive_return_scan_matches_fixed_step_scan_across_bodies_and_retrogra
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     cases = [
-        # Outer planet multi-century past+future returns (tropical and sidereal)
         ("pluto", datetime(1990, 5, 15, 2, 30, tzinfo=timezone.utc), False),
         ("neptune", datetime(1990, 5, 15, 2, 30, tzinfo=timezone.utc), True),
         ("uranus", datetime(1990, 5, 15, 2, 30, tzinfo=timezone.utc), False),
         ("saturn", datetime(1990, 5, 15, 2, 30, tzinfo=timezone.utc), False),
-        # Near-0 deg Aries wrap-around and retrograde triple-pass window
         ("mercury", datetime(2024, 3, 10, 0, 0, tzinfo=timezone.utc), False),
     ]
     reference = datetime(2025, 1, 1, 0, 0, tzinfo=timezone.utc)
@@ -436,7 +431,6 @@ def test_adaptive_return_scan_matches_fixed_step_scan_across_bodies_and_retrogra
                 )
                 assert delta_sec < 0.01, (body_name, side_name, delta_sec)
 
-    # Triple retrograde window for Pluto must match fixed-step scan identically.
     pluto_spec = astrology_events.RETURN_BODIES["pluto"]
     pluto_lon = astrology_events.planet_longitude_at_utc(
         int(pluto_spec["planet_id"]), datetime(1778, 6, 1, tzinfo=timezone.utc)

@@ -150,8 +150,6 @@ def opaque_solar_positions(
         )
         residual_seconds = []
         for endpoint in (solution.lower, solution.upper):
-            # The exact sign determined the bracket; rationalization only
-            # displays its residual when light time and delay almost cancel.
             denominator = LIGHT_SPEED_AU_DAY_EXACT * (
                 Fraction(endpoint.distance) + LIGHT_SPEED_AU_DAY_EXACT * endpoint.delay
             )

@@ -207,7 +207,6 @@ def _prepare_sources(
         needle,
         needle + "\n\n  if (iplm == 2) return fatebridge_vsop2013_native_emb(J, pobj);",
     )
-    # note (native calls): Propagate checked series failures before consuming or caching their output.
     for arguments in (
         "tjd, pnoint2msh[SEI_EMB], xe",
         "tjd - PLAN_SPEED_INTV, pnoint2msh[SEI_EMB], x2",

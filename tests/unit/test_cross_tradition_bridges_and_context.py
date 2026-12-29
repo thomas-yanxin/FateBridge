@@ -294,7 +294,6 @@ def test_epistemic_envelope_and_provenance_audit_layer() -> None:
         assert "provenance" in audit_res, (tool_name, audit_res)
         assert "audit_provenance" not in audit_res, (tool_name, audit_res)
 
-    # Partial / insufficient psychometric scoring exposes coverage and unavailable_fields, plus result_status under fields
     ipip_partial = fatebridge.run(
         "ipip_big_five",
         {"action": "score", "responses": {str(i): 3 for i in range(1, 21)}},
@@ -335,7 +334,6 @@ def test_epistemic_envelope_and_provenance_audit_layer() -> None:
     )
     assert cmp_proj["run_metadata"]["result_status"] == "partial"
 
-    # BaZi source comparison conflict + coverage + run_metadata.has_conflicts
     bazi_cmp = fatebridge.run(
         "bazi_source_comparison",
         {
@@ -403,7 +401,6 @@ def test_three_axis_bridges_complete_partial_and_timeline_overlay() -> None:
     assert "relationship_index" in compat_full
     _assert_no_summary_or_subjective_scores(compat_full)
 
-    # Unpaired psychometric scales: only p1 provides jungian_type
     compat_unpaired = fatebridge.run(
         "cross_tradition_compatibility",
         {
@@ -434,7 +431,6 @@ def test_three_axis_bridges_complete_partial_and_timeline_overlay() -> None:
     ]
     assert "psychometrics.jungian_type" in compat_unpaired["unavailable_fields"]
 
-    # Timeline life_events overlay
     tl = fatebridge.run(
         "cross_tradition_timeline",
         {

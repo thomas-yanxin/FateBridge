@@ -22,14 +22,12 @@ from fatebridge.core.ephemeris_paths import (
 from fatebridge.utils.runtime import get_fatebridge_home
 
 FENGSHUI_PROFILE = "fengshui_calendar"
-# note (coverage): Include full ephemeris intervals around event years 1800–2199.
 FENGSHUI_FIRST_BOUNDARY_YEAR = 1784
 FENGSHUI_LAST_BOUNDARY_YEAR = 2204
 FENGSHUI_FILES = ephemeris_files_for_years(
     (FENGSHUI_FIRST_BOUNDARY_YEAR, FENGSHUI_LAST_BOUNDARY_YEAR)
 )
 HUMAN_DESIGN_PROFILE = "human_design"
-# note (coverage): Allow 110 days for Design, one hour of uncertainty and 65 Julian years for cycle searches.
 HUMAN_DESIGN_FIRST_YEAR = 1799
 HUMAN_DESIGN_LAST_YEAR = 2465
 HUMAN_DESIGN_FILES = tuple(

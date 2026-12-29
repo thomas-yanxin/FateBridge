@@ -7,8 +7,6 @@ from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any, Literal, TypedDict
 
-from dateutil.tz import resolve_imaginary
-
 from fatebridge.core.almanac import (
     BAZI_MONTH_START_TERMS,
     DEFAULT_TIMEZONE,
@@ -287,7 +285,6 @@ class BaziTimingEffectsAnalysis:
         if evaluate_uncertainty:
             tzinfo = parse_timezone_name(timezone_name)
             if has_window_probes and probe_instants is not None:
-                # Key by UTC instant for exact deduplication
                 by_utc: dict[tuple[int, int], datetime] = {}
                 for dt in probe_instants:
                     loc = localize_datetime(dt, timezone_name)

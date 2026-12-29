@@ -136,8 +136,6 @@ def first_lunar_contact(
         )
     first = contacts[0]
     first_end = first["root_bracket_tt"][1]
-    # The lunar solver proves (lower, upper]. A competing root is strictly
-    # later even if its excluded lower endpoint equals the first upper bound.
     if any(row["root_bracket_tt"][0] < first_end for row in contacts[1:]):
         return (
             first,
@@ -237,7 +235,6 @@ def solve_lunar_contacts(
         next_longitude_f = longitude_f + moon_step_f
         if longitude_f < boundary_f <= next_longitude_f + 1e-9:
             longitude_exact = angle_fraction(before["moon"]["longitude"]) % 360
-            # Recover cumulative unwrapped exact longitude only at sign exit.
             turns_exit = int(round((longitude_f - float(longitude_exact)) / 360.0))
             longitude = longitude_exact + turns_exit * 360
             moon_step = _signed_step(

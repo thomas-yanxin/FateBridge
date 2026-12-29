@@ -7,8 +7,11 @@ from datetime import date
 import pytest
 
 from fatebridge.core.metaphysics.ren_calendar import derive_birth_year_fate_from_date
-from fatebridge.core.requests.sanshi import JinkouAnalysisRequest, LiurenChartRequest
-from fatebridge.services.sanshi import calculate_jinkou_analysis, calculate_liuren_gods
+from fatebridge.core.requests.sanshi import JinkouAnalysisRequest, LiurenUnifiedRequest
+from fatebridge.services.sanshi import (
+    calculate_jinkou_analysis,
+    calculate_liuren_unified,
+)
 
 
 def test_derive_birth_year_fate_agreement_and_cny_vs_lichun_disagreement() -> None:
@@ -19,7 +22,6 @@ def test_derive_birth_year_fate_agreement_and_cny_vs_lichun_disagreement() -> No
     assert agreed["boundary_disagreement"] is False
     assert "alternate_boundary" not in agreed
 
-    # 2003-02-02 is after 2003-02-01 Chinese New Year (癸未) but before 2003-02-04 Lichun (壬午)
     disagreed_lny = derive_birth_year_fate_from_date(
         "2003-02-02", date(2026, 4, 6), boundary="lunar_new_year"
     )
@@ -58,7 +60,6 @@ def test_jinkou_and_liuren_chart_birth_date_integration() -> None:
     assert jk["year_fate"]["status"] == "calculated"
     assert jk["year_fate"]["age_ordinal"] == 24
 
-    # Explicit conflicting birth_year_ganzhi must error cleanly
     from fatebridge.utils.errors import ParameterError
 
     conflict_req = JinkouAnalysisRequest(
@@ -74,7 +75,7 @@ def test_jinkou_and_liuren_chart_birth_date_integration() -> None:
     with pytest.raises(ParameterError):
         calculate_jinkou_analysis(**conflict_req.service_inputs())
 
-    lr_req = LiurenChartRequest(
+    lr_req = LiurenUnifiedRequest(
         analysis_year=2026,
         analysis_month=4,
         analysis_day=6,
@@ -82,6 +83,6 @@ def test_jinkou_and_liuren_chart_birth_date_integration() -> None:
         analysis_place="杭州西湖区",
         birth_date="2003-02-02",
     )
-    lr_res = calculate_liuren_gods(**lr_req.service_inputs())
+    lr_res = calculate_liuren_unified(**lr_req.service_inputs())
     assert "error" not in lr_res
     assert lr_res["birth_year_derivation"]["boundary_disagreement"] is True

@@ -641,9 +641,6 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
     _calendar(r["calendar_context"])
 
 
-# --- Public Tool Output Models (13 BaZi, Compatibility & Timing tools) ---
-
-
 class CompareBaziSourcesOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None

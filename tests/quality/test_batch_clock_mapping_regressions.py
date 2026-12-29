@@ -114,7 +114,6 @@ def test_overseas_lunar_prc_alias_window_equivalence_and_isolation() -> None:
         )
         assert ny_exact["four_pillars"]["day"] == ny_win["four_pillars"]["day"]
 
-    # Ambiguous overseas lunar subject does not break unrelated calls, and valid override rescues it.
     amb_subj = {
         "birth_calendar": "lunar",
         "birth_year": 2024,
@@ -351,7 +350,6 @@ def test_dst_rollback_ambiguity_and_exact_projected_clock_invariance() -> None:
             "箕",
         )
 
-        # Exact projected clock matches stay invariant across birth dates, representations, and redundant dates.
         for bdate in ("2024-11-03", "1990-01-10"):
             h_subj = {"birth_date": bdate, "birth_time_unknown": True}
             for dt in ("2024-11-02T23:30:00-05:00", "2024-11-03T04:30:00Z"):

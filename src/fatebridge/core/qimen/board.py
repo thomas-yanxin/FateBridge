@@ -180,7 +180,6 @@ QIMEN_DOOR_TO_TRIGRAM: dict[str, str] = {
 QIMEN_JIU_XING_BY_NUMERAL = dict(zip(QIMEN_CN_NUMBERS, QIMEN_JIU_XING_RING))
 QIMEN_EARTH_PLATE_YANG = tuple("戊己庚辛壬癸丁丙乙")
 
-# 驿马星按时支查地支及落宫
 HORSE_BY_BRANCH: dict[str, tuple[str, str]] = {
     "申": ("寅", "艮"),
     "子": ("寅", "艮"),
@@ -413,7 +412,6 @@ def _build_fei_palace_geometry(
     seq = QIMEN_GUA_SEQUENCE
     step = -1 if leader["dun_type"] == "阴" else 1
 
-    # 1. Nine stars & heaven stems fly through 1..9 in Luo Shu order (阳顺阴逆).
     star_idx = QIMEN_JIU_XING_RING.index(leader["star"])
     star_target_idx = seq.index(leader["star_gong"])
     origins: dict[str, str] = {}
@@ -422,7 +420,6 @@ def _build_fei_palace_geometry(
         origin = seq[(star_idx + step * offset) % 9]
         origins[target] = origin
 
-    # 2. Doors fly through 1..9 in Luo Shu order using QIMEN_DOOR_ROUTE.
     door_idx = QIMEN_DOOR_ROUTE.index(leader["door"])
     door_target_idx = seq.index(leader["door_gong"])
     doors: dict[str, str | None] = {}
@@ -431,7 +428,6 @@ def _build_fei_palace_geometry(
         door_code = QIMEN_DOOR_ROUTE[(door_idx + step * offset) % 9]
         doors[target] = None if door_code == "中" else QIMEN_DOOR_DISPLAY[door_code]
 
-    # 3. Nine gods fly through 1..9 starting at 值符宫.
     god_seq = FEI_GOD_PROFILES[god_profile]
     gods: dict[str, str] = {}
     god_indices: dict[str, int] = {}

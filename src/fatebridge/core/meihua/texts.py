@@ -20,7 +20,6 @@ TERMS = frozenset(
 REFERENCE_OFFSET = timezone(timedelta(hours=8))
 COMPARED = {"published_date_match", "published_date_disagreement"}
 
-# Optional classical glosses (separated from structural symbols/relations)
 TENDENCIES: dict[str, tuple[str, str]] = {
     "体用比和": ("比和", "体用同气，传统取协调之意"),
     "体生用": ("泄出", "体生外卦，传统提示主体有所耗泄"),
@@ -29,7 +28,6 @@ TENDENCIES: dict[str, tuple[str, str]] = {
     "用克体": ("克入", "外卦克体，传统提示存在制约"),
 }
 
-# 八卦万物类象结构化查表（《梅花易数》卷一）
 BAGUA_WANWU: dict[str, dict[str, Any]] = {
     "乾": {
         "nature": "天",

@@ -695,7 +695,7 @@ def _resolve_vedic_person_inputs(
         states: list[LunarState] = []
         padas_by_group: dict[tuple[int, int, str], list[int]] = {}
         observed_models: set[str] = set()
-        step_seconds = 7200  # 2h grid (< 1.2° lunar motion << 3.333° per pada)
+        step_seconds = 7200
 
         for utc_start, utc_end in preimages:
             start_dt = utc_start.as_datetime()

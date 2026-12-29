@@ -211,8 +211,6 @@ class _DecennialInterval:
         *,
         include_sublevel: bool = True,
     ) -> DecennialPeriod:
-        # Round the absolute rational offset once to the civil microsecond grid.
-        # Local civil labels never participate in the elapsed-time arithmetic.
         start_utc = birth_utc.shifted(
             timedelta(
                 microseconds=round(self.start_minutes * calendar_scale * 60_000_000)

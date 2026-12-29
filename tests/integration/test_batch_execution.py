@@ -117,18 +117,14 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
         subjects=subjects,
         defaults=defaults,
     )
-    # Filtered defaults omit western-only keys like house_system/zodiac_type
     assert "house_system" not in bazi_args
     assert "zodiac_type" not in bazi_args
     assert bazi_args["zi_hour_policy"] == "night_zi_same_day_next_hour_stem"
-    # Precedence: defaults (2026) < call.arguments (2028)
     assert bazi_args["analysis_year"] == 2028
-    # Precedence: defaults (False) < subject (True) < call.arguments (False)
     assert bazi_args["use_true_solar_time"] is False
     assert bazi_args["birth_year"] == 1990
     assert bazi_args["birth_timezone"] == "Asia/Shanghai"
 
-    # Subject overrides defaults when arguments does not specify the key
     astro_args = resolve_call_arguments(
         SPECS["astrology_chart"],
         BatchCall(tool="astrology_chart", subject="alice"),
@@ -140,7 +136,6 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
     assert astro_args["use_true_solar_time"] is True
     assert "zi_hour_policy" not in astro_args
 
-    # Natal divination tools map canonical birth_* fields directly from subject
     heluo_args = resolve_call_arguments(
         SPECS["heluo"],
         BatchCall(tool="heluo", subject="bob"),
@@ -159,7 +154,6 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
     assert heluo_args["birth_latitude"] == 39.9042
     assert heluo_args["gender"] == "male"
 
-    # Fengshui minggua receives canonical birth fields directly and resolves DST (+09:00) inside MingguaRequest
     minggua_args = resolve_call_arguments(
         SPECS["fengshui_minggua"],
         BatchCall(tool="fengshui_minggua", subject="alice"),
@@ -177,7 +171,6 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
         and resolved_dt.isoformat() == "1990-05-15T10:30:00+09:00"
     )
 
-    # Unknown birth hour / date-only subject stays untimed without birth_hour
     unknown_hour_subjects = {
         "u": SubjectProfile.model_validate(
             {
@@ -197,7 +190,6 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
     assert minggua_date_only["birth_date"] == "1990-05-15"
     assert "birth_hour" not in minggua_date_only
 
-    # Subject with only civil birth_year=1988 must NOT be promoted to effective_birth_year
     year_only_subjects = {
         "y": SubjectProfile.model_validate({"birth_year": 1988, "gender": "male"})
     }
@@ -279,7 +271,6 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
     ]
     assert all(item["ok"] for item in results)
 
-    # Fields projection on call 0 (clock-free; omits telemetry, retains only actionable approximation alert if degraded)
     bazi_res = results[0]["result"]
     assert {k for k in bazi_res if k != "run_metadata"} == {"day_master"}
     if "run_metadata" in bazi_res:
@@ -289,13 +280,11 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
             "ephemeris_model",
             "warnings",
         }
-    # Call 1 requested include=["*"] -> retains full receipt including as_of/tool_name
     ziwei_res = results[1]["result"]
     assert ziwei_res["run_metadata"]["as_of"] == payload["as_of"]
     assert ziwei_res["run_metadata"]["tool_name"] == "ziwei_birth_chart"
     assert "run_id" in ziwei_res["run_metadata"]
     assert "replay" not in ziwei_res["run_metadata"]
-    # Call 2 uses default delivery -> omits high-entropy receipt telemetry
     astro_res = results[2]["result"]
     assert "run_id" not in astro_res["run_metadata"]
     assert "as_of" not in astro_res["run_metadata"]
@@ -368,7 +357,6 @@ def test_multi_subject_compatibility_and_fengshui_pairing() -> None:
 def test_batch_error_isolation_stop_on_error_and_upfront_subject_validation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # 1. Unknown subject reference fails up front before any execution runs.
     monkeypatch.setattr(
         "fatebridge.application.batch.run_tool",
         lambda *args, **kwargs: pytest.fail("must not execute with unknown subject"),
@@ -388,7 +376,6 @@ def test_batch_error_isolation_stop_on_error_and_upfront_subject_validation(
 
 
 def test_batch_partial_error_all_error_and_stop_on_error() -> None:
-    # Partial error continues past failures
     partial_req = BatchRequest.model_validate(
         {
             "subjects": {"alice": ALICE_PROFILE},
@@ -420,7 +407,6 @@ def test_batch_partial_error_all_error_and_stop_on_error() -> None:
         partial["results"][2]["error"]["issues"][0]["code"] == "unknown_projection_path"
     )
 
-    # stop_on_error=True stops at first failure
     stop_req = BatchRequest.model_validate(
         {
             "subjects": {"alice": ALICE_PROFILE},
@@ -439,7 +425,6 @@ def test_batch_partial_error_all_error_and_stop_on_error() -> None:
     assert stopped["failed"] == 1
     assert [item["id"] for item in stopped["results"]] == ["ok1", "bad_tool"]
 
-    # All calls fail -> status == "error"
     all_err_req = BatchRequest.model_validate(
         {
             "calls": [{"id": "bad", "tool": "no_such_tool"}],
@@ -491,7 +476,6 @@ def test_three_surface_batch_parity_mcp_rest_cli(
         ],
     }
 
-    # 1. REST POST /api/batch
     api._reset_runtime_state_for_tests()
     monkeypatch.setattr(
         api,
@@ -503,7 +487,6 @@ def test_three_surface_batch_parity_mcp_rest_cli(
     assert rest_res.status_code == 200, rest_res.text
     rest_body = rest_res.json()
 
-    # 2. MCP run_batch
     async def mcp_call():
         async with Client(cached_mcp_app()) as mcp_client:
             return await mcp_client.call_tool("run_batch", request_payload)
@@ -513,7 +496,6 @@ def test_three_surface_batch_parity_mcp_rest_cli(
     mcp_body = mcp_res.structured_content
     assert mcp_body is not None
 
-    # 3. CLI batch --request-file <path>
     req_file = tmp_path / "batch.json"
     req_file.write_text(
         json.dumps(request_payload, ensure_ascii=False), encoding="utf-8"
@@ -523,7 +505,6 @@ def test_three_surface_batch_parity_mcp_rest_cli(
     assert code == 0
     cli_body = json.loads(capsys.readouterr().out)
 
-    # 4. CLI batch --request-file - (stdin)
     monkeypatch.setattr(
         cli.sys, "stdin", io.StringIO(json.dumps(request_payload, ensure_ascii=False))
     )
@@ -555,7 +536,6 @@ def test_batch_boundary_errors_across_surfaces(
         "calls": [{"tool": "bazi_birth_chart", "subject": "missing_person"}],
     }
 
-    # REST unknown subject -> 422 ErrorEnvelope
     api._reset_runtime_state_for_tests()
     monkeypatch.setattr(
         api,
@@ -567,7 +547,6 @@ def test_batch_boundary_errors_across_surfaces(
     assert rest_err.json()["error_code"] == "validation_error"
     assert rest_err.json()["issues"][0]["code"] == "unknown_subject"
 
-    # MCP unknown subject -> is_error=True
     async def mcp_bad():
         async with Client(cached_mcp_app()) as mcp_client:
             return await mcp_client.call_tool(
@@ -578,7 +557,6 @@ def test_batch_boundary_errors_across_surfaces(
     assert mcp_err.is_error
     assert mcp_err.structured_content["issues"][0]["code"] == "unknown_subject"
 
-    # CLI unknown subject -> exit 1 JSON
     bad_file = tmp_path / "bad_subject.json"
     bad_file.write_text(json.dumps(bad_subject_payload), encoding="utf-8")
     capsys.readouterr()
@@ -586,7 +564,6 @@ def test_batch_boundary_errors_across_surfaces(
     cli_err = json.loads(capsys.readouterr().out)
     assert cli_err["issues"][0]["code"] == "unknown_subject"
 
-    # CLI missing / invalid file -> exit 2 usage_error
     assert cli.run(["batch", "--request-file", str(tmp_path / "missing.json")]) == 2
     usage_err = json.loads(capsys.readouterr().out)
     assert usage_err["error_code"] == "usage_error"
@@ -658,7 +635,6 @@ def test_batch_analysis_context_place_and_nested_extra_diagnostics(
     assert "as_of" in ex_json
     assert any("arguments" in c for c in ex_json["calls"])
 
-    # Nested extra_forbidden returns allowed_fields & synonym suggestions on REST/MCP/CLI
     bad_nested_payload = {
         "context": {"analysis_datetime": "2026-04-06T09:30:00+08:00"},
         "calls": [
@@ -690,7 +666,7 @@ def test_single_tool_offline_place_resolution() -> None:
     from fatebridge.core.requests.divination import MeihuaAnalysisRequest
     from fatebridge.core.requests.sanshi import (
         JinkouAnalysisRequest,
-        LiurenChartRequest,
+        LiurenUnifiedRequest,
         QimenAnalysisRequest,
         SanShiUnitedRequest,
     )
@@ -710,7 +686,7 @@ def test_single_tool_offline_place_resolution() -> None:
     assert qm.analysis_timezone == "Asia/Shanghai"
     assert "analysis_place" not in qm.service_inputs()
 
-    lr = LiurenChartRequest(
+    lr = LiurenUnifiedRequest(
         analysis_year=2026,
         analysis_month=4,
         analysis_day=6,
@@ -761,7 +737,6 @@ def test_single_tool_offline_place_resolution() -> None:
     assert hr.analysis_timezone == "Asia/Shanghai"
     assert "analysis_place" not in hr.service_inputs()
 
-    # Solar clock must NOT populate analysis_timezone even when analysis_place is supplied
     hr_solar = AstroHoraryRequest(
         analysis_year=2026,
         analysis_month=4,
@@ -823,11 +798,9 @@ def test_batch_memoizes_shared_primitives_without_cross_batch_leakage(
     )
     res1 = execute_batch(SPECS, batch_req)
     assert res1["status"] == "ok" and res1["succeeded"] == 5
-    # qimen/liuren_chart/jinkou share one build_analysis_seed call, and qm_dup hits raw cache
     assert seed_calls <= 2, f"Expected memoized seed builds <= 2, got {seed_calls}"
     assert qimen_calls <= 2, f"Expected memoized qimen builds <= 2, got {qimen_calls}"
 
-    # Second independent batch must NOT reuse stale cache entries across scopes
     prev_seed_calls = seed_calls
     res2 = execute_batch(SPECS, batch_req)
     assert res2["status"] == "ok"
@@ -882,7 +855,6 @@ def test_batch_unseeded_random_calls_are_not_cached_even_with_explicit_seed_none
         == by_id["seeded_2"]["run_metadata"]["replay_overrides"]["seed"]
         == 12345
     )
-    # Identical >=128 B cast payloads are hoisted losslessly into top-level shared
     cast_ref_1 = by_id["seeded_1"]["cast"]
     cast_ref_2 = by_id["seeded_2"]["cast"]
     assert cast_ref_1 == cast_ref_2
@@ -1115,7 +1087,6 @@ def test_batch_unknown_birth_hour_monthly_timing_and_compatibility() -> None:
 
 def test_batch_naming_unification_regressions() -> None:
     """Phase 1 regressions: component backfilling, call IDs, TST scoping, minggua year, bare tz, lunar person_info."""
-    # 1) birth_date + birth_year and birth_time + birth_hour retain sub-components
     partial_overlap = SubjectProfile.model_validate(
         {
             "birth_date": "1990-05-15",
@@ -1139,7 +1110,6 @@ def test_batch_naming_unification_regressions() -> None:
     with pytest.raises(ValidationError):
         SubjectProfile.model_validate({"birth_time": "11:30:45", "birth_second": 10})
 
-    # 2) Duplicate explicit call IDs and blank IDs are rejected; omitted IDs get deterministic unique IDs
     with pytest.raises(ValidationError):
         BatchRequest.model_validate(
             {
@@ -1170,8 +1140,6 @@ def test_batch_naming_unification_regressions() -> None:
             }
         )
 
-    # 3) Batch execution assigns unique IDs, respects analysis TST scope, rejects unconfirmed birth_year in minggua,
-    # accepts bare offset timezone "8", and omits person_info in lunar_calendar_time.
     req = BatchRequest.model_validate(
         {
             "subjects": {
@@ -1233,23 +1201,19 @@ def test_batch_naming_unification_regressions() -> None:
     assert out["results"][0]["id"] == "gua_lookup#0"
     by_id = {entry["id"]: entry["result"] for entry in out["results"]}
 
-    # liuren_yearly_timing uses context.use_true_solar_time=False -> 11:00:00 uncorrected
     liuren_ctx = by_id["liuren_no_tst"]["analysis_context"]
     assert liuren_ctx["time_algorithm"] == "直接时间"
     assert liuren_ctx["total_correction_minutes"] == 0.0
     assert liuren_ctx["corrected_datetime"].endswith("11:00:00")
 
-    # minggua with only civil birth_year=2024 must NOT fabricate effective_birth_year=2024
     minggua_layer = by_id["minggua_year_only"]["layers"]["minggua"]
     assert minggua_layer["status"] == "partial"
     assert minggua_layer["time_context"]["effective_year"] is None
 
-    # annual_stars with analysis_timezone="8" resolves query_at and computes 2023 (pre-Lichun)
     annual_layer = by_id["annual_bare_tz"]["layers"]["annual_stars"]
     assert by_id["annual_bare_tz"]["status"] == "complete"
     assert annual_layer["effective_year"] == 2023
 
-    # lunar_calendar_time must not emit person_info
     assert "person_info" not in by_id["lunar_no_person"]
 
 
@@ -1332,7 +1296,6 @@ def test_batch_null_mappings_and_discriminated_response_schema_across_surfaces(
         == mcp_out["results"][0]["result"]
     )
 
-    # Partial failure + $ref hoisting also validates against BatchResponse schema.
     partial_out = fatebridge.batch(
         calls=[
             {"id": "ok1", "tool": "gua_lookup", "arguments": {"queries": ["乾"]}},
@@ -1344,7 +1307,6 @@ def test_batch_null_mappings_and_discriminated_response_schema_across_surfaces(
     out_validator.validate(partial_out)
     BatchResponse.model_validate(partial_out)
 
-    # Counterexamples: ok=True without result, ok=False without error, or both present.
     bad_responses = [
         {
             "status": "ok",

@@ -23,14 +23,12 @@ def test_dimension1_self_healing_errors_and_shortcuts(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # 1. OutputContractError & deterministic RuntimeError are non-retryable; TimeoutError is retryable.
     assert (
         handle_calculation_error(OutputContractError("bad"), "x")["retryable"] is False
     )
     assert handle_calculation_error(RuntimeError("det"), "x")["retryable"] is False
     assert handle_calculation_error(TimeoutError("t/o"), "x")["retryable"] is True
 
-    # 2. birth_timed-only tools intercept birth_time_unknown=True & birth_time_window cleanly.
     unk = fatebridge.run(
         "western_timing",
         {
@@ -55,7 +53,6 @@ def test_dimension1_self_healing_errors_and_shortcuts(
     )
     assert win["issues"][0]["code"] == "birth_time_window_unsupported"
 
-    # 3. Direct MCP catalog tool call redirects to run_calculation.
     async def check_mcp_redirect() -> None:
         async with Client(create_mcp_app()) as client:
             res = await client.call_tool(
@@ -68,7 +65,6 @@ def test_dimension1_self_healing_errors_and_shortcuts(
 
     asyncio.run(check_mcp_redirect())
 
-    # 4. REST repeated ?tools= and CSV ?tools= parity.
     api._reset_runtime_state_for_tests()
     monkeypatch.setattr(
         api,
@@ -87,7 +83,6 @@ def test_dimension1_self_healing_errors_and_shortcuts(
     assert [t["tool"] for t in r_csv.json()["tools"]] == ["qimen", "liuren"]
     assert r_csv.json() == r_rep.json()
 
-    # 5. CLI --birth-date / --birth-time shortcuts + unknown flag issues + batch exit 1 on status=error.
     assert (
         cli.run(
             [
@@ -129,7 +124,6 @@ def test_dimension1_self_healing_errors_and_shortcuts(
     assert cli.run(["batch", "--request-file", str(err_batch_file)]) == 1
     capsys.readouterr()
 
-    # 6. run_batch precedence, $from diagnostics, skipped count, hoist_shared=False, singular subject hint.
     b_res = fatebridge.batch(
         subjects={
             "p1": {
@@ -205,7 +199,6 @@ def test_dimension1_self_healing_errors_and_shortcuts(
 
 
 def test_dimension2_context_hygiene_and_domain_contracts() -> None:
-    # 1. Self-describing omitted_views dict & un-suppressible honesty signals under fields= projection.
     out = fatebridge.run(
         "bazi_birth_chart",
         {
@@ -236,7 +229,6 @@ def test_dimension2_context_hygiene_and_domain_contracts() -> None:
     assert projected["run_metadata"]["unavailable_fields"]
     assert projected["run_metadata"]["next_tools"] == ["birth_time_rectification"]
 
-    # 2. astrology_dice uses 1-indexed houses 1..12.
     dice = fatebridge.run(
         "astrology_dice", {"planet": "sun", "sign": "aries", "house": 1}, include=["*"]
     )
@@ -247,7 +239,6 @@ def test_dimension2_context_hygiene_and_domain_contracts() -> None:
     )
     assert bad_dice["error_code"] == "validation_error"
 
-    # 3. relationship_chart compare mode omits empty chart={} and annotates synastry direction.
     rel = fatebridge.run(
         "relationship_chart",
         {
@@ -266,7 +257,6 @@ def test_dimension2_context_hygiene_and_domain_contracts() -> None:
 
 
 def test_dimension3_and_4_accuracy_discovery_and_next_tools() -> None:
-    # 1. Polar vedic_chart is honest partial without guessed ascendant/houses.
     polar = fatebridge.run(
         "vedic_chart",
         {
@@ -287,7 +277,6 @@ def test_dimension3_and_4_accuracy_discovery_and_next_tools() -> None:
         or polar["charts"]["d1"]["ascendant"]["longitude"] is None
     )
 
-    # 2. Unspaced CJK technical queries work while life questions stay empty with discovery_hint.
     bz_q = fatebridge.discover(q="帮我排八字流年")
     assert bz_q["matched_count"] > 0
     assert "bazi_timing" in [row["tool"] for row in bz_q["tools"]]
@@ -300,7 +289,6 @@ def test_dimension3_and_4_accuracy_discovery_and_next_tools() -> None:
     assert life_q["tools"] == []
     assert "discovery_hint" in life_q
 
-    # 3. Semantic unknown_tool suggestions & brief batch_binding + next_tools.
     err = unknown_tool_error(
         "western_chart", [row["tool"] for row in fatebridge.tools()]
     ).as_result()
@@ -311,7 +299,6 @@ def test_dimension3_and_4_accuracy_discovery_and_next_tools() -> None:
     assert brief["next_tools"] == ["bazi_timing", "bazi_compatibility"]
     assert "example_input" in brief
 
-    # 4. Bulk detail='full' guard.
     with pytest.raises(Exception) as exc_info:
         fatebridge.discover(intent="timing", detail="full")
     assert exc_info.value.issues[0]["code"] == "too_many_tools_for_full_detail"

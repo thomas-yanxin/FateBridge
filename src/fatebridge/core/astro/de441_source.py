@@ -308,8 +308,6 @@ def mean_j2000_state(
     velocity, AU/TDB-day. The explicit TDB/TT ratio propagates position and
     observer-velocity derivatives through the full TT and optical mapping.
     """
-    # Preserve small nominal offsets and retarded delays before rounding the
-    # local source coordinate, rather than adding them to a coarse epoch.
     tt_days = Fraction(tt_days_from_j2000) + Fraction(offset_days)
     clock = geocentric_tdb_state(tt_days, need_rate=derivatives > 0)
     days = tt_days + Fraction(clock.seconds) / 86400

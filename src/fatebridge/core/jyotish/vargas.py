@@ -169,7 +169,7 @@ def _varga_components(
         destination = ([0, 3, 6, 9][sign % 4] + part) % 12
     elif division == 40:
         destination = ((0 if sign % 2 == 0 else 6) + part) % 12
-    else:  # D16 and D45
+    else:
         destination = ([0, 4, 8][sign % 3] + part) % 12
     return destination, Fraction(remainder, d)
 
@@ -419,7 +419,6 @@ def bhava_chalit(
         (midheaven + q4) % 360.0,
         (midheaven + 2 * q4) % 360.0,
     ]
-    # Sandhi (house boundary) = midpoint between adjacent Bhava cusps
     sandhis = [
         (cusps[i] + _forward_arc(cusps[i], cusps[(i + 1) % 12]) / 2.0) % 360.0
         for i in range(12)

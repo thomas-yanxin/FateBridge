@@ -45,7 +45,6 @@ TRANSIT_POINT_NAMES = [
     "pluto",
 ]
 
-# Maps canonical snake_case body/angle IDs to NativeSubject attribute keys.
 POINT_ATTRIBUTE_NAMES = {
     "sun": "sun",
     "moon": "moon",
@@ -136,8 +135,6 @@ ASPECT_DEGREES = [
     ("trine", "拱", 120.0),
     ("opposition", "冲", 180.0),
 ]
-# Degree -> (key, label) for O(1) aspect-meta lookup. ASPECT_DEGREES above stays
-# the single source of truth; this index is derived from it once at import.
 ASPECT_DEGREE_TO_META = {
     int(value): (key, label) for key, label, value in ASPECT_DEGREES
 }
@@ -240,7 +237,6 @@ def longitude_to_point_dict(point_name: str, absolute_degree: Angle) -> dict[str
         sign_index, degree = divmod(absolute_degree % 360, 30)
         normalized_degree = longitude_float(absolute_degree)
         displayed_degree = float(degree)
-        # Preserve ownership of whole-degree table intervals in the public record.
         if int(displayed_degree) != int(degree):
             displayed_degree = math.nextafter(displayed_degree, -math.inf)
     else:

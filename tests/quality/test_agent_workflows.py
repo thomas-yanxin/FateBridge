@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 from typing import Any
 
-import pytest
-
 import fatebridge
 
 
@@ -67,7 +65,6 @@ def test_workflow_lunar_to_solar_batch_piping_and_leap_ambiguity() -> None:
     assert results["bazi"]["four_pillars"]["day"]["stem"] == "庚"
     assert results["bazi"]["four_pillars"]["day"]["branch"] == "辰"
 
-    # Leap-month year with omitted is_leap_month must return status="partial" + both candidates
     ambiguous = fatebridge.run(
         "lunar_to_solar",
         {"lunar_year": 2023, "lunar_month": 2, "lunar_day": 15},
@@ -128,7 +125,6 @@ def test_workflow_cross_tradition_unknown_birth_time_never_fabricates_noon() -> 
         _resolve(by_id["bz_luck"]["coverage"])["mode"] == "three_pillars_hour_unknown"
     )
 
-    # Western & Vedic must report status="partial" and never emit ascendant/house cusps from 12:00
     assert by_id["west"]["status"] == "partial"
     assert by_id["west"]["angles"] is None
     assert "ascendant" in by_id["west"]["unavailable_fields"]
@@ -137,7 +133,6 @@ def test_workflow_cross_tradition_unknown_birth_time_never_fabricates_noon() -> 
     assert "ascendant" in by_id["vedic"]["unavailable_fields"]
     assert "rising_nakshatra" in by_id["vedic"]["unavailable_fields"]
 
-    # Human Design omits birth-time-dependent gate/profile claims cleanly
     assert by_id["hd"]["status"] == "partial"
     assert by_id["hd"]["unavailable_fields"]
 

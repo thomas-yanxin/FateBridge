@@ -64,35 +64,6 @@ def _clock_source() -> dict[str, Any]:
     return data
 
 
-def source_branch_partition(*, origin_branch: str) -> list[dict[str, Any]]:
-    source = _clock_source()
-    if (
-        not isinstance(origin_branch, str)
-        or len(origin_branch) != 1
-        or origin_branch not in BRANCHES
-    ):
-        raise ValueError("须明确指定有效时支原点；不默认子初或子正。")
-    start = BRANCHES.index(origin_branch)
-    rows = []
-    cursor = 0
-    for i in range(12):
-        branch = BRANCHES[(start + i) % 12]
-        length = (
-            source["extra_branch_ke"]
-            if branch in LONG_BRANCHES
-            else source["twelve_base_total_ke"] // 12
-        )
-        rows.append(
-            dict(
-                branch=branch, start_ke=cursor, end_ke=cursor + length, length_ke=length
-            )
-        )
-        cursor += length
-    if cursor != source["day_ke"]:
-        raise NumerologySourceError("invalid_heluo_clock_source")
-    return rows
-
-
 def year_context(chart: dict[str, Any], birth_ganzhi: str) -> dict[str, Any]:
     cycle_year = chart.get("cycle_year")
     if type(cycle_year) is not int or birth_ganzhi not in CYCLE:
@@ -386,16 +357,10 @@ def build_heluo_timing(
 
     compact_rows = annual_timeline(chart, birth_ganzhi, compact=True)
     if window_start is not None or window_end is not None:
-        ws_bound = (
+        if window_start is not None:
             parse_local_window_bound(window_start, timezone, is_end=False)
-            if window_start is not None
-            else None
-        )
-        we_bound = (
+        if window_end is not None:
             parse_local_window_bound(window_end, timezone, is_end=True)
-            if window_end is not None
-            else None
-        )
         compact_rows = [
             row
             for row in compact_rows

@@ -112,7 +112,6 @@ def _pick_dst_safe_slot(
         year, month, day, rep_min, tz_name, explicit_offset=explicit_offset
     )
     if dt is None:
-        # Search outward from midpoint inside the overlap range for a valid local instant.
         for delta in range(1, max(rep_min - ov_start, ov_end - rep_min) + 1):
             for probe_min in (rep_min - delta, rep_min + delta):
                 if ov_start <= probe_min <= ov_end:
@@ -256,7 +255,6 @@ def eastern_window_utc_spans(
         e_utc = e_dt.astimezone(timezone.utc)
         if expected_td is not None:
             if s_utc.astimezone(zone).utcoffset() != expected_td:
-                # Filter sub-spans whose local offset matches expected_td.
                 cur = s_utc
                 sub_start: datetime | None = None
                 while cur < e_utc:
@@ -401,7 +399,6 @@ def resolve_eastern_birth_time_window(
             solar_term_names=(),
         )
 
-    # Verify effective solar clock and intra-shichen solar terms across the window.
     only_cand = dict(safe_cands[0])
     branch_en_by_slot = {row[0]: row[2] for row in _SHICHEN_SLICES}
     nbt_start = normalize_birth_time(
@@ -457,8 +454,6 @@ def resolve_eastern_birth_time_window(
         offset = dt.utcoffset() if preserve_civil_offset else None
         return (sol_dt.date(), sl[0], term_regime, offset), sol_dt, sl
 
-    # Coarse UTC-minute sampling with 1-minute refinement across differing boundaries,
-    # preserving all DST folds and exact solar-term crossing seconds.
     by_utc: dict[
         datetime,
         tuple[
@@ -495,7 +490,6 @@ def resolve_eastern_birth_time_window(
         for nxt_pt in coarse_pts[1:]:
             nxt_key = _record_probe(nxt_pt)
             if nxt_key != prev_key:
-                # Refine minute-by-minute between prev_pt and nxt_pt so no minute falls in a gap.
                 step = prev_pt.replace(second=0, microsecond=0) + timedelta(minutes=1)
                 limit = nxt_pt.replace(second=0, microsecond=0)
                 while step <= limit:

@@ -82,9 +82,7 @@ class SolarArcState:
     def birth_label(self) -> str:
         if self.retained_birth_label is not None:
             return self.retained_birth_label
-        assert (
-            self.birth_effective_utc is not None
-        )  # Computed requires a calendar point.
+        assert self.birth_effective_utc is not None
         return self.birth_effective_utc.isoformat()
 
     @property
@@ -132,7 +130,6 @@ def exact_solar_arc_timing(
     """Apply the nominal calendar key, rounding only at the Swiss TT boundary."""
     interval = utc_calendar(analysis).julian_day_exact() - birth_calendar_day
     exact_key = interval / Fraction(YEAR_DAYS)
-    # The published day and key values keep their display rounding.
     elapsed_days = float(interval * 86400) / 86400
     key = elapsed_days / YEAR_DAYS
     before_birth = analysis_tt is not None and analysis_tt.days < birth_tt.days
@@ -153,7 +150,7 @@ def retained_solar_arc_timing(
             "Sample has no defined nominal UTC calendar coordinate"
         )
     birth_tt = clock.effective.time.tt
-    assert birth_tt is not None  # PhysicalEpoch owns exact TT.
+    assert birth_tt is not None
     return exact_solar_arc_timing(
         birth_tt, calendar.day, analysis, analysis_tt=analysis_tt
     )
@@ -175,9 +172,7 @@ def resolve_solar_arc_state(
         raise ValueError("Solar-arc instants require explicit timezone offsets")
     analysis_datetime = analysis_datetime.astimezone(timezone.utc)
     if clock is not None:
-        assert (
-            analysis_tt is not None
-        )  # Bound by the same target as its Sun observation.
+        assert analysis_tt is not None
         timing = retained_solar_arc_timing(clock, analysis_datetime, analysis_tt)
         elapsed_days = timing.elapsed_calendar_days
         key_years = timing.key_years

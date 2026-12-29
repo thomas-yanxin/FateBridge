@@ -20,10 +20,7 @@ from fatebridge.services.tool_catalog import all_catalog
 def test_missing_required_flag_emits_json_on_stdout(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # A missing required flag is an argparse-level error. It must still land on
-    # stdout as valid JSON (not an empty stdout + usage text on stderr), so an
-    # agent that parses stdout gets actionable feedback instead of a PARSE-ERR.
-    code = run(["bazi_birth_chart", "--birth-year", "1990"])  # missing month/day
+    code = run(["bazi_birth_chart", "--birth-year", "1990"])
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 2
@@ -119,7 +116,6 @@ def test_cli_fields_dotted_subpath_prunes_block(
 def test_discover_flat_tool_emits_schema_and_example(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # Default `fatebridge discover <tool>` returns unified tools[] envelope with brief contract.
     brief_code = run(["discover", "bazi_birth_chart"])
     brief_payload = json.loads(capsys.readouterr().out)
     assert brief_code == 0
@@ -136,7 +132,6 @@ def test_discover_flat_tool_emits_schema_and_example(
         in brief_info["input"]["constraints"]
     )
 
-    # `--detail full` omits output_schema by default; `--include-output-schema` appends it.
     code = run(["discover", "bazi_birth_chart", "--detail", "full"])
     out = capsys.readouterr().out
     payload = json.loads(out)
@@ -276,7 +271,6 @@ def test_discover_without_tool_returns_summary_manifest(
 def test_cli_validation_error_returns_nonzero(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # Invalid month (passes argparse int parse, fails pydantic le=12) -> exit 1.
     code = run(
         [
             "bazi_birth_chart",
@@ -290,9 +284,6 @@ def test_cli_validation_error_returns_nonzero(
             "10",
         ]
     )
-    # The structured error shares stdout with success output (see
-    # _JsonErrorParser / _emit_error): a json.loads(stdout) consumer never sees
-    # an empty stdout and so never raises "Expecting value: line 1 column 1".
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 1
@@ -302,8 +293,6 @@ def test_cli_validation_error_returns_nonzero(
 def test_cli_invalid_input_renders_clean_error_shape(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # Bad input renders the same generic, structured error shape REST/MCP
-    # use (status_code 400, validation_error) instead of a raw exception string.
     code = run(
         [
             "bazi_birth_chart",
@@ -312,7 +301,7 @@ def test_cli_invalid_input_renders_clean_error_shape(
             "--birth-month",
             "2",
             "--birth-day",
-            "31",  # Feb 31: passes argparse + pydantic le=31, fails monthrange
+            "31",
             "--birth-hour",
             "10",
         ]
@@ -447,8 +436,6 @@ def test_cli_astro_chart_accepts_gender_and_rejects_unknown_flag(
 def test_cli_bool_flag_unparseable_value_emits_json_usage_error(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # A non-boolean value is an argparse-level usage error: still valid JSON on
-    # stdout (exit 2), carrying an actionable hint rather than an empty stdout.
     code = run(
         [
             "bazi_birth_chart",
@@ -479,9 +466,6 @@ def _write(path: Path, text: str) -> str:
 def test_request_file_supplies_required_and_optional_fields(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # A JSON request file alone (no birth flags on the command line) must drive a
-    # full run: required fields satisfy argparse via relaxation, and optional
-    # fields like gender reach the model instead of being shadowed by defaults.
     subject = _write(
         tmp_path / "request.json",
         json.dumps(
@@ -503,7 +487,7 @@ def test_request_file_supplies_required_and_optional_fields(
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
     assert payload["person_info"]["name"] == "测试甲"
-    assert payload["person_info"]["gender"] == "female"  # optional field not shadowed
+    assert payload["person_info"]["gender"] == "female"
     assert payload["time_algorithm"] == "true_solar_time"
     hour = payload["four_pillars"]["hour"]
     assert hour["stem"] + hour["branch"] == "庚辰"
@@ -528,7 +512,7 @@ def test_cli_flag_overrides_request_file(
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
     year = payload["four_pillars"]["year"]
-    assert year["stem"] + year["branch"] == "庚午"  # 1990, not 1988 (戊辰)
+    assert year["stem"] + year["branch"] == "庚午"
 
 
 def test_request_file_reused_across_tools(
@@ -553,9 +537,6 @@ def test_request_file_reused_across_tools(
     code = run(["ziwei_birth_chart", "--request-file", subject, "--include", "*"])
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
-    # This CLI-surface test only proves the request-file drives ziwei; the exact
-    # 命宫 value belongs to the dedicated ziwei engine tests (pinned against
-    # iztro), so assert structurally to stay robust across engine refinements.
     ming_gong = payload["ming_gong"]["ganzhi"]
     assert isinstance(ming_gong, str) and len(ming_gong) == 2
 
@@ -998,7 +979,6 @@ def test_cli_defaults_to_compact_json_and_supports_pretty_flag(
 
         assert _strip_volatile(pretty_payload) == _strip_volatile(compact_payload), cmd
 
-    # Root-level --pretty before subcommand is also honored.
     assert run(["--pretty", "doctor", "--family", "bazi"]) == 0
     root_pretty_out = capsys.readouterr().out.rstrip("\n")
     assert "\n" in root_pretty_out
@@ -1050,7 +1030,6 @@ def test_cli_batch_out_manifest_self_contained(
     hoisted_payload = json.loads(capsys.readouterr().out)
     assert "shared" in hoisted_payload
 
-    # --out writes 100% self-contained JSON (hoist_shared=False) and emits compact manifest
     out_file = tmp_path / "nested" / "batch_out.json"
     assert run(["batch", "--request-file", req_file, "--out", str(out_file)]) == 0
     receipt_raw = capsys.readouterr().out.rstrip("\n")
@@ -1082,7 +1061,6 @@ def test_cli_batch_out_manifest_self_contained(
             isinstance(val, dict) and "$ref" in val for val in item["result"].values()
         )
 
-    # --out + --pretty formats both file and stdout receipt with indentation
     pretty_out = tmp_path / "pretty_out.json"
     assert (
         run(["batch", "--request-file", req_file, "--out", str(pretty_out), "--pretty"])
@@ -1096,7 +1074,6 @@ def test_cli_batch_out_manifest_self_contained(
     assert "\n" in pretty_out.read_text(encoding="utf-8").rstrip("\n")
     assert "shared" not in json.loads(pretty_out.read_text(encoding="utf-8"))
 
-    # Manifest surfaces warnings, truncated flags, and per-call error_code on partial_error
     from fatebridge.application import batch as batch_mod
 
     orig_execute = batch_mod.execute_batch
@@ -1164,7 +1141,6 @@ def test_cli_batch_out_manifest_self_contained(
     assert partial_receipt["calls"][2]["error_code"] == "unknown_tool"
     monkeypatch.setattr(batch_mod, "execute_batch", orig_execute)
 
-    # Top-level validation failure must NOT write --out file
     bad_req = _write(
         tmp_path / "bad_top.json",
         json.dumps(
@@ -1188,7 +1164,6 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
 ) -> None:
     import io
 
-    import fatebridge
     from fatebridge.application.columnar import decode_columnar
 
     shared_pillars = {
@@ -1248,7 +1223,6 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
         json.dumps(hoisted_batch, ensure_ascii=False),
     )
 
-    # 1) 0 call_ids -> {id: result_or_error}, $ref resolved, columnar encoded & bijective
     assert run(["read", batch_file]) == 0
     all_raw = capsys.readouterr().out.rstrip("\n")
     assert "\n" not in all_raw
@@ -1260,7 +1234,6 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
     assert decode_columnar(all_out["tr"]["aspect_events"]) == events
     assert all_out["bad"]["error_code"] == "unknown_tool"
 
-    # 2) Single call_id -> direct result, plus --fields and --pretty
     assert run(["read", batch_file, "tr", "--fields", "aspect_events", "--pretty"]) == 0
     tr_raw = capsys.readouterr().out.rstrip("\n")
     assert "\n" in tr_raw
@@ -1268,7 +1241,6 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
     assert set(tr_out) == {"aspect_events"}
     assert decode_columnar(tr_out["aspect_events"]) == events
 
-    # 3) Multiple call_ids + dotted --fields projection
     assert run(["read", batch_file, "b1", "tr", "--fields", "*.four_pillars.year"]) == 0
     multi_out = json.loads(capsys.readouterr().out)
     assert multi_out == {
@@ -1276,7 +1248,6 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
         "tr": {"four_pillars": {"year": {"stem": "庚", "branch": "午"}}},
     }
 
-    # 3b) Multiple call_ids + inner field projection without *. prefix (homogeneous and heterogeneous)
     assert run(["read", batch_file, "b1", "tr", "--fields", "four_pillars"]) == 0
     inner_multi = json.loads(capsys.readouterr().out)
     assert inner_multi == {
@@ -1294,12 +1265,10 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
     assert multi_err["error_code"] == "validation_error"
     assert multi_err["issues"][0]["code"] == "unknown_projection_path"
 
-    # 3c) Multiple call_ids + explicit call_id.field projection
     assert run(["read", batch_file, "b1", "tr", "--fields", "b1.day_master"]) == 0
     outer_prefixed = json.loads(capsys.readouterr().out)
     assert outer_prefixed == {"b1": {"day_master": {"stem": "庚", "element": "金"}}}
 
-    # 4) Stdin '-' support and single-tool JSON containing "results" (not confused with batch)
     single_tool = {
         "results": [
             {
@@ -1320,21 +1289,18 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
     assert isinstance(single_out["results"], dict) and "_cols" in single_out["results"]
     assert decode_columnar(single_out) == single_tool
 
-    # 5) Unknown call_id -> validation_error with constraints.available
     assert run(["read", batch_file, "missing_id"]) == 1
     unk_err = json.loads(capsys.readouterr().out)
     assert unk_err["error_code"] == "validation_error"
     assert unk_err["issues"][0]["code"] == "unknown_call_id"
     assert unk_err["issues"][0]["constraints"]["available"] == ["b1", "tr", "bad"]
 
-    # 6) Invalid --fields path -> unknown_projection_path with available
     assert run(["read", batch_file, "b1", "--fields", "no_such_field"]) == 1
     field_err = json.loads(capsys.readouterr().out)
     assert field_err["error_code"] == "validation_error"
     assert field_err["issues"][0]["code"] == "unknown_projection_path"
     assert "four_pillars" in field_err["issues"][0]["constraints"]["available"]
 
-    # 7) call_id on non-batch JSON -> unsupported_call_id_filter
     single_file = _write(
         tmp_path / "single.json", json.dumps(single_tool, ensure_ascii=False)
     )
@@ -1343,7 +1309,6 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
     assert nonbatch_err["error_code"] == "validation_error"
     assert nonbatch_err["issues"][0]["code"] == "unsupported_call_id_filter"
 
-    # 8) Missing file -> usage_error exit 2
     assert run(["read", str(tmp_path / "does_not_exist.json")]) == 2
     missing_err = json.loads(capsys.readouterr().out)
     assert missing_err["error_code"] == "usage_error"
@@ -1495,7 +1460,6 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     assert run(["batch", "--request-file", req_file, "--out", str(out_file)]) == 0
     capsys.readouterr()
 
-    # 1. Hydrated run_metadata.as_of before validation (preserving any ephemeris degradation signals just like online)
     assert run(["read", str(out_file), "b1", "--fields", "run_metadata.as_of"]) == 0
     b1_as_of = json.loads(capsys.readouterr().out)
     assert set(b1_as_of) == {"run_metadata"}
@@ -1517,7 +1481,6 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     )
     assert b1_as_of == online_b1_as_of
 
-    # 2. Single-call --fields audit fails closed when audit was omitted at compute time, and succeeds when saved with audit/*
     assert run(["read", str(out_file), "b1", "--fields", "audit"]) == 1
     b1_audit_err = json.loads(capsys.readouterr().out)
     assert b1_audit_err["issues"][0]["code"] == "omitted_in_saved_payload"
@@ -1529,7 +1492,6 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     assert b1_aud_full["run_metadata"]["run_id"]
     assert "analysis_type" in b1_aud_full
 
-    # 3. Saved include=["*"] astrology_chart --fields audit planets.*.id preserves all 11 rows
     assert run(["read", str(out_file), "ac", "--fields", "audit", "planets.*.id"]) == 0
     ac_union = decode_columnar(json.loads(capsys.readouterr().out))
     assert isinstance(ac_union, dict)
@@ -1539,7 +1501,6 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     assert ac_union["planets"][7] == {"id": "uranus"}
     assert ac_union["run_metadata"]["run_id"]
 
-    # 4. Multi-call unprefixed & prefixed --fields audit / run_metadata.as_of / view name
     assert (
         run(["read", str(out_file), "b1", "bt", "--fields", "run_metadata.as_of"]) == 0
     )
@@ -1594,7 +1555,6 @@ def test_cli_request_file_missing_business_fields_is_validation_error(
     assert payload_stdin["error_code"] == "validation_error"
     assert any(issue["code"] == "missing" for issue in payload_stdin["issues"])
 
-    # Invalid flag with --request-file stays usage_error (exit 2)
     code_flag = run(
         ["bazi_birth_chart", "--request-file", partial_file, "--unknown-flag", "1"]
     )

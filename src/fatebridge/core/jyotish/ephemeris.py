@@ -33,8 +33,7 @@ AyanamsaMode = Literal["lahiri", "true_citra", "raman", "kp", "true_pushya"]
 SEVEN_GRAHAS = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn")
 NINE_GRAHAS = (*SEVEN_GRAHAS, "rahu", "ketu")
 
-# Simon et al. (1994) secular mean longitudes (degrees + arcsec polynomial in J2000 millennia)
-SIMON_LOWER_TT, SIMON_UPPER_TT = 2415020.5, 2470172.5  # 1900-01-01 to 2050-12-31
+SIMON_LOWER_TT, SIMON_UPPER_TT = 2415020.5, 2470172.5
 SIMON_LONGITUDE_COEFFICIENTS = {
     "mercury": ("252.25090552", "5381016286.88982", "-1.92789", "0.00639"),
     "venus": ("181.97980085", "2106641364.33548", "0.59381", "-0.00627"),
@@ -299,12 +298,10 @@ def positions(
                             "frame": "mean_dynamical_ecliptic_equinox_J2000",
                         }
 
-        # Ketu = exact 180° antipode of Rahu
         values["ketu"] = combine_longitudes(values["rahu"], 180.0)
         speeds["ketu"] = speeds["rahu"]
         body_models["ketu"] = body_models["rahu"]
 
-        # Sidereal Ascendant & Midheaven + local apparent sidereal meridian (when coordinates exist)
         ascendant: float | None = None
         midheaven: float | None = None
         armc: float | None = None

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -212,7 +211,6 @@ def test_pyjhora_bphs_delhi_oracle_and_new_vedic_features() -> None:
     assert panch["yoga"]["name"] == "Shubha"
     assert panch["karana"]["name"] == "Gara"
 
-    # Complete Shadbala, Ishta/Kashta, Bhava Bala, Bhava Chalit, Yogas, Arudhas, Karakas, Upagrahas
     shad = res["strengths"]["shadbala_assessment"]
     assert shad["status"] == "complete"
     assert all(
@@ -238,7 +236,6 @@ def test_pyjhora_bphs_delhi_oracle_and_new_vedic_features() -> None:
     assert res["upagrahas"]["gulika"] is not None
     assert "yogas" in res["yogas"]
 
-    # Default delivery size check (<=10 KiB) & lossless include=["*"]
     vedic_spec = next(s for s in all_catalog() if s.name == "vedic_chart")
     vedic_raw = execute_with_receipt(
         vedic_spec,
@@ -391,7 +388,6 @@ def test_pinda_equal_count_none_cascade_fixed_and_aiyar_profile() -> None:
     aiyar = calculate_aiyar(signs)
     assert rao["samudaya_total"] == 337
     assert aiyar["samudaya_total"] == 337
-    # Craft equal nonzero pair where sign 0 (Aries) occupied and sign 7 (Scorpio) empty: both values = 4 -> clears empty to 0 (no None)
     occ = {
         p: 0 for p in ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn")
     }
@@ -430,12 +426,10 @@ def test_birth_place_resolves_beijing_and_missing_location_is_rejected_for_timed
     assert 116.0 < dasha_bj["person_info"]["birth_longitude"] < 117.0
     assert 39.5 < dasha_bj["person_info"]["birth_latitude"] < 40.5
 
-    # Direct service call with birth_place="北京" also resolves Beijing
     direct_bj = calculate_vedic_chart(**base)
     assert 116.0 < direct_bj["person_info"]["birth_longitude"] < 117.0
     assert 39.5 < direct_bj["person_info"]["birth_latitude"] < 40.5
 
-    # Omitting birth_place and coordinates on timed vedic_chart must never fall back to New Delhi
     missing_loc = fatebridge.run(
         "vedic_chart",
         {
@@ -560,7 +554,6 @@ def test_vimshottari_window_pratyantardasha() -> None:
     assert "summary" not in default_out
     VimshottariDashaOutput.model_validate(default_out)
 
-    # Unwindowed depth=3 only attaches pratyantardashas to the active AD
     raw_d3 = vimshottari(
         BIRTH, 302 + 23 / 60, datetime(2026, 10, 12, tzinfo=UTC), dasha_depth=3
     )
@@ -585,7 +578,6 @@ def test_vimshottari_window_pratyantardasha() -> None:
         for row in raw_d3["subdivisions"]["siblings_by_level"][1]["periods"]
     ]
 
-    # Windowed depth=3 without include directly delivers AD + PD within budget
     w_start, w_end = "2025-01-01", "2028-12-31"
     win_out = fatebridge.run(
         "vimshottari_dasha",
@@ -616,7 +608,6 @@ def test_vimshottari_window_pratyantardasha() -> None:
         pd["end"][:10] >= w_start and pd["start"][:10] <= w_end for pd in pds
     )
 
-    # Single-day window returns 1 MD, 1 AD, 1 PD
     day = "2026-10-12"
     day_out = fatebridge.run(
         "vimshottari_dasha",
@@ -627,7 +618,6 @@ def test_vimshottari_window_pratyantardasha() -> None:
     assert len(day_out["timeline"][0]["antardashas"]) == 1
     assert len(day_out["timeline"][0]["antardashas"][0]["pratyantardashas"]) == 1
 
-    # Cycle k >= 1 (>120 years post-birth) windowing yields overlapping periods
     cycle1_out = fatebridge.run(
         "vimshottari_dasha",
         {
@@ -652,7 +642,6 @@ def test_vimshottari_window_pratyantardasha() -> None:
         for pd in c1_pds
     )
 
-    # Pre-birth window yields empty timeline cleanly without IndexError
     pre_out = fatebridge.run(
         "vimshottari_dasha",
         {**payload, "window_start": "1900-01-01", "window_end": "1905-01-01"},
@@ -661,7 +650,6 @@ def test_vimshottari_window_pratyantardasha() -> None:
     assert pre_out["timeline"] == []
     assert "end" in pre_out["timeline_scope"]
 
-    # Boundary exact-date overlap retention
     first_end = default_out["timeline"][0]["end"][:10]
     second_start = default_out["timeline"][1]["start"][:10]
     boundary_out = fatebridge.run(
@@ -671,7 +659,6 @@ def test_vimshottari_window_pratyantardasha() -> None:
     )
     assert len(boundary_out["timeline"]) >= 1
 
-    # Defensive fields projection never crashes
     proj_tl = fatebridge.run(
         "vimshottari_dasha",
         {**payload, "dasha_depth": 3, "window_start": w_start, "window_end": w_end},
@@ -680,7 +667,6 @@ def test_vimshottari_window_pratyantardasha() -> None:
     )
     assert "timeline" in proj_tl and "summary" not in proj_tl
 
-    # Secondary dasha systems also support window filtering
     analysis_dt = datetime(2026, 10, 12, tzinfo=UTC)
     yg = yogini_dasha(
         BIRTH, 302 + 23 / 60, analysis_dt, window_start=w_start, window_end=w_end

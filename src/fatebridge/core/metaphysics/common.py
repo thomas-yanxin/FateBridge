@@ -9,7 +9,6 @@ from typing import Any
 from fatebridge.utils.civil_time import ClockTimespec, NominalClockLabel
 from fatebridge.utils.data import ELEMENT_CONTROLS, ELEMENT_GENERATES
 
-# note (monthly generals): Liu Ren, Jin Kou and Taiyi share these names and noble profiles.
 YUE_JIANG_NAMES = {
     "子": "神后",
     "丑": "大吉",

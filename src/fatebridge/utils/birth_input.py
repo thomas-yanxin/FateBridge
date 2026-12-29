@@ -6,7 +6,6 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import (
-    BaseModel,
     Field,
     TypeAdapter,
     ValidationError,
@@ -20,8 +19,6 @@ from typing_extensions import TypedDict
 from fatebridge.utils.civil_time import parse_strict_time_text
 from fatebridge.utils.input_guards import StrictNumericBaseModel
 
-# Existing service limits, shared with the public individual-birth contract.
-# Publishing them does not extend the independently validated calendar range.
 MIN_PERSON_BIRTH_YEAR = 1900
 MAX_PERSON_BIRTH_YEAR = 2100
 _BIRTH_INT_ADAPTER: TypeAdapter[int] = TypeAdapter(int)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from fractions import Fraction
 from typing import Any, Literal, TypedDict
 
@@ -12,7 +12,6 @@ from fatebridge.core.astro import runtime
 from fatebridge.core.astro.leap_seconds import ConfirmedLeapSecond
 from fatebridge.core.astro.physical_epoch import utc_from_tt as physical_utc_from_tt
 from fatebridge.core.astro.time_scales import ephemeris_time, ut1_from_tt
-from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.utc_policy import leap_table
 from fatebridge.core.human_design.depth import cross_identifier
 from fatebridge.core.human_design.mechanics import (
@@ -28,7 +27,6 @@ from fatebridge.core.human_design.mechanics import (
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import EphemerisSourceError
-from fatebridge.utils.timezones import parse_timezone_name
 
 UtcLabelStatus = Literal[
     "inserted_UTC_leap_second",

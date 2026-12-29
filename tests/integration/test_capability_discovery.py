@@ -176,26 +176,22 @@ def test_blank_q_with_full_detail_requires_filter_across_surfaces(
 ) -> None:
     import fatebridge
 
-    # 1. Python SDK
     with pytest.raises(ParameterError) as py_err:
         fatebridge.discover(q=blank_q, detail="full")
     assert py_err.value.status_code == 422
     assert py_err.value.issues[0]["code"] == "filter_required_for_full_detail"
 
-    # 2. REST GET /api/tools
     rest_res = rest.get("/api/tools", params={"q": blank_q, "detail": "full"})
     assert rest_res.status_code == 422
     assert rest_res.json()["error_code"] == "validation_error"
     assert rest_res.json()["issues"][0]["code"] == "filter_required_for_full_detail"
 
-    # 3. CLI discover --q
     capsys.readouterr()
     assert run(["discover", "--q", blank_q, "--detail", "full"]) == 1
     cli_err = json.loads(capsys.readouterr().out)
     assert cli_err["status_code"] == 422
     assert cli_err["issues"][0]["code"] == "filter_required_for_full_detail"
 
-    # 4. MCP discover_tools
     async def mcp_blank_q():
         async with Client(cached_mcp_app()) as client:
             return await client.call_tool(
@@ -231,7 +227,6 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
     """Exact-tool queries use the unified tools[] envelope and enforce facet filters."""
     import fatebridge
 
-    # 1. Single-tool query returns unified tools[] envelope matching tools=[...] 100%.
     py_single = fatebridge.discover(tool="bazi_birth_chart")
     assert py_single["matched_count"] == 1
     assert py_single["detail"] == "brief"
@@ -244,7 +239,6 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
     cli_single = json.loads(capsys.readouterr().out)
     assert cli_single == py_single
 
-    # 2. Incompatible input_mode alongside exact tool raises 404 (error_code=unknown_tool, issue=filtered_out).
     extra_filter, cli_flags = (
         {"input_mode": "spatial"},
         ["--input-mode", "spatial"],
@@ -287,7 +281,6 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
     assert mcp_err.structured_content["error_code"] == "unknown_tool"
     assert mcp_err.structured_content["issues"][0]["code"] == "filtered_out"
 
-    # 3. Compatible input_mode alongside exact tool returns unified tools[] envelope.
     py_match = fatebridge.discover(tool="bazi_birth_chart", input_mode="birth_timed")
     assert py_match["matched_count"] == 1
     assert [row["tool"] for row in py_match["tools"]] == ["bazi_birth_chart"]
@@ -298,7 +291,6 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
     cli_match = json.loads(capsys.readouterr().out)
     assert cli_match == py_match
 
-    # 4. Multi-tool query also respects --input-mode filters and reports all filtered_out issues.
     with pytest.raises(ParameterError) as multi_err:
         fatebridge.discover(
             tools=["bazi_timing", "bazi_birth_chart"], input_mode="spatial"
@@ -366,7 +358,6 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
     assert py_res["unknown_tools"][0]["code"] == "unknown_tool"
     assert "bazi_birth_chart" in py_res["unknown_tools"][0]["suggestions"]
 
-    # Partial match with facet filter reports filtered_out alongside matched tools across all 4 surfaces.
     py_filtered = fatebridge.discover(
         tools=["bazi_timing", "fengshui_assess"], input_mode="spatial"
     )
@@ -393,7 +384,6 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
         {"tool": "bazi_timing", "code": "filtered_out"}
     ]
 
-    # batch with incompatible facet filter yields 404 filtered_out.
     with pytest.raises(ParameterError) as batch_err:
         fatebridge.discover(tool="batch", tradition="bazi")
     assert batch_err.value.status_code == 404

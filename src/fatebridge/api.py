@@ -20,7 +20,6 @@ from pydantic.warnings import UnsupportedFieldAttributeWarning
 from pydantic_core import ErrorDetails
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.responses import Response
 from starlette.routing import Match, Mount, Route, WebSocketRoute
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -35,7 +34,6 @@ from fatebridge.utils.runtime import (
     parse_api_keys,
 )
 
-# note (startup): Load dotenv before importing code that configures Swiss Ephemeris.
 ensure_runtime_env_loaded()
 
 # isort: split

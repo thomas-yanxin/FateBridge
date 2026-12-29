@@ -75,11 +75,6 @@ def _call_cli_batch(batch_payload: dict[str, Any]) -> Any:
     )
 
 
-# ---------------------------------------------------------------------------
-# `run_batch` 4-Level Precedence, Subject Mapping & Boundaries
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.asyncio
 async def test_batch_four_level_precedence_across_surfaces(
     mcp_client: Client,
@@ -288,7 +283,6 @@ async def test_batch_invalid_subject_mappings_and_unknown_subject(
             issues = extract_error_issues(err)
             assert issues and issues[0]["code"] == expected_code
 
-    # Upfront unknown_subject 422
     unknown_payload = {
         "subjects": {"alice": ALICE_SUBJECT},
         "as_of": e2e_as_of,
@@ -369,7 +363,6 @@ async def test_batch_per_call_delivery_partial_error_and_stop_on_error(
             bad_issues[0]["constraints"].get("suggestions") or []
         )
 
-    # stop_on_error halts before skipped call (2nd-call fail -> partial_error; 1st-call fail -> error across surfaces)
     import fatebridge
 
     stop_payload = {
@@ -577,11 +570,6 @@ async def test_multi_tradition_batch_consultation_workflow(
             assert compact_json_bytes(res) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
 
-# ---------------------------------------------------------------------------
-# Frozen Clock (`as_of`), DST/Fold, Timezone & Place Resolution
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.asyncio
 async def test_frozen_as_of_dst_fold_cross_surface_parity(
     mcp_client: Client,
@@ -634,7 +622,6 @@ async def test_frozen_as_of_dst_fold_cross_surface_parity(
     for out in (mcp_est, rest_est, cli_est):
         assert strip_run_metadata(out.payload) == expected_est
 
-    # Ambiguous DST birth without birth_utc_offset -> 400/422 across all 4 surfaces
     for out in (
         call_python_run(tool_name, base_fold, as_of=e2e_as_of),
         await call_mcp_tool(
@@ -709,7 +696,6 @@ async def test_unresolved_timezone_offset_and_missing_solar_longitude_errors(
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,
 ) -> None:
-    # 1. Antarctica/Vostok historical unresolved UT offset -> 422 unresolved_timezone_offset
     tz_args = {
         "analysis_year": 1994,
         "analysis_month": 6,
@@ -743,7 +729,6 @@ async def test_unresolved_timezone_offset_and_missing_solar_longitude_errors(
         issues = extract_error_issues(out.payload)
         assert issues and issues[0]["code"] == "unresolved_timezone_offset"
 
-    # 2. use_true_solar_time=True without longitude -> 400 longitude_required_for_solar_time
     solar_args = {
         "birth_year": 1990,
         "birth_month": 5,

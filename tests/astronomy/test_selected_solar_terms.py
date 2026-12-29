@@ -22,8 +22,6 @@ def empty_ephemeris(monkeypatch, tmp_path):
             environment.delenv("FATEBRIDGE_SOLAR_SPK_FILE", raising=False)
             yield
     finally:
-        # The environment must be restored first: Swiss's nonempty SE_EPHE_PATH
-        # overrides the explicit original path and would leak this deleted temp dir.
         configure_ephemeris_path(original)
         almanac.get_solar_terms_for_year.cache_clear()
 

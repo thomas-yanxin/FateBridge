@@ -35,8 +35,6 @@ from fatebridge.core.astro.geometry import (
 from fatebridge.core.fixed_stars import build_layer
 from fatebridge.utils.astro_vocab import canonical_body_id
 
-# Chaldean decan faces — each sign's three 10° faces, Chaldean order from Mars at
-# 0° Aries. Ported verbatim from horosa data/dignities.js FACES (lowercased there).
 CHALDEAN_FACES: dict[str, list[str]] = {
     "aries": ["mars", "sun", "venus"],
     "taurus": ["mercury", "moon", "saturn"],
@@ -52,7 +50,6 @@ CHALDEAN_FACES: dict[str, list[str]] = {
     "pisces": ["saturn", "jupiter", "mars"],
 }
 
-# Dorothean triplicity rulers by element → day / night / participating ruler.
 DOROTHEAN_TRIPLICITY: dict[str, dict[str, str]] = {
     "fire": {"day": "sun", "night": "jupiter", "participating": "saturn"},
     "earth": {"day": "venus", "night": "moon", "participating": "mars"},
@@ -60,7 +57,6 @@ DOROTHEAN_TRIPLICITY: dict[str, dict[str, str]] = {
     "water": {"day": "venus", "night": "mars", "participating": "moon"},
 }
 
-# Lilly's essential-dignity scores (domicile +5 … face +1; detriment −5 / fall −4).
 DIGNITY_SCORE: dict[str, int] = {
     "rulership": 5,
     "exaltation": 4,
@@ -82,8 +78,6 @@ DIGNITY_LABELS_ZH: dict[str, str] = {
     "peregrine": "游离",
 }
 
-# Planetary joys by house (Hellenistic): Mercury 1, Moon 3, Venus 5, Mars 6,
-# Sun 9, Jupiter 11, Saturn 12.
 PLANETARY_JOYS: dict[str, int] = {
     "mercury": 1,
     "moon": 3,
@@ -94,8 +88,6 @@ PLANETARY_JOYS: dict[str, int] = {
     "saturn": 12,
 }
 
-# Natural sect of the seven traditional planets (Mercury is sect-neutral —
-# resolved by orientality at call sites).
 DIURNAL_PLANETS = frozenset({"sun", "jupiter", "saturn"})
 NOCTURNAL_PLANETS = frozenset({"moon", "venus", "mars"})
 
@@ -113,10 +105,7 @@ LIGHT_WEIGHT_ORDER = CHALDEAN_ORDER
 COMBUST_CAZIMI = Fraction(17, 60)
 COMBUST_LIMIT = 8.5
 UNDER_BEAMS_LIMIT = 17.0
-# Max separation for enclosure/besiegement by body — flanking bodies must be
-# within this orb on each side, else nearest-neighbour over-reports.
 ENCLOSURE_ORB = 15.0
-# Ideal ecliptic obliquity cone, not a measured annual solar-declination maximum.
 
 
 def _angular_distance(first: Angle, second: Angle) -> Fraction:
@@ -390,12 +379,10 @@ def ecliptic_out_of_bounds(longitude: float, latitude: float, obliquity: float) 
     return bool(abs(z) > abs(sine_obliquity))
 
 
-# Reverse of EXALTATION_SIGNS: sign → the planet exalted there (7 of 12 signs).
 EXALT_RULER_BY_SIGN: dict[str, str] = {
     sign: planet for planet, sign in EXALTATION_SIGNS.items()
 }
 
-# Five essential-dignity weights used to score an almuten (Lilly / Ibn Ezra).
 ALMUTEN_WEIGHTS = {
     "domicile": DIGNITY_SCORE["rulership"],
     "exaltation": DIGNITY_SCORE["exaltation"],
@@ -469,9 +456,6 @@ def planetary_hour_sequence(day_ruler: str) -> list[str]:
     return [CHALDEAN_ORDER[(start + offset) % 7] for offset in range(24)]
 
 
-# Selected essential-dignity tally over five hylegic points. This mixed-table
-# subset is not the full historical ruler-of-the-nativity procedure. Order is
-# fixed for deterministic JSON; unavailable points do not contribute.
 ALMUTEN_FIGURIS_POINTS = ("sun", "moon", "ascendant", "fortune", "syzygy")
 
 
@@ -592,7 +576,6 @@ def dispositor_chain(planet: str, placements: dict[str, str]) -> dict[str, Any]:
         if ruler == current:
             return {"chain": chain, "terminal": current, "terminal_type": "domicile"}
         if ruler in seen:
-            # Loop: a planet rules its own dispositor (mutual reception if length 2).
             kind = "mutual_reception" if ruler == planet and len(chain) == 2 else "loop"
             return {"chain": chain + [ruler], "terminal": ruler, "terminal_type": kind}
         chain.append(ruler)
@@ -633,8 +616,6 @@ def build_topic_almutens(
     return topic
 
 
-# Lot formulas: lon = (a + b − c) mod 360, with day/night reversal. Marker keys
-# index into the longitude table (asc / sun / moon / planets / derived lots).
 HERMETIC_LOT_ORDER: tuple[str, ...] = (
     "fortune",
     "spirit",
@@ -729,8 +710,6 @@ def build_lots_layer(
         sign_index, degree = divmod(lon, 30)
         sign = SIGNS[sign_index]
         displayed_degree = float(degree)
-        # All mixed-table bounds and faces start at whole degrees. Preserve
-        # the working degree's interval when delivering it to table consumers.
         if int(displayed_degree) != int(degree):
             displayed_degree = math.nextafter(displayed_degree, -math.inf)
         out[lot_id] = {
@@ -746,14 +725,10 @@ def build_lots_layer(
 
 BENEFICS = frozenset({"jupiter", "venus"})
 MALEFICS = frozenset({"mars", "saturn"})
-# Of-sect benefic/malefic: by day Jupiter/Saturn are the diurnal pair, by night
-# Venus/Mars the nocturnal pair (the of-sect benefic helps most, of-sect malefic
-# harms least).
 SECT_BENEFIC = {"day": "jupiter", "night": "venus"}
 SECT_MALEFIC = {"day": "saturn", "night": "mars"}
 
 SIGN_INDEX = {sign: index for index, sign in enumerate(SIGNS)}
-# Whole-sign aspect by sign distance (both directions fold to the same aspect).
 WHOLE_SIGN_ASPECT = {
     0: "conjunction",
     2: "sextile",
@@ -781,7 +756,6 @@ def overcomes(sign_a: str, sign_b: str) -> bool:
     return (SIGN_INDEX[sign_a] - SIGN_INDEX[sign_b]) % 12 == 9
 
 
-# Exact Ptolemaic aspect angles, keyed by the aspect names ``_build_aspects`` emits.
 ASPECT_ANGLES = {
     "conjunction": 0.0,
     "sextile": 60.0,
@@ -789,7 +763,6 @@ ASPECT_ANGLES = {
     "trine": 120.0,
     "opposition": 180.0,
 }
-# A planet within this orb of a square to the nodal axis sits "at the bending".
 NODE_BENDING_ORB = 3.0
 
 
@@ -895,7 +868,6 @@ def build_classical_patterns(
     speeds = speeds or {}
     latitudes = latitudes or {}
 
-    # --- aversion: pairs sharing no whole-sign aspect ---
     aversions: list[list[str]] = []
     overcoming: list[dict[str, str]] = []
     ids = [p["id"] for p in trad]
@@ -903,14 +875,10 @@ def build_classical_patterns(
         for b in ids[i + 1 :]:
             if whole_sign_aspect(by_id[a]["sign"], by_id[b]["sign"]) is None:
                 aversions.append([a, b])
-        # overcoming is directional — check both orders
         for b in ids:
             if a != b and overcomes(by_id[a]["sign"], by_id[b]["sign"]):
                 overcoming.append({"overcomer": a, "overcome": b})
 
-    # --- besiegement / enclosure by body (immediate longitude neighbours) ---
-    # Enclosure by body requires the flanking bodies within ~15° on each side;
-    # nearest-neighbour alone over-reports in sparse charts.
     ordered = sorted(trad, key=lambda p: p["longitude"])
     besiegement: dict[str, str] = {}
     n = len(ordered)
@@ -930,7 +898,6 @@ def build_classical_patterns(
         elif prev_id in BENEFICS and next_id in BENEFICS:
             besiegement[planet["id"]] = "enclosed_by_benefics"
 
-    # --- bonification / maltreatment by aspect to benefics / malefics ---
     bonifying_aspects = frozenset({"conjunction", "sextile", "trine"})
     maltreating_aspects = frozenset({"conjunction", "square", "opposition"})
     bonification: dict[str, dict[str, list[str]]] = {
@@ -949,8 +916,6 @@ def build_classical_patterns(
                 if source not in bonification[target]["maltreated_by"]:
                     bonification[target]["maltreated_by"].append(source)
 
-    # --- translation & collection of light (need applying/separating) ---
-    # Aspect angle between two traditional planets, keyed by the unordered pair.
     pair_angle: dict[frozenset, float] = {}
     aspect_motion: list[dict[str, Any]] = []
     for aspect in aspects:
@@ -1040,8 +1005,6 @@ def build_classical_patterns(
                         translation.append(
                             {"translator": translator, "from": source, "to": sink}
                         )
-        # Collection: a slower Z is applied to by two faster planets that are in
-        # aversion to each other — Z gathers their light.
         for collector in ids:
             contributors = [
                 other
@@ -1060,7 +1023,6 @@ def build_classical_patterns(
                         {"collector": collector, "from": sorted((first, second))}
                     )
 
-    # --- nodal bending (a planet square the nodal axis) ---
     nodal_bending: list[dict[str, Any]] = []
     if node_longitude is not None:
         bending_points = {
@@ -1117,9 +1079,6 @@ def build_classical_patterns(
     }
 
 
-# Curated classical catalogue: the 15 Behenian stars + 5 notable bright stars.
-# Numerical positions come from the separate SIMBAD ICRS catalogue and native
-# apparent model. This table contains cited traditional natures and labels.
 FIXED_STARS: dict[str, dict[str, Any]] = {
     "Algol": {
         "nature": ["Saturn", "Jupiter"],
@@ -1203,7 +1162,6 @@ FIXED_STARS: dict[str, dict[str, Any]] = {
     },
 }
 
-# Classical fixed-star conjunctions use a tight orb; 1° is the common default.
 FIXED_STAR_ORB = 1.0
 
 
@@ -1238,8 +1196,6 @@ def build_fixed_star_layer(
     return normalized_hits, profile
 
 
-# Sign → governed body parts (head-to-foot). Ported verbatim from horosa
-# data/signs.js body_parts (卜卦构建清单 §1.6).
 SIGN_BODY_PARTS: dict[str, list[str]] = {
     "aries": ["头", "脸", "眼", "鼻", "耳"],
     "taurus": ["喉", "颈", "甲状腺"],
@@ -1255,8 +1211,6 @@ SIGN_BODY_PARTS: dict[str, list[str]] = {
     "pisces": ["脚掌", "淋巴"],
 }
 
-# Classical primary qualities. Sign qualities follow the element; planet
-# qualities ported from horosa data/planets.js (Mercury = common/neutral).
 ELEMENT_QUALITIES: dict[str, list[str]] = {
     "fire": ["hot", "dry"],
     "earth": ["cold", "dry"],
@@ -1266,13 +1220,12 @@ ELEMENT_QUALITIES: dict[str, list[str]] = {
 PLANET_QUALITIES: dict[str, list[str]] = {
     "sun": ["hot", "dry"],
     "moon": ["cold", "moist"],
-    "mercury": [],  # common / takes on what it is connected to
+    "mercury": [],
     "venus": ["cold", "moist"],
     "mars": ["hot", "dry"],
     "jupiter": ["hot", "moist"],
     "saturn": ["cold", "dry"],
 }
-# Humor by dominant (thermal, hygral) quality pair.
 HUMORS = {
     ("hot", "moist"): {"humor": "sanguine", "cn": "多血质（风）"},
     ("hot", "dry"): {"humor": "choleric", "cn": "胆汁质（火）"},
@@ -1290,10 +1243,6 @@ def dodekatemorion(sign: str, degree_in_sign: float) -> str | None:
     return SIGNS[(SIGN_INDEX[sign] + step) % 12]
 
 
-# Ninth-part (九分部 / navamsa) opening sign by triplicity — the cardinal sign of
-# the placement's own element. Fire→Aries, Earth→Capricorn, Air→Libra, Water→
-# Cancer (the dominant Parashari convention, equivalent to the Hellenistic
-# ninth-part's triplicity reset). Pure geometry; no degree-ruler doctrine.
 NINTH_PART_START = {
     "fire": "aries",
     "earth": "capricorn",
@@ -1459,8 +1408,6 @@ def build_planet_classical(
     ecliptic ray is supplied, its cone decision precedes rounded declination.
     Missing inputs remain unknown rather than becoming zero.
     """
-    # Whole-sign, Vehlow and MC-anchored house numbers do not encode which
-    # side of the physical horizon the planet occupies. Unknown stays unknown.
     above = altitude >= 0.0 if altitude is not None else None
     orient = None if planet == "sun" else orientality(longitude, sun_longitude)
     return {

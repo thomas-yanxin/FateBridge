@@ -225,7 +225,6 @@ _FENJIN_STEM_META: dict[
     "癸": ("guxu", "xu", False),
 }
 
-# 24 mountains in clockwise order starting at 0° (子 center), with 3-yuan & polarity.
 MOUNTAINS_24: tuple[MountainEntry, ...] = (
     {
         "name": "子",
@@ -632,7 +631,6 @@ def sitting_support(
         cell_end = index * 45 + Fraction(45, 2)
         start = max(lower, cell_start)
         end = min(upper, cell_end)
-        # Sectors are half-open [cell_start, cell_end); do not include excluded right endpoint.
         if start > end or (start == end and start == cell_end):
             continue
         direction = directions[(index + 4) % 8]

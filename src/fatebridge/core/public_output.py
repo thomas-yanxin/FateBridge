@@ -22,12 +22,8 @@ AUDIT_VIEW_PURPOSE = "学术溯源、规则版本与完整回执"
 AUDIT_TIER_EXTRA_KEY = "x-fatebridge-tier"
 AUDIT_TIER_VALUE = "audit"
 
-# Unambiguous scholarly provenance and engineering/ephemeris/solver keys.
-# Never include ambiguous domain keys ("source", "basis", "meta", "note");
-# handle audit-only instances of those declaratively via AUDIT_FACT in contracts.
 AUDIT_EXACT_KEYS: frozenset[str] = frozenset(
     {
-        # Bibliographic / Academic
         "ruleset",
         "ruleset_id",
         "rule_id",
@@ -64,7 +60,6 @@ AUDIT_EXACT_KEYS: frozenset[str] = frozenset(
         "counting_basis",
         "triplicity_policy",
         "nature_policy",
-        # Engineering / Ephemeris / Calendar / Solver
         "calculation_basis",
         "calculation_policy",
         "calculation_options",

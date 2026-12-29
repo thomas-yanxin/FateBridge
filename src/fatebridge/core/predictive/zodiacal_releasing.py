@@ -23,7 +23,6 @@ from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name
 
-# 各星座的释放年数（黄道释放法）
 ZR_SIGN_PERIODS = {
     "aries": 15,
     "taurus": 8,
@@ -39,17 +38,12 @@ ZR_SIGN_PERIODS = {
     "pisces": 12,
 }
 
-# 各层级的单位天数及标签
 ZR_LEVEL_UNIT_DAYS = {
     1: 360.0,
     2: 30.0,
     3: 2.5,
     4: 5.0 / 24.0,
 }
-# Labels name the granularity of one step at each level. They must match
-# ZR_LEVEL_UNIT_DAYS above: L3 steps are 2.5 days (day-scale, NOT weeks) and L4
-# steps are 5 hours (hour-scale, NOT days) under the standard /12 fractal
-# subdivision, so calling them "weeks"/"days" misrepresented the magnitude.
 ZR_LEVEL_UNIT_LABELS = {
     1: "years",
     2: "months",
@@ -78,8 +72,6 @@ def build_zodiacal_releasing_period(
 ) -> dict[str, Any]:
     ruler = RULER_BY_SIGN[sign_name]
     phase = classify_releasing_phase(sign_name, fortune_sign)
-    # Nominal full-sign duration in the displayed unit, before parent clipping.
-    # L3's small-year count multiplies 2.5 days; L4 multiplies 5 hours.
     duration_value = float(ZR_SIGN_PERIODS[sign_name])
     if level == 3:
         duration_value *= ZR_LEVEL_UNIT_DAYS[level]
@@ -238,8 +230,6 @@ def clean_releasing_timeline(
     display_timezone: tzinfo,
     omit_labels: bool = False,
 ) -> list[dict[str, Any]]:
-    # clean_releasing_period only returns None for a None input; periods here are
-    # always real dicts, so the filter keeps every entry and satisfies the type.
     cleaned = [
         clean_releasing_period(
             period, display_timezone=display_timezone, omit_labels=omit_labels

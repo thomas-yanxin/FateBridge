@@ -107,8 +107,6 @@ def test_application_and_services_do_not_depend_on_protocol_adapters(
 
 
 def test_internal_static_import_graph_has_no_cycles(dependency_graph) -> None:
-    # Includes function-local imports: postponing an import does not remove
-    # the architectural dependency. External libraries are not traversed.
     graph = dependency_graph
     visited = set()
     active = []

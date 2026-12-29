@@ -37,9 +37,6 @@ def _midpoint_house_cusps(
 ) -> list[float]:
     if len(left_cusps) != 12 or len(right_cusps) != 12:
         return []
-    # Unwrap all 12 cusps coherently relative to each chart's 10th cusp (MC)
-    # so ~180-degree-apart charts never split adjacent cusps onto opposite
-    # semicircles and break prograde ordering.
     mc_left = normalize_angle(left_cusps[9])
     mc_right = normalize_angle(right_cusps[9])
     mc_diff = ((mc_right - mc_left) + 180.0) % 360.0 - 180.0

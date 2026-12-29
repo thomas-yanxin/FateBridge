@@ -23,7 +23,6 @@ from fatebridge.core.metaphysics.common import (
 from fatebridge.core.metaphysics.ren_calendar import xun_dun_stems
 from fatebridge.core.time_window import overlaps_window, parse_local_window_bound
 from fatebridge.utils.birth_input import canonical_gender
-from fatebridge.utils.civil_time import gregorian_date_parts
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     SEXAGENARY_INDEX,

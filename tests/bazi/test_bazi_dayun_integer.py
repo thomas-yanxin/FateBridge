@@ -24,8 +24,6 @@ def exact_age_ceiling(birth, boundary):
 def test_integer_ceiling_at_each_unrounded_boundary(
     integer, micros, forward: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Controlled boundary oracle; not a new astronomical or historical source.
-    # Given calendar-grid source -> None: an actual solar root need not equal moment.
     term = SolarTerm(
         "立夏",
         ZonedCalendar.from_datetime(datetime(2026, 5, 5, 12, tzinfo=timezone.utc)),
@@ -47,7 +45,6 @@ def test_integer_ceiling_at_each_unrounded_boundary(
 @pytest.mark.parametrize("integer", range(1, 11))
 @pytest.mark.parametrize("ticks", [-2, -1, 0, 1, 2])
 def test_integer_ceiling_keeps_submicrosecond_source_remainders(integer, ticks) -> None:
-    # Independent integer-neighbor classification, not a solar-accuracy claim.
     span = 3 * integer + Fraction(ticks, 16384 * 86400 * 1_000_000)
     birth = datetime(2000, 1, 1, tzinfo=timezone.utc)
     point = CivilPoint(utc_calendar(birth).julian_day_exact() + span)
@@ -61,8 +58,6 @@ def test_integer_ceiling_keeps_submicrosecond_source_remainders(integer, ticks) 
 def test_explicit_age_uses_retained_span_at_all_three_boundaries(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Source point just past three nominal years (9 days + 1 sub-microsecond tick).
-    # Integer ages 3, 13 and 123 fall before start, in period 1 and in period 12.
     birth = datetime(2000, 1, 1, tzinfo=timezone.utc)
     span = 9 + Fraction(1, 16384 * 86400 * 1_000_000)
     point = CivilPoint(utc_calendar(birth).julian_day_exact() + span)
@@ -92,7 +87,6 @@ def test_explicit_age_uses_retained_span_at_all_three_boundaries(
 def test_minimum_one_is_only_display_and_does_not_delay_an_exact_zero_start(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Exact given source point; a real solar root's datetime is only a display.
     term = SolarTerm(
         "立夏",
         ZonedCalendar.from_datetime(datetime(2026, 5, 5, 12, tzinfo=timezone.utc)),

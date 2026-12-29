@@ -92,8 +92,6 @@ def evaluate_lilly_conditions(
         receipts: list[dict[str, Any]],
         **extra: Any,
     ) -> None:
-        # Absence at the question epoch is not silently promoted to a verdict
-        # about an uncomputed past or future dignity epoch.
         conditions.append(
             _condition(
                 "required_event_epoch_reception_and_sequence",

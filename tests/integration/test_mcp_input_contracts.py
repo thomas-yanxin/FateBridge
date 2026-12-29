@@ -49,7 +49,7 @@ def test_every_mcp_input_preserves_canonical_constraints_and_examples() -> None:
     assert placement["type"] == "object" and "$ref" not in placement
     assert set(placement["required"]) == {"purpose"}
     assert "至少提供位置或朝向" in placement["description"]
-    assert placement["allOf"]  # Cross-field rules survive nested MCP publication.
+    assert placement["allOf"]
 
 
 @pytest.mark.parametrize(
@@ -124,7 +124,7 @@ def test_recursive_input_falls_back_to_valid_refs_and_remains_callable() -> None
         async with Client(app) as client:
             schema = (await describe_capability(client, spec.name))["input_schema"]
             Draft202012Validator.check_schema(schema)
-            assert "$defs" in schema  # cycles remain finite valid references
+            assert "$defs" in schema
             good = {"node": {"value": 2, "child": {"value": 1}}}
             Draft202012Validator(schema).validate(good)
             result = await call_calculation(client, "recursive", good)
@@ -193,7 +193,6 @@ def test_published_mcp_schema_auto_populates_and_rejects_mismatched_role() -> No
                 ("desk", "desk_facing"),
                 ("stove", "fire_mouth"),
             ]:
-                # Omitting facing_role and object_id is valid and auto-populated.
                 auto_placement = {
                     "purpose": purpose,
                     "facing_direction": "east",
@@ -215,7 +214,6 @@ def test_published_mcp_schema_auto_populates_and_rejects_mismatched_role() -> No
                     == "partial"
                 )
 
-                # Supplying a mismatched facing_role for purpose is rejected.
                 wrong_role = "headboard" if role != "headboard" else "door_facing"
                 bad_inputs = {
                     **auto_inputs,

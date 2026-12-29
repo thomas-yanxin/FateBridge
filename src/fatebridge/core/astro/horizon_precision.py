@@ -39,7 +39,6 @@ class HorizonGeometry:
 def _solve(
     latitude: float, armc: float, obliquity: float, digits: int
 ) -> dict[str, Any]:
-    # Contexts are private to this call; mpmath's global precision is untouched.
     ctx = mp.clone()
     ctx.dps = digits
     phi, theta, eps = [ctx.mpf(v) * ctx.pi / 180 for v in (latitude, armc, obliquity)]

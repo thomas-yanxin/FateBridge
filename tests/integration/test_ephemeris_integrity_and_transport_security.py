@@ -181,7 +181,6 @@ async def test_mcp_tool_annotations_track_auto_download_policy(
 def test_cross_domain_astronomy_and_calendar_invariants() -> None:
     specs = {spec.name: spec for spec in all_catalog()}
 
-    # 1. Western transit event scan tracks ephemeris_models cleanly across a station window
     tr_spec = specs["transit_chart"]
     tr_req = tr_spec.request_model.model_validate(
         {
@@ -208,7 +207,6 @@ def test_cross_domain_astronomy_and_calendar_invariants() -> None:
         "jpl",
     }
 
-    # 2. Western timing progressions rebuild house placements under Naibod cusps
     wt_spec = specs["western_timing"]
     wt_req = wt_spec.request_model.model_validate(
         {
@@ -236,7 +234,6 @@ def test_cross_domain_astronomy_and_calendar_invariants() -> None:
     assert len(sp["houses"]) == 12
     assert "sun" in sp["positions"]
 
-    # 3. DST civil election stepping exposes scoring_policy on spring-forward day
     el_spec = specs["western_event_chart"]
     el_req = el_spec.request_model.model_validate(
         {
@@ -260,7 +257,6 @@ def test_cross_domain_astronomy_and_calendar_invariants() -> None:
     assert "scoring_policy" not in el_out
     assert all("T02:" not in w["datetime"] for w in el_out["candidate_windows"])
 
-    # 4. Jyotish rejects partial coordinates rather than half-splicing New Delhi
     vedic_spec = specs["vedic_chart"]
     with pytest.raises(ValidationError):
         vedic_spec.request_model.model_validate(
@@ -276,7 +272,6 @@ def test_cross_domain_astronomy_and_calendar_invariants() -> None:
             }
         )
 
-    # 5. Guolao pole ayanamsha and Human Design SSoT start degree + ISO transit parity
     gl_spec = specs["guolao_chart"]
     gl_req = gl_spec.request_model.model_validate(
         {
@@ -327,7 +322,6 @@ def test_zero_toctou_ephemeris_readers_verify_sha256_before_unpack_and_reject_sy
     from fatebridge.core.astro import de441_source
     from fatebridge.utils.errors import EphemerisSourceError
 
-    # 1. DE440 solar: single read + SHA-256 verification before unpack_records
     de440_dir = tmp_path / "de440"
     de440_dir.mkdir()
     atlas_name = "de440-solar-record-atlas-v1.bin.gz"
@@ -394,7 +388,6 @@ def test_zero_toctou_ephemeris_readers_verify_sha256_before_unpack_and_reject_sy
     assert de440_err.value.reason == "solar_de440_invalid"
     assert unpack_called is False
 
-    # Symlink rejected directly by _coefficient_data
     sym_atlas = tmp_path / "sym-atlas.bin.gz"
     can_symlink = True
     try:
@@ -411,7 +404,6 @@ def test_zero_toctou_ephemeris_readers_verify_sha256_before_unpack_and_reject_sy
             )
         assert sym_err.value.reason == "solar_de440_invalid"
 
-    # Valid bytes unpack once via stat-signature cache, and manifest monkeypatch invalidates immediately
     atlas_path.write_bytes(good_bytes)
     de440_solar.cache_clear()
     read_calls = 0
@@ -439,7 +431,6 @@ def test_zero_toctou_ephemeris_readers_verify_sha256_before_unpack_and_reject_sy
     assert manifest_err.value.reason == "solar_de440_invalid"
     monkeypatch.setattr(dl, "load_release_manifest", lambda path=None: manifest)
 
-    # 2. DE441: SHA-256 verification before unpack_records & symlink rejection
     de441_dir = tmp_path / "de441"
     de441_dir.mkdir()
     for chunk in de441_source._parameters()["chunks"]:
@@ -462,7 +453,6 @@ def test_zero_toctou_ephemeris_readers_verify_sha256_before_unpack_and_reject_sy
             de441_source.barycentric_state("Sun", 0.0)
         assert de441_sym_err.value.reason == "jpl_kinematics_invalid"
 
-    # 3. Managed SPK release file checks stat-cached SHA-256 & symlinks; custom SPK filename unconstrained
     monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path / "home"))
     monkeypatch.delenv("FATEBRIDGE_SOLAR_SPK_FILE", raising=False)
     spk_dir = tmp_path / "home" / "spk"
@@ -484,7 +474,6 @@ def test_zero_toctou_ephemeris_readers_verify_sha256_before_unpack_and_reject_sy
             spk_solar._selected()
         assert spk_sym_err.value.reason == "solar_spk_invalid"
 
-    # Custom SPK filename is not rejected by release manifest hash check
     custom_spk = tmp_path / "custom-ephem.bsp"
     custom_spk.write_bytes(b"custom-not-in-release-manifest")
     monkeypatch.setenv("FATEBRIDGE_SOLAR_SPK_FILE", str(custom_spk))

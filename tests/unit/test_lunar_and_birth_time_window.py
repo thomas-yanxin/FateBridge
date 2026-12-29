@@ -362,7 +362,6 @@ def test_unknown_birth_time_hourly_ziwei_compat_and_relationship() -> None:
     )
     assert zw_unknown["status"] == "partial"
     assert zw_unknown["coverage"]["mode"] == "birth_time_unknown"
-    # Under Beijing apparent solar time (~-23m), 00:00..23:59 spans 14 solar shichen regimes (d-1 late_zi .. d+0 late_zi).
     assert len(zw_unknown["candidates"]) == 14
 
     zw_compat = fatebridge.run(
@@ -471,7 +470,6 @@ def test_lunar_batch_subset_catalog_and_timezone_validation() -> None:
     assert bad_tz["error_code"] == "validation_error"
     assert bad_tz["issues"][0]["path"] == "birth_timezone"
 
-    # Non-Asia/Shanghai place timezone (e.g. 纽约 -> America/New_York) must be honored during lunar conversion.
     ny_lunar = fatebridge.run(
         "bazi_birth_chart",
         {
@@ -487,7 +485,6 @@ def test_lunar_batch_subset_catalog_and_timezone_validation() -> None:
 
 
 def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
-    # 1. birth_time shorthand on BirthClockBase tools (with and without birth_second)
     bz_time = fatebridge.run(
         "bazi_birth_chart",
         {
@@ -537,7 +534,6 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
     assert conflict_time["error_code"] == "validation_error"
     assert conflict_time["issues"][0]["code"] == "conflicting_birth_time"
 
-    # 2. Pair tools support native lunar dates on both sides
     compat_lunar = fatebridge.run(
         "bazi_compatibility",
         {
@@ -575,7 +571,6 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
     )
     assert "error" not in rel_lunar
 
-    # 3. Remaining birth tools: fengshui_minggua, canping, heluo support lunar dates
     mg_lunar = fatebridge.run(
         "fengshui_minggua",
         {"birth_calendar": "lunar", "birth_date": "1990-01-01", "gender": "male"},
@@ -615,7 +610,6 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
     )
     assert "error" not in hl_lunar
 
-    # 4. Every registered tool has a valid executable example in agent_examples.json
     import json
     from pathlib import Path
 
@@ -629,7 +623,6 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
 
 
 def test_birth_time_window_across_compatibility_tools() -> None:
-    # 1. bazi_compatibility single-shichen complete vs multi-shichen partial + candidates
     bz_single = fatebridge.run(
         "bazi_compatibility",
         {
@@ -665,7 +658,6 @@ def test_birth_time_window_across_compatibility_tools() -> None:
     assert bz_multi["status"] == "partial"
     assert len(bz_multi["birth_time_window_candidates"]["person1"]) == 2
 
-    # 2. ziwei_compatibility single-shichen -> exact complete overlay
     zw_single = fatebridge.run(
         "ziwei_compatibility",
         {
@@ -699,7 +691,6 @@ def test_birth_time_window_across_compatibility_tools() -> None:
     assert zw_multi["coverage"]["mode"] == "birth_time_window"
     assert len(zw_multi["person1_candidates"]) == 2
 
-    # 3. vedic_compatibility window sampling
     vd_compat = fatebridge.run(
         "vedic_compatibility",
         {
@@ -717,7 +708,6 @@ def test_birth_time_window_across_compatibility_tools() -> None:
     assert vd_compat["coverage"]["windowed_persons"] == ["person1"]
     assert isinstance(vd_compat["koota_points_total"], float)
 
-    # 4. relationship_chart & sukuyo_compatibility
     rel_win = fatebridge.run(
         "relationship_chart",
         {
@@ -750,7 +740,6 @@ def test_birth_time_window_across_compatibility_tools() -> None:
 
 
 def test_birth_time_window_across_timing_tools_and_batch() -> None:
-    # 1. bazi_timing single-shichen yearly -> complete; luck_cycles non-zero -> partial with onset_interval
     bt_yearly = fatebridge.run(
         "bazi_timing",
         {
@@ -780,7 +769,6 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
     assert "dayun_exact_onset_hour" in bt_luck["unavailable_fields"]
     assert bt_luck["dayun"]["onset_interval"] is not None
 
-    # 2. ziwei_timing single-shichen complete vs multi-shichen candidates
     zw_single = fatebridge.run(
         "ziwei_timing",
         {
@@ -809,7 +797,6 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
     assert zw_multi["status"] == "partial"
     assert len(zw_multi["candidates"]) == 2
 
-    # 3. vimshottari_dasha & transit_chart & birth_time_rectification
     vim_win = fatebridge.run(
         "vimshottari_dasha",
         {
@@ -856,7 +843,6 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
     assert "error" not in rect_win
     assert len(rect_win["candidates"]) == 2
 
-    # 4. cross_tradition_timeline single-shichen unlocks ziwei while keeping window honest
     ct_win = fatebridge.run(
         "cross_tradition_timeline",
         {
@@ -872,7 +858,6 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
     assert ct_win["birth_time_window"]["window"] == ["07:15", "08:45"]
     assert "ziwei" in ct_win["coverage"]["included_traditions"]
 
-    # 5. Batch execution across window-enabled timing + compat tools AND rejecting unknown on window-only tools
     batch_win = fatebridge.batch(
         [
             {

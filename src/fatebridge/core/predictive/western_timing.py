@@ -703,7 +703,6 @@ def build_western_timing_payload(
         )
 
     directions_section: dict[str, Any] = {}
-    secondary_progression_payload: dict[str, Any] | None = None
     solar_arc_payload: dict[str, Any] | None = None
     if "secondary_progression" in selected or "solar_arc" in selected:
         progression_payload = build_secondary_progression_payload(
@@ -718,7 +717,6 @@ def build_western_timing_payload(
         )
         progressed_subject = progression_payload.pop("subject")
         if "secondary_progression" in selected:
-            secondary_progression_payload = progression_payload
             directions_section["secondary_progression"] = progression_payload
         if "solar_arc" in selected:
             solar_arc_payload = build_solar_arc_payload(
@@ -749,8 +747,6 @@ def build_western_timing_payload(
         tertiary_payload.pop("subject")
         directions_section["tertiary_progression"] = tertiary_payload
 
-    primary_directions_payload: dict[str, Any] | None = None
-    primary_direction_chart_payload: dict[str, Any] | None = None
     if "primary_directions" in selected or "primary_direction_chart" in selected:
         pd_payload, pd_chart_payload = _build_primary_direction_pair(
             birth_info,
@@ -772,10 +768,8 @@ def build_western_timing_payload(
             high_latitude_fallback=high_latitude_fallback,
         )
         if "primary_directions" in selected:
-            primary_directions_payload = pd_payload
             directions_section["primary_directions"] = pd_payload
         if "primary_direction_chart" in selected and pd_chart_payload is not None:
-            primary_direction_chart_payload = pd_chart_payload
             directions_section["primary_direction_chart"] = pd_chart_payload
 
     profection_payload: dict[str, Any] | None = None

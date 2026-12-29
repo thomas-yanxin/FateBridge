@@ -123,7 +123,6 @@ def test_complete_target_date_ignores_unrepresentable_local_call_clock(
 
 def test_partial_target_date_uses_local_call_clock_and_explicit_minutes() -> None:
     info = build_predictive_birth_info(**BIRTH)
-    # Frozen instant is March 31 locally. A default day must still fit February.
     with call_clock("2026-03-30T20:00:00Z"):
         target = build_analysis_datetime(
             info, analysis_month=2, analysis_hour=0, analysis_minute=7
@@ -182,8 +181,6 @@ def test_every_timing_surface_exposes_the_same_clock_contract(spec) -> None:
     for field, maximum in [("analysis_hour", 23), ("analysis_minute", 59)]:
         rest_property = rest_schema["properties"][field]
         mcp_property = mcp_schema["properties"][field]
-        # OpenAPI keeps Pydantic's anyOf form; canonical MCP schemas collapse
-        # nullable primitives to type: ["integer", "null"] and drop null default.
         assert mcp_property["type"] == ["integer", "null"]
         assert mcp_property["minimum"] == 0
         assert mcp_property["maximum"] == maximum

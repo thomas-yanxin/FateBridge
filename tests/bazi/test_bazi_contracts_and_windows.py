@@ -284,7 +284,6 @@ def test_range_window_scans_and_hourly_72h_guardrail() -> None:
         ),
         spec=daily_spec,
     )
-    # Under default day_rollover_at_23, 2026-04-08 23:00..23:59:59 belongs to 2026-04-09.
     assert [row["date"] for row in daily_out["daily_timeline"]] == [
         "2026-04-06",
         "2026-04-07",
@@ -770,7 +769,6 @@ def test_bazi_monthly_timing_36_months_window() -> None:
     )
     base = {**(example_input(spec) or {}), "scope": "monthly"}
 
-    # 36-month window succeeds
     req_36 = spec.request_model(
         **{**base, "window_start": "2026-01-01", "window_end": "2028-11-30"}
     )
@@ -780,7 +778,6 @@ def test_bazi_monthly_timing_36_months_window() -> None:
     spec.output_model.model_validate(out_36)
     assert len(out_36["monthly_timeline"]) == 36
 
-    # 30-month window (previously >24m) succeeds, 37-month window rejected
     req_30m = spec.request_model(
         **{**base, "window_start": "2026-01-01", "window_end": "2028-06-30"}
     )
@@ -807,7 +804,6 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
     from fatebridge.core.bazi.strength import analyze_elements_and_structure
     from fatebridge.core.bazi.timing import DayunStartResolution
 
-    # 1. dominant_structure uses adjudicated special structure (cong_ge / cong_sha)
     cong_res = analyze_elements_and_structure(
         {
             "year": ("戊", "申"),
@@ -819,7 +815,6 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
     assert cong_res["structure_profile"]["dominant_structure"]["key"] == "cong_sha"
     assert cong_res["structure_profile"]["dominant_structure"]["label"] == "从杀格"
 
-    # 2. DST spring gap and fall fold birth_time_window resolve without failing
     dst_gap = fatebridge.run(
         "bazi_birth_chart",
         {
@@ -843,7 +838,6 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
     )
     assert dst_fold["status"] in {"complete", "partial"}
 
-    # 3. intra_month_duty.ten_god reflects day-stem candidates on boundary-sensitive day
     duty_boundary = fatebridge.run(
         "bazi_birth_chart",
         {
@@ -858,7 +852,6 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
     assert duty["ten_god"] is None
     assert len(duty["selected_ten_god_candidates"]) >= 2
 
-    # 4. bazi_timing(scope="luck_cycles", max_age_years=35) caps dayun_timeline
     capped = fatebridge.run(
         "bazi_timing",
         {
@@ -873,7 +866,6 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
     )
     assert all(item["age_range"]["start"] < 35 for item in capped["dayun_timeline"])
 
-    # 5. bazi_timing(scope="monthly"/"hourly") forwards window_bounds & redacts sensitive effects
     for scope_name in ("monthly", "hourly"):
         clean_win = fatebridge.run(
             "bazi_timing",
@@ -914,13 +906,11 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
         assert lichun_win["element_distribution"] is None
         assert lichun_win["element_effects"] is None
 
-    # 6. child_limit_countdown carries 60 minutes -> hours and >=24 hours -> days
     tz = ZoneInfo("Asia/Shanghai")
     birth_dt = datetime(2024, 5, 1, 12, 0, tzinfo=tz)
     term = next(
         t for t in get_solar_terms_for_year(2024, "Asia/Shanghai") if t.name == "立夏"
     )
-    # Construct nominal_days whose remainder gives 23h 59m 59.9s -> minutes rounds to 60 -> +1h -> 24h -> +1d
     res = DayunStartResolution(
         birth=birth_dt,
         target_term=term,

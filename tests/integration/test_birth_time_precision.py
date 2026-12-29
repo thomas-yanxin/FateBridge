@@ -53,9 +53,6 @@ def test_normalize_birth_time_uses_birth_place_for_true_solar_time() -> None:
     assert normalized.timezone == "Asia/Shanghai"
     assert normalized.longitude == pytest.approx(116.4074, abs=0.01)
     assert normalized.longitude_source == "birth_place"
-    # 1990-05-15 于中国夏令时期 (CDT, UTC+9)，钟表 10:30 实际对应 CST 09:30。
-    # 真太阳时修正应先脱 DST 再做 longitude + EoT 校正：
-    #   09:30 + (-14.37) + 3.75 ≈ 09:19
     assert normalized.corrected_datetime.hour == 9
     assert normalized.corrected_datetime.minute == 19
     assert normalized.daylight_saving_minutes == pytest.approx(60.0, abs=0.1)
@@ -148,7 +145,6 @@ def test_normalize_birth_time_falls_back_to_province_when_city_is_unknown() -> N
         birth_day=15,
         birth_hour=10,
         birth_minute=30,
-        # A synthetic unknown place keeps the province fallback observable.
         birth_place="河北省未收录地点",
         use_true_solar_time=True,
     )
@@ -745,10 +741,10 @@ def _offset_hours(tzinfo) -> float:
 @pytest.mark.parametrize(
     "value, expected_hours",
     [
-        ("8", 8.0),  # bare unsigned hour offset — the natural input that used to fail
+        ("8", 8.0),
         ("+8", 8.0),
         ("-5", -5.0),
-        ("5.5", 5.5),  # India-style half-hour offset
+        ("5.5", 5.5),
         ("+08:00", 8.0),
         ("UTC+8", 8.0),
         ("GMT+8", 8.0),
@@ -759,7 +755,6 @@ def test_parse_timezone_name_accepts_offset_forms(value: str, expected_hours) ->
 
 
 def test_parse_timezone_name_accepts_iana_name() -> None:
-    # IANA names still win over the numeric-offset shortcut.
     assert parse_timezone_name("Asia/Shanghai").utcoffset(
         datetime(2001, 1, 1, 12)
     ) == timedelta(hours=8)
@@ -772,14 +767,12 @@ def test_parse_timezone_name_rejects_invalid_with_actionable_message(
     with pytest.raises(ValueError) as excinfo:
         parse_timezone_name(value)
     message = str(excinfo.value)
-    # The error must name the accepted formats so callers can self-correct.
     assert "Asia/Shanghai" in message
     assert "+08:00" in message or "UTC+8" in message
     assert "bare offset" in message
 
 
 def test_normalize_birth_time_accepts_bare_integer_timezone() -> None:
-    # End-to-end: the bare "8" that previously raised now drives correction.
     person = create_person_info(
         birth_year=1988,
         birth_month=8,
@@ -795,7 +788,6 @@ def test_normalize_birth_time_accepts_bare_integer_timezone() -> None:
 
 
 def test_resolve_birth_place_resolves_prefecture_city_district_form() -> None:
-    # A catalogued district now resolves beyond its parent city.
     resolution = resolve_birth_place_context("咸阳市秦都区")
     assert resolution.canonical_name == "秦都区"
     assert resolution.longitude == pytest.approx(108.705, abs=0.01)
@@ -820,21 +812,16 @@ def test_normalize_birth_time_resolves_newly_catalogued_prefecture_city() -> Non
 
 
 def test_resolve_birth_place_context_returns_latitude() -> None:
-    # Latitude must travel with longitude so the astrology engine can build a
-    # chart from a place name alone (same coverage as the BaZi true-solar path).
     shanghai = resolve_birth_place_context("上海")
     assert shanghai.longitude == pytest.approx(121.4737, abs=0.01)
     assert shanghai.latitude == pytest.approx(31.2304, abs=0.01)
 
-    # A prefecture-level city that previously had longitude but no latitude.
     nantong = resolve_birth_place_context("南通")
     assert nantong.longitude == pytest.approx(120.8943, abs=0.01)
     assert nantong.latitude is not None
 
 
 def test_every_catalogued_place_has_latitude() -> None:
-    # Drift guard: a place may not be half-resolved (longitude without latitude).
-    # If this fails, a new make_birth_place_entry is missing its latitude.
 
     missing = [
         entry["canonical_name"]
@@ -856,8 +843,8 @@ def test_normalize_birth_time_unknown_place_errors_actionably() -> None:
     with pytest.raises(ValueError) as excinfo:
         normalize_birth_time(person)
     message = str(excinfo.value)
-    assert "火星基地" in message  # names the unrecognized place
-    assert "birth_longitude" in message  # tells the caller how to fix it
+    assert "火星基地" in message
+    assert "birth_longitude" in message
 
 
 @pytest.mark.parametrize(

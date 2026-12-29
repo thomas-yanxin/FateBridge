@@ -101,7 +101,6 @@ HuangdaoSlug = Literal[
     "gouchen",
 ]
 
-# (slug, name_zh, category, is_huangdao)
 HUANGDAO_SEQUENCE: tuple[
     tuple[HuangdaoSlug, str, Literal["yellow", "black"], bool], ...
 ] = (
@@ -119,7 +118,6 @@ HUANGDAO_SEQUENCE: tuple[
     ("gouchen", "勾陈", "black", False),
 )
 
-# 《协纪辨方书》起青龙歌诀：寅申起子、卯酉起寅、辰戌起辰、巳亥起午、子午起申、丑未起戌
 _QINGLONG_START_BRANCH: dict[str, str] = {
     "寅": "子",
     "申": "子",
@@ -143,14 +141,6 @@ for _slug, _zh in JIANCHU_SEQUENCE:
 
 BRANCH_EN_TO_ZH: dict[str, str] = {en: zh for zh, en in BRANCH_ZH_TO_EN.items()}
 
-# Continuous 28-mansion daily duty cycle (二十八宿值日) anchored at 1970-01-01 = 斗 (index 7).
-# Cross-checked with 《协纪辨方书》 seven-luminary weekday lock (木=Thu, 金=Fri, 土=Sat,
-# 日=Sun, 月=Mon, 火=Tue, 水=Wed):
-#   1970-01-01 (Thu) -> 斗木獬 (7)
-#   2000-01-01 (Sat) -> 胃土雉 (16)
-#   2024-01-01 (Mon) -> 毕月乌 (18)
-#   2025-01-01 (Wed) -> 参水猿 (20)
-#   2026-01-01 (Thu) -> 井木犴 (21)
 _MANSION_EPOCH_DATE = date(1970, 1, 1)
 _MANSION_EPOCH_INDEX = 7
 
@@ -171,7 +161,6 @@ _SEVEN_LUMINARIES: tuple[tuple[str, str], ...] = (
     ("water", "水"),
 )
 
-# (mansion_zh, animal_zh)
 _MANSION_TABLE_28: tuple[tuple[str, str], ...] = (
     ("角", "蛟"),
     ("亢", "龙"),
@@ -873,7 +862,6 @@ def scan_almanac_window(
     )
     exclude_clash_set = set(norm_exclude_clash) if norm_exclude_clash else None
 
-    # Lazy per-year solar-term index so selective reverse scans skip untouched years.
     terms_by_year: dict[int, dict[date, SolarTerm]] = {}
 
     def _term_on_date(civil_date: date) -> SolarTerm | None:

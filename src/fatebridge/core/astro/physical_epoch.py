@@ -302,9 +302,6 @@ class PhysicalEpoch:
         ut1 = UT1Instant.from_value(jd_ut1)
         tt = resolve_tt_from_ut1(ut1)
         label, moment, leap = utc_from_tt(tt)
-        # UTC's microsecond display must not become a replacement physical
-        # epoch. Before1960, a second native civil conversion can move both
-        # primary axes by one JD ulp even though its old tolerance passed.
         scales = EphemerisTime(
             _civil_utc_julian_day(moment) if moment is not None else None,
             ut1,

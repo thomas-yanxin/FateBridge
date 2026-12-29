@@ -19,7 +19,6 @@ from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, validate_local_clock
 
-# 日盘与夜盘的行星时主顺序（planet, years）
 FIRDARIA_DAY_SEQUENCE = [
     ("sun", 10),
     ("venus", 8),
@@ -79,7 +78,6 @@ def validate_calendar_firdaria_inputs(
 
 
 def _calendar_anniversary(birth: datetime, nominal_age: int) -> datetime:
-    # The shared anniversary helper clamps Feb 29 without losing the birth anchor.
     moment = resolve_local_birthday_anniversary(birth, birth.year + nominal_age)
     _validate_calendar_clock(moment, f"{nominal_age} 岁周年边界", allow_ambiguous=True)
     return moment
@@ -150,7 +148,6 @@ def _build_calendar_payload(
             break
         end_age = age + years
         if birth.year + end_age > datetime.max.year:
-            # Earlier preview periods and the current period are already complete.
             if start_utc > target and (is_windowed or len(timeline) >= 12):
                 break
             raise ValueError(

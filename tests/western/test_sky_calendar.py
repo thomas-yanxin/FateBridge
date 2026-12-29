@@ -28,7 +28,6 @@ def test_sky_calendar_2026_eclipses_equinox_and_mercury_station(
     assert out["events_total_count"] == len(events)
     assert out["events_truncated"] is False
 
-    # 2026-02-17 Annular solar eclipse in Aquarius (~28 deg).
     solar_eclipses = [
         e
         for e in events
@@ -39,7 +38,6 @@ def test_sky_calendar_2026_eclipses_equinox_and_mercury_station(
     assert solar_eclipses[0]["eclipse_kind"] == "annular"
     assert solar_eclipses[0]["sign"] == "aquarius"
 
-    # 2026-03-03 Total lunar eclipse in Virgo (~12 deg).
     lunar_eclipses = [
         e
         for e in events
@@ -50,7 +48,6 @@ def test_sky_calendar_2026_eclipses_equinox_and_mercury_station(
     assert lunar_eclipses[0]["eclipse_kind"] == "total"
     assert lunar_eclipses[0]["sign"] == "virgo"
 
-    # Vernal equinox Sun ingress into Aries matches solar_terms_for_year within 60s.
     sun_aries = [
         e
         for e in events
@@ -69,7 +66,6 @@ def test_sky_calendar_2026_eclipses_equinox_and_mercury_station(
     ingress_dt = datetime.fromisoformat(sun_aries[0]["at_utc"].replace("Z", "+00:00"))
     assert abs((ingress_dt - spring_dt).total_seconds()) < 60.0
 
-    # Mercury retrograde station in late Feb 2026 and direct station in late Mar 2026.
     merc_stations = [
         e for e in events if e["event_type"] == "station" and e["body"] == "mercury"
     ]

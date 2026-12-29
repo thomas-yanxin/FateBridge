@@ -143,7 +143,6 @@ HOUSE_SYSTEM_SPECS_BY_OFFLINE_CODE: dict[int, HouseSystemSpec] = {
     if spec.offline_code is not None
 }
 
-# Internal Swiss Ephemeris letter -> (offline numeric code 0..8 or None, canonical key, Chinese label).
 HOUSE_SYSTEM_LETTER_INFO: dict[str, tuple[int | None, HouseSystem, str]] = {
     spec.letter: (spec.public_code, spec.key, spec.label_zh)
     for spec in HOUSE_SYSTEM_SPECS

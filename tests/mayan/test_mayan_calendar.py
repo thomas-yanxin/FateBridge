@@ -99,7 +99,6 @@ def test_feb29_hunab_ku_leap_day_policy() -> None:
     assert isinstance(year_bearer, dict)
     assert year_bearer["kin"] == dreamspell_kin_for_date(2023, 7, 26)
 
-    # Classic Maya still advances normally across Feb 28 -> Feb 29 -> Mar 1
     c28 = classic_maya_for_date(2024, 2, 28)
     c29 = classic_maya_for_date(2024, 2, 29)
     c01 = classic_maya_for_date(2024, 3, 1)
@@ -204,7 +203,6 @@ def test_classic_maya_gmt_584283_2012_12_21_and_calendar_round() -> None:
 
 
 def test_timing_solar_return_and_52_year_destiny_cycle() -> None:
-    # Born 1990-05-15; analyzed on 2026-07-26 (after 2026 birthday -> age 36)
     res_after = build_mayan_calendar_result(
         birth_year=1990,
         birth_month=5,
@@ -226,7 +224,6 @@ def test_timing_solar_return_and_52_year_destiny_cycle() -> None:
     assert sr["kin"] == dreamspell_kin_for_date(2026, 5, 15)
     assert sr["relation_to_natal_kin"]["same_earth_family"] is True  # type: ignore[index]
 
-    # Analyzed before birthday -> active birthday year is 2025 (age 35)
     res_before = build_mayan_calendar_result(
         birth_year=1990,
         birth_month=5,
@@ -244,12 +241,10 @@ def test_timing_solar_return_and_52_year_destiny_cycle() -> None:
     assert len(cycle) == 52
     assert cycle[0]["kin"] == res_after["natal"]["dreamspell"]["kin"]  # type: ignore[index]
     assert cycle[36]["kin"] == sr["kin"]
-    # 52-year periodicity: year 52 repeats natal kin
     assert dreamspell_kin_for_date(1990 + 52, 5, 15) == cycle[0]["kin"]
 
 
 def test_compatibility_combined_kin_oracle_roles_and_distances() -> None:
-    # 2013-07-26 (Kin 164) and 2012-12-21 (Kin 207)
     res = calculate_mayan_calendar(
         birth_year=2013,
         birth_month=7,
@@ -267,7 +262,6 @@ def test_compatibility_combined_kin_oracle_roles_and_distances() -> None:
     assert compat["same_seal"] is False
     assert compat["same_color"] is False
 
-    # Occult pair check: Kin 164 (2013-07-26) + Kin 97 (261 - 164 = 97 -> 2013-05-20)
     d1 = date(2013, 7, 26) - timedelta(days=67)
     assert dreamspell_kin_for_date(d1.year, d1.month, d1.day) == 97
     occult_res = calculate_mayan_calendar(
@@ -286,17 +280,14 @@ def test_compatibility_combined_kin_oracle_roles_and_distances() -> None:
 
 
 def test_request_validation_and_feb29_timing() -> None:
-    # Invalid calendar date rejected
     with pytest.raises(ValidationError):
         MayanCalendarRequest(birth_year=2025, birth_month=2, birth_day=29)
 
-    # Incomplete analysis date rejected
     with pytest.raises(ValidationError):
         MayanCalendarRequest(
             birth_year=1990, birth_month=5, birth_day=15, analysis_year=2026
         )
 
-    # Conflicting analysis_datetime vs analysis_year/month/day rejected
     with pytest.raises(ValidationError):
         MayanCalendarRequest(
             birth_year=1990,
@@ -308,13 +299,11 @@ def test_request_validation_and_feb29_timing() -> None:
             analysis_datetime="2026-07-27T12:00:00+08:00",
         )
 
-    # Incomplete person2 date rejected
     with pytest.raises(ValidationError):
         MayanCalendarRequest(
             birth_year=1990, birth_month=5, birth_day=15, person2_birth_year=1992
         )
 
-    # Direct service invalid date raises ParameterError; SDK run returns shared validation_error envelope
     import fatebridge
     from fatebridge.utils.errors import ParameterError
 
@@ -327,7 +316,6 @@ def test_request_validation_and_feb29_timing() -> None:
     assert invalid_res["status_code"] == 422
     assert invalid_res["retryable"] is False
 
-    # Feb 29 birth + timing works cleanly (uses actual birthday year 2026 -> age 26)
     feb29_timing = calculate_mayan_calendar(
         birth_year=2000,
         birth_month=2,
@@ -385,7 +373,6 @@ def test_tool_spec_strict_validation_omit_views_audit_and_snake_case(
     payload = default_outcome.payload
     _assert_strict_snake_case_keys(payload)
 
-    # Default omits destiny_cycle_52_years and Tier-2 audit provenance
     assert "natal" in payload
     assert "timing" in payload
     assert "compatibility" in payload
@@ -393,7 +380,6 @@ def test_tool_spec_strict_validation_omit_views_audit_and_snake_case(
     assert "provenance" not in payload
     assert "destiny_cycle" in payload["run_metadata"]["omitted_views"]  # type: ignore[index]
 
-    # include=["destiny_cycle", "audit"] restores both losslessly
     expanded = run_tool(
         spec,
         {"birth_year": 2013, "birth_month": 7, "birth_day": 26},
@@ -404,7 +390,6 @@ def test_tool_spec_strict_validation_omit_views_audit_and_snake_case(
     assert expanded.payload["provenance"]["gmt_correlation_constant"] == 584283  # type: ignore[index]
     _assert_strict_snake_case_keys(expanded.payload)
 
-    # fields projection works cleanly alongside analysis_year/month/day
     projected = run_tool(
         spec,
         {
@@ -427,8 +412,6 @@ def test_tool_spec_strict_validation_omit_views_audit_and_snake_case(
 def test_dreamspell_chromatics_clans_time_cells_pulsars_and_classic_year_bearer() -> (
     None
 ):
-    # Chromatic #1: Kin 5..9 (Red Blood), #2: Kin 10..14 (White Truth),
-    # #3: Kin 15..19 (Blue Sky), #52: Kin 260..4 (Yellow Fire)
     k5 = dreamspell_signature_from_kin(5)
     assert k5["chromatic"] == {
         "number": 1,
@@ -472,7 +455,6 @@ def test_dreamspell_chromatics_clans_time_cells_pulsars_and_classic_year_bearer(
     assert k4["chromatic"]["clan"] == "fire"  # type: ignore[index]
     assert k4["harmonic"]["time_cell"] == "input"  # type: ignore[index]
 
-    # Classic Maya Year Bearers must always fall in {ik, manik, eb, kaban}
     for yr in (2012, 2013, 2014, 2015, 2026):
         cm = classic_maya_for_date(yr, 8, 1)
         yb = cm["year_bearer"]

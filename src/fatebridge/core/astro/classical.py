@@ -461,7 +461,6 @@ def _build_classical_layer(
         for house in houses
         if houses_resolved and house.get("sign") is not None
     }
-    # The Fortune marker is the physical ascendant, even in whole-sign houses.
     if ascendant is not None:
         lons["asc"] = ascendant
     for house in houses:

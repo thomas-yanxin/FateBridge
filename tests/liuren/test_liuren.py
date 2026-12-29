@@ -71,7 +71,6 @@ def test_720_boards_exhaustive_invariants_and_classic_cases() -> None:
 
 
 def test_wuchen_wuxu_fanyin_zhuixia_oracle() -> None:
-    # 戊辰 / 戊戌 shift=6 (巳加亥): lesson 2 is 巳下贼上, Fanyin with same day_stem/earth
     sky_shift6 = {
         b: EARTHLY_BRANCHES[(i + 6) % 12] for i, b in enumerate(EARTHLY_BRANCHES)
     }
@@ -83,7 +82,6 @@ def test_wuchen_wuxu_fanyin_zhuixia_oracle() -> None:
 
 
 def test_shehai_method_and_harm_include_terminal_flags() -> None:
-    # Check both shehai_method options work cleanly across all 720 boards
     total_depth = 0
     total_mz = 0
     for day_gz in SEXAGENARY_CYCLE:
@@ -102,7 +100,6 @@ def test_shehai_method_and_harm_include_terminal_flags() -> None:
     assert total_depth == 720
     assert total_mz > 0
 
-    # Specifically check terminal inclusion difference when harm_include_terminal toggles
     diffs = 0
     for day_gz in SEXAGENARY_CYCLE:
         for shift in range(12):
@@ -163,7 +160,6 @@ def test_diurnal_mode_sunrise_sunset_and_solar_longitude_general() -> None:
     )
     assert board_night["meta"]["is_diurnal"] is False
 
-    # Missing coordinates must fail cleanly for sunrise_sunset
     seed_no_coords = build_analysis_seed(
         analysis_year=2024,
         analysis_month=5,
@@ -247,14 +243,12 @@ def test_liuren_english_keys_empty_dicts_and_yearly_window_filtering() -> None:
     }
     opts = ExecutionOptions(as_of="2026-10-22T12:00:00+08:00")
 
-    # Unbounded default: empty annual_timeline and <= 10 KB
     req_default = spec.request_model.model_validate(base)
     raw_default = execute_with_receipt(spec, req_default, options=opts)
     out_default = deliver_response(raw_default, spec=spec, request=req_default)
     assert out_default["runyear"]["annual_timeline"] == []
     assert len(json.dumps(out_default, ensure_ascii=False).encode("utf-8")) <= 10240
 
-    # Windowed query [2026-01-01, 2028-12-31]
     w_start, w_end = "2026-01-01", "2028-12-31"
     req_win = spec.request_model.model_validate(
         {**base, "window_start": w_start, "window_end": w_end}

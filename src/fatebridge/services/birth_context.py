@@ -316,8 +316,7 @@ def _window_civil_probes(
             probes.append(after)
 
     if use_true_solar_time and longitude is not None:
-        # Coarse 10-min UTC sampling within every DST preimage span, refined to 1-min
-        # resolution whenever day pillar changes so no minute (e.g. 22:51) can vanish.
+
         def _day_p_at(dt: datetime) -> str:
             return "".join(
                 _three_pillars_at_local_instant(

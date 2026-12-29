@@ -70,8 +70,6 @@ class _KernelSun:
     def __init__(self, path: Path, signature: tuple[int, ...]) -> None:
         erfa, jplephem, np, SPK = _import_spk_dependencies()
         self.path, self.signature, self.erfa = path, signature, erfa
-        # Report modules actually loaded for this kernel, even if a separate
-        # installer changes distribution metadata while this process runs.
         self.dependencies = {
             "jplephem": str(jplephem.__version__),
             "pyerfa": str(erfa.__version__),
@@ -100,7 +98,6 @@ class _KernelSun:
             if isinstance(error, EphemerisSourceError):
                 raise
             raise EphemerisSourceError("solar_spk_invalid") from error
-        # Eviction must not close a kernel still held by another active root.
         self._finalizer = weakref.finalize(self, self.kernel.close)
 
     def check_unchanged(self) -> None:

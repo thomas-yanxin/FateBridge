@@ -10,13 +10,8 @@ import fatebridge
 from fatebridge.core.fengshui.directions import classify_facing_band
 from fatebridge.core.public_output import AUDIT_VIEW_NAME
 from fatebridge.services.tool_catalog import get_spec
-from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import lookup_place
 from tests.support.budget import compact_json_bytes
-
-# ---------------------------------------------------------------------------
-# 1. Civil Clocks, DST, Leap Seconds & Ephemeris Honesty
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -121,7 +116,6 @@ def test_leap_second_60_supported_consistently(
         assert ":60" in str(res["person_info"]["birth_datetime"])
         assert ":60" in str(res["person_info"]["utc_datetime"])
 
-    # Polar + leap second combination remains consistent and honestly qualified.
     if tool_name == "vedic_chart":
         polar_leap = fatebridge.run(
             "vedic_chart",
@@ -186,11 +180,6 @@ def test_suzhan_and_election_handle_dst_transitions() -> None:
         include=["candidate_windows"],
     )
     assert len(election["candidate_windows"]) == 4
-
-
-# ---------------------------------------------------------------------------
-# 2. Chinese Calendar, BaZi, Ziwei & Divination Precision
-# ---------------------------------------------------------------------------
 
 
 def test_bazi_daily_hourly_ziwei_unknown_hour_and_los_angeles_lunar() -> None:
@@ -444,11 +433,6 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
     assert isinstance(sanshi_ok, dict)
 
 
-# ---------------------------------------------------------------------------
-# 3. Western & Jyotish Precision
-# ---------------------------------------------------------------------------
-
-
 def test_western_and_jyotish_precision_invariants() -> None:
     narrow = fatebridge.run(
         "transit_chart",
@@ -564,11 +548,6 @@ def test_western_and_jyotish_precision_invariants() -> None:
     assert pd_eq["coordinate_system"] != pd_al["coordinate_system"]
 
 
-# ---------------------------------------------------------------------------
-# 4. Fengshui Fractions, Boundaries & Schema Discovery
-# ---------------------------------------------------------------------------
-
-
 def test_fengshui_direction_and_period_invariants() -> None:
     band = classify_facing_band(64.49999999999999)
     assert band["facing_subband"] == "jianxiang_lower"
@@ -613,11 +592,6 @@ def test_fengshui_direction_and_period_invariants() -> None:
         len(json.dumps(get_spec("fengshui_assess").output_model.model_json_schema()))
         < 6_000
     )
-
-
-# ---------------------------------------------------------------------------
-# 5. Mayan & Life Numerology
-# ---------------------------------------------------------------------------
 
 
 def test_mayan_and_numerology_boundary_invariants() -> None:
@@ -689,11 +663,6 @@ def test_mayan_and_numerology_boundary_invariants() -> None:
     assert "warnings" in n_mixed["run_metadata"]
 
 
-# ---------------------------------------------------------------------------
-# 6. Discovery, Warnings Propagation, Place Lookup, Psychometrics & Delivery
-# ---------------------------------------------------------------------------
-
-
 def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
     assert "western_return" in {
         t["tool"] for t in fatebridge.discover(q="日返")["tools"]
@@ -708,10 +677,8 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
         for t in fatebridge.discover(intent="timing", tradition="bazi")["tools"]
     }
     assert "bazi_timing" in bazi_timing_structured
-    # Natural-language horizon phrase does not trigger hardcoded monthly-tool boosting.
     assert fatebridge.discover(q="未来半年")["matched_count"] == 0
 
-    # Warnings preserved under fields projection
     st = fatebridge.run(
         "solar_terms_for_year",
         {"analysis_year": 2026, "jieqis": ["无效"]},
@@ -748,20 +715,17 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
     )
     assert "error_code" not in lt_ok and "year_ganzhi" in lt_ok
 
-    # Place lookup truncation honesty
     sp = lookup_place("Springfield", limit=1)
     assert sp["status"] == "ambiguous"
     assert len(sp["candidates"]) == 1
     assert sp["candidates_total_count"] > 1
     assert sp["candidates_truncated"] is True
 
-    # Psychometrics top-level response_scale
     for scale_tool in ("ipip_big_five", "romantic_competence", "enneagram"):
         li = fatebridge.run(scale_tool, {"action": "list_items"})
         assert "response_scale" in li
         assert set(li["response_scale"]) == {"1", "2", "3", "4", "5"}
 
-    # Enneagram all-tied <= 10,240 B by default, full ties via include=["tie_candidates"]
     tied_en = fatebridge.run(
         "enneagram", {"responses": {str(i): 3 for i in range(1, 46)}}
     )
@@ -773,7 +737,6 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
     )
     assert len(tied_full["candidate_profiles"]) == 9
 
-    # Astrocartography default <= 10,240 B & audit restores telemetry
     acg_example = fatebridge.discover(tool="astrocartography", detail="full")["tools"][
         0
     ]["example_input"]

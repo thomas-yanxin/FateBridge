@@ -174,7 +174,6 @@ FLOWING_STAR_ZH_TO_EN: dict[str, str] = {
     "官府": "guanfu",
 }
 
-# Default 10-stem SiHua table (iztro 2.5.8 / 钦天四化)
 ZIWEI_SIHUA_RULES: dict[str, dict[str, str]] = {
     "甲": {"lu": "廉贞", "quan": "破军", "ke": "武曲", "ji": "太阳"},
     "乙": {"lu": "天机", "quan": "天梁", "ke": "紫微", "ji": "太阴"},
@@ -215,7 +214,6 @@ COMPATIBILITY_VARIANTS = {
     "ziwei_doushu_xd2": "XD2",
 }
 
-# star name -> 12 brightness values (寅-indexed); None = not applicable.
 IZTRO_STAR_BRIGHTNESS: dict[str, list[str | None]] = {
     "紫微": ["旺", "旺", "得", "旺", "庙", "庙", "旺", "旺", "得", "旺", "平", "庙"],
     "天机": ["得", "旺", "利", "平", "庙", "陷", "得", "旺", "利", "平", "庙", "陷"],

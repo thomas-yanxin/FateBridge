@@ -20,7 +20,7 @@ def test_every_equal_sector_boundary_and_neighbor_has_the_exact_input_identity(
     count: int,
 ) -> None:
     with localcontext() as context:
-        context.prec = 1200  # Also retain the subnormal neighbor just below0.
+        context.prec = 1200
         for boundary in range(count + 1):
             value = 360 * boundary / count
             for longitude in (

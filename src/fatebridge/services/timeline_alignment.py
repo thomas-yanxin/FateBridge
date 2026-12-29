@@ -973,7 +973,6 @@ def calculate_cross_tradition_timeline(
             included.append(trad)
             continue
 
-        # Western, Vedic, Guolao handling for birth_time_window vs timed vs unknown
         if birth_time_window is not None:
             missing_win_astro: list[JsonValue] = []
             if not eff_tz:
@@ -1196,7 +1195,6 @@ def calculate_cross_tradition_timeline(
             )
             continue
 
-        # Western, Vedic, Guolao all require a known birth time & resolved timezone
         missing_astro: list[JsonValue] = []
         if birth_time_unknown or birth_hour is None:
             missing_astro.append("birth_hour")

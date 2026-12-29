@@ -59,7 +59,7 @@ def test_kongwang_strips_display_suffix_and_checks_sida_nayin() -> None:
         "year": ("甲", "子"),
         "month": ("丙", "寅"),
         "day": ("甲", "子"),
-        "hour": ("壬", "辰"),  # 长流水 (water NaYin)
+        "hour": ("壬", "辰"),
     }
     profile = build_shensha_profile(pillars=pillars, gender="male")
     kw = profile["kongwang"]
@@ -75,7 +75,6 @@ def test_kongwang_strips_display_suffix_and_checks_sida_nayin() -> None:
     assert entries["日柱空亡"] == "戌亥空"
     assert entries["年柱空亡"] == "戌亥空"
 
-    # 甲寅旬 (子丑空) -> metal missing; 庚午(路旁土), 辛巳(白蜡金 -> hour triggers)
     metal_pillars = {
         "year": ("庚", "午"),
         "month": ("己", "卯"),
@@ -94,9 +93,9 @@ def test_kongwang_strips_display_suffix_and_checks_sida_nayin() -> None:
 
 def test_compatibility_six_harm_and_peach_blossom_union() -> None:
     p1 = {
-        "year": ("甲", "申"),  # 桃花=酉
+        "year": ("甲", "申"),
         "month": ("丙", "寅"),
-        "day": ("甲", "子"),  # 子未害
+        "day": ("甲", "子"),
         "hour": ("庚", "午"),
     }
     p2 = {
@@ -108,7 +107,6 @@ def test_compatibility_six_harm_and_peach_blossom_union() -> None:
     synergy = analyze_day_pillar_synergy(p1, p2)
     assert synergy["branch_six_harm"] is True
 
-    # Year branch 申 -> 酉; Day branch 寅 -> 卯; BOTH must match p2's year(酉) & month(卯)
     p1_both = {
         "year": ("甲", "申"),
         "month": ("丙", "寅"),
@@ -125,7 +123,6 @@ def test_compatibility_six_harm_and_peach_blossom_union() -> None:
 
 
 def test_timing_uncertainty_dayun_info_real_nominal_age_and_zi_policy() -> None:
-    # Active Dayun populates period & pillar from dayun_info
     adult = PersonInfo(
         name="adult",
         gender="male",
@@ -150,7 +147,6 @@ def test_timing_uncertainty_dayun_info_real_nominal_age_and_zi_policy() -> None:
     assert dayun_cand["period"] is not None
     assert dayun_cand["pillar"] is not None
 
-    # Pre-Dayun computes real nominal_age (2025-05-15 -> 2026-06-15 = age 1 -> 虚岁 2)
     kid = PersonInfo(
         name="kid",
         gender="male",
@@ -202,14 +198,13 @@ def test_shensha_tui_shen_tables_new_stars_and_three_pillar_mode() -> None:
     assert CI_GUAN_PILLARS["癸"] == "丙子"
     assert HONG_YAN_TARGETS["乙"] == "申"
 
-    # 3-pillar mode computes all 9 day/month/year-valid stars, omits hour-only stars
     three_pillars = {
         "year": ("庚", "辰"),
         "month": ("戊", "寅"),
         "day": (
             "庚",
             "辰",
-        ),  # 魁罡, 日支申为丧门/吊客? 辰+2=午(丧门), 辰-2=寅(吊客 -> month!)
+        ),
     }
     p3 = build_shensha_profile(pillars=three_pillars, gender="male")
     labels_3 = {row["label"] for row in p3["natal_entries"]}
@@ -233,12 +228,11 @@ def test_shensha_tui_shen_tables_new_stars_and_three_pillar_mode() -> None:
     triggered_3 = {row["label"] for row in p3["triggered_natal"]}
     assert {"魁罡", "年支吊客"} <= triggered_3
 
-    # 4-pillar mode hits 金神 (乙丑时) and 天赦日 (春戊寅日) and 孤鸾煞 (乙巳日)
     four_pillars = {
         "year": ("甲", "子"),
         "month": ("丙", "寅"),
-        "day": ("戊", "寅"),  # 春戊寅 = 天赦日; 甲子年阳男元辰 = 未
-        "hour": ("乙", "丑"),  # 乙丑时 = 金神
+        "day": ("戊", "寅"),
+        "hour": ("乙", "丑"),
     }
     p4 = build_shensha_profile(pillars=four_pillars, gender="male")
     triggered_4 = {row["label"]: row["hits"] for row in p4["triggered_natal"]}
@@ -252,7 +246,6 @@ def test_strength_diaohou_double_roots_and_pattern_reconciliation() -> None:
     assert DIAOHOU_TABLE["壬"]["酉"] == ("甲", ())
     assert DIAOHOU_TABLE["癸"]["亥"] == ("庚", ("辛", "丙", "戊"))
 
-    # Double-root charts rescued to strong
     for ps in (
         ("癸丑", "戊午", "丙午", "壬辰"),
         ("戊辰", "辛酉", "丙午", "癸巳"),
@@ -266,7 +259,6 @@ def test_strength_diaohou_double_roots_and_pattern_reconciliation() -> None:
         res = analyze_elements_and_structure(pillars)
         assert res["day_master"]["strength"] == "strong", ps
 
-    # Reference annotations accuracy >= 102/123
     ref_path = (
         Path(__file__).resolve().parents[2]
         / "src"
@@ -291,7 +283,6 @@ def test_strength_diaohou_double_roots_and_pattern_reconciliation() -> None:
     )
     assert agreed >= 102, f"expected >= 102/{len(known)}, got {agreed}"
 
-    # No contradiction between dominant_structure and top-level favorable/avoid elements
     zheng_guan_formed = {
         "year": ("戊", "辰"),
         "month": ("庚", "申"),
@@ -310,7 +301,6 @@ def test_strength_diaohou_double_roots_and_pattern_reconciliation() -> None:
     assert isinstance(sp["tiaohou_elements"], list) and sp["tiaohou_elements"]
     assert isinstance(sp["tongguan_elements"], list)
 
-    # 通关用神: Water-Fire clash (壬子 丙午 癸亥 丁巳) mediated by Wood
     clash_chart = {
         "year": ("壬", "子"),
         "month": ("丙", "午"),
@@ -320,7 +310,6 @@ def test_strength_diaohou_double_roots_and_pattern_reconciliation() -> None:
     res_tg = analyze_elements_and_structure(clash_chart)
     assert "wood" in res_tg["structure_profile"]["tongguan_elements"]
 
-    # Strict output validation on bazi_birth_chart
     spec = SPECS["bazi_birth_chart"]
     req = spec.request_model(
         birth_year=1990,
@@ -336,7 +325,6 @@ def test_strength_diaohou_double_roots_and_pattern_reconciliation() -> None:
 
 
 def test_lunar_calendar_uses_civil_utc8_while_tst_governs_ganzhi() -> None:
-    # 2024-02-10 00:10 Asia/Shanghai (UTC+8) = 正月初一, while 60°E TST is 2024-02-09 (癸卯日)
     nongli = calculate_nongli_time(
         analysis_year=2024,
         analysis_month=2,
@@ -383,14 +371,12 @@ def test_china_dst_civil_clock_advisory() -> None:
     assert summary["civil_clock_advisory"]["code"] == "china_dst_active_in_civil_clock"
     assert "china_dst_active_in_civil_clock" in summary["resolution_advisory"]
 
-    # When TST is enabled, DST is subtracted so advisory is not emitted
     dst_tst = dst_civil.model_copy(
         update={"use_true_solar_time": True, "birth_longitude": 116.4}
     )
     summary_tst = normalize_birth_time(dst_tst).as_dict()
     assert "civil_clock_advisory" not in summary_tst
 
-    # Check bazi_birth_chart strict validation preserves advisory
     res = calculate_bazi_birth(dst_civil)
     assert (
         res["person_info"]["time_adjustment"]["civil_clock_advisory"]["code"]
@@ -450,7 +436,6 @@ def test_compatibility_requests_validation_and_descriptions() -> None:
 
 
 def test_fanyin_tomb_indicators_xiaoyun_lichun_and_multiyear_jieqi() -> None:
-    # fanyin + tomb_clash (辰戌) + tomb_combination (子丑)
     natal = {
         "year": ("甲", "子"),
         "month": ("丙", "辰"),
@@ -488,7 +473,6 @@ def test_fanyin_tomb_indicators_xiaoyun_lichun_and_multiyear_jieqi() -> None:
     rule_ids = {r["rule_id"] for r in timing_ix["relations"]}
     assert {"fanyin", "tomb_clash", "tomb_combination"} <= rule_ids
 
-    # Pre-立春 xiaoyun_timeline uses BaZi year (2024, not 2025)
     pre_lichun_pillars = {
         "year": ("甲", "辰"),
         "month": ("丁", "丑"),
@@ -505,7 +489,6 @@ def test_fanyin_tomb_indicators_xiaoyun_lichun_and_multiyear_jieqi() -> None:
     assert dy["status"] == "before_dayun"
     assert dy["xiaoyun_timeline"][0]["year"] == 2024
 
-    # Multi-year solar_terms in solar_term_timeline
     adult = PersonInfo(
         name="jq",
         gender="male",

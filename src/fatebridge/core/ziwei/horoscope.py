@@ -358,7 +358,6 @@ def _birthday_partition_intervals(
             )
         return pre_ivs, post_ivs
 
-    # Rollback crosses midnight / 23:00 boundary: scan UTC transition region exactly.
     from fatebridge.utils.timezones import _tzif_transition_utc_instants
 
     s_utc = span_start.astimezone(timezone.utc)
@@ -567,7 +566,6 @@ def _solar_birthday_in_year(solar_year: int, birth_eff_date: date) -> date:
     try:
         return date(solar_year, birth_eff_date.month, birth_eff_date.day)
     except ValueError:
-        # Feb 29 in non-leap year: (month, day) >= (2, 29) triggers on March 1.
         return date(solar_year, 3, 1)
 
 
@@ -1502,7 +1500,6 @@ def build_ziwei_horoscope(
     doujun_branch = compute_doujun_branch(
         target_year_branch, natal_month, chart["hour_branch"]
     )
-    doujun_index = ZIWEI_BRANCH_SEQUENCE.index(doujun_branch)
 
     exact_bazi_year: int | None = None
     exact_month_ordinal: int | None = None

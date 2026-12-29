@@ -17,8 +17,6 @@ from fatebridge.core.ephemeris_runtime import (
 
 @pytest.fixture(autouse=True)
 def preserve_configured_path(monkeypatch):
-    # Unit tests mock set_ephe_path; their fake paths must not become the path
-    # that later real calculations restore after a temporary native path change.
     monkeypatch.setattr(
         ephemeris_runtime, "_configured_path", ephemeris_runtime._configured_path
     )
@@ -96,8 +94,6 @@ def test_nonempty_env_is_reported_as_the_library_override(
     monkeypatch.setenv("SE_EPHE_PATH", "/env/ephe")
     monkeypatch.setattr(ephemeris_runtime, "default_ephe_dir", lambda: "/proj/ephe")
 
-    # The real C library ignores the explicit argument when the env is nonempty.
-    # Report its actual selection rather than only what a mock setter received.
     assert configure_ephemeris_path("/explicit/ephe") == "/env/ephe"
     assert captured["path"] == "/env/ephe"
 
@@ -119,7 +115,6 @@ def test_default_ephe_dir_ignores_empty_dir(
     (tmp_path / "ephe").mkdir()
     monkeypatch.setattr(ephemeris_runtime, "PROJECT_ROOT", tmp_path)
 
-    # A directory with no .se1 files must not mask the Moshier fallback.
     assert ephemeris_runtime.default_ephe_dir() is None
 
 
@@ -274,4 +269,4 @@ def test_time_scale_conversion_succeeds_as_first_call_in_fresh_thread(
         value = pool.submit(
             ephemeris_runtime.ephemeris_call, "deltat_ex", 2451545.0, swe.FLG_SWIEPH
         ).result()
-    assert 60 < value * 86400 < 70  # J2000 Delta-T, seconds, not a placeholder.
+    assert 60 < value * 86400 < 70

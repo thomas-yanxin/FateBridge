@@ -39,11 +39,9 @@ def test_vedic_dst_spring_forward_window_stays_inside_window() -> None:
     vc = fb.run("vedic_chart", kwargs, include=["*"])
     assert vc["evaluated_instants"]
     for inst in vc["evaluated_instants"]:
-        # Only valid preimages inside 03:00..03:10-04:00 (not 03:25 or 03:55).
         assert "T03:0" in inst or "T03:10:00" in inst, vc["evaluated_instants"]
     assert [c["name"] for c in vc["moon_nakshatra_candidates"]] == ["Anuradha"]
 
-    # Pre-gap window ending right at DST cut must include valid preimage end (01:59:59).
     pre_gap = fb.run(
         "vedic_chart",
         {
@@ -158,7 +156,6 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
     assert "reflector" in refl["type_candidates"]
     assert "lunar_no_inner_authority" in refl["authority_candidates"]
 
-    # Adaptive bisection must never cross disconnected DST folds.
     dst_fold = fb.run(
         "human_design",
         {
@@ -170,7 +167,6 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
     )
     assert dst_fold["sample_count"] == 4
 
-    # NY spring-forward gap window (02:26-03:10) must match valid preimage interval (03:00-03:10).
     sf_gap = fb.run(
         "human_design",
         {
@@ -192,7 +188,6 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
     assert sf_gap["invariant_channels"] == sf_valid["invariant_channels"]
     assert "30-41" not in sf_gap["invariant_channels"]
 
-    # Explicit birth_utc_offset on the same spring-forward window must still sample >= 5 times.
     sf_off = fb.run(
         "human_design",
         {
@@ -207,7 +202,6 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
     assert 41 not in sf_off["invariant_gates"]
     assert "30-41" not in sf_off["invariant_channels"]
 
-    # Windowed invalid timezone must return structured birth_timezone issue.
     bad_tz = fb.run(
         "human_design",
         {
@@ -286,7 +280,6 @@ def test_psychometrics_coverage_preserves_insufficient_items() -> None:
         ],
     )
     assert single["status"] == "insufficient_items"
-    # Pinned single-scale contract (tests/unit/test_cross_tradition_bridges_and_context.py:304).
     assert single["coverage"]["requested_analysis_status"] == "partial"
 
     comp = fb.run(

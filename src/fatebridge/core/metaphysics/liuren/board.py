@@ -378,7 +378,6 @@ def build_liuren_board(
     style_basis = f"依九宗门取{style}，发用为{transmission_branches[0]}。"
     style_detail_basis = f"细课体{style_detail}，取传法为{transmission_method}。"
 
-    initial_branch = transmission_branches[0]
     transmission_labels = ["initial", "middle", "final"]
     transmission_payload: dict[str, Any] = {"method": transmission_method}
     dun_stems = xun_dun_stems(day_ganzhi)

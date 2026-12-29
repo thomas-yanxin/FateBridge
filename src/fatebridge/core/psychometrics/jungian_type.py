@@ -88,10 +88,7 @@ def _bipolar(
     )
 
 
-# Original 32-item bipolar 1..5 scale grounded in the Jungian 4-dichotomy framework.
-# Each axis has 4 forward (+1: 1=low_pole, 5=high_pole) and 4 reverse (-1: 1=high_pole, 5=low_pole) items.
 JUNGIAN_ITEMS: tuple[ScaleItem, ...] = (
-    # Round 1
     _bipolar(
         1,
         "ie",
@@ -128,7 +125,6 @@ JUNGIAN_ITEMS: tuple[ScaleItem, ...] = (
         "偏好确定周密的计划",
         "偏好灵活随性的开放状态",
     ),
-    # Round 2
     _bipolar(
         5,
         "ie",
@@ -165,7 +161,6 @@ JUNGIAN_ITEMS: tuple[ScaleItem, ...] = (
         "随事态发展灵活调整",
         "严格遵循既定日程",
     ),
-    # Round 3
     _bipolar(
         9,
         "ie",
@@ -202,7 +197,6 @@ JUNGIAN_ITEMS: tuple[ScaleItem, ...] = (
         "倾向尽早敲定事项",
         "倾向保留更多选择余地",
     ),
-    # Round 4
     _bipolar(
         13,
         "ie",
@@ -239,7 +233,6 @@ JUNGIAN_ITEMS: tuple[ScaleItem, ...] = (
         "习惯灵感突击式推进工作",
         "习惯按稳定计划节奏推进",
     ),
-    # Round 5
     _bipolar(
         17,
         "ie",
@@ -276,7 +269,6 @@ JUNGIAN_ITEMS: tuple[ScaleItem, ...] = (
         "将环境整理得井然有序",
         "保持环境松弛随性",
     ),
-    # Round 6
     _bipolar(
         21,
         "ie",
@@ -313,7 +305,6 @@ JUNGIAN_ITEMS: tuple[ScaleItem, ...] = (
         "在临近截止时仍能灵活应变",
         "习惯远早于截止期完成任务",
     ),
-    # Round 7
     _bipolar(
         25,
         "ie",
@@ -350,7 +341,6 @@ JUNGIAN_ITEMS: tuple[ScaleItem, ...] = (
         "喜欢逐项勾选待办清单",
         "喜欢顺着兴趣自由探索支线",
     ),
-    # Round 8
     _bipolar(
         29,
         "ie",
@@ -449,13 +439,11 @@ def _grant_function_stack(type_code: str) -> list[JsonValue]:
     aux_att = "i" if dom_att == "e" else "e"
 
     if jp == "J":
-        # J types extravert their judging function (T/F) and introvert perceiving (S/N).
         if ie == "E":
             dom_letter, aux_letter = tf, sn
         else:
             dom_letter, aux_letter = sn, tf
     else:
-        # P types extravert their perceiving function (S/N) and introvert judging (T/F).
         if ie == "E":
             dom_letter, aux_letter = sn, tf
         else:

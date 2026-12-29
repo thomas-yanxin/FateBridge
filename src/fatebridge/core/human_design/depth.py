@@ -117,7 +117,6 @@ def line_fixings(activations: dict[str, list[dict[str, Any]]]) -> list[dict[str,
                 "exaltation": [],
                 "detriment": [],
             }
-            # Nodes can be fixed as recipients, never as donor planets (Grassinger 1997).
             for role in triggers:
                 planets = {polarity[role + "_planet"]} - {None}
                 planets.update(

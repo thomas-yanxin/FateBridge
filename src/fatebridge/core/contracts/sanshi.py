@@ -97,7 +97,6 @@ from fatebridge.utils.data import (
     branch_element_text,
     kongwang_for_ganzhi,
     rotate_sequence,
-    sexagenary_index_for,
     stem_element_text,
     xun_head_for_ganzhi,
 )

@@ -14,7 +14,6 @@ from pydantic import ValidationError
 import fatebridge
 from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.execution import run_tool
-from fatebridge.application.response_delivery import deliver_response
 from fatebridge.cli import run as cli_run
 from fatebridge.core.requests.base import (
     BRANCH_TO_ZH,
@@ -43,7 +42,6 @@ class _WindowedRequest(TimeWindowMixin):
 
 
 def test_overlaps_window_and_time_window_mixin_contracts() -> None:
-    # Inclusive date-only bounds include intra-day instants on end date.
     assert overlaps_window(
         "2026-03-15T14:30:00Z",
         "2026-03-15T18:00:00Z",
@@ -63,27 +61,24 @@ def test_overlaps_window_and_time_window_mixin_contracts() -> None:
         "2026-03-17",
     )
 
-    # Timezone offset normalization (+08:00 vs UTC).
     assert overlaps_window(
-        "2026-03-15T16:30:00+08:00",  # 08:30Z
-        "2026-03-15T18:30:00+08:00",  # 10:30Z
+        "2026-03-15T16:30:00+08:00",
+        "2026-03-15T18:30:00+08:00",
         "2026-03-15T09:00:00Z",
         "2026-03-15T10:00:00Z",
     )
     assert not overlaps_window(
-        "2026-03-15T16:30:00+08:00",  # 08:30Z
-        "2026-03-15T17:00:00+08:00",  # 09:00Z
+        "2026-03-15T16:30:00+08:00",
+        "2026-03-15T17:00:00+08:00",
         "2026-03-15T09:00:01Z",
         "2026-03-15T12:00:00Z",
     )
 
-    # Python datetime (subclass of date) vs plain date handling.
     dt_bound = parse_window_bound(datetime(2026, 3, 15, 12, 0), is_end=True)
     d_bound = parse_window_bound(date(2026, 3, 15), is_end=True)
     assert dt_bound == datetime(2026, 3, 15, 12, 0, tzinfo=timezone.utc)
     assert d_bound == datetime(2026, 3, 15, 23, 59, 59, 999999, tzinfo=timezone.utc)
 
-    # Lowercase ISO-8601 't' separator and 'z' UTC suffix.
     assert parse_window_bound("2026-03-15t12:00:00z") == datetime(
         2026, 3, 15, 12, 0, tzinfo=timezone.utc
     )
@@ -94,13 +89,11 @@ def test_overlaps_window_and_time_window_mixin_contracts() -> None:
         "2026-03-15",
     )
 
-    # Open-ended intervals.
     assert overlaps_window("2026-03-01", None, "2026-04-01", "2026-04-30")
     assert not overlaps_window("2026-05-01", None, "2026-04-01", "2026-04-30")
     assert overlaps_window(None, "2026-04-15", "2026-04-01", "2026-04-30")
     assert not overlaps_window(None, "2026-03-15", "2026-04-01", "2026-04-30")
 
-    # Mixin validation: valid window, invalid dates, inverted window.
     valid = _WindowedRequest(
         window_start="2026-03-15T12:00:00+08:00", window_end="2026-03-15"
     )
@@ -121,7 +114,6 @@ def test_overlaps_window_and_time_window_mixin_contracts() -> None:
     assert order_err["issues"][0]["code"] == "invalid_time_window"
     assert order_err["issues"][0]["path"] == "window_end"
 
-    # Canonical English request enum translation maps are complete.
     assert len(BRANCH_TO_ZH) == 12
     assert len(TRIGRAM_TO_ZH) == 8
     assert len(LIUQIN_TO_ZH) == 5
@@ -133,7 +125,6 @@ def test_overlaps_window_and_time_window_mixin_contracts() -> None:
 def test_delivery_view_pruning_and_batch_cache_isolation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import fatebridge.application.batch as batch_mod
     from fatebridge.application.tool_spec import OmitView
 
     omitted_spec = replace(
@@ -164,7 +155,6 @@ def test_delivery_view_pruning_and_batch_cache_isolation(
     )
     assert "results" not in proj_only.payload
 
-    # execute_batch path: business_cache hits stay isolated across different deliveries
     from fatebridge.application import execution as exec_mod
 
     exec_calls = 0
@@ -222,7 +212,6 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
         "liuren",
     ]
 
-    # 1. Unfiltered summary CLI JSON <= 6 KiB and includes high-level tools via 2D by_intent index.
     capsys.readouterr()
     assert cli_run(["discover"]) == 0
     cli_unfiltered_text = capsys.readouterr().out
@@ -241,7 +230,6 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
         "guolao_chart",
     } <= flat_names
 
-    # 2. Unfiltered detail="brief" returns 422 across all 4 surfaces.
     with pytest.raises(Exception) as sdk_exc:
         fatebridge.discover(detail="brief")
     assert getattr(sdk_exc.value, "status_code", None) == 422
@@ -271,7 +259,6 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
             == "filter_required_for_brief_detail"
         )
 
-        # 3. 7-tool brief <= 44 KiB CLI JSON (includes lossless output_shape with zero +N truncation, divergence-safe shared_profiles, inline enums & view paths) and parity across CLI, REST, MCP.
         capsys.readouterr()
         assert cli_run(["discover", *sample_tools, "--detail", "brief"]) == 0
         cli_brief_text = capsys.readouterr().out

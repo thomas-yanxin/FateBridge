@@ -190,7 +190,6 @@ def _acquire(
                 output.flush()
                 os.fsync(output.fileno())
         metadata = _verify(pending, spec)
-        # note (installation): Publish an exclusive hard link so an existing file survives.
         try:
             os.link(pending, target)
         except FileExistsError:

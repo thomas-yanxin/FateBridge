@@ -26,7 +26,6 @@ from fatebridge.core.astro.geometry import (
 )
 from fatebridge.core.astro.reference import (
     DIGNITY_LABELS_ZH,
-    NODE_BODIES,
     NON_PHYSICAL_BODIES,
     STATION_SPEED_THRESHOLDS,
 )
@@ -93,9 +92,6 @@ def _build_houses(
             if house_system == "equal_mc" and midheaven is not None
             else (house_number - 1) * 30
         )
-        # Rotate the original anchor once. Rounding MC+90 before rotating
-        # again can even move cusp 10 away from the supplied MC. Preserve
-        # the exact input's zodiac partition at representational boundaries.
         exact_cusp = (Fraction(first_cusp) + offset) % 360
         cusp = float(exact_cusp)
         if int(cusp // 30) != int(exact_cusp // 30):
@@ -213,7 +209,6 @@ def _build_planet_record(
 
 
 def _balance(planets: Iterable[dict[str, Any]], key: str) -> dict[str, int]:
-    # 元素 / 模式平衡只统计行星本体；交点与莉莉丝是计算虚点，排除在外。
     counter = Counter(
         str(item[key]).lower()
         for item in planets

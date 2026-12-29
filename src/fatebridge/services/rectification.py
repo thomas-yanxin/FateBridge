@@ -4,16 +4,14 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from datetime import datetime, time, timedelta, timezone, tzinfo
 from typing import cast
 
 from fatebridge.core.almanac import (
     BAZI_MONTH_START_TERMS,
     get_bazi_year,
     get_solar_terms_for_year,
-    localize_datetime,
 )
-from fatebridge.core.astro.astrology_tables import SIGN_LABELS_ZH
 from fatebridge.core.astro.birth import (
     AstroBirthInfo,
     build_astro_birth_info,
@@ -21,7 +19,6 @@ from fatebridge.core.astro.birth import (
 )
 from fatebridge.core.astro.chart import build_core_chart_payload
 from fatebridge.core.astro.ephemeris import _build_planet_states
-from fatebridge.core.astro.geometry import _sign_name
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.human_design.time import chart_at
@@ -856,7 +853,6 @@ def calculate_birth_time_rectification(
             )
             times = ev_astro.time_scales
             batch = _build_planet_states("chart", times.jd_ut1, julian_day_tt=times.tt)
-            # Exclude fast-moving Moon (~13.2 deg/day) on date-only 12:00 events to avoid artificial 2-deg orb noise
             transit_lons = {
                 body: float(state["longitude"])
                 for body, state in batch.states.items()

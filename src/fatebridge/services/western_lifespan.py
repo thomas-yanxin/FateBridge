@@ -63,10 +63,6 @@ from fatebridge.utils.house_systems import (
     normalize_zodiac_type,
 )
 
-# Natal targets FateBridge directs in 波斯向运: the ten visible bodies plus the 12
-# house cusps (added by the core builder). This is the clean subset 星阙 shares —
-# it deliberately omits 星阙's enriched objects (asteroids / midpoints / Arabic lots
-# / 四余 / lunar nodes), which live in other FateBridge layers, not the natal chart.
 PERSIAN_TARGET_BODIES = [
     "sun",
     "moon",
@@ -79,10 +75,7 @@ PERSIAN_TARGET_BODIES = [
     "neptune",
     "pluto",
 ]
-# Bodies carried by the declination progression (赤纬推运) — the ten visible planets;
-# nodes/angles sit on the ecliptic and aren't used for declination parallels.
 DECLINATION_BODIES = [name for name in PLANET_SWISSEPH_IDS if name != "north_node"]
-# Ordered Koch house cusps (1st-12th) — 年龄推进点 sweeps these; index 0 = Ascendant.
 HOUSE_CUSP_POINTS = [f"house_{index}" for index in range(1, 13)]
 
 

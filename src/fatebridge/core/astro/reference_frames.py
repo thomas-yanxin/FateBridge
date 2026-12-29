@@ -235,7 +235,6 @@ def _polynomial(t: float, coefficients: Sequence[float]) -> float:
 def precession_angles(date1: float, date2: float = 0.0) -> tuple[float, ...]:
     if not math.isfinite(date1) or not math.isfinite(date2):
         raise ValueError("Frame epoch must be finite")
-    # Reduce the two-part epoch before rounding the century argument once.
     t = float((Fraction(date1) - 2451545 + Fraction(date2)) / 36525)
     return tuple(
         _polynomial(t, coefficients)

@@ -111,7 +111,6 @@ def checked_house_plane_position(
     decimal_phase = ctx.nstr(shifted, 100)
     working_phase = Fraction(*to_rational(shifted._mpf_))
     value = float(shifted / 30 + 1)
-    # Retain the exact half-open house when binary64 rounds up to its boundary.
     if math.floor(value) > house:
         value = math.nextafter(value, -math.inf)
     if not 1 <= value < 13 or math.floor(value) != house:

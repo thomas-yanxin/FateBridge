@@ -16,7 +16,6 @@ class ThirteenSectorRecord(TypedDict):
 
 
 def _display_degree(value: Fraction) -> float:
-    # Keep the displayed value in the same sign as the exact geometric edge.
     display = float(value)
     return math.nextafter(display, -math.inf) if Fraction(display) > value else display
 

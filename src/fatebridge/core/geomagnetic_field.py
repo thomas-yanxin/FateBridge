@@ -74,7 +74,6 @@ def _evaluate_field(
     s = z / radius
     c = p / radius
 
-    # m=0: q=P; m>=1: q=P/c. Avoids division by cos(latitude) near poles.
     size = max_degree + 1
     q = [[0.0] * size for _ in range(size)]
     dq = [[0.0] * size for _ in range(size)]

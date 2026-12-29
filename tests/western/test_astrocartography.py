@@ -240,8 +240,6 @@ def test_local_space_azimuth_and_altitude() -> None:
     result = calculate_astrocartography(**SAMPLE_BIRTH)
     sun = next(line for line in result["planetary_lines"] if line["id"] == "sun")
     sun_dec = sun["dec_deg"]
-    # Evaluate on Sun MC line north of Sun's declination (azimuth ~ 180 S)
-    # and south of Sun's declination (azimuth ~ 0 N), plus on Sun ASC at equator (azimuth < 180 E).
     asc_eq_lon = next(
         pt["longitude"]
         for pt in sun["line_samples"]["asc_curve"]

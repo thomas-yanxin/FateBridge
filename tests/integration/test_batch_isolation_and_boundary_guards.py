@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -61,7 +60,6 @@ def test_batch_order_does_not_leak_qimen_solar_validation_or_bazi_minute_cache()
     assert by_id_1["explicit"]["ok"] is False
     assert by_id_2["explicit"]["ok"] is False
 
-    # BaZi birth_minute presence/omission must remain distinct in batch cache
     bazi_batch = execute_batch(
         SPECS,
         BatchRequest.model_validate(
@@ -736,19 +734,16 @@ def test_hd_503_mayan_proleptic_psychometrics_response_scale_and_taiyi_minute() 
     assert hd_err["status_code"] == 503
     assert hd_err["error_code"] == "ephemeris_source_inconsistent"
 
-    # Mayan proleptic extreme boundary years 0001 and 9999
     assert dreamspell_for_date(1, 1, 1)["kin"] is not None
     assert classic_maya_for_date(1, 1, 1)["long_count"]["formatted"]
     assert dreamspell_for_date(9999, 12, 31)["kin"] is not None
     assert classic_maya_for_date(9999, 12, 31)["long_count"]["formatted"]
 
-    # Psychometrics list_items top-level response_scale
     ipip = run_tool(SPECS["ipip_big_five"], {"action": "list_items"})
     assert not ipip.failed, ipip.payload
     assert "response_scale" in ipip.payload
     assert ipip.payload["response_scale"]["1"] == "Very Inaccurate"
 
-    # Taiyi minute mode rejects omitted analysis_minute
     taiyi_missing = run_tool(
         SPECS["taiyi"],
         {
@@ -761,7 +756,6 @@ def test_hd_503_mayan_proleptic_psychometrics_response_scale_and_taiyi_minute() 
     )
     assert taiyi_missing.failed
 
-    # *pdf_page* keys are hidden by default and restored on include=["audit"]
     jinkou_def = run_tool(
         SPECS["jinkou"],
         {
@@ -794,7 +788,6 @@ def test_hd_503_mayan_proleptic_psychometrics_response_scale_and_taiyi_minute() 
         "derived_from_birth_date"
     )
 
-    # Canping & Heluo filter annual rows by exact Lichun [start, end)
     heluo_pre_lichun = run_tool(
         SPECS["heluo"],
         {

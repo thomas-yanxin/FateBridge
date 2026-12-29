@@ -21,7 +21,6 @@ from typing import Sequence, TypedDict
 from fatebridge.core.astro.cartesian import (
     Matrix,
     Vector,
-    add,
     dot,
     madd,
     mm,
@@ -62,17 +61,6 @@ class SphericalState(TypedDict):
     radial_rate_per_day: float
 
 
-class ProjectedState(TypedDict):
-    model_id: str
-    epoch_jd_tt: float
-    vector_rate_scale: float
-    position: list[float]
-    velocity_per_TT_day: list[float]
-    frame_motion_per_TT_day: list[float]
-    scaled_input_velocity_term_per_TT_day: list[float]
-    spherical: SphericalState
-
-
 METHOD_ID = "fatebridge_continuous_scalar_lahiri_frame_v1"
 DEG = 180.0 / math.pi
 
@@ -90,7 +78,6 @@ def anchor() -> tuple[Matrix, float]:
 
 def _mean_origin(matrix: Matrix, matrix_d: Matrix) -> tuple[float, float]:
     anchor_matrix, constant = anchor()
-    # P.T @ e1 is the first row of P. Anchor terms are fixed in TT.
     basis = mv(anchor_matrix, matrix[0])
     basis_d = mv(anchor_matrix, matrix_d[0])
     x, y = basis[:2]
@@ -187,41 +174,4 @@ def spherical_state(
             (rho * v[2] - p[2] * rho_d) / radius**2
         ),
         "radial_rate_per_day": radial,
-    }
-
-
-def project_state(
-    julian_day_tt: float | TTInstant,
-    position: Sequence[float],
-    velocity: Sequence[float],
-    *,
-    vector_rate_scale: float,
-) -> ProjectedState:
-    """Reframe a state with an explicitly supplied input-velocity scale.
-
-    The caller owns the meaning and provenance of the input velocity and
-    scale. This function supplies the continuous TT frame derivative only.
-    """
-    if (
-        isinstance(vector_rate_scale, bool)
-        or not math.isfinite(vector_rate_scale)
-        or vector_rate_scale <= 0
-    ):
-        raise ValueError("A finite positive input-velocity scale is required")
-    p, v = _vector(position), _vector(velocity)
-    frame = frame_state(julian_day_tt)
-    matrix, derivative = frame["frame"], frame["frame_derivative_per_TT_day"]
-    q = mv(matrix, p)
-    vector_term = mv(matrix, tuple(vector_rate_scale * x for x in v))
-    frame_term = mv(derivative, p)
-    dq = add(vector_term, frame_term)
-    return {
-        "model_id": METHOD_ID,
-        "epoch_jd_tt": frame["epoch_jd_tt"],
-        "vector_rate_scale": vector_rate_scale,
-        "position": list(q),
-        "velocity_per_TT_day": list(dq),
-        "frame_motion_per_TT_day": list(frame_term),
-        "scaled_input_velocity_term_per_TT_day": list(vector_term),
-        "spherical": spherical_state(q, dq),
     }

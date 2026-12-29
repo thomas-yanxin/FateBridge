@@ -26,8 +26,6 @@ TRANSCRIPTION_NOTE = (
     "Manual scan comparison is not an independent critical edition."
 )
 
-# Successive lengths, not cumulative endpoints. Egyptian lengths/order in
-# astrology_tables match Robbins pp.96-97 and retain the eclectic layer's API.
 PTOLEMAIC_LENGTHS = (
     (("jupiter", 6), ("venus", 8), ("mercury", 7), ("mars", 5), ("saturn", 4)),
     (("venus", 8), ("mercury", 7), ("jupiter", 7), ("saturn", 2), ("mars", 6)),

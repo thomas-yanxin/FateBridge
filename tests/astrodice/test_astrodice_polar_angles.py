@@ -43,8 +43,6 @@ def test_approximate_ascendant_satisfies_horizon_and_eastern_hemisphere() -> Non
         lam, eps, phi, theta = map(
             math.radians, [result["ascendant"], EPS, latitude, armc]
         )
-        # Independently convert the returned longitude to equatorial RA/Dec, then
-        # apply USNO's altitude equation and the local eastern component.
         ra = math.atan2(math.sin(lam) * math.cos(eps), math.cos(lam))
         dec = math.asin(math.sin(lam) * math.sin(eps))
         hour_angle = theta - ra
@@ -77,10 +75,6 @@ def test_known_offline_counterexamples_use_eastern_intersection(
 
 
 def test_branch_flip_does_not_round_a_pre_zero_intersection_into_aries() -> None:
-    # The unflipped computed candidate is 179.99999999999997 degrees. An
-    # intermediate +180 rounds it to 360; exact reduction of those supplied
-    # floats retains the preceding representable side. No accuracy claim is
-    # made about an actual input meridian at this precision.
     armc = math.nextafter(270.0, math.inf)
     result = _angles(JD, geographic_longitude(armc), 80)
     assert result["ascendant"] == math.nextafter(360.0, 0.0)
@@ -104,7 +98,7 @@ def test_offline_high_latitude_context_recomputes_houses_and_fortune(
     assert ascendant == pytest.approx(0, abs=1e-10)
     assert sky["houses"][0]["cusp_longitude"] == 0
     points = {p["id"]: p for p in sky["objects"]}
-    assert points["sun"]["house"] == 4  # Old western branch: 10.
+    assert points["sun"]["house"] == 4
     expected_fortune = (
         ascendant + points["moon"]["longitude"] - points["sun"]["longitude"]
     ) % 360

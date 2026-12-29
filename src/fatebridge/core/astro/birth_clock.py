@@ -88,8 +88,6 @@ def _sun_clock(
     """
     swe = runtime.swe
     assert swe is not None
-    # Forward civil clocks retain their primary TT. Solar-input inversions
-    # construct this same context from their represented UT1 search coordinate.
     ut1 = context.ut1
     tt = context.tt
     coords, flag = runtime.ephemeris_call(
@@ -276,7 +274,6 @@ def resolve_solar_epoch(
                 if bounds is not None:
                     bounded = min(max(updated, bounds[0]), bounds[1])
                     if updated != bounded:
-                        # The next trial would return to the same endpoint.
                         if trial.days == bounded:
                             raise ValueError(
                                 "Local apparent solar clock is outside the IERS C04 source bounds"
@@ -292,7 +289,6 @@ def resolve_solar_epoch(
         try:
             if basis == "local_mean_solar" and nominal_mean < PRE_ATOMIC_END:
                 point = CivilPoint(nominal_mean)
-                # Keep the established rounded label and the exact UT1 input.
                 display = wall.replace(tzinfo=timezone.utc) - timedelta(
                     microseconds=round(Fraction(longitude) * 240 * 1_000_000)
                 )
@@ -306,9 +302,6 @@ def resolve_solar_epoch(
             else:
                 epoch = PhysicalEpoch.from_ut1(target_ut1)
         except OverflowError:
-            # A valid solar label can map beyond UTC datetime's bounds.
-            # The physical-native API retains it; the datetime compatibility
-            # wrapper still rejects an absent carrier without shifting it.
             epoch = PhysicalEpoch.from_ut1(target_ut1)
         scales = epoch.time
         error = float((scales.ut1.days - target_ut1.days) * 86400)

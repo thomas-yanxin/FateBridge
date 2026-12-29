@@ -22,8 +22,6 @@ def test_dayun_lichun_day_unknown_hour_uses_each_endpoint_month_pillar() -> None
     natal_three = {k: v for k, v in natal_noon.items() if k != "hour"}
     analysis_dt = datetime(2026, 10, 12, 10, 0, tzinfo=tz)
 
-    # Prior to 立春 (~14:05 CST on 2003-02-04), month pillar is 癸丑; after, 甲寅.
-    # analyze_dayun_effects must pass early/late endpoint month pillars to tl_early/tl_late.
     res = BaziTimingEffectsAnalysis.analyze_dayun_effects(
         natal_three,
         noon_dt,

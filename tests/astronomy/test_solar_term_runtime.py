@@ -22,7 +22,6 @@ from fatebridge.utils.errors import EphemerisSourceError
 
 @pytest.fixture
 def data_environment(monkeypatch, tmp_path):
-    # These controls perturb the native solver and its file environment.
     monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "native")
     if almanac.swe is None:
         pytest.skip("Swiss package is needed for the environment control")
@@ -94,7 +93,6 @@ def test_bumping_ephemeris_generation_invalidates_old_year(
     calls = install_symbolic_solver(monkeypatch, lambda: phase["seconds"])
     before = almanac.get_solar_terms_for_year(2026, "UTC")
     assert len(calls) == 24
-    # Same generation hits cache without re-running solver.
     assert almanac.get_solar_terms_for_year(2026, "UTC") == before
     assert len(calls) == 24
     phase["seconds"] = 4
@@ -204,7 +202,6 @@ def test_solver_records_the_returned_model_rather_than_the_requested_one(
 ) -> None:
 
     civil = datetime(2020, 3, 20, 3, 50, tzinfo=timezone.utc)
-    # Independent civil JD anchor and published TT-UTC = 69.184 seconds.
     tt = (
         2451544.5
         + ((civil - datetime(2000, 1, 1, tzinfo=timezone.utc)).total_seconds() + 69.184)
@@ -214,8 +211,6 @@ def test_solver_records_the_returned_model_rather_than_the_requested_one(
 
     def sun(operation, at, body, flags):
         assert operation == "calc" and flags in (2, 4)
-        # A same-epoch Moshier preflight is discarded before requesting the
-        # target source. Model assertions below still describe the target.
         actual_flag = 4 if flags == 4 else returned_flag
         if flags == 2 and unused_coarse_switch and at < tt - 10:
             actual_flag = 4 if returned_flag == 2 else 2
@@ -225,8 +220,6 @@ def test_solver_records_the_returned_model_rather_than_the_requested_one(
 
     monkeypatch.setattr(almanac, "ephemeris_call", sun)
     monkeypatch.setattr(de441_solar, "solar_longitude", lambda at: (at - tt) % 360)
-    # This unit fixture has symbolic coordinates, hence symbolic file state.
-    # Real compressed-file identities and warmup orders are covered separately.
     monkeypatch.setattr(
         native_solar_source,
         "native_solar_file_context",
@@ -279,8 +272,6 @@ def test_invalid_or_mixed_model_samples_cannot_become_a_valid_crossing(
     def sun(operation, at, body, flags):
         retflag = {"negative_flag": -1, "unknown_model": 0}.get(bad, 2)
         if bad == "mixed":
-            # Both ends of the consumed bracket must use one source. An
-            # unrelated first coarse sample is not part of that bracket.
             retflag = 4 if at < tt else 2
         else:
             pass

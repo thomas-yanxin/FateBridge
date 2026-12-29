@@ -22,7 +22,6 @@ LABELS = {
     "changed_use": "变用",
 }
 
-# Pure structural relationship symbols (without counseling prose)
 RELATION_SYMBOLS = {
     "体用比和": "比和",
     "体生用": "泄出",

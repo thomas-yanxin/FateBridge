@@ -55,7 +55,6 @@ def test_fetch_one_rejects_non_ephemeris_content(
     with pytest.raises(ValueError):
         fetch_ephe.fetch_one("sepl_18.se1", tmp_path)
 
-    # No partial/garbage file should be left behind on a failed validation.
     assert not (tmp_path / "sepl_18.se1").exists()
 
 

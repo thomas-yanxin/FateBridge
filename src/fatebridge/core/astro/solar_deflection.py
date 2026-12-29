@@ -112,9 +112,6 @@ def finite_source_solar_deflection(
         ) / solar_radius
         mass_corner = slope is None and radial_d != 0
         mass_d = 0.0 if slope is None else slope * radial_d
-    # For unit q,e, q.(q+e) = ||q+e||²/2. The unit-sum form preserves
-    # relative precision near opposition instead of subtracting nearly
-    # equal unit components before accumulating the small denominator.
     unit_sum = tuple(a + b for a, b in zip(q, e))
     denominator = dot(unit_sum, unit_sum) / 2
     denominator_d = dot(unit_sum, tuple(a + b for a, b in zip(qd, ed)))

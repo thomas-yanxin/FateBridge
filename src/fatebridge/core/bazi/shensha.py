@@ -93,7 +93,6 @@ PILLAR_LABELS = {
 }
 
 TIAN_YI_TABLES: dict[str, dict[str, tuple[str, ...]]] = {
-    # 甲戊兼牛羊，乙己鼠猴乡，丙丁猪鸡位，壬癸兔蛇藏，六辛逢马虎
     "standard": {
         "甲": ("丑", "未"),
         "戊": ("丑", "未"),
@@ -106,7 +105,6 @@ TIAN_YI_TABLES: dict[str, dict[str, tuple[str, ...]]] = {
         "壬": ("卯", "巳"),
         "癸": ("卯", "巳"),
     },
-    # 《三命通会》一说：甲羊戊庚牛（阳贵分主）
     "alt_yang_yin": {
         "甲": ("未", "丑"),
         "戊": ("丑", "未"),
@@ -263,7 +261,6 @@ XUE_TANG_TARGETS = {
     "癸": "卯",
 }
 
-# 词馆 requires full stem+branch pair (《三命通会》)
 CI_GUAN_PILLARS: dict[str, str] = {
     "甲": "庚寅",
     "乙": "辛卯",
@@ -521,7 +518,6 @@ def _compute_kongwang_details(pillars: Pillars) -> dict[str, Any]:
     jielu_targets = JIE_LU_KONGWANG_TARGETS[day_stem]
     jielu_hit = (hour_tuple[1] in jielu_targets) if hour_tuple is not None else False
 
-    # 四大空亡: 甲子/甲午旬缺水(海/水空), 甲寅/甲申旬缺金(金空); 《三命通会》核查各柱纳音见所缺五行
     day_kw_pair = tuple(by_pillar["day"])
     sida_element = None
     if day_kw_pair in {("戌", "亥"), ("辰", "巳")}:
@@ -609,11 +605,9 @@ def _evaluate_star_rules(
     add_group_star("灾煞", ZAI_SHA_TARGETS)
     add_group_star("六厄", LIU_E_TARGETS)
 
-    # 天乙贵人: both year_stem and day_stem
     add_branch_star("年干天乙贵人", "year_stem", tian_yi_table[year_stem])
     add_branch_star("日主天乙贵人", "day_stem", tian_yi_table[day_stem])
 
-    # 孤辰/寡宿: primary anchor year_branch; day_branch labeled distinctly
     add_branch_star("年支孤辰", "year_branch", [GU_CHEN_TARGETS[year_branch]])
     add_branch_star("年支寡宿", "year_branch", [GUA_SU_TARGETS[year_branch]])
     add_branch_star("日支孤辰", "day_branch", [GU_CHEN_TARGETS[day_branch]])
@@ -632,7 +626,6 @@ def _evaluate_star_rules(
         ]
         add_branch_star("年支元辰", "year_branch", [yc_target])
 
-    # 禄刃 & 贵人
     add_branch_star("日主禄神", "day_stem", [LU_SHEN_TARGETS[day_stem]])
     if day_stem in YANG_REN_TARGETS:
         add_branch_star("日主羊刃", "day_stem", [YANG_REN_TARGETS[day_stem]])
@@ -655,7 +648,6 @@ def _evaluate_star_rules(
     add_branch_star("月支血刃", "month_branch", [XUE_REN_TARGETS[month_branch]])
     add_branch_star("月支天医", "month_branch", [TIAN_YI_DOCTOR_TARGETS[month_branch]])
 
-    # 词馆: full stem+branch match!
     for anchor_label, stem_val in (("日主词馆", day_stem), ("年干词馆", year_stem)):
         target_p = CI_GUAN_PILLARS[stem_val]
         hits = _pillar_hits(target_p, pillar_map)
@@ -669,7 +661,6 @@ def _evaluate_star_rules(
             }
         )
 
-    # 天德 / 天德合 / 月德 / 月德合
     for label, target in (
         ("天德", TIAN_DE_TARGETS[month_branch]),
         ("天德合", TIAN_DE_HE_TARGETS[month_branch]),
@@ -687,7 +678,6 @@ def _evaluate_star_rules(
             }
         )
 
-    # 德秀贵人
     for group, de_stems, xiu_stems in DE_XIU_GROUPS:
         if month_branch in group:
             de_hits = [
@@ -710,7 +700,6 @@ def _evaluate_star_rules(
             )
             break
 
-    # 天罗地网 / 特殊日柱 / 三奇 / 童子 / 进退神 / 魁罡 / 孤鸾 / 天赦 / 金神 / 截路空亡
     is_natal = set(branch_map) <= set(ORDER) and "day" in branch_map
     if is_natal:
         has_hour = "hour" in branch_map
@@ -730,7 +719,6 @@ def _evaluate_star_rules(
             }
         )
 
-        # 三奇贵人 (adjacent pillar stems)
         ordered_stems = "".join(stem_map[p] for p in ORDER if p in stem_map)
         sanqi_hits: list[dict[str, Any]] = []
         for kind, seq in (
@@ -751,7 +739,6 @@ def _evaluate_star_rules(
                 }
             )
 
-        # 日柱特殊神煞
         for name, table in (
             ("十恶大败", SHI_E_DA_BAI),
             ("阴阳差错", YIN_YANG_CHA_CUO),
@@ -836,7 +823,6 @@ def _evaluate_star_rules(
                 }
             )
 
-        # 童子煞: 春秋寅子贵, 冬夏卯未辰 (日支或已知时支)
         tongzi_targets = (
             ("寅", "子")
             if month_branch in {"寅", "卯", "辰", "申", "酉", "戌"}
@@ -858,7 +844,6 @@ def _evaluate_star_rules(
             }
         )
 
-        # 时柱神煞 (仅已知时柱时计算): 截路空亡 / 金神
         if has_hour and hour_pillar is not None:
             jielu_targets = JIE_LU_KONGWANG_TARGETS[day_stem]
             jielu_hits = (
@@ -1041,7 +1026,6 @@ def timing_shensha(
         stars.append({"name": "day_kongwang_filled", "anchor": "day_pillar"})
     if layer_branch in year_kw:
         stars.append({"name": "year_kongwang_filled", "anchor": "year_pillar"})
-    # 冲空: timing branch clashes with a natal kongwang branch that actually sits in natal chart
     clash_branch = EARTHLY_BRANCHES[(EARTHLY_BRANCHES.index(layer_branch) + 6) % 12]
     if clash_branch in day_kw and any(
         natal_pillars[p][1] == clash_branch for p in ORDER if p in natal_pillars

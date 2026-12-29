@@ -60,7 +60,7 @@ def test_oracle_1990_05_15_and_new_phs_fields(monkeypatch: pytest.MonkeyPatch) -
     )
     elapsed_ms = (time.perf_counter() - t0) * 1000
     assert "error" not in res
-    assert elapsed_ms < 25.0  # well under target (<10ms warm)
+    assert elapsed_ms < 25.0
 
     expected_design_prefix = (
         "1990-02-15T02:19:39"
@@ -132,7 +132,6 @@ def test_oracle_1990_05_15_and_new_phs_fields(monkeypatch: pytest.MonkeyPatch) -
     assert res["incarnation_cross"]["name"] == "Left Angle Cross of Dedication"
     assert res["variables"]["code"] == "PRR DLL"
 
-    # PHS Determination, Environment, Motivation, View, Cognition, Sense
     v = res["variables"]
     assert v["phs_determination"]["color"] == 5
     assert v["phs_determination"]["determination"] == "Sound"
@@ -142,7 +141,6 @@ def test_oracle_1990_05_15_and_new_phs_fields(monkeypatch: pytest.MonkeyPatch) -
     assert v["sense"] == {"tone": 4, "name": "Meditation"}
     assert v["motivation"]["source_term"] == "Need"
 
-    # No prose leakage
     assert "interpretation" not in res
     assert all("reading" not in row for row in res["depth_evidence"]["line_fixings"])
 
@@ -305,7 +303,6 @@ def test_default_birth_minute_and_birth_place_resolution() -> None:
     assert via_place["calculation_policy"]["birth_timezone"] == "Asia/Shanghai"
     assert via_place["calculation_policy"]["ephemeris_policy"] == "auto"
 
-    # Direct service call with birth_place, omitted birth_minute, and partner birth_place
     direct = calculate_human_design(
         birth_year=1990,
         birth_month=5,

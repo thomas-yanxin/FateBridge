@@ -66,7 +66,6 @@ LIUREN_MONTH_GENERAL_BY_TERM = {
     "小寒": "丑",
 }
 
-# 0..30 deg (春分->谷雨) -> 戌, 30..60 deg -> 酉, ..., 330..360 deg (雨水->春分) -> 亥.
 SIGN_TO_MONTH_GENERAL = (
     "戌",
     "酉",

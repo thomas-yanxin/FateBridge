@@ -85,13 +85,11 @@ def test_meihua_time_cast_2024_05_20_14_30_oracle() -> None:
     assert res["use_trigram"]["name"] == "坎"
     assert res["body_use_relation"] == "体用比和"
 
-    # 体党 / 用党 counts (坎水体, 坎水用 -> 本互变中3个坎水卦)
     party = res["party_counts"]
     assert party["trigram_counts"]["body_party"] == 3
     assert party["trigram_counts"]["use_party"] == 3
     assert party["dominant_party"] == "equal"
 
-    # Static clause walls & counseling prose stripped
     interp = res["interpretation"]
     for removed in (
         "seasonal_qualification",
@@ -110,9 +108,6 @@ def test_meihua_party_counts_and_true_solar_time_helper() -> None:
     cast_res = calculate_meihua_cast(
         casting={"method": "existing", "hexagram_code": "111101", "moving_line": 1}
     )
-    # 111101 = 火天大有, moving line 1 (下卦乾动): 体=离(火), 用=乾(金)
-    # 本: 离(火), 乾(金); 互: 兑(金), 乾(金); 变(火风鼎): 离(火), 巽(木)
-    # 体党(火, 木生火): 离×2 + 巽×1 = 3; 用党(金, 土生金): 乾×2 + 兑×1 = 3
     party = cast_res["party_counts"]
     assert party["body_element"] == "火"
     assert party["use_element"] == "金"
@@ -294,7 +289,6 @@ def test_meihua_outputs_omit_removed_disclaimer_boilerplate() -> None:
     time_blob = json.dumps(time_out, ensure_ascii=False)
     for token in forbidden:
         assert token not in time_blob, f"unexpected {token!r} in meihua_time_cast"
-    # Factual calendar precision metadata is still retained
     events = time_out["calendar_policy"]["label_precision"]["matched_events"]
     assert len(events) == 1
     assert events[0]["published_new_moon_date"] == "2057-09-28"
@@ -321,7 +315,6 @@ def test_meihua_analysis_request_accepts_analysis_latitude_and_place() -> None:
 def test_meihua_time_cast_uses_cast_datetime_consistently_with_tst() -> None:
     from fatebridge.core.almanac import get_day_ganzhi
 
-    # 2024-05-20 00:10 at lon=104°E -> TST shifts ~64 min back to 2024-05-19 23:06
     res = calculate_meihua_analysis(
         analysis_year=2024,
         analysis_month=5,
@@ -337,7 +330,6 @@ def test_meihua_time_cast_uses_cast_datetime_consistently_with_tst() -> None:
     )
     assert res["interpretation"]["day_qi"]["ganzhi"] == get_day_ganzhi(2024, 5, 19)
 
-    # Crossing below LUNAR_SUPPORTED_SOLAR_START (1900-01-01) via TST -> 422 validation_error
     oob = calculate_meihua_analysis(
         analysis_year=1900,
         analysis_month=1,

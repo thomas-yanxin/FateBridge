@@ -258,9 +258,6 @@ def utc_clock(moment: datetime | UTCCalendar) -> UTCClock:
         )
     else:
         offset_days = None
-    # Do not quantize the supplied civil microseconds before adding the
-    # atomic offset. Retain this exact source point for internal consumers;
-    # scalar-only native APIs receive its explicit lossy adapter.
     tt = None if offset_days is None else TTInstant(civil_exact + offset_days)
     if tt is None:
         method = "no_atomic_UTC_offset"
@@ -314,7 +311,6 @@ def historical_mean_solar_time(
         + (source.day - lower.julian_day_exact()) * 86400
     )
     if seconds == 60.0:
-        # The seconds word rounds to the next ordinary minute.
         lower, seconds = upper, 0.0
     return _pre_atomic_ephemeris_time(
         lower, seconds, float(source.day), display.isoformat()
@@ -339,7 +335,6 @@ def ephemeris_time(moment: datetime | UTCCalendar) -> EphemerisTime:
     else:
         ut1 = civil
         if runtime.swe is not None:
-            # Keep this source's original path setup, flags and IEEE iterations.
             with runtime.preserve_ephemeris_path():
                 for _ in range(4):
                     delta = runtime.ephemeris_call(
@@ -531,8 +526,6 @@ def utc_point_from_tt(
             ut1 = exact_tt - Fraction(_delta_t_for_ut1(float(ut1)))
         point = CivilPoint(ut1)
         moment = point.as_calendar()
-        # Do not silently cross into a civil era whose affine clock policy
-        # did not accept this TT point.
         if moment.date_parts[0] >= 1960:
             raise HistoricalUTCAdjustment(
                 "TT point has no consistent label across the start of UTC"

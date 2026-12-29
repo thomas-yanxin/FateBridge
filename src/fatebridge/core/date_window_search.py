@@ -280,7 +280,6 @@ def _clock_change_dates(start: date, end: date, zone: tzinfo) -> set[date] | Non
 
 
 def _moon_phase_slug(elongation_deg: float) -> str:
-    # Divide 360 deg into 8 equal 45-deg sectors centered on 0, 45, ..., 315.
     idx = int(((elongation_deg + 22.5) % 360.0) // 45.0)
     return MOON_PHASE_SLUGS[idx]
 
@@ -416,7 +415,6 @@ def search_date_window(
     wes_cfg = dict(western) if western else {}
     ved_cfg = dict(vedic) if vedic else {}
 
-    # Normalize Stage 1 (Almanac) predicates.
     day_pillars = _norm_cfg_list(
         alm_cfg, "day_pillar_in", normalize_ganzhi_zh, path="almanac.day_pillar_in"
     )
@@ -513,7 +511,6 @@ def search_date_window(
         )
     )
 
-    # Normalize Stage 2 (Western) predicates.
     raw_wes_signs = wes_cfg.get("planet_in_sign")
     wes_planet_signs: dict[str, set[str]] = {}
     if isinstance(raw_wes_signs, Mapping):
@@ -612,7 +609,6 @@ def search_date_window(
         or exclude_voc
     )
 
-    # Normalize Stage 2 (Vedic) predicates.
     paksha_in: list[str] | None = None
     if ved_cfg.get("paksha_in"):
         paksha_in = []
@@ -713,7 +709,6 @@ def search_date_window(
             [{"path": "almanac", "code": "missing_search_predicates"}],
         )
 
-    # Validate window span limits according to granularity & selectivity.
     span_days = (end - start).days + 1
     constrained_bodies: set[str] = (
         set(wes_planet_signs)
@@ -839,7 +834,6 @@ def search_date_window(
                 if (has_almanac_predicates and granularity != "day")
                 else False
             )
-            # Pre-check day-level Stage 1 predicates once per calendar day.
             base_day_gz = ""
             late_zi_day_gz = ""
             mansion_name = ""
@@ -1029,7 +1023,6 @@ def search_date_window(
                     )
                 jd_tt = tt_epoch.as_float()
 
-                # Stage 2: Sample required bodies once for Western + Vedic predicates.
                 states: dict[str, dict[str, float]] = {}
                 if bodies_to_sample:
                     trace = PhysicalEphemerisTrace()
@@ -1169,7 +1162,6 @@ def search_date_window(
                             continue
                         ved_payload["panchanga"] = panchanga_snap
 
-                # Stage 3: Expensive exact TT Moon void-of-course only for survivors.
                 if exclude_voc:
                     voc_result = _evaluate_lunar_void_of_course(jd_tt)
                     if voc_result is not False:

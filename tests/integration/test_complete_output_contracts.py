@@ -146,8 +146,6 @@ def test_missing_root_and_legal_projection_across_rest_mcp_cli(
     for name, value in inputs.items():
         argv += ["--" + name.replace("_", "-"), str(value)]
 
-    # The real service still executes and validates before projection. Omitting
-    # a primary business root from the wire output remains legitimate.
     projected = {"fields": ["day_master"]}
     http = client.post(spec.rest_path, json=inputs, params=projected)
     native = asyncio.run(protocol(projected))
@@ -316,7 +314,6 @@ def test_empty_root_counterexamples_are_internal_errors(key: str, body) -> None:
     result = execution.execute_with_receipt(broken, request)
     assert result["error_code"] == "internal_error"
     assert "run_metadata" not in result
-    # An explicitly projected object may omit facts; it is not a full execution.
     spec.output_model.model_validate({})
 
 
@@ -340,7 +337,6 @@ def test_complete_collections_require_distinct_members_without_restricting_proje
     with pytest.raises(execution.OutputContractError):
         execution.validate_output(spec, damaged)
     projected = {identity: [{}]} if root is None else {root: {identity: [{}]}}
-    # Projection keeps the original array length. Object fields may disappear.
     count = len(owner[identity])
     (projected[root] if root else projected)[identity] = [{} for _ in range(count)]
     spec.output_model.model_validate(projected)

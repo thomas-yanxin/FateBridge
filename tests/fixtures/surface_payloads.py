@@ -9,7 +9,6 @@ from __future__ import annotations
 from tests.fixtures.fengshui import PAYLOADS
 from tests.fixtures.fengshui import payload as fengshui_payload
 
-# At 2000-01-01 12:00 UTC, the independent plane-normal norm is 1.24e-16.
 J2000_UNRESOLVED_ASC_SITE = {
     "birth_latitude": -66.5623231709126,
     "birth_longitude": 169.54144401512139,
@@ -296,8 +295,6 @@ REST_POST_CASES = {
         "method": "ming",
     },
     "/api/divination/heluo": lambda: {
-        # mid-立夏 quarter, far from any 节气 boundary or 四立 土用 window → the
-        # 节气-coupled 命运篇 stays cross-platform deterministic for the golden.
         **_birth_divination_base(),
         "birth_year": 2000,
         "birth_month": 5,
@@ -1073,7 +1070,6 @@ MCP_CASES = {
     ),
 }
 
-# Residential foundation tools participate in full-surface and golden coverage.
 for _fengshui_name in PAYLOADS:
     REST_POST_CASES["/api/fengshui/" + _fengshui_name.replace("_", "-")] = (
         lambda name=_fengshui_name: fengshui_payload(name)

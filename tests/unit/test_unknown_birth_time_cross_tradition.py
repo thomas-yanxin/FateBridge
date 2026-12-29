@@ -139,7 +139,6 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
     bazi_timing_spec = specs["bazi_timing"]
     opts = ExecutionOptions(as_of="2026-04-06T09:30:00+08:00")
 
-    # 1) Non-solar-term date (1990-05-15, day boundary ambiguous at 23:00)
     dayun_req = TimingAnalysisRequest(
         scope="luck_cycles",
         birth_year=1990,
@@ -170,7 +169,6 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
     assert "dayun.start" in dayun_out["unavailable_fields"]
     assert dayun_out["coverage"]["mode"] == "three_pillars_hour_unknown"
 
-    # 2) Solar-term crossing day (2003-02-04 立春) samples pre-term & post-term boundaries
     lichun_req = TimingAnalysisRequest(
         scope="luck_cycles",
         birth_year=2003,
@@ -190,7 +188,6 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
     directions = {r["direction"] for r in lichun_raw["dayun_boundary_ranges"]}
     assert directions == {"forward", "backward"}
 
-    # 3) bazi_timing (scope="yearly") unknown time
     yearly_req = TimingAnalysisRequest(
         scope="yearly",
         birth_year=1990,
@@ -219,7 +216,6 @@ def test_bazi_luck_yearly_daily_unknown_time_parity(
     )
     assert len(yearly_raw["yearly_timeline"]) >= 2
 
-    # 4) bazi_timing (scope="daily") unknown time
     daily_req = TimingAnalysisRequest(
         scope="daily",
         birth_year=1990,
@@ -252,7 +248,6 @@ def test_astrology_chart_unknown_birth_time_strict_validation(
 ) -> None:
     monkeypatch.setenv("FATEBRIDGE_STRICT_OUTPUT_VALIDATION", "1")
     spec = get_specs(["astrology_chart"])[0]
-    # 2024-03-11 in Asia/Shanghai: Moon crosses 0 deg Aries (354.7 -> 9.9)
     req = AstroNatalChartRequest(
         birth_year=2024,
         birth_month=3,
@@ -287,12 +282,10 @@ def test_astrology_chart_unknown_birth_time_strict_validation(
     assert by_id["moon"]["sign_candidates"] == ["pisces", "aries"]
     assert by_id["moon"]["longitude_range"]["span_degrees"] > 10.0
 
-    # Aspects: invariant aspects stay in aspects, time-varying Moon aspects marked in time_sensitive_aspects
     assert all(a["invariant"] is True for a in raw["aspects"])
     assert isinstance(raw["time_sensitive_aspects"], list)
     assert all(a["invariant"] is False for a in raw["time_sensitive_aspects"])
 
-    # Direct service call also succeeds
     direct = calculate_core_chart_analysis(
         birth_year=1990,
         birth_month=5,
@@ -344,7 +337,6 @@ def test_vedic_chart_unknown_birth_time_strict_validation(
     assert by_id["sun"]["sign"] is not None
     assert "rashi_invariant" in by_id["moon"]
 
-    # Day where Moon stays in one nakshatra (test invariance flag can be True)
     stable = calculate_vedic_chart(
         birth_year=1990,
         birth_month=5,
@@ -391,7 +383,6 @@ def test_human_design_unknown_birth_time_strict_validation(
     assert "variables" in raw["unavailable_fields"]
     assert "activations" in raw["unavailable_fields"]
 
-    # Compare against explicit 00:00 and 23:59 charts: every invariant gate must appear in both
     c0 = calculate_human_design(
         birth_year=1990,
         birth_month=5,
@@ -416,7 +407,6 @@ def test_human_design_unknown_birth_time_strict_validation(
 
 
 def test_vedic_and_astro_unknown_birth_time_on_midnight_dst_and_fallback() -> None:
-    # 2018-11-04 America/Sao_Paulo skips 00:00 -> 01:00 (midnight spring-forward gap).
     vedic_gap = calculate_vedic_chart(
         birth_year=2018,
         birth_month=11,
@@ -428,8 +418,6 @@ def test_vedic_and_astro_unknown_birth_time_on_midnight_dst_and_fallback() -> No
     assert len(vedic_gap["evaluated_instants"]) == 13
     assert vedic_gap["evaluated_instants"][0].startswith("2018-11-04T01:00:00")
 
-    # 2024-11-03 America/New_York repeats 01:00-02:00; 2h HD probes hit 01:00? (odd hours) vs 00:00..22:00.
-    # Test resolve_civil_day_probes directly for fold=0 and fold=1 preservation.
     from fatebridge.utils.civil_clock import resolve_civil_day_probes
 
     fold_probes = resolve_civil_day_probes(

@@ -32,7 +32,7 @@ from fatebridge.core.astro.midpoints import midpoint_geometry
 from fatebridge.core.astro.solar_arc import biwheel_geometry
 from fatebridge.core.classical_western import build_classical_patterns, in_halb
 from fatebridge.core.requests.astrology import AstroRelativeFlatRequest
-from fatebridge.core.requests.western_events import AstroExtraReturnsRequest
+from fatebridge.core.requests.western_timing import WesternReturnRequest
 from fatebridge.services.astrology import (
     calculate_core_chart_analysis,
     calculate_relative_chart_analysis,
@@ -243,7 +243,8 @@ def test_outer_planet_triple_returns_and_untruncated_windowed_returns() -> None:
         birth_latitude=39.9,
     )
     with pytest.raises(ValidationError):
-        AstroExtraReturnsRequest(
+        WesternReturnRequest(
+            return_type="planetary",
             **birth,
             analysis_year=2025,
             analysis_month=1,
@@ -364,7 +365,6 @@ def test_horary_obstructions_generalized_to_ptolemaic_aspects_and_retrograde(
     assert len(res["prohibition_patterns"]) == 1
     assert len(res["frustration_patterns"]) == 1
 
-    # Retrograde applying planet turning direct before completion -> refranation
     retro_states = {**states, "venus": _horary_state("venus", 13.0, -0.8)}
     retro_history = {
         "status": "computed",
@@ -388,7 +388,6 @@ def test_horary_obstructions_generalized_to_ptolemaic_aspects_and_retrograde(
 
 
 def test_summarize_perfection_none_handling() -> None:
-    # Missing root_bracket_tt on future_contact must not certify direct perfection.
     summary = _summarize_perfection(
         "venus",
         "mars",
@@ -480,12 +479,11 @@ def test_lilly_partile_within_one_degree_in_fortitudes_and_fortune() -> None:
         for row in fort["planets"]["mercury"]["rows"]
         if row["status"] == "satisfied"
     }
-    assert "f13" in merc_rows  # Mercury 10.3 conj Venus 10.8 (0.5 deg <= 1)
-    assert "f15" in merc_rows  # Mercury 10.3 trine Jupiter 130.9 (0.6 deg <= 1)
-    assert "d14" in merc_rows  # Mercury 10.3 square Mars 100.4 (0.1 deg <= 1)
-    assert "f14" in merc_rows  # Mercury 10.3 conj North Node 11.0 (0.7 deg <= 1)
+    assert "f13" in merc_rows
+    assert "f15" in merc_rows
+    assert "d14" in merc_rows
+    assert "f14" in merc_rows
 
-    # Fortune = Asc (30) + Moon (40) - Sun (0) = 70.0; Jupiter 130.9 is 60.9 deg (sextile <= 1)
     fortune = evaluate_fortune(
         30.0,
         states,
@@ -523,8 +521,6 @@ def test_hamburg_catalog_axes_half_degree_dial_and_biwheel_orb() -> None:
 
 
 def test_election_dsc_ic_angularity_via_combusta_and_under_beams() -> None:
-    # Default synthetic_subject has ascendant=70 (DSC=250), medium_coeli=160 (IC=340).
-    # Put Venus near DSC (252), Mars near IC (342), Sun=210, Moon=220 (10 deg apart -> under_beams & Via Combusta).
     subj = synthetic_subject(
         venus=(252.0, 1.0),
         mars=(342.0, 0.5),
@@ -538,7 +534,6 @@ def test_election_dsc_ic_angularity_via_combusta_and_under_beams() -> None:
     assert "descendant" in by_code["benefic_on_angle_venus"]["resolved_hit_axes"]
     assert "imum_coeli" in by_code["malefic_on_angle_mars"]["resolved_hit_axes"]
 
-    # Boundary 225.0 is outside half-open [195, 225)
     subj.moon.abs_pos = 225.0
     subj.sun.abs_pos = 0.0
     res_end = build_election_payload(subj, topic_id="general")

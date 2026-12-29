@@ -190,7 +190,6 @@ def test_rectification_all_traditions_and_events_strict_validation() -> None:
     ]
     assert res["search_window"]["candidate_count"] == 5
 
-    # Verify structural markers exist for all 4 traditions in each candidate
     for cand in res["candidates"]:
         assert set(cand["bazi"]) >= {
             "hour_pillar",
@@ -208,7 +207,6 @@ def test_rectification_all_traditions_and_events_strict_validation() -> None:
         assert set(cand["western"]) >= {"asc_sign", "mc_sign", "moon_sign"}
         assert set(cand["human_design"]) >= {"type", "authority", "profile"}
 
-    # Invariant vs discriminating axes are strictly disjoint
     inv_keys = {
         f"{trad}.{field}"
         for trad, fields in res["invariant_markers"].items()
@@ -220,7 +218,6 @@ def test_rectification_all_traditions_and_events_strict_validation() -> None:
     assert "western.asc_sign" in disc_keys
     assert "ziwei.ming_palace" in disc_keys
 
-    # Event hits matrix covers every event x every candidate slot
     assert len(res["event_hits"]) == 2
     for ev_hit in res["event_hits"]:
         assert ev_hit["liunian_pillar"]
@@ -239,7 +236,6 @@ def test_rectification_all_traditions_and_events_strict_validation() -> None:
             for w_hit in slot_hit["western_hits"]:
                 assert w_hit["orb"] <= 2.0
 
-    # Zero probabilities, ranking scores, or prose advice anywhere in output
     forbidden_keys = {
         "probability",
         "probabilities",

@@ -137,7 +137,6 @@ def test_known_seconds_survive_solar_clock_and_minute_uncertainty_grid(
     assert (
         nominal.corrected_datetime - earlier.corrected_datetime
     ).total_seconds() == pytest.approx(59, abs=0.02)
-    # Gender is unknown, so this check intentionally evaluates natal candidates.
     seen = []
     rebase = uncertainty.rebase_birth_clock
 

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 from pydantic import ValidationError
 
@@ -191,7 +189,6 @@ def test_unknown_birth_hour_night_zi_policies_avoid_day_boundary_sensitivity(
     policy: str,
 ) -> None:
     specs = {spec.name: spec for spec in get_specs(["bazi_birth_chart"])}
-    # Non-jie date
     req = BaziBirthRequest(
         gender="male",
         birth_year=2003,
@@ -212,7 +209,6 @@ def test_unknown_birth_hour_night_zi_policies_avoid_day_boundary_sensitivity(
     assert "day_pillar_candidates" not in cov
     assert cov["boundary_warnings"] == []
 
-    # True solar time shifts civil midnight west of standard meridian into previous day
     solar_req = BaziBirthRequest(
         gender="male",
         birth_year=2003,
@@ -229,7 +225,6 @@ def test_unknown_birth_hour_night_zi_policies_avoid_day_boundary_sensitivity(
     assert "day" in solar_cov["boundary_sensitive_pillars"]
     assert len(solar_cov["day_pillar_candidates"]) >= 2
 
-    # Jie (惊蛰 2003-03-06) under night-zi policy marks only month sensitive
     jie_req = BaziBirthRequest(
         gender="male",
         birth_year=2003,
@@ -338,7 +333,6 @@ def test_unknown_birth_hour_bazi_compatibility_validation_and_modes() -> None:
     assert conflict_p2.value.errors()[0]["type"] == "conflicting_unknown_birth_time"
 
     spec = get_specs(["bazi_compatibility"])[0]
-    # Mixed: person1 unknown hour, person2 known hour
     mixed_req = TwoPersonCompatibilityRequest(
         person1_birth_year=1990,
         person1_birth_month=5,
@@ -389,7 +383,6 @@ def test_unknown_birth_hour_bazi_compatibility_validation_and_modes() -> None:
     )
     assert compact_json_bytes(mixed_out) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
-    # Both unknown hour with night_zi policy (no day boundary warning)
     both_req = TwoPersonCompatibilityRequest(
         person1_birth_year=1990,
         person1_birth_month=5,

@@ -46,7 +46,6 @@ from fatebridge.utils.house_systems import (
     resolve_offline_house_code,
 )
 from fatebridge.utils.places import (
-    DEFAULT_BIRTH_TIMEZONE,
     resolve_birth_place_context,
 )
 from fatebridge.utils.timezones import parse_timezone_name
@@ -564,7 +563,6 @@ def calculate_vedic_chart(
         drekkana_profile=drekkana_profile,
         cheshta_model=cheshta_model,
     )
-    asc = india["charts"]["d1"]["ascendant"]
     return {
         **india,
         "person_info": {

@@ -94,7 +94,6 @@ def test_flying_sihua_matrix_and_laiyin_palace(
 
     ren_sihua = dict(zip(TRANSFORMATIONS, ren.split()))
     assert chart["sihua"] == ren_sihua
-    # Verify 父母宫 (壬寅) transforms match selected 壬 row
     fumu = next(row for row in flying["matrix"] if row["palace_name"] == "父母宫")
     for tr, star in ren_sihua.items():
         assert fumu["transforms"][tr].startswith(f"{star}->")
@@ -215,10 +214,8 @@ def test_inward_and_outward_self_transformations_and_ji_clash() -> None:
     res = build_flying_sihua(palaces, rules, year_stem="甲", sihua_rule="iztro_2_5_8")
     ming = next(r for r in res["matrix"] if r["palace_name"] == "命宫")
     qianyi = next(r for r in res["matrix"] if r["palace_name"] == "迁移宫")
-    # 命宫甲干廉贞化禄在命宫 -> 离心自化; 甲太阳化忌在迁移(申) -> 冲命宫(寅)
     assert "lu" in ming["outward_self"]
     assert ming["ji_clash"] == "迁移宫(申)冲命宫(寅)"
-    # 迁移宫甲干廉贞化禄入对宫命宫 -> 命宫向心自化
     assert any("迁移宫:lu(廉贞)" == item for item in ming["inward_self"])
     assert any("命宫:ji(太阳)" == item for item in qianyi["inward_self"])
 

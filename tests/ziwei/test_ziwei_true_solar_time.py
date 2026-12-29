@@ -17,8 +17,6 @@ from fatebridge.core.solar_time import (
 from fatebridge.services.ziwei import calculate_ziwei_birth
 from fatebridge.utils.birth_input import PersonInfo
 
-# 12 月 10 日的均时差量级显著（约 +6 分钟），APPARENT 与 LONGITUDE_ONLY 两口径
-# 的校正结果明显不同——正是促成紫微与八字统一口径的那条差异。
 _PERSON = PersonInfo(
     birth_year=2000,
     birth_month=12,
@@ -39,13 +37,10 @@ def test_ziwei_natal_correction_includes_equation_of_time() -> None:
     longitude_only = normalize_birth_time(
         _PERSON, solar_time_strategy=SOLAR_TIME_STRATEGY_LONGITUDE_ONLY
     )
-    # 守护断言：所选日期的均时差非零，两口径确实分叉，否则本测试无意义。
     assert apparent.corrected_datetime != longitude_only.corrected_datetime
 
     result = calculate_ziwei_birth(_PERSON)
     corrected = result["analysis_context"]["corrected_datetime"]
 
-    # 紫微命盘校正后的时间须等于八字所用的 APPARENT 口径（经度差 + 均时差），
-    # 不再是旧的 LONGITUDE_ONLY 值。
     assert corrected == apparent.corrected_datetime.strftime("%Y-%m-%d %H:%M:%S")
     assert corrected != longitude_only.corrected_datetime.strftime("%Y-%m-%d %H:%M:%S")

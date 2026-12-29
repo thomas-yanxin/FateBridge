@@ -32,24 +32,16 @@ _NATAL = dict(
 )
 
 
-# ── pure: Chaldean hour chaining ──────────────────────────────────────────────
-
-
 def test_hour_sequence_starts_at_day_ruler_and_steps_chaldean() -> None:
-    # Sun day → Sun, then Chaldean order from there.
     seq = planetary_hour_sequence("sun")
     assert seq[:4] == ["sun", "venus", "mercury", "moon"]
     assert len(seq) == 24
 
 
 def test_hour_chain_rolls_into_next_weekday_ruler() -> None:
-    # Continuing one hour past the 24 returns to hour 1 of the *next* day, whose
-    # ruler must be the next weekday's planet — this is why the week runs
-    # Sun→Mon→Tue…. Sunday(Sun)'s hour-25 ruler is Monday's Moon.
     order = ["saturn", "jupiter", "mars", "sun", "venus", "mercury", "moon"]
     hour_25_ruler = order[(order.index("sun") + 24) % 7]
     assert hour_25_ruler == "moon"
-    # And the day's own 24 hours never skip a Chaldean step.
     seq = planetary_hour_sequence("sun")
     for earlier, later in zip(seq, seq[1:]):
         assert (order.index(later) - order.index(earlier)) % 7 == 1
@@ -58,9 +50,6 @@ def test_hour_chain_rolls_into_next_weekday_ruler() -> None:
 def test_hour_sequence_rejects_non_traditional_ruler() -> None:
     assert planetary_hour_sequence("uranus") == []
     assert planetary_hour_sequence("north_node") == []
-
-
-# ── integration: real arc geometry on the natal chart ─────────────────────────
 
 
 @pytest.fixture(scope="module")
@@ -73,13 +62,11 @@ def natal_hours():
 def test_dec_10_2000_is_a_daytime_sunday_sun_ruled_chart(natal_hours) -> None:
     assert natal_hours is not None
     assert natal_hours["is_day"] is True
-    # 2000-12-10 is a Sunday → planetary day ruler is the Sun.
     assert natal_hours["day_ruler"] == "sun"
 
 
 @_requires_swe
 def test_birth_falls_in_the_fourth_day_hour_ruled_by_the_moon(natal_hours) -> None:
-    # ~3h after sunrise → 4th unequal day hour. From Sun: Sun→Venus→Mercury→Moon.
     assert natal_hours["hour_number"] == 4
     assert natal_hours["hour_ruler"] == "moon"
 
@@ -91,7 +78,6 @@ def test_hour_number_is_within_one_to_twelve(natal_hours) -> None:
 
 @_requires_swe
 def test_polar_latitude_without_a_sunrise_degrades_to_none() -> None:
-    # Deep polar winter: the Sun never rises → the day/night arc is undefined.
     info = build_astro_birth_info(
         birth_year=2000,
         birth_month=12,
@@ -134,7 +120,6 @@ def test_solar_weekday_retains_opening_sunrise_in_a_utc_leap_second(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The UTC sunrise label can contain second 60 while solar time is Sunday."""
-    # note (planetary hours): The midpoint TT is from the frozen SOFA UTC reference.
     sunrise_ut1 = resolve_ut1_from_tt(2457754.5007949537).as_float()
     assert PhysicalEpoch.from_ut1(sunrise_ut1).utc_is_leap_second
     monkeypatch.setattr(

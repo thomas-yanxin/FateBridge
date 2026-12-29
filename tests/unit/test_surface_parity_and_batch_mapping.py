@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import json
-import types
-from io import StringIO
-from typing import Union, get_args, get_origin
+from typing import get_args, get_origin
 
 import pytest
 from starlette.testclient import TestClient
@@ -26,7 +23,6 @@ from fatebridge.utils.typing_utils import UNION_ORIGINS, unwrap_optional
 def test_batch_double_validation_and_subject_mapping_overrides() -> None:
     specs_by_name = {s.name: s for s in all_catalog()}
 
-    # 1. Pre-validated AnalysisContext + SubjectProfile (as passed by FastMCP) keep _place_filled / _resolved_place
     pre_ctx = AnalysisContext.model_validate(
         {"analysis_datetime": "2026-06-15T14:30:00", "analysis_place": "Beijing"}
     )
@@ -55,7 +51,6 @@ def test_batch_double_validation_and_subject_mapping_overrides() -> None:
     issues = out_ny["results"][0]["error"]["issues"]
     assert any(i["code"] == "missing_timezone" for i in issues), issues
 
-    # Verify same pre-validated SubjectProfile retains birth_place provenance
     req_place = BatchRequest.model_validate(
         {
             "calls": [{"id": "ac", "tool": "astrology_chart", "subject": "a"}],
@@ -69,7 +64,6 @@ def test_batch_double_validation_and_subject_mapping_overrides() -> None:
     assert pinfo["coordinate_source"] == "birth_place"
     assert pinfo["place_resolution"]["resolved_name"] == "北京"
 
-    # 2. Non-zero second context does NOT drop analysis_year on heluo / western_lifespan_technique / bazi_birth_chart
     sec_batch = fatebridge.batch(
         [
             {"id": "hl", "tool": "heluo", "subject": "s"},
@@ -105,7 +99,6 @@ def test_batch_double_validation_and_subject_mapping_overrides() -> None:
     )
     assert "timing_overview" in sec_batch["results"][2]["result"]
 
-    # 3. Single-component birth_year / birth_hour / analysis_hour overrides + window on birth_date_only tools
     ovr_batch = fatebridge.batch(
         [
             {
@@ -169,7 +162,6 @@ def test_batch_double_validation_and_subject_mapping_overrides() -> None:
     )
     assert ovr_batch["status"] == "ok", ovr_batch
 
-    # 4. Lunar subject resolves timezone from birth_utc_offset/defaults and remaps fallback lunar_spec issues
     lunar_ok = fatebridge.batch(
         [{"id": "lu", "tool": "bazi_birth_chart", "subject": "ls"}],
         defaults={"birth_timezone": "+09:00"},
@@ -187,7 +179,6 @@ def test_batch_double_validation_and_subject_mapping_overrides() -> None:
     assert lunar_ok["status"] == "ok", lunar_ok
     assert lunar_ok["results"][0]["result"]["person_info"]["birth_timezone"] == "+09:00"
 
-    # Invalid lunar day in subset catalog (without converter) remaps issue path to subjects.bad_l.birth_day
     subset_specs = {
         k: specs_by_name[k]
         for k in ("bazi_birth_chart", "lunar_to_solar")
@@ -218,26 +209,21 @@ def test_batch_double_validation_and_subject_mapping_overrides() -> None:
 
 
 def test_typing_discovery_model_and_cors(monkeypatch: pytest.MonkeyPatch) -> None:
-    # 1. unwrap_optional preserves multi-branch unions instead of dropping branches[1:]
     multi = unwrap_optional(int | str | None)
     assert get_origin(multi) in UNION_ORIGINS
     assert set(get_args(multi)) == {int, str}
 
-    # 2. BatchResponse.status inline enum not truncated to bare "enum"
     brief_batch = discover_specs(all_catalog(), tool="batch", detail="brief")
     batch_tool = brief_batch["tools"][0]
     assert batch_tool["output_shape"]["status"] == "enum(ok|partial_error|error)"
 
-    # 3. run_batch alias under filtered catalog returns filtered_out rather than unknown_tool
     with pytest.raises(ParameterError) as exc_info:
         discover_specs(all_catalog(), tradition="bazi", tool="run_batch")
     assert any(issue.get("code") == "filtered_out" for issue in exc_info.value.issues)
 
-    # 4. JinsuoLayer includes twenty_four_mountains and ziwei_compatibility is cpu_bound
     assert "twenty_four_mountains" in JinsuoLayer.model_fields
     assert get_spec("ziwei_compatibility").cpu_bound is True
 
-    # 5. REST /mcp and standalone MCP HTTP CORS allow DELETE and Mcp-Session-Id
     cors_mw = next(
         m for m in rest_app.user_middleware if "CORSMiddleware" in str(m.cls)
     )
@@ -267,14 +253,12 @@ def test_typing_discovery_model_and_cors(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_cli_request_file_nullable_flags_and_json_errors(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # 1. --request-file nonexistent.json --help prints help cleanly (exit 0) instead of file error
     rc_help = cli.run(
         ["bazi_birth_chart", "--request-file", "nonexistent_request.json", "--help"]
     )
     assert rc_help == 0
     capsys.readouterr()
 
-    # 2. Nullable raw-str DMS float flag accepts null cleanly (e.g. lunar_calendar_time --analysis-longitude null)
     rc_null = cli.run(
         [
             "lunar_calendar_time",
@@ -297,12 +281,10 @@ def test_cli_request_file_nullable_flags_and_json_errors(
     assert rc_null == 0, capsys.readouterr()
     capsys.readouterr()
 
-    # 3. Required list field (gua_lookup --queries) exits 2 (usage_error) when missing
     rc_req_list = cli.run(["gua_lookup"])
     assert rc_req_list == 2
     capsys.readouterr()
 
-    # 4. Malformed JSON argument says invalid json value (not invalid loads value)
     rc_bad_json = cli.run(["date_window_search", "--almanac", "{bad"])
     assert rc_bad_json == 2
     cap = capsys.readouterr()
@@ -310,7 +292,6 @@ def test_cli_request_file_nullable_flags_and_json_errors(
     assert "invalid json value" in err_out
     assert "invalid loads value" not in err_out
 
-    # 5. _cli_example formats None list items as null
     example_cmd = cli._cli_example(
         get_spec("bazi_birth_chart"),
         {"lines": [7, None, 9]},

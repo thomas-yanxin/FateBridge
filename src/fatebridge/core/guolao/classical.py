@@ -28,7 +28,6 @@ PALACES = (
     "福德",
     "相貌",
 )
-# Clockwise Dongwei Daxian traversal order & classical year spans (命15 + 11 palaces)
 DONGWEI_ORDER: tuple[tuple[str, float], ...] = (
     ("命", 15.0),
     ("相貌", 10.0),
@@ -167,7 +166,6 @@ HUA_YAO_PLANETS = (
     "luo_hou",
 )
 
-# NaYin 5-element cycle (60 JiaZi pairs -> element) for 长生/临官/帝旺
 _NAYIN_ELEMENTS_30 = (
     "金",
     "火",
@@ -188,15 +186,15 @@ _NAYIN_ELEMENTS_30 = (
 _CHANGSHENG_START = {"木": "亥", "火": "寅", "土": "申", "金": "巳", "水": "申"}
 _GUAGUA_NAJIA = {
     "甲": "亥",
-    "壬": "亥",  # 乾纳甲壬
+    "壬": "亥",
     "乙": "未",
-    "癸": "未",  # 坤纳乙癸
-    "戊": "子",  # 坎纳戊
-    "丙": "寅",  # 艮纳丙
-    "庚": "卯",  # 震纳庚
-    "辛": "巳",  # 巽纳辛
-    "己": "午",  # 离纳己
-    "丁": "酉",  # 兑纳丁
+    "癸": "未",
+    "戊": "子",
+    "丙": "寅",
+    "庚": "卯",
+    "辛": "巳",
+    "己": "午",
+    "丁": "酉",
 }
 
 
@@ -328,7 +326,6 @@ def compute_all_33_gods(
     mi = _branch_index(month_branch)
     hi = _branch_index(hour_branch)
 
-    # Year stem gods
     tian_gui = DAY_NOBLES[year_stem]
     yu_gui = NIGHT_NOBLES[year_stem]
     lu_xun = STEM_LU[year_stem]
@@ -336,9 +333,8 @@ def compute_all_33_gods(
     fei_ren = BRANCHES[(_branch_index(yang_ren) + 6) % 12]
     tang_fu = fei_ren
     guo_yin = BRANCHES[(_branch_index(tang_fu) + 1) % 12]
-    zi_wei = BRANCHES[(bi + 7) % 12]  # 紫微/龙德
+    zi_wei = BRANCHES[(bi + 7) % 12]
 
-    # Year branch gods
     sui_jia = year_branch
     sui_dian = BRANCHES[(bi + si) % 12]
     tian_xiong = BRANCHES[(bi + 3) % 12]
@@ -350,15 +346,13 @@ def compute_all_33_gods(
     tian_gou = BRANCHES[(bi + 10) % 12]
     kong_wang = [BRANCHES[(bi - si + 10) % 12], BRANCHES[(bi - si + 11) % 12]]
 
-    # Month branch gods (正七子酉、二八寅亥、三九辰丑、四十午卯、五十一申巳、六十二戌未)
     tian_hao = ("申", "戌", "子", "寅", "辰", "午")[mi % 6]
     di_hao = ("巳", "未", "酉", "亥", "丑", "卯")[mi % 6]
 
-    # Triplicity / Season gods
-    sanhe = bi % 4  # 0=申子辰, 1=巳酉丑, 2=寅午戌, 3=亥卯未
+    sanhe = bi % 4
     yi_ma = ("寅", "亥", "申", "巳")[sanhe]
     jie_sha = ("巳", "寅", "亥", "申")[sanhe]
-    de_sha = ("巳", "丑", "酉")[bi % 3]  # 子午卯酉->巳, 丑未辰戌->丑, 寅申巳亥->酉
+    de_sha = ("巳", "丑", "酉")[bi % 3]
 
     gu_chen = {
         "亥": "寅",
@@ -393,18 +387,15 @@ def compute_all_33_gods(
     liu_hai_map = dict(zip("子丑寅卯辰巳午未申酉戌亥", "未午巳辰卯寅丑子亥戌酉申"))
     fei_lian_map = dict(zip("子丑寅卯辰巳午未申酉戌亥", "申酉戌巳午未寅卯辰亥子丑"))
 
-    # NaYin Changsheng / Linguan / Diwang
-    jiazi_idx = (6 * si - 5 * bi) % 60  # 0..59
+    jiazi_idx = (6 * si - 5 * bi) % 60
     nayin_elem = _NAYIN_ELEMENTS_30[jiazi_idx // 2]
     cs_idx = _branch_index(_CHANGSHENG_START[nayin_elem])
     chang_sheng = BRANCHES[cs_idx]
     lin_guan = BRANCHES[(cs_idx + 3) % 12]
     di_wang = BRANCHES[(cs_idx + 4) % 12]
 
-    # DouShao (月建起戌顺数至生时)
     dou_shao = BRANCHES[(mi + (hi - 10)) % 12]
 
-    # GuaQi (纳甲宫逆数至太阳/太阴，取对应天干之禄)
     najia_idx = _branch_index(_GUAGUA_NAJIA[year_stem])
     lum_idx = _branch_index(sun_branch if is_day else moon_branch)
     steps = (najia_idx - lum_idx) % 12
@@ -457,7 +448,6 @@ def dongwei_daxian(
     target_age: float | None = None,
 ) -> dict[str, Any]:
     """Compute 洞微百六限 (Dongwei 100.5-year Great Limits) with 3° = 1 year childhood entry."""
-    # Childhood limit (童限) ends at 10 + sun_deg / 3.0 years
     life_years_exact = 10.0 + sun_degree_in_palace / 3.0
     life_years = round(life_years_exact, 4)
     life_palace_idx = _branch_index(life_branch_str)

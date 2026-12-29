@@ -98,7 +98,6 @@ def test_pinned_software_formula_for_all_ten_stems_and_twelve_branches() -> None
 
 
 def test_annual_yuede_matches_standard_si_plus_year_branch() -> None:
-    # Bug 1.5 fix: 月德 = 巳(5) + year_branch index
     palaces = {b: f"scope-{b}" for b in BRANCHES}
     for idx, yb in enumerate(BRANCHES):
         stars = {
@@ -139,7 +138,6 @@ def test_active_layers_use_own_calendar_pillars_even_when_ming_palace_differs() 
         ("iztro_2_5_8", 12, "current", 15, 2, "乙卯", "癸巳", "戊午"),
         ("iztro_2_5_8", 23, "current", 15, 2, "乙卯", "癸巳", "壬子"),
         ("iztro_2_5_8", 23, "forward", 16, 3, "丙辰", "甲午", "甲子"),
-        # Bug 1.4 fix: quanshu_v2_excerpt uses all_next_month -> day 15 is month 3!
         ("quanshu_v2_excerpt", 12, "current", 15, 3, "丙辰", "癸巳", "戊午"),
     ],
 )

@@ -6,7 +6,6 @@ import pytest
 
 import fatebridge
 from fatebridge.core.solar_time import calculate_solar_time_adjustment
-from fatebridge.utils.errors import LocalClockError, ParameterError
 
 
 def test_antimeridian_true_solar_time_preserves_calendar_day() -> None:
@@ -38,7 +37,6 @@ def test_antimeridian_true_solar_time_preserves_calendar_day() -> None:
     day_p = chart["four_pillars"]["day"]
     assert f"{day_p['stem']}{day_p['branch']}" == "庚戌"
 
-    # Intentional foreign timezone + longitude still applies full delta
     ny_sh = calculate_solar_time_adjustment(
         __import__("datetime").datetime(2024, 6, 15, 12, 0, 0),
         "Asia/Shanghai",
@@ -48,7 +46,6 @@ def test_antimeridian_true_solar_time_preserves_calendar_day() -> None:
 
 
 def test_date_window_search_domain_boundaries_and_dst() -> None:
-    # 4a: south_node works directly in western filter
     sn = fatebridge.run(
         "date_window_search",
         {
@@ -60,7 +57,6 @@ def test_date_window_search_domain_boundaries_and_dst() -> None:
     assert "error" not in sn
     assert sn["returned_count"] >= 1
 
-    # 4b: 23:00 hour granularity aligns day_pillar with hour_pillar (丙寅 戊子)
     late_zi = fatebridge.run(
         "date_window_search",
         {
@@ -78,7 +74,6 @@ def test_date_window_search_domain_boundaries_and_dst() -> None:
     assert row_23["almanac"]["day_pillar"] == "丙寅"
     assert row_23["almanac"]["hour_pillar"] == "戊子"
 
-    # 4c: solar-term day evaluates month_branch/jianchu at reference_clock & slot_clock
     day_20 = fatebridge.run(
         "date_window_search",
         {
@@ -103,7 +98,6 @@ def test_date_window_search_domain_boundaries_and_dst() -> None:
     )
     assert hour_yin["returned_count"] == 7
 
-    # 4d: DST spring-forward skips nonexistent 02:00 without duplicating 03:00
     dst_gap = fatebridge.run(
         "date_window_search",
         {
@@ -118,7 +112,6 @@ def test_date_window_search_domain_boundaries_and_dst() -> None:
     assert len(dts) == 23
     assert len(set(dts)) == 23
 
-    # 4d: bool rejected for lunar_month
     bool_err = fatebridge.run(
         "date_window_search",
         {
@@ -342,7 +335,6 @@ def test_human_design_mixed_subtype_invariant_null() -> None:
 
 
 def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
-    # 100% nonexistent DST gap window rejected
     gap_err = fatebridge.run(
         "astrology_chart",
         {
@@ -357,7 +349,6 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
     )
     assert gap_err["error_code"] == "validation_error"
 
-    # transit_chart on DST fall-back window
     tr = fatebridge.run(
         "transit_chart",
         {
@@ -375,7 +366,6 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
     )
     assert "error" not in tr
 
-    # Eastern TST splitting a single civil shichen
     urumqi = fatebridge.run(
         "bazi_birth_chart",
         {
@@ -396,7 +386,6 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
         "辰",
     ]
 
-    # Intra-shichen solar-term crossing (2024-02-04 立春 at 16:26:53)
     lichun = fatebridge.run(
         "bazi_birth_chart",
         {
@@ -416,7 +405,6 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
     }
     assert year_pillars == {"癸卯", "甲辰"}
 
-    # Ziwei DST fall-back & 2100-12-31 late_zi rollover boundary
     zw_dst = fatebridge.run(
         "ziwei_birth_chart",
         {

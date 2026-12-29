@@ -12,8 +12,6 @@ from fatebridge import fetch_jpl as prepare
 
 
 def source_bytes():
-    # These synthetic records test byte copying and coverage only; their numeric
-    # contents never act as an astronomical expected value.
     head = bytearray(prepare.RECORD_BYTES)
     head[:84] = b"Synthetic DE441 byte-copy test; no physical reference".ljust(84, b" ")
     struct.pack_into("<d", head, 2668, 32.0)
@@ -92,7 +90,6 @@ def test_preparation_copies_every_original_record_and_retains_guards(
     assert len(calls) == 2
     with pytest.raises(ValueError, match="already exists"):
         prepare.prepare(output, 3000, 3001)
-    # Full-source verification must reject changed byte length or header extent.
     output.write_bytes(copied + copied[: prepare.RECORD_BYTES])
     with pytest.raises(ValueError, match="bytes or extent changed"):
         prepare.verify(output)

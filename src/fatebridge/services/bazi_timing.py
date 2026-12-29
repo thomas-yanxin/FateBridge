@@ -33,7 +33,6 @@ from fatebridge.core.time_window import TimeWindow, filter_intervals, overlaps_w
 from fatebridge.services._eastern_window import (
     apply_candidate_clock,
     candidate_clock_fields,
-    eastern_window_utc_spans,
     resolve_eastern_birth_time_window,
     window_counts,
 )

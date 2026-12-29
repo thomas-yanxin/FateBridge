@@ -79,8 +79,6 @@ def test_optional_keys_without_explicit_none_uses_omit_null() -> None:
 
 
 def test_optional_keys_with_explicit_none_collision_falls_back_losslessly() -> None:
-    # Optional key in row 1 ("note") combined with explicit None in row 0 ("extra")
-    # must NOT use _omit_null because decoding would drop the explicit None.
     payload = {
         "records": [
             {
@@ -112,14 +110,12 @@ def test_optional_keys_with_explicit_none_collision_falls_back_losslessly() -> N
 
 
 def test_thresholds_and_net_byte_reduction_guard() -> None:
-    # Fewer than 3 rows -> unchanged
     two_rows = [
         {"transiting_body": "sun", "natal_body": "moon", "aspect": "conjunction"},
         {"transiting_body": "mars", "natal_body": "venus", "aspect": "square"},
     ]
     assert encode_columnar(two_rows) == two_rows
 
-    # Fewer than 3 columns -> unchanged
     two_cols = [
         {"transiting_body": "sun", "natal_body": "moon"},
         {"transiting_body": "mars", "natal_body": "venus"},
@@ -127,7 +123,6 @@ def test_thresholds_and_net_byte_reduction_guard() -> None:
     ]
     assert encode_columnar(two_cols) == two_cols
 
-    # >= 3 rows and >= 3 cols, but tiny keys + _omit_null overhead costs more bytes -> unchanged
     not_smaller = [
         {"a": 1, "b": 2, "c": 3},
         {"a": 4, "b": 5},
