@@ -20,15 +20,15 @@
   <a href="https://www.modelscope.cn/mcp/servers/thomas/FateBridge"><img src="https://img.shields.io/badge/ModelScope-MCP%20Server-624AFF.svg" alt="ModelScope MCP Server"></a>
 </p>
 
-FateBridge runs local, deterministic Chinese metaphysics, astrology, and psychometrics calculations over MCP, REST API, CLI, and Python SDK. Every call returns structured facts, time conventions, and execution receipts.
+FateBridge runs local, deterministic calculations for Chinese metaphysics, astrology, and psychometrics. You can call it through MCP, a REST API, a CLI, or a Python SDK. Every call returns structured facts, time conventions, and execution receipts.
 
-FateBridge **0.1.5** exposes **64 business REST routes**, alongside `POST /api/batch` and Streamable HTTP MCP at `/mcp`. Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **64 capabilities** across **13 families**. The central catalog contains 64 entries, with 64 available through the CLI. Query live schemas with `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
+FateBridge **0.1.5** exposes 64 business REST routes, `POST /api/batch`, and Streamable HTTP MCP at `/mcp`. Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to 64 capabilities across 13 families. The catalog contains 64 entries, and the CLI runs all 64. Query live schemas with `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
 
-FateBridge's calculation rules are cross-checked against over **1,200** metaphysics and psychology texts and proven in production at **a scale of tens of millions of users**.
+The calculation rules match over 1,200 metaphysics and psychology texts and run in production for tens of millions of users.
 
 ## Quick start
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.10 or newer. For the CLI, MCP server, or REST API, install the package and check its version and MCP connection.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.10 or newer. To use the CLI, MCP server, or REST API, install the package first. Then check the installed version and MCP connection.
 
 ```bash
 uv tool install --python 3.12 "fatebridge==0.1.5"
@@ -36,7 +36,7 @@ fatebridge --version
 fatebridge doctor --mcp
 ```
 
-To import the SDK in a Python project, run `uv pip install "fatebridge==0.1.5"` in the project's virtual environment. For development, install from source as shown below and use `uv run fatebridge` to run the checkout.
+To import the SDK in a Python project, run `uv pip install "fatebridge==0.1.5"` in the project's virtual environment. For development, install from source and use `uv run fatebridge` to run the checkout.
 
 ```bash
 git clone https://github.com/thomas-yanxin/FateBridge.git
@@ -47,27 +47,31 @@ uv run --extra dev fatebridge doctor
 
 ### Try the two new tools in 0.1.5
 
-February 6, 2024 falls after Lichun and before Lunar New Year. `chinese_zodiac` returns the Dragon (龙) under the first convention and the Rabbit (兔) under the second, with `boundary_conflict=true`.
+Run `chinese_zodiac` for February 6, 2024:
 
 ```bash
 fatebridge chinese_zodiac --birth-date 2024-02-06 --birth-timezone Asia/Shanghai \
-  --fields lichun.zodiac_zh lunar_new_year.zodiac_zh boundary_conflict
+	--fields lichun.zodiac_zh lunar_new_year.zodiac_zh boundary_conflict
 ```
 
-Use `sky_calendar` to find new and full moons in a three-day window. The result includes UTC and local times for the full moon on March 3, 2026.
+That date falls after Lichun and before Lunar New Year. The output returns `lichun.zodiac_zh="龙"`, `lunar_new_year.zodiac_zh="兔"`, and `boundary_conflict=true`.
+
+Run `sky_calendar` to list new and full moons in a three-day window:
 
 ```bash
 fatebridge sky_calendar --start-date 2026-03-02 --end-date 2026-03-04 \
-  --event-types lunation --fields events
+	--event-types lunation --fields events
 ```
 
-Both examples work in a fresh environment. If external ephemeris files are absent and the calculation uses the Moshier approximation, the result reports `run_metadata.ephemeris_model="moshier"` and `engine_is_approximate=true`. Run `fatebridge doctor` to check search paths and data availability.
+The output contains UTC and local times for the full moon on March 3, 2026.
 
-When upgrading from 0.1.4, use `technique="given_year"` in `western_progression` for the target date chart and annual and monthly profections. `secondary_progression` now uses one day per year. See the [upgrade notes](https://github.com/thomas-yanxin/FateBridge/blob/v0.1.5/CHANGELOG.md) for changes to birth time rectification, CLI readback, and MCP.
+Both examples work in a fresh environment. If external ephemeris files are absent and the calculation uses the Moshier approximation, the output reports `run_metadata.ephemeris_model="moshier"` and `engine_is_approximate=true`. Run `fatebridge doctor` to check search paths and data availability.
+
+If you upgrade from 0.1.4, pass `technique="given_year"` to `western_progression` for the target-date chart, annual profections, and monthly profections. `secondary_progression` now uses one day per year. See [CHANGELOG.md](https://github.com/thomas-yanxin/FateBridge/blob/v0.1.5/CHANGELOG.md) for changes to birth time rectification, CLI readback, and MCP.
 
 ### Check daylight saving time and true solar time
 
-This BaZi chart shows how historical daylight saving time and Urumqi's longitude affect the hour pillar.
+Run the following `bazi_birth_chart` command to check how historical daylight saving time and Urumqi's longitude affect the hour pillar:
 
 ```bash
 fatebridge bazi_birth_chart \
@@ -77,7 +81,7 @@ fatebridge bazi_birth_chart \
 	--fields status four_pillars time_algorithm person_info.time_adjustment
 ```
 
-This excerpt shows the four pillars and the clock corrections.
+The output excerpt below includes the four pillars and clock corrections:
 
 ```json
 {
@@ -104,15 +108,15 @@ This excerpt shows the four pillars and the clock corrections.
 }
 ```
 
-FateBridge detects 1986 China daylight saving time (`60.0` minutes), resolves Urumqi coordinates offline (`-129.54` minutes), and adds the equation of time (`+3.24` minutes). It shifts the 23:30 civil clock time by `-186.3` minutes to `壬戌` hour instead of rolling over to the next day.
+FateBridge detects 1986 China daylight saving time and subtracts `60.0` minutes. It resolves Urumqi's coordinates offline for a `-129.54` minute longitude offset and adds `3.24` minutes for the equation of time. The `-186.3` minute shift moves the 23:30 civil clock time back to the `壬戌` hour instead of into the next day's Zi hour.
 
 ### MCP, REST, and Python SDK
 
-After installation, launch a server or call the engine from Python:
+After installation, choose an interface:
 
-- Start the standalone stdio MCP server with `fatebridge-mcp`.
-- Start the REST server (which also mounts Streamable HTTP MCP at `/mcp`) with `fatebridge-api`.
-- Call `fatebridge.run` directly from Python:
+- To start the standalone stdio MCP server, run `fatebridge-mcp`.
+- To start the REST API and mount Streamable HTTP MCP at `/mcp`, run `fatebridge-api`.
+- To call the Python SDK, import `fatebridge` and call `fatebridge.run`:
 
 ```python
 import fatebridge
@@ -133,18 +137,18 @@ result = fatebridge.run(
 )
 ```
 
-Both the mounted `/mcp` endpoint and `fatebridge-mcp --transport streamable-http` handle requests statelessly, so each request can reach any worker. Handshake-era clients still send `initialize`, and the server omits `Mcp-Session-Id` in the response. Standalone GET event streams return HTTP 405. Send tool requests over POST.
+Both the mounted `/mcp` endpoint and `fatebridge-mcp --transport streamable-http` are stateless, so any worker can handle each request. Clients that require a handshake still send `initialize`, and the server omits `Mcp-Session-Id` in the response. Standalone GET event streams return HTTP 405. Send tool requests over POST.
 
 ### Tool discovery and batch execution
 
-Inspect available tools or run up to 64 calculations against a shared context:
+Run `fatebridge discover` to inspect available tools:
 
 ```bash
 fatebridge discover --input-mode event_clock
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```
 
-Pass the following payload to `fatebridge batch --request-file -`, MCP `run_batch`, or `POST /api/batch`:
+A single batch request runs up to 64 calculations against a shared context. Pass the following JSON payload to `fatebridge batch --request-file -`, MCP `run_batch`, or `POST /api/batch`:
 
 ```json
 {
@@ -191,9 +195,9 @@ Pass the following payload to `fatebridge batch --request-file -`, MCP `run_batc
 
 FateBridge avoids hidden defaults through three explicit rules:
 
-- Unknown birth times and missing coordinates are never guessed. Omitting `birth_hour` without `--birth-time-unknown` fails with `validation_error`. Passing `--birth-time-unknown` returns `status="partial"`, lists `unavailable_fields`, and points callers to `birth_time_rectification`.
-- Competing school conventions remain explicit request parameters. Tools expose `zi_hour_policy`, `natal_leap_month_policy`, `day_divide`, `sihua_source`, `brightness_source`, and `bazi_source_comparison`, and report `conflicts` when sources disagree.
-- Deterministic computation stays separate from interpretation. Outputs tag their domain via `epistemic_class`, separating symbolic calendars such as `symbolic_calendrical` from psychometric scales.
+- FateBridge never guesses unknown birth times or missing coordinates. If you omit `birth_hour` without `--birth-time-unknown`, the call fails with `validation_error`. If you pass `--birth-time-unknown`, the call returns `status="partial"`, lists `unavailable_fields`, and points you to `birth_time_rectification`.
+- Competing school conventions remain explicit request parameters. Tools expose `zi_hour_policy`, `natal_leap_month_policy`, `day_divide`, `sihua_source`, `brightness_source`, and `bazi_source_comparison`. When sources disagree, the output returns `conflicts`.
+- Deterministic computation stays separate from interpretation. Outputs tag their domain with `epistemic_class`. This distinguishes symbolic calendars such as `symbolic_calendrical` from psychometric scales.
 
 <details>
 <summary>Show a live partial-status output for an unknown birth time</summary>
@@ -234,51 +238,51 @@ fatebridge bazi_birth_chart \
 
 ## Edge cases handled by default
 
-This table compares typical toy-library defaults with FateBridge behavior on production edge cases:
+This table compares common charting libraries with FateBridge on production edge cases:
 
 | Edge case | Typical library behavior | FateBridge behavior |
 |---|---|---|
-| 1986 to 1991 China DST | Ignores historical DST, shifting charts by one hour | Detects historical DST intervals and reports `daylight_saving_minutes` |
-| True solar time and places | Uses civil zone time or calls external geocoding APIs | Resolves 9,935 places offline with longitude and equation-of-time offsets, never guessing omitted places |
+| 1986 to 1991 China DST | Ignores historical DST and shifts charts by one hour | Detects historical DST intervals and reports `daylight_saving_minutes` |
+| True solar time and places | Uses civil zone time or calls external geocoding APIs | Resolves 9,935 places offline with longitude and equation-of-time offsets, and never guesses omitted places |
 | Zi hour, leap months, and schools | Hardcodes one school or drops disagreements | Exposes `zi_hour_policy`, `day_divide`, `natal_leap_month_policy`, `sihua_source`, `brightness_source`, and `bazi_source_comparison` |
 | High-latitude house cusps | Fails silently or distorts Placidus houses | Applies explicit `high_latitude_fallback` rules |
-| Unknown time or time windows | Throws an error or defaults silently to noon | Supports `birth_time_unknown` and `birth_time_window`, returning `status="partial"` and `unavailable_fields` |
-| Feng Shui magnetic declination | Treats geographic north as compass north | Computes site- and year-specific declination using bundled NOAA WMM2025 |
+| Unknown time or time windows | Throws an error or defaults silently to noon | Supports `birth_time_unknown` and `birth_time_window`, and returns `status="partial"` with `unavailable_fields` |
+| Feng Shui magnetic declination | Treats geographic north as compass north | Calculates declination for each site and year with bundled NOAA WMM2025 |
 
 ## Calculation coverage
 
-All 64 tools belong to 13 families. Run `fatebridge list` or `fatebridge discover` to inspect live schemas, or combine up to 64 heterogeneous calls in one `run_batch` or `POST /api/batch` request:
+All 64 tools belong to 13 families. Run `fatebridge list` or `fatebridge discover` to inspect live schemas. You can combine up to 64 calls across traditions in one `run_batch` or `POST /api/batch` request:
 
 | Domain | Families and tool counts | Covered capabilities |
 |---|---|---|
-| Chinese metaphysics | `bazi` (3), `metaphysics` (8), `divination` (8), `fengshui` (5), and `guolao_chart` in `astro` (1) | BaZi natal charts, source comparison, and Chinese zodiac, Ziwei Doushu natal, timing, and rule tables, Da Liuren, Qimen Dunjia, Taiyi, Jinkoujue, and Sanshi, Liuyao, Meihua, Yijing hexagrams, Canping, Heluo, Suzhan, and astrology dice, Feng Shui Minggua, directions, Flying Stars, and site assessment, plus Guolao Seven Governors |
-| Western and Vedic astrology | Western and Vedic tools in `astro` (6), `western_timing` (7), and `western_event` (2) | Western natal, specialized, relationship, and astrocartography charts, transits, solar and lunar returns, progressions, Hellenistic timing, primary directions, and lifespan techniques, horary, electional, ingress charts, and sky calendar, plus Vedic natal charts and Vimshottari Dasha |
-| Cross-cultural and calendrical | `human_design` in `astro` (1), `mayan` (1), `numerology` (1), `timing` (10), and `knowledge` (1) | Human Design, Mayan calendar, Life Numerology, solar-term timelines, lunar and solar conversions, almanac windows, birth-time rectification, cross-tradition profiles and timelines, and offline `place_lookup` |
-| Psychometrics and compatibility | `psychometrics` (5) and `compatibility` (5) | IPIP Big Five, Jungian type, Enneagram, romantic competence, and psychometric comparisons, plus BaZi, Sukuyo, Vedic, Ziwei, and cross-tradition compatibility |
+| Chinese metaphysics | `bazi` (3), `metaphysics` (8), `divination` (8), `fengshui` (5), and `guolao_chart` in `astro` (1) | BaZi natal charts, source comparison, and Chinese zodiac. Ziwei Doushu natal, timing, and rule tables. Da Liuren, Qimen Dunjia, Taiyi, Jinkoujue, and Sanshi. Liuyao, Meihua, Yijing hexagrams, Canping, Heluo, Suzhan, and astrology dice. Feng Shui Minggua, directions, Flying Stars, and site assessment. Guolao Seven Governors |
+| Western and Vedic astrology | Western and Vedic tools in `astro` (6), `western_timing` (7), and `western_event` (2) | Western natal, specialized, relationship, and astrocartography charts. Transits, solar and lunar returns, progressions, Hellenistic timing, primary directions, and lifespan techniques. Horary, electional, ingress charts, and sky calendar. Vedic natal charts and Vimshottari Dasha |
+| Cross-cultural and calendrical | `human_design` in `astro` (1), `mayan` (1), `numerology` (1), `timing` (10), and `knowledge` (1) | Human Design, Mayan calendar, and Life Numerology. Solar-term timelines, lunar and solar conversions, almanac windows, birth-time rectification, and cross-tradition profiles and timelines. Offline `place_lookup` |
+| Psychometrics and compatibility | `psychometrics` (5) and `compatibility` (5) | IPIP Big Five, Jungian type, Enneagram, romantic competence, and psychometric comparisons. BaZi, Sukuyo, Vedic, Ziwei, and cross-tradition compatibility |
 
 ## Data sources and classical editions
 
-FateBridge anchors its calculations to published standards and verifiable historical editions:
+FateBridge bases its calculations on published standards and verifiable historical editions:
 
 | Layer | Published standards and primary sources | Role in engine |
 |---|---|---|
-| Astronomical ephemerides and time scales | NASA and JPL DE440 and DE441 derivatives, ERFA 2.0.1 and IAU SOFA, Swiss Ephemeris 2.10.03, and IERS 20 C04 UT1 from Paris Observatory | Solar longitudes, exact solar-term instants, planetary positions, precession, nutation, aberration, and TDB and UT1 conversions |
-| Calendars, geomagnetism, and offline places | Hong Kong Observatory 4,800 published solar-term dates from 1901 to 2100, NAOJ and DDBC historical calendars, NOAA and BGS World Magnetic Model 2025, and 9,935 offline places (3,602 in China and 6,333 worldwide from AreaCity and GeoNames) | Solar-term and lunar boundary cross-checks, magnetic declination, and offline coordinate and timezone resolution |
-| Classical editions and reference archive | Archival catalog IDs listed in [the third-party notices](NOTICE), including *Zengshan Buyi* (`NLC416-12jh005345-45344`), *Zhang Guo Xingzong Daquan* (`10020000001141`), *Heluo Lishu* (`NLC416-13jh000625-42999`), Siku Quanshu *Sanming Tonghui*, *Yuan Shi* 54, Mei Wending *Dongzhi Kao*, and University of Tokyo SAT and CBETA `T1299` (*Xiuyao Jing*). School divergences were also cross-checked against an internal archive of over 1,200 metaphysics and psychology reference books that is not distributed with this repository | Classical calculation rules, stars, and divergent school definitions |
-| Psychometric scales | Publicly documented scales (`ipip_big_five`, `jungian_type`, `enneagram`, `romantic_competence`, and `psychometrics_compare`) | Structured scoring decoupled from symbolic traditions via `epistemic_class` |
+| Astronomical ephemerides and time scales | Derivatives of NASA JPL DE440 and DE441, ERFA 2.0.1 and IAU SOFA, Swiss Ephemeris 2.10.03, and IERS 20 C04 UT1 from Paris Observatory | Solar longitudes, exact solar-term instants, planetary positions, precession, nutation, aberration, and conversions between TDB and UT1 |
+| Calendars, geomagnetism, and offline places | Hong Kong Observatory 4,800 published solar-term dates from 1901 to 2100, NAOJ and DDBC historical calendars, NOAA and BGS World Magnetic Model 2025, and 9,935 offline places: 3,602 in China and 6,333 outside China from AreaCity and GeoNames | Solar-term and lunar boundary cross-checks, magnetic declination, and offline coordinate and timezone resolution |
+| Classical editions and reference archive | Archival catalog IDs listed in [NOTICE](NOTICE), including *Zengshan Buyi* (`NLC416-12jh005345-45344`), *Zhang Guo Xingzong Daquan* (`10020000001141`), *Heluo Lishu* (`NLC416-13jh000625-42999`), Siku Quanshu *Sanming Tonghui*, *Yuan Shi* 54, Mei Wending *Dongzhi Kao*, and University of Tokyo SAT and CBETA `T1299` (*Xiuyao Jing*). We also cross-checked school divergences against an internal archive of over 1,200 metaphysics and psychology reference books. This archive is not distributed with this repository | Classical calculation rules, stars, and divergent school definitions |
+| Psychometric scales | Publicly documented scales (`ipip_big_five`, `jungian_type`, `enneagram`, `romantic_competence`, and `psychometrics_compare`) | Structured scoring decoupled from symbolic traditions with `epistemic_class` |
 
 ## Open-source scope
 
-The repository defines clear boundaries between included artifacts and commercial exclusions:
+This repository includes calculation code and reference data, and excludes commercial interpretation text:
 
-- The repository ships the deterministic calculation engine, offline public-standard astronomical, calendar, geomagnetic, and place datasets, and automated test suites.
-- The repository excludes LLM interpretation prompts, prose fortune-telling text banks, and copyrighted third-party modern books.
+- Included: the deterministic calculation engine, automated test suites, and offline public-standard datasets for astronomy, calendars, geomagnetism, and places.
+- Excluded: LLM interpretation prompts, prose fortune-telling text banks, and copyrighted third-party modern books.
 
 ## Verification, contributing, and licensing
 
-Run `uv run --extra dev python -m pytest --collect-only -q tests/` to inspect the live test count, and run `uv run --extra dev python scripts/run_ci_checks.py` to execute the self-contained suite without external ephemeris files.
+Run `uv run --extra dev python -m pytest --collect-only -q tests/` to inspect the live test count. To run the self-contained suite without external ephemeris files, run `uv run --extra dev python scripts/run_ci_checks.py`.
 
-Run the documentation checks, contract tests, and full CI gate:
+Use these commands for documentation checks, contract tests, and the full CI gate:
 
 ```bash
 uv run --extra dev python scripts/check_docs.py
@@ -286,4 +290,4 @@ uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrit
 uv run --extra dev python scripts/run_ci_checks.py --full
 ```
 
-When reporting convention bugs or opening pull requests, attach primary-source citations or reproducible input charts. Review [package configuration](pyproject.toml) before editing, and report security vulnerabilities privately under [the security policy](SECURITY.md). Project code uses [the Apache-2.0 license](LICENSE), and third-party notices appear in [the third-party notices](NOTICE).
+If you report a calculation bug or open a pull request, attach primary-source citations or reproducible input charts. Review [pyproject.toml](pyproject.toml) before editing. Report security vulnerabilities privately under [SECURITY.md](SECURITY.md). Project code uses the Apache-2.0 license in [LICENSE](LICENSE), and third-party notices appear in [NOTICE](NOTICE).
