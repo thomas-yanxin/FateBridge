@@ -224,6 +224,8 @@ SPECS: list[ToolSpec] = [
         batch_policy=BatchInputPolicy(
             subject_mode="birth_fields",
             optional_pair_prefix="person2_",
+            pair_inherits_primary_timezone=True,
+            preserve_lunar_calendar_when_clockless=True,
         ),
     ),
 ]

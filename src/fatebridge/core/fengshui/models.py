@@ -41,6 +41,7 @@ from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.birth_input import expand_prefixed_birth_time
 from fatebridge.utils.civil_clock import resolve_civil_clock
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import apply_place_location
 from fatebridge.utils.timezones import parse_timezone_name
 from fatebridge.utils.typing_utils import UNION_ORIGINS
@@ -939,6 +940,7 @@ class AnnualRequest(TimeWindowMixin, TimeInput):
         require_both_bounds=True,
         min_year=1801,
         max_year=2199,
+        default_timezone_field="analysis_timezone",
     )
 
     effective_year: Year | None = Field(default=None, ge=1800, le=2199)
@@ -980,6 +982,7 @@ class MonthlyRequest(TimeWindowMixin, TimeInput):
         require_both_bounds=True,
         min_year=1801,
         max_year=2199,
+        default_timezone_field="analysis_timezone",
     )
 
     analysis_datetime: datetime | None = Field(
@@ -1393,6 +1396,7 @@ class FlyingStarsRequest(TimeWindowMixin, TimeInput):
         require_both_bounds=True,
         min_year=1801,
         max_year=2199,
+        default_timezone_field="analysis_timezone",
         conditional_note="annual<=50y; monthly<=36m",
     )
 
@@ -1640,6 +1644,27 @@ class AssessRequest(BazhaiRequest):
     methods: list[Method] | None = None
     xuankong: XuankongRequest | None = None
     monthly: MonthlyRequest | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _inherit_parent_timezone(cls, data: Any) -> Any:
+        if isinstance(data, Mapping):
+            parent_tz = data.get("analysis_timezone")
+            monthly = data.get("monthly")
+            if (
+                isinstance(parent_tz, str)
+                and parent_tz.strip()
+                and isinstance(monthly, Mapping)
+                and "analysis_timezone" not in monthly
+            ):
+                try:
+                    parse_timezone_name(parent_tz)
+                except (ParameterError, ValueError):
+                    return data
+                updated = dict(data)
+                updated["monthly"] = {**monthly, "analysis_timezone": parent_tz}
+                return updated
+        return data
 
     @field_validator("analysis_timezone")
     @classmethod

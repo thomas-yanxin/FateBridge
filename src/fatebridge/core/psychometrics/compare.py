@@ -207,13 +207,47 @@ def _romantic_pairing(
             same_q = False
         elif len(candidates1) == len(candidates2) == 1:
             same_q = True
-    anx_delta, anx_abs = _diff_pair(
-        att1.get("anxiety_score"), att2.get("anxiety_score")
+    r1_sec = _unrounded_mean(
+        cast(Mapping[str, Mapping[str, JsonValue]], s1["dimensions"])[
+            "attachment_security"
+        ]
     )
-    avo_delta, avo_abs = _diff_pair(
-        att1.get("avoidance_score"), att2.get("avoidance_score")
+    r2_sec = _unrounded_mean(
+        cast(Mapping[str, Mapping[str, JsonValue]], s2["dimensions"])[
+            "attachment_security"
+        ]
     )
-    ov_delta, ov_abs = _diff_pair(eng1.get("overall_mean"), eng2.get("overall_mean"))
+    r1_int = _unrounded_mean(
+        cast(Mapping[str, Mapping[str, JsonValue]], s1["dimensions"])[
+            "intimacy_openness"
+        ]
+    )
+    r2_int = _unrounded_mean(
+        cast(Mapping[str, Mapping[str, JsonValue]], s2["dimensions"])[
+            "intimacy_openness"
+        ]
+    )
+    anx1 = (6.0 - r1_sec) if r1_sec is not None else None
+    anx2 = (6.0 - r2_sec) if r2_sec is not None else None
+    avo1 = (6.0 - r1_int) if r1_int is not None else None
+    avo2 = (6.0 - r2_int) if r2_int is not None else None
+    d1_map = cast(Mapping[str, Mapping[str, JsonValue]], s1["dimensions"])
+    d2_map = cast(Mapping[str, Mapping[str, JsonValue]], s2["dimensions"])
+    ov_vals1 = [_unrounded_mean(d1_map[k]) for k in ROMANTIC_DIMENSION_ORDER]
+    ov_vals2 = [_unrounded_mean(d2_map[k]) for k in ROMANTIC_DIMENSION_ORDER]
+    raw_ov1 = (
+        sum(v for v in ov_vals1 if v is not None) / len(ov_vals1)
+        if all(v is not None for v in ov_vals1)
+        else None
+    )
+    raw_ov2 = (
+        sum(v for v in ov_vals2 if v is not None) / len(ov_vals2)
+        if all(v is not None for v in ov_vals2)
+        else None
+    )
+    anx_delta, anx_abs = _diff_pair(anx1, anx2)
+    avo_delta, avo_abs = _diff_pair(avo1, avo2)
+    ov_delta, ov_abs = _diff_pair(raw_ov1, raw_ov2)
     return {
         "person1_quadrant": q1,
         "person2_quadrant": q2,
@@ -392,8 +426,8 @@ def compare_psychometrics(
     elif (
         dimensions
         and len(unscored_dims) == len(dimensions)
-        and s1.get("status") == "insufficient_items"
-        and s2.get("status") == "insufficient_items"
+        and s1.get("status") != "complete"
+        and s2.get("status") != "complete"
     ):
         status = "insufficient_items"
     else:

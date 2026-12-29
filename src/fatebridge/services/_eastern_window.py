@@ -510,6 +510,9 @@ def resolve_eastern_birth_time_window(
                 if pre_term >= sp_start:
                     _record_probe(pre_term)
                 _record_probe(term_utc)
+                post_term = term_utc + timedelta(seconds=1)
+                if post_term < sp_end:
+                    _record_probe(post_term)
 
     groups: dict[
         tuple[date, str, int, timedelta | None],

@@ -375,8 +375,8 @@ def test_human_design_unknown_birth_time_strict_validation(
     HumanDesignOutput.model_validate(delivered)
 
     assert raw["status"] == "partial"
-    assert raw["sample_count"] == 13
-    assert raw["sampling_policy"] == "civil_day_2h_grid_plus_235959"
+    assert raw["sample_count"] >= 49
+    assert raw["sampling_policy"] == "civil_day_30m_adaptive_bisect_plus_235959"
     assert raw["activations"] is None
     assert raw["variables"] is None
     assert raw["birth_utc"] is None

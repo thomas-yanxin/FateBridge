@@ -275,6 +275,7 @@ def build_execution_metadata(
     generated_seed: bool = False,
     replay_overrides: dict[str, JsonValue] | None = None,
     observed_ephemeris_models: Iterable[str] | None = None,
+    extra_warnings: Iterable[str] = (),
 ) -> dict[str, JsonValue]:
     """Build the full RunMetadata dict in a single BFS pass over the service payload."""
     inspection = _inspect_runtime(payload)
@@ -313,6 +314,9 @@ def build_execution_metadata(
         for item in domain_warnings:
             if isinstance(item, str) and item and item not in warnings:
                 warnings.append(item)
+    for item in extra_warnings:
+        if isinstance(item, str) and item and item not in warnings:
+            warnings.append(item)
 
     metadata: dict[str, JsonValue] = {
         "run_id": uuid4().hex,

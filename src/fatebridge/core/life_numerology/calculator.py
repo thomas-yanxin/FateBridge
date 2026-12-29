@@ -837,7 +837,11 @@ def _compute_transit_letters(
         for track, text in tracks
     ]
     essence_sum = sum(int(str(item["value"])) for item in raw_transits)
-    essence_number = reduce_number(essence_sum, preserve_master=True)
+    essence_number = reduce_number(
+        essence_sum,
+        preserve_master=True,
+        include_karmic_debt=(system != "chaldean"),
+    )
     transit_letters: list[JsonValue] = list(raw_transits)
     return transit_letters, essence_number.to_dict(), mental_track_source
 

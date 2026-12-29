@@ -312,6 +312,11 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, object]:
         mon_year = (
             monthly_layer.get("effective_year")
             or (
+                monthly_layer.get("time_context", {}).get("effective_solar_year")
+                if isinstance(monthly_layer.get("time_context"), dict)
+                else None
+            )
+            or (
                 monthly_layer.get("month_basis", {}).get("effective_year")
                 if isinstance(monthly_layer.get("month_basis"), dict)
                 else None

@@ -220,7 +220,10 @@ SPECS: list[ToolSpec] = [
                 != "native",
             ),
         },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            reject_unsupported_birth_second=True,
+        ),
         next_tools=("transit_chart", "western_timing", "relationship_chart"),
     ),
     ToolSpec(
@@ -393,7 +396,10 @@ SPECS: list[ToolSpec] = [
                 purpose="查看调波盘本命参照盘与四轴/行星坐标。",
             ),
         },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            reject_unsupported_birth_second=True,
+        ),
     ),
     ToolSpec(
         name="guolao_chart",
@@ -494,7 +500,10 @@ SPECS: list[ToolSpec] = [
                 purpose="复核命宫/身宫起法依据、神煞分支与配置档案。",
             ),
         },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            reject_unsupported_birth_second=True,
+        ),
     ),
     ToolSpec(
         name="vedic_chart",
@@ -607,7 +616,10 @@ SPECS: list[ToolSpec] = [
                 purpose="展开印占配置档案与时标细节。",
             ),
         },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            reject_unsupported_birth_second=True,
+        ),
         next_tools=("vimshottari_dasha", "vedic_compatibility"),
     ),
     ToolSpec(
@@ -674,7 +686,10 @@ SPECS: list[ToolSpec] = [
                 purpose="Jaimini Chara Dasha 星座分期与时间线",
             ),
         },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            reject_unsupported_birth_second=True,
+        ),
     ),
     ToolSpec(
         name="relationship_chart",
@@ -770,6 +785,7 @@ SPECS: list[ToolSpec] = [
         batch_policy=BatchInputPolicy(
             subject_mode="pair",
             pair_prefixes=("inner_", "outer_"),
+            reject_unsupported_birth_second=True,
         ),
     ),
     ToolSpec(
@@ -859,6 +875,9 @@ SPECS: list[ToolSpec] = [
                 purpose="展开黄道投影 MC/IC 经度及与实测赤经 In-Mundo MC 线的经度偏移对照。",
             ),
         },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            reject_unsupported_birth_second=True,
+        ),
     ),
 ]

@@ -436,8 +436,11 @@ def calculate_cross_tradition_profile(
         boundary_flags.append("birth_time_unknown")
     elif birth_time_window is not None:
         boundary_flags.append("birth_time_window")
-    if not eff_tz:
-        boundary_flags.append("timezone_defaulted_to_asia_shanghai:bazi,ziwei,sukuyo")
+    tz_default_trads = [t for t in requested if t in {"bazi", "ziwei", "sukuyo"}]
+    if not eff_tz and tz_default_trads:
+        boundary_flags.append(
+            f"timezone_defaulted_to_asia_shanghai:{','.join(tz_default_trads)}"
+        )
 
     def _add_unavailable(
         trad: ProfileTradition, reason: str, prereqs: Sequence[str]
@@ -942,8 +945,11 @@ def calculate_cross_tradition_compatibility(
         boundary_flags.append("birth_time_unknown")
     if person1_birth_time_window is not None or person2_birth_time_window is not None:
         boundary_flags.append("birth_time_window")
-    if not p1_tz or not p2_tz:
-        boundary_flags.append("timezone_defaulted_to_asia_shanghai:bazi,ziwei,sukuyo")
+    tz_default_trads = [t for t in requested if t in {"bazi", "ziwei", "sukuyo"}]
+    if (not p1_tz or not p2_tz) and tz_default_trads:
+        boundary_flags.append(
+            f"timezone_defaulted_to_asia_shanghai:{','.join(tz_default_trads)}"
+        )
 
     def _add_unavailable(
         trad: CompatibilityTradition, reason: str, prereqs: Sequence[str]

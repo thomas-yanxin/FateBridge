@@ -155,12 +155,18 @@ def _life_mansion(
     obliquity: float,
     boundaries: list[dict[str, Any]],
     mansion_frame: MansionFrame,
+    *,
+    is_tropical: bool = False,
 ) -> dict[str, Any]:
     """Compute the 28-mansion placement of 命度 in the selected mansion frame."""
     if mansion_frame in ("modern_ecliptic", "shoushi_ecliptic"):
-        coord = life_longitude
+        coord = (life_longitude - ayanamsha) % 360.0 if is_tropical else life_longitude
     else:
-        tropical_lon = (life_longitude + ayanamsha) % 360.0
+        tropical_lon = (
+            life_longitude % 360.0
+            if is_tropical
+            else (life_longitude + ayanamsha) % 360.0
+        )
         ra, _, _ = runtime.swe.cotrans((tropical_lon, 0.0, 1.0), -obliquity)
         coord = ra % 360.0
     return mansion_at(coord, boundaries, frame=mansion_frame)
@@ -272,7 +278,12 @@ def build_chart(
         life_lon = (life_idx * 30.0 + sun_deg_in_palace) % 360.0
         life_deg_in_palace = life_lon % 30.0
         life_mansion = _life_mansion(
-            life_lon, shift, raw["obliquity"], raw["boundaries"], mansion_frame
+            life_lon,
+            shift,
+            raw["obliquity"],
+            raw["boundaries"],
+            mansion_frame,
+            is_tropical=True,
         )
         degree_status = (
             "fallback_sun_degree_no_ascendant"

@@ -334,6 +334,12 @@ SPECS: list[ToolSpec] = [
             subject_mode="pair",
             pair_prefixes=("person1_", "person2_"),
             psychometric_scale_field="scale",
+            psychometric_scale_max_items=(
+                ("ipip_big_five", 50),
+                ("jungian_type", 32),
+                ("romantic_competence", 30),
+                ("enneagram", 45),
+            ),
         ),
     ),
 ]

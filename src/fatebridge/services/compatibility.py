@@ -62,7 +62,12 @@ from fatebridge.services.birth_payload import build_destiny_payload
 from fatebridge.utils.birth_input import Gender, PersonInfo, canonical_gender
 from fatebridge.utils.civil_clock import civil_clock_range_preimages
 from fatebridge.utils.data import STEM_ELEMENTS, Element
-from fatebridge.utils.errors import ParameterError
+from fatebridge.utils.errors import (
+    LocalClockError,
+    ParameterError,
+    prefix_local_clock_error,
+    prefix_parameter_error,
+)
 from fatebridge.utils.formatting import format_birth_datetime_display
 from fatebridge.utils.places import resolve_birth_place_context
 from fatebridge.utils.timezones import parse_timezone_name
@@ -203,11 +208,16 @@ def calculate_compatibility_analysis(
     ):
         base_person = eff_persons[role]
         if win is not None:
-            win_res = resolve_eastern_birth_time_window(
-                base_person,
-                win,
-                birth_utc_offset=base_person.birth_utc_offset,
-            )
+            try:
+                win_res = resolve_eastern_birth_time_window(
+                    base_person,
+                    win,
+                    birth_utc_offset=base_person.birth_utc_offset,
+                )
+            except ParameterError as exc:
+                raise prefix_parameter_error(exc, f"{role}_") from exc
+            except LocalClockError as exc:
+                raise prefix_local_clock_error(exc, f"{role}_") from exc
             cands = win_res.candidates
             if win_res.is_single_invariant:
                 cand = cands[0]
@@ -520,8 +530,26 @@ def _resolve_vedic_person_inputs(
         resolved_local: datetime | None = None,
     ) -> AstroBirthInfo | GeocentricBirthInfo:
         offset_arg = birth_utc_offset if resolved_local is None else None
-        if eff_lon is not None and eff_lat is not None:
-            return build_astro_birth_info(
+        try:
+            if eff_lon is not None and eff_lat is not None:
+                return build_astro_birth_info(
+                    birth_year=birth_year,
+                    birth_month=birth_month,
+                    birth_day=birth_day,
+                    birth_hour=h,
+                    birth_minute=m,
+                    birth_second=s,
+                    name=name,
+                    birth_place=birth_place,
+                    birth_timezone=birth_timezone,
+                    birth_utc_offset=offset_arg,
+                    birth_longitude=eff_lon,
+                    birth_latitude=eff_lat,
+                    use_true_solar_time=False,
+                    require_resolved_timezone=True,
+                    resolved_local_datetime=resolved_local,
+                )
+            return build_geocentric_birth_info(
                 birth_year=birth_year,
                 birth_month=birth_month,
                 birth_day=birth_day,
@@ -532,26 +560,13 @@ def _resolve_vedic_person_inputs(
                 birth_place=birth_place,
                 birth_timezone=birth_timezone,
                 birth_utc_offset=offset_arg,
-                birth_longitude=eff_lon,
-                birth_latitude=eff_lat,
-                use_true_solar_time=False,
                 require_resolved_timezone=True,
                 resolved_local_datetime=resolved_local,
             )
-        return build_geocentric_birth_info(
-            birth_year=birth_year,
-            birth_month=birth_month,
-            birth_day=birth_day,
-            birth_hour=h,
-            birth_minute=m,
-            birth_second=s,
-            name=name,
-            birth_place=birth_place,
-            birth_timezone=birth_timezone,
-            birth_utc_offset=offset_arg,
-            require_resolved_timezone=True,
-            resolved_local_datetime=resolved_local,
-        )
+        except ParameterError as exc:
+            raise prefix_parameter_error(exc, prefix) from exc
+        except LocalClockError as exc:
+            raise prefix_local_clock_error(exc, prefix) from exc
 
     def _carrier_at(local: datetime) -> AstroBirthInfo | GeocentricBirthInfo:
         return _build_vedic_carrier(
@@ -562,7 +577,9 @@ def _resolve_vedic_person_inputs(
         )
 
     if birth_time_window is not None:
-        zone = parse_timezone_name(effective_timezone)
+        zone = parse_timezone_name(
+            effective_timezone, issue_path=f"{prefix}birth_timezone"
+        )
         preimages = civil_clock_range_preimages(
             date(birth_year, birth_month, birth_day),
             zone,
@@ -660,7 +677,9 @@ def _resolve_vedic_person_inputs(
                     }
                 ],
             )
-        tzinfo = parse_timezone_name(effective_timezone)
+        tzinfo = parse_timezone_name(
+            effective_timezone, issue_path=f"{prefix}birth_timezone"
+        )
         civil = date(birth_year, birth_month, birth_day)
         preimages = civil_clock_range_preimages(
             civil,
@@ -1352,12 +1371,17 @@ def calculate_ziwei_compatibility(
             use_true_solar_time=person1_use_true_solar_time,
             true_solar_explicit=person1_true_solar_explicit,
         )
-        p1_res = resolve_eastern_birth_time_window(
-            p1_probe,
-            person1_birth_time_window,
-            birth_utc_offset=person1_birth_utc_offset,
-            boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
-        )
+        try:
+            p1_res = resolve_eastern_birth_time_window(
+                p1_probe,
+                person1_birth_time_window,
+                birth_utc_offset=person1_birth_utc_offset,
+                boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
+            )
+        except ParameterError as exc:
+            raise prefix_parameter_error(exc, "person1_") from exc
+        except LocalClockError as exc:
+            raise prefix_local_clock_error(exc, "person1_") from exc
         cands = p1_res.candidates
         if p1_res.is_single_invariant:
             person1_birth_hour = int(cands[0]["representative_hour"])  # type: ignore[call-overload]
@@ -1395,12 +1419,17 @@ def calculate_ziwei_compatibility(
             use_true_solar_time=person2_use_true_solar_time,
             true_solar_explicit=person2_true_solar_explicit,
         )
-        p2_res = resolve_eastern_birth_time_window(
-            p2_probe,
-            person2_birth_time_window,
-            birth_utc_offset=person2_birth_utc_offset,
-            boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
-        )
+        try:
+            p2_res = resolve_eastern_birth_time_window(
+                p2_probe,
+                person2_birth_time_window,
+                birth_utc_offset=person2_birth_utc_offset,
+                boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
+            )
+        except ParameterError as exc:
+            raise prefix_parameter_error(exc, "person2_") from exc
+        except LocalClockError as exc:
+            raise prefix_local_clock_error(exc, "person2_") from exc
         cands = p2_res.candidates
         if p2_res.is_single_invariant:
             person2_birth_hour = int(cands[0]["representative_hour"])  # type: ignore[call-overload]
@@ -1486,20 +1515,25 @@ def calculate_ziwei_compatibility(
             ),
         ):
             if unknown or win_cands is not None:
-                p_summary, p_cands, r_chart, p_meta = _ziwei_unknown_compat_bundle(
-                    p,
-                    birth_utc_offset=off,
-                    school=school,
-                    astro_type=astro_type,
-                    rule_profile=rule_profile,
-                    sihua_source=sihua_source,
-                    brightness_source=brightness_source,
-                    day_divide=day_divide,
-                    year_boundary_policy=year_boundary_policy,
-                    natal_leap_month_policy=natal_leap_month_policy,
-                    cands=win_cands,
-                    birth_time_window=win if win_cands is not None else None,
-                )
+                try:
+                    p_summary, p_cands, r_chart, p_meta = _ziwei_unknown_compat_bundle(
+                        p,
+                        birth_utc_offset=off,
+                        school=school,
+                        astro_type=astro_type,
+                        rule_profile=rule_profile,
+                        sihua_source=sihua_source,
+                        brightness_source=brightness_source,
+                        day_divide=day_divide,
+                        year_boundary_policy=year_boundary_policy,
+                        natal_leap_month_policy=natal_leap_month_policy,
+                        cands=win_cands,
+                        birth_time_window=win if win_cands is not None else None,
+                    )
+                except ParameterError as exc:
+                    raise prefix_parameter_error(exc, f"{role}_") from exc
+                except LocalClockError as exc:
+                    raise prefix_local_clock_error(exc, f"{role}_") from exc
                 partial_person_summary[role] = p_summary
                 extra_candidates[f"{role}_candidates"] = cast(JsonValue, p_cands)
                 if p_meta["boundary_sensitive_fields"]:
@@ -1517,7 +1551,12 @@ def calculate_ziwei_compatibility(
                 if ref_chart is None:
                     ref_chart = r_chart
             else:
-                seed = build_ziwei_person_seed(p, birth_utc_offset=off)
+                try:
+                    seed = build_ziwei_person_seed(p, birth_utc_offset=off)
+                except ParameterError as exc:
+                    raise prefix_parameter_error(exc, f"{role}_") from exc
+                except LocalClockError as exc:
+                    raise prefix_local_clock_error(exc, f"{role}_") from exc
                 chart = build_ziwei_chart(
                     seed,
                     p.gender or "unknown",
@@ -1599,8 +1638,22 @@ def calculate_ziwei_compatibility(
             },
         }
 
-    seed1 = build_ziwei_person_seed(person1, birth_utc_offset=person1_birth_utc_offset)
-    seed2 = build_ziwei_person_seed(person2, birth_utc_offset=person2_birth_utc_offset)
+    try:
+        seed1 = build_ziwei_person_seed(
+            person1, birth_utc_offset=person1_birth_utc_offset
+        )
+    except ParameterError as exc:
+        raise prefix_parameter_error(exc, "person1_") from exc
+    except LocalClockError as exc:
+        raise prefix_local_clock_error(exc, "person1_") from exc
+    try:
+        seed2 = build_ziwei_person_seed(
+            person2, birth_utc_offset=person2_birth_utc_offset
+        )
+    except ParameterError as exc:
+        raise prefix_parameter_error(exc, "person2_") from exc
+    except LocalClockError as exc:
+        raise prefix_local_clock_error(exc, "person2_") from exc
 
     chart1 = build_ziwei_chart(
         seed1,

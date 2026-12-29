@@ -132,6 +132,18 @@ def _build_timing_overview(
     liushi_result = timing_state["liushi_analysis"]
 
     dayun_payload = format_dayun_section(dayun_result, compact=True)
+    if (birth_context.coverage or {}).get("mode") in {
+        "three_pillars_hour_unknown",
+        "date_only_hour_unknown",
+    }:
+        dayun_payload["start"] = None
+        dayun_payload["end"] = None
+        dayun_payload["start_age_precise"] = None
+        dayun_payload["start_age_unrounded"] = None
+        dayun_payload["child_limit"] = None
+        dayun_payload["dayun_age"] = None
+        dayun_payload["years_in_period"] = None
+        dayun_payload.pop("first_start_at", None)
     liuyue_info = liuyue_result["liuyue_info"]
     liuri_info = liuri_result["liuri_info"]
     liushi_info = liushi_result["liushi_info"]
@@ -433,6 +445,7 @@ def calculate_bazi_birth(
             person,
             birth_time_window,
             birth_utc_offset=person.birth_utc_offset,
+            preserve_civil_offset=True,
         )
         win_candidates = win_res.candidates
         if win_res.is_single_invariant:
@@ -883,18 +896,22 @@ def calculate_chinese_zodiac(
     birth_day: int,
     birth_hour: int | None = None,
     birth_minute: int | None = None,
+    birth_second: int | None = None,
     birth_time_unknown: bool = False,
     birth_timezone: str = DEFAULT_TIMEZONE,
     birth_utc_offset: str | None = None,
+    birth_lunar_explicit: bool = False,
     analysis_year: int | None = None,
     person2_birth_year: int | None = None,
     person2_birth_month: int | None = None,
     person2_birth_day: int | None = None,
     person2_birth_hour: int | None = None,
     person2_birth_minute: int | None = None,
+    person2_birth_second: int | None = None,
     person2_birth_time_unknown: bool = False,
     person2_birth_timezone: str | None = None,
     person2_birth_utc_offset: str | None = None,
+    person2_birth_lunar_explicit: bool = False,
 ) -> dict[str, object]:
     """Calculate Chinese zodiac under both 立春 and 农历正月初一 boundaries."""
     from fatebridge.core.chinese_zodiac import resolve_chinese_zodiac
@@ -905,16 +922,20 @@ def calculate_chinese_zodiac(
         birth_day=birth_day,
         birth_hour=birth_hour,
         birth_minute=birth_minute or 0,
+        birth_second=birth_second or 0,
         birth_time_unknown=birth_time_unknown,
         birth_timezone=birth_timezone,
         birth_utc_offset=birth_utc_offset,
+        birth_lunar_explicit=birth_lunar_explicit,
         analysis_year=analysis_year,
         person2_birth_year=person2_birth_year,
         person2_birth_month=person2_birth_month,
         person2_birth_day=person2_birth_day,
         person2_birth_hour=person2_birth_hour,
         person2_birth_minute=person2_birth_minute or 0,
+        person2_birth_second=person2_birth_second or 0,
         person2_birth_time_unknown=person2_birth_time_unknown,
         person2_birth_timezone=person2_birth_timezone,
         person2_birth_utc_offset=person2_birth_utc_offset,
+        person2_birth_lunar_explicit=person2_birth_lunar_explicit,
     )

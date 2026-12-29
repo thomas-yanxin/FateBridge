@@ -43,6 +43,7 @@ class TimelineCoverage(PartialOutput):
     birth_time_unknown: bool | None = None
     birth_time_window: dict[str, JsonValue] | None = None
     gender: str | None = None
+    boundary_flags: list[str] | None = None
 
 
 class TimelineSubjectProfile(PartialOutput):

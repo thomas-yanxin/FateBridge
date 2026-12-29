@@ -12,6 +12,12 @@ from fatebridge.core.sukuyo.sanjiu import (
 )
 from fatebridge.core.sukuyo.suzhan import build_suzhan_result
 from fatebridge.core.sukuyo.texts import palace_reference
+from fatebridge.utils.errors import (
+    LocalClockError,
+    ParameterError,
+    prefix_local_clock_error,
+    prefix_parameter_error,
+)
 from fatebridge.utils.house_systems import OfflineHouseSystem
 
 
@@ -129,34 +135,64 @@ def calculate_sukuyo_compatibility(
         if person2_birth_hour is not None
         else None
     )
-    contexts = [
-        calendar_mansion(
+    contexts = []
+    for prefix, date_s, time_s, tz_s, off_s, win_s, day_part in (
+        (
+            "person1_",
             p1_date,
             p1_time,
             person1_birth_timezone,
-            utc_offset=person1_birth_utc_offset,
-            time_window=person1_birth_time_window,
-            offset_field="person1_birth_utc_offset",
-            timezone_field="person1_birth_timezone",
-            leap_month_policy=leap_month_policy,
-            calendar_profile=calendar_profile,
-            calendar_day_part=person1_calendar_day_part,
-            calendar_basis=calendar_basis,
+            person1_birth_utc_offset,
+            person1_birth_time_window,
+            person1_calendar_day_part,
         ),
-        calendar_mansion(
+        (
+            "person2_",
             p2_date,
             p2_time,
             person2_birth_timezone,
-            utc_offset=person2_birth_utc_offset,
-            time_window=person2_birth_time_window,
-            offset_field="person2_birth_utc_offset",
-            timezone_field="person2_birth_timezone",
-            leap_month_policy=leap_month_policy,
-            calendar_profile=calendar_profile,
-            calendar_day_part=person2_calendar_day_part,
-            calendar_basis=calendar_basis,
+            person2_birth_utc_offset,
+            person2_birth_time_window,
+            person2_calendar_day_part,
         ),
-    ]
+    ):
+        try:
+            contexts.append(
+                calendar_mansion(
+                    date_s,
+                    time_s,
+                    tz_s,
+                    utc_offset=off_s,
+                    time_window=win_s,
+                    offset_field=f"{prefix}birth_utc_offset",
+                    timezone_field=f"{prefix}birth_timezone",
+                    leap_month_policy=leap_month_policy,
+                    calendar_profile=calendar_profile,
+                    calendar_day_part=day_part,
+                    calendar_basis=calendar_basis,
+                )
+            )
+        except ParameterError as exc:
+            raise prefix_parameter_error(exc, prefix) from exc
+        except LocalClockError as exc:
+            raise prefix_local_clock_error(exc, prefix) from exc
+        except ValueError as exc:
+            if "Invalid birth timezone" in str(exc):
+                raise ParameterError(
+                    str(exc),
+                    [{"path": f"{prefix}birth_timezone", "code": "invalid_timezone"}],
+                ) from exc
+            if "在该时区不存在" in str(exc):
+                raise ParameterError(
+                    str(exc),
+                    [
+                        {
+                            "path": f"{prefix}birth_date",
+                            "code": "nonexistent_local_date",
+                        }
+                    ],
+                ) from exc
+            raise
 
     people = [
         {

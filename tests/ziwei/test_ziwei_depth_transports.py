@@ -473,7 +473,11 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
     )
     zh = win
     assert list(zh["scopes"].keys()) == ["decadal", "yearly"]
-    assert [row["lunar_year"] for row in zh["yearly_list"]] == [2026, 2027]
+    assert [(row["lunar_year"], row["nominal_age"]) for row in zh["yearly_list"]] == [
+        (2026, 35),
+        (2026, 36),
+        (2027, 36),
+    ]
     assert [(row["lunar_year"], row["lunar_month"]) for row in zh["monthly_list"]] == [
         (2026, 11),
         (2026, 12),

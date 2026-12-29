@@ -8,7 +8,6 @@ from fatebridge.core.almanac import (
     DEFAULT_TIMEZONE,
     get_lunar_context,
     get_solar_term,
-    localize_datetime,
 )
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.data import (
@@ -200,9 +199,12 @@ def _resolve_single_subject(
     birth_day: int,
     birth_hour: int | None,
     birth_minute: int,
+    birth_second: int = 0,
     birth_time_unknown: bool,
     birth_timezone: str,
     birth_utc_offset: str | None,
+    field_prefix: str = "",
+    lunar_date_explicit: bool = False,
 ) -> dict[str, object]:
     tz_name = birth_timezone or DEFAULT_TIMEZONE
     target_date = date(birth_year, birth_month, birth_day)
@@ -224,41 +226,125 @@ def _resolve_single_subject(
     else:
         if birth_hour is not None:
             wall = datetime(
-                birth_year, birth_month, birth_day, birth_hour, birth_minute
+                birth_year,
+                birth_month,
+                birth_day,
+                birth_hour,
+                birth_minute,
+                birth_second,
             )
             civil_dt = resolve_civil_clock(
                 wall,
                 tz_name,
                 birth_utc_offset,
-                timezone_field="birth_timezone",
+                timezone_field=f"{field_prefix}birth_timezone",
+                offset_field=f"{field_prefix}birth_utc_offset",
             )
             bazi_year = birth_year - 1 if civil_dt < lichun_local else birth_year
         else:
             bazi_year = birth_year - 1 if target_date < lichun_date else birth_year
         lichun_profile = _zodiac_profile_for_year(bazi_year)
 
-    lunar_probe_wall = datetime(
-        birth_year,
-        birth_month,
-        birth_day,
-        birth_hour if birth_hour is not None else 12,
-        birth_minute if birth_hour is not None else 0,
-    )
-    lunar_civil = localize_datetime(lunar_probe_wall, tz_name)
-    lunar_ctx = get_lunar_context(
-        lunar_civil,
-        timezone_name=tz_name,
-        civil_datetime=lunar_civil,
-        hour_unknown=(birth_hour is None),
+    from datetime import timedelta
+    from datetime import timezone as _tz
+
+    from fatebridge.utils.civil_clock import local_interval_preimages
+    from fatebridge.utils.timezones import CN_UTC8_LUNAR_ZONES, parse_timezone_name
+
+    utc8 = _tz(timedelta(hours=8))
+    tz_obj = parse_timezone_name(tz_name)
+    is_cn_utc8 = (
+        tz_name in CN_UTC8_LUNAR_ZONES
+        or getattr(tz_obj, "key", None) in CN_UTC8_LUNAR_ZONES
     )
     lunar_profile: dict[str, object] | None = None
     lunar_display: str | None = None
-    if lunar_ctx is not None:
-        raw_ly = lunar_ctx.get("year")
-        if isinstance(raw_ly, int):
-            lunar_profile = _zodiac_profile_for_year(raw_ly)
-        raw_disp = lunar_ctx.get("display")
-        lunar_display = str(raw_disp) if raw_disp is not None else None
+    lunar_sensitive = False
+    if effective_time_unknown or birth_hour is None:
+        if is_cn_utc8 or lunar_date_explicit:
+            utc8_dates = [target_date]
+        else:
+            day_start = datetime(birth_year, birth_month, birth_day, 0, 0, 0)
+            preimages = local_interval_preimages(
+                day_start, day_start + timedelta(days=1), tz_obj
+            )
+            utc8_dates = []
+            if preimages:
+                s_dt = preimages[0][0].as_datetime()
+                e_dt = preimages[-1][1].as_datetime()
+                if s_dt is not None and e_dt is not None:
+                    d_start = s_dt.astimezone(utc8).date()
+                    d_end = (e_dt - timedelta(microseconds=1)).astimezone(utc8).date()
+                    utc8_dates = [d_start] if d_start == d_end else [d_start, d_end]
+            if not utc8_dates:
+                utc8_dates = [target_date]
+        ctxs = []
+        for ud in utc8_dates:
+            u_dt = datetime(ud.year, ud.month, ud.day, 12, 0, 0, tzinfo=utc8)
+            ctxs.append(
+                get_lunar_context(
+                    u_dt,
+                    timezone_name="+08:00",
+                    civil_datetime=u_dt,
+                    hour_unknown=True,
+                )
+            )
+        lunar_years = {
+            c.get("year")
+            for c in ctxs
+            if isinstance(c, dict) and isinstance(c.get("year"), int)
+        }
+        if len(lunar_years) > 1:
+            lunar_sensitive = True
+            raw_disp = ctxs[0].get("display") if isinstance(ctxs[0], dict) else None
+            lunar_display = str(raw_disp) if raw_disp is not None else None
+        elif ctxs:
+            display_ctx = next(
+                (
+                    c
+                    for ud, c in zip(utc8_dates, ctxs)
+                    if ud == target_date and isinstance(c, dict)
+                ),
+                ctxs[0],
+            )
+            if isinstance(display_ctx, dict):
+                raw_ly = display_ctx.get("year")
+                if isinstance(raw_ly, int):
+                    lunar_profile = _zodiac_profile_for_year(raw_ly)
+                raw_disp = display_ctx.get("display")
+                lunar_display = str(raw_disp) if raw_disp is not None else None
+    else:
+        lunar_probe_wall = datetime(
+            birth_year, birth_month, birth_day, birth_hour, birth_minute, birth_second
+        )
+        lunar_civil = resolve_civil_clock(
+            lunar_probe_wall,
+            tz_name,
+            birth_utc_offset,
+            timezone_field=f"{field_prefix}birth_timezone",
+            offset_field=f"{field_prefix}birth_utc_offset",
+        )
+        if is_cn_utc8:
+            lunar_ctx = get_lunar_context(
+                lunar_civil,
+                timezone_name=tz_name,
+                civil_datetime=lunar_civil,
+                hour_unknown=False,
+            )
+        else:
+            utc8_civil = lunar_civil.astimezone(utc8)
+            lunar_ctx = get_lunar_context(
+                utc8_civil,
+                timezone_name="+08:00",
+                civil_datetime=utc8_civil,
+                hour_unknown=False,
+            )
+        if lunar_ctx is not None:
+            raw_ly = lunar_ctx.get("year")
+            if isinstance(raw_ly, int):
+                lunar_profile = _zodiac_profile_for_year(raw_ly)
+            raw_disp = lunar_ctx.get("display")
+            lunar_display = str(raw_disp) if raw_disp is not None else None
 
     boundary_conflict = False
     if lichun_profile is not None and lunar_profile is not None:
@@ -289,7 +375,11 @@ def _resolve_single_subject(
             }
         )
 
-    is_complete = (lichun_profile is not None) and (lunar_profile is not None)
+    is_complete = (
+        (lichun_profile is not None)
+        and (lunar_profile is not None)
+        and not lunar_sensitive
+    )
     return {
         "birth_date": target_date.isoformat(),
         "birth_timezone": tz_name,
@@ -313,18 +403,22 @@ def resolve_chinese_zodiac(
     birth_day: int,
     birth_hour: int | None = None,
     birth_minute: int = 0,
+    birth_second: int = 0,
     birth_time_unknown: bool = False,
     birth_timezone: str = DEFAULT_TIMEZONE,
     birth_utc_offset: str | None = None,
+    birth_lunar_explicit: bool = False,
     analysis_year: int | None = None,
     person2_birth_year: int | None = None,
     person2_birth_month: int | None = None,
     person2_birth_day: int | None = None,
     person2_birth_hour: int | None = None,
     person2_birth_minute: int = 0,
+    person2_birth_second: int = 0,
     person2_birth_time_unknown: bool = False,
     person2_birth_timezone: str | None = None,
     person2_birth_utc_offset: str | None = None,
+    person2_birth_lunar_explicit: bool = False,
 ) -> dict[str, object]:
     """Resolve Chinese zodiac under both 立春 and 农历正月初一 conventions honestly."""
     p1 = _resolve_single_subject(
@@ -333,9 +427,11 @@ def resolve_chinese_zodiac(
         birth_day=birth_day,
         birth_hour=birth_hour,
         birth_minute=birth_minute,
+        birth_second=birth_second,
         birth_time_unknown=birth_time_unknown,
         birth_timezone=birth_timezone,
         birth_utc_offset=birth_utc_offset,
+        lunar_date_explicit=birth_lunar_explicit,
     )
     raw_conflicts = p1["conflicts"]
     all_conflicts: list[dict[str, object]] = (
@@ -395,9 +491,12 @@ def resolve_chinese_zodiac(
             birth_day=person2_birth_day,
             birth_hour=person2_birth_hour,
             birth_minute=person2_birth_minute,
+            birth_second=person2_birth_second,
             birth_time_unknown=person2_birth_time_unknown,
             birth_timezone=person2_birth_timezone or birth_timezone,
             birth_utc_offset=person2_birth_utc_offset,
+            field_prefix="person2_",
+            lunar_date_explicit=person2_birth_lunar_explicit,
         )
         if not p2["is_complete"]:
             result["status"] = "partial"

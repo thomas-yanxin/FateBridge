@@ -108,7 +108,7 @@ class FateBridgeBaseRequest(StrictNumericBaseModel):
                             "noon",
                             second=getattr(self, prefix + "second", 0),
                         )
-                    except (ValueError, TypeError):
+                    except (ValueError, TypeError, OverflowError):
                         raise PydanticCustomError(
                             "invalid_clock_origin_datetime",
                             "无效的正午起算日期／小时标签，或最终钟面超出支持范围",
@@ -123,7 +123,7 @@ class FateBridgeBaseRequest(StrictNumericBaseModel):
                             day,
                             calendar="julian",
                         )
-                    except (ValueError, TypeError):
+                    except (ValueError, TypeError, OverflowError):
                         raise PydanticCustomError(
                             "invalid_calendar_date",
                             "无效的儒略历日期或换算结果超出支持范围",
@@ -132,7 +132,7 @@ class FateBridgeBaseRequest(StrictNumericBaseModel):
                     continue
                 try:
                     datetime(year, month, day)
-                except (ValueError, TypeError):
+                except (ValueError, TypeError, OverflowError):
                     errors.append(
                         InitErrorDetails(
                             type=PydanticCustomError(

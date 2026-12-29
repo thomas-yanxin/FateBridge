@@ -124,7 +124,7 @@ def governing_return_tt(
         if previous <= 0 <= current and current - previous < 180:
             bracket = (left, right)
         left, previous = right, current
-    if previous == 0:
+    if abs(previous) <= 1e-10:
         # A locally nonmonotone native longitude can make refinement discard
         # the exact zero already observed at the analysis point.
         return analysis_tt
@@ -358,7 +358,7 @@ def build_return_payload(
         )
     if window_end is not None:
         we_check = utc_calendar(parse_window_bound(window_end, is_end=True))
-        if we_check <= natal_utc:
+        if we_check < natal_utc:
             raise ParameterError(
                 "返照时间窗口结束于出生时刻之前。",
                 [{"path": "window_end", "code": "pre_birth_window"}],
@@ -379,6 +379,7 @@ def build_return_payload(
         natal_subject.houses_system_identifier
     )
     payload: dict[str, Any] = {}
+    natal_times_pre = ephemeris_time(natal_utc)
     for key, planet, body_id in [
         ("solar_return", "sun", swe.SUN),
         ("lunar_return", "moon", swe.MOON),
@@ -391,19 +392,32 @@ def build_return_payload(
         natal_model = natal_subject.calculation_basis.get("ephemeris_model")
         if isinstance(natal_model, str) and natal_model:
             observed_models.add(natal_model)
-        solved = governing_return_tt(
-            body_id,
-            target,
-            times.jd_tt,
-            sidereal=sidereal,
-            observed_models=observed_models,
-        )
+        if calendar == natal_utc and natal_times_pre.jd_tt is not None:
+            solved = natal_times_pre.jd_tt
+        else:
+            solved = governing_return_tt(
+                body_id,
+                target,
+                times.jd_tt,
+                sidereal=sidereal,
+                observed_models=observed_models,
+            )
         if solved == times.jd_tt:
             # This civil input witnesses the same native scalar query, not
             # equality of the exact TT points or a continuous physical root.
             # Preserve its known label instead of inverting the rounded JD.
             epoch = PhysicalEpoch(
                 times, calendar.isoformat(), calendar.as_datetime(), False
+            )
+        elif (
+            natal_times_pre.jd_tt is not None
+            and abs(solved - natal_times_pre.jd_tt) <= 1e-10
+        ):
+            epoch = PhysicalEpoch(
+                natal_times_pre,
+                natal_utc.isoformat(),
+                natal_utc.as_datetime(),
+                False,
             )
         else:
             epoch = PhysicalEpoch.from_tt(solved)
@@ -448,9 +462,15 @@ def build_return_payload(
                 ws_utc = (
                     we_utc - timedelta(days=default_days) + timedelta(microseconds=1)
                 )
+            natal_times = ephemeris_time(natal_utc)
+            natal_tt = natal_times.jd_tt
+            assert natal_tt is not None
             ws_tt = ephemeris_time(utc_calendar(ws_utc)).jd_tt
             we_tt = ephemeris_time(utc_calendar(we_utc)).jd_tt
             assert ws_tt is not None and we_tt is not None
+            ws_cal = utc_calendar(ws_utc)
+            if ws_tt < natal_tt:
+                ws_tt = natal_tt
             returns_in_window: list[dict[str, Any]] = []
             cursor_tt = we_tt
             for _ in range(_MAX_WINDOW_RETURN_GUARD):
@@ -461,9 +481,19 @@ def build_return_payload(
                     sidereal=sidereal,
                     observed_models=observed_models,
                 )
-                if r_tt < ws_tt:
-                    break
-                r_epoch = PhysicalEpoch.from_tt(r_tt)
+                if abs(r_tt - natal_tt) <= 1e-10:
+                    if ws_cal > natal_utc:
+                        break
+                    r_epoch = PhysicalEpoch(
+                        natal_times,
+                        natal_utc.isoformat(),
+                        natal_utc.as_datetime(),
+                        False,
+                    )
+                else:
+                    if r_tt < ws_tt:
+                        break
+                    r_epoch = PhysicalEpoch.from_tt(r_tt)
                 r_chart = build_subject(
                     name=f"{natal_subject.name}-{key}-win",
                     physical_epoch=r_epoch,

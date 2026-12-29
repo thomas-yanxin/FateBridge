@@ -350,8 +350,9 @@ def _scan_eclipses(
     observed_models: set[str],
 ) -> list[dict[str, object]]:
     events: list[dict[str, object]] = []
-    se = astronomy.SearchGlobalSolarEclipse(_make_astro_time(start_utc))
-    for _ in range(10):
+    search_start_utc = start_utc - timedelta(days=1)
+    se = astronomy.SearchGlobalSolarEclipse(_make_astro_time(search_start_utc))
+    for _ in range(12):
         peak_utc = _astro_time_to_utc(se.peak)
         if peak_utc >= end_utc:
             break
@@ -389,8 +390,8 @@ def _scan_eclipses(
             )
         se = astronomy.NextGlobalSolarEclipse(se.peak)
 
-    le = astronomy.SearchLunarEclipse(_make_astro_time(start_utc))
-    for _ in range(10):
+    le = astronomy.SearchLunarEclipse(_make_astro_time(search_start_utc))
+    for _ in range(12):
         peak_utc = _astro_time_to_utc(le.peak)
         if peak_utc >= end_utc:
             break
@@ -544,7 +545,9 @@ def build_sky_calendar(
         if end_date is not None
         else (start_d + timedelta(days=DEFAULT_SKY_CALENDAR_DAYS - 1)).isoformat()
     )
-    selected_bodies = tuple(bodies) if bodies is not None else ALL_SKY_BODIES
+    selected_bodies = (
+        tuple(dict.fromkeys(bodies)) if bodies is not None else ALL_SKY_BODIES
+    )
     selected_types = (
         tuple(dict.fromkeys(event_types))
         if event_types is not None

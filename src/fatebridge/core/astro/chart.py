@@ -364,7 +364,9 @@ def _build_core_chart_payload(
     houses_resolved = bool(
         has_coords and (ascendant_resolved or house_system_info["key"] == "equal_mc")
     )
-    planet_names = _planet_set(chart_variant, extra_bodies=extra_bodies)
+    planet_names = _planet_set(
+        chart_variant, extra_bodies=extra_bodies, node_mode=node_mode
+    )
     house_projection = (
         build_ecliptic_house_projection(
             julian_day_ut1=times.ut1,

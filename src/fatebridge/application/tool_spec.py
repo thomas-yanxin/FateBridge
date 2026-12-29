@@ -190,12 +190,16 @@ class BatchInputPolicy:
     pair_prefixes: tuple[str, str] | tuple[()] = ()
     partner_field: str | None = None
     optional_pair_prefix: str | None = None
+    pair_inherits_primary_timezone: bool = False
+    preserve_lunar_calendar_when_clockless: bool = False
     context_clock_basis_field: str | None = None
     solar_clock_bases: tuple[str, ...] = ()
     context_timezone_field: str | None = None
     true_solar_time_scope: Literal["birth", "analysis"] = "birth"
     psychometric_scale: str | None = None
     psychometric_scale_field: str | None = None
+    psychometric_scale_max_items: tuple[tuple[str, int], ...] = ()
+    reject_unsupported_birth_second: bool = False
     subject_restrictions: tuple[ConditionalSubjectRestriction, ...] = ()
     conditional_subject_fields: tuple[ConditionalSubjectFieldFilter, ...] = ()
 
@@ -231,6 +235,9 @@ class ToolSpec:
     required_output_fields: tuple[str, ...] = ()
     required_output_validator: RequiredOutputValidator | None = None
     output_validators: tuple[OutputValidator, ...] = ()
+    metadata_warning_extractor: (
+        Callable[[Mapping[str, object], BaseModel | None], Sequence[str]] | None
+    ) = None
     random_seed_policy: RandomSeedPolicy | None = None
     omit_views: Mapping[str, OmitView] = field(default_factory=dict)
     batch_policy: BatchInputPolicy = field(default_factory=BatchInputPolicy)

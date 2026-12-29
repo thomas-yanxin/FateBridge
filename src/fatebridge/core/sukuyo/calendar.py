@@ -870,7 +870,7 @@ def calendar_mansion(
         input_moment = moment.isoformat()
         try:
             if utc_offset is None:
-                validate_local_clock(moment)
+                validate_local_clock(moment, offset_field=offset_field)
             input_offset = moment.utcoffset()
             assert input_offset is not None
             calendar_date = (naive + timedelta(hours=offset) - input_offset).date()
@@ -1019,7 +1019,12 @@ def day_evidence(
     urgent: bool = False,
 ) -> dict[str, Any]:
     """Assemble compact daily Sukuyo evidence with Sanjiu, Ryohan, 甘露/金刚峰/罗刹, and Kuyou."""
-    if not context.get("natal_su27") and context.get("calendar_candidates"):
+    if (
+        not context.get("natal_su27")
+        or context.get("calendar_date") is None
+        or context.get("lunar_day") is None
+        or context.get("lunar_month") is None
+    ) and context.get("calendar_candidates"):
         alternatives = [
             day_evidence(
                 candidate,
@@ -1034,11 +1039,20 @@ def day_evidence(
             )
             for candidate in context["calendar_candidates"]
         ]
+        mansion = context.get("natal_su27")
         return {
             "calendar": context,
-            "six_palace_reference": six_palace_reference(natal_mansion),
-            "personal_day": {},
-            "day_mansion": None,
+            "six_palace_reference": six_palace_reference(
+                natal_mansion, day_mansion=mansion
+            ),
+            "personal_day": (
+                personal_day_evidence(
+                    natal_mansion, mansion, distance_rule=distance_rule
+                )
+                if mansion
+                else {}
+            ),
+            "day_mansion": mansion,
             "palace_reference": palace_reference(context, textual_pada),
             "candidate_days": alternatives,
         }
@@ -1056,12 +1070,7 @@ def day_evidence(
     special_ev = special_day_evidence(mansion, weekday)
     special_labels = special_ev["primary"]["matched_labels"]
 
-    first_day_civil = (
-        date.fromisoformat(context["calendar_date"]) - timedelta(days=day - 1)
-    ).isoformat()
-    month_start_luminary = civil_weekday(
-        first_day_civil, context.get("calendar_timezone", "UTC+08:00")
-    )["luminary"]
+    month_start_luminary = "日月火水木金土"[(weekday - (day - 1)) % 7]
     rel_name = personal_day["relation"]["relation"] if personal_day else None
     ryohan = assess_ryohan(
         context["lunar_month"],

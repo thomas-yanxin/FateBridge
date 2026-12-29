@@ -207,14 +207,17 @@ def build_suzhan_result(
             "su28_method": layer_status,
             "su28_astronomical_accuracy": "not_computed",
         }
+        unavail = (
+            ["chart", "astronomy"]
+            if clock_known
+            else ["analysis_hour", "chart", "astronomy"]
+        )
+        if evidence.get("day_mansion") is None:
+            unavail.append("sukuyo.day_mansion")
         return {
             "analysis_type": "宿占 / 宿盘",
             "status": "partial",
-            "unavailable_fields": (
-                ["chart", "astronomy"]
-                if clock_known
-                else ["analysis_hour", "chart", "astronomy"]
-            ),
+            "unavailable_fields": unavail,
             "coverage": {
                 "mode": layer_status,
                 "birth_time_known": clock_known,

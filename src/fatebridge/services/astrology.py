@@ -47,7 +47,10 @@ from fatebridge.utils.birth_time_window import sample_window_times
 from fatebridge.utils.civil_clock import resolve_civil_day_probes
 from fatebridge.utils.errors import (
     EphemerisSourceError,
+    LocalClockError,
     ParameterError,
+    prefix_local_clock_error,
+    prefix_parameter_error,
 )
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
@@ -1123,35 +1126,11 @@ def calculate_relative_chart_analysis(
     outer_window = outer_payload.get("birth_time_window")
 
     def _resolve_relative_party(
-        payload: dict[str, Any], unknown: bool, window: Any
+        payload: dict[str, Any], unknown: bool, window: Any, prefix: str
     ) -> tuple[list[AstroBirthInfo | GeocentricBirthInfo], bool, dict[str, Any] | None]:
-        if unknown:
-            probe_pts = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
-            samples = [
-                info
-                for _, info in _resolve_civil_day_birth_samples(
-                    birth_year=payload["birth_year"],
-                    birth_month=payload["birth_month"],
-                    birth_day=payload["birth_day"],
-                    birth_longitude=payload.get("birth_longitude"),
-                    birth_latitude=payload.get("birth_latitude"),
-                    birth_timezone=payload.get("birth_timezone"),
-                    birth_utc_offset=payload.get("birth_utc_offset"),
-                    name=payload.get("name"),
-                    birth_place=payload.get("birth_place"),
-                    hm_points=probe_pts,
-                    allow_geocentric=True,
-                )
-            ]
-            return samples, True, None
-        if isinstance(window, list) and len(window) == 2:
-            pts = tuple(
-                (h, m, 0)
-                for h, m in sample_window_times(
-                    str(window[0]), str(window[1]), step_minutes=30
-                )
-            )
-            if len(pts) > 1:
+        try:
+            if unknown:
+                probe_pts = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
                 samples = [
                     info
                     for _, info in _resolve_civil_day_birth_samples(
@@ -1164,39 +1143,28 @@ def calculate_relative_chart_analysis(
                         birth_utc_offset=payload.get("birth_utc_offset"),
                         name=payload.get("name"),
                         birth_place=payload.get("birth_place"),
-                        hm_points=pts,
+                        hm_points=probe_pts,
                         allow_geocentric=True,
                     )
                 ]
-                return (
-                    samples,
-                    True,
-                    {"window": list(window), "sample_count": len(samples)},
+                return samples, True, None
+            if isinstance(window, list) and len(window) == 2:
+                pts = tuple(
+                    (h, m, 0)
+                    for h, m in sample_window_times(
+                        str(window[0]), str(window[1]), step_minutes=30
+                    )
                 )
-            resolved_payload = dict(payload)
-            resolved_payload["birth_hour"] = pts[0][0]
-            resolved_payload["birth_minute"] = pts[0][1]
-            resolved_payload["birth_second"] = 0
-            if (
-                resolved_payload.get("birth_longitude") is None
-                or resolved_payload.get("birth_latitude") is None
-            ):
-                res_loc = resolve_astro_birth_request_inputs(
-                    resolved_payload, allow_geocentric=True
-                )
-                if (
-                    res_loc.get("birth_longitude") is None
-                    or res_loc.get("birth_latitude") is None
-                ):
-                    geo_samples = [
+                if len(pts) > 1:
+                    samples = [
                         info
                         for _, info in _resolve_civil_day_birth_samples(
                             birth_year=payload["birth_year"],
                             birth_month=payload["birth_month"],
                             birth_day=payload["birth_day"],
-                            birth_longitude=None,
-                            birth_latitude=None,
-                            birth_timezone=res_loc.get("birth_timezone"),
+                            birth_longitude=payload.get("birth_longitude"),
+                            birth_latitude=payload.get("birth_latitude"),
+                            birth_timezone=payload.get("birth_timezone"),
                             birth_utc_offset=payload.get("birth_utc_offset"),
                             name=payload.get("name"),
                             birth_place=payload.get("birth_place"),
@@ -1205,22 +1173,62 @@ def calculate_relative_chart_analysis(
                         )
                     ]
                     return (
-                        geo_samples,
+                        samples,
                         True,
-                        {"window": list(window), "sample_count": 1},
+                        {"window": list(window), "sample_count": len(samples)},
                     )
-            return (
-                [_build_birth_info(resolved_payload)],
-                False,
-                {"window": list(window), "sample_count": 1},
-            )
-        return [_build_birth_info(payload)], False, None
+                resolved_payload = dict(payload)
+                resolved_payload["birth_hour"] = pts[0][0]
+                resolved_payload["birth_minute"] = pts[0][1]
+                resolved_payload["birth_second"] = 0
+                if (
+                    resolved_payload.get("birth_longitude") is None
+                    or resolved_payload.get("birth_latitude") is None
+                ):
+                    res_loc = resolve_astro_birth_request_inputs(
+                        resolved_payload, allow_geocentric=True
+                    )
+                    if (
+                        res_loc.get("birth_longitude") is None
+                        or res_loc.get("birth_latitude") is None
+                    ):
+                        geo_samples = [
+                            info
+                            for _, info in _resolve_civil_day_birth_samples(
+                                birth_year=payload["birth_year"],
+                                birth_month=payload["birth_month"],
+                                birth_day=payload["birth_day"],
+                                birth_longitude=None,
+                                birth_latitude=None,
+                                birth_timezone=res_loc.get("birth_timezone"),
+                                birth_utc_offset=payload.get("birth_utc_offset"),
+                                name=payload.get("name"),
+                                birth_place=payload.get("birth_place"),
+                                hm_points=pts,
+                                allow_geocentric=True,
+                            )
+                        ]
+                        return (
+                            geo_samples,
+                            True,
+                            {"window": list(window), "sample_count": len(geo_samples)},
+                        )
+                return (
+                    [_build_birth_info(resolved_payload)],
+                    False,
+                    {"window": list(window), "sample_count": 1},
+                )
+            return [_build_birth_info(payload)], False, None
+        except ParameterError as exc:
+            raise prefix_parameter_error(exc, prefix) from exc
+        except LocalClockError as exc:
+            raise prefix_local_clock_error(exc, prefix) from exc
 
     inner_samples, inner_multi, inner_win_meta = _resolve_relative_party(
-        inner_payload, inner_unknown, inner_window
+        inner_payload, inner_unknown, inner_window, "inner_"
     )
     outer_samples, outer_multi, outer_win_meta = _resolve_relative_party(
-        outer_payload, outer_unknown, outer_window
+        outer_payload, outer_unknown, outer_window, "outer_"
     )
     window_meta = {
         k: v

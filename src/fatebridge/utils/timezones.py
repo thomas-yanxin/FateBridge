@@ -1,10 +1,12 @@
 """Shared timezone parsing for input normalization and calendar calculations."""
 
+import math
 import re
 import struct
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta, timezone, tzinfo
-from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation, localcontext
 from functools import lru_cache
 from io import BytesIO
 from zoneinfo import ZoneInfo
@@ -79,6 +81,89 @@ def parse_timezone_name(timezone_name: str, *, issue_path: str | None = None) ->
             [{"path": issue_path, "code": "invalid_timezone"}],
             status_code=400,
         ) from None
+
+
+def are_equivalent_timezones(first: str, second: str) -> bool:
+    """Return whether two timezone identifiers denote identical TZDB rules."""
+    left, right = first.strip(), second.strip()
+    if left == right:
+        return True
+    try:
+        z_left = parse_timezone_name(left)
+        z_right = parse_timezone_name(right)
+    except _InvalidTimezoneError:
+        return False
+    if isinstance(z_left, ZoneInfo) and isinstance(z_right, ZoneInfo):
+        if (
+            z_left.key is not None
+            and z_right.key is not None
+            and z_left.key in pytz._all_timezones_unchecked
+            and z_right.key in pytz._all_timezones_unchecked
+        ):
+            return _timezone_bytes(z_left.key) == _timezone_bytes(z_right.key)
+        return z_left.key == z_right.key
+    return z_left == z_right
+
+
+@lru_cache(maxsize=256)
+def zone_defined_utc_offsets(tz_name: str) -> frozenset[timedelta]:
+    """Return all defined UTC offsets declared by a timezone's rules."""
+    try:
+        parsed = _parse_timezone_name_cached(tz_name.strip())
+    except (ValueError, ParameterError, PydanticCustomError):
+        return frozenset()
+    zone = parsed.zone
+    if isinstance(zone, timezone):
+        off = zone.utcoffset(None)
+        return frozenset({off}) if off is not None else frozenset()
+    offsets: set[timedelta] = set()
+    if isinstance(zone, ZoneInfo) and zone.key is not None:
+        if zone.key in pytz._all_timezones_unchecked:
+            data = _timezone_bytes(zone.key)
+            if (
+                len(data) >= 44
+                and data[:4] == b"TZif"
+                and data[4:5] in {b"\0", b"2", b"3", b"4"}
+            ):
+                try:
+                    counts = struct.unpack_from(">6I", data, 20)
+                    at, size = 44, 4
+                    if data[4:5] != b"\0":
+                        isut, isstd, leaps, times, types, chars = counts
+                        at += times * 5 + types * 6 + chars + leaps * 8 + isstd + isut
+                        counts = struct.unpack_from(">6I", data, at + 20)
+                        at, size = at + 44, 8
+                    _isut, _isstd, _leaps, times, types, chars = counts
+                    tt_start = at + times * (size + 1)
+                    chars_start = tt_start + types * 6
+                    chars_end = chars_start + chars
+                    if chars_end <= len(data):
+                        for idx in range(types):
+                            utoff_sec, _isdst, desigidx = struct.unpack_from(
+                                ">iBB", data, tt_start + idx * 6
+                            )
+                            end_nul = data.find(
+                                b"\0", chars_start + desigidx, chars_end
+                            )
+                            if end_nul == -1:
+                                end_nul = chars_end
+                            abbr = data[chars_start + desigidx : end_nul].decode(
+                                "ascii", errors="ignore"
+                            )
+                            if abbr not in UNSPECIFIED_LOCAL_DESIGNATIONS:
+                                offsets.add(timedelta(seconds=utoff_sec))
+                except (ValueError, struct.error):
+                    pass
+        for month in (1, 7):
+            probe = datetime(2024, month, 15, 12, 0)
+            for fold in (0, 1):
+                cand = probe.replace(tzinfo=zone, fold=fold)
+                if (
+                    not is_unspecified_local_time(cand)
+                    and (cand_off := cand.utcoffset()) is not None
+                ):
+                    offsets.add(cand_off)
+    return frozenset(offsets)
 
 
 def timezone_transition_candidates(
@@ -355,3 +440,476 @@ def _parse_timezone_name_cached(value: str) -> _ParsedTimezone:
         pytz.OLSON_VERSION,
         transitions=read_tzif_transitions(data),
     )
+
+
+CN_UTC8_LUNAR_ZONES = frozenset(
+    {
+        "Asia/Shanghai",
+        "PRC",
+        "Asia/Chongqing",
+        "Asia/Chungking",
+        "Asia/Harbin",
+        "+08:00",
+        "UTC+8",
+    }
+)
+_CN_UTC8_LUNAR_ZONES = CN_UTC8_LUNAR_ZONES
+
+
+def align_overseas_lunar_solar_date(
+    target_solar: date,
+    tz_name: str,
+    *,
+    hour: int | None = None,
+    minute: int | None = None,
+    second: int | None = None,
+    time_text: str | None = None,
+    time_window: Sequence[str] | None = None,
+    unknown: bool = False,
+    explicit_offset: str | None = None,
+    tz_field: str = "birth_timezone",
+    window_field: str = "birth_time_window",
+) -> date:
+    """Align an overseas civil date so its UTC+8 calendar date matches target_solar."""
+    if unknown:
+        return target_solar
+    tz_obj = parse_timezone_name(tz_name, issue_path=tz_field)
+    tz_key = getattr(tz_obj, "key", None)
+    if tz_name in _CN_UTC8_LUNAR_ZONES or tz_key in _CN_UTC8_LUNAR_ZONES:
+        return target_solar
+
+    def _parse_hms(text: str) -> tuple[int, int, int] | None:
+        raw = text.strip()
+        if ":" not in raw:
+            return None
+        parts = raw.split(":")
+        if len(parts) not in {2, 3}:
+            return None
+        try:
+            hh_i = int(parts[0])
+            mm_i = int(parts[1])
+            ss_i = int(parts[2]) if len(parts) == 3 else 0
+        except ValueError:
+            return None
+        if 0 <= hh_i <= 23 and 0 <= mm_i <= 59 and 0 <= ss_i <= 59:
+            return hh_i, mm_i, ss_i
+        return None
+
+    probes: list[tuple[int, int, int]] = []
+    if hour is not None and 0 <= hour <= 23:
+        parsed_t = _parse_hms(time_text) if time_text is not None else None
+        eff_min = minute
+        if eff_min is None:
+            eff_min = (
+                parsed_t[1] if (parsed_t is not None and parsed_t[0] == hour) else 0
+            )
+        eff_sec = second
+        if eff_sec is None:
+            eff_sec = (
+                parsed_t[2]
+                if (
+                    parsed_t is not None
+                    and parsed_t[0] == hour
+                    and parsed_t[1] == eff_min
+                )
+                else 0
+            )
+        if 0 <= eff_min <= 59 and 0 <= eff_sec <= 59:
+            probes.append((hour, eff_min, eff_sec))
+    elif time_text is not None:
+        parsed = _parse_hms(time_text)
+        if parsed is not None:
+            eff_min = (
+                minute if (minute is not None and 0 <= minute <= 59) else parsed[1]
+            )
+            eff_sec = (
+                second if (second is not None and 0 <= second <= 59) else parsed[2]
+            )
+            probes.append((parsed[0], eff_min, eff_sec))
+    elif time_window is not None and len(time_window) == 2:
+        p0 = _parse_hms(str(time_window[0]))
+        p1 = _parse_hms(str(time_window[1]))
+        if p0 is not None and p1 is not None:
+            cand_probes: list[tuple[int, int, int]] = [p0]
+            if p1 > p0:
+                s0 = p0[0] * 3600 + p0[1] * 60 + p0[2]
+                s1 = p1[0] * 3600 + p1[1] * 60 + p1[2]
+                step_sec = ((s0 // 1800) + 1) * 1800
+                while step_sec < s1:
+                    cand_probes.append((step_sec // 3600, (step_sec % 3600) // 60, 0))
+                    step_sec += 1800
+            if p1 != p0:
+                cand_probes.append(p1)
+                if (
+                    p1 > p0
+                    and p1[2] == 0
+                    and len(str(time_window[1]).strip().split(":")) == 2
+                ):
+                    cand_probes.append((p1[0], p1[1], 59))
+            seen_p: set[tuple[int, int, int]] = set()
+            for cp in cand_probes:
+                if cp not in seen_p:
+                    seen_p.add(cp)
+                    probes.append(cp)
+    if not probes:
+        return target_solar
+
+    expected_off: timedelta | None = None
+    if explicit_offset is not None and explicit_offset.strip():
+        m_off = re.fullmatch(
+            r"([+-])(\d{2}):(\d{2})(?::(\d{2}))?", explicit_offset.strip()
+        )
+        if m_off is not None:
+            sign, h_s, m_s, s_s = m_off.groups()
+            hh_o, mm_o, ss_o = int(h_s), int(m_s), int(s_s or 0)
+            if hh_o < 24 and mm_o < 60 and ss_o < 60:
+                expected_off = timedelta(hours=hh_o, minutes=mm_o, seconds=ss_o) * (
+                    1 if sign == "+" else -1
+                )
+
+    utc8 = timezone(timedelta(hours=8))
+    matched_days: set[date] = set()
+    for hh, mm, ss in probes:
+        matched_for_probe: date | None = None
+        any_valid_inst = False
+        all_days_had_insts = True
+        target_day_had_insts = False
+        for delta_days in (0, -1, 1):
+            cand_day = target_solar + timedelta(days=delta_days)
+            wall = datetime(cand_day.year, cand_day.month, cand_day.day, hh, mm, ss)
+            raw_insts = local_clock_instants(wall, tz_obj)
+            if not raw_insts:
+                all_days_had_insts = False
+                continue
+            if delta_days == 0:
+                target_day_had_insts = True
+            insts = (
+                [inst for inst in raw_insts if inst.utcoffset() == expected_off]
+                if expected_off is not None
+                else raw_insts
+            )
+            if insts:
+                any_valid_inst = True
+                if any(inst.astimezone(utc8).date() == target_solar for inst in insts):
+                    matched_for_probe = cand_day
+                    break
+        if matched_for_probe is None:
+            if time_window is not None and len(probes) > 1 and not all_days_had_insts:
+                continue
+            if target_day_had_insts and (expected_off is None or any_valid_inst):
+                clock_str = (
+                    f"{hh:02d}:{mm:02d}:{ss:02d}" if ss else f"{hh:02d}:{mm:02d}"
+                )
+                raise ParameterError(
+                    f"海外农历日期 {target_solar.isoformat()} 在 {tz_name} 时区 {clock_str} "
+                    "不存在对应的北京时间同日时刻（通常因夏令时回拨导致）；请核对出生时刻或改用公历日期输入。",
+                    [
+                        {
+                            "path": tz_field,
+                            "code": "nonexistent_overseas_lunar_clock",
+                        }
+                    ],
+                )
+            return target_solar
+        matched_days.add(matched_for_probe)
+    if len(matched_days) == 1:
+        return next(iter(matched_days))
+    if len(matched_days) > 1:
+        dates_sorted = sorted(d.isoformat() for d in matched_days)
+        raise ParameterError(
+            f"海外农历出生时间窗口跨北京时间零点，对应两个本地公历日期（{', '.join(dates_sorted)}）；"
+            "请缩小窗口至同一本地日期或改用公历日期输入。",
+            [
+                {
+                    "path": window_field,
+                    "code": "ambiguous_overseas_lunar_date_window",
+                    "constraints": {"solar_dates": dates_sorted},
+                }
+            ],
+        )
+    return target_solar
+
+
+def align_overseas_lunar_from_mapping(
+    target_solar: date,
+    tz_name: str,
+    data: Mapping[str, object],
+    *,
+    prefix: str = "",
+    stem: str = "birth_",
+    tz_field: str | None = None,
+) -> date:
+    """Validate raw clock fields in data and align an overseas lunar solar date."""
+    raw_hour = data.get(f"{prefix}{stem}hour")
+    raw_min = data.get(f"{prefix}{stem}minute")
+    raw_sec = data.get(f"{prefix}{stem}second")
+    hour_arg = coerce_integral_clock_int(raw_hour)
+    min_arg = coerce_integral_clock_int(raw_min)
+    sec_arg = coerce_integral_clock_int(raw_sec)
+    for part, raw, coerced in (
+        ("hour", raw_hour, hour_arg),
+        ("minute", raw_min, min_arg),
+        ("second", raw_sec, sec_arg),
+    ):
+        if raw is not None and coerced is None:
+            field_path = f"{prefix}{stem}{part}"
+            raise ParameterError(
+                f"{field_path} 须为有效整数",
+                [{"path": field_path, "code": "invalid_lunar_options"}],
+            )
+    raw_time = data.get(f"{prefix}{stem}time")
+    raw_win = data.get(f"{prefix}{stem}time_window")
+    raw_unknown = coerce_bool_flag(data.get(f"{prefix}{stem}time_unknown"))
+    raw_off = data.get(f"{prefix}{stem}utc_offset")
+    return align_overseas_lunar_solar_date(
+        target_solar,
+        tz_name,
+        hour=hour_arg,
+        minute=min_arg,
+        second=sec_arg,
+        time_text=raw_time if isinstance(raw_time, str) else None,
+        time_window=(
+            [str(x) for x in raw_win]
+            if isinstance(raw_win, (list, tuple)) and len(raw_win) == 2
+            else None
+        ),
+        unknown=raw_unknown,
+        explicit_offset=(
+            raw_off.strip() if isinstance(raw_off, str) and raw_off.strip() else None
+        ),
+        tz_field=tz_field or f"{prefix}{stem}timezone",
+        window_field=f"{prefix}{stem}time_window",
+    )
+
+
+def _tzif_transition_utc_instants(
+    tz_obj: tzinfo, lo_utc: datetime, hi_utc: datetime
+) -> list[datetime]:
+    tz_key = getattr(tz_obj, "key", None)
+    if not isinstance(tz_key, str) or not tz_key:
+        return []
+    try:
+        entry = _parse_timezone_name_cached(tz_key)
+    except (ValueError, ParameterError, KeyError, PydanticCustomError):
+        return []
+    if entry.transitions is None:
+        return []
+    cands = entry.transitions.between(utc_calendar(lo_utc), utc_calendar(hi_utc))
+    if not cands:
+        return []
+    out: list[datetime] = []
+    for item in cands:
+        dt = item.as_datetime()
+        if dt is not None:
+            out.append(dt)
+    return out
+
+
+def _effective_local_date(
+    t_utc: datetime,
+    tz: tzinfo,
+    *,
+    day_divide: str = "current",
+    allow_unspecified: bool = False,
+) -> date | None:
+    try:
+        local = t_utc.astimezone(tz)
+    except OverflowError:
+        return None
+    if not allow_unspecified and local.tzname() in UNSPECIFIED_LOCAL_DESIGNATIONS:
+        return None
+    if day_divide == "forward" and local.hour >= 23:
+        if local.date() == date.max:
+            return None
+        return local.date() + timedelta(days=1)
+    return local.date()
+
+
+def exact_effective_day_bounds(
+    d: date,
+    tz: tzinfo,
+    *,
+    day_divide: str = "current",
+    allow_unspecified: bool = False,
+) -> tuple[datetime, datetime]:
+    """Return exact earliest and latest aware instants whose effective local date equals d."""
+    utc_min = datetime.min.replace(tzinfo=timezone.utc)
+    utc_max = datetime.max.replace(tzinfo=timezone.utc)
+    if day_divide == "current":
+        try:
+            s = datetime(d.year, d.month, d.day, 0, 0, 0, 0, tzinfo=tz, fold=0)
+            e = datetime(d.year, d.month, d.day, 23, 59, 59, 999999, tzinfo=tz, fold=1)
+            s_utc = s.astimezone(timezone.utc)
+            e_utc = e.astimezone(timezone.utc)
+            tr_lo = (
+                utc_min
+                if s_utc - utc_min < timedelta(hours=2)
+                else s_utc - timedelta(hours=2)
+            )
+            tr_hi = (
+                utc_max
+                if utc_max - e_utc < timedelta(hours=2)
+                else e_utc + timedelta(hours=2)
+            )
+            if (
+                (
+                    allow_unspecified
+                    or (
+                        s.tzname() not in UNSPECIFIED_LOCAL_DESIGNATIONS
+                        and e.tzname() not in UNSPECIFIED_LOCAL_DESIGNATIONS
+                    )
+                )
+                and s_utc.astimezone(tz) == s
+                and e_utc.astimezone(tz) == e
+                and (s_utc - timedelta(microseconds=1)).astimezone(tz).date() < d
+                and (e_utc + timedelta(microseconds=1)).astimezone(tz).date() > d
+                and (s_utc - timedelta(hours=4)).astimezone(tz).date() < d
+                and (e_utc + timedelta(hours=4)).astimezone(tz).date() > d
+                and not _tzif_transition_utc_instants(tz, tr_lo, tr_hi)
+            ):
+                return s, e
+        except OverflowError:
+            pass
+
+    base = datetime(d.year, d.month, d.day, 0, 0, 0, tzinfo=timezone.utc)
+    scan_lo = (
+        utc_min if base - utc_min < timedelta(hours=18) else base - timedelta(hours=18)
+    )
+    scan_hi = (
+        utc_max if utc_max - base < timedelta(hours=42) else base + timedelta(hours=42)
+    )
+    samples_set: set[datetime] = set()
+    for step in range(121):
+        offset = timedelta(minutes=30 * step) - timedelta(hours=18)
+        if offset < timedelta(0) and base < utc_min - offset:
+            t = utc_min
+        elif offset > timedelta(0) and base > utc_max - offset:
+            t = utc_max
+        else:
+            t = base + offset
+        samples_set.add(t)
+    us = timedelta(microseconds=1)
+    for tr in _tzif_transition_utc_instants(tz, scan_lo, scan_hi):
+        if tr > utc_min:
+            samples_set.add(tr - us)
+        samples_set.add(tr)
+        if tr < utc_max:
+            samples_set.add(tr + us)
+    samples = sorted(samples_set)
+    first_idx: int | None = None
+    last_idx: int | None = None
+    for idx, t in enumerate(samples):
+        if (
+            _effective_local_date(
+                t, tz, day_divide=day_divide, allow_unspecified=allow_unspecified
+            )
+            == d
+        ):
+            if first_idx is None:
+                first_idx = idx
+            last_idx = idx
+    if first_idx is None or last_idx is None:
+        if not allow_unspecified and any(
+            _effective_local_date(t, tz, day_divide=day_divide, allow_unspecified=True)
+            == d
+            for t in samples
+        ):
+            raise PydanticCustomError(
+                "unresolved_timezone_offset", UNRESOLVED_OFFSET_MESSAGE
+            )
+        raise ValueError(f"日期 {d.isoformat()} 在目标时区不存在")
+
+    lo = samples[first_idx - 1] if first_idx > 0 else utc_min
+    hi = samples[first_idx]
+    while (hi - lo) > us:
+        mid = lo + (hi - lo) // 2
+        if (
+            _effective_local_date(
+                mid, tz, day_divide=day_divide, allow_unspecified=allow_unspecified
+            )
+            == d
+        ):
+            hi = mid
+        else:
+            lo = mid
+    start_utc = (
+        lo
+        if _effective_local_date(
+            lo, tz, day_divide=day_divide, allow_unspecified=allow_unspecified
+        )
+        == d
+        else hi
+    )
+
+    lo = samples[last_idx]
+    hi = samples[last_idx + 1] if last_idx + 1 < len(samples) else utc_max
+    while (hi - lo) > us:
+        mid = lo + (hi - lo) // 2
+        if (
+            _effective_local_date(
+                mid, tz, day_divide=day_divide, allow_unspecified=allow_unspecified
+            )
+            == d
+        ):
+            lo = mid
+        else:
+            hi = mid
+    end_utc = (
+        hi
+        if _effective_local_date(
+            hi, tz, day_divide=day_divide, allow_unspecified=allow_unspecified
+        )
+        == d
+        else lo
+    )
+
+    return start_utc.astimezone(tz), end_utc.astimezone(tz)
+
+
+def exact_civil_day_bounds(d: date, tz: tzinfo) -> tuple[datetime, datetime]:
+    """Return exact earliest and latest aware instants whose local date equals d."""
+    return exact_effective_day_bounds(d, tz, day_divide="current")
+
+
+def coerce_bool_flag(raw: object) -> bool:
+    """Coerce a bool, numeric flag, or string boolean literal without treating 'false' as True."""
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, (int, float)):
+        return bool(raw)
+    if isinstance(raw, str):
+        token = raw.strip().lower()
+        if token in {"", "0", "false", "f", "no", "n", "off"}:
+            return False
+        if token in {"1", "true", "t", "yes", "y", "on"}:
+            return True
+    return False
+
+
+def coerce_integral_clock_int(raw: object) -> int | None:
+    """Coerce an int, integral float/Decimal, or ASCII integral numeric string to int."""
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, float):
+        return int(raw) if math.isfinite(raw) and raw.is_integer() else None
+    if isinstance(raw, Decimal):
+        if raw.is_finite() and raw == raw.to_integral_value():
+            return int(raw)
+        return None
+    if isinstance(raw, str):
+        text = raw.strip()
+        if (
+            not text
+            or not text.isascii()
+            or not re.fullmatch(r"[+-]?\d+(?:\.0+)?", text)
+        ):
+            return None
+        try:
+            dec = Decimal(text)
+        except InvalidOperation:
+            return None
+        if dec.is_finite() and dec == dec.to_integral_value():
+            return int(dec)
+    return None

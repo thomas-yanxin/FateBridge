@@ -6,6 +6,7 @@ Ambiguous names require a province, parent city, country or state qualifier.
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from bisect import bisect_left
@@ -76,6 +77,7 @@ class BirthPlaceResolution:
     source: str | None
     level: str | None
     match_source: PlaceMatchSource | None = None
+    place_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -345,6 +347,7 @@ def _resolve(
         "birth_place",
         entry["level"],
         match_source,
+        entry["id"],
     )
 
 
@@ -468,6 +471,55 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
                 for m in anchors
             ):
                 continue
+            # Also reject contradictory CN county/district spans on container
+            # candidates when the matched alias carries an explicit admin suffix
+            # (e.g. "北京市浦东新区" or "上海市海淀区") and lies outside the tree.
+            contradicts_county = False
+            if entry["level"] in {"province", "municipality", "city"}:
+                county_spans: dict[tuple[int, int], list[Any]] = {}
+                for m in matches:
+                    if (
+                        not match.overlaps(m)
+                        and place_by_id[m.key]["level"] == "county"
+                        and place_by_id[m.key]["country"] == "CN"
+                        and m.alias.endswith(("区", "县", "旗", "市", "盟"))
+                        and len(m.alias) >= 3
+                    ):
+                        county_spans.setdefault((m.start, m.end), []).append(m)
+                for c_span, c_matches in county_spans.items():
+                    if any(
+                        a.start < c_span[1]
+                        and c_span[0] < a.end
+                        and (
+                            a.key in ancestors
+                            or a.key == match.key
+                            or a.end - a.start >= c_span[1] - c_span[0]
+                            and a.start <= c_span[0]
+                            and c_span[1] <= a.end
+                        )
+                        for a in anchors
+                    ):
+                        continue
+                    if any(
+                        match.start <= c_span[0] and c_span[1] <= match.end
+                        for _ in (0,)
+                    ):
+                        continue
+                    compatible = False
+                    for cm in c_matches:
+                        cm_anc = _ancestors(cm.key)
+                        if (
+                            match.key in cm_anc
+                            or cm.key == match.key
+                            or cm.key in ancestors
+                        ):
+                            compatible = True
+                            break
+                    if not compatible:
+                        contradicts_county = True
+                        break
+            if contradicts_county:
+                continue
         # GeoNames numeric admin codes are local to a country and can also
         # appear as house or postal numbers. Keep their positive match signal.
         numeric_admin_match = any(
@@ -498,15 +550,40 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
                     via_exact=bool(exact),
                 ),
             )
-        if exact:
+        if exact and preferred not in {m.key for _, m in scored}:
             canonical = [
                 (score, m)
                 for score, m in scored
                 if normalize_birth_place_text(place_by_id[m.key]["canonical_name"])
                 == normalized
             ]
-            if len({m.key for _, m in canonical}) == 1:
-                scored = canonical
+            top_canonical = [
+                (score, m)
+                for score, m in canonical
+                if place_by_id[m.key]["level"]
+                in {"country", "province", "municipality"}
+            ]
+            if len({m.key for _, m in top_canonical}) == 1:
+                scored = top_canonical
+            else:
+                exact_ids = {
+                    m.key
+                    for m in matches
+                    if normalize_birth_place_text(m.alias) == normalized
+                    and m.start == 0
+                    and m.end == len(normalized)
+                }
+                if len(exact_ids) > 1:
+                    return BirthPlaceResolution(
+                        canonical_name=None,
+                        longitude=None,
+                        latitude=None,
+                        timezone=None,
+                        source=None,
+                        level=None,
+                    )
+                if len({m.key for _, m in canonical}) == 1:
+                    scored = canonical
         best = max(s for s, _ in scored)
         winners = {m.key: m for s, m in scored if s == best}
         # Explicit context always wins over the few stable, established aliases
@@ -724,6 +801,37 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
                 "candidates_truncated": len(candidates) < total_count,
             }
 
+        top_canonical_ids = [
+            k
+            for k in exact_ids
+            if normalize_birth_place_text(place_by_id[k]["canonical_name"])
+            == normalized
+            and place_by_id[k]["level"] in {"country", "province", "municipality"}
+        ]
+        if len(top_canonical_ids) == 1:
+            winner_id = top_canonical_ids[0]
+            entry = place_by_id[winner_id]
+            ordered_ids = [
+                winner_id,
+                *sorted(
+                    (k for k in exact_ids if k != winner_id),
+                    key=lambda k: _sort_key(place_by_id[k]),
+                ),
+            ]
+            resolved = _resolved_record(entry, index, match_source="exact_alias")
+            candidates = [
+                _candidate_record(place_by_id[k], index) for k in ordered_ids[:limit]
+            ]
+            total_count = len(ordered_ids)
+            return {
+                "query": cleaned,
+                "status": "resolved",
+                "resolved": resolved,
+                "candidates": candidates,
+                "candidates_total_count": total_count,
+                "candidates_truncated": len(candidates) < total_count,
+            }
+
         sorted_entries = sorted((place_by_id[k] for k in exact_ids), key=_sort_key)
         candidates = [_candidate_record(e, index) for e in sorted_entries[:limit]]
         total_count = len(sorted_entries)
@@ -828,6 +936,81 @@ def resolve_place_location(
     )
 
 
+@lru_cache(maxsize=512)
+def _nearby_counties(
+    place_id: str, lon: float, lat: float
+) -> tuple[tuple[float, float], ...]:
+    conn = get_place_index()._conn
+    if abs(lon) > 177.5:
+        rows = conn.execute(
+            "SELECT longitude, latitude FROM places "
+            "WHERE level = 'county' AND id != ? "
+            "AND latitude BETWEEN ? AND ? "
+            "AND (longitude >= ? OR longitude <= ?)",
+            (
+                place_id,
+                lat - 2.0,
+                lat + 2.0,
+                (lon - 2.5 + 180.0) % 360.0 - 180.0,
+                (lon + 2.5 + 180.0) % 360.0 - 180.0,
+            ),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT longitude, latitude FROM places "
+            "WHERE level = 'county' AND id != ? "
+            "AND latitude BETWEEN ? AND ? "
+            "AND longitude BETWEEN ? AND ?",
+            (place_id, lat - 2.0, lat + 2.0, lon - 2.5, lon + 2.5),
+        ).fetchall()
+    return tuple((float(r[0]), float(r[1])) for r in rows)
+
+
+@lru_cache(maxsize=512)
+def _place_coord_bounds(
+    place_id: str | None, level: str | None, lon: float, lat: float
+) -> tuple[float, float, float, float]:
+    """Return allowed (min_dlon, max_dlon, min_lat, max_lat) relative to resolved lon."""
+    if place_id is not None:
+        conn = get_place_index()._conn
+        if level in {"province", "city", "municipality", "special_region"}:
+            rows = conn.execute(
+                "SELECT longitude, latitude FROM places "
+                "WHERE parent = ? OR parent IN (SELECT id FROM places WHERE parent = ?)",
+                (place_id, place_id),
+            ).fetchall()
+            if rows:
+                dlons = [0.0] + [
+                    (float(r[0]) - lon + 180.0) % 360.0 - 180.0 for r in rows
+                ]
+                lats = [lat] + [float(r[1]) for r in rows]
+                pad = 0.5 if level == "province" else 0.25
+                return (
+                    min(dlons) - pad,
+                    max(dlons) + pad,
+                    min(lats) - pad,
+                    max(lats) + pad,
+                )
+        elif level == "county":
+            nearby = _nearby_counties(place_id, lon, lat)
+            if nearby:
+                d_sib = min(
+                    math.hypot(
+                        (s_lon - lon + 180.0) % 360.0 - 180.0,
+                        s_lat - lat,
+                    )
+                    for s_lon, s_lat in nearby
+                )
+                tol = min(0.5, max(0.08, 0.45 * d_sib))
+                return (-tol, tol, lat - tol, lat + tol)
+    tol = (
+        0.25
+        if level == "county"
+        else (0.5 if level in {"city", "municipality", "special_region"} else 2.0)
+    )
+    return (-tol, tol, lat - tol, lat + tol)
+
+
 def apply_place_location(
     model: object,
     *,
@@ -862,6 +1045,73 @@ def apply_place_location(
     if not (need_lon or need_lat or need_tz):
         return
     resolved = resolve_place_location(place_text, place_field=place_field)
+    if resolved.longitude is not None and resolved.latitude is not None:
+        min_dlon, max_dlon, min_lat, max_lat = _place_coord_bounds(
+            resolved.place_id,
+            resolved.level,
+            float(resolved.longitude),
+            float(resolved.latitude),
+        )
+    else:
+        min_dlon, max_dlon, min_lat, max_lat = (-2.0, 2.0, -90.0, 90.0)
+    if not need_lon and lon_field is not None and resolved.longitude is not None:
+        explicit_lon = getattr(model, lon_field, None)
+        if explicit_lon is not None:
+            dlon = (
+                float(explicit_lon) - float(resolved.longitude) + 180.0
+            ) % 360.0 - 180.0
+            if not (min_dlon <= dlon <= max_dlon):
+                raise ParameterError(
+                    f"{place_field}（{place_text!r}）与显式经纬度冲突；请移除冲突地名或同时提供完整经纬度与时区。",
+                    [
+                        {
+                            "path": place_field,
+                            "code": "conflicting_place_and_coordinates",
+                        }
+                    ],
+                )
+    if not need_lat and lat_field is not None and resolved.latitude is not None:
+        explicit_lat = getattr(model, lat_field, None)
+        if explicit_lat is not None and not (min_lat <= float(explicit_lat) <= max_lat):
+            raise ParameterError(
+                f"{place_field}（{place_text!r}）与显式经纬度冲突；请移除冲突地名或同时提供完整经纬度与时区。",
+                [
+                    {
+                        "path": place_field,
+                        "code": "conflicting_place_and_coordinates",
+                    }
+                ],
+            )
+    if (
+        resolved.level == "county"
+        and resolved.place_id is not None
+        and resolved.longitude is not None
+        and resolved.latitude is not None
+        and not need_lon
+        and not need_lat
+        and lon_field is not None
+        and lat_field is not None
+    ):
+        explicit_lon = getattr(model, lon_field, None)
+        explicit_lat = getattr(model, lat_field, None)
+        if explicit_lon is not None and explicit_lat is not None:
+            e_lon, e_lat = float(explicit_lon), float(explicit_lat)
+            r_lon, r_lat = float(resolved.longitude), float(resolved.latitude)
+            d_self = math.hypot((e_lon - r_lon + 180.0) % 360.0 - 180.0, e_lat - r_lat)
+            if d_self > 1e-4 and any(
+                math.hypot((e_lon - s_lon + 180.0) % 360.0 - 180.0, e_lat - s_lat)
+                < d_self
+                for s_lon, s_lat in _nearby_counties(resolved.place_id, r_lon, r_lat)
+            ):
+                raise ParameterError(
+                    f"{place_field}（{place_text!r}）与显式经纬度冲突；请移除冲突地名或同时提供完整经纬度与时区。",
+                    [
+                        {
+                            "path": place_field,
+                            "code": "conflicting_place_and_coordinates",
+                        }
+                    ],
+                )
     if need_lon and lon_field is not None:
         setattr(model, lon_field, resolved.longitude)
     if need_lat and lat_field is not None:

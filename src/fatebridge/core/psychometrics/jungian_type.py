@@ -570,15 +570,18 @@ def score_jungian_type(
             margin: float | None = None
             all_axes_scored = False
         else:
-            polarity_score = float(round((mean - MIDPOINT) / 2.0, 4))
-            high_pole_pct = float(round(((mean - 1.0) / 4.0) * 100.0, 2))
+            raw_mean = float(cast(int, entry["raw_sum"])) / float(
+                cast(int, entry["answered_count"])
+            )
+            polarity_score = float(round((raw_mean - MIDPOINT) / 2.0, 4))
+            high_pole_pct = float(round(((raw_mean - 1.0) / 4.0) * 100.0, 2))
             low_pole_pct = float(round(100.0 - high_pole_pct, 2))
-            margin = float(round(abs(mean - MIDPOINT), 4))
-            if margin == 0.0:
+            margin = float(round(abs(raw_mean - MIDPOINT), 4))
+            if raw_mean == MIDPOINT:
                 dominant_pole = "tie"
                 any_axis_tied = True
                 axis_options.append((low_pole, high_pole))
-            elif mean < MIDPOINT:
+            elif raw_mean < MIDPOINT:
                 dominant_pole = low_pole
                 axis_options.append((low_pole,))
             else:

@@ -168,6 +168,9 @@ def _solar_day_pillar_segments(
                 for m in range(m0, m1):
                     local_dt = (start_dt + timedelta(minutes=m)).astimezone(tzinfo)
                     minute_points.append((local_dt, _pillar_at(local_dt)))
+        last_second_dt = (end_dt - timedelta(seconds=1)).astimezone(tzinfo)
+        if last_second_dt >= start_dt.astimezone(tzinfo):
+            minute_points.append((last_second_dt, _pillar_at(last_second_dt)))
 
     segments: list[tuple[str, str, str]] = []
     anchor_dt = datetime(
@@ -308,6 +311,9 @@ def _window_civil_probes(
         if any(s <= before.astimezone(timezone.utc) < e for s, e in spans_utc):
             probes.append(before)
         probes.append(jm)
+        after = jm + timedelta(microseconds=1)
+        if any(s <= after.astimezone(timezone.utc) < e for s, e in spans_utc):
+            probes.append(after)
 
     if use_true_solar_time and longitude is not None:
         # Coarse 10-min UTC sampling within every DST preimage span, refined to 1-min
@@ -972,18 +978,22 @@ def apply_civil_utc8_lunar_calendar(
     hour_unknown: bool = False,
 ) -> dict[str, Any]:
     """Compute lunar_calendar from civil UTC+8 date per GB/T 33661-2017."""
-    aware_civil = localize_datetime(civil_datetime, timezone_name)
-    utc8_civil = aware_civil.astimezone(timezone(timedelta(hours=8)))
-    utc8_label = NominalClockLabel.from_local_datetime(utc8_civil)
-    lunar_context = get_lunar_context(
-        utc8_label,
-        timezone_name="+08:00",
-        label_timezone="+08:00",
-        seasonal_timezone=timezone_name,
-        pillars=pillars,
-        civil_datetime=aware_civil,
-        hour_unknown=hour_unknown,
-    )
+    try:
+        aware_civil = localize_datetime(civil_datetime, timezone_name)
+        utc8_civil = aware_civil.astimezone(timezone(timedelta(hours=8)))
+    except OverflowError:
+        lunar_context = None
+    else:
+        utc8_label = NominalClockLabel.from_local_datetime(utc8_civil)
+        lunar_context = get_lunar_context(
+            utc8_label,
+            timezone_name="+08:00",
+            label_timezone="+08:00",
+            seasonal_timezone=timezone_name,
+            pillars=pillars,
+            civil_datetime=aware_civil,
+            hour_unknown=hour_unknown,
+        )
     calendar_context["lunar_calendar"] = lunar_context
     lunar_support = calendar_context["lunar_calendar_support"]
     lunar_support["supported"] = lunar_context is not None

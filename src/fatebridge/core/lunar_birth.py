@@ -10,7 +10,10 @@ from pydantic_core import PydanticCustomError
 
 from fatebridge.core.lunar_converter import lunar_to_solar
 from fatebridge.utils.errors import ParameterError
-from fatebridge.utils.timezones import parse_timezone_name
+from fatebridge.utils.timezones import (
+    coerce_integral_clock_int,
+    parse_timezone_name,
+)
 
 _LUNAR_DATE_TEXT_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 
@@ -86,25 +89,41 @@ def resolve_lunar_birth_inputs(data: object, *, prefix: str = "") -> object:
         ):
             if comp is None:
                 continue
-            if not isinstance(comp, bool) and isinstance(comp, int) and comp != val:
+            coerced = coerce_integral_clock_int(comp)
+            if coerced is None:
+                raise PydanticCustomError(
+                    "invalid_lunar_options",
+                    f"{field_name} 须为有效整数",
+                    {"path": field_name},
+                )
+            if coerced != val:
                 raise PydanticCustomError(
                     "conflicting_birth_date",
                     f"{date_field} 与 {field_name} 不一致",
                     {"path": date_field},
                 )
     else:
-        if any(
-            v is not None and (isinstance(v, bool) or not isinstance(v, int))
-            for v in (ly, lm, ld)
+        cy = coerce_integral_clock_int(ly)
+        cm = coerce_integral_clock_int(lm)
+        cd = coerce_integral_clock_int(ld)
+        for raw, coerced, field_name in (
+            (ly, cy, year_field),
+            (lm, cm, month_field),
+            (ld, cd, day_field),
         ):
-            return data
-        if not (isinstance(ly, int) and isinstance(lm, int) and isinstance(ld, int)):
+            if raw is not None and coerced is None:
+                raise PydanticCustomError(
+                    "invalid_lunar_options",
+                    f"{field_name} 须为有效整数",
+                    {"path": field_name},
+                )
+        if cy is None or cm is None or cd is None:
             raise PydanticCustomError(
                 "invalid_lunar_options",
                 f"{cal_field}='lunar' 需要提供 {date_field} 或完整的农历 {year_field}/{month_field}/{day_field}",
                 {"path": cal_field},
             )
-        lunar_year, lunar_month, lunar_day = ly, lm, ld
+        lunar_year, lunar_month, lunar_day = cy, cm, cd
 
     tz_name = "Asia/Shanghai"
     raw_tz = data.get(tz_field)
@@ -175,8 +194,33 @@ def resolve_lunar_birth_inputs(data: object, *, prefix: str = "") -> object:
         )
 
     updated = dict(data)
-    updated[date_field] = converted["solar_date"]
-    updated[year_field] = converted["solar_year"]
-    updated[month_field] = converted["solar_month"]
-    updated[day_field] = converted["solar_day"]
+    solar_y = converted["solar_year"]
+    solar_m = converted["solar_month"]
+    solar_d = converted["solar_day"]
+    assert solar_y is not None and solar_m is not None and solar_d is not None
+    target_solar = date(int(solar_y), int(solar_m), int(solar_d))
+    from fatebridge.utils.timezones import align_overseas_lunar_from_mapping
+
+    try:
+        target_solar = align_overseas_lunar_from_mapping(
+            target_solar,
+            tz_name,
+            data,
+            prefix=prefix,
+            stem="birth_",
+            tz_field=tz_field,
+        )
+    except ParameterError as err:
+        issue = err.issues[0] if err.issues else {}
+        code = str(issue.get("code") or "invalid_lunar_birth_window")
+        mapped_path = str(issue.get("path") or f"{prefix}birth_time_window")
+        raise PydanticCustomError(
+            code,
+            str(err),
+            {"path": mapped_path},
+        ) from err
+    updated[date_field] = target_solar.isoformat()
+    updated[year_field] = target_solar.year
+    updated[month_field] = target_solar.month
+    updated[day_field] = target_solar.day
     return updated

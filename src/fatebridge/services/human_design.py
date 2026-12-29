@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, TypedDict, cast
 
 from fatebridge.core.astro import runtime
@@ -28,9 +28,14 @@ from fatebridge.core.human_design.time import (
 )
 from fatebridge.core.requests.human_design import HumanDesignPartner
 from fatebridge.utils.birth_time_window import parse_hhmm_minutes, sample_window_times
-from fatebridge.utils.civil_clock import resolve_civil_day_probes
+from fatebridge.utils.civil_clock import (
+    local_interval_preimages,
+    parse_explicit_utc_offset,
+    resolve_civil_day_probes,
+)
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import resolve_place_location
+from fatebridge.utils.timezones import parse_timezone_name
 
 
 def _resolve_timezone(
@@ -139,10 +144,28 @@ def _calculate_unknown_birth_time_human_design(
         list(probe_times)
         if probe_times is not None
         else [
-            *((hour, 0, 0) for hour in range(0, 24, 2)),
+            *((mins // 60, mins % 60, 0) for mins in range(0, 24 * 60, 30)),
             (23, 59, 59),
         ]
     )
+    zone_obj = parse_timezone_name(resolved_timezone, issue_path="birth_timezone")
+    if birth_time_window is not None:
+        w_start_h, w_start_m = divmod(parse_hhmm_minutes(birth_time_window[0]), 60)
+        w_end_h, w_end_m = divmod(parse_hhmm_minutes(birth_time_window[1]), 60)
+        start_wall = datetime(birth_year, birth_month, birth_day, w_start_h, w_start_m)
+        end_excl_wall = datetime(
+            birth_year, birth_month, birth_day, w_end_h, w_end_m
+        ) + timedelta(minutes=1)
+    else:
+        start_wall = datetime(birth_year, birth_month, birth_day, 0, 0, 0)
+        end_excl_wall = start_wall + timedelta(days=1)
+    connected_spans: list[tuple[datetime, datetime]] = []
+    for s_cal, e_cal in local_interval_preimages(start_wall, end_excl_wall, zone_obj):
+        s_dt = s_cal.as_datetime()
+        e_dt = e_cal.as_datetime()
+        if s_dt is not None and e_dt is not None:
+            connected_spans.append((s_dt, e_dt))
+
     probes = resolve_civil_day_probes(
         birth_year,
         birth_month,
@@ -151,19 +174,88 @@ def _calculate_unknown_birth_time_human_design(
         sample_clocks,
         explicit_offset=birth_utc_offset,
     )
-    sample_charts: list[_HDChartSample] = []
-    seen_utc: set[datetime] = set()
-    for _, local_dt in probes:
-        utc_dt = local_dt.astimezone(timezone.utc)
-        if utc_dt in seen_utc:
-            continue
-        seen_utc.add(utc_dt)
-        sample_charts.append(
-            cast(
-                _HDChartSample,
-                chart_at(utc_dt, node_mode, require_swiss_files=require_swiss_files),
+    chart_by_utc: dict[datetime, _HDChartSample] = {}
+    ordered_utcs: list[datetime] = []
+    seed_utcs: list[datetime] = [
+        local_dt.astimezone(timezone.utc) for _, local_dt in probes
+    ]
+    expected_offset = (
+        parse_explicit_utc_offset(birth_utc_offset, "birth_utc_offset")
+        if birth_utc_offset is not None
+        else None
+    )
+    if birth_time_window is not None:
+        # Ensure DST spring-forward windows sample the valid preimage start and grid.
+        span_step = timedelta(
+            seconds=(
+                1800
+                if (end_excl_wall - start_wall).total_seconds() > 12 * 3600
+                else 900
             )
         )
+        for s_dt, e_dt in connected_spans:
+            last_valid = e_dt - timedelta(minutes=1)
+            if last_valid < s_dt:
+                continue
+            local_step = (
+                min(span_step, max(timedelta(minutes=2), (last_valid - s_dt) / 4))
+                if last_valid > s_dt
+                else span_step
+            )
+            cur = s_dt
+            while cur <= last_valid:
+                if (
+                    expected_offset is None
+                    or cur.astimezone(zone_obj).utcoffset() == expected_offset
+                ):
+                    seed_utcs.append(cur)
+                cur += local_step
+            if expected_offset is None or (
+                last_valid.astimezone(zone_obj).utcoffset() == expected_offset
+            ):
+                seed_utcs.append(last_valid)
+    for utc_dt in sorted(set(seed_utcs)):
+        if utc_dt in chart_by_utc:
+            continue
+        ordered_utcs.append(utc_dt)
+        chart_by_utc[utc_dt] = cast(
+            _HDChartSample,
+            chart_at(utc_dt, node_mode, require_swiss_files=require_swiss_files),
+        )
+
+    # Adaptively bisect adjacent samples only when both endpoints lie inside the
+    # same connected civil-clock preimage interval (never crossing DST folds).
+    sorted_initial = sorted(ordered_utcs)
+    pending: list[tuple[datetime, datetime, int]] = []
+    for i in range(len(sorted_initial) - 1):
+        t0, t1 = sorted_initial[i], sorted_initial[i + 1]
+        if any(s_dt <= t0 and t1 <= e_dt for s_dt, e_dt in connected_spans):
+            pending.append((t0, t1, 0))
+    while pending:
+        t0, t1, depth = pending.pop()
+        if depth >= 4 or (t1 - t0).total_seconds() <= 120.0:
+            continue
+        g0 = set(chart_by_utc[t0]["bodygraph"]["activated_gates"])
+        g1 = set(chart_by_utc[t1]["bodygraph"]["activated_gates"])
+        if g0 == g1:
+            continue
+        mid = t0 + (t1 - t0) / 2
+        if (
+            expected_offset is not None
+            and mid.astimezone(zone_obj).utcoffset() != expected_offset
+        ):
+            continue
+        if mid not in chart_by_utc:
+            chart_by_utc[mid] = cast(
+                _HDChartSample,
+                chart_at(mid, node_mode, require_swiss_files=require_swiss_files),
+            )
+            pending.append((t0, mid, depth + 1))
+            pending.append((mid, t1, depth + 1))
+
+    sample_charts: list[_HDChartSample] = [
+        chart_by_utc[ts] for ts in sorted(chart_by_utc)
+    ]
 
     gate_sets = [set(c["bodygraph"]["activated_gates"]) for c in sample_charts]
     invariant_gates = sorted(set.intersection(*gate_sets))
@@ -295,7 +387,7 @@ def _calculate_unknown_birth_time_human_design(
         "sampling_policy": (
             f"birth_time_window_{birth_time_window[0]}_{birth_time_window[1]}"
             if birth_time_window is not None
-            else "civil_day_2h_grid_plus_235959"
+            else "civil_day_30m_adaptive_bisect_plus_235959"
         ),
         "sample_count": len(sample_charts),
         **(
@@ -437,7 +529,7 @@ def calculate_human_design(
         span_min = parse_hhmm_minutes(birth_time_window[1]) - parse_hhmm_minutes(
             birth_time_window[0]
         )
-        step_minutes = 60 if span_min > 12 * 60 else 30
+        step_minutes = 30 if span_min > 12 * 60 else 15
         pts = tuple(
             (h, m, 0)
             for h, m in sample_window_times(

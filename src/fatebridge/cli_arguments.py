@@ -292,9 +292,18 @@ def _parse_nullable_str(value: str) -> str | None:
     return None if value.lower() == "null" else value
 
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for key, val in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate json key: {key!r}")
+        obj[key] = val
+    return obj
+
+
 def _parse_json_argument(value: str) -> object:
     try:
-        return json.loads(value)
+        return json.loads(value, object_pairs_hook=_reject_duplicate_json_keys)
     except ValueError as error:
         raise argparse.ArgumentTypeError(f"invalid json value: {value!r}") from error
 

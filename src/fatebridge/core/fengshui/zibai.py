@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import TypeAdapter
 from typing_extensions import NotRequired, TypedDict
@@ -412,6 +412,29 @@ def annual_afflictions(
     }
 
 
+def _localize_date_only_bound(value: str, timezone_name: str, *, is_end: bool) -> str:
+    stripped = value.strip()
+    if len(stripped) == 10 and stripped[4] == "-" and stripped[7] == "-":
+        from fatebridge.core.time_window import parse_local_window_bound
+
+        return parse_local_window_bound(
+            stripped, timezone_name, is_end=is_end
+        ).isoformat()
+    if any(ch in stripped for ch in ("T", "t", " ")):
+        from fatebridge.core.time_window import has_tz_offset
+        from fatebridge.utils.timezones import parse_timezone_name
+
+        if not has_tz_offset(stripped):
+            parsed = datetime.fromisoformat(
+                stripped.replace(" ", "T").replace("t", "T")
+            )
+            if parsed.tzinfo is None:
+                return parsed.replace(
+                    tzinfo=parse_timezone_name(timezone_name)
+                ).isoformat()
+    return value
+
+
 def _half_open_overlaps_window(
     valid_from: object,
     valid_until: object,
@@ -462,16 +485,25 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
         and req.window_start is not None
         and req.window_end is not None
     ):
-        ws = parse_window_bound(req.window_start, is_end=False)
-        we = parse_window_bound(req.window_end, is_end=True)
+        ws_str = _localize_date_only_bound(
+            req.window_start, req.analysis_timezone, is_end=False
+        )
+        we_str = _localize_date_only_bound(
+            req.window_end, req.analysis_timezone, is_end=True
+        )
+        ws = parse_window_bound(ws_str, is_end=False)
+        we = parse_window_bound(we_str, is_end=True)
+        ws_ctx = year_context(None, ws, req.analysis_timezone)
+        we_ctx = year_context(None, we, req.analysis_timezone)
+        ws_uncertain = ws_ctx.get("effective_year_status") == "requires_confirmation"
+        we_uncertain = we_ctx.get("effective_year_status") == "requires_confirmation"
+        needs_confirm = ws_uncertain or we_uncertain
         periods: list[AnnualPeriodItem] = []
         for y in range(max(1800, ws.year - 1), min(2199, we.year + 1) + 1):
             y_ctx = year_context(y, None, req.analysis_timezone)
             v_from = y_ctx.get("valid_from")
             v_until = y_ctx.get("valid_until")
-            if _half_open_overlaps_window(
-                v_from, v_until, req.window_start, req.window_end
-            ):
+            if _half_open_overlaps_window(v_from, v_until, ws_str, we_str):
                 center, palaces, afflictions, current_period = _annual_year_payload(y)
                 periods.append(
                     {
@@ -484,20 +516,28 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
                         "current_period": current_period,
                     }
                 )
+        time_ctx: dict[str, Any] = {
+            "timezone_name": req.analysis_timezone,
+            "year_boundary": "lichun",
+            "interval_policy": "start_inclusive_end_exclusive",
+            "input_basis": "time_window_scan",
+            "window_start": req.window_start,
+            "window_end": req.window_end,
+        }
+        if needs_confirm:
+            time_ctx["boundary_confirmation_required"] = True
+            time_ctx["effective_year_status"] = "requires_confirmation"
         return {
-            "status": "complete",
-            "time_context": {
-                "timezone_name": req.analysis_timezone,
-                "year_boundary": "lichun",
-                "interval_policy": "start_inclusive_end_exclusive",
-                "input_basis": "time_window_scan",
-                "window_start": req.window_start,
-                "window_end": req.window_end,
-            },
+            "status": "partial" if needs_confirm else "complete",
+            "time_context": time_ctx,
             "palaces": {},
             "periods": periods,
             "flight_path": list(raw_rule_data("flight_path")),
-            "missing_inputs": [],
+            "missing_inputs": (
+                ["annual_stars.confirmed_effective_year_due_to_boundary_precision"]
+                if needs_confirm
+                else []
+            ),
         }
 
     time = year_context(
@@ -521,11 +561,28 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
             "missing_inputs": ["annual_stars.analysis_datetime_or_effective_year"],
         }
     has_window = req.window_start is not None or req.window_end is not None
+    if has_window:
+        ann_ws = (
+            _localize_date_only_bound(
+                req.window_start, req.analysis_timezone, is_end=False
+            )
+            if req.window_start is not None
+            else None
+        )
+        ann_we = (
+            _localize_date_only_bound(
+                req.window_end, req.analysis_timezone, is_end=True
+            )
+            if req.window_end is not None
+            else None
+        )
+    else:
+        ann_ws = ann_we = None
     if has_window and not _half_open_overlaps_window(
         time.get("valid_from"),
         time.get("valid_until"),
-        req.window_start,
-        req.window_end,
+        ann_ws,
+        ann_we,
     ):
         return {
             "status": "complete",
@@ -680,17 +737,26 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
         and req.window_start is not None
         and req.window_end is not None
     ):
-        ws = parse_window_bound(req.window_start, is_end=False)
-        we = parse_window_bound(req.window_end, is_end=True)
+        ws_str = _localize_date_only_bound(
+            req.window_start, req.analysis_timezone, is_end=False
+        )
+        we_str = _localize_date_only_bound(
+            req.window_end, req.analysis_timezone, is_end=True
+        )
+        ws = parse_window_bound(ws_str, is_end=False)
+        we = parse_window_bound(we_str, is_end=True)
+        ws_m_ctx = solar_month_context(None, None, ws, req.analysis_timezone)
+        we_m_ctx = solar_month_context(None, None, we, req.analysis_timezone)
+        ws_m_uncertain = ws_m_ctx.get("month_status") == "requires_confirmation"
+        we_m_uncertain = we_m_ctx.get("month_status") == "requires_confirmation"
+        needs_m_confirm = ws_m_uncertain or we_m_uncertain
         periods: list[MonthlyPeriodItem] = []
         for y in range(max(1800, ws.year - 1), min(2199, we.year + 1) + 1):
             for m in range(1, 13):
                 m_ctx = solar_month_context(y, m, None, req.analysis_timezone)
                 v_from = m_ctx.get("valid_from")
                 v_until = m_ctx.get("valid_until")
-                if _half_open_overlaps_window(
-                    v_from, v_until, req.window_start, req.window_end
-                ):
+                if _half_open_overlaps_window(v_from, v_until, ws_str, we_str):
                     branch, _group, center, palaces = _monthly_month_payload(y, m)
                     m_branch = m_ctx.get("month_branch")
                     periods.append(
@@ -707,21 +773,29 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
                             "palaces": palaces,
                         }
                     )
+        m_time_ctx: dict[str, Any] = {
+            "timezone_name": req.analysis_timezone,
+            "year_boundary": "lichun",
+            "month_boundary": "twelve_jie_instants",
+            "interval_policy": "start_inclusive_end_exclusive",
+            "input_basis": "time_window_scan",
+            "window_start": req.window_start,
+            "window_end": req.window_end,
+        }
+        if needs_m_confirm:
+            m_time_ctx["boundary_confirmation_required"] = True
+            m_time_ctx["month_status"] = "requires_confirmation"
         return {
-            "status": "complete",
-            "time_context": {
-                "timezone_name": req.analysis_timezone,
-                "year_boundary": "lichun",
-                "month_boundary": "twelve_jie_instants",
-                "interval_policy": "start_inclusive_end_exclusive",
-                "input_basis": "time_window_scan",
-                "window_start": req.window_start,
-                "window_end": req.window_end,
-            },
+            "status": "partial" if needs_m_confirm else "complete",
+            "time_context": m_time_ctx,
             "palaces": {},
             "periods": periods,
             "flight_path": list(raw_rule_data("flight_path")),
-            "missing_inputs": [],
+            "missing_inputs": (
+                ["monthly_stars.confirmed_solar_month_due_to_boundary_precision"]
+                if needs_m_confirm
+                else []
+            ),
         }
 
     time = solar_month_context(
@@ -733,14 +807,31 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
     year = time["effective_solar_year"]
     complete = year is not None and time["solar_month_number"] is not None
     has_window = req.window_start is not None or req.window_end is not None
+    if has_window:
+        mon_ws = (
+            _localize_date_only_bound(
+                req.window_start, req.analysis_timezone, is_end=False
+            )
+            if req.window_start is not None
+            else None
+        )
+        mon_we = (
+            _localize_date_only_bound(
+                req.window_end, req.analysis_timezone, is_end=True
+            )
+            if req.window_end is not None
+            else None
+        )
+    else:
+        mon_ws = mon_we = None
     if (
         complete
         and has_window
         and not _half_open_overlaps_window(
             time.get("valid_from"),
             time.get("valid_until"),
-            req.window_start,
-            req.window_end,
+            mon_ws,
+            mon_we,
         )
     ):
         return {

@@ -5,7 +5,15 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 from typing_extensions import TypedDict
 
@@ -16,6 +24,7 @@ from fatebridge.utils.input_guards import StrictNumericBaseModel
 # Publishing them does not extend the independently validated calendar range.
 MIN_PERSON_BIRTH_YEAR = 1900
 MAX_PERSON_BIRTH_YEAR = 2100
+_BIRTH_INT_ADAPTER: TypeAdapter[int] = TypeAdapter(int)
 
 
 Gender = Literal["male", "female", "unknown"]
@@ -86,8 +95,16 @@ def expand_prefixed_birth_time(
         existing = updated.get(field_name)
         if existing is None:
             updated[field_name] = expected
-        elif not isinstance(existing, bool) and isinstance(existing, int):
-            if existing != expected:
+        elif not isinstance(existing, bool):
+            coerced_existing: int | None = None
+            if isinstance(existing, int):
+                coerced_existing = existing
+            else:
+                try:
+                    coerced_existing = _BIRTH_INT_ADAPTER.validate_python(existing)
+                except ValidationError:
+                    coerced_existing = None
+            if coerced_existing is not None and coerced_existing != expected:
                 raise PydanticCustomError(
                     "conflicting_birth_time",
                     f"{time_field} 与 {field_name} 不一致",

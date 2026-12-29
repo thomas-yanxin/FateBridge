@@ -35,7 +35,7 @@ from fatebridge.core.liuyao.strength import (
     detect_liuyao_patterns,
 )
 from fatebridge.core.zhouyi import moving_text_evidence
-from fatebridge.utils.civil_clock import parse_local_datetime, resolve_civil_clock
+from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import normalize_date_text, normalize_time_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
@@ -66,12 +66,22 @@ def _build_context(
             timezone_value,
             utc_offset,
             offset_field="analysis_utc_offset",
+            clock_label="分析/起卦钟时",
         )
     else:
-        date_text = f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
-        time_text = f"{analysis_hour:02d}:{analysis_minute:02d}:{analysis_second:02d}"
-        moment = parse_local_datetime(
-            date_text, time_text, timezone_value, validate_wall=True
+        moment = resolve_civil_clock(
+            datetime(
+                analysis_year,
+                analysis_month,
+                analysis_day,
+                analysis_hour,
+                analysis_minute,
+                analysis_second,
+            ),
+            timezone_value,
+            None,
+            offset_field="analysis_utc_offset",
+            clock_label="分析/起卦钟时",
         )
     pillars = BaZiCalendar.get_four_pillars(moment, timezone_name=timezone_value)
     calendar_context = build_calendar_context(

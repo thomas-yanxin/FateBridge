@@ -1166,6 +1166,8 @@ def build_balbillus_payload(
         sub_cursor = cursor
         for sub_planet in sub_order:
             sub_duration = duration * BALBILLUS_SMALL_YEARS[sub_planet] / 129.0
+            if sub_cursor >= effective_max_age:
+                break
             sub_row: dict[str, Any] = {
                 "planet": sub_planet,
                 "planet_label": planet_label(sub_planet),
@@ -1200,6 +1202,10 @@ def build_balbillus_payload(
             period_row["start_date"] = _age_date_str(birth_datetime, cursor)
             period_row["end_date"] = _age_date_str(birth_datetime, parent_end)
         if is_windowed and birth_datetime is not None:
+            if not sub_periods:
+                cursor = parent_end
+                guard += 1
+                continue
             p_start_utc = _age_instant_utc(birth_datetime, cursor)
             p_end_utc = _age_instant_utc(birth_datetime, parent_end) - timedelta(
                 microseconds=1

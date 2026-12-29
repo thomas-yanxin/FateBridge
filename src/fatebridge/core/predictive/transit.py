@@ -95,9 +95,14 @@ def _body_lon_speed_tt(
     if observed_models is not None and model and body not in NON_PHYSICAL_BODIES:
         observed_models.add(model)
     lon = float(state["longitude"]) % 360.0
+    speed = float(state["longitude_speed"])
     if sidereal:
         lon = (lon - native_lahiri_ayanamsha(julian_day_tt=jd_tt)) % 360.0
-    return lon, float(state["longitude_speed"])
+        ayanamsha_rate = native_lahiri_ayanamsha(
+            julian_day_tt=jd_tt + 0.5
+        ) - native_lahiri_ayanamsha(julian_day_tt=jd_tt - 0.5)
+        speed -= ayanamsha_rate
+    return lon, speed
 
 
 def _format_tt_utc(jd_tt: float) -> str:
@@ -727,9 +732,18 @@ def _build_transit_range_scan_impl(
 
                         if i in stations and not crossed_in_step:
                             t_stat, lon_stat, _ = stations[i]
-                            orb_stat = abs(math.remainder(lon_stat - tgt, 360.0))
-                            if orb_stat <= orb_limit and not any(
-                                abs(t_stat - prev) < 1e-5 for prev in exact_peaks
+                            r_stat = math.remainder(lon_stat - tgt, 360.0)
+                            orb_stat = abs(r_stat)
+                            turning_accel = states[i + 1][1] - states[i][1]
+                            is_local_min = orb_stat <= 1e-6 or (
+                                r_stat * turning_accel > 0.0
+                            )
+                            if (
+                                is_local_min
+                                and orb_stat <= orb_limit
+                                and not any(
+                                    abs(t_stat - prev) < 1e-5 for prev in exact_peaks
+                                )
                             ):
                                 entry_at, exit_at = _find_orb_entry_exit(
                                     body,

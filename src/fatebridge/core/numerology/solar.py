@@ -66,8 +66,16 @@ def _fallback_lichun_term(
         root = analytic_solar.longitude_crossing_tt(315.0, low, high)
         provider = "fatebridge_analytic"
     else:
-        root = de440_solar.longitude_crossing_tt(315.0, low, high, profile_id=profile)
-        provider = "jpl_de440"
+        try:
+            root = de440_solar.longitude_crossing_tt(
+                315.0, low, high, profile_id=profile
+            )
+            provider = "jpl_de440"
+        except EphemerisSourceError:
+            if mode != "auto" or de440_solar.de440_solar_dir_explicitly_configured():
+                raise
+            root = analytic_solar.longitude_crossing_tt(315.0, low, high)
+            provider = "fatebridge_analytic"
     point = TTInstant.from_float(root["jd_tt"])
     civil_point = utc_point_from_tt(point)
     calendar = ZonedCalendar(civil_point.as_calendar(), parse_timezone_name(zone))

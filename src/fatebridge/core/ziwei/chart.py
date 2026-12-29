@@ -157,8 +157,13 @@ def natal_reading_view(palaces: list[dict[str, Any]]) -> dict[str, Any]:
                 "stars_detail": [
                     {
                         key: star[key]
-                        for key in ("name", "brightness", "mutagen")
-                        if star[key] is not None
+                        for key in (
+                            "name",
+                            "brightness",
+                            "mutagen",
+                            "brightness_source",
+                        )
+                        if star.get(key) is not None
                     }
                     for star in p["stars_detail"]
                 ],

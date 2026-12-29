@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from typing import ClassVar
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, PrivateAttr, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import AnalysisDateFields, FateBridgeBaseRequest
@@ -90,6 +90,9 @@ class ChineseZodiacRequest(
     birth_minute: int | None = Field(
         default=None, ge=0, le=59, description="出生分钟（0–59，可选）"
     )
+    birth_second: int | None = Field(
+        default=None, ge=0, le=59, strict=True, description="出生秒数（0–59，可选）"
+    )
     birth_time_unknown: bool = Field(
         default=False,
         description="明确声明出生时刻未知；若生于立春当日将返回双候选与 status='partial'",
@@ -121,6 +124,9 @@ class ChineseZodiacRequest(
     person2_birth_minute: int | None = Field(
         default=None, ge=0, le=59, description="可选第二人出生分钟"
     )
+    person2_birth_second: int | None = Field(
+        default=None, ge=0, le=59, strict=True, description="可选第二人出生秒数"
+    )
     person2_birth_time_unknown: bool = Field(
         default=False, description="可选声明第二人出生时刻未知"
     )
@@ -135,27 +141,100 @@ class ChineseZodiacRequest(
         description="可选第二人出生时刻简写 HH:MM（自动补全 person2_birth_hour/minute）",
     )
 
+    _birth_lunar_explicit: bool = PrivateAttr(default=False)
+    _person2_lunar_explicit: bool = PrivateAttr(default=False)
+
     @model_validator(mode="before")
     @classmethod
     def _expand_person2_birth_time(cls, data: object) -> object:
         return _expand_prefixed_birth_time(
-            data, prefix="person2_", allow_second_field=False
+            data, prefix="person2_", allow_second_field=True
         )
 
     def service_inputs(self) -> dict[str, object]:
-        return _strip_fields(super().service_inputs(), "person2_birth_time")
+        out = _strip_fields(super().service_inputs(), "person2_birth_time")
+        if self.birth_calendar == "lunar" or self._birth_lunar_explicit:
+            out["birth_lunar_explicit"] = True
+        if self._person2_lunar_explicit:
+            out["person2_birth_lunar_explicit"] = True
+        return out
 
     @model_validator(mode="after")
     def _validate_zodiac_request(self) -> "ChineseZodiacRequest":
         date(self.birth_year, self.birth_month, self.birth_day)
         if self.birth_time_unknown and (
-            self.birth_hour is not None or self.birth_minute is not None
+            self.birth_hour is not None
+            or self.birth_minute is not None
+            or self.birth_second is not None
         ):
             raise PydanticCustomError(
                 "conflicting_unknown_birth_time",
-                "birth_time_unknown=True 时不能同时提供 birth_hour / birth_minute",
+                "birth_time_unknown=True 时不能同时提供 birth_hour / birth_minute / birth_second",
                 {"path": "birth_hour"},
             )
+        if self.birth_hour is None and (
+            self.birth_minute is not None or self.birth_second is not None
+        ):
+            raise PydanticCustomError(
+                "orphan_birth_minute",
+                "提供 birth_minute 或 birth_second 时必须同时提供 birth_hour",
+                {"path": "birth_hour"},
+            )
+        if self.birth_second is not None and self.birth_minute is None:
+            raise PydanticCustomError(
+                "birth_second_requires_minute",
+                "birth_second 需要显式提供 birth_minute",
+                {"path": "birth_minute"},
+            )
+        if self.birth_utc_offset is not None:
+            from fatebridge.utils.civil_clock import parse_explicit_utc_offset
+
+            try:
+                parse_explicit_utc_offset(self.birth_utc_offset, "birth_utc_offset")
+            except Exception as exc:
+                raise PydanticCustomError(
+                    "invalid_utc_offset",
+                    f"无效 UTC 偏移：{self.birth_utc_offset}",
+                    {"path": "birth_utc_offset"},
+                ) from exc
+        if self.person2_birth_time_unknown and (
+            self.person2_birth_hour is not None
+            or self.person2_birth_minute is not None
+            or self.person2_birth_second is not None
+        ):
+            raise PydanticCustomError(
+                "conflicting_unknown_birth_time",
+                "person2_birth_time_unknown=True 时不能同时提供 person2_birth_hour / person2_birth_minute / person2_birth_second",
+                {"path": "person2_birth_hour"},
+            )
+        if self.person2_birth_hour is None and (
+            self.person2_birth_minute is not None
+            or self.person2_birth_second is not None
+        ):
+            raise PydanticCustomError(
+                "orphan_birth_minute",
+                "提供 person2_birth_minute 或 person2_birth_second 时必须同时提供 person2_birth_hour",
+                {"path": "person2_birth_hour"},
+            )
+        if self.person2_birth_second is not None and self.person2_birth_minute is None:
+            raise PydanticCustomError(
+                "birth_second_requires_minute",
+                "person2_birth_second 需要显式提供 person2_birth_minute",
+                {"path": "person2_birth_minute"},
+            )
+        if self.person2_birth_utc_offset is not None:
+            from fatebridge.utils.civil_clock import parse_explicit_utc_offset
+
+            try:
+                parse_explicit_utc_offset(
+                    self.person2_birth_utc_offset, "person2_birth_utc_offset"
+                )
+            except Exception as exc:
+                raise PydanticCustomError(
+                    "invalid_utc_offset",
+                    f"无效 UTC 偏移：{self.person2_birth_utc_offset}",
+                    {"path": "person2_birth_utc_offset"},
+                ) from exc
         p2_parts = (
             ("person2_birth_year", self.person2_birth_year),
             ("person2_birth_month", self.person2_birth_month),
@@ -180,13 +259,4 @@ class ChineseZodiacRequest(
                 self.person2_birth_month,
                 self.person2_birth_day,
             )
-            if self.person2_birth_time_unknown and (
-                self.person2_birth_hour is not None
-                or self.person2_birth_minute is not None
-            ):
-                raise PydanticCustomError(
-                    "conflicting_unknown_birth_time",
-                    "person2_birth_time_unknown=True 时不能同时提供 person2_birth_hour / person2_birth_minute",
-                    {"path": "person2_birth_hour"},
-                )
         return self

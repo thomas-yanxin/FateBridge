@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
-from datetime import date, datetime, timezone
+from collections.abc import Callable, Collection, Mapping
+from datetime import date, datetime, timedelta, timezone
 from typing import TypeVar
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter, ValidationError
 from pydantic.config import JsonDict
 from pydantic.fields import FieldInfo
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.schema_cache import compact_json_schema
-from fatebridge.utils.civil_clock import format_utc_offset, resolve_civil_clock
+from fatebridge.utils.civil_clock import (
+    format_utc_offset,
+    parse_explicit_utc_offset,
+    resolve_civil_clock,
+)
 from fatebridge.utils.civil_time import (
     parse_iso_datetime,
     parse_strict_date_text,
@@ -25,7 +30,6 @@ from fatebridge.utils.places import (
 )
 from fatebridge.utils.timezones import parse_timezone_name
 
-_OFFSET_RE = re.compile(r"^(?:Z|[+-]\d{2}:\d{2}(?::\d{2})?)$")
 _DATETIME_OFFSET_SUFFIX_RE = re.compile(r"(?:Z|[+-]\d{2}:\d{2}(?::\d{2})?)$")
 _WINDOW_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _WINDOW_ISO_DATETIME_RE = re.compile(
@@ -33,8 +37,28 @@ _WINDOW_ISO_DATETIME_RE = re.compile(
     r"(?:[Zz]|[+-]\d{2}:\d{2}(?::\d{2})?)?$"
 )
 _CLK_PARTS = ("year", "month", "day", "hour", "minute", "second")
+_CLK_BOUNDS: dict[str, tuple[int, int]] = {
+    "year": (1, 9999),
+    "month": (1, 12),
+    "day": (1, 31),
+    "hour": (0, 23),
+    "minute": (0, 59),
+    "second": (0, 59),
+}
+_INT_ADAPTER: TypeAdapter[int] = TypeAdapter(int)
 _LOC_AXES = ("place", "longitude", "latitude", "timezone", "utc_offset")
 _T = TypeVar("_T")
+
+
+def _coerce_int_if_allowed(value: object, *, strict: bool) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if strict:
+        return value if isinstance(value, int) else None
+    try:
+        return _INT_ADAPTER.validate_python(value)
+    except ValidationError:
+        return None
 
 
 def _param_error(message: str, path: str, code: str, **kw: object) -> ParameterError:
@@ -330,7 +354,21 @@ def _format_aware_iso(dt: datetime) -> str:
 
 
 def _is_named_iana_zone(zone: str | None) -> bool:
-    return zone is not None and not _OFFSET_RE.match(zone) and zone.upper() != "UTC"
+    if zone is None:
+        return False
+    try:
+        return isinstance(parse_timezone_name(zone), ZoneInfo)
+    except ValueError:
+        return False
+
+
+def _is_fixed_offset_zone(zone: str | None) -> bool:
+    if zone is None:
+        return False
+    try:
+        return isinstance(parse_timezone_name(zone), timezone)
+    except ValueError:
+        return False
 
 
 def _resolve_context_clock_instant(
@@ -340,6 +378,8 @@ def _resolve_context_clock_instant(
     timezone_override: str | None = None,
     utc_offset_override: str | None = None,
     has_location_override: bool = False,
+    strict_clock_keys: Collection[str] = (),
+    coerce_numeric_overrides: bool = False,
 ) -> datetime | None:
     eff_lon, eff_lat, eff_tz = _effective_place_location(
         getattr(context, "analysis_longitude"),
@@ -352,21 +392,30 @@ def _resolve_context_clock_instant(
     ctx_off: str | None = getattr(context, "analysis_utc_offset", None)
     eff_zone = timezone_override if timezone_override is not None else eff_tz
     tz_changed = timezone_override is not None and timezone_override != eff_tz
-    eff_off = (
+    norm_off = (
         utc_offset_override
         if utc_offset_override is not None
-        else (None if (has_location_override or tz_changed) else ctx_off)
+        else (
+            None
+            if (has_location_override or tz_changed)
+            else ("+00:00" if ctx_off == "Z" else ctx_off)
+        )
     )
-    norm_off = "+00:00" if eff_off == "Z" else eff_off
 
     valid_overrides: dict[str, int] = {}
     if clock_overrides:
         for k, v in clock_overrides.items():
             if v is None:
                 continue
-            if not isinstance(v, int) or isinstance(v, bool):
+            coerced = _coerce_int_if_allowed(
+                v, strict=not coerce_numeric_overrides or k in strict_clock_keys
+            )
+            if coerced is None:
                 return None
-            valid_overrides[k] = v
+            bounds = _CLK_BOUNDS.get(k)
+            if bounds is not None and not (bounds[0] <= coerced <= bounds[1]):
+                return None
+            valid_overrides[k] = coerced
 
     if resolved_instant is not None and resolved_instant.utcoffset() is not None:
         base_local = (
@@ -404,22 +453,48 @@ def _resolve_context_clock_instant(
                 merged_parts["minute"],
                 merged_parts["second"],
             )
-        except ValueError:
+        except (ValueError, OverflowError):
             return None
         zone = eff_zone or (
             format_utc_offset(
                 resolved_instant.utcoffset() or timezone.utc.utcoffset(None)
             )
         )
-        merge_off = (
-            utc_offset_override
-            if utc_offset_override is not None
-            else (None if _is_named_iana_zone(zone) else norm_off)
-        )
+        if utc_offset_override is not None:
+            merge_off: str | None = utc_offset_override
+        elif not _is_named_iana_zone(zone):
+            merge_off = norm_off
+        else:
+            merge_off = None
+            if norm_off is not None:
+                try:
+                    norm_td: timedelta | None = parse_explicit_utc_offset(
+                        norm_off, "analysis_utc_offset"
+                    )
+                except ParameterError:
+                    try:
+                        norm_td = parse_timezone_name(norm_off).utcoffset(None)
+                    except ValueError:
+                        norm_td = None
+                if norm_td is not None:
+                    z_obj = parse_timezone_name(zone)
+                    u0 = wall.replace(tzinfo=z_obj, fold=0).utcoffset()
+                    u1 = wall.replace(tzinfo=z_obj, fold=1).utcoffset()
+                    if (
+                        u0 is not None
+                        and u1 is not None
+                        and u0 != u1
+                        and norm_td in (u0, u1)
+                    ):
+                        merge_off = format_utc_offset(norm_td)
         return resolve_civil_clock(
             wall,
             zone,
-            "+00:00" if merge_off == "Z" else merge_off,
+            (
+                merge_off
+                if utc_offset_override is not None
+                else ("+00:00" if merge_off == "Z" else merge_off)
+            ),
             offset_field="analysis_utc_offset",
             timezone_field="analysis_timezone",
         )

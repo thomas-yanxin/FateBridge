@@ -127,9 +127,7 @@ def _term_iso(term: dict[str, Any] | None) -> str | None:
         return None
     text = str(stamp)
     try:
-        return datetime_fromisoformat_preserving_offset(text).isoformat(
-            timespec="seconds"
-        )
+        return datetime_fromisoformat_preserving_offset(text).isoformat()
     except ValueError:
         return text
 

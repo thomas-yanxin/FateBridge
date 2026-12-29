@@ -333,6 +333,11 @@ def _calculate_unknown_birth_time_vedic_chart(
         unavailable_fields.append("moon_nakshatra")
 
     first_pos = sample_positions[0]
+    asc_status = (
+        "unavailable_birth_time_window"
+        if birth_time_window is not None
+        else "unavailable_birth_time_unknown"
+    )
     return {
         "status": "partial",
         "ruleset_id": RULESET,
@@ -342,16 +347,8 @@ def _calculate_unknown_birth_time_vedic_chart(
         "moon_nakshatra_invariant": moon_nakshatra_invariant,
         "moon_nakshatra_candidates": moon_nakshatra_candidates,
         "rising_nakshatra": None,
-        "rising_nakshatra_status": (
-            "unavailable_birth_time_window"
-            if birth_time_window is not None
-            else "unavailable_birth_time_unknown"
-        ),
-        "ascendant_status": (
-            "unavailable_birth_time_window"
-            if birth_time_window is not None
-            else "unavailable_birth_time_unknown"
-        ),
+        "rising_nakshatra_status": asc_status,
+        "ascendant_status": asc_status,
         "sampling_policy": (
             f"birth_time_window_{birth_time_window[0]}_{birth_time_window[1]}"
             if birth_time_window is not None
@@ -386,7 +383,7 @@ def _calculate_unknown_birth_time_vedic_chart(
             "ayanamsa_id": first_pos["ayanamsa_id"],
             "house_system": "whole_sign",
             "node_mode": node_mode,
-            "ascendant_status": "unavailable_birth_time_unknown",
+            "ascendant_status": asc_status,
             "ascendant_resolved": False,
             "swisseph_version": first_pos["swisseph_version"],
             "ephemeris_model": first_pos["ephemeris_model"],
@@ -398,7 +395,7 @@ def _calculate_unknown_birth_time_vedic_chart(
             "d1": {
                 "division": 1,
                 "method": "parashari_rashi_without_lagna",
-                "ascendant_status": "unavailable_birth_time_unknown",
+                "ascendant_status": asc_status,
                 "ascendant_resolved": False,
                 "ascendant": None,
                 "houses": None,
@@ -906,11 +903,16 @@ def calculate_vimshottari(
         ]
         unavailable: set[str] = set()
         sampled_dasha = _sampled_dasha_facts(probe_dashas, unavailable)
+        all_asc_resolved = all(
+            bool(p.get("ascendant_resolved", True)) for p in probe_positions
+        )
         asc_signs = {
             int(p["ascendant"] // 30.0) if p["ascendant"] is not None else None
             for p in probe_positions
         }
-        same_ascendant_sign = len(asc_signs) == 1 and None not in asc_signs
+        same_ascendant_sign = (
+            all_asc_resolved and len(asc_signs) == 1 and None not in asc_signs
+        )
         all_models: set[str] = set()
         for p in probe_positions:
             for mod in p.get("ephemeris_models") or ():

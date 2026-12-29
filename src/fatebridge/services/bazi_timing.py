@@ -275,6 +275,7 @@ def calculate_bazi_timing_unified(
             person,
             birth_time_window,
             birth_utc_offset=person.birth_utc_offset,
+            preserve_civil_offset=True,
         )
         win_cands = win_res.candidates
         if win_res.is_single_invariant:
@@ -987,6 +988,9 @@ def _unknown_hour_dayun_boundary_ranges(
         if before.date() == birth_date_obj:
             sample_candidates.append(before)
         sample_candidates.append(jm)
+        after = jm + timedelta(microseconds=1)
+        if after.date() == birth_date_obj:
+            sample_candidates.append(after)
 
     ordered_samples = sample_candidates
     return _collect_dayun_boundary_ranges_for_instants(

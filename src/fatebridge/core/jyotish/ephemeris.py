@@ -240,7 +240,16 @@ def positions(
                 if planet == "rahu"
                 else getattr(swe, planet.upper())
             )
-            coords, flag = runtime.ephemeris_call("calc", jd_tt, pid, sid_flags)
+            req_flags = sid_flags
+            if (
+                planet == "rahu"
+                and node_mode == "true"
+                and ephemeris_policy != "require_data_files"
+                and models
+                and not any(m in {"swieph", "jpl"} for m in models)
+            ):
+                req_flags = swe.FLG_MOSEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
+            coords, flag = runtime.ephemeris_call("calc", jd_tt, pid, req_flags)
             if flag < 0 or not all(math.isfinite(coords[i]) for i in (0, 1, 3)):
                 raise ValueError(f"Swiss Ephemeris 无法计算 {planet}。")
             model = runtime.ephemeris_model_from_retflag(flag)

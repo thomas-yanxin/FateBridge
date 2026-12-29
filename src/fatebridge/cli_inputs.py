@@ -18,6 +18,19 @@ class CliInputError(ValueError):
         ]
 
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for key, val in pairs:
+        if key in obj:
+            raise CliInputError(
+                f"JSON 对象包含重复键 {key!r}",
+                code="duplicate_json_key",
+                path=str(key),
+            )
+        obj[key] = val
+    return obj
+
+
 def load_json_input(path_arg: str, *, label: str = "输入文件") -> object:
     """Read and parse JSON from a file path or '-' (stdin)."""
     try:
@@ -33,7 +46,9 @@ def load_json_input(path_arg: str, *, label: str = "输入文件") -> object:
             path=label,
         ) from exc
     try:
-        return json.loads(raw_text)
+        return json.loads(raw_text, object_pairs_hook=_reject_duplicate_json_keys)
+    except CliInputError:
+        raise
     except (OSError, RuntimeError, json.JSONDecodeError) as exc:
         raise CliInputError(
             f"{label} 必须为可读的合法 JSON 文件或标准输入（{exc}）",

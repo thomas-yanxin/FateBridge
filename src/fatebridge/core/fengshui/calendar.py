@@ -475,8 +475,16 @@ def year_context(
         end_resolution = normalize_approximate_resolution(
             lichun_resolution(year + 1, timezone_name)
         )
-        valid_from = datetime.fromisoformat(start_resolution["moment"]).isoformat()
-        valid_until = datetime.fromisoformat(end_resolution["moment"]).isoformat()
+
+        def _ceil_moment(resolution: dict[str, Any]) -> str:
+            dt = datetime.fromisoformat(resolution["moment"])
+            pt = resolution_point(resolution.get("civil_point"), resolution["moment"])
+            while utc_calendar(dt).julian_day_exact() < pt.day:
+                dt += timedelta(microseconds=1)
+            return dt.isoformat()
+
+        valid_from = _ceil_moment(start_resolution)
+        valid_until = _ceil_moment(end_resolution)
         timing = {
             "provider": "fatebridge.core.almanac.get_solar_term",
             "start_resolution": {
@@ -531,8 +539,8 @@ def year_context(
             intervals.append(
                 {
                     "effective_year": candidate,
-                    "valid_from": first["moment"],
-                    "valid_until": last["moment"],
+                    "valid_from": _ceil_moment(first),
+                    "valid_until": _ceil_moment(last),
                     "start_resolution": first,
                     "end_resolution": last,
                 }
@@ -597,13 +605,21 @@ def solar_month_context(
     next_year, next_month = _next_month(effective_year, month_number, 1)
     start = _month_boundary(effective_year, month_number, zone, term=start_term)
     end = _month_boundary(next_year, next_month, zone, term=end_term)
+
+    def _ceil_month_moment(resolution: dict[str, Any]) -> str:
+        dt = datetime.fromisoformat(resolution["moment"])
+        pt = resolution_point(resolution.get("civil_point"), resolution["moment"])
+        while utc_calendar(dt).julian_day_exact() < pt.day:
+            dt += timedelta(microseconds=1)
+        return dt.isoformat()
+
     result.update(
         effective_solar_year=effective_year,
         solar_month_number=month_number,
         month_branch=MONTH_BRANCHES[month_number - 1],
         input_basis="aware_datetime" if local is not None else "confirmed_solar_month",
-        valid_from=start["moment"],
-        valid_until=end["moment"],
+        valid_from=_ceil_month_moment(start),
+        valid_until=_ceil_month_moment(end),
         timing={
             "provider": (
                 "fatebridge.core.almanac.get_jie_boundaries"
@@ -663,8 +679,8 @@ def solar_month_context(
                         "solar_month_number": m,
                         "month_branch": MONTH_BRANCHES[m - 1],
                         "candidate_only": True,
-                        "valid_from": left["moment"],
-                        "valid_until": right["moment"],
+                        "valid_from": _ceil_month_moment(left),
+                        "valid_until": _ceil_month_moment(right),
                         "start_resolution": left,
                         "end_resolution": right,
                     }

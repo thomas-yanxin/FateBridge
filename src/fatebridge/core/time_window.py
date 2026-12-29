@@ -5,10 +5,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Any, ClassVar, TypeVar
 
-from dateutil.tz import resolve_imaginary
 from pydantic import (
     BaseModel,
     Field,
@@ -19,10 +18,13 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema, PydanticCustomError
 
-from fatebridge.core.almanac import localize_datetime
 from fatebridge.utils.civil_time import parse_iso_datetime, parse_strict_date_text
 from fatebridge.utils.errors import ParameterError
-from fatebridge.utils.timezones import parse_timezone_name, validate_local_clock
+from fatebridge.utils.timezones import (
+    exact_civil_day_bounds,
+    parse_timezone_name,
+    validate_local_clock,
+)
 
 WindowValue = date | datetime | str
 _ItemT = TypeVar("_ItemT")
@@ -55,6 +57,7 @@ class WindowPolicy:
     min_year: int | None = None
     max_year: int | None = None
     reject_mixed_timezone: bool = False
+    default_timezone_field: str | None = None
     conditional_note: str | None = None
 
     def default_span_timedelta(self) -> timedelta | None:
@@ -163,65 +166,90 @@ def _exceeds_max_span_years(
     return end_dt > limit_dt
 
 
-def parse_window_bound(value: WindowValue, *, is_end: bool = False) -> datetime:
+def _local_civil_day_bound(d: date, tz: tzinfo, *, is_end: bool) -> datetime:
+    try:
+        start_dt, end_dt = exact_civil_day_bounds(d, tz)
+    except OverflowError as exc:
+        raise ValueError("时间窗口边界超出可表示的 UTC 日期范围") from exc
+    return end_dt if is_end else start_dt
+
+
+def parse_window_bound(
+    value: WindowValue,
+    *,
+    is_end: bool = False,
+    default_timezone: str | None = None,
+) -> datetime:
     """Parse an ISO date/datetime or Python date/datetime into a UTC-aware datetime."""
     if isinstance(value, datetime):
-        return (
-            value.replace(tzinfo=timezone.utc)
-            if value.tzinfo is None
-            else value.astimezone(timezone.utc)
-        )
+        if value.tzinfo is None:
+            if default_timezone is not None:
+                from fatebridge.utils.timezones import parse_timezone_name
+
+                try:
+                    return value.replace(
+                        tzinfo=parse_timezone_name(default_timezone)
+                    ).astimezone(timezone.utc)
+                except OverflowError as exc:
+                    raise ValueError("时间窗口边界超出可表示的 UTC 日期范围") from exc
+            return value.replace(tzinfo=timezone.utc)
+        try:
+            return value.astimezone(timezone.utc)
+        except OverflowError as exc:
+            raise ValueError("时间窗口边界超出可表示的 UTC 日期范围") from exc
     if isinstance(value, date):
-        if is_end:
-            return datetime(
-                value.year,
-                value.month,
-                value.day,
-                23,
-                59,
-                59,
-                999999,
-                tzinfo=timezone.utc,
-            )
-        return datetime(
-            value.year, value.month, value.day, 0, 0, 0, 0, tzinfo=timezone.utc
-        )
+        if default_timezone is not None:
+            from fatebridge.utils.timezones import parse_timezone_name
+
+            tz = parse_timezone_name(default_timezone)
+            try:
+                return _local_civil_day_bound(value, tz, is_end=is_end).astimezone(
+                    timezone.utc
+                )
+            except OverflowError as exc:
+                raise ValueError("时间窗口边界超出可表示的 UTC 日期范围") from exc
+        clock = (23, 59, 59, 999999) if is_end else (0, 0, 0, 0)
+        return datetime(value.year, value.month, value.day, *clock, tzinfo=timezone.utc)
     if isinstance(value, str):
         text = value.strip()
         if not text:
             raise ValueError("时间窗口边界不能为空")
         if _ISO_DATE_RE.fullmatch(text):
             parsed_date = parse_strict_date_text(text)
-            if is_end:
-                return datetime(
-                    parsed_date.year,
-                    parsed_date.month,
-                    parsed_date.day,
-                    23,
-                    59,
-                    59,
-                    999999,
-                    tzinfo=timezone.utc,
-                )
+            if default_timezone is not None:
+                from fatebridge.utils.timezones import parse_timezone_name
+
+                tz = parse_timezone_name(default_timezone)
+                try:
+                    return _local_civil_day_bound(
+                        parsed_date, tz, is_end=is_end
+                    ).astimezone(timezone.utc)
+                except OverflowError as exc:
+                    raise ValueError("时间窗口边界超出可表示的 UTC 日期范围") from exc
+            clock = (23, 59, 59, 999999) if is_end else (0, 0, 0, 0)
             return datetime(
                 parsed_date.year,
                 parsed_date.month,
                 parsed_date.day,
-                0,
-                0,
-                0,
-                0,
+                *clock,
                 tzinfo=timezone.utc,
             )
         if _ISO_DATETIME_RE.fullmatch(text) is None:
             raise ValueError("时间窗口边界须为 YYYY-MM-DD 或 ISO-8601 日期时间")
         iso_text = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
         parsed_dt = parse_iso_datetime(iso_text)
-        return (
-            parsed_dt.replace(tzinfo=timezone.utc)
-            if parsed_dt.tzinfo is None
-            else parsed_dt.astimezone(timezone.utc)
-        )
+        try:
+            if parsed_dt.tzinfo is None:
+                if default_timezone is not None:
+                    from fatebridge.utils.timezones import parse_timezone_name
+
+                    return parsed_dt.replace(
+                        tzinfo=parse_timezone_name(default_timezone)
+                    ).astimezone(timezone.utc)
+                return parsed_dt.replace(tzinfo=timezone.utc)
+            return parsed_dt.astimezone(timezone.utc)
+        except OverflowError as exc:
+            raise ValueError("时间窗口边界超出可表示的 UTC 日期范围") from exc
     raise TypeError("时间窗口边界须为 date、datetime 或 ISO 字符串")
 
 
@@ -253,18 +281,14 @@ def parse_local_window_bound(
     zone = parse_timezone_name(timezone_name)
     if _ISO_DATE_RE.fullmatch(text):
         d = parse_strict_date_text(text)
-        wall = (
-            datetime(d.year, d.month, d.day, 23, 59, 59, 999999)
-            if is_end
-            else datetime(d.year, d.month, d.day, 0, 0, 0, 0)
-        )
-        resolved = resolve_imaginary(localize_datetime(wall, timezone_name))
-        assert isinstance(resolved, datetime)
-        return resolved
+        return _local_civil_day_bound(d, zone, is_end=is_end)
     iso_text = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
     parsed = parse_iso_datetime(iso_text)
     if has_tz_offset(text) and parsed.tzinfo is not None:
-        return parsed.astimezone(zone)
+        try:
+            return parsed.astimezone(zone)
+        except OverflowError as exc:
+            raise ValueError("时间窗口边界超出可表示的本地日期范围") from exc
     aware = parsed.replace(tzinfo=zone)
     validate_local_clock(aware, clock_label="时间窗口边界")
     return aware
@@ -374,8 +398,12 @@ class TimeWindow:
                             }
                         ],
                     )
-            if policy.max_span_years is not None and _exceeds_max_span_years(
-                start_local, end_local, policy.max_span_years
+            if (
+                policy.max_span_years is not None
+                and _exceeds_max_span_years(
+                    start_local, end_local, policy.max_span_years
+                )
+                and _exceeds_max_span_years(start_utc, end_utc, policy.max_span_years)
             ):
                 raise ParameterError(
                     f"时间窗口跨度不能超过 {policy.max_span_years} 年",
@@ -508,10 +536,21 @@ def filter_intervals(
     ]
 
 
+def _bound_civil_year(text: str) -> int | None:
+    if _ISO_DATE_RE.fullmatch(text):
+        return parse_strict_date_text(text).year
+    if _ISO_DATETIME_RE.fullmatch(text):
+        iso_text = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
+        return parse_iso_datetime(iso_text).year
+    return None
+
+
 def validate_window_bounds(
     window_start: str | None,
     window_end: str | None,
     policy: WindowPolicy,
+    *,
+    default_timezone: str | None = None,
 ) -> None:
     """Validate optional window bounds against a WindowPolicy using Pydantic custom errors."""
     has_start = window_start is not None
@@ -527,12 +566,51 @@ def validate_window_bounds(
             {"path": missing_bound},
         )
 
+    start_civil_year: int | None = (
+        _bound_civil_year(window_start.strip()) if window_start is not None else None
+    )
+    end_civil_year: int | None = (
+        _bound_civil_year(window_end.strip()) if window_end is not None else None
+    )
+    if policy.min_year is not None:
+        if start_civil_year is not None and start_civil_year < policy.min_year:
+            raise PydanticCustomError(
+                "time_window_out_of_range",
+                f"时间窗口年份超出支持范围（最小 {policy.min_year} 年）",
+                {"path": "window_start"},
+            )
+        if end_civil_year is not None and end_civil_year < policy.min_year:
+            raise PydanticCustomError(
+                "time_window_out_of_range",
+                f"时间窗口年份超出支持范围（最小 {policy.min_year} 年）",
+                {"path": "window_end"},
+            )
+    if policy.max_year is not None:
+        if start_civil_year is not None and start_civil_year > policy.max_year:
+            raise PydanticCustomError(
+                "time_window_out_of_range",
+                f"时间窗口年份超出支持范围（最大 {policy.max_year} 年）",
+                {"path": "window_start"},
+            )
+        if end_civil_year is not None and end_civil_year > policy.max_year:
+            raise PydanticCustomError(
+                "time_window_out_of_range",
+                f"时间窗口年份超出支持范围（最大 {policy.max_year} 年）",
+                {"path": "window_end"},
+            )
+
     ws = (
-        parse_window_bound(window_start, is_end=False)
+        parse_window_bound(
+            window_start, is_end=False, default_timezone=default_timezone
+        )
         if window_start is not None
         else None
     )
-    we = parse_window_bound(window_end, is_end=True) if window_end is not None else None
+    we = (
+        parse_window_bound(window_end, is_end=True, default_timezone=default_timezone)
+        if window_end is not None
+        else None
+    )
 
     if ws is not None and we is not None and ws > we:
         raise PydanticCustomError(
@@ -541,18 +619,32 @@ def validate_window_bounds(
             {"path": "window_end"},
         )
 
-    if policy.min_year is not None and we is not None and we.year < policy.min_year:
-        raise PydanticCustomError(
-            "time_window_out_of_range",
-            f"时间窗口年份超出支持范围（最小 {policy.min_year} 年）",
-            {"path": "window_end"},
-        )
-    if policy.max_year is not None and ws is not None and ws.year > policy.max_year:
-        raise PydanticCustomError(
-            "time_window_out_of_range",
-            f"时间窗口年份超出支持范围（最大 {policy.max_year} 年）",
-            {"path": "window_start"},
-        )
+    if policy.min_year is not None:
+        if start_civil_year is None and ws is not None and ws.year < policy.min_year:
+            raise PydanticCustomError(
+                "time_window_out_of_range",
+                f"时间窗口年份超出支持范围（最小 {policy.min_year} 年）",
+                {"path": "window_start"},
+            )
+        if end_civil_year is None and we is not None and we.year < policy.min_year:
+            raise PydanticCustomError(
+                "time_window_out_of_range",
+                f"时间窗口年份超出支持范围（最小 {policy.min_year} 年）",
+                {"path": "window_end"},
+            )
+    if policy.max_year is not None:
+        if start_civil_year is None and ws is not None and ws.year > policy.max_year:
+            raise PydanticCustomError(
+                "time_window_out_of_range",
+                f"时间窗口年份超出支持范围（最大 {policy.max_year} 年）",
+                {"path": "window_start"},
+            )
+        if end_civil_year is None and we is not None and we.year > policy.max_year:
+            raise PydanticCustomError(
+                "time_window_out_of_range",
+                f"时间窗口年份超出支持范围（最大 {policy.max_year} 年）",
+                {"path": "window_end"},
+            )
 
     if ws is not None and we is not None:
         span_seconds = (we - ws).total_seconds()
@@ -576,21 +668,16 @@ def validate_window_bounds(
             )
         if policy.max_span_months is not None:
             assert window_start is not None and window_end is not None
-            ws_orig, ws_exp = _parse_window_bound_preserving_offset(
-                window_start, is_end=False
-            )
-            we_orig, we_exp = _parse_window_bound_preserving_offset(
-                window_end, is_end=True
-            )
-            same_explicit_offset = (
-                ws_exp and we_exp and ws_orig.utcoffset() == we_orig.utcoffset()
-            )
-            neither_explicit = not ws_exp and not we_exp
-            if same_explicit_offset or neither_explicit:
+            if default_timezone is not None:
+                m_zone = parse_timezone_name(default_timezone)
+                try:
+                    ws_loc = ws.astimezone(m_zone)
+                    we_loc = we.astimezone(m_zone)
+                except OverflowError:
+                    ws_loc = ws
+                    we_loc = we
                 span_months = (
-                    (we_orig.year - ws_orig.year) * 12
-                    + (we_orig.month - ws_orig.month)
-                    + 1
+                    (we_loc.year - ws_loc.year) * 12 + (we_loc.month - ws_loc.month) + 1
                 )
                 if span_months > policy.max_span_months:
                     raise PydanticCustomError(
@@ -602,26 +689,63 @@ def validate_window_bounds(
                         },
                     )
             else:
-                span_months_conservative = (we.year - ws.year) * 12 + (
-                    we.month - ws.month
+                ws_orig, ws_exp = _parse_window_bound_preserving_offset(
+                    window_start, is_end=False
                 )
-                if span_months_conservative > policy.max_span_months:
-                    raise PydanticCustomError(
-                        "time_window_too_wide",
-                        f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
-                        {
-                            "path": "window_end",
-                            "max_span_months": policy.max_span_months,
-                        },
+                we_orig, we_exp = _parse_window_bound_preserving_offset(
+                    window_end, is_end=True
+                )
+                same_explicit_offset = (
+                    ws_exp and we_exp and ws_orig.utcoffset() == we_orig.utcoffset()
+                )
+                neither_explicit = not ws_exp and not we_exp
+                if same_explicit_offset or neither_explicit:
+                    span_months = (
+                        (we_orig.year - ws_orig.year) * 12
+                        + (we_orig.month - ws_orig.month)
+                        + 1
                     )
-        if policy.max_span_years is not None and _exceeds_max_span_years(
-            ws, we, policy.max_span_years
-        ):
-            raise PydanticCustomError(
-                "time_window_too_wide",
-                f"时间窗口跨度不能超过 {policy.max_span_years} 年",
-                {"path": "window_end", "max_span_years": policy.max_span_years},
-            )
+                    if span_months > policy.max_span_months:
+                        raise PydanticCustomError(
+                            "time_window_too_wide",
+                            f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
+                            {
+                                "path": "window_end",
+                                "max_span_months": policy.max_span_months,
+                            },
+                        )
+                else:
+                    span_months_conservative = (we.year - ws.year) * 12 + (
+                        we.month - ws.month
+                    )
+                    if span_months_conservative > policy.max_span_months:
+                        raise PydanticCustomError(
+                            "time_window_too_wide",
+                            f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
+                            {
+                                "path": "window_end",
+                                "max_span_months": policy.max_span_months,
+                            },
+                        )
+        if policy.max_span_years is not None:
+            ws_yr_cmp = ws
+            we_yr_cmp = we
+            if default_timezone is not None:
+                yr_zone = parse_timezone_name(default_timezone)
+                try:
+                    ws_yr_cmp = ws.astimezone(yr_zone)
+                    we_yr_cmp = we.astimezone(yr_zone)
+                except OverflowError:
+                    ws_yr_cmp = ws
+                    we_yr_cmp = we
+            if _exceeds_max_span_years(
+                ws_yr_cmp, we_yr_cmp, policy.max_span_years
+            ) and _exceeds_max_span_years(ws, we, policy.max_span_years):
+                raise PydanticCustomError(
+                    "time_window_too_wide",
+                    f"时间窗口跨度不能超过 {policy.max_span_years} 年",
+                    {"path": "window_end", "max_span_years": policy.max_span_years},
+                )
 
 
 class TimeWindowMixin(BaseModel):
@@ -700,7 +824,24 @@ class TimeWindowMixin(BaseModel):
 
     @model_validator(mode="after")
     def _validate_window_policy(self) -> TimeWindowMixin:
-        validate_window_bounds(self.window_start, self.window_end, self.window_policy)
+        tz_field = self.window_policy.default_timezone_field
+        default_tz: str | None = None
+        if tz_field is not None:
+            raw_tz = getattr(self, tz_field, None)
+            if isinstance(raw_tz, str) and raw_tz.strip():
+                from fatebridge.utils.timezones import parse_timezone_name
+
+                try:
+                    parse_timezone_name(raw_tz.strip())
+                    default_tz = raw_tz.strip()
+                except ValueError:
+                    default_tz = None
+        validate_window_bounds(
+            self.window_start,
+            self.window_end,
+            self.window_policy,
+            default_timezone=default_tz,
+        )
         return self
 
     @classmethod

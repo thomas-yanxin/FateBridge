@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from fatebridge.application.bindings import (
@@ -25,6 +26,22 @@ _TIMING_REQ = "fatebridge.core.requests.bazi_timing"
 _CAL_REQ = "fatebridge.core.requests.calendar"
 _CAL_OUT = "fatebridge.core.contracts.calendar"
 _BAZI_OUT = "fatebridge.core.contracts.bazi"
+
+
+def _lunar_to_solar_warnings(
+    payload: Mapping[str, object], _req: BaseModel | None
+) -> tuple[str, ...]:
+    candidates = payload.get("candidates")
+    if isinstance(candidates, list):
+        for cand in candidates:
+            if (
+                isinstance(cand, dict)
+                and isinstance(cand.get("timezone_advisory"), dict)
+                and cand["timezone_advisory"].get("code") == "nonexistent_local_date"
+            ):
+                return ("nonexistent_local_date",)
+    return ()
+
 
 calculate_bazi_timing_unified = service_ref(
     "fatebridge.services.bazi_timing", "calculate_bazi_timing_unified"
@@ -345,6 +362,7 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/calendar/lunar-to-solar",
         next_tools=("bazi_birth_chart", "ziwei_birth_chart"),
+        metadata_warning_extractor=_lunar_to_solar_warnings,
     ),
     ToolSpec(
         name="almanac_window",

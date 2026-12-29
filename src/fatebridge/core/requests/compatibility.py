@@ -51,8 +51,8 @@ class TwoPersonCompatibilityRequest(
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "person1_birth_second requires explicit person1_birth_minute; person2_birth_second requires explicit person2_birth_minute",
-        "person1_birth_time_unknown=true requires omitting person1_birth_hour, person1_birth_minute, and person1_birth_second; otherwise person1_birth_hour is required",
-        "person2_birth_time_unknown=true requires omitting person2_birth_hour, person2_birth_minute, and person2_birth_second; otherwise person2_birth_hour is required",
+        "person1_birth_time_unknown=true requires omitting person1_birth_hour, person1_birth_minute, and person1_birth_second; otherwise provide person1_birth_hour or person1_birth_time_window",
+        "person2_birth_time_unknown=true requires omitting person2_birth_hour, person2_birth_minute, and person2_birth_second; otherwise provide person2_birth_hour or person2_birth_time_window",
     )
 
     person1_name: str | None = Field(default=None, description="First person name")
@@ -483,8 +483,8 @@ class VedicCompatibilityRequest(
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "person1_birth_second requires explicit person1_birth_minute; person2_birth_second requires explicit person2_birth_minute",
-        "person1_birth_time_unknown=true requires omitting person1_birth_hour, person1_birth_minute, and person1_birth_second; otherwise person1_birth_hour is required",
-        "person2_birth_time_unknown=true requires omitting person2_birth_hour, person2_birth_minute, and person2_birth_second; otherwise person2_birth_hour is required",
+        "person1_birth_time_unknown=true requires omitting person1_birth_hour, person1_birth_minute, and person1_birth_second; otherwise provide person1_birth_hour or person1_birth_time_window",
+        "person2_birth_time_unknown=true requires omitting person2_birth_hour, person2_birth_minute, and person2_birth_second; otherwise provide person2_birth_hour or person2_birth_time_window",
     )
 
     person1_name: str | None = Field(default=None, description="First person name")
@@ -634,8 +634,8 @@ class ZiweiCompatibilityRequest(
     """Request contract for Ziwei Doushu dual-chart overlay compatibility."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "person1_birth_time_unknown=true requires omitting person1_birth_hour, person1_birth_minute, and person1_birth_second; otherwise person1_birth_hour is required",
-        "person2_birth_time_unknown=true requires omitting person2_birth_hour, person2_birth_minute, and person2_birth_second; otherwise person2_birth_hour is required",
+        "person1_birth_time_unknown=true requires omitting person1_birth_hour, person1_birth_minute, and person1_birth_second; otherwise provide person1_birth_hour or person1_birth_time_window",
+        "person2_birth_time_unknown=true requires omitting person2_birth_hour, person2_birth_minute, and person2_birth_second; otherwise provide person2_birth_hour or person2_birth_time_window",
         "person1_birth_second requires explicit person1_birth_minute; person2_birth_second requires explicit person2_birth_minute",
     )
 

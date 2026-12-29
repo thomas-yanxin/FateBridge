@@ -408,20 +408,28 @@ def score_romantic_competence(
     means_by_dim: dict[str, float | None] = {
         dim: cast(float | None, raw_dims[dim]["mean"]) for dim in DIMENSION_ORDER
     }
+    raw_means_by_dim: dict[str, float | None] = {
+        dim: (
+            float(cast(int, raw_dims[dim]["raw_sum"]))
+            / float(cast(int, raw_dims[dim]["answered_count"]))
+            if raw_dims[dim]["mean"] is not None
+            else None
+        )
+        for dim in DIMENSION_ORDER
+    }
     ranks = competition_ranks(means_by_dim)
 
     dimensions_payload: dict[str, JsonValue] = {}
     for dim in DIMENSION_ORDER:
         entry = dict(raw_dims[dim])
-        mean = means_by_dim[dim]
         dimensions_payload[dim] = {
             **entry,
-            "normalized_100": normalized_mean_100(mean),
+            "normalized_100": normalized_mean_100(raw_means_by_dim[dim]),
             "rank": ranks[dim],
         }
 
-    sec_mean = means_by_dim["attachment_security"]
-    int_mean = means_by_dim["intimacy_openness"]
+    sec_mean = raw_means_by_dim["attachment_security"]
+    int_mean = raw_means_by_dim["intimacy_openness"]
     anxiety_score: float | None = (
         float(round(6.0 - sec_mean, 4)) if sec_mean is not None else None
     )
@@ -494,7 +502,9 @@ def score_romantic_competence(
         "avoidance_margin": avoidance_margin,
     }
 
-    scored_means = {dim: mean for dim, mean in means_by_dim.items() if mean is not None}
+    scored_means = {
+        dim: mean for dim, mean in raw_means_by_dim.items() if mean is not None
+    }
     scored_dims_json: list[JsonValue] = [
         dim for dim in DIMENSION_ORDER if means_by_dim[dim] is not None
     ]
@@ -505,8 +515,9 @@ def score_romantic_competence(
     is_complete = scored_count == len(DIMENSION_ORDER)
     if is_complete:
         values = list(scored_means.values())
-        overall_mean: float | None = float(round(sum(values) / len(values), 4))
-        overall_index_100 = normalized_mean_100(overall_mean)
+        raw_overall = sum(values) / len(values)
+        overall_mean: float | None = float(round(raw_overall, 4))
+        overall_index_100 = normalized_mean_100(raw_overall)
         max_mean = max(values)
         min_mean = min(values)
         dimension_spread: float | None = float(round(max_mean - min_mean, 4))

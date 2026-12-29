@@ -1236,7 +1236,13 @@ def _build_astrocartography_payload(
         }
         planetary_models["south_node"] = f"{planetary_models['north_node']}_antipode"
     included_bodies = list(planet_states.keys())
-    unavailable_bodies = [b for b in requested_extra if b not in planet_states]
+    redundant_node_alias = "true_node" if node_mode == "true" else "mean_node"
+    unavailable_bodies = [
+        b
+        for b in requested_extra
+        if b not in planet_states
+        and not (b == redundant_node_alias and "north_node" in planet_states)
+    ]
 
     true_obliquity, gast_deg = _true_obliquity_and_gast(times.ut1, times.tt)
 

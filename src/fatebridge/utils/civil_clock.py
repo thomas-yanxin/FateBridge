@@ -104,6 +104,7 @@ def resolve_civil_clock(
     offset_field: str = "analysis_utc_offset",
     timezone_field: str | None = None,
     recorded_offset: str | None = None,
+    clock_label: str | None = None,
 ) -> datetime:
     """Resolve a local label without inventing a side of a fold or a gap.
 
@@ -140,7 +141,7 @@ def resolve_civil_clock(
     zone_info = parse_timezone_name(zone, issue_path=timezone_field)
     local = wall.replace(tzinfo=zone_info)
     if explicit_offset is None:
-        validate_local_clock(local, offset_field=offset_field)
+        validate_local_clock(local, clock_label=clock_label, offset_field=offset_field)
         return local
     expected = parse_explicit_utc_offset(explicit_offset, offset_field)
     candidates = local.replace(fold=0), local.replace(fold=1)
@@ -148,7 +149,12 @@ def resolve_civil_clock(
         if candidate.utcoffset() == expected:
             # The parsed types are fold-aware. Validate the selected member
             # and keep fold=0 for an ordinary label with equal offsets.
-            validate_local_clock(candidate, allow_ambiguous=True)
+            validate_local_clock(
+                candidate,
+                allow_ambiguous=True,
+                clock_label=clock_label,
+                offset_field=offset_field,
+            )
             return candidate
     defined = next(
         (
@@ -158,7 +164,12 @@ def resolve_civil_clock(
         ),
         candidates[0],
     )
-    validate_local_clock(defined, allow_ambiguous=True)
+    validate_local_clock(
+        defined,
+        allow_ambiguous=True,
+        clock_label=clock_label,
+        offset_field=offset_field,
+    )
     allowed = sorted(
         {
             format_utc_offset(offset)
@@ -224,23 +235,60 @@ def resolve_civil_day_probes(
             else:
                 gap_indices.append((len(resolved_probes), label, wall, exc))
     if gap_indices:
-        if not has_native_probe and probe_times:
-            first_wall = datetime(year, month, day, *probe_times[0])
-            last_wall = datetime(year, month, day, *probe_times[-1])
-            if not local_interval_preimages(
-                first_wall, last_wall + timedelta(seconds=1), zone
-            ):
-                raise gap_indices[0][3]
+        first_wall = (
+            datetime(year, month, day, *probe_times[0]) if probe_times else None
+        )
+        last_wall = (
+            datetime(year, month, day, *probe_times[-1]) if probe_times else None
+        )
+        preimages = (
+            local_interval_preimages(first_wall, last_wall + timedelta(seconds=1), zone)
+            if first_wall is not None and last_wall is not None
+            else []
+        )
+        if not has_native_probe and not preimages:
+            raise gap_indices[0][3]
         inserted = 0
         for pos, label, wall, _ in gap_indices:
             resolved = resolve_imaginary(wall.replace(tzinfo=zone))
             assert isinstance(resolved, datetime)
+            resolved_wall = resolved.replace(tzinfo=None)
+            if (
+                has_native_probe
+                and first_wall is not None
+                and last_wall is not None
+                and not (first_wall <= resolved_wall <= last_wall)
+            ):
+                continue
             validate_local_clock(resolved, allow_ambiguous=True)
             ukey = utc_ordering_key(resolved)
             if ukey not in seen_utc:
                 resolved_probes.insert(pos + inserted, (label, resolved))
                 seen_utc.add(ukey)
                 inserted += 1
+        if preimages:
+            expected_off = (
+                parse_explicit_utc_offset(explicit_offset, offset_field)
+                if explicit_offset is not None
+                else None
+            )
+            for s_cal, e_cal in preimages:
+                s_dt = s_cal.as_datetime()
+                e_dt = e_cal.as_datetime()
+                if s_dt is None or e_dt is None or e_dt <= s_dt:
+                    continue
+                for raw_cand in (s_dt, e_dt - timedelta(seconds=1)):
+                    cand = raw_cand.astimezone(zone)
+                    if expected_off is not None and cand.utcoffset() != expected_off:
+                        continue
+                    if is_unspecified_local_time(cand):
+                        continue
+                    ukey = utc_ordering_key(cand)
+                    if ukey not in seen_utc:
+                        validate_local_clock(cand, allow_ambiguous=True)
+                        resolved_probes.append((cand.strftime("%H:%M:%S"), cand))
+                        seen_utc.add(ukey)
+            resolved_probes.sort(key=lambda item: utc_ordering_key(item[1]))
     return resolved_probes
 
 

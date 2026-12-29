@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Literal, cast
 
+from dateutil.tz import resolve_imaginary
 from pydantic import JsonValue
 
 from fatebridge.core.almanac import (
@@ -37,7 +38,7 @@ from fatebridge.utils.civil_clock import resolve_civil_clock, resolve_civil_day_
 from fatebridge.utils.civil_time import parse_iso_datetime, parse_strict_date_text
 from fatebridge.utils.errors import LocalClockError
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_birth_place_context
-from fatebridge.utils.timezones import format_utc_offset
+from fatebridge.utils.timezones import format_utc_offset, parse_timezone_name
 
 DEFAULT_TIMELINE_TRADITIONS: tuple[TimelineTradition, ...] = (
     "bazi",
@@ -198,7 +199,7 @@ def _lunar_year_bounds_utc(lunar_year: int, tz_name: str) -> tuple[str, str] | N
         datetime(start_d.year, start_d.month, start_d.day, 0, 0, 0), tz_name
     )
     end_iso = _safe_utc_clock(
-        datetime(end_d.year, end_d.month, end_d.day, 23, 59, 59), tz_name
+        datetime(end_d.year, end_d.month, end_d.day, 23, 59, 59, 999999), tz_name
     )
     return start_iso, end_iso
 
@@ -661,6 +662,7 @@ def calculate_cross_tradition_timeline(
     eff_lat = birth_latitude if birth_latitude is not None else place_ctx.latitude
     resolved_gender = canonical_gender(gender)
 
+    zw_tz = eff_tz or DEFAULT_BIRTH_TIMEZONE
     ws_utc = parse_window_bound(window_start, is_end=False)
     we_utc = parse_window_bound(window_end, is_end=True)
 
@@ -921,13 +923,52 @@ def calculate_cross_tradition_timeline(
                     }
                 )
                 continue
+            eff_ws = max(ws_utc, zw_utc) if zw_utc is not None else ws_utc
+            zw_zone = parse_timezone_name(zw_tz)
+            zw_min_utc = resolve_imaginary(
+                datetime(
+                    LUNAR_SUPPORTED_SOLAR_START.year,
+                    LUNAR_SUPPORTED_SOLAR_START.month,
+                    LUNAR_SUPPORTED_SOLAR_START.day,
+                    0,
+                    0,
+                    0,
+                ).replace(tzinfo=zw_zone, fold=0)
+            ).astimezone(timezone.utc)
+            zw_max_utc = resolve_imaginary(
+                datetime(
+                    LUNAR_SUPPORTED_SOLAR_END.year,
+                    LUNAR_SUPPORTED_SOLAR_END.month,
+                    LUNAR_SUPPORTED_SOLAR_END.day,
+                    23,
+                    59,
+                    59,
+                    999999,
+                ).replace(tzinfo=zw_zone, fold=1)
+            ).astimezone(timezone.utc)
+            zw_ws = (
+                zw_min_utc
+                if len(window_start.strip()) == 10
+                and eff_ws < zw_min_utc
+                and eff_ws.date() >= LUNAR_SUPPORTED_SOLAR_START
+                and we_utc >= zw_min_utc
+                else eff_ws
+            )
+            zw_we = (
+                zw_max_utc
+                if len(window_end.strip()) == 10
+                and we_utc > zw_max_utc
+                and we_utc.date() <= LUNAR_SUPPORTED_SOLAR_END
+                and eff_ws <= zw_max_utc
+                else we_utc
+            )
             _append_ziwei_events(
                 events,
                 person=zw_person,
                 birth_utc_offset=zw_person.birth_utc_offset or birth_utc_offset,
-                analysis_timezone=eff_tz or DEFAULT_BIRTH_TIMEZONE,
-                window_start=window_start,
-                window_end=window_end,
+                analysis_timezone=zw_tz,
+                window_start=zw_ws.isoformat().replace("+00:00", "Z"),
+                window_end=zw_we.isoformat().replace("+00:00", "Z"),
             )
             included.append(trad)
             continue
@@ -1282,7 +1323,7 @@ def calculate_cross_tradition_timeline(
             continue
         ev_date = parse_strict_date_text(ev_date_raw).isoformat()
         start_at = f"{ev_date}T00:00:00Z"
-        end_at = f"{ev_date}T23:59:59Z"
+        end_at = f"{ev_date}T23:59:59.999999Z"
         if not overlaps_window(start_at, end_at, window_start, window_end):
             continue
         ev_label_raw = ev.get("label")
@@ -1309,6 +1350,18 @@ def calculate_cross_tradition_timeline(
             }
         )
         observation_added = True
+
+    if earliest_birth_utc is not None:
+        events = [
+            ev
+            for ev in events
+            if ev["tradition"] == "observation"
+            or (
+                _to_utc_dt(str(ev["end_at"])) >= earliest_birth_utc
+                if ev.get("end_at") is not None
+                else _to_utc_dt(str(ev["at"])) >= earliest_birth_utc
+            )
+        ]
 
     events.sort(
         key=lambda ev: (
@@ -1337,6 +1390,12 @@ def calculate_cross_tradition_timeline(
     included_json: list[JsonValue] = list(included)
     events_json: list[JsonValue] = list(events)
     unavailable_json: list[JsonValue] = list(unavailable)
+    tz_default_trads = [t for t in requested if t in {"bazi", "ziwei"}]
+    boundary_flags: list[JsonValue] = []
+    if not eff_tz and tz_default_trads:
+        boundary_flags.append(
+            f"timezone_defaulted_to_asia_shanghai:{','.join(tz_default_trads)}"
+        )
 
     return {
         "status": status,
@@ -1371,6 +1430,7 @@ def calculate_cross_tradition_timeline(
                 else {}
             ),
             "gender": resolved_gender,
+            **({"boundary_flags": boundary_flags} if boundary_flags else {}),
         },
         **(
             {"unavailable_fields": list[JsonValue](unavailable_fields)}

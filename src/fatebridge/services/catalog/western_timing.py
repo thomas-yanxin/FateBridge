@@ -280,6 +280,20 @@ SPECS: list[ToolSpec] = [
         ),
         cpu_bound=True,
         rest_path="/api/astrology/timing",
+        metadata_warning_extractor=lambda _payload, req: (
+            tuple(
+                f"window_ignored_for_snapshot_techniques:{tech}"
+                for tech in ("secondary_progression", "tertiary_progression")
+                if getattr(req, "techniques", None) is None
+                or tech in getattr(req, "techniques", ())
+            )
+            if req is not None
+            and (
+                getattr(req, "window_start", None) is not None
+                or getattr(req, "window_end", None) is not None
+            )
+            else ()
+        ),
         omit_views={
             "natal_reference": _NATAL_REFERENCE_VIEW,
             "solar_return_detail": OmitView(

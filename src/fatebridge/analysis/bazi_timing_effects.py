@@ -320,6 +320,9 @@ class BaziTimingEffectsAnalysis:
                         if pre_t.date() == birth_d:
                             raw_insts.append(pre_t)
                         raw_insts.append(term.moment)
+                        post_t = term.moment + timedelta(microseconds=1)
+                        if post_t.date() == birth_d:
+                            raw_insts.append(post_t)
                 by_utc = {utc_ordering_key(dt): dt for dt in raw_insts}
                 eval_instants = [by_utc[k] for k in sorted(by_utc)]
 

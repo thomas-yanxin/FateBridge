@@ -372,11 +372,23 @@ class LiuyaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
                 "六爻 lines 必须恰为 6 条，按初爻至上爻排列",
                 {"path": "lines", "expected": 6},
             )
-        if self.method == "time" and (self.coins is not None or self.seed is not None):
-            conflict_field = "coins" if self.coins is not None else "seed"
+        if self.method == "time" and (
+            self.coins is not None
+            or self.seed is not None
+            or bool(self.lines)
+            or self.gua_code is not None
+        ):
+            if self.coins is not None:
+                conflict_field = "coins"
+            elif self.seed is not None:
+                conflict_field = "seed"
+            elif self.lines:
+                conflict_field = "lines"
+            else:
+                conflict_field = "gua_code"
             raise PydanticCustomError(
                 "conflicting_casting_input",
-                f"method='time' 不能同时传入 {conflict_field}；请改用 method='coin' 或移除 {conflict_field}",
+                f"method='time' 不能同时传入 {conflict_field}；请改用 method='auto' / 'coin' 或移除 {conflict_field}",
                 {"path": conflict_field},
             )
         if self.focus_kind in ("month", "day") and self.focus_line is not None:

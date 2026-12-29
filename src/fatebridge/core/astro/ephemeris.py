@@ -123,7 +123,10 @@ def _swisseph_angles(
 
 
 def _planet_set(
-    chart_variant: str, extra_bodies: tuple[str, ...] | list[str] = ()
+    chart_variant: str,
+    extra_bodies: tuple[str, ...] | list[str] = (),
+    *,
+    node_mode: str = "mean",
 ) -> list[str]:
     base = (
         list(TRADITIONAL_PLANETS)
@@ -132,7 +135,10 @@ def _planet_set(
     )
     if extra_bodies:
         seen = set(base)
+        redundant_node_alias = "true_node" if node_mode == "true" else "mean_node"
         for body in extra_bodies:
+            if body == redundant_node_alias and "north_node" in seen:
+                continue
             if body not in seen and (
                 body in PLANET_SWISSEPH_IDS
                 or body in EXTRA_BODY_SWISSEPH_IDS
@@ -353,7 +359,9 @@ def _build_planet_states(
         raise ModuleNotFoundError(
             "Swiss Ephemeris is required for explicitly selected JPL mode"
         )
-    planet_names = _planet_set(chart_variant, extra_bodies=extra_bodies)
+    planet_names = _planet_set(
+        chart_variant, extra_bodies=extra_bodies, node_mode=node_mode
+    )
     ephemeris_states: dict[str, dict[str, float]] = {}
     models: dict[str, str] = {}
     unavailable_bodies: list[str] = []

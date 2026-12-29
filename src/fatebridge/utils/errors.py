@@ -260,6 +260,84 @@ class ParameterError(ValueError):
         }
 
 
+def prefix_parameter_error(exc: ParameterError, prefix: str) -> ParameterError:
+    """Prefix unprefixed birth_* field paths in a partner/party ParameterError."""
+    if not prefix:
+        return exc
+    prefixed_issues: list[dict[str, object]] = []
+    for issue in exc.issues:
+        item = dict(issue)
+        raw_path = item.get("path")
+        if (
+            isinstance(raw_path, str)
+            and raw_path.startswith("birth_")
+            and not raw_path.startswith(prefix)
+        ):
+            item["path"] = f"{prefix}{raw_path}"
+        prefixed_issues.append(item)
+    msg = str(exc)
+    for token in (
+        "birth_utc_offset",
+        "birth_timezone",
+        "birth_longitude",
+        "birth_latitude",
+        "birth_place",
+        "birth_hour",
+        "birth_minute",
+        "birth_second",
+        "birth_date",
+        "birth_time",
+    ):
+        if token in msg and f"{prefix}{token}" not in msg:
+            msg = msg.replace(token, f"{prefix}{token}")
+    return ParameterError(
+        msg,
+        prefixed_issues,
+        status_code=exc.status_code,
+        error_code=exc.error_code,
+    )
+
+
+def prefix_local_clock_error(exc: LocalClockError, prefix: str) -> LocalClockError:
+    """Prefix unprefixed birth_* field paths in a partner/party LocalClockError."""
+    if not prefix:
+        return exc
+    prefixed_issues: list[dict[str, object]] | None = None
+    if exc.issues is not None:
+        prefixed_issues = []
+        for issue in exc.issues:
+            item = dict(issue)
+            raw_path = item.get("path")
+            if (
+                isinstance(raw_path, str)
+                and raw_path.startswith("birth_")
+                and not raw_path.startswith(prefix)
+            ):
+                item["path"] = f"{prefix}{raw_path}"
+            prefixed_issues.append(item)
+    msg = str(exc)
+    for token in (
+        "birth_utc_offset",
+        "birth_timezone",
+        "birth_longitude",
+        "birth_latitude",
+        "birth_place",
+        "birth_hour",
+        "birth_minute",
+        "birth_second",
+        "birth_date",
+        "birth_time",
+    ):
+        if token in msg and f"{prefix}{token}" not in msg:
+            msg = msg.replace(token, f"{prefix}{token}")
+    return LocalClockError(
+        exc.code,
+        msg,
+        exc.moment,
+        issues=prefixed_issues,
+    )
+
+
 class LocalClockError(ValueError):
     """Non-existent or ambiguous civil local clock moment in a timezone."""
 

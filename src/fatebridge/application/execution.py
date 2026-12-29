@@ -227,6 +227,11 @@ def execute_with_receipt(
 
         elapsed_ms = (perf_counter() - started) * 1000
         try:
+            extra_warnings = (
+                spec.metadata_warning_extractor(result, request)
+                if spec.metadata_warning_extractor is not None
+                else ()
+            )
             metadata = run_metadata.build_execution_metadata(
                 result,
                 tool_name=spec.name,
@@ -236,6 +241,7 @@ def execute_with_receipt(
                 generated_seed=seed_was_generated,
                 replay_overrides=replay_overrides,
                 observed_ephemeris_models=observed_ephe_models,
+                extra_warnings=extra_warnings,
             )
             RunMetadata.model_validate(metadata, context={"full_result": True})
             return {**result, "run_metadata": metadata}

@@ -435,6 +435,7 @@ class WesternEventChartRequest(WesternChartSystemFields, FateBridgeBaseRequest):
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "requires analysis_place OR (analysis_longitude and analysis_latitude)",
+        "house_system defaults to 'regiomontanus' for horary/election and 'placidus' for mundane_ingress",
         "event_kind='horary'/'election' require analysis_month/analysis_day/analysis_hour",
         "event_kind='mundane_ingress' forbids horary/election fields and sub-annual clock overrides",
     )
@@ -744,7 +745,7 @@ class SkyCalendarRequest(FateBridgeBaseRequest):
     end_date: str | None = Field(
         default=None,
         pattern=r"^\d{4}-\d{2}-\d{2}$",
-        description="结束公历日期（含当日；省略时默认 start_date 后 30 天，跨度上限 366 天）",
+        description="结束公历日期（含当日；省略时默认 start_date 后 29 天，共含 30 个公历日；跨度上限 366 天）",
     )
     timezone: str = Field(
         default="Asia/Shanghai",
@@ -844,5 +845,21 @@ class SkyCalendarRequest(FateBridgeBaseRequest):
                     "time_window_too_wide",
                     "星象日历窗口跨度不能超过 366 天",
                     {"path": "end_date", "max_span_days": 366},
+                )
+            if end.year > 2100:
+                raise PydanticCustomError(
+                    "date_out_of_range",
+                    "星象日历当前支持 1900–2100 年",
+                    {"path": "end_date"},
+                )
+        else:
+            from datetime import timedelta
+
+            default_end = start + timedelta(days=29)
+            if default_end.year > 2100:
+                raise PydanticCustomError(
+                    "date_out_of_range",
+                    "星象日历当前支持 1900–2100 年（默认 end_date 超过 2100-12-31，请显式指定 end_date）",
+                    {"path": "end_date"},
                 )
         return self
