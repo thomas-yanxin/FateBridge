@@ -1196,12 +1196,13 @@ def _precomputed_brief_catalog() -> dict[str, ServiceResult]:
     return cast(dict[str, ServiceResult], loaded)
 
 
-_BUILTIN_BRIEF_SPEC_KEYS: set[tuple[int, str]] = set()
+_BUILTIN_BRIEF_SPECS: dict[tuple[int, str], ToolSpec] = {}
 
 
 def register_builtin_brief_spec(spec: ToolSpec) -> ToolSpec:
     """Register an unmodified built-in catalog ToolSpec for precomputed brief lookup."""
-    _BUILTIN_BRIEF_SPEC_KEYS.add((id(spec), spec.name))
+    with _BRIEF_SPEC_CACHE_LOCK:
+        _BUILTIN_BRIEF_SPECS[(id(spec), spec.name)] = spec
     return spec
 
 
@@ -1235,9 +1236,10 @@ def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
     key = (id(spec), spec.name)
     with _BRIEF_SPEC_CACHE_LOCK:
         cached = _BRIEF_SPEC_CACHE.get(key)
-        if cached is not None:
-            return cast(ServiceResult, _clone_json(cached))
-    if key in _BUILTIN_BRIEF_SPEC_KEYS:
+        is_builtin = _BUILTIN_BRIEF_SPECS.get(key) is spec
+    if cached is not None:
+        return cast(ServiceResult, _clone_json(cached))
+    if is_builtin:
         precomputed = _precomputed_brief_catalog().get(spec.name)
         if precomputed is not None:
             with _BRIEF_SPEC_CACHE_LOCK:

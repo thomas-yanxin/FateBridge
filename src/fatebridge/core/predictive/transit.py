@@ -81,7 +81,7 @@ _MAX_BODY_SPEED_DEG_PER_DAY = {
     "saturn": 0.15,
     "uranus": 0.08,
     "neptune": 0.05,
-    "pluto": 0.04,
+    "pluto": 0.05,
 }
 
 
@@ -530,6 +530,12 @@ def _build_transit_range_scan_impl(
                 safe_step = (0.5 * min_cusp_span) / _MAX_BODY_SPEED_DEG_PER_DAY[body]
                 if safe_step < step:
                     step = safe_step
+            elif houses_resolved and not is_prograde:
+                baseline_step = (
+                    0.5 if body in {"moon", "sun", "mercury", "venus", "mars"} else 1.0
+                )
+                if baseline_step < step:
+                    step = baseline_step
             steps = max(1, int(math.ceil(span_days / step)))
             ts = [jd_start + span_days * i / steps for i in range(steps + 1)]
             ts[0] = jd_start

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from dataclasses import replace
 
 from fatebridge.application.description import (
     _compute_brief_spec_live,
@@ -21,6 +22,14 @@ def test_brief_catalog_matches_live_computation() -> None:
         live = _compute_brief_spec_live(spec)
         assert precomputed[spec.name] == live, f"brief_catalog drift for {spec.name}"
         assert describe_brief_spec(spec) == live
+
+
+def test_modified_spec_bypasses_precomputed_brief_catalog() -> None:
+    base = next(spec for spec in all_catalog() if spec.name == "bazi_birth_chart")
+    overridden = replace(base, summary="custom override")
+    result = describe_brief_spec(overridden)
+    assert result["summary"] == "custom override"
+    assert describe_brief_spec(base)["summary"] == base.summary
 
 
 def test_discover_timing_brief_stays_lazy() -> None:
