@@ -72,6 +72,8 @@ def day_bounds(
 def _resolve_active_dayun_context(
     birth_context: BirthComputationContext,
     moment: datetime,
+    *,
+    precomputed_dayun: tuple[Any, Any] | None = None,
 ) -> tuple[tuple[str, str] | None, Literal["dayun", "xiaoyun"], str | None]:
     normalized = birth_context.normalized_birth_time
     dayun_res = BaziTimingEffectsAnalysis.analyze_dayun_effects(
@@ -88,6 +90,7 @@ def _resolve_active_dayun_context(
         longitude=normalized.longitude,
         solar_time_strategy=normalized.solar_time_strategy or "apparent",
         zi_hour_policy=birth_context.zi_hour_policy,
+        precomputed_dayun=precomputed_dayun,
     )
     if "dayun_info" in dayun_res:
         info = dayun_res["dayun_info"]
@@ -483,8 +486,25 @@ def calculate_liuyue_analysis(
         boundary_sensitive_pillars=sensitive_pillars,
         candidate_pillars=candidate_pillars,
     )
+    precomputed_dayun: tuple[Any, Any] | None = None
+    if birth_context.person.gender is not None:
+        from fatebridge.utils.birth_input import canonical_gender
+
+        if canonical_gender(birth_context.person.gender) in {"male", "female"}:
+            _dayun_res = TimingAnalysis.resolve_dayun_start(
+                normalized_birth_time.input_datetime,
+                birth_context.person.gender,
+                timezone_name,
+            )
+            _dayun_tl = TimingAnalysis.build_dayun_timeline(
+                _dayun_res,
+                birth_context.person.gender,
+                birth_context.birth_pillars["month"],
+                timezone_name,
+            )
+            precomputed_dayun = (_dayun_res, _dayun_tl)
     dayun_pillar, dayun_layer, dayun_status = _resolve_active_dayun_context(
-        birth_context, analysis_date
+        birth_context, analysis_date, precomputed_dayun=precomputed_dayun
     )
     liuyue_result = BaziTimingEffectsAnalysis.analyze_liuyue_comprehensive(
         birth_context.birth_pillars,
@@ -598,7 +618,7 @@ def calculate_liuyue_analysis(
             candidate_pillars=candidate_pillars,
         )
         step_dy, step_dy_layer, step_dy_status = _resolve_active_dayun_context(
-            birth_context, step_dt
+            birth_context, step_dt, precomputed_dayun=precomputed_dayun
         )
         step_result = BaziTimingEffectsAnalysis.analyze_liuyue_comprehensive(
             birth_context.birth_pillars,
@@ -628,7 +648,7 @@ def calculate_liuyue_analysis(
         if end_sample is not None:
             transitions: list[dict[str, Any]] = []
             end_dy, end_dy_layer, end_dy_status = _resolve_active_dayun_context(
-                birth_context, end_sample
+                birth_context, end_sample, precomputed_dayun=precomputed_dayun
             )
             if (step_dy, step_dy_layer, step_dy_status) != (
                 end_dy,

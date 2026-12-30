@@ -238,6 +238,7 @@ class BaziTimingEffectsAnalysis:
         longitude: float | None = None,
         solar_time_strategy: str = "apparent",
         zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
+        precomputed_dayun: tuple[Any, Any] | None = None,
     ) -> dict[str, Any]:
         """Select active Dayun (or pre-Dayun 小运 + ChildLimit) and compute element effects."""
         if allow_missing_gender and canonical_gender(gender) not in {"male", "female"}:
@@ -254,12 +255,15 @@ class BaziTimingEffectsAnalysis:
                 },
             }
         month_stem, month_branch = birth_pillars["month"]
-        resolution = TimingAnalysis.resolve_dayun_start(
-            birth_date, gender, timezone_name
-        )
-        timeline = TimingAnalysis.build_dayun_timeline(
-            resolution, gender, (month_stem, month_branch), timezone_name
-        )
+        if precomputed_dayun is not None:
+            resolution, timeline = precomputed_dayun
+        else:
+            resolution = TimingAnalysis.resolve_dayun_start(
+                birth_date, gender, timezone_name
+            )
+            timeline = TimingAnalysis.build_dayun_timeline(
+                resolution, gender, (month_stem, month_branch), timezone_name
+            )
         start_info = timeline["start_details"]
         start_age = start_info["start_age_unrounded"]
         sequence = timeline["periods"]
