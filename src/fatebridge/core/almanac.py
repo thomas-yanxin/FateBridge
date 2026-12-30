@@ -458,36 +458,54 @@ class SolarTerm:
         return f"{self.name}后第{local_ordinal - self.calendar.local_ordinal}天"
 
     def as_dict(self) -> dict[str, Any]:
-        result: dict[str, Any] = {
-            "name": self.name,
-            "resolution_provider": self.resolution_provider,
-            "ephemeris_model": self.ephemeris_model,
-            "timezone": self.calendar.timezone_label,
-        }
-        if self.has_defined_local_clock:
-            result.update(
-                date_key=self.date_key,
-                day_ganzhi=self.day_ganzhi,
-                datetime_with_offset=self.calendar.isoformat(),
-                utc_offset_seconds=self.calendar.offset.total_seconds(),
-                fold=self.calendar.fold,
+        cached = _solar_term_as_dict_template(
+            self, id(time_scales.utc_policy.leap_table())
+        )
+        out = dict(cached)
+        cp = out.get("civil_point")
+        if isinstance(cp, dict):
+            cp_copy = dict(cp)
+            eb = cp_copy.get("excluded_before")
+            if isinstance(eb, dict):
+                cp_copy["excluded_before"] = dict(eb)
+            out["civil_point"] = cp_copy
+        return out
+
+
+@lru_cache(maxsize=2048)
+def _solar_term_as_dict_template(
+    term: SolarTerm, _leap_table_id: int
+) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "name": term.name,
+        "resolution_provider": term.resolution_provider,
+        "ephemeris_model": term.ephemeris_model,
+        "timezone": term.calendar.timezone_label,
+    }
+    if term.has_defined_local_clock:
+        result.update(
+            date_key=term.date_key,
+            day_ganzhi=term.day_ganzhi,
+            datetime_with_offset=term.calendar.isoformat(),
+            utc_offset_seconds=term.calendar.offset.total_seconds(),
+            fold=term.calendar.fold,
+        )
+    else:
+        result["datetime_utc"] = term.calendar.utc.isoformat()
+    civil_point = term.civil_point
+    if civil_point is not None:
+        result["civil_point"] = civil_point.to_record()
+        result["comparison_policy"] = "retained_nominal_civil_point_v1"
+        lower_label, _ = civil_point.nominal_calendar_bracket()
+        clock = time_scales.utc_clock(lower_label)
+        if (
+            term.tt_instant is not None
+            and clock.future_leap_seconds_assumed_unchanged
+        ):
+            result["assumed_tt_minus_utc_seconds"] = float(
+                (term.tt_instant.days - civil_point.day) * 86400
             )
-        else:
-            result["datetime_utc"] = self.calendar.utc.isoformat()
-        civil_point = self.civil_point
-        if civil_point is not None:
-            result["civil_point"] = civil_point.to_record()
-            result["comparison_policy"] = "retained_nominal_civil_point_v1"
-            lower_label, _ = civil_point.nominal_calendar_bracket()
-            clock = time_scales.utc_clock(lower_label)
-            if (
-                self.tt_instant is not None
-                and clock.future_leap_seconds_assumed_unchanged
-            ):
-                result["assumed_tt_minus_utc_seconds"] = float(
-                    (self.tt_instant.days - civil_point.day) * 86400
-                )
-        return result
+    return result
 
 
 def is_calculated_solar_term(term: SolarTerm) -> bool:
