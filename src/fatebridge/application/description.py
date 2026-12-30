@@ -5,8 +5,11 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
+from functools import lru_cache
+from importlib.resources import files
+import json
 from threading import Lock
-from typing import Annotated, Literal, get_args, get_origin
+from typing import Annotated, Literal, cast, get_args, get_origin
 
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
@@ -1172,13 +1175,37 @@ def _batch_binding_label(spec: ToolSpec) -> str:
     return "subject"
 
 
-def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
-    """Minimal call contract: typed inputs, input_models, output_shape, and all omit_views."""
-    key = (id(spec), spec.name)
-    with _BRIEF_SPEC_CACHE_LOCK:
-        cached = _BRIEF_SPEC_CACHE.get(key)
-        if cached is not None:
-            return deepcopy(cached)
+def _clone_json(value: object) -> object:
+    if type(value) is dict:
+        return {k: _clone_json(v) for k, v in value.items()}
+    if type(value) is list:
+        return [_clone_json(v) for v in value]
+    return value
+
+
+@lru_cache(maxsize=1)
+def _precomputed_brief_catalog() -> dict[str, ServiceResult]:
+    resource = files("fatebridge.data").joinpath("reference/brief_catalog.json")
+    try:
+        raw = resource.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    loaded = json.loads(raw)
+    if not isinstance(loaded, dict):
+        return {}
+    return cast(dict[str, ServiceResult], loaded)
+
+
+_BUILTIN_BRIEF_SPEC_KEYS: set[tuple[int, str]] = set()
+
+
+def register_builtin_brief_spec(spec: ToolSpec) -> ToolSpec:
+    """Register an unmodified built-in catalog ToolSpec for precomputed brief lookup."""
+    _BUILTIN_BRIEF_SPEC_KEYS.add((id(spec), spec.name))
+    return spec
+
+
+def _compute_brief_spec_live(spec: ToolSpec) -> ServiceResult:
     input_sig, input_models = _compact_input_signature(spec)
     record: ServiceResult = {
         "tool": spec.name,
@@ -1200,6 +1227,23 @@ def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
     compact_views = _compact_evidence_views(spec)
     if compact_views is not None:
         record["evidence_views"] = compact_views
+    return record
+
+
+def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
+    """Minimal call contract: typed inputs, input_models, output_shape, and all omit_views."""
+    key = (id(spec), spec.name)
+    with _BRIEF_SPEC_CACHE_LOCK:
+        cached = _BRIEF_SPEC_CACHE.get(key)
+        if cached is not None:
+            return cast(ServiceResult, _clone_json(cached))
+    if key in _BUILTIN_BRIEF_SPEC_KEYS:
+        precomputed = _precomputed_brief_catalog().get(spec.name)
+        if precomputed is not None:
+            with _BRIEF_SPEC_CACHE_LOCK:
+                _BRIEF_SPEC_CACHE[key] = precomputed
+            return cast(ServiceResult, _clone_json(precomputed))
+    record = _compute_brief_spec_live(spec)
     with _BRIEF_SPEC_CACHE_LOCK:
         _BRIEF_SPEC_CACHE[key] = record
-    return deepcopy(record)
+    return cast(ServiceResult, _clone_json(record))

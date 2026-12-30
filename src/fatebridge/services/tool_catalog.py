@@ -7,6 +7,7 @@ from dataclasses import replace
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
+from fatebridge.application.description import register_builtin_brief_spec
 from fatebridge.application.domain_plugin import (
     DomainPlugin,
     TechnicalSynonym,
@@ -49,16 +50,18 @@ def _enrich_builtin_spec(spec: ToolSpec, *, family: str | None = None) -> ToolSp
     has_explicit_request = (
         spec_dict.get("request_model", _UNSET_REQUEST_MODEL) is not _UNSET_REQUEST_MODEL
     )
-    return replace(
-        spec,
-        family=family if family is not None else spec.family,
-        request_model=(
-            spec.request_model if has_explicit_request else _UNSET_REQUEST_MODEL
-        ),
-        output_model=(
-            spec.output_model if has_explicit_output else _UNSET_OUTPUT_MODEL
-        ),
-        required_output_fields=spec_dict.get("required_output_fields", ()),
+    return register_builtin_brief_spec(
+        replace(
+            spec,
+            family=family if family is not None else spec.family,
+            request_model=(
+                spec.request_model if has_explicit_request else _UNSET_REQUEST_MODEL
+            ),
+            output_model=(
+                spec.output_model if has_explicit_output else _UNSET_OUTPUT_MODEL
+            ),
+            required_output_fields=spec_dict.get("required_output_fields", ()),
+        )
     )
 
 
