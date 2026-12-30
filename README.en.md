@@ -45,29 +45,7 @@ uv sync --extra dev
 uv run --extra dev fatebridge doctor
 ```
 
-### Try the two new tools in 0.1.5
-
-Run `chinese_zodiac` for February 6, 2024:
-
-```bash
-fatebridge chinese_zodiac --birth-date 2024-02-06 --birth-timezone Asia/Shanghai \
-	--fields lichun.zodiac_zh lunar_new_year.zodiac_zh boundary_conflict
-```
-
-That date falls after Lichun and before Lunar New Year. The output returns `lichun.zodiac_zh="龙"`, `lunar_new_year.zodiac_zh="兔"`, and `boundary_conflict=true`.
-
-Run `sky_calendar` to list new and full moons in a three-day window:
-
-```bash
-fatebridge sky_calendar --start-date 2026-03-02 --end-date 2026-03-04 \
-	--event-types lunation --fields events
-```
-
-The output contains UTC and local times for the full moon on March 3, 2026.
-
-Both examples work in a fresh environment. If external ephemeris files are absent and the calculation uses the Moshier approximation, the output reports `run_metadata.ephemeris_model="moshier"` and `engine_is_approximate=true`. Run `fatebridge doctor` to check search paths and data availability.
-
-If you upgrade from 0.1.4, pass `technique="given_year"` to `western_progression` for the target-date chart, annual profections, and monthly profections. `secondary_progression` now uses one day per year. See [CHANGELOG.md](https://github.com/thomas-yanxin/FateBridge/blob/v0.1.5/CHANGELOG.md) for changes to birth time rectification, CLI readback, and MCP.
+Without external ephemeris files, calculations that fall back to the Moshier model set `run_metadata.ephemeris_model="moshier"` and `engine_is_approximate=true`. Run `fatebridge doctor` to check ephemeris search paths and local data.
 
 ### Check daylight saving time and true solar time
 
@@ -290,4 +268,4 @@ uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrit
 uv run --extra dev python scripts/run_ci_checks.py --full
 ```
 
-If you report a calculation bug or open a pull request, attach primary-source citations or reproducible input charts. Review [pyproject.toml](pyproject.toml) before editing. Report security vulnerabilities privately under [SECURITY.md](SECURITY.md). Project code uses the Apache-2.0 license in [LICENSE](LICENSE), and third-party notices appear in [NOTICE](NOTICE).
+If you report a calculation bug or open a pull request, attach primary-source citations or reproducible input charts. Review [pyproject.toml](pyproject.toml) before editing. Release history appears in [CHANGELOG.md](CHANGELOG.md). Report security vulnerabilities privately under [SECURITY.md](SECURITY.md). Project code uses the Apache-2.0 license in [LICENSE](LICENSE), and third-party notices appear in [NOTICE](NOTICE).

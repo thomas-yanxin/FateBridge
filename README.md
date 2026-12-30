@@ -45,29 +45,7 @@ uv sync --extra dev
 uv run --extra dev fatebridge doctor
 ```
 
-### 试用 0.1.5 的两个新工具
-
-运行以下命令查询 `2024-02-06` 的生肖：
-
-```bash
-fatebridge chinese_zodiac --birth-date 2024-02-06 --birth-timezone Asia/Shanghai \
-	--fields lichun.zodiac_zh lunar_new_year.zodiac_zh boundary_conflict
-```
-
-2024 年 2 月 6 日已过立春但未到农历新年，因此输出返回 `lichun.zodiac_zh="龙"`、`lunar_new_year.zodiac_zh="兔"` 和 `boundary_conflict=true`。
-
-运行以下命令查询三天内的朔望事件：
-
-```bash
-fatebridge sky_calendar --start-date 2026-03-02 --end-date 2026-03-04 \
-	--event-types lunation --fields events
-```
-
-输出包含 2026 年 3 月 3 日满月的 UTC 时刻与当地时刻。
-
-这两个示例可在全新环境中运行。没有外部星历文件时，若计算采用 Moshier 近似星历，输出会标明 `run_metadata.ephemeris_model="moshier"` 和 `engine_is_approximate=true`。运行 `fatebridge doctor` 可查看星历搜索路径和数据准备状态。
-
-从 0.1.4 升级时，若要用 `western_progression` 查询分析日盘以及年、月小限，传入 `technique="given_year"`。`secondary_progression` 现在计算日换年次限盘。生时校正、CLI 回读和 MCP 的变更见 [CHANGELOG.md 中的 0.1.5 升级说明](https://github.com/thomas-yanxin/FateBridge/blob/v0.1.5/CHANGELOG.md)。
+未安装外部星历文件时，若计算回退到 Moshier 近似星历，输出会标明 `run_metadata.ephemeris_model="moshier"` 和 `engine_is_approximate=true`。运行 `fatebridge doctor` 可检查星历搜索路径和本地数据状态。
 
 ### 复核夏令时和真太阳时
 
@@ -290,4 +268,4 @@ uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrit
 uv run --extra dev python scripts/run_ci_checks.py --full
 ```
 
-提交针对计算口径的 Issue 或 Pull Request 时，附上原始典籍出处、天文标准或可复现的输入参数。项目配置见 [pyproject.toml](pyproject.toml)。安全漏洞按 [SECURITY.md](SECURITY.md) 私下反馈。项目代码采用 [LICENSE](LICENSE) 中的 Apache-2.0 许可，第三方数据与典籍声明见 [NOTICE](NOTICE)。
+提交针对计算口径的 Issue 或 Pull Request 时，附上原始典籍出处、天文标准或可复现的输入参数。项目配置见 [pyproject.toml](pyproject.toml)，版本变更见 [CHANGELOG.md](CHANGELOG.md)。安全漏洞按 [SECURITY.md](SECURITY.md) 私下反馈。项目代码采用 [LICENSE](LICENSE) 中的 Apache-2.0 许可，第三方数据与典籍声明见 [NOTICE](NOTICE)。
