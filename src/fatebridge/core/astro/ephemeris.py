@@ -163,8 +163,12 @@ def _resolve_swe_body_id(planet: str, *, node_mode: str = "mean") -> int | None:
     return None
 
 
-_UNSET_BATCH_PATH: object = object()
-_BATCH_SELECTED_PATH: ContextVar[object] = ContextVar(
+class _UnsetBatchPath:
+    pass
+
+
+_UNSET_BATCH_PATH = _UnsetBatchPath()
+_BATCH_SELECTED_PATH: ContextVar[str | None | _UnsetBatchPath] = ContextVar(
     "fatebridge_astro_batch_selected_path", default=_UNSET_BATCH_PATH
 )
 _BATCH_TRACE: ContextVar[PhysicalEphemerisTrace | None] = ContextVar(
@@ -255,12 +259,12 @@ def _swisseph_planet_state(
     )
     physical = planet not in NON_PHYSICAL_BODIES
     batch_selected = _BATCH_SELECTED_PATH.get()
-    check_path = batch_selected is _UNSET_BATCH_PATH
-    selected: str | None = (
-        configured_ephemeris_path()
-        if check_path
-        else batch_selected  # type: ignore[assignment]
-    )
+    if isinstance(batch_selected, _UnsetBatchPath):
+        check_path = True
+        selected: str | None = configured_ephemeris_path()
+    else:
+        check_path = False
+        selected = batch_selected
     captured_file_data: list[tuple[int, str, float, float, int]] | None = None
     captured_eq_file_data: list[tuple[int, str, float, float, int]] | None = None
     getter = getattr(runtime.swe, "get_current_file_data", None)
@@ -342,7 +346,6 @@ def _swisseph_planet_lon_speed_tt(
     *,
     node_mode: str = "mean",
 ) -> tuple[float, float, str] | None:
-    """Fast dict-free TT (longitude, longitude_speed, model) with identical physical guards."""
     swe = runtime.swe
     if swe is None:
         return None
@@ -371,12 +374,12 @@ def _swisseph_planet_lon_speed_tt(
     )
     physical = planet not in NON_PHYSICAL_BODIES
     batch_selected = _BATCH_SELECTED_PATH.get()
-    check_path = batch_selected is _UNSET_BATCH_PATH
-    selected: str | None = (
-        configured_ephemeris_path()
-        if check_path
-        else batch_selected  # type: ignore[assignment]
-    )
+    if isinstance(batch_selected, _UnsetBatchPath):
+        check_path = True
+        selected: str | None = configured_ephemeris_path()
+    else:
+        check_path = False
+        selected = batch_selected
     captured_file_data: list[tuple[int, str, float, float, int]] | None = None
     getter = getattr(swe, "get_current_file_data", None)
     try:

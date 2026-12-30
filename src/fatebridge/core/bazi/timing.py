@@ -517,7 +517,7 @@ def _clone_plain(value: Any) -> Any:
 
 
 def _copy_timing_info(info: dict[str, Any]) -> dict[str, Any]:
-    return _clone_plain(info)  # type: ignore[no-any-return]
+    return {k: _clone_plain(v) for k, v in info.items()}
 
 
 class TimingAnalysis:

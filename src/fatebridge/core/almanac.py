@@ -458,23 +458,28 @@ class SolarTerm:
         return f"{self.name}后第{local_ordinal - self.calendar.local_ordinal}天"
 
     def as_dict(self) -> dict[str, Any]:
+        lt = time_scales.utc_policy.leap_table()
         cached = _solar_term_as_dict_template(
-            self, id(time_scales.utc_policy.leap_table())
+            self, (str(lt.get("expires_at", "")), len(lt.get("entries", ())))
         )
-        out = dict(cached)
-        cp = out.get("civil_point")
-        if isinstance(cp, dict):
-            cp_copy = dict(cp)
-            eb = cp_copy.get("excluded_before")
-            if isinstance(eb, dict):
-                cp_copy["excluded_before"] = dict(eb)
-            out["civil_point"] = cp_copy
-        return out
+        return _clone_nested_json_dict(cached)
+
+
+def _clone_nested_json_value(value: Any) -> Any:
+    if type(value) is dict:
+        return {k: _clone_nested_json_value(v) for k, v in value.items()}
+    if type(value) is list:
+        return [_clone_nested_json_value(item) for item in value]
+    return value
+
+
+def _clone_nested_json_dict(data: dict[str, Any]) -> dict[str, Any]:
+    return {k: _clone_nested_json_value(v) for k, v in data.items()}
 
 
 @lru_cache(maxsize=2048)
 def _solar_term_as_dict_template(
-    term: SolarTerm, _leap_table_id: int
+    term: SolarTerm, _leap_table_key: tuple[str, int]
 ) -> dict[str, Any]:
     result: dict[str, Any] = {
         "name": term.name,

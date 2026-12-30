@@ -284,9 +284,7 @@ def _bisect_station_with_state(
     iterations: int = 24,
     observed_models: set[str] | None = None,
     s_low: float | None = None,
-    s_high: float | None = None,
 ) -> tuple[float, float, float]:
-    del s_high
     if s_low is None:
         _, s_low = _body_lon_speed_tt(
             body, t_low, sidereal=sidereal, observed_models=observed_models
@@ -552,7 +550,6 @@ def _build_transit_range_scan_impl(
                     ts[i + 1],
                     sidereal=sidereal,
                     s_low=spd0,
-                    s_high=spd1,
                 )
                 if jd_start <= t_stat <= jd_end:
                     stations[i] = (t_stat, lon_stat, spd_stat)
