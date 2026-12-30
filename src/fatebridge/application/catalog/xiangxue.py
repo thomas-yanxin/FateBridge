@@ -22,6 +22,10 @@ def _load_xiangxue_model(attr_name: str) -> type[BaseModel]:
     return cast("type[BaseModel]", model)
 
 
+def _requested_tables(request: BaseModel) -> bool:
+    return getattr(request, "include_reference_tables", False) is True
+
+
 SPECS: list[ToolSpec] = [
     ToolSpec(
         name="face_reading",
@@ -44,7 +48,9 @@ SPECS: list[ToolSpec] = [
         ),
         keywords=catalog_meta_fields("face_reading")[2],
         rest_path="/api/xiangxue/face-reading",
-        omit_views=catalog_omit_views("face_reading"),
+        omit_views=catalog_omit_views(
+            "face_reading", unomit_when={"reference_tables": _requested_tables}
+        ),
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -68,7 +74,9 @@ SPECS: list[ToolSpec] = [
         ),
         keywords=catalog_meta_fields("palm_reading")[2],
         rest_path="/api/xiangxue/palm-reading",
-        omit_views=catalog_omit_views("palm_reading"),
+        omit_views=catalog_omit_views(
+            "palm_reading", unomit_when={"reference_tables": _requested_tables}
+        ),
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
 ]

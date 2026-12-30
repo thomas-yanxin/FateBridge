@@ -232,28 +232,51 @@ IERS 20 C04 UT1 daily series (UT1 component only)
 Classical physiognomy and palmistry references
 ------------------------------------------------------------------------------
 
-Shenxiang Quanbian / 神相全編 (attributed to 陳摶, revised by 袁忠徹)
-  Included in Qinding Gujin Tushu Jicheng, Bowu Huibian, Yishu Dian,
-  Xiangshu Bu (欽定古今圖書集成/博物彙編/藝術典/相術部彙考一).
-  Source: https://zh.wikisource.org/wiki/欽定古今圖書集成/博物彙編/藝術典/相術部彙考一
-  Historical works are public domain; structured tables are encoded in
-  src/fatebridge/data/xiangxue/face-rules-v1.json and palm-rules-v1.json.
+The files face-rules-v1.json and palm-rules-v1.json under
+src/fatebridge/data/xiangxue list the editions and transcriptions consulted.
+Each rule_provenance entry describes what a source supports. The project
+defines the geometric thresholds, cross-system mappings, compound patterns,
+whorl summaries and fixed age bands.
 
-Mayi Shenxiang / 麻衣相法, Liuzhuang Xiangfa / 柳莊相法, Xiangli Hengzhen /
-  相理衡真, and Huangdi Neijing Lingshu / 黃帝內經·靈樞·五色
-  Sources: https://zh.wikisource.org/wiki/麻衣相法
-           https://zh.wikisource.org/wiki/柳莊相法
-           https://zh.wikisource.org/wiki/相理衡真
-           https://zh.wikisource.org/wiki/黃帝內經/靈樞/五色
-  Public domain classical texts referenced for the 100-year annual facial site
-  song, twelve palaces, five-element shapes, seasonal complexion rules,
-  palm trigrams, compound creases, and whorl/loop reference tables.
+Shenxiang Quanbian / 神相全編, as collected in 欽定古今圖書集成·博物彙編·藝術典
+  Vol. 631, Wikisource revision 1942594. The facial quotations follow the
+  simplified transcription with punctuation adjusted. 十二宮訣 lists appearance
+  twelfth. 十二宮總訣 discusses parents separately.
+  https://zh.wikisource.org/zh-hans/欽定古今圖書集成/博物彙編/藝術典/第631卷
+  Vol. 632, revision 1942595. Five officials, five mountains and four rivers.
+  https://zh.wikisource.org/zh-hans/欽定古今圖書集成/博物彙編/藝術典/第632卷
+  Vol. 640, revision 1942603. Palm trigrams, 相三主, 相三才 and named marks.
+  https://zh.wikisource.org/zh-hans/欽定古今圖書集成/博物彙編/藝術典/第640卷
 
-Cheiro (Louis Hamon), Cheiro's Language of the Hand (1897, public domain)
-  Source: https://archive.org/details/cheiroslanguageo00chei
-William G. Benham, The Laws of Scientific Hand Reading (1900, public domain)
-  Source: https://archive.org/details/lawsofscientific00benh
-Fred Gettings, The Book of the Hand (1965, bibliographic attribution only)
-  Source: https://openlibrary.org/works/OL15808652W/The_Book_of_the_Hand
-  Referenced solely for the geometric 2x2 four-element palm-aspect and
-  finger-to-palm ratio taxonomy; no copyrighted prose is reproduced.
+新刊校正增釋合併麻衣先生人相編, edited by 陸位崇, Shidian Guji NA09052
+  Vol. 1, 十二宮. https://www.shidianguji.com/book/NA09052/chapter/1m584r0vokfm1
+  Vol. 3, 論手. https://www.shidianguji.com/book/NA09052/chapter/1m584rm7p31ny
+
+Seasonal references
+  黃帝內經·靈樞, 五色第四十九. Background on color terms.
+  https://zh.wikisource.org/wiki/黃帝內經/靈樞第八卷
+  三命通會, Siku edition, vol. 2. Five seasonal states.
+  https://zh.wikisource.org/wiki/三命通會_(四庫全書本)/卷02
+  欽定協紀辨方書, Siku edition, vol. 1. Earth before the four seasonal starts.
+  https://zh.wikisource.org/wiki/欽定協紀辨方書_(四庫全書本)/卷01
+
+Cheiro (Louis Hamon), Cheiro's Language of the Hand, ninth edition, circa 1898
+  The Emerald Tablet transcription of Internet Archive item cheiroslanguageo00chei_1.
+  Part I, chapters 1 to 8 and 15. Part II, chapter 26, pp. 142 to 143.
+  https://theemeraldtablet.com/books/cheiro-language-of-the-hand-1898/
+  Library of Congress scan, Plate XII, The Mounts of the Hand.
+  https://tile.loc.gov/storage-services/public/gdcmassbookdig/cheiroslanguageo00chei_1/cheiroslanguageo00chei_1.pdf#page=110
+William G. Benham, The Laws of Scientific Hand Reading
+  Chest of Books transcription, dated 1901 by the site. Part I, chapter 18
+  covers mounts. Part II, chapter 4, figure 21 describes normal crossings.
+  https://mail.chestofbooks.com/new-age/palmistry/Hand-Reading/Chapter-XVIII-Mounts-And-Fingers-How-To-Judge-Them.html
+  https://mail.chestofbooks.com/new-age/palmistry/Hand-Reading/The-Age-Of-The-Subject-Age-As-Indicated-On-The-Lines-Continued.html
+  p4_cheiro_1897 and p5_benham_1900 remain stable legacy identifiers.
+
+Bibliographic references only
+  柳莊相法 and 相理衡真, collated by 秦慎安, 文明書局, 1925. National Library
+  of China catalogue records and contents lists via Wikimedia Commons.
+  https://commons.wikimedia.org/wiki/File:NLC416-13jh001257-42702_柳莊相法.pdf
+  https://commons.wikimedia.org/wiki/File:NLC416-13jh001904-46790_相理衡真.pdf
+  Fred Gettings, The Book of the Hand, Hamlyn, 1965. No prose reproduced.
+  https://books.google.com/books/about/The_Book_of_the_Hand.html?id=wVAlAQAAIAAJ

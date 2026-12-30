@@ -3,29 +3,91 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date, timedelta
+from dataclasses import dataclass, field
+from datetime import date
+from fractions import Fraction
 from typing import Any
 
 from fatebridge.core.almanac import get_solar_terms_for_year
 from fatebridge.core.xiangxue.data import (
     ELEMENT_ZH,
     RELATION_ZH,
-    collect_full_sources,
-    collect_sources,
+    finalize_reading,
     five_element_relation,
     load_face_rules,
     seasonal_element_state,
 )
 from fatebridge.core.xiangxue.models import (
     FaceReadingRequest,
+    FeatureStatus,
     ObservationBasis,
 )
 
 ENGINE_ID = "fatebridge-xiangxue-face-v1"
-_BALANCED_MAX_DEV = 0.035
-_MILD_MAX_DEV = 0.07
+_BALANCED_MAX_DEV = Fraction("0.035")
+_MILD_MAX_DEV = Fraction("0.07")
 _LATE_SEASON_EARTH_DAYS = 18
 _FAVORABLE_STATUSES = frozenset({"full_bright", "balanced"})
+
+
+@dataclass
+class _Observations:
+    request: FaceReadingRequest
+    palaces: dict[str, Any]
+    warnings: list[str] = field(default_factory=list)
+    unavailable_fields: list[str] = field(default_factory=list)
+    conflicts: list[dict[str, Any]] = field(default_factory=list)
+
+    def palace_available(self, palace_id: str, path: str) -> bool:
+        if palace_id in self.palaces:
+            return True
+        self.conflicts.append(
+            {
+                "code": "twelfth_palace_school_mismatch",
+                "school": self.request.twelfth_palace_school,
+                "observed_palace_id": palace_id,
+                "path": path,
+                "message": "所报宫位不在当前十二宫口径内，保留观测，未按该口径判读。",
+            }
+        )
+        if path not in self.unavailable_fields:
+            self.unavailable_fields.append(path)
+        return False
+
+    def metadata(
+        self,
+        assessment_field: str,
+        basis: ObservationBasis | None = None,
+        confidence: float | None = None,
+        *,
+        require_calibration: bool = False,
+    ) -> dict[str, Any]:
+        basis = basis or self.request.observation_basis
+        quality = self.request.image_quality
+        unreliable_image = basis == "image_observed" and (
+            (quality is not None and quality.poor_imaging)
+            or (
+                require_calibration
+                and (quality is None or quality.lighting_calibrated is not True)
+            )
+        )
+        reliability = "rule_ready"
+        if unreliable_image:
+            reliability = "unreliable_due_to_imaging"
+            self.warnings.append(
+                f"{assessment_field} 所依据的图像未满足质量要求，保留观测，暂不判读。"
+            )
+        elif confidence == 0:
+            reliability = "zero_confidence"
+            self.warnings.append(f"{assessment_field} 的观测置信度为零，暂不判读。")
+        if reliability != "rule_ready":
+            self.unavailable_fields.append(assessment_field)
+        return {
+            "observation_basis": basis,
+            "confidence": confidence,
+            "candidate_only": basis == "image_observed" or reliability != "rule_ready",
+            "reliability": reliability,
+        }
 
 
 def _resolve_completed_age(
@@ -35,15 +97,16 @@ def _resolve_completed_age(
     analysis_year: int,
     analysis_month: int | None,
     analysis_day: int | None,
-) -> int:
-    age = analysis_year - birth_year
+) -> int | None:
     if (
-        birth_month is not None
-        and birth_day is not None
-        and analysis_month is not None
-        and analysis_day is not None
-        and (analysis_month, analysis_day) < (birth_month, birth_day)
+        birth_month is None
+        or birth_day is None
+        or analysis_month is None
+        or analysis_day is None
     ):
+        return None
+    age = analysis_year - birth_year
+    if (analysis_month, analysis_day) < (birth_month, birth_day):
         age -= 1
     return max(0, age)
 
@@ -52,88 +115,60 @@ def _resolve_anatomical_side(
     side_rule: str,
     policy: str,
     gender: str | None,
-) -> tuple[str | None, bool]:
+) -> str | None:
     if side_rule == "center":
-        return "center", False
-    if policy == "left_first":
-        return ("left" if side_rule == "primary_side" else "right"), False
-    if policy == "right_first":
-        return ("right" if side_rule == "primary_side" else "left"), False
-    if gender == "male":
-        return ("left" if side_rule == "primary_side" else "right"), False
-    if gender == "female":
-        return ("right" if side_rule == "primary_side" else "left"), False
-    return None, True
+        return "center"
+    if policy == "male_left_female_right" and gender is None:
+        return None
+    left_first = (
+        gender == "male"
+        if policy == "male_left_female_right"
+        else policy == "left_first"
+    )
+    return "left" if left_first == (side_rule == "primary_side") else "right"
 
 
 def _resolve_solar_term_season(target: date) -> tuple[str, dict[str, Any]]:
-    """Determine astronomical season and 18-day late-season earth window via solar terms."""
-    starts: list[tuple[date, str]] = []
-    for yr in (target.year, target.year + 1):
-        for term in get_solar_terms_for_year(yr):
-            if term.name == "立春":
-                starts.append((term.moment.date(), "spring"))
-            elif term.name == "立夏":
-                starts.append((term.moment.date(), "summer"))
-            elif term.name == "立秋":
-                starts.append((term.moment.date(), "autumn"))
-            elif term.name == "立冬":
-                starts.append((term.moment.date(), "winter"))
-    starts.sort(key=lambda item: item[0])
-
-    next_start: tuple[date, str] | None = None
-    prev_start: tuple[date, str] | None = None
-    for d, season in starts:
-        if d <= target:
-            prev_start = (d, season)
-        elif next_start is None:
-            next_start = (d, season)
-            break
-
-    if next_start is not None:
-        days_to_next = (next_start[0] - target).days
-        if 0 < days_to_next <= _LATE_SEASON_EARTH_DAYS:
-            return (
-                "late_season_earth",
-                {
-                    "method": "solar_term_exact",
-                    "target_date": target.isoformat(),
-                    "next_season_term_date": next_start[0].isoformat(),
-                    "next_season": next_start[1],
-                    "days_until_next_season": days_to_next,
-                    "late_season_earth_window_days": _LATE_SEASON_EARTH_DAYS,
-                },
-            )
-    if prev_start is not None:
-        return (
-            prev_start[1],
-            {
-                "method": "solar_term_exact",
-                "target_date": target.isoformat(),
-                "season_start_date": prev_start[0].isoformat(),
-                "next_season_term_date": (
-                    next_start[0].isoformat() if next_start is not None else None
-                ),
-            },
-        )
-    fallback_start = date(target.year, 2, 4) - timedelta(days=0)
-    return (
-        "winter" if target < fallback_start else "spring",
-        {"method": "solar_term_exact", "target_date": target.isoformat()},
+    """Use solar-term calendar dates and the 18 days preceding each season."""
+    seasons = {"立春": "spring", "立夏": "summer", "立秋": "autumn", "立冬": "winter"}
+    first_year = target.year - 1 if target.month <= 2 else target.year
+    starts = sorted(
+        (term.moment.date(), seasons[term.name])
+        for year in (first_year, first_year + 1)
+        for term in get_solar_terms_for_year(year)
+        if term.name in seasons
     )
+    start_date, season = max(pair for pair in starts if pair[0] <= target)
+    next_date, next_season = min(pair for pair in starts if pair[0] > target)
+    meta: dict[str, Any] = {
+        "method": "solar_term_date",
+        "target_date": target.isoformat(),
+        "season_start_date": start_date.isoformat(),
+        "next_season_term_date": next_date.isoformat(),
+    }
+    days_to_next = (next_date - target).days
+    if days_to_next <= _LATE_SEASON_EARTH_DAYS:
+        meta.update(
+            next_season=next_season,
+            days_until_next_season=days_to_next,
+            late_season_earth_window_days=_LATE_SEASON_EARTH_DAYS,
+        )
+        return "late_season_earth", meta
+    return season, meta
 
 
-def _classify_face_element(
+def _score_face_geometry(
     forehead_width: float,
     cheekbone_width: float,
     jaw_width: float,
     face_length: float,
     bony_prominence: str | None,
     flesh_fullness: str | None,
-) -> tuple[str, str, dict[str, float]]:
-    f_to_c = forehead_width / cheekbone_width
-    j_to_c = jaw_width / cheekbone_width
-    l_to_w = face_length / cheekbone_width
+) -> tuple[dict[str, float], dict[str, float]]:
+    unit = Fraction(str(cheekbone_width)) / 100
+    forehead_pct = Fraction(str(forehead_width)) / unit
+    jaw_pct = Fraction(str(jaw_width)) / unit
+    length_pct = Fraction(str(face_length)) / unit
 
     scores: dict[str, float] = {
         "metal": 0.0,
@@ -142,19 +177,19 @@ def _classify_face_element(
         "fire": 0.0,
         "earth": 0.0,
     }
-    if 1.18 <= l_to_w <= 1.38 and abs(f_to_c - j_to_c) <= 0.12 and j_to_c >= 0.80:
+    if 118 <= length_pct <= 138 and abs(forehead_pct - jaw_pct) <= 12 and jaw_pct >= 80:
         scores["metal"] += 2.0
-    if l_to_w >= 1.40:
+    if length_pct >= 140:
         scores["wood"] += 2.0
-    elif l_to_w >= 1.32:
+    elif length_pct >= 132:
         scores["wood"] += 1.0
-    if l_to_w <= 1.18:
+    if length_pct <= 118:
         scores["water"] += 1.8
-    if f_to_c <= 0.90 and j_to_c <= 0.82:
+    if forehead_pct <= 90 and jaw_pct <= 82:
         scores["fire"] += 2.0
-    elif j_to_c <= 0.78:
+    elif jaw_pct <= 78:
         scores["fire"] += 1.5
-    if 1.08 <= l_to_w <= 1.30 and j_to_c >= 0.88:
+    if 108 <= length_pct <= 130 and jaw_pct >= 88:
         scores["earth"] += 2.0
 
     if bony_prominence == "high":
@@ -175,44 +210,60 @@ def _classify_face_element(
     elif flesh_fullness == "moderate":
         scores["metal"] += 0.6
 
-    ranked = sorted(scores.items(), key=lambda pair: (-pair[1], pair[0]))
-    primary = ranked[0][0]
-    secondary = ranked[1][0]
     ratios = {
-        "forehead_to_cheek": round(f_to_c, 4),
-        "jaw_to_cheek": round(j_to_c, 4),
-        "length_to_width": round(l_to_w, 4),
+        "forehead_to_cheek": float(forehead_pct / 100),
+        "jaw_to_cheek": float(jaw_pct / 100),
+        "length_to_width": float(length_pct / 100),
     }
-    return primary, secondary, ratios
+    return {key: round(score, 1) for key, score in scores.items()}, ratios
 
 
 def _build_annual_site_record(
-    entry: dict[str, Any],
-    *,
+    age_table: dict[int, Any],
     requested_age: int,
-    effective_age: int,
-    cycle_index: int,
-    policy: str,
-    gender: str | None,
-) -> tuple[dict[str, Any], bool]:
-    anatomical_side, missing_gender = _resolve_anatomical_side(
-        str(entry["side_rule"]), policy, gender
+    observations: _Observations,
+    path: str,
+) -> dict[str, Any]:
+    request = observations.request
+    cycle, offset = divmod(requested_age - 1, 100)
+    entry = age_table[offset + 1]
+    anatomical_side = _resolve_anatomical_side(
+        str(entry["side_rule"]), request.laterality_policy, request.gender
     )
-    record: dict[str, Any] = {
+    if anatomical_side is None:
+        observations.unavailable_fields.append(f"{path}.anatomical_side")
+    site_id = str(entry["site_id"])
+    name = str(entry["name_zh"])
+    palace_id = entry["palace_id"]
+    if palace_id not in observations.palaces:
+        observations.unavailable_fields.append(f"{path}.palace_id")
+        palace_id = None
+    if site_id.endswith(("_left", "_right")):
+        base, _, suffix = site_id.rpartition("_")
+        old = "左" if suffix == "left" else "右"
+        if anatomical_side is None:
+            site_id = base
+            name = name.removesuffix(f"（{old}）").removeprefix(old)
+        else:
+            site_id = f"{base}_{anatomical_side}"
+            name = name.replace(old, "左" if anatomical_side == "left" else "右")
+    return {
         "age": requested_age,
-        "effective_age": effective_age,
-        "cycle_index": cycle_index,
-        "site_id": str(entry["site_id"]),
-        "name_zh": str(entry["name_zh"]),
+        "effective_age": offset + 1,
+        "cycle_index": cycle + 1,
+        "site_id": site_id,
+        "name_zh": name,
+        "source_site_id": entry["site_id"],
+        "source_name_zh": entry["name_zh"],
         "side_rule": str(entry["side_rule"]),
         "anatomical_side": anatomical_side,
         "division": str(entry["division"]),
-        "palace_id": str(entry["palace_id"]),
+        "palace_id": palace_id,
+        "source_palace_id": entry["palace_id"],
         "axis_index": entry["axis_index"],
         "verse_quote": str(entry["verse_quote"]),
         "source_ids": list(entry["source_ids"]),
     }
-    return record, missing_gender
 
 
 def _cite_rule(
@@ -220,36 +271,46 @@ def _cite_rule(
     cited_source_ids: set[str],
     rule_id: str,
     label_zh: str,
-    quote: str,
-    sids: list[str],
+    provenance: dict[str, Any],
+    *,
+    quote: str | None = None,
+    convention: str | None = None,
 ) -> None:
+    sids = provenance["source_ids"]
     cited_source_ids.update(sids)
-    citations.append(
-        {
-            "rule_id": rule_id,
-            "label_zh": label_zh,
-            "verse_quote": quote,
-            "source_ids": list(sids),
-        }
-    )
+    item: dict[str, Any] = {
+        "rule_id": rule_id,
+        "label_zh": label_zh,
+        "locator_zh": provenance["locator_zh"],
+        "evidence_type": provenance["evidence_type"],
+        "source_ids": list(sids),
+    }
+    if quote is not None:
+        item["verse_quote"] = quote
+        item["source_ids"] = list(provenance.get("quotation_source_ids", sids))
+        item["note_zh"] = provenance["note_zh"]
+    elif convention is not None:
+        item["evidence_type"] = "project_convention"
+        item["summary_zh"] = convention
+    else:
+        item["summary_zh"] = provenance["note_zh"]
+    citations.append(item)
 
 
 def _evaluate_annual_age_site(
-    request: FaceReadingRequest,
+    observations: _Observations,
     rules: dict[str, Any],
     *,
     cited_source_ids: set[str],
     classical_citations: list[dict[str, Any]],
-    warnings: list[str],
-    unavailable_fields: list[str],
     audit_trace: dict[str, Any],
 ) -> dict[str, Any] | None:
-    resolved_nominal_age: int | None = None
+    request = observations.request
+    warnings = observations.warnings
+    unavailable_fields = observations.unavailable_fields
+    resolved_nominal_age = request.resolved_nominal_age
     resolved_completed_age: int | None = None
-    if request.nominal_age is not None:
-        resolved_nominal_age = request.nominal_age
-    elif request.birth_year is not None and request.analysis_year is not None:
-        resolved_nominal_age = request.analysis_year - request.birth_year + 1
+    if request.birth_year is not None and request.analysis_year is not None:
         resolved_completed_age = _resolve_completed_age(
             request.birth_year,
             request.birth_month,
@@ -264,32 +325,27 @@ def _evaluate_annual_age_site(
     age_table = {int(row["age"]): row for row in rules["annual_age_sites"]}
     active_age = (
         resolved_completed_age
-        if request.age_system == "completed_age" and resolved_completed_age is not None
+        if request.age_system == "completed_age"
         else resolved_nominal_age
     )
+    assert active_age is not None
     if active_age < 1:
         active_age = 1
         warnings.append("周岁为 0 时按流年部位表第 1 岁起算。")
-    eff_age = ((active_age - 1) % 100) + 1
-    cycle_idx = ((active_age - 1) // 100) + 1
-    site_entry = age_table[eff_age]
-    site_record, missing_gender = _build_annual_site_record(
-        site_entry,
-        requested_age=active_age,
-        effective_age=eff_age,
-        cycle_index=cycle_idx,
-        policy=request.laterality_policy,
-        gender=request.gender,
+    site_record = _build_annual_site_record(
+        age_table, active_age, observations, "annual_age_site.current_site"
     )
-    if missing_gender:
-        unavailable_fields.append("annual_age_site.anatomical_side")
-        warnings.append(
-            "当前流年部位分左右，且 laterality_policy='male_left_female_right' 下未提供 gender，未猜测左右侧。"
-        )
+    eff_age = site_record["effective_age"]
+    cycle_idx = site_record["cycle_index"]
+    age_provenance = rules["rule_provenance"]["annual_age_sites"]
+    calendar = "农历" if request.nominal_age_basis == "lunar_new_year" else "公历"
     annual_payload: dict[str, Any] = {
         "age_system": request.age_system,
+        "nominal_age_basis": request.nominal_age_basis,
         "nominal_age": resolved_nominal_age,
         "completed_age": resolved_completed_age,
+        "evidence_type": "project_convention",
+        "method_zh": f"虚岁按{calendar}年份差加一，周岁按完整公历生日计算。周岁零岁查第一岁，百岁后循环查表。左右均以本人为准，底表名称另存。",
         "current_site": site_record,
     }
     if cycle_idx > 1:
@@ -299,8 +355,8 @@ def _evaluate_annual_age_site(
             cited_source_ids,
             "annual_age_wrap",
             "百岁复始",
-            "若问人生过百岁，颐数朝上保长生，周而复始轮于面",
-            list(site_entry["source_ids"]),
+            age_provenance,
+            convention="项目按一百岁为一个周期，以一百零一岁对应第一岁。",
         )
     if request.age_window_span > 0:
         window_items: list[dict[str, Any]] = []
@@ -308,26 +364,28 @@ def _evaluate_annual_age_site(
             w_age = active_age + offset
             if w_age < 1:
                 continue
-            w_eff = ((w_age - 1) % 100) + 1
-            w_cycle = ((w_age - 1) // 100) + 1
-            w_rec, _ = _build_annual_site_record(
-                age_table[w_eff],
-                requested_age=w_age,
-                effective_age=w_eff,
-                cycle_index=w_cycle,
-                policy=request.laterality_policy,
-                gender=request.gender,
+            w_rec = _build_annual_site_record(
+                age_table,
+                w_age,
+                observations,
+                f"annual_age_site.age_window[{len(window_items)}]",
             )
             window_items.append(w_rec)
         annual_payload["age_window"] = window_items
+    if any(path.endswith(".anatomical_side") for path in unavailable_fields):
+        warnings.append("流年部位涉及左右，未提供 gender，按当前口径无法确定本人侧别。")
+    if any(path.endswith(".palace_id") for path in unavailable_fields):
+        warnings.append(
+            "流年底表含当前十二宫未收录的宫位，仅保留底表关联，未替换为其他宫位。"
+        )
 
     _cite_rule(
         classical_citations,
         cited_source_ids,
         f"annual_age_{eff_age}",
-        f"流年{eff_age}岁·{site_entry['name_zh']}",
-        str(site_entry["verse_quote"]),
-        list(site_entry["source_ids"]),
+        f"流年{eff_age}岁·{site_record['name_zh']}",
+        age_provenance,
+        quote=site_record["verse_quote"],
     )
     audit_trace["annual_age_resolution"] = {
         "active_age": active_age,
@@ -338,100 +396,146 @@ def _evaluate_annual_age_site(
     return annual_payload
 
 
+def _division_ratios(lengths: dict[str, float]) -> tuple[dict[str, float], Fraction]:
+    exact = {key: Fraction(str(value)) for key, value in lengths.items()}
+    total = sum(exact.values())
+    ratios = {key: value / total for key, value in exact.items()}
+    equal_share = Fraction(1, len(lengths))
+    maximum = max(abs(value - equal_share) for value in ratios.values())
+    return {key: float(value) for key, value in ratios.items()}, maximum
+
+
 def _evaluate_three_divisions(
-    request: FaceReadingRequest,
+    observations: _Observations,
+    rules: dict[str, Any],
     *,
     cited_source_ids: set[str],
     classical_citations: list[dict[str, Any]],
     audit_trace: dict[str, Any],
 ) -> dict[str, Any]:
-    td = request.three_divisions
+    td = observations.request.three_divisions
     assert td is not None
-    basis: ObservationBasis = (
-        td.observation_basis
-        if td.observation_basis is not None
-        else request.observation_basis
-    )
-    sids = ["s1_shenxiang_quanbian", "s2_mayi_shenxiang"]
-    if td.upper is not None and td.middle is not None and td.lower is not None:
-        total = td.upper + td.middle + td.lower
-        r_up = round(td.upper / total, 4)
-        r_mid = round(td.middle / total, 4)
-        r_low = round(1.0 - r_up - r_mid, 4)
-        max_dev = round(
-            max(abs(r_up - 1.0 / 3.0), abs(r_mid - 1.0 / 3.0), abs(r_low - 1.0 / 3.0)),
-            4,
-        )
-        if max_dev <= _BALANCED_MAX_DEV:
-            balance = "balanced"
-            dominant = "balanced"
-        else:
-            balance = (
-                "mild_imbalance" if max_dev <= _MILD_MAX_DEV else "pronounced_imbalance"
-            )
-            raw_map = {"upper": r_up, "middle": r_mid, "lower": r_low}
-            dominant = f"{max(raw_map, key=lambda k: raw_map[k])}_dominant"
-        payload: dict[str, Any] = {
-            "ratios": {"upper": r_up, "middle": r_mid, "lower": r_low},
-            "max_deviation_from_third": max_dev,
-            "balance_grade": balance,
-            "dominant_division": dominant,
-            "observation_basis": basis,
-            "candidate_only": basis == "image_observed",
-            "confidence": td.confidence,
-            "source_ids": sids,
-        }
-        audit_trace["three_divisions_thresholds"] = {
-            "balanced_max_dev": _BALANCED_MAX_DEV,
-            "mild_max_dev": _MILD_MAX_DEV,
-        }
-    else:
-        payload = {
-            "ratios": None,
-            "max_deviation_from_third": None,
-            "balance_grade": (
-                "balanced" if td.category == "balanced" else "reported_imbalance"
-            ),
-            "dominant_division": td.category,
-            "observation_basis": basis,
-            "candidate_only": basis == "image_observed",
-            "confidence": td.confidence,
-            "source_ids": sids,
-        }
+    provenance = rules["rule_provenance"]["three_divisions"]
     _cite_rule(
         classical_citations,
         cited_source_ids,
         "three_divisions",
         "三停均等论",
-        "三停平等，富贵荣华；上停主初年，中停主中年，下停主晚年",
-        sids,
+        provenance,
     )
+    payload = observations.metadata(
+        "three_divisions.balance_grade", td.observation_basis, td.confidence
+    )
+    payload.update(
+        reported_category=td.category,
+        source_ids=list(provenance["source_ids"]),
+        ratios=None,
+        max_deviation_from_third=None,
+        dominant_division=None,
+        balance_grade=None,
+    )
+    ready = payload["reliability"] == "rule_ready"
+    if td.upper is not None and td.middle is not None and td.lower is not None:
+        lengths = {"upper": td.upper, "middle": td.middle, "lower": td.lower}
+        payload["ratios"], max_dev = _division_ratios(lengths)
+        payload["max_deviation_from_third"] = float(max_dev)
+        payload["evidence_type"] = "project_convention"
+        payload["thresholds"] = {
+            "balanced_max_dev": float(_BALANCED_MAX_DEV),
+            "mild_max_dev": float(_MILD_MAX_DEV),
+        }
+        audit_trace["three_divisions_thresholds"] = payload["thresholds"]
+        if not ready:
+            return payload
+        if max_dev <= _BALANCED_MAX_DEV:
+            payload.update(balance_grade="balanced", dominant_division="balanced")
+        else:
+            payload["balance_grade"] = (
+                "mild_imbalance" if max_dev <= _MILD_MAX_DEV else "pronounced_imbalance"
+            )
+            maximum = max(lengths.values())
+            leaders = [key for key, value in lengths.items() if value == maximum]
+            if len(leaders) == 1:
+                payload["dominant_division"] = f"{leaders[0]}_dominant"
+            else:
+                payload["dominant_candidates"] = leaders
+                observations.unavailable_fields.append(
+                    "three_divisions.dominant_division"
+                )
+                observations.warnings.append(
+                    "三停中有两段并列最长，未指定唯一偏长部位。"
+                )
+        if (
+            td.category is not None
+            and td.category != payload["dominant_division"]
+            and td.category.removesuffix("_dominant")
+            not in payload.get("dominant_candidates", ())
+        ):
+            observations.conflicts.append(
+                {
+                    "code": "three_divisions_category_mismatch",
+                    "message": "所报三停类别与长度计算结果不符，保留所报类别并单列长度计算结果。",
+                }
+            )
+    elif ready:
+        payload["balance_grade"] = (
+            "balanced" if td.category == "balanced" else "reported_imbalance"
+        )
+        payload["dominant_division"] = td.category
     return payload
 
 
 def _evaluate_face_shape(
-    request: FaceReadingRequest,
+    observations: _Observations,
     rules: dict[str, Any],
     *,
     cited_source_ids: set[str],
     classical_citations: list[dict[str, Any]],
 ) -> dict[str, Any]:
+    request = observations.request
     fg = request.face_geometry
     assert fg is not None
-    basis: ObservationBasis = (
-        fg.observation_basis
-        if fg.observation_basis is not None
-        else request.observation_basis
+    shape_payload = observations.metadata(
+        "face_shape.primary_element", fg.observation_basis, fg.confidence
     )
-    ratios: dict[str, float] | None = None
-    secondary_element: str | None = None
+    shape_payload.update(
+        primary_element=None,
+        primary_name_zh=None,
+        secondary_element=None,
+        reported_five_element_type=fg.five_element_type,
+        ratios=None,
+        source_ids=[],
+    )
+    ready = shape_payload["reliability"] == "rule_ready"
+    mapped: str | None = None
+    if fg.ten_character_type is not None:
+        ten_entry = rules["ten_character_shapes"][fg.ten_character_type]
+        shape_payload["ten_character_type"] = {
+            "id": ten_entry["id"],
+            "char_zh": ten_entry["char_zh"],
+        }
+        if ready:
+            mapped = str(ten_entry["mapped_element"])
+            shape_payload["ten_character_type"] = {
+                **ten_entry,
+                "evidence_type": "project_convention",
+            }
+    reported = {tag for tag in (fg.five_element_type, mapped) if tag is not None}
+    primary_el: str | None = fg.five_element_type or mapped
+    leaders: list[str] = []
+    width_mismatch = False
+    shape_payload["classification_method"] = (
+        "explicit_five_element"
+        if fg.five_element_type is not None
+        else "mapped_from_ten_character"
+    )
     if (
         fg.forehead_width is not None
         and fg.cheekbone_width is not None
         and fg.jaw_width is not None
         and fg.face_length is not None
     ):
-        primary_el, secondary_element, ratios = _classify_face_element(
+        scores, ratios = _score_face_geometry(
             fg.forehead_width,
             fg.cheekbone_width,
             fg.jaw_width,
@@ -439,38 +543,76 @@ def _evaluate_face_shape(
             fg.bony_prominence,
             fg.flesh_fullness,
         )
-        classification_method = "geometric_ratios"
-    elif fg.five_element_type is not None:
-        primary_el = fg.five_element_type
-        classification_method = "explicit_five_element"
-    else:
-        ten_info = rules["ten_character_shapes"][str(fg.ten_character_type)]
-        primary_el = str(ten_info["mapped_element"])
-        classification_method = "mapped_from_ten_character"
+        shape_payload.update(
+            classification_method="geometric_ratios",
+            ratios=ratios,
+            evidence_type="project_convention",
+        )
+        if not ready:
+            return shape_payload
+        if fg.ten_character_type is not None:
+            width_mismatch = {
+                "jia": fg.forehead_width <= fg.jaw_width,
+                "you": fg.jaw_width <= fg.forehead_width,
+                "shen": fg.cheekbone_width <= max(fg.forehead_width, fg.jaw_width),
+                "feng": fg.jaw_width <= fg.cheekbone_width,
+            }.get(fg.ten_character_type, False)
+        shape_payload["scores"] = scores
+        levels = sorted({s for s in scores.values() if s > 0}, reverse=True)
+        leaders = [key for key, s in scores.items() if levels and s == levels[0]]
+        shape_payload["primary_candidates"] = leaders
+        primary_el = leaders[0] if len(leaders) == 1 else None
+        if primary_el is None:
+            observations.warnings.append(
+                "五形几何评分最高分并列，未指定主形。"
+                if leaders
+                else "五形评分均为零，无法据此定形。"
+            )
+        elif len(levels) > 1:
+            seconds = [key for key, s in scores.items() if s == levels[1]]
+            shape_payload["secondary_candidates"] = seconds
+            if len(seconds) == 1:
+                shape_payload["secondary_element"] = seconds[0]
+            else:
+                observations.unavailable_fields.append("face_shape.secondary_element")
+                observations.warnings.append("五形几何评分次高分并列，未指定辅形。")
+    if not ready:
+        return shape_payload
+    if width_mismatch:
+        observations.conflicts.append(
+            {
+                "code": "ten_character_geometry_mismatch",
+                "ten_character_type": fg.ten_character_type,
+                "message": "所报十字面形的宽窄关系与输入尺寸不符，保留所报面形和几何评分，暂不定形。",
+            }
+        )
+    element_mismatch = len(reported) > 1 or bool(
+        leaders and reported.difference(leaders)
+    )
+    if element_mismatch:
+        observations.conflicts.append(
+            {
+                "code": "face_shape_mismatch",
+                "message": "所报五形、十字面形映射或几何评分之间存在分歧，保留各项依据，暂不定形。",
+            }
+        )
+    if width_mismatch or element_mismatch:
+        primary_el = None
+        shape_payload["secondary_element"] = None
+    if primary_el is None:
+        observations.unavailable_fields.append("face_shape.primary_element")
+        shape_payload["candidate_only"] = True
+        return shape_payload
 
     shape_info = rules["five_element_face_shapes"][primary_el]
-    shape_payload: dict[str, Any] = {
-        "primary_element": primary_el,
-        "primary_name_zh": str(shape_info["name_zh"]),
-        "secondary_element": secondary_element,
-        "classification_method": classification_method,
-        "ratios": ratios,
-        "geometry_rule_zh": str(shape_info["geometry_rule_zh"]),
-        "favorable_pair_zh": str(shape_info["favorable_pair_zh"]),
-        "caution_pair_zh": str(shape_info["caution_pair_zh"]),
-        "observation_basis": basis,
-        "candidate_only": basis == "image_observed",
-        "confidence": fg.confidence,
-        "source_ids": list(shape_info["source_ids"]),
-    }
-    if fg.ten_character_type is not None:
-        ten_entry = rules["ten_character_shapes"][fg.ten_character_type]
-        shape_payload["ten_character_type"] = {
-            "id": str(ten_entry["id"]),
-            "char_zh": str(ten_entry["char_zh"]),
-            "mapped_element": str(ten_entry["mapped_element"]),
-            "geometric_profile_zh": str(ten_entry["geometric_profile_zh"]),
-        }
+    shape_payload.update(
+        primary_element=primary_el,
+        primary_name_zh=shape_info["name_zh"],
+        geometry_rule_zh=shape_info["geometry_rule_zh"],
+        favorable_pair_zh=shape_info["favorable_pair_zh"],
+        caution_pair_zh=shape_info["caution_pair_zh"],
+        source_ids=list(shape_info["source_ids"]),
+    )
     if request.subject_element is not None:
         rel = five_element_relation(request.subject_element, primary_el)
         shape_payload["subject_element_relation"] = {
@@ -486,277 +628,219 @@ def _evaluate_face_shape(
         cited_source_ids,
         f"face_shape_{primary_el}",
         f"五形格局·{shape_info['name_zh']}",
-        str(shape_info["verse_quote"]),
-        list(shape_info["source_ids"]),
+        rules["rule_provenance"]["five_element_face_shapes"],
+        quote=shape_info["verse_quote"],
     )
     return shape_payload
 
 
 def _evaluate_structural_group(
-    observations: Mapping[Any, Any],
+    observations: _Observations,
+    key: str,
+    statuses: Mapping[Any, FeatureStatus],
     definitions: Mapping[str, Any],
     *,
-    flag_key: str,
     cited_source_ids: set[str],
-) -> tuple[list[dict[str, Any]], int]:
+) -> dict[str, Any]:
+    flag = "well_formed" if key == "five_officials" else "favorable"
+    path = f"palaces_and_structures.{key}"
+    group = observations.metadata(f"{path}.{flag}_count")
+    ready = group["reliability"] == "rule_ready"
     items: list[dict[str, Any]] = []
-    fav_count = 0
-    for item_id, status in observations.items():
+    for item_id, status in statuses.items():
         meta = definitions[item_id]
-        is_fav = status in _FAVORABLE_STATUSES
-        if is_fav:
-            fav_count += 1
         items.append(
             {
                 "id": item_id,
-                "name_zh": str(meta["name_zh"]),
+                "name_zh": meta["name_zh"],
                 "status": status,
-                flag_key: is_fav,
-                "role_zh": str(meta["role_zh"]),
+                flag: status in _FAVORABLE_STATUSES if ready else None,
+                "role_zh": meta["role_zh"],
                 "source_ids": list(meta["source_ids"]),
             }
         )
         cited_source_ids.update(meta["source_ids"])
-    return items, fav_count
+    group.update(
+        items=items, observed_count=len(items), evidence_type="project_convention"
+    )
+    if not ready:
+        return group
+    count = sum(item[flag] for item in items)
+    group[f"{flag}_count"] = count
+    if key == "five_officials":
+        return group
+    if len(items) < len(definitions):
+        field_name = "alignment" if key == "five_mountains" else "clarity"
+        observations.unavailable_fields.append(f"{path}.{field_name}")
+        observations.warnings.append(
+            f"{key} 仅记录 {len(items)}/{len(definitions)} 处，未综合判级。"
+        )
+    elif key == "four_rivers":
+        group["clarity"] = "clear_flowing" if count == 4 else "partial_or_caution"
+    elif count == 5:
+        group["alignment"] = "complete_facing"
+    elif statuses["central_nose"] in _FAVORABLE_STATUSES and count >= 3:
+        group["alignment"] = "partially_facing"
+    else:
+        group["alignment"] = "unbalanced_or_incomplete"
+    return group
 
 
 def _evaluate_palace_list(
-    request: FaceReadingRequest,
+    observations: _Observations,
     rules: dict[str, Any],
     *,
     cited_source_ids: set[str],
-    classical_citations: list[dict[str, Any]],
-    conflicts: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
+    request = observations.request
     assert request.palaces is not None
-    palace_catalog: dict[str, Any] = dict(rules["twelve_palaces"])
-    palace_catalog["xiang_mao"] = rules["twelfth_palace_variants"]["appearance_palace"]
+    variants = {meta["id"]: meta for meta in rules["twelfth_palace_variants"].values()}
     evaluated_palaces: list[dict[str, Any]] = []
-    for obs in request.palaces:
-        p_basis: ObservationBasis = (
-            obs.observation_basis
-            if obs.observation_basis is not None
-            else request.observation_basis
+    for index, obs in enumerate(request.palaces):
+        path = f"palaces_and_structures.palaces[{index}].assessment"
+        item = observations.metadata(path, obs.observation_basis, obs.confidence)
+        meta = observations.palaces.get(obs.palace_id) or variants[obs.palace_id]
+        item.update(
+            palace_id=obs.palace_id,
+            name_zh=meta["name_zh"],
+            status=obs.status,
+            source_ids=list(meta["source_ids"]),
         )
-        meta = palace_catalog[obs.palace_id]
-        is_fav = obs.status in _FAVORABLE_STATUSES
-        if obs.palace_id in {"fu_mu", "xiang_mao"}:
-            mismatch = (
-                request.twelfth_palace_school == "parent_palace"
-                and obs.palace_id == "xiang_mao"
-            ) or (
-                request.twelfth_palace_school == "appearance_palace"
-                and obs.palace_id == "fu_mu"
-            )
-            conflicts.append(
-                {
-                    "code": (
-                        "twelfth_palace_school_mismatch"
-                        if mismatch
-                        else "twelfth_palace_school_divergence"
-                    ),
-                    "school": request.twelfth_palace_school,
-                    "observed_palace_id": obs.palace_id,
-                    "message": (
-                        "观测宫位与所选 twelfth_palace_school 口径不一致（《神相全编》作父母宫，《麻衣神相》部分刻本作相貌宫）。"
-                        if mismatch
-                        else "第十二宫存在古本流派分歧：父母宫（《神相全编》）与相貌宫（《麻衣神相》）。"
-                    ),
-                }
-            )
-        evaluated_palaces.append(
-            {
-                "palace_id": obs.palace_id,
-                "name_zh": str(meta["name_zh"]),
-                "status": obs.status,
-                "assessment": "favorable" if is_fav else "caution",
-                "criteria_zh": str(
-                    meta["favorable_criteria_zh"]
-                    if is_fav
-                    else meta["unfavorable_criteria_zh"]
-                ),
-                "observation_basis": p_basis,
-                "candidate_only": p_basis == "image_observed",
-                "confidence": obs.confidence,
-                "source_ids": list(meta["source_ids"]),
-            }
-        )
+        if (
+            observations.palace_available(obs.palace_id, path)
+            and item["reliability"] == "rule_ready"
+        ):
+            is_fav = obs.status in _FAVORABLE_STATUSES
+            item["assessment"] = "favorable" if is_fav else "caution"
+            item["criteria_zh"] = meta[
+                "favorable_criteria_zh" if is_fav else "unfavorable_criteria_zh"
+            ]
+        evaluated_palaces.append(item)
         cited_source_ids.update(meta["source_ids"])
-    _cite_rule(
-        classical_citations,
-        cited_source_ids,
-        "twelve_palaces",
-        "面相十二宫",
-        "命宫印堂、财帛鼻准、兄弟眉毛、田宅眼睑、父母日月角（或总论相貌宫）",
-        ["s1_shenxiang_quanbian", "s2_mayi_shenxiang"],
-    )
     return evaluated_palaces
 
 
 def _evaluate_palaces_and_structures(
-    request: FaceReadingRequest,
+    observations: _Observations,
     rules: dict[str, Any],
     *,
     cited_source_ids: set[str],
     classical_citations: list[dict[str, Any]],
-    conflicts: list[dict[str, Any]],
 ) -> dict[str, Any]:
+    request = observations.request
     twelfth_meta = rules["twelfth_palace_variants"][request.twelfth_palace_school]
+    cited_source_ids.update(twelfth_meta["source_ids"])
     structures: dict[str, Any] = {
         "twelfth_palace_school": request.twelfth_palace_school,
         "twelfth_palace_definition": {
-            "id": str(twelfth_meta["id"]),
-            "name_zh": str(twelfth_meta["name_zh"]),
-            "school_note_zh": str(twelfth_meta["school_note_zh"]),
+            "id": twelfth_meta["id"],
+            "name_zh": twelfth_meta["name_zh"],
+            "evidence_type": twelfth_meta["evidence_type"],
+            "school_note_zh": twelfth_meta["school_note_zh"],
             "source_ids": list(twelfth_meta["source_ids"]),
         },
     }
     if request.palaces is not None:
         structures["palaces"] = _evaluate_palace_list(
-            request,
+            observations,
             rules,
             cited_source_ids=cited_source_ids,
-            classical_citations=classical_citations,
-            conflicts=conflicts,
         )
-
-    if request.five_mountains is not None:
-        m_items, fav_count = _evaluate_structural_group(
-            request.five_mountains,
-            rules["five_mountains"],
-            flag_key="favorable",
-            cited_source_ids=cited_source_ids,
-        )
-        central_ok = request.five_mountains.get("central_nose") in _FAVORABLE_STATUSES
-        alignment = (
-            "complete_facing"
-            if len(m_items) == 5 and fav_count == 5
-            else (
-                "partially_facing"
-                if central_ok and fav_count >= 3
-                else "unbalanced_or_incomplete"
-            )
-        )
-        structures["five_mountains"] = {
-            "alignment": alignment,
-            "favorable_count": fav_count,
-            "observed_count": len(m_items),
-            "items": m_items,
-        }
         _cite_rule(
             classical_citations,
             cited_source_ids,
-            "five_mountains",
-            "五岳朝拱",
-            "五岳俱朝，中岳独尊，四岳相衬",
-            ["s1_shenxiang_quanbian"],
+            "twelve_palaces",
+            "面相十二宫",
+            rules["rule_provenance"]["twelfth_palace_variants"],
         )
 
-    if request.four_rivers is not None:
-        r_items, r_fav = _evaluate_structural_group(
-            request.four_rivers,
-            rules["four_rivers"],
-            flag_key="favorable",
+    for key, statuses, label in (
+        ("five_mountains", request.five_mountains, "五岳朝拱"),
+        ("four_rivers", request.four_rivers, "四渎流通"),
+        ("five_officials", request.five_officials, "五官总论"),
+    ):
+        if statuses is None:
+            continue
+        structures[key] = _evaluate_structural_group(
+            observations,
+            key,
+            statuses,
+            rules[key],
             cited_source_ids=cited_source_ids,
         )
-        structures["four_rivers"] = {
-            "clarity": (
-                "clear_flowing"
-                if len(r_items) == 4 and r_fav == 4
-                else "partial_or_caution"
-            ),
-            "favorable_count": r_fav,
-            "observed_count": len(r_items),
-            "items": r_items,
-        }
         _cite_rule(
             classical_citations,
             cited_source_ids,
-            "four_rivers",
-            "四渎流通",
-            "耳为江、目为河、口为淮、鼻为济，渎欲清深",
-            ["s1_shenxiang_quanbian"],
+            key,
+            label,
+            rules["rule_provenance"][key],
         )
-
-    if request.five_officials is not None:
-        o_items, well_formed = _evaluate_structural_group(
-            request.five_officials,
-            rules["five_officials"],
-            flag_key="well_formed",
-            cited_source_ids=cited_source_ids,
-        )
-        structures["five_officials"] = {
-            "well_formed_count": well_formed,
-            "observed_count": len(o_items),
-            "items": o_items,
-        }
-        _cite_rule(
-            classical_citations,
-            cited_source_ids,
-            "five_officials",
-            "五官总论",
-            "耳采听、眉保寿、眼监察、鼻审辨、口出纳",
-            ["s1_shenxiang_quanbian"],
-        )
-
     return structures
 
 
 def _evaluate_complexion_timing(
-    request: FaceReadingRequest,
+    observations: _Observations,
     rules: dict[str, Any],
     *,
     cited_source_ids: set[str],
     classical_citations: list[dict[str, Any]],
-    warnings: list[str],
-    unavailable_fields: list[str],
 ) -> dict[str, Any]:
+    request = observations.request
     cx = request.complexion
     assert cx is not None
-    c_basis: ObservationBasis = (
-        cx.observation_basis
-        if cx.observation_basis is not None
-        else request.observation_basis
-    )
     cx_rules = rules["complexion_rules"]
-    season_code: str | None = cx.season
-    season_meta: dict[str, Any] = {"method": "explicit"}
-    if season_code is None and (
-        request.analysis_year is not None
-        and request.analysis_month is not None
-        and request.analysis_day is not None
-    ):
-        season_code, season_meta = _resolve_solar_term_season(
-            date(request.analysis_year, request.analysis_month, request.analysis_day)
-        )
     color_info = cx_rules["color_elements"][cx.color]
     color_el = str(color_info["element"])
-    iq = request.image_quality
-    imaging_unreliable = c_basis == "image_observed" and (
-        iq is None
-        or iq.beauty_filter_detected is True
-        or iq.lighting_calibrated is not True
-    )
     cx_payload: dict[str, Any] = {
+        **observations.metadata(
+            "complexion_timing.luster_assessment",
+            cx.observation_basis,
+            cx.confidence,
+            require_calibration=True,
+        ),
         "color": cx.color,
         "color_name_zh": str(color_info["name_zh"]),
         "color_element": color_el,
         "luster": cx.luster,
         "target_palace": cx.target_palace,
-        "observation_basis": c_basis,
-        "candidate_only": c_basis == "image_observed",
-        "reliability": (
-            "unreliable_due_to_imaging" if imaging_unreliable else "rule_ready"
-        ),
-        "season_resolution": season_meta,
-        "confidence": cx.confidence,
+        "evidence_type": "project_convention",
         "source_ids": list(cx_rules["source_ids"]),
     }
-    if imaging_unreliable:
-        unavailable_fields.append("complexion_timing.verified_diagnosis")
-        warnings.append(
-            "气色观测来自未校色或存在美颜滤镜风险的图像，仅作候选提示，不作为可靠气色定断。"
+    if cx_payload["reliability"] == "unreliable_due_to_imaging":
+        observations.unavailable_fields.append("complexion_timing.verified_diagnosis")
+    if cx.target_palace and not observations.palace_available(
+        cx.target_palace, "complexion_timing.luster_assessment"
+    ):
+        cx_payload.update(reliability="incompatible_palace", candidate_only=True)
+    season_code: str | None = cx.season
+    season_meta: dict[str, Any] = {
+        "method": "explicit" if season_code else "unavailable"
+    }
+    if (
+        request.analysis_year is not None
+        and request.analysis_month is not None
+        and request.analysis_day is not None
+    ):
+        calendar_season, calendar_meta = _resolve_solar_term_season(
+            date(request.analysis_year, request.analysis_month, request.analysis_day)
         )
+        if season_code is None:
+            season_code, season_meta = calendar_season, calendar_meta
+        else:
+            season_meta.update(
+                calendar_season=calendar_season, calendar_resolution=calendar_meta
+            )
+            if season_code != calendar_season:
+                cx_payload["candidate_only"] = True
+                observations.conflicts.append(
+                    {
+                        "code": "complexion_season_mismatch",
+                        "explicit_season": season_code,
+                        "calendar_season": calendar_season,
+                        "message": "指定季节与分析日期按节气推得的季节不同，气色结果按指定季节计算。",
+                    }
+                )
+    cx_payload["season_resolution"] = season_meta
     if season_code is not None:
         season_info = cx_rules["season_elements"][season_code]
         season_el = str(season_info["element"])
@@ -766,21 +850,22 @@ def _evaluate_complexion_timing(
         cx_payload["seasonal_element"] = season_el
         cx_payload["classical_season_color_zh"] = str(season_info["classical_color_zh"])
         cx_payload["five_element_state"] = state_code
-        cx_payload["state_note_zh"] = str(
-            cx_rules["seasonal_state_notes_zh"][state_code]
-        )
-        if cx.luster == "dull_dark":
-            cx_payload["luster_assessment"] = "weakened_or_caution"
-        elif cx.luster == "luminous" and state_code in {
-            "wang_prosperous",
-            "xiang_supported",
-        }:
-            cx_payload["luster_assessment"] = "auspicious_bright"
-        else:
-            cx_payload["luster_assessment"] = "neutral_or_mixed"
+        if cx_payload["reliability"] == "rule_ready":
+            cx_payload["state_note_zh"] = cx_rules["seasonal_state_notes_zh"][
+                state_code
+            ]
+            if cx.luster == "dull_dark":
+                cx_payload["luster_assessment"] = "weakened_or_caution"
+            elif cx.luster == "luminous" and state_code in {
+                "wang_prosperous",
+                "xiang_supported",
+            }:
+                cx_payload["luster_assessment"] = "auspicious_bright"
+            else:
+                cx_payload["luster_assessment"] = "neutral_or_mixed"
     else:
-        unavailable_fields.append("complexion_timing.season")
-        warnings.append(
+        observations.unavailable_fields.append("complexion_timing.season")
+        observations.warnings.append(
             "未提供 complexion.season 或完整 analysis_year/month/day，无法判定四时五行旺相休囚死。"
         )
     _cite_rule(
@@ -788,8 +873,8 @@ def _evaluate_complexion_timing(
         cited_source_ids,
         "complexion_seasons",
         "四时气色旺相",
-        str(cx_rules["verse_quote"]),
-        list(cx_rules["source_ids"]),
+        rules["rule_provenance"]["complexion_rules"],
+        quote=cx_rules["verse_quote"],
     )
     return cx_payload
 
@@ -797,12 +882,14 @@ def _evaluate_complexion_timing(
 def evaluate_face_reading(request: FaceReadingRequest) -> dict[str, Any]:
     """Evaluate classical physiognomy rules deterministically from structured inputs."""
     rules = load_face_rules()
-    source_registry: dict[str, Any] = rules["sources"]
+    twelfth = rules["twelfth_palace_variants"][request.twelfth_palace_school]
+    palaces = {
+        key: meta for key, meta in rules["twelve_palaces"].items() if key != "fu_mu"
+    }
+    palaces[twelfth["id"]] = twelfth
     cited_source_ids: set[str] = set()
     classical_citations: list[dict[str, Any]] = []
-    conflicts: list[dict[str, Any]] = []
-    warnings: list[str] = []
-    unavailable_fields: list[str] = []
+    observations = _Observations(request, palaces)
     computed_sections: list[str] = []
     audit_trace: dict[str, Any] = {}
 
@@ -816,17 +903,16 @@ def evaluate_face_reading(request: FaceReadingRequest) -> dict[str, Any]:
             "laterality_policy": request.laterality_policy,
             "twelfth_palace_school": request.twelfth_palace_school,
             "age_system": request.age_system,
+            "nominal_age_basis": request.nominal_age_basis,
             "default_observation_basis": request.observation_basis,
         },
     }
 
     annual_payload = _evaluate_annual_age_site(
-        request,
+        observations,
         rules,
         cited_source_ids=cited_source_ids,
         classical_citations=classical_citations,
-        warnings=warnings,
-        unavailable_fields=unavailable_fields,
         audit_trace=audit_trace,
     )
     if annual_payload is not None:
@@ -835,16 +921,39 @@ def evaluate_face_reading(request: FaceReadingRequest) -> dict[str, Any]:
 
     if request.three_divisions is not None:
         result["three_divisions"] = _evaluate_three_divisions(
-            request,
+            observations,
+            rules,
             cited_source_ids=cited_source_ids,
             classical_citations=classical_citations,
             audit_trace=audit_trace,
         )
         computed_sections.append("three_divisions")
 
+    if request.five_eyes is not None:
+        eyes = request.five_eyes
+        provenance = rules["rule_provenance"]["five_eyes"]
+        _cite_rule(
+            classical_citations,
+            cited_source_ids,
+            "five_eyes",
+            "五眼横向比例",
+            provenance,
+        )
+        measurement = observations.metadata(
+            "five_eyes.max_deviation_from_fifth",
+            eyes.observation_basis,
+            eyes.confidence,
+        )
+        measurement["ratios"], deviation = _division_ratios(eyes.widths)
+        measurement["evidence_type"] = provenance["evidence_type"]
+        if measurement["reliability"] == "rule_ready":
+            measurement["max_deviation_from_fifth"] = float(deviation)
+        result["five_eyes"] = measurement
+        computed_sections.append("five_eyes")
+
     if request.face_geometry is not None:
         result["face_shape"] = _evaluate_face_shape(
-            request,
+            observations,
             rules,
             cited_source_ids=cited_source_ids,
             classical_citations=classical_citations,
@@ -861,55 +970,57 @@ def evaluate_face_reading(request: FaceReadingRequest) -> dict[str, Any]:
         )
     ):
         result["palaces_and_structures"] = _evaluate_palaces_and_structures(
-            request,
+            observations,
             rules,
             cited_source_ids=cited_source_ids,
             classical_citations=classical_citations,
-            conflicts=conflicts,
         )
         computed_sections.append("palaces_and_structures")
 
     if request.complexion is not None:
         result["complexion_timing"] = _evaluate_complexion_timing(
-            request,
+            observations,
             rules,
             cited_source_ids=cited_source_ids,
             classical_citations=classical_citations,
-            warnings=warnings,
-            unavailable_fields=unavailable_fields,
         )
         computed_sections.append("complexion_timing")
 
-    if request.include_reference_tables:
-        cited_source_ids.update(
-            ["s1_shenxiang_quanbian", "s2_mayi_shenxiang", "s3_liuzhuang_xiangfa"]
-        )
-
     result["reference_tables"] = {
+        "rule_provenance": rules["rule_provenance"],
+        "five_element_face_shapes": rules["five_element_face_shapes"],
+        "ten_character_shapes": rules["ten_character_shapes"],
+        "complexion_rules": rules["complexion_rules"],
         "thirteen_axis_sites": rules["thirteen_axis_sites"],
-        "twelve_palaces": rules["twelve_palaces"],
+        "twelve_palaces": palaces,
         "twelfth_palace_variants": rules["twelfth_palace_variants"],
         "five_mountains": rules["five_mountains"],
         "four_rivers": rules["four_rivers"],
         "five_officials": rules["five_officials"],
     }
     result["classical_citations"] = classical_citations
-    result["sources"] = collect_sources(source_registry, cited_source_ids)
-    result["conflicts"] = conflicts
-    result["warnings"] = warnings
-    result["status"] = "partial" if unavailable_fields else "complete"
-    if unavailable_fields:
-        result["unavailable_fields"] = unavailable_fields
+    result["conflicts"] = observations.conflicts
+    result["warnings"] = observations.warnings
+    result["status"] = (
+        "partial"
+        if observations.unavailable_fields or observations.conflicts
+        else "complete"
+    )
+    if observations.unavailable_fields:
+        result["unavailable_fields"] = observations.unavailable_fields
     result["coverage"] = {
         "computed_sections": computed_sections,
         "reference_tables_requested": request.include_reference_tables,
-        "cited_source_count": len(cited_source_ids),
     }
     result["engine"] = ENGINE_ID
     result["audit_details"] = {
         "ruleset_id": str(rules["ruleset_id"]),
         "bundle_version": str(rules["bundle_version"]),
         "trace": audit_trace,
-        "full_sources": collect_full_sources(source_registry, cited_source_ids),
     }
-    return result
+    return finalize_reading(
+        result,
+        rules,
+        cited_source_ids,
+        include_reference_tables=request.include_reference_tables,
+    )

@@ -60,7 +60,10 @@ def test_face_laterality_male_left_female_right_and_missing_gender_partial() -> 
     unknown_gender = evaluate_face_reading(FaceReadingRequest(nominal_age=17))
     assert unknown_gender["status"] == "partial"
     assert unknown_gender["annual_age_site"]["current_site"]["anatomical_side"] is None
-    assert "annual_age_site.anatomical_side" in unknown_gender["unavailable_fields"]
+    assert (
+        "annual_age_site.current_site.anatomical_side"
+        in unknown_gender["unavailable_fields"]
+    )
 
 
 def test_three_divisions_normalization_and_thresholds() -> None:

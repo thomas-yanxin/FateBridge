@@ -212,7 +212,7 @@ def execute_with_receipt(
                 )
             if result_is_error(service_result):
                 return _attach_failure_replay_metadata(service_result)
-            result = public_payload(service_result)
+            result = public_payload(service_result, output_model=spec.output_model)
             if cache_key is not None and business_cache is not None:
                 business_cache[cache_key] = (
                     result,

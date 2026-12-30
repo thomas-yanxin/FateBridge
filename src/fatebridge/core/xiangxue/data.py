@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from functools import lru_cache
 from importlib.resources import files
 from typing import Any
@@ -99,9 +100,7 @@ def collect_sources(
     """Return compact sorted source metadata entries for all cited source IDs."""
     items: list[dict[str, str]] = []
     for sid in sorted(source_ids):
-        entry = source_registry.get(sid)
-        if not isinstance(entry, dict):
-            continue
+        entry = source_registry[sid]
         items.append(
             {
                 "id": str(entry["id"]),
@@ -112,14 +111,21 @@ def collect_sources(
     return items
 
 
-def collect_full_sources(
-    source_registry: dict[str, Any], source_ids: set[str]
-) -> list[dict[str, str]]:
-    """Return full bibliographic entries for all cited source IDs."""
-    items: list[dict[str, str]] = []
-    for sid in sorted(source_ids):
-        entry = source_registry.get(sid)
-        if not isinstance(entry, dict):
-            continue
-        items.append({str(k): str(v) for k, v in entry.items()})
-    return items
+def finalize_reading(
+    result: dict[str, Any],
+    rules: dict[str, Any],
+    cited_source_ids: set[str],
+    *,
+    include_reference_tables: bool,
+) -> dict[str, Any]:
+    """Keep the reference bibliography independent of the optional view projection."""
+    registry = rules["sources"]
+    visible_ids = set(registry) if include_reference_tables else cited_source_ids
+    result["sources"] = collect_sources(registry, visible_ids)
+    result["coverage"]["cited_source_count"] = len(result["sources"])
+    result["audit_details"].update(
+        full_sources=[registry[sid] for sid in sorted(registry)],
+        full_sources_scope="rule_bundle",
+        applied_source_ids=sorted(cited_source_ids),
+    )
+    return deepcopy(result)

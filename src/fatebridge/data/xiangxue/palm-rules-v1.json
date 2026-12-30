@@ -1,61 +1,140 @@
 {
-  "bundle_version": "1.0.0",
+  "bundle_version": "1.2.0",
   "ruleset_id": "xiangxue_palm_classical_v1",
   "sources": {
     "p1_shenxiang_quanbian_zhang": {
       "id": "p1_shenxiang_quanbian_zhang",
-      "title_zh": "神相全编（相掌与八卦）",
-      "author_or_editor": "托名宋·陈抟秘传，明·袁忠彻订正",
-      "edition_or_collection": "钦定古今图书集成·博物汇编·艺术典·相术部（维基文库公有领域底本）",
-      "url": "https://zh.wikisource.org/wiki/欽定古今圖書集成/博物彙編/藝術典/相術部彙考一",
+      "title_zh": "神相全编十",
+      "author_or_editor": "《钦定古今图书集成》编者辑录",
+      "edition_or_collection": "《钦定古今图书集成·博物汇编·艺术典》卷640，维基文库简体转录，修订号1942603",
+      "url": "https://zh.wikisource.org/zh-hans/欽定古今圖書集成/博物彙編/藝術典/第640卷",
       "license_or_status": "public_domain",
-      "scope": "相掌要诀、掌八卦九宫明堂、天地人三才纹"
+      "scope": "《根基所属》论掌八卦与明堂。《相三主》分巽、离、坤，《相三才》论三大纹。另见《玉柱纹》《川字纹》。"
     },
     "p2_mayi_shenxiang_zhang": {
       "id": "p2_mayi_shenxiang_zhang",
-      "title_zh": "麻衣神相（相掌篇）",
-      "author_or_editor": "托名宋·麻衣道者",
-      "edition_or_collection": "古籍公有领域文本",
-      "url": "https://zh.wikisource.org/wiki/麻衣相法",
+      "title_zh": "新刊校正增释合并麻衣先生人相编",
+      "author_or_editor": "明·陆位崇校编",
+      "edition_or_collection": "识典古籍 NA09052 卷三",
+      "url": "https://www.shidianguji.com/book/NA09052/chapter/1m584rm7p31ny",
       "license_or_status": "public_domain",
-      "scope": "掌形厚薄、三才主纹与气色总诀"
+      "scope": "《论手》及玉柱文、川字文等条供术语对照。川字文说五指，本项目川字掌另按三条主纹定义。"
     },
     "p3_xiangli_hengzhen": {
       "id": "p3_xiangli_hengzhen",
       "title_zh": "相理衡真",
-      "author_or_editor": "清·陈钊",
-      "edition_or_collection": "古籍公有领域文本",
-      "url": "https://zh.wikisource.org/wiki/相理衡真",
-      "license_or_status": "public_domain",
-      "scope": "五行手型、掌纹格局与指纹斗箕参考"
+      "author_or_editor": "秦慎安校勘",
+      "edition_or_collection": "文明书局，1925 年，国家图书馆 NLC416-13jh001904-46790",
+      "url": "https://commons.wikimedia.org/wiki/File:NLC416-13jh001904-46790_相理衡真.pdf",
+      "license_or_status": "bibliographic_reference_only",
+      "scope": "仅核书目与卷八目录《指法总论》《掌三才论》《掌中八卦图》等。未据此核实五行手型、复合纹或斗箕表。"
     },
     "p4_cheiro_1897": {
       "id": "p4_cheiro_1897",
       "title_zh": "Cheiro's Language of the Hand",
       "author_or_editor": "Cheiro (Louis Hamon)",
-      "edition_or_collection": "1897 edition, public domain",
-      "url": "https://archive.org/details/cheiroslanguageo00chei",
+      "edition_or_collection": "约1898年，第九版，The Emerald Tablet 据 cheiroslanguageo00chei_1 转录。p4_cheiro_1897 为历史标识。",
+      "url": "https://theemeraldtablet.com/books/cheiro-language-of-the-hand-1898/",
       "license_or_status": "public_domain",
-      "scope": "Seven hand types, mounts, and Fate/Life line timing anchors (Fate x Head=35, Fate x Heart=50-55)"
+      "scope": "第一部第1至8章为七手型，第15章及图 XII 为掌丘。第二部第26章第142至143页图XXIII举命运线21、35、49岁。项目比例表另定。"
     },
     "p5_benham_1900": {
       "id": "p5_benham_1900",
       "title_zh": "The Laws of Scientific Hand Reading",
       "author_or_editor": "William G. Benham",
-      "edition_or_collection": "1900 edition, public domain",
-      "url": "https://archive.org/details/lawsofscientific00benh",
+      "edition_or_collection": "Chest of Books 转录，网站标作1901年，未核初版版影。p5_benham_1900 为历史标识。",
+      "url": "https://mail.chestofbooks.com/new-age/palmistry/Hand-Reading/The-Age-Of-The-Subject-Age-As-Indicated-On-The-Lines-Continued.html",
       "license_or_status": "public_domain",
-      "scope": "Mounts, lines, and life-phase timing calibration disclaimer"
+      "scope": "第二部第4章图21附文按正常交点分土星线，腕线、智慧线、感情线、中指根依次为0、30、45、70岁。交点异常须重新量取。另见第一部第18章掌丘。"
     },
     "p6_gettings_1965": {
       "id": "p6_gettings_1965",
-      "title_zh": "The Book of the Hand",
+      "title_zh": "The Book of the Hand: An Illustrated History of Palmistry",
       "author_or_editor": "Fred Gettings",
-      "edition_or_collection": "1965 (bibliographic attribution only; no copyrighted text reproduced)",
-      "url": "https://openlibrary.org/works/OL15808652W/The_Book_of_the_Hand",
+      "edition_or_collection": "Hamlyn，1965 年。Google Books 书目 wVAlAQAAIAAJ。",
+      "url": "https://books.google.com/books/about/The_Book_of_the_Hand.html?id=wVAlAQAAIAAJ",
       "license_or_status": "bibliographic_reference_only",
-      "scope": "Geometric 2x2 four-element palm-aspect and finger-to-palm ratio taxonomy"
+      "scope": "仅核出版信息。未见能支持项目四元素分类或比例阈值的原书页。"
     }
+  },
+  "rule_provenance": {
+    "palm_trigrams_and_mounts": {
+      "evidence_type": "project_convention",
+      "locator_zh": "卷640《根基所属》、Cheiro 第一部第15章及 Benham 第一部第18章",
+      "note_zh": "八卦及明堂参照相书。洛书数、掌区划分、中西对应与主题合并由项目整理，海王星丘为项目用名。",
+      "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897", "p5_benham_1900"]
+    },
+    "western_mounts": {
+      "evidence_type": "paraphrase",
+      "locator_zh": "Cheiro 第一部第15章，图 XII The Mounts of the Hand",
+      "note_zh": "按 Cheiro 图 XII 标出八处掌丘与火星平原。图中两处 Mars 按位置区分，中文名为项目译名。与掌中八卦分别记录。",
+      "source_ids": ["p4_cheiro_1897"]
+    },
+    "trigram_layout_variants": {
+      "evidence_type": "project_convention",
+      "locator_zh": "palm-rules-v1.json 中的 trigram_layout_variants",
+      "note_zh": "可选布局按项目定义，乾与坎在此布局下共用海王星丘。",
+      "source_ids": []
+    },
+    "western_four_element_thresholds": {
+      "evidence_type": "project_convention",
+      "locator_zh": "palm-rules-v1.json 中的 western_four_element_thresholds",
+      "note_zh": "掌长宽比 1.08、中指掌长比 0.85 及临界区间均由项目设定，未经样本标定。",
+      "source_ids": []
+    },
+    "western_four_element_hands": {
+      "evidence_type": "project_convention",
+      "locator_zh": "palm-rules-v1.json 中的 western_four_element_hands",
+      "note_zh": "项目按掌形、指长组合四型并整理象征义。Gettings 仅为相关书目。",
+      "source_ids": ["p6_gettings_1965"]
+    },
+    "chinese_five_element_hands": {
+      "evidence_type": "project_convention",
+      "locator_zh": "palm-rules-v1.json 中的 chinese_five_element_hands",
+      "note_zh": "项目整理五行手型和象征义。《麻衣先生人相编》卷三《论手》供对读，《相理衡真》卷八仅供查目。",
+      "source_ids": ["p2_mayi_shenxiang_zhang", "p3_xiangli_hengzhen"]
+    },
+    "cheiro_seven_hand_types": {
+      "evidence_type": "paraphrase",
+      "locator_zh": "Cheiro 第一部第1章第25至26页及第2至8章",
+      "note_zh": "七型分类和名称据原书转述，中文特征摘要与自动判别条件由项目整理。",
+      "source_ids": ["p4_cheiro_1897"]
+    },
+    "major_lines": {
+      "evidence_type": "project_convention",
+      "locator_zh": "卷640《相三才》《玉柱纹》及 Cheiro 第二部第5、7、10至13、16章，Benham 第二部第9、11、12章",
+      "note_zh": "掌纹中西名称对应、走向和主题由项目整理。三才纹名称不能单独证明与三条西式主纹逐一等同。",
+      "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897", "p5_benham_1900"]
+    },
+    "compound_patterns": {
+      "evidence_type": "project_convention",
+      "locator_zh": "palm-rules-v1.json 中的 compound_patterns",
+      "note_zh": "组合条件及象征义由项目整理。卷640《川字纹》指五指纹样，不能据此推出三主纹起点分离。",
+      "source_ids": []
+    },
+    "line_timing_anchors": {
+      "evidence_type": "project_convention",
+      "locator_zh": "palm-rules-v1.json 中的 line_timing_anchors",
+      "note_zh": "两组固定比例表、年龄与窗口由项目设定。另列的土星线交点法转述 Benham 第二部第4章图21，测量和插值由项目规定。",
+      "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897", "p5_benham_1900"]
+    },
+    "fingerprint_whorl_table": {
+      "evidence_type": "project_convention",
+      "locator_zh": "palm-rules-v1.json 中的 fingerprint_whorl_table",
+      "note_zh": "项目只在十指齐全且均为斗、箕时按斗数列出组合。象征义为项目整理，未核得对应古籍歌诀。",
+      "source_ids": []
+    }
+  },
+  "western_mounts": {
+    "jupiter": {"name_zh": "木星丘", "anatomical_zone_zh": "食指根部下方"},
+    "saturn": {"name_zh": "土星丘", "anatomical_zone_zh": "中指根部下方"},
+    "sun": {"name_zh": "太阳丘", "anatomical_zone_zh": "无名指根部下方"},
+    "mercury": {"name_zh": "水星丘", "anatomical_zone_zh": "小指根部下方"},
+    "venus": {"name_zh": "金星丘", "anatomical_zone_zh": "拇指根部大鱼际"},
+    "luna": {"name_zh": "月丘", "anatomical_zone_zh": "小指侧掌外下部近腕处"},
+    "mars_lower": {"name_zh": "第一火星丘", "anatomical_zone_zh": "虎口下方，木星丘与金星丘之间"},
+    "mars_upper": {"name_zh": "第二火星丘", "anatomical_zone_zh": "掌外侧中部，水星丘与月丘之间"},
+    "plain_of_mars": {"name_zh": "火星平原", "anatomical_zone_zh": "手掌中央偏下"}
   },
   "palm_trigrams_and_mounts": {
     "qian": {
@@ -75,12 +154,12 @@
       "trigram_zh": "坎",
       "luoshu_number": 1,
       "element": "water",
-      "earthly_branches_zh": "子",
+      "earthly_branches_zh": "子丑",
       "western_mount_id": "neptune",
       "western_mount_zh": "海王星丘",
       "anatomical_zone_zh": "掌根正中近腕线处",
-      "domain_zh": "祖基、肾气与先天根基",
-      "source_ids": ["p1_shenxiang_quanbian_zhang", "p5_benham_1900"]
+      "domain_zh": "海门、根基",
+      "source_ids": ["p1_shenxiang_quanbian_zhang"]
     },
     "gen": {
       "trigram_id": "gen",
@@ -125,7 +204,7 @@
       "element": "fire",
       "earthly_branches_zh": "午",
       "western_mount_id": "saturn",
-      "western_mount_zh": "土星丘（兼太阳丘）",
+      "western_mount_zh": "土星丘",
       "anatomical_zone_zh": "中指根部下方（掌上正中）",
       "domain_zh": "官禄名誉、责任与自律",
       "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]
@@ -139,7 +218,7 @@
       "western_mount_id": "mercury",
       "western_mount_zh": "水星丘",
       "anatomical_zone_zh": "小指根部下方",
-      "domain_zh": "母辈、子女、口才与商贸机敏",
+      "domain_zh": "福德、父母、口才与商贸机敏",
       "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]
     },
     "dui": {
@@ -151,7 +230,7 @@
       "western_mount_id": "mars_upper",
       "western_mount_zh": "第二火星丘",
       "anatomical_zone_zh": "掌外侧中部（水星丘与月丘之间）",
-      "domain_zh": "口舌交际、韧性与冷静应变",
+      "domain_zh": "子息、交际、韧性与冷静应变",
       "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]
     },
     "mingtang": {
@@ -169,15 +248,17 @@
   },
   "trigram_layout_variants": {
     "kan_wrist_qian_radial": {
-      "note_zh": "部分传统手相与西洋融合派将乾位邻近腕部桡侧（拇指侧掌根）或与月丘位置存在对调争议，需在报告中显式标注。",
+      "note_zh": "项目变体将乾移至桡侧掌根，与坎共用海王星丘名称，艮限于大鱼际中下部。",
       "overrides": {
         "qian": {
-          "anatomical_zone_zh": "掌根偏桡侧（邻近坎宫与拇指根外缘，古法异说）",
-          "western_mount_id": "neptune"
+          "anatomical_zone_zh": "掌根偏桡侧（邻近坎宫与拇指根外缘）",
+          "western_mount_id": "neptune",
+          "western_mount_zh": "海王星丘"
         },
         "gen": {
-          "anatomical_zone_zh": "大鱼际中下部（仅取金星丘内侧局部，古法异说）",
-          "western_mount_id": "venus"
+          "anatomical_zone_zh": "大鱼际中下部（金星丘内侧局部）",
+          "western_mount_id": "venus",
+          "western_mount_zh": "金星丘"
         }
       }
     }
@@ -194,36 +275,40 @@
       "name_zh": "土型手",
       "rule_zh": "方掌（长宽比小于阈值）且短指（中指掌长比小于阈值）",
       "traits_zh": "务实稳重、重执行与物质根基",
-      "source_ids": ["p6_gettings_1965"]
+      "evidence_type": "project_convention",
+      "source_ids": []
     },
     "air": {
       "element": "air",
       "name_zh": "风型手",
       "rule_zh": "方掌（长宽比小于阈值）且长指（中指掌长比大于等于阈值）",
       "traits_zh": "重思考分析、沟通与观念表达",
-      "source_ids": ["p6_gettings_1965"]
+      "evidence_type": "project_convention",
+      "source_ids": []
     },
     "fire": {
       "element": "fire",
       "name_zh": "火型手",
       "rule_zh": "长掌（长宽比大于等于阈值）且短指（中指掌长比小于阈值）",
       "traits_zh": "直觉敏捷、行动力强、热情外向",
-      "source_ids": ["p6_gettings_1965"]
+      "evidence_type": "project_convention",
+      "source_ids": []
     },
     "water": {
       "element": "water",
       "name_zh": "水型手",
       "rule_zh": "长掌（长宽比大于等于阈值）且长指（中指掌长比大于等于阈值）",
       "traits_zh": "感受细腻、富共情与审美创造力",
-      "source_ids": ["p6_gettings_1965"]
+      "evidence_type": "project_convention",
+      "source_ids": []
     }
   },
   "chinese_five_element_hands": {
-    "metal": {"element": "metal", "name_zh": "金型手", "rule_zh": "掌方指直、骨肉匀停、指端方平", "traits_zh": "果断守序、讲求原则", "source_ids": ["p3_xiangli_hengzhen"]},
-    "wood": {"element": "wood", "name_zh": "木型手", "rule_zh": "掌修长偏瘦、指节分明（多结）", "traits_zh": "思辨审慎、重艺文与理法", "source_ids": ["p3_xiangli_hengzhen"]},
-    "water": {"element": "water", "name_zh": "水型手", "rule_zh": "掌厚圆润、指柔带锥、皮润丰肉", "traits_zh": "灵活敏悟、善于变通", "source_ids": ["p3_xiangli_hengzhen"]},
-    "fire": {"element": "fire", "name_zh": "火型手", "rule_zh": "掌长指尖、指基偏阔、锋锐显筋", "traits_zh": "急锐有魄力、重目标推动", "source_ids": ["p3_xiangli_hengzhen"]},
-    "earth": {"element": "earth", "name_zh": "土型手", "rule_zh": "掌宽厚方实、指短有力、肉厚坚实", "traits_zh": "敦厚持重、擅长长期积累", "source_ids": ["p3_xiangli_hengzhen"]}
+    "metal": {"element": "metal", "name_zh": "金型手", "rule_zh": "掌方指直、骨肉匀停、指端方平", "traits_zh": "果断守序、讲求原则", "evidence_type": "project_convention", "source_ids": []},
+    "wood": {"element": "wood", "name_zh": "木型手", "rule_zh": "掌修长偏瘦、指节分明（多结）", "traits_zh": "思辨审慎、重艺文与理法", "evidence_type": "project_convention", "source_ids": []},
+    "water": {"element": "water", "name_zh": "水型手", "rule_zh": "掌厚圆润、指柔带锥、皮润丰肉", "traits_zh": "灵活敏悟、善于变通", "evidence_type": "project_convention", "source_ids": []},
+    "fire": {"element": "fire", "name_zh": "火型手", "rule_zh": "掌长指尖、指基偏阔、锋锐显筋", "traits_zh": "急锐有魄力、重目标推动", "evidence_type": "project_convention", "source_ids": []},
+    "earth": {"element": "earth", "name_zh": "土型手", "rule_zh": "掌宽厚方实、指短有力、肉厚坚实", "traits_zh": "敦厚持重、擅长长期积累", "evidence_type": "project_convention", "source_ids": []}
   },
   "cheiro_seven_hand_types": {
     "elementary": {"id": "elementary", "name_zh": "原始型手", "rule_zh": "掌厚重短粗、指短僵硬、掌纹极少", "source_ids": ["p4_cheiro_1897"]},
@@ -235,10 +320,10 @@
     "mixed": {"id": "mixed", "name_zh": "混合型手", "rule_zh": "指端形态与掌型兼备两类以上特征", "source_ids": ["p4_cheiro_1897"]}
   },
   "major_lines": {
-    "life_line": {"id": "life_line", "name_zh": "生命线（地纹）", "domain_zh": "体力根基、生活节奏与重大环境变迁", "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]},
-    "head_line": {"id": "head_line", "name_zh": "智慧线（人纹）", "domain_zh": "思维路径、专注度与决策方式", "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]},
-    "heart_line": {"id": "heart_line", "name_zh": "感情线（天纹）", "domain_zh": "情绪表达、亲密关系与价值依恋", "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]},
-    "fate_line": {"id": "fate_line", "name_zh": "事业线（玉柱纹）", "domain_zh": "职业主轴、外部责任与人生转向节点", "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]},
+    "life_line": {"id": "life_line", "direction_zh": "虎口侧起，沿大鱼际向腕侧", "name_zh": "生命线（地纹）", "domain_zh": "体力根基、生活节奏与重大环境变迁", "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]},
+    "head_line": {"id": "head_line", "direction_zh": "虎口侧起，向小指侧掌缘", "name_zh": "智慧线（人纹）", "domain_zh": "思维路径、专注度与决策方式", "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]},
+    "heart_line": {"id": "heart_line", "direction_zh": "小指侧掌缘起，向食指侧", "name_zh": "感情线（天纹）", "domain_zh": "情绪表达、亲密关系与价值依恋", "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]},
+    "fate_line": {"id": "fate_line", "direction_zh": "腕侧起，向中指根部", "name_zh": "事业线（玉柱纹）", "domain_zh": "职业主轴、外部责任与人生转向节点", "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]},
     "sun_line": {"id": "sun_line", "name_zh": "成功线（太阳线）", "domain_zh": "声誉、创造性认同与才华显露", "source_ids": ["p4_cheiro_1897", "p5_benham_1900"]},
     "marriage_lines": {"id": "marriage_lines", "name_zh": "婚姻线（关系线）", "domain_zh": "重要亲密承诺或关系节点参考", "source_ids": ["p4_cheiro_1897", "p5_benham_1900"]},
     "health_line": {"id": "health_line", "name_zh": "健康线（水星线）", "domain_zh": "精力损耗与作息调节信号（非医疗诊断）", "source_ids": ["p4_cheiro_1897", "p5_benham_1900"]}
@@ -248,56 +333,71 @@
       "id": "simian_crease",
       "name_zh": "断掌（通贯掌）",
       "condition_zh": "智慧线与感情线合而为一横贯掌心",
-      "meaning_zh": "传统论专注极致、理情合一且爱憎分明",
-      "source_ids": ["p1_shenxiang_quanbian_zhang", "p3_xiangli_hengzhen"]
+      "meaning_zh": "项目象征义为专注极致、理情合一且爱憎分明",
+      "source_ids": [],
+      "evidence_type": "project_convention"
     },
     "pseudo_simian": {
       "id": "pseudo_simian",
       "name_zh": "假断掌",
       "condition_zh": "智慧线与感情线虽有桥接连线但主线本体未完全合并",
-      "meaning_zh": "兼具通贯掌的集中力与常规掌的情感缓冲",
-      "source_ids": ["p3_xiangli_hengzhen"]
+      "meaning_zh": "项目象征义为兼顾专注与情感",
+      "source_ids": [],
+      "evidence_type": "project_convention"
     },
     "chuan_palm": {
       "id": "chuan_palm",
       "name_zh": "川字掌",
       "condition_zh": "生命线、智慧线与感情线三条主纹起点各自独立不相交",
-      "meaning_zh": "传统论独立自主、行动力强，早年宜重沟通协调",
-      "source_ids": ["p1_shenxiang_quanbian_zhang", "p2_mayi_shenxiang_zhang"]
+      "meaning_zh": "项目象征义为独立自主、行动力强",
+      "source_ids": [],
+      "evidence_type": "project_convention"
     },
     "joined_origin": {
       "id": "joined_origin",
       "name_zh": "常规合源（人字掌）",
       "condition_zh": "生命线与智慧线起端相连后分叉",
-      "meaning_zh": "传统论审慎稳健、兼顾家庭羁绊与理性判断",
-      "source_ids": ["p1_shenxiang_quanbian_zhang", "p4_cheiro_1897"]
+      "meaning_zh": "项目象征义为审慎稳健、兼顾家庭羁绊与理性判断",
+      "source_ids": [],
+      "evidence_type": "project_convention"
     },
     "ingot_pattern": {
       "id": "ingot_pattern",
       "name_zh": "元宝纹",
       "condition_zh": "主辅线在掌心闭合形成梯形或元宝状封闭区域",
-      "meaning_zh": "传统象征聚财守成与资源整合意识",
-      "source_ids": ["p2_mayi_shenxiang_zhang", "p3_xiangli_hengzhen"]
+      "meaning_zh": "项目象征义为聚财守成与资源整合意识",
+      "source_ids": [],
+      "evidence_type": "project_convention"
     },
     "m_pattern": {
       "id": "m_pattern",
       "name_zh": "M字纹",
       "condition_zh": "生命线、智慧线、感情线与事业线交错形成清晰M字轮廓",
-      "meaning_zh": "现代通行相法常视作中晚年事业与资源联动信号",
-      "source_ids": ["p4_cheiro_1897", "p5_benham_1900"]
+      "meaning_zh": "项目象征义为中晚年的事业与机遇",
+      "source_ids": [],
+      "evidence_type": "project_convention"
     },
     "fuzi_eye": {
       "id": "fuzi_eye",
       "name_zh": "夫子眼（凤眼纹）",
       "condition_zh": "拇指第一指节处纹理呈封闭眼形椭圆",
-      "meaning_zh": "传统相法视为聪慧审辨与善缘之象",
-      "source_ids": ["p3_xiangli_hengzhen"]
+      "meaning_zh": "项目象征义为聪慧审辨与善缘",
+      "source_ids": [],
+      "evidence_type": "project_convention"
     }
   },
   "line_timing_anchors": {
+    "benham_saturn_crossings": {
+      "evidence_type": "paraphrase",
+      "age_band_plus_minus": null,
+      "ages": [0, 30, 45, 70],
+      "disclaimer_zh": "据 Benham 第二部第4章图21附文，土星线自腕线向中指根延伸，依次经过正常位置的智慧线、感情线。四处分别对应 0、30、45、70 岁。交点异常时不适用。观测记录和分段线性插值为项目约定，不能用于预测事件。",
+      "source_ids": ["p5_benham_1900"]
+    },
     "cheiro_benham_anchors": {
+      "evidence_type": "project_convention",
       "age_band_plus_minus": 3,
-      "disclaimer_zh": "按 Cheiro (1897) 与 Benham (1900) 口径，掌纹流年用于标示人生阶段转换章节，不可作为绝对公历日期或宿命断语。",
+      "disclaimer_zh": "比例、年龄锚点与 ±3 岁窗口由项目设定。Cheiro 与 Benham 仅供背景对照。窗口未经统计校准，不可作为绝对公历日期或宿命断语。",
       "lines": {
         "life_line": [[0.0, 0], [0.22, 20], [0.45, 35], [0.75, 60], [1.0, 85]],
         "fate_line": [[0.0, 0], [0.25, 20], [0.5, 35], [0.72, 52], [1.0, 75]],
@@ -307,28 +407,29 @@
       "source_ids": ["p4_cheiro_1897", "p5_benham_1900"]
     },
     "traditional_chinese_sancai": {
+      "evidence_type": "project_convention",
       "age_band_plus_minus": 4,
-      "disclaimer_zh": "传统三才分段法以早年（0至30）、中年（30至55）、晚年（55至85）三段作宏观对照。",
+      "disclaimer_zh": "项目借三才之名自定比例、年龄锚点与 ±4 岁窗口。《相三主》按三宫各分二十五年，《相三才》论三大纹。窗口未经统计校准。",
       "lines": {
         "life_line": [[0.0, 0], [0.35, 30], [0.65, 55], [1.0, 85]],
         "fate_line": [[0.0, 0], [0.35, 30], [0.65, 55], [1.0, 85]],
         "head_line": [[0.0, 0], [0.35, 30], [0.65, 55], [1.0, 85]],
         "heart_line": [[0.0, 0], [0.35, 30], [0.65, 55], [1.0, 85]]
       },
-      "source_ids": ["p1_shenxiang_quanbian_zhang", "p2_mayi_shenxiang_zhang"]
+      "source_ids": ["p1_shenxiang_quanbian_zhang"]
     }
   },
   "fingerprint_whorl_table": {
-    "0": {"whorl_count": 0, "folk_pattern_zh": "十箕（零斗）", "structural_summary_zh": "全为流纹/弓纹，传统歌诀重务实随和与耐心积淀", "source_ids": ["p3_xiangli_hengzhen"]},
-    "1": {"whorl_count": 1, "folk_pattern_zh": "一斗九箕", "structural_summary_zh": "斗少箕多，传统论坚定单点发力", "source_ids": ["p3_xiangli_hengzhen"]},
-    "2": {"whorl_count": 2, "folk_pattern_zh": "二斗八箕", "structural_summary_zh": "传统论性情开朗、善得人缘", "source_ids": ["p3_xiangli_hengzhen"]},
-    "3": {"whorl_count": 3, "folk_pattern_zh": "三斗七箕", "structural_summary_zh": "传统论勤勉务实、先劳后安", "source_ids": ["p3_xiangli_hengzhen"]},
-    "4": {"whorl_count": 4, "folk_pattern_zh": "四斗六箕", "structural_summary_zh": "传统论中正平衡、重秩序", "source_ids": ["p3_xiangli_hengzhen"]},
-    "5": {"whorl_count": 5, "folk_pattern_zh": "五斗五箕", "structural_summary_zh": "斗箕均半，传统论刚柔相济、宜守专业", "source_ids": ["p3_xiangli_hengzhen"]},
-    "6": {"whorl_count": 6, "folk_pattern_zh": "六斗四箕", "structural_summary_zh": "传统论有主见、志向较明", "source_ids": ["p3_xiangli_hengzhen"]},
-    "7": {"whorl_count": 7, "folk_pattern_zh": "七斗三箕", "structural_summary_zh": "传统论心思细腻、情感丰富", "source_ids": ["p3_xiangli_hengzhen"]},
-    "8": {"whorl_count": 8, "folk_pattern_zh": "八斗二箕", "structural_summary_zh": "传统论才敏志高、起伏较显", "source_ids": ["p3_xiangli_hengzhen"]},
-    "9": {"whorl_count": 9, "folk_pattern_zh": "九斗一箕", "structural_summary_zh": "传统论理想鲜明、独立锐意", "source_ids": ["p3_xiangli_hengzhen"]},
-    "10": {"whorl_count": 10, "folk_pattern_zh": "十斗（零箕）", "structural_summary_zh": "全为螺纹，传统歌诀论刚毅固执、成败分明", "source_ids": ["p3_xiangli_hengzhen"]}
+    "0": {"whorl_count": 0, "folk_pattern_zh": "十箕（零斗）", "structural_summary_zh": "项目象征义为务实随和与耐心积淀", "source_ids": [], "evidence_type": "project_convention"},
+    "1": {"whorl_count": 1, "folk_pattern_zh": "一斗九箕", "structural_summary_zh": "项目象征义为意志坚定、专注一事", "source_ids": [], "evidence_type": "project_convention"},
+    "2": {"whorl_count": 2, "folk_pattern_zh": "二斗八箕", "structural_summary_zh": "项目象征义为性情开朗、善得人缘", "source_ids": [], "evidence_type": "project_convention"},
+    "3": {"whorl_count": 3, "folk_pattern_zh": "三斗七箕", "structural_summary_zh": "项目象征义为勤勉务实、先劳后安", "source_ids": [], "evidence_type": "project_convention"},
+    "4": {"whorl_count": 4, "folk_pattern_zh": "四斗六箕", "structural_summary_zh": "项目象征义为中正平衡、重秩序", "source_ids": [], "evidence_type": "project_convention"},
+    "5": {"whorl_count": 5, "folk_pattern_zh": "五斗五箕", "structural_summary_zh": "项目象征义为刚柔相济、宜守专业", "source_ids": [], "evidence_type": "project_convention"},
+    "6": {"whorl_count": 6, "folk_pattern_zh": "六斗四箕", "structural_summary_zh": "项目象征义为有主见、志向较明", "source_ids": [], "evidence_type": "project_convention"},
+    "7": {"whorl_count": 7, "folk_pattern_zh": "七斗三箕", "structural_summary_zh": "项目象征义为心思细腻、情感丰富", "source_ids": [], "evidence_type": "project_convention"},
+    "8": {"whorl_count": 8, "folk_pattern_zh": "八斗二箕", "structural_summary_zh": "项目象征义为才敏志高、起伏较显", "source_ids": [], "evidence_type": "project_convention"},
+    "9": {"whorl_count": 9, "folk_pattern_zh": "九斗一箕", "structural_summary_zh": "项目象征义为理想鲜明、独立锐意", "source_ids": [], "evidence_type": "project_convention"},
+    "10": {"whorl_count": 10, "folk_pattern_zh": "十斗（零箕）", "structural_summary_zh": "项目象征义为刚毅固执、成败分明", "source_ids": [], "evidence_type": "project_convention"}
   }
 }

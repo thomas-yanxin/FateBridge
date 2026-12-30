@@ -217,6 +217,20 @@ fatebridge bazi_birth_chart \
 
 </details>
 
+### 面相与手相如何复核
+
+`face_reading` 和 `palm_reading` 接受结构化观测。左右以本人为准，镜像照片须先还原。两只手的掌型、掌区和掌纹请分两次提交，可合并在同一个 batch。十指斗箕可以同时录入。使用 `image_observed` 标明观测来自图片，工具不会读取原图。查看 `candidate_only`、`unavailable_fields` 和 `conflicts` 后再解释结果。
+
+五眼用同一单位沿眼睛高度水平测量。从本人左脸缘起，依次经过左眼外眦、左眼内眦、右眼内眦、右眼外眦，最后到右脸缘。例如 `five_eyes={"left_temple":16,"left_eye":19,"intercanthal":25,"right_eye":22,"right_temple":18}` 返回内眦间距占总宽 25%。等分值 20% 仅供几何对照。
+
+虚岁默认按公历年份差加一。传入两端完整公历日期并设 `nominal_age_basis="lunar_new_year"` 可按春节换岁。面相的 `age_system="completed_age"` 按周岁查表。默认第十二宫沿用父母宫，按《十二宫诀》查相貌宫时设 `twelfth_palace_school="appearance_palace"`。
+
+西式掌丘按 Cheiro 图 XII 单独定位。例如 `mount_observations=[{"mount_id":"sun","prominence":"prominent"}]` 记录无名指根部下方的太阳丘。查 `reference_tables.western_mounts` 可见八处掌丘与火星平原。掌中八卦仍用 `trigram_observations`，两套观测独立计数。
+
+手相的两套固定比例表和年龄窗口均为项目约定。选用 `timing_school="benham_saturn_crossings"` 时，沿事业线从腕横纹量至中指根，分别记录智慧线、感情线交点的弧长占比。两线位置正常时才能使用。例如 `saturn_crossings={"head_ratio":0.4,"heart_ratio":0.55,"normally_placed":true}` 使两处交点分别对应 30 和 45 岁。交点间按项目约定做线性插值。若智慧线与感情线完全合并，两条线均暂停定年及反查，Benham 法也缺少独立交点。查看 `line_timing.withheld_events` 中的原因和原始事件编号。
+
+用 `include=["classical_citations","reference_tables","audit"]` 展开规则、出处和版本。只查表可传 `include_reference_tables=true`。原文、转述和项目约定分别标作 `quotation`、`paraphrase`、`project_convention`。这些结果用于传统文化研究，未验证个人预测效度。
+
 ## 默认处理的边界场景
 
 下表对比常见排盘库与 FateBridge 在生产边界场景上的默认处理方式：
@@ -236,7 +250,7 @@ fatebridge bazi_birth_chart \
 
 | 领域 | 包含的 Family 与工具数 | 覆盖能力 |
 |---|---|---|
-| 中国传统术数 | `bazi` (3)、`metaphysics` (8)、`divination` (8)、`fengshui` (5)、`xiangxue` (2)，以及 `astro` 中的 `guolao_chart` (1) | 八字命盘、出处对照与十二生肖。紫微斗数本命、运限与规则库。大六壬、奇门遁甲、太乙神数、金口诀与三式合参。六爻、梅花易数、周易卦象、参评、河洛理数、速占与占星骰子。八宅、金锁、玄空飞星与方位评估。面相（百岁流年、三停五形、十二宫、四时气色）与手相（手型、掌八卦九丘、三才纹、流年定年与斗箕）。七政四余 |
+| 中国传统术数 | `bazi` (3)、`metaphysics` (8)、`divination` (8)、`fengshui` (5)、`xiangxue` (2)，以及 `astro` 中的 `guolao_chart` (1) | 八字命盘、出处对照与十二生肖。紫微斗数本命、运限与规则库。大六壬、奇门遁甲、太乙神数、金口诀与三式合参。六爻、梅花易数、周易卦象、参评、河洛理数、速占与占星骰子。八宅、金锁、玄空飞星与方位评估。面相（百岁流年、三停五眼、五形、十二宫、四时气色）与手相（手型、掌中八卦、西式掌丘、三才纹、流年定年与斗箕）。七政四余 |
 | 西方与印度占星 | `astro` 中的西方和印度占星工具 (6)、`western_timing` (7)、`western_event` (2) | 西方本命盘、专项盘、合盘与星图地理。行星行运、太阳和月亮返照、推进法、古典希腊法达与小限、主限法与全生命周期推运。卜卦、择日、世俗入宫盘与天象日历。印度吠陀本命与大运 |
 | 跨文化体系与基础历算 | `astro` 中的 `human_design` (1)、`mayan` (1)、`numerology` (1)、`timing` (10)、`knowledge` (1) | 人类图、玛雅历与西方生命灵数。24 节气精算、农历公历互转、黄历择日、生时校正、跨体系画像与时间线对齐。离线地名查询 |
 | 心理测量与跨体系合盘 | `psychometrics` (5)、`compatibility` (5) | IPIP 大五人格、荣格类型、九型人格、恋爱能力与跨量表对比。八字、宿曜、吠陀、紫微合盘及跨体系合盘桥接 |

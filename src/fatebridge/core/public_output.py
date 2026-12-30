@@ -144,13 +144,23 @@ def public_value(value: JsonValue) -> JsonValue:
     return value
 
 
-def public_payload(payload: dict[str, JsonValue]) -> dict[str, JsonValue]:
+def is_domain_fact(model: type[BaseModel] | None, name: str) -> bool:
+    """Recognize an explicitly declared business field whose name also means a digest."""
+    field = model.model_fields.get(name) if model is not None else None
+    extra = field.json_schema_extra if field is not None else None
+    return isinstance(extra, dict) and extra.get("x-fatebridge-domain-fact") is True
+
+
+def public_payload(
+    payload: dict[str, JsonValue], *, output_model: type[BaseModel] | None = None
+) -> dict[str, JsonValue]:
     cache = _INTEGRITY_CACHE
     scalar_types = _JSON_SCALAR_TYPES
     out: dict[str, JsonValue] = {}
     for name, value in payload.items():
         if cache.get(name) or (name not in cache and is_integrity_field(name)):
-            continue
+            if not is_domain_fact(output_model, name):
+                continue
         vt = type(value)
         if vt in scalar_types:
             out[name] = value

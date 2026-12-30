@@ -19,6 +19,7 @@ from pydantic_core import CoreSchema
 from fatebridge.core.public_output import (
     AUDIT_TIER_EXTRA_KEY,
     AUDIT_TIER_VALUE,
+    is_domain_fact,
     is_integrity_field,
 )
 
@@ -70,11 +71,11 @@ class PartialOutput(BaseModel):
         schema["properties"] = {
             name: value
             for name, value in properties.items()
-            if not is_integrity_field(name)
+            if not is_integrity_field(name) or is_domain_fact(cls, name)
         }
         if "required" in schema:
             schema["required"] = [
-                name for name in schema["required"] if not is_integrity_field(name)
+                name for name in schema["required"] if name in schema["properties"]
             ]
         return schema
 

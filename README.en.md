@@ -217,6 +217,20 @@ fatebridge bazi_birth_chart \
 
 </details>
 
+### Checking face and palm readings
+
+`face_reading` and `palm_reading` take structured observations. Use the subject’s own left and right after correcting mirrored photos. Submit one hand per call for shape, regions and lines. A batch can contain both calls. One call can record patterns for all ten fingers. The tools accept observations marked `image_observed` and do not process images. Check `candidate_only`, `unavailable_fields` and `conflicts` before interpreting results.
+
+Measure five horizontal spans in one unit at eye level. Start at the subject’s left facial edge and continue through the left outer, left inner, right inner and right outer eye corners to the right facial edge. With `five_eyes={"left_temple":16,"left_eye":19,"intercanthal":25,"right_eye":22,"right_temple":18}`, the inner corners are 25% of the total width apart. Equal fifths serve only as a geometric reference.
+
+Nominal age defaults to the difference in Gregorian years plus one. Supply both full Gregorian dates and set `nominal_age_basis="lunar_new_year"` to count years at Lunar New Year. For facial sites, `age_system="completed_age"` uses completed birthdays. The default twelfth palace remains the parents palace. Set `twelfth_palace_school="appearance_palace"` for the appearance palace in 十二宫诀.
+
+Use `mount_observations=[{"mount_id":"sun","prominence":"prominent"}]` to record the Mount of the Sun below the ring finger. See `reference_tables.western_mounts` for eight mounts and the Plain of Mars from Cheiro’s Plate XII. The trigram layout uses separate observations in `trigram_observations`.
+
+Both fixed palm timing tables and their age windows are project conventions. For `timing_school="benham_saturn_crossings"`, measure along the fate line from the wrist crease to the base of the middle finger. Record the fractions at the head and heart lines only when both are normally placed. For example, `saturn_crossings={"head_ratio":0.4,"heart_ratio":0.55,"normally_placed":true}` maps the crossings to ages 30 and 45. FateBridge uses linear interpolation between anchors. Fully merged head and heart lines disable separate timing and reverse lookup for those lines. They also preclude distinct Benham crossings. See `line_timing.withheld_events` for reasons and original event indices.
+
+Use `include=["classical_citations","reference_tables","audit"]` to inspect rules, sources and editions. For tables alone, pass `include_reference_tables=true`. Evidence labels distinguish `quotation`, `paraphrase` and `project_convention`. The tools support the study of traditional systems. Individual predictions have no validated accuracy here.
+
 ## Edge cases handled by default
 
 This table compares common charting libraries with FateBridge on production edge cases:
@@ -236,7 +250,7 @@ All 66 tools belong to 14 families. Run `fatebridge list` or `fatebridge discove
 
 | Domain | Families and tool counts | Covered capabilities |
 |---|---|---|
-| Chinese metaphysics | `bazi` (3), `metaphysics` (8), `divination` (8), `fengshui` (5), `xiangxue` (2), and `guolao_chart` in `astro` (1) | BaZi natal charts, source comparison, and Chinese zodiac. Ziwei Doushu natal, timing, and rule tables. Da Liuren, Qimen Dunjia, Taiyi, Jinkoujue, and Sanshi. Liuyao, Meihua, Yijing hexagrams, Canping, Heluo, Suzhan, and astrology dice. Feng Shui Minggua, directions, Flying Stars, and site assessment. Physiognomy (`face_reading`: 100-year sites, three divisions, five-element shapes, twelve palaces, seasonal complexion) and palmistry (`palm_reading`: hand shapes, trigrams/mounts, creases, timing anchors, fingerprints). Guolao Seven Governors |
+| Chinese metaphysics | `bazi` (3), `metaphysics` (8), `divination` (8), `fengshui` (5), `xiangxue` (2), and `guolao_chart` in `astro` (1) | BaZi natal charts, source comparison, and Chinese zodiac. Ziwei Doushu natal, timing, and rule tables. Da Liuren, Qimen Dunjia, Taiyi, Jinkoujue, and Sanshi. Liuyao, Meihua, Yijing hexagrams, Canping, Heluo, Suzhan, and astrology dice. Feng Shui Minggua, directions, Flying Stars, and site assessment. Physiognomy (`face_reading`: 100-year sites, vertical thirds, horizontal fifths, five-element shapes, twelve palaces, seasonal complexion) and palmistry (`palm_reading`: hand shapes, trigrams/mounts, creases, timing anchors, fingerprints). Guolao Seven Governors |
 | Western and Vedic astrology | Western and Vedic tools in `astro` (6), `western_timing` (7), and `western_event` (2) | Western natal, specialized, relationship, and astrocartography charts. Transits, solar and lunar returns, progressions, Hellenistic timing, primary directions, and lifespan techniques. Horary, electional, ingress charts, and sky calendar. Vedic natal charts and Vimshottari Dasha |
 | Cross-cultural and calendrical | `human_design` in `astro` (1), `mayan` (1), `numerology` (1), `timing` (10), and `knowledge` (1) | Human Design, Mayan calendar, and Life Numerology. Solar-term timelines, lunar and solar conversions, almanac windows, birth-time rectification, and cross-tradition profiles and timelines. Offline `place_lookup` |
 | Psychometrics and compatibility | `psychometrics` (5) and `compatibility` (5) | IPIP Big Five, Jungian type, Enneagram, romantic competence, and psychometric comparisons. BaZi, Sukuyo, Vedic, Ziwei, and cross-tradition compatibility |
