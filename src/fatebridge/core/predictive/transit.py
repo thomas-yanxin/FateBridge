@@ -61,15 +61,27 @@ _SCAN_PLANET_SEQUENCE = (
 )
 _SCAN_STEP_DAYS = {
     "moon": 0.25,
-    "sun": 0.5,
+    "sun": 2.0,
     "mercury": 0.5,
-    "venus": 0.5,
-    "mars": 0.5,
-    "jupiter": 1.0,
-    "saturn": 1.0,
-    "uranus": 1.0,
-    "neptune": 1.0,
-    "pluto": 1.0,
+    "venus": 1.0,
+    "mars": 1.5,
+    "jupiter": 4.0,
+    "saturn": 6.0,
+    "uranus": 10.0,
+    "neptune": 12.0,
+    "pluto": 12.0,
+}
+_MAX_BODY_SPEED_DEG_PER_DAY = {
+    "moon": 16.0,
+    "sun": 1.1,
+    "mercury": 2.3,
+    "venus": 1.35,
+    "mars": 0.85,
+    "jupiter": 0.30,
+    "saturn": 0.15,
+    "uranus": 0.08,
+    "neptune": 0.05,
+    "pluto": 0.04,
 }
 
 
@@ -489,6 +501,14 @@ def _build_transit_range_scan_impl(
         else []
     )
     is_prograde = houses_resolved and is_prograde_house_partition(natal_cusps)
+    min_cusp_span = (
+        min(
+            (natal_cusps[(idx + 1) % 12] - natal_cusps[idx]) % 360.0
+            for idx in range(12)
+        )
+        if is_prograde
+        else 360.0
+    )
 
     def _house_at(lon: float) -> int:
         assert house_locator is not None
@@ -498,6 +518,8 @@ def _build_transit_range_scan_impl(
     aspect_events: list[dict[str, Any]] = []
     grazing_events: list[dict[str, Any]] = []
     observed_models: set[str] = set()
+    _rem = math.remainder
+    _abs = abs
 
     span_days = max(jd_end - jd_start, 0.0)
     for body in scan_bodies:
@@ -506,6 +528,10 @@ def _build_transit_range_scan_impl(
             ts = [jd_start]
         else:
             step = _SCAN_STEP_DAYS[body]
+            if is_prograde and min_cusp_span > 0.0:
+                safe_step = (0.5 * min_cusp_span) / _MAX_BODY_SPEED_DEG_PER_DAY[body]
+                if safe_step < step:
+                    step = safe_step
             steps = max(1, int(math.ceil(span_days / step)))
             ts = [jd_start + span_days * i / steps for i in range(steps + 1)]
             ts[0] = jd_start
@@ -664,6 +690,7 @@ def _build_transit_range_scan_impl(
                                 }
                             )
 
+        lons = [s[0] for s in states]
         for target_name, target_lon in target_longitudes.items():
             for aspect_key, _, aspect_deg in ASPECT_DEGREES:
                 branches = (
@@ -673,7 +700,7 @@ def _build_transit_range_scan_impl(
                 )
                 for branch in branches:
                     tgt = (target_lon + branch) % 360.0
-                    res = [math.remainder(lon - tgt, 360.0) for lon, _ in states]
+                    res = [_rem(lon - tgt, 360.0) for lon in lons]
                     exact_peaks: list[float] = []
                     if steps == 0:
                         orb0 = abs(res[0])
@@ -708,7 +735,7 @@ def _build_transit_range_scan_impl(
                             seg_list = [(ts[i], res[i], ts[i + 1], res[i + 1])]
 
                         for t_a, r_a, t_b, r_b in seg_list:
-                            if t_b <= t_a or abs(r_b - r_a) >= 90.0:
+                            if t_b <= t_a or _abs(r_b - r_a) >= 90.0:
                                 continue
                             if (
                                 (r_a == 0.0 and i == 0 and t_a == ts[0])
