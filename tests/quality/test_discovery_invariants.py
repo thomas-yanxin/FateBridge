@@ -55,7 +55,7 @@ def _resolve_shared_input_props(
 
 def test_brief_never_hides_optional_params_or_omit_views_across_all_tools() -> None:
     """Zero (+N) input folding and zero _more_views view truncation across the entire catalog."""
-    assert len(all_catalog()) == 64
+    assert len(all_catalog()) == 66
     for spec in all_catalog():
         brief = describe_brief_spec(spec)
         input_sig = brief["input"]
@@ -319,7 +319,7 @@ def test_all_tools_declare_valid_input_modes_keywords_and_model_consistency() ->
     """Every tool declares non-empty valid input_modes/keywords consistent with request_model."""
     valid_modes = set(get_args(InputMode))
     catalog = all_catalog()
-    assert len(catalog) == 64
+    assert len(catalog) == 66
 
     for spec in catalog:
         assert spec.input_modes, f"{spec.name} missing input_modes"

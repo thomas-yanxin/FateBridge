@@ -24,6 +24,7 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import PydanticCustomError, core_schema
 
+from fatebridge.application.batch_models import MAX_BATCH_CALLS
 from fatebridge.application.execution import BusinessCache, run_tool
 from fatebridge.application.location_clock import (
     _parse_context_aware_datetime,
@@ -54,7 +55,6 @@ from fatebridge.utils.errors import (
 )
 from fatebridge.utils.runtime import ensure_runtime_env_loaded
 
-MAX_BATCH_CALLS = 64
 MIN_HOIST_BYTES = 128
 _INT_ADAPTER: TypeAdapter[int] = TypeAdapter(int)
 

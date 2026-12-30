@@ -53,7 +53,7 @@ def _resolve_batch_refs(value: Any, shared: dict[str, Any]) -> Any:
 
 
 def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
-    assert len(all_catalog()) == 64
+    assert len(all_catalog()) == 66
     for plugin in all_plugins():
         for spec in plugin.specs:
             assert (
@@ -820,7 +820,7 @@ def test_catalog_cold_start_does_not_import_contracts_or_heavy_libs() -> None:
         "contracts = sorted(m for m in sys.modules if m.startswith('fatebridge.core.contracts.')); "
         "requests = sorted(m for m in sys.modules if m.startswith('fatebridge.core.requests.')); "
         "heavy = sorted(m for m in ('numpy', 'erfa', 'swisseph', 'astronomy') if m in sys.modules); "
-        "assert len(plugins) == 13, len(plugins); "
+        "assert len(plugins) == 14, len(plugins); "
         "assert not contracts, f'eager contracts: {contracts}'; "
         "assert not requests, f'eager requests: {requests}'; "
         "assert not heavy, f'eager heavy libs: {heavy}'"
@@ -848,3 +848,33 @@ def test_optional_pair_prefix_fields_exist_on_request_models() -> None:
             if expected not in fields:
                 missing.append(f"{spec.name}: missing {expected!r}")
     assert not missing, f"Broken optional_pair_prefix contract: {missing}"
+
+
+def test_tool_catalog_module_table_matches_full_catalog() -> None:
+    """Keep the lazy per-tool dispatch table strictly synchronized with all_catalog()."""
+    from fatebridge.services.tool_catalog import (
+        _BIRTH_TIME_RECTIFIER_NAME,
+        _PSYCHOMETRIC_SCALE_NAMES,
+        _TOOL_CATALOG_MODULE,
+        _import_raw_module_specs,
+    )
+
+    catalog = all_catalog()
+    assert set(_TOOL_CATALOG_MODULE) == {spec.name for spec in catalog}
+    by_name = {spec.name: spec for spec in catalog}
+    for name, (family, module_name) in _TOOL_CATALOG_MODULE.items():
+        assert by_name[name].family == family, f"{name}: family mismatch"
+        raw_names = {spec.name for spec in _import_raw_module_specs(module_name)}
+        assert name in raw_names, f"{name}: missing from catalog.{module_name}"
+    rectifiers = [spec.name for spec in catalog if spec.is_birth_time_rectifier]
+    assert rectifiers == [_BIRTH_TIME_RECTIFIER_NAME]
+    scales = tuple(
+        sorted(
+            {
+                spec.batch_policy.psychometric_scale
+                for spec in catalog
+                if spec.batch_policy.psychometric_scale
+            }
+        )
+    )
+    assert scales == _PSYCHOMETRIC_SCALE_NAMES

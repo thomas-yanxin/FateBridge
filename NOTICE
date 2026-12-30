@@ -227,3 +227,33 @@ IERS 20 C04 UT1 daily series (UT1 component only)
   1dfcc5e5460f1c36e5e54f84dc567f5a1e506c05
   The packaged subset contains published UT1-UTC values and formal errors.
   Astropy redistribution notice: data/knowledge/iers-c04-LICENSE.txt
+
+------------------------------------------------------------------------------
+Classical physiognomy and palmistry references
+------------------------------------------------------------------------------
+
+Shenxiang Quanbian / 神相全編 (attributed to 陳摶, revised by 袁忠徹)
+  Included in Qinding Gujin Tushu Jicheng, Bowu Huibian, Yishu Dian,
+  Xiangshu Bu (欽定古今圖書集成/博物彙編/藝術典/相術部彙考一).
+  Source: https://zh.wikisource.org/wiki/欽定古今圖書集成/博物彙編/藝術典/相術部彙考一
+  Historical works are public domain; structured tables are encoded in
+  src/fatebridge/data/xiangxue/face-rules-v1.json and palm-rules-v1.json.
+
+Mayi Shenxiang / 麻衣相法, Liuzhuang Xiangfa / 柳莊相法, Xiangli Hengzhen /
+  相理衡真, and Huangdi Neijing Lingshu / 黃帝內經·靈樞·五色
+  Sources: https://zh.wikisource.org/wiki/麻衣相法
+           https://zh.wikisource.org/wiki/柳莊相法
+           https://zh.wikisource.org/wiki/相理衡真
+           https://zh.wikisource.org/wiki/黃帝內經/靈樞/五色
+  Public domain classical texts referenced for the 100-year annual facial site
+  song, twelve palaces, five-element shapes, seasonal complexion rules,
+  palm trigrams, compound creases, and whorl/loop reference tables.
+
+Cheiro (Louis Hamon), Cheiro's Language of the Hand (1897, public domain)
+  Source: https://archive.org/details/cheiroslanguageo00chei
+William G. Benham, The Laws of Scientific Hand Reading (1900, public domain)
+  Source: https://archive.org/details/lawsofscientific00benh
+Fred Gettings, The Book of the Hand (1965, bibliographic attribution only)
+  Source: https://openlibrary.org/works/OL15808652W/The_Book_of_the_Hand
+  Referenced solely for the geometric 2x2 four-element palm-aspect and
+  finger-to-palm ratio taxonomy; no copyrighted prose is reproduced.

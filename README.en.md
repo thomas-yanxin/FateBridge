@@ -22,7 +22,7 @@
 
 FateBridge runs local, deterministic calculations for Chinese metaphysics, astrology, and psychometrics. You can call it through MCP, a REST API, a CLI, or a Python SDK. Every call returns structured facts, time conventions, and execution receipts.
 
-FateBridge **0.1.5** exposes 64 business REST routes, `POST /api/batch`, and Streamable HTTP MCP at `/mcp`. Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to 64 capabilities across 13 families. The catalog contains 64 entries, and the CLI runs all 64. Query live schemas with `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
+FateBridge **0.1.5** exposes 66 business REST routes, `POST /api/batch`, and Streamable HTTP MCP at `/mcp`. Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to 66 capabilities across 14 families. The catalog contains 66 entries, and the CLI runs all 66. Query live schemas with `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
 
 The calculation rules match over 1,200 metaphysics and psychology texts and run in production for tens of millions of users.
 
@@ -229,11 +229,11 @@ This table compares common charting libraries with FateBridge on production edge
 
 ## Calculation coverage
 
-All 64 tools belong to 13 families. Run `fatebridge list` or `fatebridge discover` to inspect live schemas. You can combine up to 64 calls across traditions in one `run_batch` or `POST /api/batch` request:
+All 66 tools belong to 14 families. Run `fatebridge list` or `fatebridge discover` to inspect live schemas. You can combine up to 64 calls across traditions in one `run_batch` or `POST /api/batch` request:
 
 | Domain | Families and tool counts | Covered capabilities |
 |---|---|---|
-| Chinese metaphysics | `bazi` (3), `metaphysics` (8), `divination` (8), `fengshui` (5), and `guolao_chart` in `astro` (1) | BaZi natal charts, source comparison, and Chinese zodiac. Ziwei Doushu natal, timing, and rule tables. Da Liuren, Qimen Dunjia, Taiyi, Jinkoujue, and Sanshi. Liuyao, Meihua, Yijing hexagrams, Canping, Heluo, Suzhan, and astrology dice. Feng Shui Minggua, directions, Flying Stars, and site assessment. Guolao Seven Governors |
+| Chinese metaphysics | `bazi` (3), `metaphysics` (8), `divination` (8), `fengshui` (5), `xiangxue` (2), and `guolao_chart` in `astro` (1) | BaZi natal charts, source comparison, and Chinese zodiac. Ziwei Doushu natal, timing, and rule tables. Da Liuren, Qimen Dunjia, Taiyi, Jinkoujue, and Sanshi. Liuyao, Meihua, Yijing hexagrams, Canping, Heluo, Suzhan, and astrology dice. Feng Shui Minggua, directions, Flying Stars, and site assessment. Physiognomy (`face_reading`: 100-year sites, three divisions, five-element shapes, twelve palaces, seasonal complexion) and palmistry (`palm_reading`: hand shapes, trigrams/mounts, creases, timing anchors, fingerprints). Guolao Seven Governors |
 | Western and Vedic astrology | Western and Vedic tools in `astro` (6), `western_timing` (7), and `western_event` (2) | Western natal, specialized, relationship, and astrocartography charts. Transits, solar and lunar returns, progressions, Hellenistic timing, primary directions, and lifespan techniques. Horary, electional, ingress charts, and sky calendar. Vedic natal charts and Vimshottari Dasha |
 | Cross-cultural and calendrical | `human_design` in `astro` (1), `mayan` (1), `numerology` (1), `timing` (10), and `knowledge` (1) | Human Design, Mayan calendar, and Life Numerology. Solar-term timelines, lunar and solar conversions, almanac windows, birth-time rectification, and cross-tradition profiles and timelines. Offline `place_lookup` |
 | Psychometrics and compatibility | `psychometrics` (5) and `compatibility` (5) | IPIP Big Five, Jungian type, Enneagram, romantic competence, and psychometric comparisons. BaZi, Sukuyo, Vedic, Ziwei, and cross-tradition compatibility |

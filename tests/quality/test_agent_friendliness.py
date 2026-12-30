@@ -80,7 +80,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         body = overview.structured_content
         assert body["detail"] == "summary"
         assert sum(body["families"].values()) == len(all_catalog())
-        assert len(body["families"]) == 13
+        assert len(body["families"]) == 14
         assert sum(body["traditions"].values()) == len(all_catalog())
         assert body["matched_count"] == len(all_catalog())
         assert "tools" not in body
@@ -380,8 +380,8 @@ def _resolve_schema_property(schema: dict[str, object], name: str) -> dict[str, 
 
 def test_catalog_hygiene_across_all_tools() -> None:
     """Single canonical identity, valid examples, lean labels, and no cross-technique leakage."""
-    assert len(all_catalog()) == 64
-    assert len({spec.family for spec in all_catalog()}) == 13
+    assert len(all_catalog()) == 66
+    assert len({spec.family for spec in all_catalog()}) == 14
     assert set(ExecutionOptions.model_fields) == {"as_of"}
 
     names: set[str] = set()
@@ -458,6 +458,7 @@ def test_catalog_hygiene_across_all_tools() -> None:
         "timing": "timing",
         "western_events": "western_event",
         "western_timing": "western_timing",
+        "xiangxue": "xiangxue",
         "ziwei": "metaphysics",
     }
     catalog_total = 0

@@ -22,8 +22,8 @@ from tests.e2e.conftest import (
 )
 from tests.support.transports import cached_mcp_app
 
-EXPECTED_TOOL_COUNT = 64
-EXPECTED_FAMILY_COUNT = 13
+EXPECTED_TOOL_COUNT = 66
+EXPECTED_FAMILY_COUNT = 14
 DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
     "brief",
     "summary",
@@ -31,7 +31,7 @@ DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
 )
 
 
-def test_catalog_has_62_tools_13_families_and_clean_output_schemas(
+def test_catalog_has_66_tools_14_families_and_clean_output_schemas(
     all_tool_specs: dict[str, dict[str, Any]],
 ) -> None:
     import fatebridge

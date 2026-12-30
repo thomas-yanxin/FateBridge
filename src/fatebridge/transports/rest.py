@@ -4,13 +4,17 @@ import copy
 import inspect
 import json
 import logging
+import warnings
 from collections import OrderedDict
 from collections.abc import Callable, Coroutine, Sequence
+from dataclasses import dataclass
 from typing import Annotated, Protocol
+from weakref import WeakKeyDictionary
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, JsonValue
+from pydantic.warnings import UnsupportedFieldAttributeWarning
 from starlette.concurrency import run_in_threadpool
 
 from fatebridge.application.batch import BatchRequest, execute_batch
@@ -23,15 +27,8 @@ from fatebridge.application.delivery_flags import (
 from fatebridge.application.discovery import DiscoveryQuery
 from fatebridge.application.execution import run_guarded_operation
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec
-from fatebridge.core import de440_solar, ephemeris_runtime
-from fatebridge.core.ephemeris_runtime import (
-    configured_ephemeris_path,
-    ephemeris_generation,
-)
 from fatebridge.core.execution_context import ExecutionOptions
-from fatebridge.core.jpl_ephemeris import configured_jpl_file
-from fatebridge.core.solar_model_policy import solar_model_policy
-from fatebridge.utils.errors import ErrorEnvelope, ParameterError
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.runtime import (
     get_aa1996_manifest,
     get_auto_download_ephemeris,
@@ -201,6 +198,14 @@ def _build_http_cache_key(
         include_key = tuple(raw_include) if isinstance(raw_include, list) else ()
         fields_key = tuple(raw_fields) if isinstance(raw_fields, list) else ()
         as_of_key = raw_as_of
+    from fatebridge.core import de440_solar, ephemeris_runtime
+    from fatebridge.core.ephemeris_runtime import (
+        configured_ephemeris_path,
+        ephemeris_generation,
+    )
+    from fatebridge.core.jpl_ephemeris import configured_jpl_file
+    from fatebridge.core.solar_model_policy import solar_model_policy
+
     return (
         route_path,
         id(orig_call),
@@ -225,6 +230,29 @@ def _build_http_cache_key(
         id(ephemeris_runtime.swe),
         logger.isEnabledFor(logging.INFO),
     )
+
+
+@dataclass(frozen=True)
+class RestOpenApiRouteMeta:
+    """Lazy OpenAPI response metadata registered without creating dead ModelFields."""
+
+    route_path: str
+    output_model_loader: Callable[[], type[BaseModel] | None]
+    error_status_codes: tuple[int, ...] = (400, 401, 422, 500, 503, 504)
+
+
+_REST_OPENAPI_META: WeakKeyDictionary[FastAPI, list[RestOpenApiRouteMeta]] = (
+    WeakKeyDictionary()
+)
+
+
+def rest_openapi_routes(app: FastAPI) -> tuple[RestOpenApiRouteMeta, ...]:
+    """Return lazy OpenAPI response metadata registered on the given FastAPI app."""
+    return tuple(_REST_OPENAPI_META.get(app, ()))
+
+
+def _record_openapi_route(app: FastAPI, meta: RestOpenApiRouteMeta) -> None:
+    _REST_OPENAPI_META.setdefault(app, []).append(meta)
 
 
 class _DirectJsonAPIRoute(APIRoute):
@@ -271,9 +299,25 @@ class _DirectJsonAPIRoute(APIRoute):
         dependant_copy.call = _encoded_call
         self.dependant = dependant_copy
         try:
-            return super().get_route_handler()
+            inner_handler = super().get_route_handler()
         finally:
             self.dependant = orig_dependant
+
+        built = False
+
+        async def _handler(request: Request) -> Response:
+            nonlocal built
+            if not built:
+                with warnings.catch_warnings():
+                    warnings.simplefilter(
+                        "ignore", category=UnsupportedFieldAttributeWarning
+                    )
+                    for body_parameter in orig_dependant.body_params:
+                        body_parameter._type_adapter.rebuild()
+                built = True
+            return await inner_handler(request)
+
+        return _handler
 
 
 def register_rest_route(
@@ -354,13 +398,13 @@ def register_rest_route(
         summary=spec.name.replace("_", " ").capitalize(),
         response_model=None,
         route_class_override=_DirectJsonAPIRoute,
-        responses={
-            **({200: {"model": spec.output_model}} if spec.output_model else {}),
-            **{
-                status_code: {"model": ErrorEnvelope}
-                for status_code in (400, 401, 422, 500, 503, 504)
-            },
-        },
+    )
+    _record_openapi_route(
+        app,
+        RestOpenApiRouteMeta(
+            route_path=route_path,
+            output_model_loader=lambda s=spec: s.output_model,  # type: ignore[misc]
+        ),
     )
 
 
@@ -414,11 +458,11 @@ def register_batch_route(app: FastAPI, specs: list[ToolSpec]) -> None:
         ),
         response_model=None,
         route_class_override=_DirectJsonAPIRoute,
-        responses={
-            200: {"model": BatchResponse},
-            **{
-                status_code: {"model": ErrorEnvelope}
-                for status_code in (400, 401, 422, 500, 503, 504)
-            },
-        },
+    )
+    _record_openapi_route(
+        app,
+        RestOpenApiRouteMeta(
+            route_path="/api/batch",
+            output_model_loader=lambda: BatchResponse,
+        ),
     )

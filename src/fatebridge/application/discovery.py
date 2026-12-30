@@ -19,8 +19,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from fatebridge.application.batch import MAX_BATCH_CALLS, BatchRequest
-from fatebridge.application.batch_models import BatchResponse
+from fatebridge.application.batch_models import MAX_BATCH_CALLS
 from fatebridge.application.description import (
     describe_brief_spec,
     describe_models_brief,
@@ -1321,6 +1320,9 @@ def describe_batch_interface(
     include_output_schema: bool = True,
 ) -> ServiceResult:
     """Return the shared self-description contract for batch execution across CLI, REST, MCP, and Python SDK."""
+    from fatebridge.application.batch import BatchRequest
+    from fatebridge.application.batch_models import BatchResponse
+
     example_input = batch_example_input(specs=specs)
     BatchRequest.model_validate(example_input)
     base: ServiceResult = {

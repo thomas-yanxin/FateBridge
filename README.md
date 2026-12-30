@@ -22,7 +22,7 @@
 
 FateBridge 在本地执行确定性的术数、占星与心理测量计算，支持通过 MCP、REST API、CLI 和 Python SDK 调用。每次调用返回结构化事实、时间口径和运行回执。
 
-FateBridge **0.1.5** 提供 64 个业务 REST 路由，支持 `POST /api/batch` 批处理，并在 `/mcp` 挂载 Streamable HTTP MCP 服务。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 64 项业务能力，覆盖 13 个 family。目录共有 64 条记录，CLI 可执行 64 条。运行 `fatebridge discover`、请求 `GET /api/tools` 或调用 MCP `discover_tools` 可获取实时参数与结构定义。
+FateBridge **0.1.5** 提供 66 个业务 REST 路由，支持 `POST /api/batch` 批处理，并在 `/mcp` 挂载 Streamable HTTP MCP 服务。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 66 项业务能力，覆盖 14 个 family。目录共有 66 条记录，CLI 可执行 66 条。运行 `fatebridge discover`、请求 `GET /api/tools` 或调用 MCP `discover_tools` 可获取实时参数与结构定义。
 
 计算口径与边界规则对照 1,200 余册术数典籍和心理学文献校对，已在千万级用户生产环境中运行验证。
 
@@ -229,11 +229,11 @@ fatebridge bazi_birth_chart \
 
 ## 能力范围
 
-全部 64 项能力分布在 13 个 family 中。运行 `fatebridge list` 或 `fatebridge discover` 可实时列出全部工具。调用 `run_batch` 或 `POST /api/batch` 可在同一上下文中组合任意体系：
+全部 66 项能力分布在 14 个 family 中。运行 `fatebridge list` 或 `fatebridge discover` 可实时列出全部工具。调用 `run_batch` 或 `POST /api/batch` 可在同一上下文中组合任意体系：
 
 | 领域 | 包含的 Family 与工具数 | 覆盖能力 |
 |---|---|---|
-| 中国传统术数 | `bazi` (3)、`metaphysics` (8)、`divination` (8)、`fengshui` (5)，以及 `astro` 中的 `guolao_chart` (1) | 八字命盘、出处对照与十二生肖。紫微斗数本命、运限与规则库。大六壬、奇门遁甲、太乙神数、金口诀与三式合参。六爻、梅花易数、周易卦象、参评、河洛理数、速占与占星骰子。八宅、金锁、玄空飞星与方位评估。七政四余 |
+| 中国传统术数 | `bazi` (3)、`metaphysics` (8)、`divination` (8)、`fengshui` (5)、`xiangxue` (2)，以及 `astro` 中的 `guolao_chart` (1) | 八字命盘、出处对照与十二生肖。紫微斗数本命、运限与规则库。大六壬、奇门遁甲、太乙神数、金口诀与三式合参。六爻、梅花易数、周易卦象、参评、河洛理数、速占与占星骰子。八宅、金锁、玄空飞星与方位评估。面相（百岁流年、三停五形、十二宫、四时气色）与手相（手型、掌八卦九丘、三才纹、流年定年与斗箕）。七政四余 |
 | 西方与印度占星 | `astro` 中的西方和印度占星工具 (6)、`western_timing` (7)、`western_event` (2) | 西方本命盘、专项盘、合盘与星图地理。行星行运、太阳和月亮返照、推进法、古典希腊法达与小限、主限法与全生命周期推运。卜卦、择日、世俗入宫盘与天象日历。印度吠陀本命与大运 |
 | 跨文化体系与基础历算 | `astro` 中的 `human_design` (1)、`mayan` (1)、`numerology` (1)、`timing` (10)、`knowledge` (1) | 人类图、玛雅历与西方生命灵数。24 节气精算、农历公历互转、黄历择日、生时校正、跨体系画像与时间线对齐。离线地名查询 |
 | 心理测量与跨体系合盘 | `psychometrics` (5)、`compatibility` (5) | IPIP 大五人格、荣格类型、九型人格、恋爱能力与跨量表对比。八字、宿曜、吠陀、紫微合盘及跨体系合盘桥接 |

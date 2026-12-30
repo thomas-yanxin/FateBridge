@@ -5,29 +5,24 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any
 
-from fatebridge.core import de440_solar
-from fatebridge.core.aa1996_solar import MODEL_ID as AA1996_MODEL_ID
-from fatebridge.core.aa1996_solar import cache_key as aa1996_cache_key
-from fatebridge.core.analytic_solar import MODEL_ID
-from fatebridge.core.astro import de441_source
-from fatebridge.core.de440_solar import EXTENDED_MODEL_ID
-from fatebridge.core.de440_solar import MODEL_ID as DE440_MODEL_ID
-from fatebridge.core.de440_solar import cache_key as de440_cache_key
-from fatebridge.core.de441_solar import CACHE_IDENTITY
-from fatebridge.core.de441_solar import MODEL_ID as DE441_MODEL_ID
-from fatebridge.core.ephemeris_download import auto_download_policy_token
-from fatebridge.core.ephemeris_runtime import ephemeris_generation, has_swiss_data_files
-from fatebridge.core.jpl_ephemeris import configured_jpl_file
-from fatebridge.core.spk_solar import MODEL_ID as SPK_MODEL_ID
-from fatebridge.core.spk_solar import cache_key as spk_cache_key
-from fatebridge.core.vsop2013_solar import MODEL_ID as VSOP2013_MODEL_ID
-from fatebridge.core.vsop2013_solar import cache_key as vsop2013_cache_key
 from fatebridge.utils.runtime import (
     get_de440_solar_dir,
     get_de441_dir,
     get_home_env_key,
     get_solar_term_model,
 )
+
+AA1996_MODEL_ID = "fatebridge_moshier_aa1996_solar_v1"
+MODEL_ID = "fatebridge_analytic_solar_v1"
+DE440_MODEL_ID = "fatebridge_de440_solar_v1"
+EXTENDED_MODEL_ID = "fatebridge_de440_solar_extended_v1"
+DE441_MODEL_ID = "fatebridge_de441_solar_v1"
+CACHE_IDENTITY = (
+    DE441_MODEL_ID,
+    "vondrak_scalar_obliquity_full_simon77_iau2006_bias_v1",
+)
+SPK_MODEL_ID = "fatebridge_jpl_spk_solar_v1"
+VSOP2013_MODEL_ID = "fatebridge_vsop2013_solar_v1"
 
 ENVIRONMENT_NAME = "FATEBRIDGE_SOLAR_TERM_MODEL"
 MODES = frozenset(
@@ -76,6 +71,8 @@ def _cached_de440_auto_available(
     explicit_dir: str | None,
     _auto_download_token: tuple[bool | str | None, str | None],
 ) -> bool:
+    from fatebridge.core import de440_solar
+
     return (
         de440_solar.atlas_available(allow_auto_download=True)
         or explicit_dir is not None
@@ -83,6 +80,10 @@ def _cached_de440_auto_available(
 
 
 def _de440_auto_available() -> bool:
+    from fatebridge.core import de440_solar
+    from fatebridge.core.ephemeris_download import auto_download_policy_token
+    from fatebridge.core.ephemeris_runtime import ephemeris_generation
+
     return _cached_de440_auto_available(
         ephemeris_generation(),
         de440_solar.cache_generation(),
@@ -101,8 +102,11 @@ def de440_selected(year: int) -> bool:
         return False
     if mode == "de440":
         return True
-    if mode == "auto" and configured_jpl_file() is None:
-        return _de440_auto_available()
+    if mode == "auto":
+        from fatebridge.core.jpl_ephemeris import configured_jpl_file
+
+        if configured_jpl_file() is None:
+            return _de440_auto_available()
     return False
 
 
@@ -147,6 +151,8 @@ def _cached_de441_fallback_cache_token(
     explicit_dir: str | None,
     _auto_download_token: tuple[bool | str | None, str | None],
 ) -> tuple[Any, ...]:
+    from fatebridge.core.astro import de441_source
+
     resolved = de441_source.resolved_archive_dir(allow_auto_download=True)
     if resolved is not None and de441_source.coefficient_files_available():
         return (*CACHE_IDENTITY, str(resolved))
@@ -156,6 +162,9 @@ def _cached_de441_fallback_cache_token(
 
 
 def _de441_fallback_cache_token() -> tuple[Any, ...]:
+    from fatebridge.core.ephemeris_download import auto_download_policy_token
+    from fatebridge.core.ephemeris_runtime import ephemeris_generation
+
     return _cached_de441_fallback_cache_token(
         ephemeris_generation(),
         _home_env_key(),
@@ -174,6 +183,9 @@ def solar_year_cache_bucket(year: int) -> int:
 
 
 def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
+    from fatebridge.core.ephemeris_runtime import has_swiss_data_files
+    from fatebridge.core.jpl_ephemeris import configured_jpl_file
+
     mode = solar_model_policy()
     if (
         mode == "analytic"
@@ -212,6 +224,8 @@ def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
             and not VSOP2013_SOFTWARE_YEARS[0] <= year <= VSOP2013_SOFTWARE_YEARS[1]
         ):
             raise ValueError("Explicit VSOP2013 solar mode currently covers1700..2300")
+        from fatebridge.core.vsop2013_solar import cache_key as vsop2013_cache_key
+
         return mode, VSOP2013_MODEL_ID, vsop2013_cache_key()
     if mode == "aa1996":
         if (
@@ -219,10 +233,16 @@ def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
             and not VALIDATED_SOFTWARE_YEARS[0] <= year <= VALIDATED_SOFTWARE_YEARS[1]
         ):
             raise ValueError("Explicit AA1996 solar mode currently covers1800..2200")
+        from fatebridge.core.aa1996_solar import cache_key as aa1996_cache_key
+
         return mode, AA1996_MODEL_ID, aa1996_cache_key()
     if mode == "spk":
+        from fatebridge.core.spk_solar import cache_key as spk_cache_key
+
         return mode, SPK_MODEL_ID, spk_cache_key()
     if mode == "de440":
+        from fatebridge.core.de440_solar import cache_key as de440_cache_key
+
         selected = de440_profile_for_year(year)
         return (
             mode,
@@ -235,6 +255,8 @@ def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
         )
     if mode == "auto":
         if _de440_auto_available():
+            from fatebridge.core.de440_solar import cache_key as de440_cache_key
+
             selected = de440_profile_for_year(year)
             return (
                 mode,

@@ -49,6 +49,8 @@ Tradition = Literal[
     "sukuyo",
     "mayan",
     "numerology",
+    "physiognomy",
+    "palmistry",
     "psychometrics",
     "reference",
 ]
@@ -69,6 +71,7 @@ InputMode = Literal[
     "event_clock",
     "explicit_casting",
     "spatial",
+    "morphological_observation",
     "questionnaire",
     "reference_lookup",
 ]

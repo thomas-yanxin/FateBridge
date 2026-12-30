@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+MAX_BATCH_CALLS = 64
+
 
 class BatchCallSuccess(BaseModel):
     """Per-call success entry inside a batch execution response."""

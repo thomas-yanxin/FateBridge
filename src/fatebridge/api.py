@@ -1,12 +1,14 @@
 """Serve FateBridge calculations and capability discovery over HTTP."""
 
 import argparse
+import gc
+import http
 import logging
 import time
 import warnings
 from collections.abc import AsyncIterator, Collection, Mapping
 from contextlib import asynccontextmanager
-from copy import deepcopy
+from functools import cache
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -18,6 +20,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from pydantic.warnings import UnsupportedFieldAttributeWarning
 from pydantic_core import ErrorDetails
+from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Match, Mount, Route, WebSocketRoute
@@ -52,7 +55,6 @@ from fatebridge.application.execution import (  # noqa: E402
     run_tool,
 )
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec  # noqa: E402
-from fatebridge.mcp_server import create_mcp_http_app  # noqa: E402
 from fatebridge.services.tool_catalog import all_catalog  # noqa: E402
 from fatebridge.transports.http_runtime import (  # noqa: E402
     API_KEY_EXEMPT_PATHS,
@@ -65,6 +67,7 @@ from fatebridge.transports.rest import (  # noqa: E402
     DISCOVER_QUERY_GUARD,
     register_batch_route,
     register_rest,
+    rest_openapi_routes,
 )
 from fatebridge.utils.errors import (  # noqa: E402
     AUTH_ERROR_CODE,
@@ -86,19 +89,176 @@ logging.basicConfig(
 )
 
 
+_REF_PREFIX = "#/components/schemas/"
+
+
+def _rewrite_schema_refs(node: object, rename_map: Mapping[str, str]) -> object:
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if (
+                key == "$ref"
+                and isinstance(value, str)
+                and value.startswith(_REF_PREFIX)
+            ):
+                target = value.removeprefix(_REF_PREFIX)
+                renamed = rename_map.get(target)
+                if renamed is not None:
+                    node[key] = f"{_REF_PREFIX}{renamed}"
+            else:
+                _rewrite_schema_refs(value, rename_map)
+    elif isinstance(node, list):
+        for item in node:
+            _rewrite_schema_refs(item, rename_map)
+    return node
+
+
+def _strip_formfeed_description(definition: ServiceResult) -> None:
+    desc = definition.get("description")
+    if isinstance(desc, str) and "\f" in desc:
+        definition["description"] = desc.split("\f", 1)[0]
+
+
+def _build_error_response_entry(status_code: int) -> ServiceResult:
+    return {
+        "description": http.HTTPStatus(status_code).phrase,
+        "content": {
+            "application/json": {
+                "schema": {"$ref": f"{_REF_PREFIX}ErrorEnvelope"},
+            }
+        },
+    }
+
+
+def _strip_none_values(node: object) -> object:
+    """Match FastAPI's jsonable_encoder(exclude_none=True) on generated schemas."""
+    if isinstance(node, dict):
+        return {k: _strip_none_values(v) for k, v in node.items() if v is not None}
+    if isinstance(node, list):
+        return [_strip_none_values(item) for item in node]
+    return node
+
+
+def _build_response_definitions(
+    model: type[BaseModel],
+) -> tuple[ServiceResult, dict[str, ServiceResult]]:
+    from pydantic.json_schema import GenerateJsonSchema
+
+    from fatebridge.core.schema_cache import model_core_schema_for_json_schema
+
+    core = model_core_schema_for_json_schema(model)
+    generator = GenerateJsonSchema(ref_template="#/components/schemas/{model}")
+    field_mapping, definitions = generator.generate_definitions(
+        inputs=[(model, "serialization", core)]
+    )
+    cleaned_defs: dict[str, ServiceResult] = {}
+    for def_name, def_schema in definitions.items():
+        _strip_formfeed_description(def_schema)
+        cleaned = _strip_none_values(def_schema)
+        if isinstance(cleaned, dict):
+            cleaned_defs[str(def_name)] = cleaned
+    root_schema = field_mapping[(model, "serialization")]
+    del core, generator, field_mapping, definitions
+    return root_schema, cleaned_defs
+
+
+def _merge_component_schemas(
+    schemas: dict[str, ServiceResult],
+    paths: dict[str, ServiceResult],
+    new_root: ServiceResult,
+    new_defs: dict[str, ServiceResult],
+) -> ServiceResult:
+    """Merge serialization defs, disambiguating collisions as -Input / -Output."""
+    existing_renames: dict[str, str] = {}
+    new_renames: dict[str, str] = {}
+    to_add: dict[str, ServiceResult] = {}
+    for name, definition in new_defs.items():
+        existing = schemas.get(name)
+        if existing is None:
+            to_add[name] = definition
+            continue
+        if existing == definition:
+            continue
+        input_name = f"{name}-Input"
+        output_name = f"{name}-Output"
+        if output_name in schemas and schemas[output_name] == definition:
+            new_renames[name] = output_name
+            continue
+        if name not in existing_renames and input_name not in schemas:
+            existing_renames[name] = input_name
+            schemas[input_name] = schemas.pop(name)
+        new_renames[name] = output_name
+        to_add[output_name] = definition
+    if existing_renames:
+        _rewrite_schema_refs(schemas, existing_renames)
+        _rewrite_schema_refs(paths, existing_renames)
+    if new_renames:
+        _rewrite_schema_refs(to_add, new_renames)
+        _rewrite_schema_refs(new_root, new_renames)
+    schemas.update(to_add)
+    return new_root
+
+
 class FateBridgeApi(FastAPI):
     _security_openapi_cache_key: tuple[bool, str] | None = None
     _security_openapi_schema: ServiceResult | None = None
 
-    def openapi(self) -> ServiceResult:
-        """Describe middleware authentication without changing its runtime policy."""
-        if self.openapi_schema is None:
-            self.openapi_schema = get_openapi(
+    def _build_base_openapi(self) -> ServiceResult:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=UnsupportedFieldAttributeWarning)
+            base: ServiceResult = get_openapi(
                 title=self.title,
                 version=self.version,
                 description=self.description,
                 routes=self.routes,
             )
+        components: dict[str, ServiceResult] = base.setdefault("components", {})
+        schemas: dict[str, ServiceResult] = components.setdefault("schemas", {})
+        paths: dict[str, ServiceResult] = base.setdefault("paths", {})
+
+        _, error_defs = _build_response_definitions(ErrorEnvelope)
+        _merge_component_schemas(schemas, paths, {}, error_defs)
+
+        for route_meta in rest_openapi_routes(self):
+            path_item = paths.get(route_meta.route_path)
+            if not isinstance(path_item, dict):
+                continue
+            post_op = path_item.get("post")
+            if not isinstance(post_op, dict):
+                continue
+            responses: dict[str, ServiceResult] = post_op.setdefault("responses", {})
+            output_model = route_meta.output_model_loader()
+            if output_model is not None:
+                root_schema, out_defs = _build_response_definitions(output_model)
+                root_schema = _merge_component_schemas(
+                    schemas, paths, root_schema, out_defs
+                )
+                responses["200"] = {
+                    "description": "Successful Response",
+                    "content": {"application/json": {"schema": root_schema}},
+                }
+                del out_defs, root_schema
+            for code in route_meta.error_status_codes:
+                responses[str(code)] = _build_error_response_entry(code)
+
+        for path_item in paths.values():
+            if not isinstance(path_item, dict):
+                continue
+            for op in path_item.values():
+                if not isinstance(op, dict):
+                    continue
+                responses = op.setdefault("responses", {})
+                responses["422"] = _build_error_response_entry(422)
+
+        for unused_name in ("HTTPValidationError", "ValidationError"):
+            schemas.pop(unused_name, None)
+
+        gc.collect()
+        return base
+
+    def openapi(self) -> ServiceResult:
+        """Describe middleware authentication without duplicating component schemas."""
+        if self.openapi_schema is None:
+            self.openapi_schema = self._build_base_openapi()
             self._security_openapi_cache_key = None
             self._security_openapi_schema = None
         cache_key = (
@@ -110,34 +270,58 @@ class FateBridgeApi(FastAPI):
             and self._security_openapi_cache_key == cache_key
         ):
             return self._security_openapi_schema
-        schema = deepcopy(self.openapi_schema)
-        schema.setdefault("components", {}).setdefault("securitySchemes", {})[
-            "APIKey"
-        ] = {
+        base_components = self.openapi_schema.get("components", {})
+        security_schemes = dict(base_components.get("securitySchemes", {}))
+        security_schemes["APIKey"] = {
             "type": "apiKey",
             "in": "header",
             "name": API_KEY_AUTHENTICATOR.header_name,
         }
+        components = {**base_components, "securitySchemes": security_schemes}
+        base_paths: dict[str, ServiceResult] = self.openapi_schema["paths"]
         if API_KEY_AUTHENTICATOR.is_enabled:
-            for path, operations in schema["paths"].items():
-                if path not in API_KEY_EXEMPT_PATHS:
-                    for operation in operations.values():
-                        operation["security"] = [{"APIKey": []}]
+            paths: dict[str, ServiceResult] = {}
+            for path, operations in base_paths.items():
+                if path in API_KEY_EXEMPT_PATHS:
+                    paths[path] = operations
+                else:
+                    paths[path] = {
+                        method: {**operation, "security": [{"APIKey": []}]}
+                        for method, operation in operations.items()
+                    }
+        else:
+            paths = base_paths
+        schema: ServiceResult = {
+            **self.openapi_schema,
+            "components": components,
+            "paths": paths,
+        }
         self._security_openapi_cache_key = cache_key
         self._security_openapi_schema = schema
         return schema
 
 
-_MCP_HTTP_APP = create_mcp_http_app(
-    families=get_mcp_families(),
-    path="/mcp",
-    apply_auth=False,
-)
+@cache
+def _get_mcp_http_app() -> Starlette:
+    from fatebridge.mcp_server import create_mcp_http_app
+
+    return create_mcp_http_app(
+        families=get_mcp_families(),
+        path="/mcp",
+        apply_auth=False,
+    )
+
+
+class _LazyMcpHttpApp:
+    """ASGI wrapper so Starlette mounts /mcp lazily without importing FastMCP eagerly."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        await _get_mcp_http_app()(scope, receive, send)
 
 
 @asynccontextmanager
 async def _api_lifespan(api_app: FastAPI) -> AsyncIterator[None]:
-    async with _MCP_HTTP_APP.router.lifespan_context(api_app):
+    async with _get_mcp_http_app().router.lifespan_context(api_app):
         yield
 
 
@@ -146,7 +330,6 @@ app = FateBridgeApi(
     description="API for FateBridge calculations across BaZi, divination, timing, and offline astrology charts with local ephemeris preference",
     version=APP_VERSION,
     lifespan=_api_lifespan,
-    responses={422: {"model": ErrorEnvelope}},
 )
 API_KEY_AUTHENTICATOR = ApiKeyAuthenticator(
     header_name=get_api_key_header_name(),
@@ -449,16 +632,8 @@ exposed_rest_specs = all_catalog()
 register_rest(app, exposed_rest_specs, execute_service=_execute_service)
 register_batch_route(app, exposed_rest_specs)
 app.router.routes.append(
-    Route("/mcp", endpoint=_MCP_HTTP_APP, methods=["GET", "POST", "DELETE"])
+    Route("/mcp", endpoint=_LazyMcpHttpApp(), methods=["GET", "POST", "DELETE"])
 )
-
-# note (Pydantic): Build deferred body adapters while FastAPI's field-alias warning is filtered.
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore", category=UnsupportedFieldAttributeWarning)
-    for route in app.routes:
-        if isinstance(route, APIRoute):
-            for body_parameter in route.dependant.body_params:
-                body_parameter._type_adapter.rebuild()
 
 
 @app.get(

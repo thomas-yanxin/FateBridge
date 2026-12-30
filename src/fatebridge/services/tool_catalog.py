@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from typing import TYPE_CHECKING
@@ -62,25 +62,217 @@ def _enrich_builtin_spec(spec: ToolSpec, *, family: str | None = None) -> ToolSp
     )
 
 
+_TOOL_CATALOG_MODULE: dict[str, tuple[str, str]] = {
+    "bazi_birth_chart": ("bazi", "bazi"),
+    "bazi_source_comparison": ("bazi", "bazi"),
+    "chinese_zodiac": ("bazi", "bazi"),
+    "bazi_compatibility": ("compatibility", "compatibility"),
+    "sukuyo_compatibility": ("compatibility", "compatibility"),
+    "vedic_compatibility": ("compatibility", "compatibility"),
+    "ziwei_compatibility": ("compatibility", "compatibility"),
+    "cross_tradition_compatibility": ("compatibility", "compatibility"),
+    "bazi_timing": ("timing", "timing"),
+    "solar_term_timeline": ("timing", "timing"),
+    "solar_terms_for_year": ("timing", "timing"),
+    "lunar_calendar_time": ("timing", "timing"),
+    "lunar_to_solar": ("timing", "timing"),
+    "almanac_window": ("timing", "timing"),
+    "birth_time_rectification": ("timing", "timing"),
+    "cross_tradition_timeline": ("timing", "timing"),
+    "cross_tradition_profile": ("timing", "timing"),
+    "date_window_search": ("timing", "timing"),
+    "gua_lookup": ("divination", "divination"),
+    "meihua": ("divination", "divination"),
+    "four_gua_combination": ("divination", "divination"),
+    "liuyao": ("divination", "divination"),
+    "canping": ("divination", "divination"),
+    "heluo": ("divination", "divination"),
+    "suzhan": ("divination", "divination"),
+    "astrology_dice": ("divination", "divination"),
+    "ziwei_birth_chart": ("metaphysics", "ziwei"),
+    "ziwei_timing": ("metaphysics", "ziwei"),
+    "ziwei_rules": ("metaphysics", "ziwei"),
+    "liuren": ("metaphysics", "sanshi"),
+    "qimen": ("metaphysics", "sanshi"),
+    "taiyi": ("metaphysics", "sanshi"),
+    "jinkou": ("metaphysics", "sanshi"),
+    "sanshi_combined_chart": ("metaphysics", "sanshi"),
+    "place_lookup": ("knowledge", "reference"),
+    "human_design": ("astro", "astrology"),
+    "astrology_chart": ("astro", "astrology"),
+    "western_specialized_chart": ("astro", "astrology"),
+    "guolao_chart": ("astro", "astrology"),
+    "vedic_chart": ("astro", "astrology"),
+    "vimshottari_dasha": ("astro", "astrology"),
+    "relationship_chart": ("astro", "astrology"),
+    "astrocartography": ("astro", "astrology"),
+    "western_timing": ("western_timing", "western_timing"),
+    "western_return": ("western_timing", "western_timing"),
+    "transit_chart": ("western_timing", "western_timing"),
+    "western_progression": ("western_timing", "western_timing"),
+    "hellenistic_timing": ("western_timing", "western_timing"),
+    "primary_directions": ("western_timing", "western_timing"),
+    "western_lifespan_technique": ("western_timing", "western_timing"),
+    "western_event_chart": ("western_event", "western_events"),
+    "sky_calendar": ("western_event", "western_events"),
+    "fengshui_directions": ("fengshui", "fengshui"),
+    "fengshui_minggua": ("fengshui", "fengshui"),
+    "fengshui_school_analysis": ("fengshui", "fengshui"),
+    "fengshui_flying_stars": ("fengshui", "fengshui"),
+    "fengshui_assess": ("fengshui", "fengshui"),
+    "mayan_calendar": ("mayan", "mayan"),
+    "numerology": ("numerology", "life_numerology"),
+    "ipip_big_five": ("psychometrics", "psychometrics"),
+    "jungian_type": ("psychometrics", "psychometrics"),
+    "romantic_competence": ("psychometrics", "psychometrics"),
+    "enneagram": ("psychometrics", "psychometrics"),
+    "psychometrics_compare": ("psychometrics", "psychometrics"),
+    "face_reading": ("xiangxue", "xiangxue"),
+    "palm_reading": ("xiangxue", "xiangxue"),
+}
+
+_KNOWN_TOOL_NAMES: tuple[str, ...] = tuple(sorted(_TOOL_CATALOG_MODULE))
+_BIRTH_TIME_RECTIFIER_NAME = "birth_time_rectification"
+_PSYCHOMETRIC_SCALE_NAMES: tuple[str, ...] = (
+    "enneagram",
+    "ipip_big_five",
+    "jungian_type",
+    "romantic_competence",
+)
+
+
+def _load_canonical_profile_models() -> tuple[type[BaseModel], ...]:
+    from fatebridge.core.fengshui.models import TimeInput
+    from fatebridge.core.requests.base import (
+        AnalysisDateFields,
+        AnalysisLocationMixin,
+        OptionalAnalysisClockFields,
+        WesternChartSystemFields,
+    )
+    from fatebridge.core.requests.birth import BaziClockRequest, BirthClockBase
+    from fatebridge.core.requests.western_events import WesternEventClockFields
+    from fatebridge.core.time_window import TimeWindowMixin
+
+    return (
+        BirthClockBase,
+        BaziClockRequest,
+        AnalysisDateFields,
+        OptionalAnalysisClockFields,
+        WesternChartSystemFields,
+        AnalysisLocationMixin,
+        TimeWindowMixin,
+        WesternEventClockFields,
+        TimeInput,
+    )
+
+
+def _lazy_lunar_to_solar(*args: object, **kwargs: object) -> dict[str, object]:
+    from fatebridge.core.lunar_converter import lunar_to_solar
+
+    return lunar_to_solar(*args, **kwargs)  # type: ignore[arg-type, return-value]
+
+
 @lru_cache(maxsize=1)
-def _specs_by_name() -> dict[str, ToolSpec]:
-    return {spec.name: spec for spec in all_catalog()}
+def _ensure_shared_hooks_registered() -> None:
+    from fatebridge.application.tool_spec import (
+        register_canonical_profile_loader,
+        register_lunar_converter,
+    )
+
+    register_birth_time_rectifier(_BIRTH_TIME_RECTIFIER_NAME)
+    register_psychometric_scales(_PSYCHOMETRIC_SCALE_NAMES)
+    register_canonical_profile_loader(_load_canonical_profile_models)
+    register_lunar_converter(_lazy_lunar_to_solar)
+
+
+def _import_raw_module_specs(module_name: str) -> Sequence[ToolSpec]:
+    if module_name == "astrology":
+        from fatebridge.services.catalog.astrology import SPECS
+
+        return SPECS
+    if module_name == "bazi":
+        from fatebridge.services.catalog.bazi import SPECS
+
+        return SPECS
+    if module_name == "compatibility":
+        from fatebridge.services.catalog.compatibility import SPECS
+
+        return SPECS
+    if module_name == "divination":
+        from fatebridge.services.catalog.divination import SPECS
+
+        return SPECS
+    if module_name == "fengshui":
+        from fatebridge.services.catalog.fengshui import SPECS
+
+        return SPECS
+    if module_name == "life_numerology":
+        from fatebridge.services.catalog.life_numerology import SPECS
+
+        return SPECS
+    if module_name == "mayan":
+        from fatebridge.services.catalog.mayan import SPECS
+
+        return SPECS
+    if module_name == "psychometrics":
+        from fatebridge.services.catalog.psychometrics import SPECS
+
+        return SPECS
+    if module_name == "reference":
+        from fatebridge.services.catalog.reference import SPECS
+
+        return SPECS
+    if module_name == "sanshi":
+        from fatebridge.services.catalog.sanshi import SPECS
+
+        return SPECS
+    if module_name == "timing":
+        from fatebridge.services.catalog.timing import SPECS
+
+        return SPECS
+    if module_name == "western_events":
+        from fatebridge.services.catalog.western_events import SPECS
+
+        return SPECS
+    if module_name == "western_timing":
+        from fatebridge.services.catalog.western_timing import SPECS
+
+        return SPECS
+    if module_name == "xiangxue":
+        from fatebridge.services.catalog.xiangxue import SPECS
+
+        return SPECS
+    if module_name == "ziwei":
+        from fatebridge.services.catalog.ziwei import SPECS
+
+        return SPECS
+    raise ValueError(f"Unknown catalog module: {module_name!r}")
+
+
+@lru_cache(maxsize=None)
+def _load_module_specs(family: str, module_name: str) -> dict[str, ToolSpec]:
+    raw_specs = _import_raw_module_specs(module_name)
+    return {spec.name: _enrich_builtin_spec(spec, family=family) for spec in raw_specs}
 
 
 def get_spec(name: str) -> ToolSpec | None:
-    """Resolve and enrich a single builtin ToolSpec from the catalog."""
-    return _specs_by_name().get(name)
+    """Resolve and enrich a single builtin ToolSpec without loading other modules."""
+    entry = _TOOL_CATALOG_MODULE.get(name)
+    if entry is None:
+        return None
+    _ensure_shared_hooks_registered()
+    family, module_name = entry
+    return _load_module_specs(family, module_name).get(name)
 
 
 def get_specs(names: Sequence[str]) -> list[ToolSpec]:
     """Resolve known ToolSpecs in requested order."""
-    by_name = _specs_by_name()
     loaded: list[ToolSpec] = []
     seen: set[str] = set()
     for name in names:
         if name in seen:
             continue
-        spec = by_name.get(name)
+        spec = get_spec(name)
         if spec is not None:
             loaded.append(spec)
             seen.add(name)
@@ -88,8 +280,8 @@ def get_specs(names: Sequence[str]) -> list[ToolSpec]:
 
 
 def known_tool_names() -> tuple[str, ...]:
-    """Return sorted known public tool names."""
-    return tuple(sorted(_specs_by_name()))
+    """Return sorted known public tool names without importing catalog modules."""
+    return _KNOWN_TOOL_NAMES
 
 
 def _plugin(
@@ -102,7 +294,7 @@ def _plugin(
 ) -> DomainPlugin:
     return DomainPlugin(
         name,
-        tuple(_enrich_builtin_spec(spec, family=name) for spec in specs),
+        tuple(specs),
         synonyms=synonyms,
         cjk_phrases=cjk_phrases,
         tradition_summaries=tradition_summaries or {},
@@ -111,25 +303,11 @@ def _plugin(
 
 @lru_cache(maxsize=1)
 def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
-    from fatebridge.services.catalog.astrology import SPECS as ASTROLOGY_SPECS
-    from fatebridge.services.catalog.bazi import SPECS as BAZI_SPECS
-    from fatebridge.services.catalog.compatibility import SPECS as COMPATIBILITY_SPECS
-    from fatebridge.services.catalog.divination import SPECS as DIVINATION_SPECS
-    from fatebridge.services.catalog.fengshui import SPECS as FENGSHUI_SPECS
-    from fatebridge.services.catalog.life_numerology import SPECS as NUMEROLOGY_SPECS
-    from fatebridge.services.catalog.mayan import SPECS as MAYAN_SPECS
-    from fatebridge.services.catalog.psychometrics import SPECS as PSYCHOMETRICS_SPECS
-    from fatebridge.services.catalog.reference import SPECS as REFERENCE_SPECS
-    from fatebridge.services.catalog.sanshi import SPECS as SANSHI_SPECS
-    from fatebridge.services.catalog.timing import SPECS as TIMING_SPECS
-    from fatebridge.services.catalog.western_events import SPECS as WESTERN_EVENTS_SPECS
-    from fatebridge.services.catalog.western_timing import SPECS as WESTERN_TIMING_SPECS
-    from fatebridge.services.catalog.ziwei import SPECS as ZIWEI_SPECS
-
+    _ensure_shared_hooks_registered()
     plugins: tuple[DomainPlugin, ...] = (
         _plugin(
             "bazi",
-            BAZI_SPECS,
+            tuple(_load_module_specs("bazi", "bazi").values()),
             synonyms=(
                 TechnicalSynonym(
                     terms=frozenset({"八字", "四柱", "子平", "ba zi", "four pillars"}),
@@ -141,7 +319,7 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         ),
         _plugin(
             "compatibility",
-            COMPATIBILITY_SPECS,
+            tuple(_load_module_specs("compatibility", "compatibility").values()),
             synonyms=(
                 TechnicalSynonym(
                     terms=frozenset({"宿曜", "二十七宿", "sukuyo"}),
@@ -152,7 +330,7 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         ),
         _plugin(
             "timing",
-            TIMING_SPECS,
+            tuple(_load_module_specs("timing", "timing").values()),
             cjk_phrases=(
                 "农历转阳历",
                 "阴历转公历",
@@ -168,7 +346,7 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         ),
         _plugin(
             "divination",
-            DIVINATION_SPECS,
+            tuple(_load_module_specs("divination", "divination").values()),
             synonyms=(
                 TechnicalSynonym(
                     terms=frozenset(
@@ -194,7 +372,10 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         ),
         _plugin(
             "metaphysics",
-            (*ZIWEI_SPECS, *SANSHI_SPECS),
+            (
+                *_load_module_specs("metaphysics", "ziwei").values(),
+                *_load_module_specs("metaphysics", "sanshi").values(),
+            ),
             synonyms=(
                 TechnicalSynonym(
                     terms=frozenset({"紫微", "紫微斗数", "zi wei", "purple star"}),
@@ -227,7 +408,7 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         ),
         _plugin(
             "knowledge",
-            REFERENCE_SPECS,
+            tuple(_load_module_specs("knowledge", "reference").values()),
             synonyms=(
                 TechnicalSynonym(
                     terms=frozenset(
@@ -253,7 +434,7 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         ),
         _plugin(
             "astro",
-            ASTROLOGY_SPECS,
+            tuple(_load_module_specs("astro", "astrology").values()),
             synonyms=(
                 TechnicalSynonym(
                     terms=frozenset(
@@ -291,11 +472,17 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
                 "human_design": "88°双时刻门线/通道/权威/合盘",
             },
         ),
-        _plugin("western_timing", WESTERN_TIMING_SPECS),
-        _plugin("western_event", WESTERN_EVENTS_SPECS),
+        _plugin(
+            "western_timing",
+            tuple(_load_module_specs("western_timing", "western_timing").values()),
+        ),
+        _plugin(
+            "western_event",
+            tuple(_load_module_specs("western_event", "western_events").values()),
+        ),
         _plugin(
             "fengshui",
-            FENGSHUI_SPECS,
+            tuple(_load_module_specs("fengshui", "fengshui").values()),
             synonyms=(
                 TechnicalSynonym(
                     terms=frozenset(
@@ -323,7 +510,7 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         ),
         _plugin(
             "mayan",
-            MAYAN_SPECS,
+            tuple(_load_module_specs("mayan", "mayan").values()),
             synonyms=(
                 TechnicalSynonym(
                     terms=frozenset(
@@ -345,7 +532,7 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         ),
         _plugin(
             "numerology",
-            NUMEROLOGY_SPECS,
+            tuple(_load_module_specs("numerology", "life_numerology").values()),
             synonyms=(
                 TechnicalSynonym(
                     terms=frozenset(
@@ -359,8 +546,57 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
             },
         ),
         _plugin(
+            "xiangxue",
+            tuple(_load_module_specs("xiangxue", "xiangxue").values()),
+            synonyms=(
+                TechnicalSynonym(
+                    terms=frozenset(
+                        {
+                            "面相",
+                            "相面",
+                            "相学",
+                            "麻衣神相",
+                            "神相全编",
+                            "三停",
+                            "十二宫",
+                            "流年部位",
+                            "五岳",
+                            "气色",
+                            "physiognomy",
+                            "face reading",
+                        }
+                    ),
+                    traditions=frozenset({"physiognomy"}),
+                ),
+                TechnicalSynonym(
+                    terms=frozenset(
+                        {
+                            "手相",
+                            "掌纹",
+                            "看手相",
+                            "掌中八卦",
+                            "断掌",
+                            "川字掌",
+                            "生命线",
+                            "智慧线",
+                            "感情线",
+                            "事业线",
+                            "palmistry",
+                            "chiromancy",
+                            "palm reading",
+                        }
+                    ),
+                    traditions=frozenset({"palmistry"}),
+                ),
+            ),
+            tradition_summaries={
+                "physiognomy": "百岁流年/三停五形/十二宫/四时气色",
+                "palmistry": "手型/掌八卦九丘/三才纹/流年定年/指纹",
+            },
+        ),
+        _plugin(
             "psychometrics",
-            PSYCHOMETRICS_SPECS,
+            tuple(_load_module_specs("psychometrics", "psychometrics").values()),
             synonyms=(
                 TechnicalSynonym(
                     terms=frozenset(
@@ -405,42 +641,6 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         for spec in catalog
         if spec.batch_policy.psychometric_scale
     )
-    from fatebridge.application.tool_spec import (
-        register_canonical_profile_loader,
-        register_lunar_converter,
-    )
-
-    def _load_canonical_profile_models() -> tuple[type[BaseModel], ...]:
-        from fatebridge.core.fengshui.models import TimeInput
-        from fatebridge.core.requests.base import (
-            AnalysisDateFields,
-            AnalysisLocationMixin,
-            OptionalAnalysisClockFields,
-            WesternChartSystemFields,
-        )
-        from fatebridge.core.requests.birth import BaziClockRequest, BirthClockBase
-        from fatebridge.core.requests.western_events import WesternEventClockFields
-        from fatebridge.core.time_window import TimeWindowMixin
-
-        return (
-            BirthClockBase,
-            BaziClockRequest,
-            AnalysisDateFields,
-            OptionalAnalysisClockFields,
-            WesternChartSystemFields,
-            AnalysisLocationMixin,
-            TimeWindowMixin,
-            WesternEventClockFields,
-            TimeInput,
-        )
-
-    def _lazy_lunar_to_solar(*args: object, **kwargs: object) -> dict[str, object]:
-        from fatebridge.core.lunar_converter import lunar_to_solar
-
-        return lunar_to_solar(*args, **kwargs)  # type: ignore[arg-type, return-value]
-
-    register_canonical_profile_loader(_load_canonical_profile_models)
-    register_lunar_converter(_lazy_lunar_to_solar)
     return plugins, catalog
 
 
@@ -463,15 +663,13 @@ def select_specs_for_discovery(
         and not has_filters
         and not any(name in {"batch", "run_batch"} for name in requested_exact)
     ):
-        known = _specs_by_name()
-        if all(name in known for name in requested_exact):
+        if all(name in _TOOL_CATALOG_MODULE for name in requested_exact):
             return get_specs(requested_exact)
     return all_catalog()
 
 
 def select_specs_for_batch(tool_names: Sequence[str]) -> list[ToolSpec]:
     """Return requested specs when every batch call tool is known, else full catalog."""
-    known = _specs_by_name()
-    if all(name in known for name in tool_names):
+    if all(name in _TOOL_CATALOG_MODULE for name in tool_names):
         return get_specs(tool_names)
     return all_catalog()

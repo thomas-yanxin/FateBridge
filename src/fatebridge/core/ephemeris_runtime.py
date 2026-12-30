@@ -23,7 +23,6 @@ from pathlib import Path
 from threading import RLock, local
 from typing import Any, Iterator
 
-from fatebridge.core.astro_models import native_rotation_call
 from fatebridge.core.batch_cache import get_active_batch_cache
 from fatebridge.core.compressed_ephemeris import compressed_endpoint_call
 from fatebridge.core.ephemeris_download import (
@@ -356,9 +355,18 @@ def _calc_for_rotation(tt: float, body: int, flags: int) -> Any:
     return ephemeris_call("calc", tt, body, flags)
 
 
+_ROTATION_OPERATIONS = frozenset(
+    {"house_pos", "sidtime", "houses", "houses_ex", "azalt", "azalt_rev"}
+)
+
+
 def _native_invoke_ephemeris(
     native: Any, operation: str, args: tuple[Any, ...], kwargs: dict[str, Any]
 ) -> Any:
+    if operation not in _ROTATION_OPERATIONS:
+        return getattr(native, operation)(*args, **kwargs)
+    from fatebridge.core.astro_models import native_rotation_call
+
     return native_rotation_call(
         native, operation, args, kwargs, calculate=_calc_for_rotation
     )

@@ -236,26 +236,62 @@ class CompactJsonSchema(GenerateJsonSchema):
 class _SchemaRevision:
     """Keep the schema alive so a recycled object id cannot hit an old entry."""
 
-    def __init__(self, schema: CoreSchema) -> None:
-        self.schema: CoreSchema = schema
+    def __init__(self, schema: CoreSchema | None) -> None:
+        self.schema: CoreSchema | None = schema
 
     def __hash__(self) -> int:
-        return id(self.schema)
+        return id(self.schema) if self.schema is not None else 0
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, _SchemaRevision) and self.schema is other.schema
 
 
-def _revision(model: type[BaseModel]) -> _SchemaRevision:
-    if not model.__pydantic_complete__:
+def model_core_schema_for_json_schema(model: type[BaseModel]) -> CoreSchema:
+    """Return a model's CoreSchema without compiling Rust validators/serializers."""
+    if model.__pydantic_complete__:
+        return model.__pydantic_core_schema__
+    try:
+        from pydantic._internal._config import ConfigWrapper
+        from pydantic._internal._generate_schema import GenerateSchema
+        from pydantic._internal._model_construction import (
+            get_model_typevars_map,
+            rebuild_model_fields,
+        )
+        from pydantic._internal._namespace_utils import NsResolver
+
+        config_wrapper = ConfigWrapper(model.model_config)
+        ns_resolver = NsResolver(parent_namespace=model.__pydantic_parent_namespace__)
+        typevars_map = get_model_typevars_map(model)
+        if not model.__pydantic_fields_complete__:
+            model.__pydantic_fields__, model.__pydantic_extra_info__ = (
+                rebuild_model_fields(
+                    model,
+                    config_wrapper=config_wrapper,
+                    ns_resolver=ns_resolver,
+                    typevars_map=typevars_map,
+                )
+            )
+        gen_schema = GenerateSchema(config_wrapper, ns_resolver, typevars_map)
+        schema = gen_schema.generate_schema(model)
+        return gen_schema.clean_schema(schema)
+    except (AttributeError, TypeError):
         model.model_rebuild()
-    return _SchemaRevision(model.__pydantic_core_schema__)
+        return model.__pydantic_core_schema__
+
+
+def _revision(model: type[BaseModel]) -> _SchemaRevision:
+    if model.__pydantic_complete__:
+        return _SchemaRevision(model.__pydantic_core_schema__)
+    return _SchemaRevision(None)
 
 
 @lru_cache(maxsize=256)
 def _schema(model: type[BaseModel], revision: _SchemaRevision) -> JsonSchemaValue:
     """Private snapshot; revision is part of the cache key, not wire data."""
-    return model.model_json_schema(schema_generator=CompactJsonSchema)
+    if revision.schema is not None:
+        return model.model_json_schema(schema_generator=CompactJsonSchema)
+    core = model_core_schema_for_json_schema(model)
+    return CompactJsonSchema().generate(core, mode="validation")
 
 
 def compact_json_schema(schema: JsonSchemaValue) -> None:

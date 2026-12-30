@@ -9,18 +9,6 @@ from typing import Final, Literal, TypedDict
 
 from fastapi import Request
 
-import fatebridge.core.de440_solar as de440_solar
-import fatebridge.core.ephemeris_runtime as ephemeris_runtime
-import fatebridge.core.spk_solar as spk_solar
-from fatebridge.core.astro.de441_source import coefficient_files_available
-from fatebridge.core.ephemeris_download import is_auto_download_enabled
-from fatebridge.core.ephemeris_installation import (
-    default_aa1996_dir,
-    default_vsop2013_dir,
-)
-from fatebridge.core.jpl_ephemeris import configured_jpl_file
-from fatebridge.core.solar_model_policy import solar_model_policy
-from fatebridge.core.solar_term_runtime import validate_solar_mode_jpl_compatibility
 from fatebridge.utils.runtime import (
     get_aa1996_manifest,
     get_de440_solar_dir,
@@ -117,6 +105,16 @@ class ReadinessPayload(TypedDict):
 
 def _build_solar_term_model_check(is_swisseph_available: bool) -> SolarTermModelCheck:
     """Inspect active FATEBRIDGE_SOLAR_TERM_MODEL readiness without network I/O."""
+    from fatebridge.core import de440_solar, ephemeris_runtime, spk_solar
+    from fatebridge.core.ephemeris_download import is_auto_download_enabled
+    from fatebridge.core.ephemeris_installation import (
+        default_aa1996_dir,
+        default_vsop2013_dir,
+    )
+    from fatebridge.core.jpl_ephemeris import configured_jpl_file
+    from fatebridge.core.solar_model_policy import solar_model_policy
+    from fatebridge.core.solar_term_runtime import validate_solar_mode_jpl_compatibility
+
     try:
         mode = solar_model_policy()
         validate_solar_mode_jpl_compatibility(
@@ -244,6 +242,9 @@ def _build_solar_term_model_check(is_swisseph_available: bool) -> SolarTermModel
 
 
 def build_readiness_payload(authenticator: ApiKeyAuthenticator) -> ReadinessPayload:
+    from fatebridge.core import ephemeris_runtime
+    from fatebridge.core.astro.de441_source import coefficient_files_available
+
     is_swisseph_available = ephemeris_runtime.swe is not None
     has_de441_coefficients = coefficient_files_available()
     checks: ReadinessChecks = {

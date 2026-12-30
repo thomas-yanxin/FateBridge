@@ -579,6 +579,38 @@ REST_POST_CASES = {
         "birth_timezone": "Asia/Shanghai",
         "analysis_year": 2026,
     },
+    "/api/xiangxue/face-reading": lambda: {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "gender": "male",
+        "analysis_year": 2026,
+        "analysis_month": 5,
+        "analysis_day": 20,
+        "three_divisions": {"upper": 68, "middle": 70, "lower": 66},
+        "palaces": [{"palace_id": "ming_gong", "status": "full_bright"}],
+        "complexion": {"color": "chi_red", "luster": "luminous"},
+    },
+    "/api/xiangxue/palm-reading": lambda: {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "gender": "male",
+        "dominant_hand": "right",
+        "analysis_year": 2026,
+        "palm_geometry": {
+            "palm_length": 10.2,
+            "palm_width": 9.8,
+            "middle_finger_length": 8.4,
+            "fingertip_shape": "square",
+        },
+        "major_lines": {
+            "life_line": "deep_clear",
+            "head_line": "balanced",
+            "heart_line": "balanced",
+            "life_head_origin": "joined_life_head",
+        },
+    },
 }
 
 REST_GET_CASES = {
@@ -1066,6 +1098,44 @@ MCP_CASES = {
             "birth_minute": 30,
             "birth_timezone": "Asia/Shanghai",
             "analysis_year": 2026,
+        },
+    ),
+    "face_reading": (
+        "face_reading",
+        lambda: {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "gender": "male",
+            "analysis_year": 2026,
+            "analysis_month": 5,
+            "analysis_day": 20,
+            "three_divisions": {"upper": 68, "middle": 70, "lower": 66},
+            "palaces": [{"palace_id": "ming_gong", "status": "full_bright"}],
+            "complexion": {"color": "chi_red", "luster": "luminous"},
+        },
+    ),
+    "palm_reading": (
+        "palm_reading",
+        lambda: {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "gender": "male",
+            "dominant_hand": "right",
+            "analysis_year": 2026,
+            "palm_geometry": {
+                "palm_length": 10.2,
+                "palm_width": 9.8,
+                "middle_finger_length": 8.4,
+                "fingertip_shape": "square",
+            },
+            "major_lines": {
+                "life_line": "deep_clear",
+                "head_line": "balanced",
+                "heart_line": "balanced",
+                "life_head_origin": "joined_life_head",
+            },
         },
     ),
 }

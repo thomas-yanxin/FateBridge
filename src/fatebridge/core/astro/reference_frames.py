@@ -34,11 +34,21 @@ from fatebridge.core.astro.cartesian import (
 from fatebridge.core.astro.nutation import nutation
 from fatebridge.core.astro.tt_epoch import TTInstant
 
-erfa: Any = None
-try:
-    import erfa  # type: ignore[import-untyped,no-redef]
-except ImportError:
-    pass
+_ERFA_UNSET: Any = object()
+erfa: Any = _ERFA_UNSET
+
+
+def _get_erfa() -> Any:
+    global erfa
+    if erfa is _ERFA_UNSET:
+        try:
+            import erfa as _erfa  # type: ignore[import-untyped]
+        except ImportError:
+            erfa = None
+        else:
+            erfa = _erfa
+    return erfa
+
 
 NATIVE_TROPICAL_MODEL = "vondrak_scalar_obliquity_full_simon77_iau2006_bias_v1"
 
@@ -313,7 +323,8 @@ def native_equatorial_frame(
     Keep the native bias and the exact native J2000 precession shortcut;
     this matrix describes that coordinate model, not full IAU 2006/2000A.
     """
-    if erfa is None:
+    erfa_mod = _get_erfa()
+    if erfa_mod is None:
         raise ModuleNotFoundError("reference_frames requires the jpl extra (pyerfa)")
 
     if not all(
@@ -324,7 +335,7 @@ def native_equatorial_frame(
     precessed = native_precession_frame(tt)
     nutated: Matrix = tuple(
         tuple(float(value) for value in row)
-        for row in erfa.numat(
+        for row in erfa_mod.numat(
             math.radians(mean_obliquity),
             math.radians(nutation_longitude),
             math.radians(nutation_obliquity),
@@ -360,12 +371,13 @@ def iau_equatorial_frame(tt: float | TTInstant) -> Matrix:
     This is a coordinate triad, not a physical ephemeris, measured pole or
     long-term extrapolation policy. Epoch selection belongs to its caller.
     """
-    if erfa is None:
+    erfa_mod = _get_erfa()
+    if erfa_mod is None:
         raise ModuleNotFoundError("reference_frames requires the jpl extra (pyerfa)")
 
     return tuple(
         tuple(float(value) for value in row)
-        for row in erfa.pnm06a(*TTInstant.from_value(tt).as_parts())
+        for row in erfa_mod.pnm06a(*TTInstant.from_value(tt).as_parts())
     )
 
 
@@ -470,14 +482,15 @@ def analytic_ecliptic_frame(tt: float | TTInstant) -> EclipticSourceFrame:
     including at J2000. NUMAT's mean obliquity and nutation share the
     inspected source convention; no physical-pole model is substituted.
     """
-    if erfa is None:
+    erfa_mod = _get_erfa()
+    if erfa_mod is None:
         raise ModuleNotFoundError("reference_frames requires the jpl extra (pyerfa)")
 
     mean_epsilon = pair(tt, "pepol", "peper")[0][1]
     dpsi, deps, _, _ = nutation(tt)
     nutated: Matrix = tuple(
         tuple(float(value) for value in row)
-        for row in erfa.numat(mean_epsilon, math.radians(dpsi), math.radians(deps))
+        for row in erfa_mod.numat(mean_epsilon, math.radians(dpsi), math.radians(deps))
     )
     return EclipticSourceFrame(
         mm(nutated, mm(precession(tt)[0], icrs_to_mean_j2000())),
