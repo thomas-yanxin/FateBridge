@@ -29,6 +29,7 @@ from fatebridge.core.astro.native_identity import (
 from fatebridge.utils.errors import EphemerisSourceError
 
 _BINDING_VERSIONS: dict[tuple[int, str, str], str] = {}
+_GUARDED_BODIES: frozenset[int] = frozenset((*range(10), 14))
 
 
 class _NativeEphemeris(Protocol):
@@ -485,7 +486,7 @@ def _post_call_endpoint_guard(
     if (
         not isinstance(body, int)
         or isinstance(body, bool)
-        or body not in {*range(10), 14}
+        or body not in _GUARDED_BODIES
         or not _is_swiss_result(result, native)
     ):
         return result, None
@@ -1155,7 +1156,7 @@ def compressed_endpoint_call(
         operation in {"calc", "calc_ut"}
         and isinstance(body, int)
         and not isinstance(body, bool)
-        and body in {*range(10), 14}
+        and body in _GUARDED_BODIES
         and isinstance(instant, (int, float))
         and not isinstance(instant, bool)
         and math.isfinite(instant)

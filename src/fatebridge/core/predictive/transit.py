@@ -12,7 +12,7 @@ from typing import Any, NamedTuple
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.birth import AstroBirthInfo, GeocentricBirthInfo
 from fatebridge.core.astro.ephemeris import (
-    _swisseph_planet_state,
+    _swisseph_planet_lon_speed_tt,
     astro_scan_ephemeris_scope,
 )
 from fatebridge.core.astro.geometry import (
@@ -23,10 +23,11 @@ from fatebridge.core.astro.native_chart import (
     HOUSE_ATTRIBUTES,
     NativeSubject,
 )
-from fatebridge.core.astro.physical_epoch import PhysicalEpoch
+from fatebridge.core.astro.physical_epoch import utc_from_tt
 from fatebridge.core.astro.profiles import summarize_observed_models
 from fatebridge.core.astro.reference import NON_PHYSICAL_BODIES
 from fatebridge.core.astro.time_scales import ephemeris_time
+from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.western_points import (
     ASPECT_DEGREES,
     TRANSIT_POINT_NAMES,
@@ -85,16 +86,12 @@ def _body_lon_speed_tt(
     sidereal: bool,
     observed_models: set[str] | None = None,
 ) -> tuple[float, float]:
-    result = _swisseph_planet_state(
-        swe_body_key(body), julian_day_tt=jd_tt, include_declination=False
-    )
+    result = _swisseph_planet_lon_speed_tt(swe_body_key(body), jd_tt)
     if result is None:
         raise ValueError(f"Native ephemeris failed for transit scan body {body}")
-    state, model = result
+    lon, speed, model = result
     if observed_models is not None and model and body not in NON_PHYSICAL_BODIES:
         observed_models.add(model)
-    lon = float(state["longitude"]) % 360.0
-    speed = float(state["longitude_speed"])
     if sidereal:
         lon = (lon - native_lahiri_ayanamsha(julian_day_tt=jd_tt)) % 360.0
         ayanamsha_rate = native_lahiri_ayanamsha(
@@ -105,11 +102,10 @@ def _body_lon_speed_tt(
 
 
 def _format_tt_utc(jd_tt: float) -> str:
-    epoch = PhysicalEpoch.from_tt(jd_tt)
-    if epoch.utc_datetime is not None:
-        return epoch.utc_datetime.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
-    label = epoch.utc_label or ""
-    return label.split(".", 1)[0].removesuffix("+00:00") + "Z"
+    label, moment, _ = utc_from_tt(TTInstant.from_float(jd_tt))
+    if moment is not None:
+        return moment.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return (label or "").split(".", 1)[0].removesuffix("+00:00") + "Z"
 
 
 def _brent_root(
@@ -117,14 +113,18 @@ def _brent_root(
     a: float,
     b: float,
     *,
+    fa: float | None = None,
+    fb: float | None = None,
     tol: float = 1e-8,
     max_iter: int = 32,
 ) -> float:
     """Solve eval_fn(t) = 0 on [a, b] via Brent's method with bisection fallback."""
-    fa = eval_fn(a)
+    if fa is None:
+        fa = eval_fn(a)
     if fa == 0.0:
         return a
-    fb = eval_fn(b)
+    if fb is None:
+        fb = eval_fn(b)
     if fb == 0.0 or abs(b - a) <= tol:
         return b if fb == 0.0 else 0.5 * (a + b)
     if (fa < 0.0 and fb < 0.0) or (fa > 0.0 and fb > 0.0):
@@ -192,6 +192,8 @@ def _bisect_target_crossing(
     sidereal: bool,
     iterations: int = 32,
     observed_models: set[str] | None = None,
+    fa: float | None = None,
+    fb: float | None = None,
 ) -> float:
     return _brent_root(
         lambda t: math.remainder(
@@ -203,8 +205,40 @@ def _bisect_target_crossing(
         ),
         t_low,
         t_high,
+        fa=fa,
+        fb=fb,
         max_iter=iterations,
     )
+
+
+def _bisect_target_crossing_with_state(
+    body: str,
+    target_lon: float,
+    t_low: float,
+    t_high: float,
+    *,
+    sidereal: bool,
+    iterations: int = 32,
+    observed_models: set[str] | None = None,
+    fa: float | None = None,
+    fb: float | None = None,
+) -> tuple[float, float]:
+    cache: dict[float, float] = {}
+
+    def _eval(t: float) -> float:
+        lon, spd = _body_lon_speed_tt(
+            body, t, sidereal=sidereal, observed_models=observed_models
+        )
+        cache[t] = spd
+        return math.remainder(lon - target_lon, 360.0)
+
+    t_root = _brent_root(_eval, t_low, t_high, fa=fa, fb=fb, max_iter=iterations)
+    spd = cache.get(t_root)
+    if spd is None:
+        _, spd = _body_lon_speed_tt(
+            body, t_root, sidereal=sidereal, observed_models=observed_models
+        )
+    return t_root, spd
 
 
 def _bisect_orb_boundary(
@@ -217,6 +251,8 @@ def _bisect_orb_boundary(
     sidereal: bool,
     iterations: int = 24,
     observed_models: set[str] | None = None,
+    fa: float | None = None,
+    fb: float | None = None,
 ) -> float:
     def _eval(t: float) -> float:
         lon_m, _ = _body_lon_speed_tt(
@@ -224,7 +260,39 @@ def _bisect_orb_boundary(
         )
         return abs(math.remainder(lon_m - target_lon, 360.0)) - orb_limit
 
-    return _brent_root(_eval, t_in, t_out, max_iter=iterations)
+    return _brent_root(_eval, t_in, t_out, fa=fa, fb=fb, max_iter=iterations)
+
+
+def _bisect_station_with_state(
+    body: str,
+    t_low: float,
+    t_high: float,
+    *,
+    sidereal: bool,
+    iterations: int = 24,
+    observed_models: set[str] | None = None,
+    s_low: float | None = None,
+    s_high: float | None = None,
+) -> tuple[float, float, float]:
+    del s_high
+    if s_low is None:
+        _, s_low = _body_lon_speed_tt(
+            body, t_low, sidereal=sidereal, observed_models=observed_models
+        )
+    for _ in range(iterations):
+        mid = 0.5 * (t_low + t_high)
+        _, s_mid = _body_lon_speed_tt(
+            body, mid, sidereal=sidereal, observed_models=observed_models
+        )
+        if (s_low < 0.0 and s_mid < 0.0) or (s_low > 0.0 and s_mid > 0.0):
+            t_low, s_low = mid, s_mid
+        else:
+            t_high = mid
+    t_stat = 0.5 * (t_low + t_high)
+    lon_stat, spd_stat = _body_lon_speed_tt(
+        body, t_stat, sidereal=sidereal, observed_models=observed_models
+    )
+    return t_stat, lon_stat, spd_stat
 
 
 def _bisect_station(
@@ -236,19 +304,14 @@ def _bisect_station(
     iterations: int = 24,
     observed_models: set[str] | None = None,
 ) -> float:
-    _, s_low = _body_lon_speed_tt(
-        body, t_low, sidereal=sidereal, observed_models=observed_models
-    )
-    for _ in range(iterations):
-        mid = 0.5 * (t_low + t_high)
-        _, s_mid = _body_lon_speed_tt(
-            body, mid, sidereal=sidereal, observed_models=observed_models
-        )
-        if (s_low < 0.0 and s_mid < 0.0) or (s_low > 0.0 and s_mid > 0.0):
-            t_low, s_low = mid, s_mid
-        else:
-            t_high = mid
-    return 0.5 * (t_low + t_high)
+    return _bisect_station_with_state(
+        body,
+        t_low,
+        t_high,
+        sidereal=sidereal,
+        iterations=iterations,
+        observed_models=observed_models,
+    )[0]
 
 
 def _find_orb_entry_exit(
@@ -262,9 +325,11 @@ def _find_orb_entry_exit(
     *,
     sidereal: bool,
     observed_models: set[str] | None = None,
+    peak_orb: float | None = None,
 ) -> tuple[str | None, str | None]:
     entry_at: str | None = None
     exit_at: str | None = None
+    f_peak = (peak_orb - orb_limit) if peak_orb is not None else None
     if abs(res[center_idx]) <= orb_limit:
         left_idx = center_idx
         while left_idx > 0 and abs(res[left_idx - 1]) <= orb_limit:
@@ -278,6 +343,8 @@ def _find_orb_entry_exit(
                 ts[left_idx - 1],
                 sidereal=sidereal,
                 observed_models=observed_models,
+                fa=abs(res[left_idx]) - orb_limit,
+                fb=abs(res[left_idx - 1]) - orb_limit,
             )
             entry_at = _format_tt_utc(t_entry)
     else:
@@ -289,6 +356,8 @@ def _find_orb_entry_exit(
             ts[center_idx],
             sidereal=sidereal,
             observed_models=observed_models,
+            fa=f_peak,
+            fb=abs(res[center_idx]) - orb_limit,
         )
         entry_at = _format_tt_utc(t_entry)
 
@@ -305,6 +374,8 @@ def _find_orb_entry_exit(
                 ts[right_idx + 1],
                 sidereal=sidereal,
                 observed_models=observed_models,
+                fa=abs(res[right_idx]) - orb_limit,
+                fb=abs(res[right_idx + 1]) - orb_limit,
             )
             exit_at = _format_tt_utc(t_exit)
     else:
@@ -316,6 +387,8 @@ def _find_orb_entry_exit(
             ts[right_idx],
             sidereal=sidereal,
             observed_models=observed_models,
+            fa=f_peak,
+            fb=abs(res[right_idx]) - orb_limit,
         )
         exit_at = _format_tt_utc(t_exit)
     return entry_at, exit_at
@@ -447,11 +520,15 @@ def _build_transit_range_scan_impl(
         for i in range(steps):
             spd0, spd1 = states[i][1], states[i + 1][1]
             if (spd0 > 0.0 and spd1 < 0.0) or (spd0 < 0.0 and spd1 > 0.0):
-                t_stat = _bisect_station(body, ts[i], ts[i + 1], sidereal=sidereal)
+                t_stat, lon_stat, spd_stat = _bisect_station_with_state(
+                    body,
+                    ts[i],
+                    ts[i + 1],
+                    sidereal=sidereal,
+                    s_low=spd0,
+                    s_high=spd1,
+                )
                 if jd_start <= t_stat <= jd_end:
-                    lon_stat, spd_stat = _body_lon_speed_tt(
-                        body, t_stat, sidereal=sidereal, observed_models=observed_models
-                    )
                     stations[i] = (t_stat, lon_stat, spd_stat)
 
         station_times = [station[0] for station in stations.values()]
@@ -508,16 +585,16 @@ def _build_transit_range_scan_impl(
                         boundary = float(s0 * 30.0)
                     else:
                         boundary = float(s1 * 30.0)
-                    t_cross = _bisect_target_crossing(
-                        body, boundary, t_a, t_b, sidereal=sidereal
+                    t_cross, spd_cross = _bisect_target_crossing_with_state(
+                        body,
+                        boundary,
+                        t_a,
+                        t_b,
+                        sidereal=sidereal,
+                        fa=math.remainder(lon0 - boundary, 360.0),
+                        fb=math.remainder(lon1 - boundary, 360.0),
                     )
                     if jd_start <= t_cross <= jd_end:
-                        _, spd_cross = _body_lon_speed_tt(
-                            body,
-                            t_cross,
-                            sidereal=sidereal,
-                            observed_models=observed_models,
-                        )
                         ingresses.append(
                             {
                                 "kind": "sign",
@@ -533,14 +610,20 @@ def _build_transit_range_scan_impl(
                     if h0 != h1:
                         if is_prograde and ((h1 - h0) % 12 == 1 or (h0 - h1) % 12 == 1):
                             cusp_idx = (h1 - 1) if (h1 - h0) % 12 == 1 else (h0 - 1)
-                            t_cross = _bisect_target_crossing(
-                                body,
-                                natal_cusps[cusp_idx],
-                                t_a,
-                                t_b,
-                                sidereal=sidereal,
+                            cusp_lon = natal_cusps[cusp_idx]
+                            t_cross, spd_cross_cached = (
+                                _bisect_target_crossing_with_state(
+                                    body,
+                                    cusp_lon,
+                                    t_a,
+                                    t_b,
+                                    sidereal=sidereal,
+                                    fa=math.remainder(lon0 - cusp_lon, 360.0),
+                                    fb=math.remainder(lon1 - cusp_lon, 360.0),
+                                )
                             )
                         else:
+                            spd_cross_cached = None
                             lo, hi = t_a, t_b
                             for _ in range(32):
                                 mid = 0.5 * (lo + hi)
@@ -560,11 +643,15 @@ def _build_transit_range_scan_impl(
                                     hi = mid
                             t_cross = 0.5 * (lo + hi)
                         if jd_start <= t_cross <= jd_end:
-                            _, spd_cross = _body_lon_speed_tt(
-                                body,
-                                t_cross,
-                                sidereal=sidereal,
-                                observed_models=observed_models,
+                            spd_cross = (
+                                spd_cross_cached
+                                if spd_cross_cached is not None
+                                else _body_lon_speed_tt(
+                                    body,
+                                    t_cross,
+                                    sidereal=sidereal,
+                                    observed_models=observed_models,
+                                )[1]
                             )
                             ingresses.append(
                                 {
@@ -628,8 +715,8 @@ def _build_transit_range_scan_impl(
                                 or (r_a * r_b < 0.0)
                                 or (r_b == 0.0)
                             ):
-                                t_peak = _bisect_target_crossing(
-                                    body, tgt, t_a, t_b, sidereal=sidereal
+                                t_peak, spd_p = _bisect_target_crossing_with_state(
+                                    body, tgt, t_a, t_b, sidereal=sidereal, fa=r_a, fb=r_b
                                 )
                                 if not (jd_start <= t_peak <= jd_end):
                                     continue
@@ -640,12 +727,6 @@ def _build_transit_range_scan_impl(
                                     continue
                                 exact_peaks.append(t_peak)
                                 crossed_in_step = True
-                                _, spd_p = _body_lon_speed_tt(
-                                    body,
-                                    t_peak,
-                                    sidereal=sidereal,
-                                    observed_models=observed_models,
-                                )
                                 if i in stations and (t_a != ts[i] or t_b != ts[i + 1]):
                                     entry_at = (
                                         _format_tt_utc(
@@ -656,6 +737,8 @@ def _build_transit_range_scan_impl(
                                                 t_peak,
                                                 t_a,
                                                 sidereal=sidereal,
+                                                fa=-orb_limit,
+                                                fb=abs(r_a) - orb_limit,
                                             )
                                         )
                                         if abs(r_a) > orb_limit
@@ -668,6 +751,7 @@ def _build_transit_range_scan_impl(
                                             i,
                                             t_peak,
                                             sidereal=sidereal,
+                                            peak_orb=0.0,
                                         )[0]
                                     )
                                     exit_at = (
@@ -679,6 +763,8 @@ def _build_transit_range_scan_impl(
                                                 t_peak,
                                                 t_b,
                                                 sidereal=sidereal,
+                                                fa=-orb_limit,
+                                                fb=abs(r_b) - orb_limit,
                                             )
                                         )
                                         if abs(r_b) > orb_limit
@@ -691,6 +777,7 @@ def _build_transit_range_scan_impl(
                                             i,
                                             t_peak,
                                             sidereal=sidereal,
+                                            peak_orb=0.0,
                                         )[1]
                                     )
                                 else:
@@ -703,6 +790,7 @@ def _build_transit_range_scan_impl(
                                         i,
                                         t_peak,
                                         sidereal=sidereal,
+                                        peak_orb=0.0,
                                     )
                                 ev: dict[str, Any] = {
                                     "source": body,
@@ -752,6 +840,7 @@ def _build_transit_range_scan_impl(
                                     t_stat,
                                     sidereal=sidereal,
                                     observed_models=observed_models,
+                                    peak_orb=orb_stat,
                                 )
                                 ev = {
                                     "source": body,

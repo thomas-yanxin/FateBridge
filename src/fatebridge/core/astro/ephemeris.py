@@ -233,11 +233,14 @@ def _swisseph_planet_state(
     if body_id is None:
         return None
     operation = "calc" if julian_day_tt is not None else "calc_ut"
-    epoch = (
-        TTInstant.from_value(julian_day_tt).as_float()
-        if julian_day_tt is not None
-        else julian_day
-    )
+    if julian_day_tt is not None:
+        epoch: float | None = (
+            julian_day_tt
+            if type(julian_day_tt) is float
+            else TTInstant.from_value(julian_day_tt).as_float()
+        )
+    else:
+        epoch = julian_day
     if epoch is None or not math.isfinite(epoch):
         raise ValueError("A finite TT or UT1 Julian day is required")
     active_batch_trace = _BATCH_TRACE.get()
@@ -331,6 +334,83 @@ def _swisseph_planet_state(
     if source_trace is None and active_batch_trace is None:
         trace.finish()
     return state, native_factor_model(body_id, flag)
+
+
+def _swisseph_planet_lon_speed_tt(
+    planet: str,
+    julian_day_tt: float,
+    *,
+    node_mode: str = "mean",
+) -> tuple[float, float, str] | None:
+    """Fast dict-free TT (longitude, longitude_speed, model) with identical physical guards."""
+    swe = runtime.swe
+    if swe is None:
+        return None
+    if planet == "south_node":
+        north = _swisseph_planet_lon_speed_tt(
+            "north_node", julian_day_tt, node_mode=node_mode
+        )
+        if north is None:
+            return None
+        return normalize_angle(north[0] + 180.0), north[1], north[2]
+    body_id = _resolve_swe_body_id(planet, node_mode=node_mode)
+    if body_id is None:
+        return None
+    epoch = (
+        julian_day_tt
+        if type(julian_day_tt) is float
+        else TTInstant.from_value(julian_day_tt).as_float()
+    )
+    if not math.isfinite(epoch):
+        raise ValueError("A finite TT or UT1 Julian day is required")
+    active_batch_trace = _BATCH_TRACE.get()
+    trace = (
+        active_batch_trace
+        if active_batch_trace is not None
+        else PhysicalEphemerisTrace()
+    )
+    physical = planet not in NON_PHYSICAL_BODIES
+    batch_selected = _BATCH_SELECTED_PATH.get()
+    check_path = batch_selected is _UNSET_BATCH_PATH
+    selected: str | None = (
+        configured_ephemeris_path()
+        if check_path
+        else batch_selected  # type: ignore[assignment]
+    )
+    captured_file_data: list[tuple[int, str, float, float, int]] | None = None
+    getter = getattr(swe, "get_current_file_data", None)
+    try:
+        with EPHEMERIS_LOCK:
+            coordinates, flag = fast_swe_call(
+                "calc",
+                epoch,
+                body_id,
+                swe.FLG_SWIEPH | swe.FLG_SPEED,
+            )
+            if physical and flag >= 0 and getter is not None:
+                m_tmp = runtime.ephemeris_model_from_retflag(flag)
+                if m_tmp in {"swieph", "jpl"}:
+                    captured_file_data = capture_file_data_slots(getter, m_tmp)
+    except EphemerisSourceError:
+        raise
+    except runtime.native_ephemeris_errors() as error:
+        runtime._log_swe_runtime_failure("calc", error)
+        return None
+    if check_path:
+        assert_physical_configuration(selected)
+    if flag < 0:
+        runtime._log_swe_runtime_failure("calc", RuntimeError(f"retflag={flag}"))
+        return None
+    model = runtime.ephemeris_model_from_retflag(flag)
+    longitude_speed = require_longitude_speed(coordinates, flag, swe.FLG_SPEED)
+    longitude, _, _ = require_spherical_coordinates(coordinates, flag, native=swe)
+    if physical:
+        trace.observe(planet, model, file_data=captured_file_data)
+        if active_batch_trace is None:
+            trace.finish()
+    elif active_batch_trace is None:
+        trace.finish()
+    return normalize_angle(longitude), longitude_speed, native_factor_model(body_id, flag)
 
 
 @dataclass(frozen=True)
