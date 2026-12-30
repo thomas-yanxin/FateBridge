@@ -96,10 +96,14 @@ def invoke(
         params["include"] = include_list
     if as_of is not None:
         params["as_of"] = as_of
-    response = TestClient(api.app).post(
-        spec.rest_path, json=inputs, params=params or None
-    )
-    args = [tool, *(["--include", *include_list] if include_list is not None else ())]
+    params["format"] = "json"
+    response = TestClient(api.app).post(spec.rest_path, json=inputs, params=params)
+    args = [
+        tool,
+        "--format",
+        "json",
+        *(["--include", *include_list] if include_list is not None else ()),
+    ]
     if as_of is not None:
         args.extend(["--as-of", as_of])
     for key, value in inputs.items():

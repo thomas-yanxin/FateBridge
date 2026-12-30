@@ -703,7 +703,6 @@ def test_audit_and_business_array_union_and_nested_omit_precedence(
     e2e_as_of: str,
 ) -> None:
     """Single-pass audit+business selection preserves dict array length/order and nested omit precedence."""
-    from fatebridge.application.columnar import decode_columnar, encode_columnar
     from fatebridge.application.projection import project_fields, prune_omitted_paths
 
     astro_birth = {
@@ -744,8 +743,6 @@ def test_audit_and_business_array_union_and_nested_omit_precedence(
     assert_isomorphic_subset(
         strip_run_metadata(audit_only.payload), strip_run_metadata(full.payload)
     )
-    encoded_planets = encode_columnar(audit_only.payload["planets"])
-    assert decode_columnar(encoded_planets) == audit_only.payload["planets"]
 
     sample = {
         "dayun": [

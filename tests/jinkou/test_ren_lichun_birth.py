@@ -21,7 +21,7 @@ LICHUN_BIRTH = {
 
 @pytest.mark.parametrize("tool", ["liuren", "jinkou"])
 def test_lichun_birth_without_hour_keeps_both_years(tool: str) -> None:
-    result = fatebridge.run(tool, LICHUN_BIRTH, include=["*"])
+    result = fatebridge.run(tool, LICHUN_BIRTH, include=["*"], format="json")
     derivation = result["birth_year_derivation"]
     assert derivation["status"] == "boundary_ambiguous"
     assert derivation["birth_year_ganzhi"] is None
@@ -53,7 +53,7 @@ def test_lichun_birth_without_hour_keeps_both_years(tool: str) -> None:
 def test_lichun_birth_confirmed_facts_select_one_year(
     facts: dict[str, object], ganzhi: str, age: int
 ) -> None:
-    result = fatebridge.run("jinkou", {**LICHUN_BIRTH, **facts})
+    result = fatebridge.run("jinkou", {**LICHUN_BIRTH, **facts}, format="json")
     assert "error" not in result
     assert result["birth_year_derivation"]["birth_year_ganzhi"] == ganzhi
     assert result["natal_course"]["natal_branch"] == ganzhi[1]
@@ -63,7 +63,9 @@ def test_lichun_birth_confirmed_facts_select_one_year(
 
 def test_lichun_birth_rejects_mixed_candidates() -> None:
     result = fatebridge.run(
-        "jinkou", {**LICHUN_BIRTH, "birth_year_ganzhi": "乙亥", "year_fate_age": 31}
+        "jinkou",
+        {**LICHUN_BIRTH, "birth_year_ganzhi": "乙亥", "year_fate_age": 31},
+        format="json",
     )
     assert result["issues"][0]["path"] == "year_fate_age"
     assert result["issues"][0]["code"] == "conflict_with_birth_date"
@@ -71,7 +73,9 @@ def test_lichun_birth_rejects_mixed_candidates() -> None:
 
 def test_lunar_new_year_keeps_lichun_ambiguity_in_alternate_only() -> None:
     result = fatebridge.run(
-        "jinkou", {**LICHUN_BIRTH, "year_boundary_policy": "lunar_new_year"}
+        "jinkou",
+        {**LICHUN_BIRTH, "year_boundary_policy": "lunar_new_year"},
+        format="json",
     )
     derivation = result["birth_year_derivation"]
     assert derivation["birth_year_ganzhi"] == "乙亥"
@@ -90,6 +94,7 @@ def test_lichun_birth_same_day_before_term_excludes_future_birth() -> None:
             "analysis_month": 2,
             "analysis_day": 4,
         },
+        format="json",
     )
     assert result["birth_year_derivation"]["birth_year_ganzhi"] == "壬寅"
     assert result["birth_year_derivation"]["year_fate_age"] == 1
@@ -101,6 +106,7 @@ def test_skipped_birth_date_names_the_correct_input(tool: str) -> None:
         tool,
         LICHUN_BIRTH
         | {"birth_date": "2011-12-30", "analysis_timezone": "Pacific/Apia"},
+        format="json",
     )
     assert result["issues"][0]["path"] == "birth_date"
     assert result["issues"][0]["code"] == "nonexistent_local_time"

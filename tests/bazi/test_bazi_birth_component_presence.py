@@ -71,7 +71,7 @@ def test_component_presence_agrees_on_actual_rest_mcp_and_cli(
         response = rest.post(
             spec.rest_path,
             json=payload,
-            params={"as_of": AS_OF, **opts},
+            params={"as_of": AS_OF, "format": "json", **opts},
         )
         assert response.status_code == 200
         values.append(leaf(response.json(), receipt_path(spec)))

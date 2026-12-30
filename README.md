@@ -20,9 +20,9 @@
   <a href="https://www.modelscope.cn/mcp/servers/thomas/FateBridge"><img src="https://img.shields.io/badge/ModelScope-MCP%20Server-624AFF.svg" alt="ModelScope MCP Server"></a>
 </p>
 
-FateBridge 在本地执行确定性的术数、占星与心理测量计算，支持通过 MCP、REST API、CLI 和 Python SDK 调用。每次调用返回结构化事实、时间口径和运行回执。
+FateBridge 在本地执行确定性的术数、占星与心理测量计算，支持通过 MCP、REST API、CLI 和 Python SDK 调用。四端默认输出面向人与 Agent 阅读的紧凑 Markdown 排盘单，并支持通过 `format="json"`（CLI `--format json`、REST `?format=json`）获取原始规范 JSON、时间口径与运行回执。
 
-FateBridge **0.1.5** 提供 66 个业务 REST 路由，支持 `POST /api/batch` 批处理，并在 `/mcp` 挂载 Streamable HTTP MCP 服务。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 66 项业务能力，覆盖 14 个 family。目录共有 66 条记录，CLI 可执行 66 条。运行 `fatebridge discover`、请求 `GET /api/tools` 或调用 MCP `discover_tools` 可获取实时参数与结构定义。
+FateBridge **0.2.0** 提供 66 个业务 REST 路由，支持 `POST /api/batch` 批处理，并在 `/mcp` 挂载 Streamable HTTP MCP 服务。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 66 项业务能力，覆盖 14 个 family。目录共有 66 条记录，CLI 可执行 66 条。运行 `fatebridge discover`、请求 `GET /api/tools` 或调用 MCP `discover_tools` 可获取实时参数与结构定义。
 
 计算口径与边界规则对照 1,200 余册术数典籍和心理学文献校对，已在千万级用户生产环境中运行验证。
 
@@ -31,12 +31,12 @@ FateBridge **0.1.5** 提供 66 个业务 REST 路由，支持 `POST /api/batch` 
 安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Python 3.10 或更高版本。要使用 CLI、MCP 或 REST 服务，运行以下命令安装软件包并检查版本与 MCP 连接。
 
 ```bash
-uv tool install --python 3.12 "fatebridge==0.1.5"
+uv tool install --python 3.12 "fatebridge==0.2.0"
 fatebridge --version
 fatebridge doctor --mcp
 ```
 
-要在 Python 项目中导入 SDK，在项目虚拟环境中运行 `uv pip install "fatebridge==0.1.5"`。从源码开发时，按以下步骤安装开发依赖。之后通过 `uv run fatebridge` 运行仓库中的版本。
+要在 Python 项目中导入 SDK，在项目虚拟环境中运行 `uv pip install "fatebridge==0.2.0"`。从源码开发时，按以下步骤安装开发依赖。之后通过 `uv run fatebridge` 运行仓库中的版本。
 
 ```bash
 git clone https://github.com/thomas-yanxin/FateBridge.git
@@ -56,7 +56,8 @@ fatebridge bazi_birth_chart \
 	--birth-year 1986 --birth-month 5 --birth-day 4 \
 	--birth-hour 23 --birth-minute 30 --gender male \
 	--birth-place 乌鲁木齐 --birth-timezone Asia/Shanghai \
-	--fields status four_pillars time_algorithm person_info.time_adjustment
+	--fields status four_pillars time_algorithm person_info.time_adjustment \
+	--format json
 ```
 
 输出摘录如下，包含四柱和时间修正值：
@@ -112,6 +113,7 @@ result = fatebridge.run(
 		"birth_timezone": "Asia/Shanghai",
 	},
 	fields=["day_master.stem", "day_master.element", "day_master.polarity"],
+	format="json",
 )
 ```
 
@@ -185,7 +187,8 @@ fatebridge bazi_birth_chart \
 	--birth-year 1990 --birth-month 5 --birth-day 15 \
 	--birth-time-unknown --gender male \
 	--birth-place 北京 --birth-timezone Asia/Shanghai \
-	--fields status four_pillars
+	--fields status four_pillars \
+	--format json
 ```
 
 ```json

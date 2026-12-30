@@ -21,6 +21,7 @@ def test_ziwei_timing_cross_timezone_window_matches_main_daxian() -> None:
             "window_end": d,
         },
         include=["calendar_basis", "yearly_list", "decadal_list"],
+        format="json",
     )
     assert res["nominal_age"] == 36
     assert res["yearly_list"][0]["nominal_age"] == 36
@@ -43,6 +44,7 @@ def test_ziwei_timing_unwindowed_birthday_annual_list_matches_age() -> None:
             "analysis_hour": 12,
         },
         include=["yearly_list"],
+        format="json",
     )
     assert res["nominal_age"] == 34
     rows_2024 = [r for r in res["yearly_list"] if r["lunar_year"] == 2024]
@@ -61,6 +63,7 @@ def test_ziwei_birth_chart_reading_view_exposes_brightness_source() -> None:
             "brightness_source": "ziwei_doushu_qs",
         },
         fields=["reading_view.palaces.*.stars_detail.*.brightness_source"],
+        format="json",
     )
     assert res != {}
     assert "ziwei_doushu_qs" in str(res)
@@ -77,6 +80,7 @@ def test_canping_auto_mode_handles_year_outside_de440_range() -> None:
             "use_true_solar_time": False,
         },
         fields=["four_pillars", "run_metadata.ephemeris_model"],
+        format="json",
     )
     assert "error" not in res
     assert res["four_pillars"]["year"]["stem"] == "辛"
@@ -94,11 +98,14 @@ def test_liuyao_method_time_rejects_lines_and_gua_code() -> None:
     r_lines = fatebridge.run(
         "liuyao",
         {**base, "method": "time", "lines": [{"value": 0, "change": True}] * 6},
+        format="json",
     )
     assert r_lines["error_code"] == "validation_error"
     assert r_lines["issues"][0]["code"] == "conflicting_casting_input"
 
-    r_gua = fatebridge.run("liuyao", {**base, "method": "time", "gua_code": "111111"})
+    r_gua = fatebridge.run(
+        "liuyao", {**base, "method": "time", "gua_code": "111111"}, format="json"
+    )
     assert r_gua["error_code"] == "validation_error"
     assert r_gua["issues"][0]["code"] == "conflicting_casting_input"
 
@@ -114,6 +121,7 @@ def test_liuyao_dst_error_identifies_event_clock_not_birth_clock() -> None:
             "analysis_minute": 30,
             "analysis_timezone": "America/New_York",
         },
+        format="json",
     )
     assert res["error_code"] == "validation_error"
     assert "出生钟时" not in str(res)
@@ -132,7 +140,9 @@ def test_guolao_dongwei_daxian_invariant_across_analysis_dates() -> None:
         args = dict(base)
         if day:
             args["analysis_datetime"] = f"{day}T00:00:00+00:00"
-        res = fatebridge.run("guolao_chart", args, fields=["dongwei_daxian"])
+        res = fatebridge.run(
+            "guolao_chart", args, fields=["dongwei_daxian"], format="json"
+        )
         ages.append(res["dongwei_daxian"]["childhood_exit_age"])
     assert len(set(ages)) == 1, f"childhood_exit_age drifted: {ages}"
 
@@ -151,11 +161,13 @@ def test_guolao_sidereal_life_mansion_matches_sun_at_mao_hour() -> None:
         "guolao_chart",
         {**base, "zodiac_type": "tropical"},
         fields=["life_palace", "bodies"],
+        format="json",
     )
     sid = fatebridge.run(
         "guolao_chart",
         {**base, "zodiac_type": "sidereal"},
         fields=["life_palace", "bodies"],
+        format="json",
     )
     assert (
         trop["life_palace"]["mansion"]["su28"] == sid["life_palace"]["mansion"]["su28"]
@@ -178,6 +190,7 @@ def test_suzhan_date_only_leap_month_lists_day_mansion_unavailable() -> None:
         "suzhan",
         {"analysis_year": 1995, "analysis_month": 9, "analysis_day": 25},
         fields=["sukuyo.day_mansion"],
+        format="json",
     )
     assert res["sukuyo"]["day_mansion"] is None
     assert "sukuyo.day_mansion" in res["run_metadata"]["unavailable_fields"]
@@ -199,6 +212,7 @@ def test_ziwei_timing_unwindowed_birthday_includes_target_year() -> None:
             "analysis_hour": 12,
         },
         include=["yearly_list"],
+        format="json",
     )
     rows_2025 = [r for r in res["yearly_list"] if r["lunar_year"] == 2025]
     assert rows_2025, f"missing 2025 in {[r['lunar_year'] for r in res['yearly_list']]}"
@@ -219,6 +233,7 @@ def test_ziwei_timing_unwindowed_birthday_includes_target_year() -> None:
             "analysis_hour": 12,
         },
         include=["yearly_list"],
+        format="json",
     )
     assert any(r["lunar_year"] == 2024 for r in lichun["yearly_list"]), [
         r["lunar_year"] for r in lichun["yearly_list"]
@@ -241,6 +256,7 @@ def test_ziwei_timing_unwindowed_birthday_includes_target_year() -> None:
                 "analysis_hour": 12,
             },
             include=["yearly_list"],
+            format="json",
         )
         target_t = "2024-02-04T12:00:00+08:00"
         covering = [
@@ -273,6 +289,7 @@ def test_ziwei_reverse_lichun_birthday_split_matches_day_divide() -> None:
                 "analysis_hour": 23,
             },
             include=["yearly_list"],
+            format="json",
         )
         assert r["nominal_age"] == expected_age
         target_t = "2025-02-03T23:00:00+08:00"
@@ -298,6 +315,7 @@ def test_ziwei_naive_utc_window_and_1900_lichun_birthday_row() -> None:
             "window_end": "2025-02-03T17:00:00",
         },
         include=["yearly_list", "decadal_list"],
+        format="json",
     )
     assert naive_res["nominal_age"] == 36
     assert naive_res["yearly_list"][0]["nominal_age"] == 36
@@ -322,6 +340,7 @@ def test_ziwei_naive_utc_window_and_1900_lichun_birthday_row() -> None:
             "analysis_hour": 23,
         },
         include=["yearly_list"],
+        format="json",
     )
     assert early_1900["nominal_age"] == 1
     assert any(
@@ -345,6 +364,7 @@ def test_ziwei_lunar_new_year_utc_and_1900_lunar_boundary_row() -> None:
             "window_end": "2025-01-28T17:00:00Z",
         },
         include=["yearly_list", "monthly_list"],
+        format="json",
     )
     assert lny_utc["scopes"]["yearly"]["palace_ganzhi"]
     assert lny_utc["yearly_list"][0]["lunar_year"] == 2024
@@ -366,6 +386,7 @@ def test_ziwei_lunar_new_year_utc_and_1900_lunar_boundary_row() -> None:
             "analysis_hour": 23,
         },
         include=["yearly_list"],
+        format="json",
     )
     assert any(
         r["lunar_year"] == 1899 and r["nominal_age"] == 1
@@ -388,6 +409,7 @@ def test_ziwei_2100_utc_partial_and_c1_normal_age_cross_tz() -> None:
             "window_end": "2100-12-31",
         },
         include=["yearly_list", "decadal_list"],
+        format="json",
     )
     assert "error_code" not in edge_2100, edge_2100
     assert [
@@ -410,6 +432,7 @@ def test_ziwei_2100_utc_partial_and_c1_normal_age_cross_tz() -> None:
             "window_end": "2100-12-31",
         },
         include=["yearly_list"],
+        format="json",
     )
     assert [
         (r["lunar_year"], r["nominal_age"], r["xiaoxian_branch"])
@@ -430,6 +453,7 @@ def test_ziwei_2100_utc_partial_and_c1_normal_age_cross_tz() -> None:
             "window_end": "2025-01-28T17:00:00Z",
         },
         include=["yearly_list"],
+        format="json",
     )
     assert c1["nominal_age"] == 36
     assert c1["yearly_list"][0]["nominal_age"] == 36
@@ -450,6 +474,7 @@ def test_ziwei_2100_utc_partial_and_c1_normal_age_cross_tz() -> None:
             "window_end": "2025-01-28T17:00:00Z",
         },
         include=["yearly_list"],
+        format="json",
     )
     assert c1_bday["nominal_age"] == 36
     assert c1_bday["yearly_list"][0]["nominal_age"] == 36
@@ -472,6 +497,7 @@ def test_ziwei_birthday_cutoff_santiago_fold_and_2101_reject() -> None:
             "window_end": "2100-12-30T16:00:00Z",
         },
         include=["decadal_list", "yearly_list"],
+        format="json",
     )
     assert "error_code" not in cutoff, cutoff
     assert cutoff["nominal_age"] == 112
@@ -498,6 +524,7 @@ def test_ziwei_birthday_cutoff_santiago_fold_and_2101_reject() -> None:
             "window_end": "2025-04-06T03:30:00Z",
         },
         include=["yearly_list"],
+        format="json",
     )
     assert "error_code" not in santiago, santiago
     assert [
@@ -521,6 +548,7 @@ def test_ziwei_birthday_cutoff_santiago_fold_and_2101_reject() -> None:
             "window_start": "2101-01-01T00:00:00",
             "window_end": "2101-01-01T01:00:00",
         },
+        format="json",
     )
     assert sh_2101.get("error_code") == "validation_error", sh_2101
     assert sh_2101.get("status_code") == 422, sh_2101
@@ -545,6 +573,7 @@ def test_ziwei_utc_2100_decade_nuuk_dst_and_lichun_post_2100() -> None:
             "window_end": "2100-12-31T16:00:00Z",
         },
         include=["decadal_list", "yearly_list"],
+        format="json",
     )
     assert "error_code" not in utc_2100, utc_2100
     assert [(d["age_range"], d["palace_branch"]) for d in utc_2100["decadal_list"]] == [
@@ -570,6 +599,7 @@ def test_ziwei_utc_2100_decade_nuuk_dst_and_lichun_post_2100() -> None:
             "window_end": "2025-03-30T01:30:00Z",
         },
         include=["decadal_list", "yearly_list"],
+        format="json",
     )
     assert "error_code" not in nuuk, nuuk
     assert nuuk["nominal_age"] == 36
@@ -598,6 +628,7 @@ def test_ziwei_utc_2100_decade_nuuk_dst_and_lichun_post_2100() -> None:
             "analysis_hour": 12,
         },
         include=["yearly_list"],
+        format="json",
     )
     assert "error_code" not in lichun_2100, lichun_2100
     years = sorted({y["lunar_year"] for y in lichun_2100["yearly_list"]})
@@ -623,6 +654,7 @@ def test_ziwei_1998_decade_stjohns_buenos_aires_and_lny_unwindowed() -> None:
             "window_end": "2100-12-31T16:00:00Z",
         },
         include=["decadal_list"],
+        format="json",
     )
     assert "error_code" not in d98, d98
     assert [(d["age_range"], d["palace_branch"]) for d in d98["decadal_list"]] == [
@@ -644,6 +676,7 @@ def test_ziwei_1998_decade_stjohns_buenos_aires_and_lny_unwindowed() -> None:
             "window_end": "2010-11-07T03:00:00Z",
         },
         include=["decadal_list", "yearly_list"],
+        format="json",
     )
     assert "error_code" not in stj, stj
     assert stj["nominal_age"] == 35
@@ -668,6 +701,7 @@ def test_ziwei_1998_decade_stjohns_buenos_aires_and_lny_unwindowed() -> None:
             "window_end": "1974-01-23T03:30:00Z",
         },
         include=["yearly_list"],
+        format="json",
     )
     assert "error_code" not in ba, ba
     assert [(y["nominal_age"], y["xiaoxian_branch"]) for y in ba["yearly_list"]] == [
@@ -692,6 +726,7 @@ def test_ziwei_1998_decade_stjohns_buenos_aires_and_lny_unwindowed() -> None:
             "analysis_hour": 12,
         },
         include=["yearly_list"],
+        format="json",
     )
     assert "error_code" not in lny_2100, lny_2100
     assert sorted({y["lunar_year"] for y in lny_2100["yearly_list"]}) == list(
@@ -716,6 +751,7 @@ def test_ziwei_stjohns_forward_kiritimati_and_apia_neighbor() -> None:
                 "window_end": ts,
             },
             include=["decadal_list", "yearly_list"],
+            format="json",
         )
         assert "error_code" not in stj, (ts, stj)
         assert stj["nominal_age"] == 36
@@ -742,6 +778,7 @@ def test_ziwei_stjohns_forward_kiritimati_and_apia_neighbor() -> None:
             "window_end": "1988-10-30T02:00:00Z",
         },
         include=["decadal_list", "yearly_list"],
+        format="json",
     )
     assert "error_code" not in stj_fwd, stj_fwd
     assert stj_fwd["nominal_age"] == 35
@@ -771,6 +808,7 @@ def test_ziwei_stjohns_forward_kiritimati_and_apia_neighbor() -> None:
             "window_end": "2100-12-31T10:00:00Z",
         },
         include=["decadal_list", "yearly_list"],
+        format="json",
     )
     assert "error_code" not in kir, kir
     assert kir["nominal_age"] == 112
@@ -796,6 +834,7 @@ def test_ziwei_stjohns_forward_kiritimati_and_apia_neighbor() -> None:
             "window_end": "2011-07-10T17:00:00Z",
         },
         include=["yearly_list"],
+        format="json",
     )
     assert "error_code" not in apia, apia
     assert apia["nominal_age"] == 36
@@ -823,6 +862,7 @@ def test_ziwei_chronological_segments_monthly_disjoint_and_khandyga() -> None:
             "analysis_minute": 30,
         },
         include=["yearly_list"],
+        format="json",
     )
     assert "error_code" not in stj_unwin, stj_unwin
     rows_2010 = [r for r in stj_unwin["yearly_list"] if r["lunar_year"] == 2010]
@@ -846,6 +886,7 @@ def test_ziwei_chronological_segments_monthly_disjoint_and_khandyga() -> None:
             "window_end": "2010-11-07T04:00:00Z",
         },
         include=["yearly_list"],
+        format="json",
     )
     assert "error_code" not in stj_win, stj_win
     assert [r["nominal_age"] for r in stj_win["yearly_list"]] == [
@@ -870,6 +911,7 @@ def test_ziwei_chronological_segments_monthly_disjoint_and_khandyga() -> None:
             "window_end": "1989-10-29T02:30:00Z",
         },
         include=["monthly_list"],
+        format="json",
     )
     assert "error_code" not in stj_m, stj_m
     assert [(m["lunar_month"], m["month_ganzhi"]) for m in stj_m["monthly_list"]] == [
@@ -892,6 +934,7 @@ def test_ziwei_chronological_segments_monthly_disjoint_and_khandyga() -> None:
             "window_end": "1919-12-14T14:58:00Z",
         },
         include=["decadal_list", "yearly_list"],
+        format="json",
     )
     assert "error_code" not in kh, kh
     assert kh["nominal_age"] == 15
@@ -930,6 +973,7 @@ def test_ziwei_tzif_unspecified_offset_excluded_from_date_only_bounds() -> None:
             "window_end": "1994-01-31",
         },
         include=["yearly_list", "decadal_list"],
+        format="json",
     )
     assert "error_code" not in vostok, vostok
     assert [
@@ -960,6 +1004,7 @@ def test_ziwei_tzif_unspecified_offset_excluded_from_date_only_bounds() -> None:
             "window_end": "1994-01-31",
         },
         include=["yearly_list", "decadal_list"],
+        format="json",
     )
     assert "error_code" not in davis, davis
 
@@ -984,6 +1029,7 @@ def test_ziwei_vostok_utc_coverage_and_typed_unresolved_offset() -> None:
             "window_end": "1994-02-01",
         },
         include=["yearly_list", "decadal_list"],
+        format="json",
     )
     assert "error_code" not in cov, cov
     assert [(y["nominal_age"], y["xiaoxian_branch"]) for y in cov["yearly_list"]] == [
@@ -1013,6 +1059,7 @@ def test_ziwei_vostok_utc_coverage_and_typed_unresolved_offset() -> None:
                 "window_end": day_str,
             },
             include=["yearly_list", "decadal_list"],
+            format="json",
         )
         assert err["status_code"] == 422, (tz_name, day_str, err)
         assert err["error_code"] == "validation_error", (tz_name, day_str, err)
@@ -1043,6 +1090,7 @@ def test_ziwei_vostok_7h_gap_between_partial_and_undefined_days() -> None:
             "window_end": "1994-01-31T23:59:59.999999Z",
         },
         include=["yearly_list", "decadal_list"],
+        format="json",
     )
     assert "error_code" not in gap, gap
     assert [(y["nominal_age"], y["xiaoxian_branch"]) for y in gap["yearly_list"]] == [
@@ -1057,6 +1105,7 @@ def test_liuyao_explicit_utc_offset_no_unbound_local_error() -> None:
     bat = fatebridge.batch(
         context={"analysis_datetime": "2024-02-10T20:30:00-05:00"},
         calls=[{"tool": "liuyao"}],
+        format="json",
     )
     assert bat["results"][0]["ok"] is True, bat
     assert bat["results"][0]["result"]["current_code"] == "110001", bat["results"][0]
@@ -1073,5 +1122,6 @@ def test_liuyao_explicit_utc_offset_no_unbound_local_error() -> None:
                 "analysis_timezone": "America/New_York",
                 "analysis_utc_offset": off,
             },
+            format="json",
         )
         assert "error_code" not in solo, (off, solo)

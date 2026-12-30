@@ -154,7 +154,9 @@ def test_vimshottari_uncertain_birth_preserves_sample_agreement(
     sample_count: int,
     pada_candidates: list[int],
 ) -> None:
-    result = fatebridge.run("vimshottari_dasha", {**BIRTH_ARGUMENTS, **birth_fields})
+    result = fatebridge.run(
+        "vimshottari_dasha", {**BIRTH_ARGUMENTS, **birth_fields}, format="json"
+    )
     assert result["status"] == "partial"
     assert result["seed"] == {
         "index": 23,
@@ -192,6 +194,7 @@ def test_vimshottari_uncertain_birth_does_not_publish_sample_cycle_count() -> No
             "window_start": "2112-01-01",
             "window_end": "2113-01-01",
         },
+        format="json",
     )
     assert result["timeline_scope"] == dict.fromkeys(
         ("cycle_index", "cycle_years", "start", "end")
@@ -206,6 +209,7 @@ def test_uncertain_birth_does_not_publish_alternate_dasha_seeds() -> None:
         "vimshottari_dasha",
         {**BIRTH_ARGUMENTS, "birth_day": 29, "birth_time_unknown": True},
         include=["yogini", "ashtottari"],
+        format="json",
     )
     assert result["seed"]["name"] is None
     for view in ("yogini", "ashtottari"):
@@ -222,6 +226,7 @@ def test_uncertain_birth_retains_chara_period_identity_without_sample_dates() ->
         "vimshottari_dasha",
         {**BIRTH_ARGUMENTS, "birth_time_window": ["14:00", "14:01"]},
         include=["chara"],
+        format="json",
     )
     assert result["chara"]["current_major"] == {
         "sign": "pisces",
@@ -248,6 +253,7 @@ def test_uncertain_birth_retains_consistent_ashtottari_applicability() -> None:
             "birth_latitude": 0.0,
         },
         include=["ashtottari"],
+        format="json",
     )
     assert result["ashtottari"]["applicable"] is False
     assert result["ashtottari"]["applicability_evidence"] == {

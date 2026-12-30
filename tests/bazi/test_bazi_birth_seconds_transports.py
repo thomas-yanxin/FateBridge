@@ -41,7 +41,9 @@ def test_seconds_and_component_receipt_on_every_actual_surface(
     assert business(observed[0]) == business(observed[1])
     if spec.rest_path is not None:
         response = rest.post(
-            spec.rest_path, json=payload, params={"as_of": AS_OF, **opts}
+            spec.rest_path,
+            json=payload,
+            params={"as_of": AS_OF, "format": "json", **opts},
         )
         assert response.status_code == 200, response.text
         observed.append(response.json())

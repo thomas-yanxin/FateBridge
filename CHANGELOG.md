@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
+### 变更（破坏性）
+
+- Python SDK、CLI、MCP 与 REST 四端默认输出面向人与 Agent 阅读的紧凑 Markdown 排盘单（`format="markdown"`），显式传入 `format="json"`（CLI `--format json`、REST `?format=json`）返回原始规范 JSON。
+- MCP 在 `markdown` 模式下仅返回 `content` 文本并置空 `structured_content`，消除双倍载荷。
+- 跨体系批量排盘默认提升唯一的命主与时间口径公共头，并折叠跨调用重复的结构块。
+- 移除仅在 `fatebridge read` 使用的列式 JSON 编解码层（`columnar.py`）。
+
 ## [0.1.5] - 2026-12-28
 
 ### 新增

@@ -75,6 +75,7 @@ def test_firdaria_window_at_major_transition_matches_current_period(
             "window_start": at,
             "window_end": at,
         },
+        format="json",
     )
     assert result["current_major"]["planet"] == "mercury"
     assert [row["planet"] for row in result["timeline"]] == ["mercury"]
@@ -104,6 +105,7 @@ def test_transit_birth_window_samples_only_valid_endpoints(
         },
         as_of=AS_OF,
         include=["*"],
+        format="json",
     )
     assert result["status"] == "partial"
     assert result["coverage"]["sample_count"] == 2
@@ -129,7 +131,7 @@ def test_transit_birth_day_matches_passages_before_capping() -> None:
         "window_end": "2027-01-01T00:00:00Z",
     }
     as_of = "2026-01-26T00:00:00Z"
-    result = run("transit_chart", request, as_of=as_of, include=["*"])
+    result = run("transit_chart", request, as_of=as_of, include=["*"], format="json")
     events = result["aspect_events"]
     trines = [
         event
@@ -149,7 +151,13 @@ def test_transit_birth_day_matches_passages_before_capping() -> None:
     assert trines[1]["applying"] is True
     assert all("_passage" not in event for event in events)
 
-    capped = run("transit_chart", request | {"max_hits": 1}, as_of=as_of, include=["*"])
+    capped = run(
+        "transit_chart",
+        request | {"max_hits": 1},
+        as_of=as_of,
+        include=["*"],
+        format="json",
+    )
     assert capped["aspect_events"] == events[:1]
     assert capped["aspect_events_total_count"] == len(events)
     assert capped["aspect_events_truncated"] is True
@@ -163,6 +171,7 @@ def test_transit_birth_day_matches_passages_before_capping() -> None:
         },
         as_of=as_of,
         include=["*"],
+        format="json",
     )
     crossing = next(
         event
@@ -183,12 +192,13 @@ def test_transit_point_window_separates_birth_time_and_location_coverage() -> No
         "analysis_timezone": "Asia/Shanghai",
         "transit_bodies": ["jupiter"],
     }
-    partial = run("transit_chart", request, as_of=AS_OF, include=["*"])
+    partial = run("transit_chart", request, as_of=AS_OF, include=["*"], format="json")
     complete = run(
         "transit_chart",
         request | {"birth_latitude": 31.23, "birth_longitude": 121.47},
         as_of=AS_OF,
         include=["*"],
+        format="json",
     )
     assert partial["status"] == "partial"
     assert complete["status"] == "complete"
@@ -221,6 +231,7 @@ def test_transit_date_bounds_use_utc_and_describe_local_offset() -> None:
         "transit_chart",
         {**request, "window_start": "2025-04-11", "window_end": "2025-04-11"},
         as_of=AS_OF,
+        format="json",
     )
     local_day = run(
         "transit_chart",
@@ -230,6 +241,7 @@ def test_transit_date_bounds_use_utc_and_describe_local_offset() -> None:
             "window_end": "2025-04-11T23:59:59+08:00",
         },
         as_of=AS_OF,
+        format="json",
     )
     assert not any(event["is_exact"] for event in utc_day["aspect_events"])
     peaks = [event for event in local_day["aspect_events"] if event["is_exact"]]
@@ -431,6 +443,7 @@ def test_zodiacal_releasing_period_ends_are_exclusive(
             {**arguments, "window_start": start.isoformat()},
             as_of=edge.isoformat(),
             include=["*"],
+            format="json",
         )[lot]
         assert [row["sign"] for row in result[f"level_{level}_timeline"]] == expected
         assert result[f"current_level_{level}"]["sign"] == after_sign

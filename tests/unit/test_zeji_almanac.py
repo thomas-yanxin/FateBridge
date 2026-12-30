@@ -297,7 +297,9 @@ def test_almanac_window_omit_views_lossless_expansion() -> None:
     import fatebridge
 
     compact = fatebridge.run(
-        "almanac_window", {"start_date": "2026-02-01", "end_date": "2026-02-05"}
+        "almanac_window",
+        {"start_date": "2026-02-01", "end_date": "2026-02-05"},
+        format="json",
     )
     omitted = set(compact["run_metadata"]["omitted_views"])
     assert {"flying_star_grid", "pillar_details", "jie_transition_details"} <= omitted
@@ -309,6 +311,7 @@ def test_almanac_window_omit_views_lossless_expansion() -> None:
         "almanac_window",
         {"start_date": "2026-02-01", "end_date": "2026-02-05"},
         include=["flying_star_grid", "pillar_details", "jie_transition_details"],
+        format="json",
     )
     df0 = full["days"][0]
     assert "palace_stars" in df0["daily_flying_star"]
@@ -328,11 +331,13 @@ def test_almanac_excludes_skipped_dates_before_filtering() -> None:
     request = dict(
         start_date="2011-12-29", end_date="2011-12-31", timezone="Pacific/Apia"
     )
-    result = fatebridge.run("almanac_window", request)
+    result = fatebridge.run("almanac_window", request, format="json")
     assert [row["date"] for row in result["days"]] == ["2011-12-29", "2011-12-31"]
     assert result["scanned_days_count"] == result["total_matched_count"] == 2
     assert result["skipped_civil_dates"] == ["2011-12-30"]
-    filtered = fatebridge.run("almanac_window", request | {"day_pillar_in": ["戊午"]})
+    filtered = fatebridge.run(
+        "almanac_window", request | {"day_pillar_in": ["戊午"]}, format="json"
+    )
     assert filtered["scanned_days_count"] == 2
     assert filtered["skipped_civil_dates"] == ["2011-12-30"]
     assert filtered["returned_count"] == 1

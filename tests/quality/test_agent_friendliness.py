@@ -73,7 +73,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         )
         assert direct_call.is_error
 
-        overview = await client.call_tool("discover_tools", {})
+        overview = await client.call_tool("discover_tools", {"format": "json"})
         assert not overview.is_error
         assert len(overview.content) == 1
         assert json.loads(overview.content[0].text) == overview.structured_content
@@ -100,14 +100,16 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             "guolao_chart",
         } <= flat_tools
 
-        searched = await client.call_tool("discover_tools", {"q": "法达"})
+        searched = await client.call_tool(
+            "discover_tools", {"q": "法达", "format": "json"}
+        )
         assert not searched.is_error
         assert "hellenistic_timing" in {
             item["tool"] for item in searched.structured_content["tools"]
         }
 
         brief_res = await client.call_tool(
-            "discover_tools", {"tool": "hellenistic_timing"}
+            "discover_tools", {"tool": "hellenistic_timing", "format": "json"}
         )
         assert not brief_res.is_error
         assert brief_res.structured_content["matched_count"] == 1
@@ -118,7 +120,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
 
         contract_res = await client.call_tool(
             "discover_tools",
-            {"tool": "hellenistic_timing", "detail": "full"},
+            {"tool": "hellenistic_timing", "detail": "full", "format": "json"},
         )
         assert not contract_res.is_error
         assert contract_res.structured_content["matched_count"] == 1
@@ -135,6 +137,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
                 "tool": "hellenistic_timing",
                 "detail": "full",
                 "include_output_schema": True,
+                "format": "json",
             },
         )
         assert not contract_with_out.is_error
@@ -148,6 +151,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
                 "tool": "hellenistic_timing",
                 "arguments": example,
                 "as_of": "2026-10-12T12:00:00+08:00",
+                "format": "json",
             },
         )
         assert not calc_res.is_error
@@ -166,6 +170,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
                 "arguments": example,
                 "include": ["audit"],
                 "as_of": "2026-10-12T12:00:00+08:00",
+                "format": "json",
             },
         )
         assert not audit_res.is_error
@@ -176,7 +181,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
 
         bad_tool = await client.call_tool(
             "run_calculation",
-            {"tool": "hellenistic_timin", "arguments": example},
+            {"tool": "hellenistic_timin", "arguments": example, "format": "json"},
             raise_on_error=False,
         )
         assert bad_tool.is_error
@@ -194,6 +199,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
                 "tool": "hellenistic_timing",
                 "arguments": example,
                 "fields": ["nonexistent_field_xyz"],
+                "format": "json",
             },
             raise_on_error=False,
         )
@@ -227,7 +233,7 @@ def test_three_surface_parity_on_default_delivery(
         api.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
     )
     rest_res = TestClient(api.app).post(
-        spec.rest_path, json=example, params={"as_of": as_of}
+        spec.rest_path, json=example, params={"as_of": as_of, "format": "json"}
     )
     assert rest_res.status_code == 200, rest_res.text
 
@@ -235,19 +241,30 @@ def test_three_surface_parity_on_default_delivery(
         async with Client(cached_mcp_app()) as client:
             return await client.call_tool(
                 "run_calculation",
-                {"tool": spec.name, "arguments": example, "as_of": as_of},
+                {
+                    "tool": spec.name,
+                    "arguments": example,
+                    "as_of": as_of,
+                    "format": "json",
+                },
             )
 
     mcp_res = asyncio.run(mcp_call())
     assert not mcp_res.is_error
 
-    cmd = [*shlex.split(cli._cli_example(spec, example))[1:], "--as-of", as_of]
+    cmd = [
+        *shlex.split(cli._cli_example(spec, example))[1:],
+        "--as-of",
+        as_of,
+        "--format",
+        "json",
+    ]
     capsys.readouterr()
     code = cli.run(cmd)
     cli_body = json.loads(capsys.readouterr().out)
     assert code == 0
 
-    sdk_body = fatebridge.run(spec.name, example, as_of=as_of)
+    sdk_body = fatebridge.run(spec.name, example, as_of=as_of, format="json")
 
     assert (
         _business(sdk_body)
@@ -287,12 +304,14 @@ def test_batch_four_surface_parity_with_place_resolution(
             {"id": "mg", "tool": "fengshui_minggua", "subject": "p1"},
         ],
         "as_of": as_of,
+        "format": "json",
     }
 
     sdk_res = fatebridge.batch(
         calls=payload["calls"],
         subjects=payload["subjects"],
         as_of=as_of,
+        format="json",
     )
 
     api._reset_runtime_state_for_tests()
@@ -324,7 +343,9 @@ def test_batch_four_surface_parity_with_place_resolution(
 def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
     """Python SDK exposes discover(tools), ParameterError diagnostics, and batch."""
     selected = fatebridge.discover(
-        tools=["bazi_birth_chart", "hellenistic_timing"], detail="summary"
+        tools=["bazi_birth_chart", "hellenistic_timing"],
+        detail="summary",
+        format="json",
     )
     assert selected["matched_count"] == 2
     assert {row["tool"] for row in selected["tools"]} == {
@@ -334,7 +355,7 @@ def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
     assert all("cli" in row["surfaces"] for row in selected["tools"])
 
     default_tools = fatebridge.discover(
-        tools=["bazi_birth_chart", "hellenistic_timing"]
+        tools=["bazi_birth_chart", "hellenistic_timing"], format="json"
     )
     assert default_tools["detail"] == "brief"
 
@@ -342,7 +363,7 @@ def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
     example = example_input(spec)
     assert example is not None
     err_payload = fatebridge.run(
-        "hellenistic_timing", {**example, "birth_place_name": "北京"}
+        "hellenistic_timing", {**example, "birth_place_name": "北京"}, format="json"
     )
     assert err_payload["error_code"] == "validation_error"
     assert err_payload["status_code"] == 422
@@ -354,6 +375,7 @@ def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
     batch_res = fatebridge.batch(
         [{"id": "c1", "tool": "hellenistic_timing", "arguments": example}],
         as_of="2026-10-12T12:00:00+08:00",
+        format="json",
     )
     assert batch_res["status"] == "ok"
     assert batch_res["succeeded"] == 1

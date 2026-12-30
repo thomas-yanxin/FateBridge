@@ -159,6 +159,7 @@ def test_context_scope_and_natal_linkage_match_rest_mcp_cli(
         json=inputs,
         params=[
             ("as_of", options["as_of"]),
+            ("format", "json"),
             *[("fields", field) for field in FIELDS],
         ],
     )
@@ -181,6 +182,8 @@ def test_context_scope_and_natal_linkage_match_rest_mcp_cli(
             options["as_of"],
             "--fields",
             *FIELDS,
+            "--format",
+            "json",
         ]
     )
     capsys.readouterr()

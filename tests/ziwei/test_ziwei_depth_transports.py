@@ -105,6 +105,7 @@ def test_profiles_and_evidence_match_all_public_surfaces(
         json=inputs,
         params=[
             ("as_of", options["as_of"]),
+            ("format", "json"),
             *[("fields", f) for f in fields],
         ],
     )
@@ -125,6 +126,8 @@ def test_profiles_and_evidence_match_all_public_surfaces(
             options["as_of"],
             "--fields",
             *fields,
+            "--format",
+            "json",
         ]
     )
     capsys.readouterr()
@@ -208,7 +211,9 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     client = TestClient(api.app)
     by_name = {entry.name: entry for entry in all_catalog()}
 
-    birth_resp = client.post("/api/ziwei/birth-chart", json=BIRTH)
+    birth_resp = client.post(
+        "/api/ziwei/birth-chart", json=BIRTH, params={"format": "json"}
+    )
     assert birth_resp.status_code == 200
     assert len(birth_resp.content) <= 10240
     birth_json = birth_resp.json()
@@ -222,7 +227,9 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     assert birth_body["sihua"]
 
     birth_full = client.post(
-        "/api/ziwei/birth-chart", json=BIRTH, params=[("include", "*")]
+        "/api/ziwei/birth-chart",
+        json=BIRTH,
+        params=[("include", "*"), ("format", "json")],
     )
     assert birth_full.status_code == 200
     assert "omitted_views" not in birth_full.json()["run_metadata"]
@@ -232,7 +239,9 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
         {k: v for k, v in birth_full.json().items() if k != "run_metadata"},
     )
 
-    timing_resp = client.post("/api/ziwei/timing", json={**BIRTH, **TARGET})
+    timing_resp = client.post(
+        "/api/ziwei/timing", json={**BIRTH, **TARGET}, params={"format": "json"}
+    )
     assert timing_resp.status_code == 200
     assert len(timing_resp.content) <= 10240
     timing_json = timing_resp.json()
@@ -252,7 +261,7 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     timing_pmap = client.post(
         "/api/ziwei/timing",
         json={**BIRTH, **TARGET},
-        params=[("include", "palace_map")],
+        params=[("include", "palace_map"), ("format", "json")],
     )
     assert timing_pmap.status_code == 200
     pmap_json = timing_pmap.json()
@@ -268,7 +277,9 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     ]
 
     timing_full = client.post(
-        "/api/ziwei/timing", json={**BIRTH, **TARGET}, params=[("include", "*")]
+        "/api/ziwei/timing",
+        json={**BIRTH, **TARGET},
+        params=[("include", "*"), ("format", "json")],
     )
     assert timing_full.status_code == 200
     assert "omitted_fields" not in timing_full.json()["run_metadata"]
@@ -280,7 +291,7 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     timing_stars = client.post(
         "/api/ziwei/timing",
         json={**BIRTH, **TARGET},
-        params=[("include", "scopes.*.flowing_stars")],
+        params=[("include", "scopes.*.flowing_stars"), ("format", "json")],
     )
     assert timing_stars.status_code == 200
     assert len(timing_stars.content) <= 10240
@@ -296,7 +307,9 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     get_spec("ziwei_timing").output_model.model_validate(timing_json)
     get_spec("ziwei_timing").output_model.model_validate(timing_full.json())
 
-    rules_resp = client.post("/api/ziwei/rules", json={"year_stem": "壬"})
+    rules_resp = client.post(
+        "/api/ziwei/rules", json={"year_stem": "壬"}, params={"format": "json"}
+    )
     assert rules_resp.status_code == 200
     assert len(rules_resp.content) <= 10240
     rules_json = rules_resp.json()
@@ -306,7 +319,9 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     ]
     assert "omitted_fields" not in rules_json["run_metadata"]
     rules_full = client.post(
-        "/api/ziwei/rules", json={"year_stem": "壬"}, params=[("include", "*")]
+        "/api/ziwei/rules",
+        json={"year_stem": "壬"},
+        params=[("include", "*"), ("format", "json")],
     )
     assert rules_full.status_code == 200
     assert "omitted_fields" not in rules_full.json()["run_metadata"]
@@ -465,6 +480,7 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
         include=["decadal_list"],
         window_start="2027-01-01",
         window_end="2027-06-30",
+        format="json",
     )
     assert (
         len(json.dumps(win, separators=(",", ":"), ensure_ascii=False).encode())
@@ -503,6 +519,7 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
         analysis_day=1,
         analysis_hour=12,
         include=["yearly_list"],
+        format="json",
     )
     inf_h = infant
     assert "palace_map" not in inf_h["scopes"]["decadal"]
@@ -516,6 +533,7 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
         analysis_day=1,
         analysis_hour=12,
         include=["palace_map"],
+        format="json",
     )
     assert infant_pmap["scopes"]["decadal"]["palace_map"] == {}
 
@@ -529,6 +547,7 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
         birth_timezone="Asia/Shanghai",
         analysis_year=2026,
         include=["yearly_list", "monthly_list"],
+        format="json",
     )
     assert (
         len(json.dumps(infant_2024, separators=(",", ":"), ensure_ascii=False).encode())
@@ -549,21 +568,27 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
         ("ziwei_rules", {"year_stem": "geng", "include": ["*"]}),
         ("ziwei_rules", {"include": ["*"]}),
     ]:
-        full = fatebridge.run(tool_name, **kwargs)
+        full = fatebridge.run(tool_name, **kwargs, format="json")
         assert bad_keys(full) == []
-    assert fatebridge.run("ziwei_rules")["focused_rules"] == {}
+    assert fatebridge.run("ziwei_rules", format="json")["focused_rules"] == {}
     assert (
-        fatebridge.run("ziwei_rules", year_stem="geng")["focused_rules"]["year_stem"]
+        fatebridge.run("ziwei_rules", year_stem="geng", format="json")["focused_rules"][
+            "year_stem"
+        ]
         == "庚"
     )
-    birth_full = fatebridge.run("ziwei_birth_chart", **BIRTH, include=["*"])
+    birth_full = fatebridge.run(
+        "ziwei_birth_chart", **BIRTH, include=["*"], format="json"
+    )
     assert "palace_sihua_relations" not in birth_full
     assert "unmatched_ids" not in birth_full["named_patterns"]
     ev0 = birth_full["palaces"][0]["structural_evidence"]
     assert len(ev0["adjacent_branches"]) == 2
     assert ev0["anhe_branch"] in set("子丑寅卯辰巳午未申酉戌亥")
 
-    bad_scope = fatebridge.run("ziwei_timing", **BIRTH, **TARGET, scopes=["大限"])
+    bad_scope = fatebridge.run(
+        "ziwei_timing", **BIRTH, **TARGET, scopes=["大限"], format="json"
+    )
     assert bad_scope.get("error_code") == "validation_error"
 
 
@@ -584,6 +609,7 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
         analysis_year=2026,
         window_start="2026-05-01",
         window_end="2026-05-31",
+        format="json",
     )
     assert [
         (row["lunar_year"], row["lunar_month"]) for row in case_a["monthly_list"]
@@ -597,6 +623,7 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
         analysis_day=15,
         window_start="2026-01-01",
         window_end="2026-02-15",
+        format="json",
     )
     assert [
         (row["lunar_year"], row["nominal_age"]) for row in case_b["yearly_list"]
@@ -613,6 +640,7 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
         analysis_day=15,
         window_start="2026-01-01",
         window_end="2026-03-01",
+        format="json",
     )
     assert [
         (row["lunar_year"], row["lunar_month"]) for row in pre_cny["monthly_list"]
@@ -632,6 +660,7 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
         include=["decadal_list"],
         window_start="2025-01-01",
         window_end="2025-01-28",
+        format="json",
     )
     assert [
         (row["start_year"], row["end_year"]) for row in decadal["decadal_list"]
@@ -639,7 +668,7 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
 
 
 def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -> None:
-    default_out = fatebridge.run("ziwei_timing", **BIRTH, **TARGET)
+    default_out = fatebridge.run("ziwei_timing", **BIRTH, **TARGET, format="json")
     omitted_views = default_out["run_metadata"]["omitted_views"]
     for view in ("yearly_list", "monthly_list", "decadal_list"):
         assert view not in default_out
@@ -650,6 +679,7 @@ def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -
         **BIRTH,
         **TARGET,
         fields=["decadal_list", "yearly_list", "monthly_list"],
+        format="json",
     )
     assert len(projected["decadal_list"]) == 12
     assert len(projected["yearly_list"]) == 10
@@ -661,6 +691,7 @@ def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -
         **TARGET,
         window_start="2027-01-01",
         window_end="2027-06-30",
+        format="json",
     )
     assert "yearly_list" in short_win and "monthly_list" in short_win
     assert "decadal_list" not in short_win
@@ -672,6 +703,7 @@ def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -
         **TARGET,
         window_start="2020-01-01",
         window_end="2027-06-30",
+        format="json",
     )
     assert (
         len(json.dumps(long_win, separators=(",", ":"), ensure_ascii=False).encode())
@@ -688,6 +720,7 @@ def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -
         window_start="2020-01-01",
         window_end="2027-06-30",
         include=["monthly_list"],
+        format="json",
     )
     assert len(long_with_months["monthly_list"]) > 60
 
@@ -732,6 +765,7 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(
         analysis_month=4,
         analysis_day=5,
         analysis_hour=12,
+        format="json",
     )
     qm_months = fatebridge.run(
         "ziwei_timing",
@@ -741,6 +775,7 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(
         analysis_day=5,
         analysis_hour=12,
         include=["monthly_list"],
+        format="json",
     )
     qm_stars = fatebridge.run(
         "ziwei_timing",
@@ -750,6 +785,7 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(
         analysis_day=5,
         analysis_hour=12,
         include=["flowing_stars"],
+        format="json",
     )
     for payload in (qm_default, qm_months, qm_stars):
         assert (
@@ -783,6 +819,7 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(
         analysis_hour=12,
         window_start="2024-02-05",
         window_end="2024-02-08",
+        format="json",
     )
     post_cny = fatebridge.run(
         "ziwei_timing",
@@ -793,6 +830,7 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(
         analysis_hour=12,
         window_start="2024-02-05",
         window_end="2024-02-15",
+        format="json",
     )
     assert (
         len(json.dumps(pre_cny, separators=(",", ":"), ensure_ascii=False).encode())
@@ -823,6 +861,7 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(
         window_start="2024-02-05",
         window_end="2024-02-08",
         include=["*"],
+        format="json",
     )
     assert bad_keys(full) == []
     get_spec("ziwei_timing").output_model.model_validate(full)

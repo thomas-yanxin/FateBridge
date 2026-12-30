@@ -167,7 +167,7 @@ def test_bazi_calendar_views_publish_actual_bundled_model_on_three_surfaces(
         response = rest.post(
             spec.rest_path,
             json=payload,
-            params=[("fields", p) for p in fields],
+            params=[("fields", p) for p in fields] + [("format", "json")],
         )
         protocol = asyncio.run(
             native(

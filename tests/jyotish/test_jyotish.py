@@ -410,7 +410,7 @@ def test_birth_place_resolves_beijing_and_missing_location_is_rejected_for_timed
         "birth_minute": 30,
         "birth_place": "北京",
     }
-    vedic_bj = fatebridge.run("vedic_chart", base)
+    vedic_bj = fatebridge.run("vedic_chart", base, format="json")
     assert "error" not in vedic_bj
     assert vedic_bj["person_info"]["birth_timezone"] == "Asia/Shanghai"
     assert 116.0 < vedic_bj["person_info"]["birth_longitude"] < 117.0
@@ -420,6 +420,7 @@ def test_birth_place_resolves_beijing_and_missing_location_is_rejected_for_timed
     dasha_bj = fatebridge.run(
         "vimshottari_dasha",
         {**base, "analysis_year": 2026, "analysis_month": 5, "analysis_day": 15},
+        format="json",
     )
     assert "error" not in dasha_bj
     assert dasha_bj["person_info"]["birth_timezone"] == "Asia/Shanghai"
@@ -440,6 +441,7 @@ def test_birth_place_resolves_beijing_and_missing_location_is_rejected_for_timed
             "birth_minute": 30,
             "birth_timezone": "+05:30",
         },
+        format="json",
     )
     assert missing_loc["error_code"] == "validation_error"
     assert missing_loc["issues"][0]["code"] == "missing_coordinates"
@@ -471,7 +473,7 @@ def test_missing_ephemeris_fails_honestly(monkeypatch: pytest.MonkeyPatch) -> No
     with pytest.raises((ValueError, RuntimeError)):
         calculate_vimshottari(**astro_payload(), analysis_year=2026)
     err = fatebridge.run(
-        "vimshottari_dasha", {**astro_payload(), "analysis_year": 2026}
+        "vimshottari_dasha", {**astro_payload(), "analysis_year": 2026}, format="json"
     )
     assert "error" in err and "timeline" not in err
 
@@ -500,29 +502,34 @@ def test_vedic_chart_views_contract_and_polar_gulika() -> None:
     assert "d10" in brief["evidence_views"]
 
     payload = astro_payload()
-    default_out = fatebridge.run("vedic_chart", payload)
+    default_out = fatebridge.run("vedic_chart", payload, format="json")
     assert list(default_out["charts"].keys()) == ["d1"]
     assert "summary" not in default_out
     VedicChartOutput.model_validate(default_out)
 
-    d10_out = fatebridge.run("vedic_chart", payload, include=["d10"])
+    d10_out = fatebridge.run("vedic_chart", payload, include=["d10"], format="json")
     d10_bytes = len(
         json.dumps(d10_out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     )
     assert d10_bytes <= 20480
     assert set(d10_out["charts"].keys()) == {"d1", "d10"}
 
-    d9_d10_out = fatebridge.run("vedic_chart", payload, include=["d9", "d10"])
+    d9_d10_out = fatebridge.run(
+        "vedic_chart", payload, include=["d9", "d10"], format="json"
+    )
     assert set(d9_d10_out["charts"].keys()) == {"d1", "d9", "d10"}
 
     d30_out = fatebridge.run(
         "vedic_chart",
         payload,
         include=["charts.d30"],
+        format="json",
     )
     assert set(d30_out["charts"].keys()) == {"d1", "d30"}
 
-    d10_proj = fatebridge.run("vedic_chart", payload, fields=["charts.d10"])
+    d10_proj = fatebridge.run(
+        "vedic_chart", payload, fields=["charts.d10"], format="json"
+    )
     assert set(d10_proj["charts"].keys()) == {"d10"}
 
     polar = upagrahas_and_special_lagnas(
@@ -544,7 +551,9 @@ def test_vimshottari_window_pratyantardasha() -> None:
 
     payload = astro_payload()
     as_of = "2026-10-22T12:00:00+08:00"
-    default_out = fatebridge.run("vimshottari_dasha", payload, as_of=as_of)
+    default_out = fatebridge.run(
+        "vimshottari_dasha", payload, as_of=as_of, format="json"
+    )
     default_bytes = len(
         json.dumps(default_out, ensure_ascii=False, separators=(",", ":")).encode(
             "utf-8"
@@ -588,6 +597,7 @@ def test_vimshottari_window_pratyantardasha() -> None:
             "window_end": w_end,
         },
         as_of=as_of,
+        format="json",
     )
     win_bytes = len(
         json.dumps(win_out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -613,6 +623,7 @@ def test_vimshottari_window_pratyantardasha() -> None:
         "vimshottari_dasha",
         {**payload, "dasha_depth": 3, "window_start": day, "window_end": day},
         as_of=as_of,
+        format="json",
     )
     assert len(day_out["timeline"]) == 1
     assert len(day_out["timeline"][0]["antardashas"]) == 1
@@ -627,6 +638,7 @@ def test_vimshottari_window_pratyantardasha() -> None:
             "window_end": "2155-01-01",
         },
         as_of=as_of,
+        format="json",
     )
     assert cycle1_out["timeline_scope"]["cycle_index"] == 1
     c1_mds = cycle1_out["timeline"]
@@ -646,6 +658,7 @@ def test_vimshottari_window_pratyantardasha() -> None:
         "vimshottari_dasha",
         {**payload, "window_start": "1900-01-01", "window_end": "1905-01-01"},
         as_of=as_of,
+        format="json",
     )
     assert pre_out["timeline"] == []
     assert "end" in pre_out["timeline_scope"]
@@ -656,6 +669,7 @@ def test_vimshottari_window_pratyantardasha() -> None:
         "vimshottari_dasha",
         {**payload, "window_start": first_end, "window_end": second_start},
         as_of=as_of,
+        format="json",
     )
     assert len(boundary_out["timeline"]) >= 1
 
@@ -664,6 +678,7 @@ def test_vimshottari_window_pratyantardasha() -> None:
         {**payload, "dasha_depth": 3, "window_start": w_start, "window_end": w_end},
         as_of=as_of,
         fields=["timeline"],
+        format="json",
     )
     assert "timeline" in proj_tl and "summary" not in proj_tl
 

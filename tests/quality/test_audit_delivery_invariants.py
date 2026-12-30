@@ -85,8 +85,8 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() ->
     for spec in catalog:
         args = dict(example_input(spec) or {})
 
-        out1 = fatebridge.run(spec.name, args)
-        out2 = fatebridge.run(spec.name, args)
+        out1 = fatebridge.run(spec.name, args, format="json")
+        out2 = fatebridge.run(spec.name, args, format="json")
         meta1 = out1.get("run_metadata") or {}
         clock_read = bool(meta1.get("clock_timezones")) or (
             "current_time_frozen" in (meta1.get("warnings") or [])
@@ -96,8 +96,8 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() ->
             if _compact_json(out1) != _compact_json(out2):
                 nondeterministic_unpinned.append(spec.name)
 
-        p1 = fatebridge.run(spec.name, args, as_of=PINNED_AS_OF)
-        p2 = fatebridge.run(spec.name, args, as_of=PINNED_AS_OF)
+        p1 = fatebridge.run(spec.name, args, as_of=PINNED_AS_OF, format="json")
+        p2 = fatebridge.run(spec.name, args, as_of=PINNED_AS_OF, format="json")
         p_meta1 = p1.get("run_metadata") or {}
         if not p_meta1.get("replay_overrides"):
             if _compact_json(p1) != _compact_json(p2):
@@ -135,8 +135,8 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_tools() ->
             {"id": "mg", "tool": "fengshui_minggua", "subject": "p1"},
         ],
     }
-    b1 = fatebridge.batch(**batch_kwargs)
-    b2 = fatebridge.batch(**batch_kwargs)
+    b1 = fatebridge.batch(**batch_kwargs, format="json")
+    b2 = fatebridge.batch(**batch_kwargs, format="json")
     assert b1["failed"] == 0 and b2["failed"] == 0
     assert "as_of" not in b1
     assert _compact_json(b1) == _compact_json(b2)
@@ -253,10 +253,12 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         "birth_place": "北京",
     }
 
-    clean = fatebridge.run("ziwei_birth_chart", bazi_birth, fields=["ming_gong"])
+    clean = fatebridge.run(
+        "ziwei_birth_chart", bazi_birth, fields=["ming_gong"], format="json"
+    )
     assert set(clean) == {"ming_gong"}
     clean_id = fatebridge.run(
-        "ziwei_birth_chart", bazi_birth, fields=["run_metadata.run_id"]
+        "ziwei_birth_chart", bazi_birth, fields=["run_metadata.run_id"], format="json"
     )
     assert set(clean_id) == {"run_metadata"}
     assert set(clean_id["run_metadata"]) == {"run_id"}
@@ -265,6 +267,7 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         "bazi_birth_chart",
         {**bazi_birth, "analysis_year": 2025},
         fields=["run_metadata.run_id"],
+        format="json",
     )
     assert set(explicit_id) == {"run_metadata"}
     expected_meta_keys = (
@@ -285,6 +288,7 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         bazi_birth,
         as_of=PINNED_AS_OF,
         fields=["day_master"],
+        format="json",
     )
     assert "day_master" in clock_alert
     meta = clock_alert["run_metadata"]
@@ -292,7 +296,9 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     assert meta["as_of"] == "2026-10-12T04:00:00Z"
     assert RECEIPT_TELEMETRY_KEYS.isdisjoint(meta)
 
-    typo_err = fatebridge.run("bazi_birth_chart", bazi_birth, include=["audi"])
+    typo_err = fatebridge.run(
+        "bazi_birth_chart", bazi_birth, include=["audi"], format="json"
+    )
     assert typo_err["error_code"] == "validation_error"
     assert typo_err["status_code"] == 422
     assert typo_err["retryable"] is False
@@ -306,6 +312,7 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         bazi_birth,
         include=[AUDIT_VIEW_NAME],
         fields=["day_master"],
+        format="json",
     )
     assert set(audited_proj) == {"day_master", "run_metadata"}
     assert FULL_RECEIPT_KEYS <= set(audited_proj["run_metadata"])
@@ -317,20 +324,21 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         "bazi_birth_chart",
         bazi_birth,
         fields=["four_pillars", AUDIT_VIEW_NAME],
+        format="json",
     )
     assert {"four_pillars", "analysis_type", "run_metadata"} <= set(fields_with_audit)
     assert "day_master" not in fields_with_audit
     assert FULL_RECEIPT_KEYS <= set(fields_with_audit["run_metadata"])
 
     audit_only = fatebridge.run(
-        "bazi_birth_chart", bazi_birth, fields=[AUDIT_VIEW_NAME]
+        "bazi_birth_chart", bazi_birth, fields=[AUDIT_VIEW_NAME], format="json"
     )
     assert {"analysis_type", "run_metadata"} <= set(audit_only)
     assert "four_pillars" not in audit_only
     assert "day_master" not in audit_only
     assert FULL_RECEIPT_KEYS <= set(audit_only["run_metadata"])
     receipt_only = fatebridge.run(
-        "bazi_birth_chart", bazi_birth, fields=["run_metadata"]
+        "bazi_birth_chart", bazi_birth, fields=["run_metadata"], format="json"
     )
     assert set(receipt_only) == {"run_metadata"}
     assert FULL_RECEIPT_KEYS <= set(receipt_only["run_metadata"])
@@ -339,6 +347,7 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         "bazi_timing",
         {**bazi_birth, "analysis_year": 2026, "analysis_month": 6, "analysis_day": 15},
         fields=["four_pillars", "interactions"],
+        format="json",
     )
     assert {k for k in timing_view_proj if k != "run_metadata"} == {
         "four_pillars",
@@ -350,6 +359,7 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         {**bazi_birth, "analysis_year": 2026, "analysis_month": 6, "analysis_day": 15},
         include=["interactions"],
         fields=["dayun", "interaction_analysis.relations"],
+        format="json",
     )
     assert {k for k in composed_timing if k != "run_metadata"} == {
         "dayun",
@@ -368,7 +378,9 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         "analysis_month": 6,
         "analysis_day": 15,
     }
-    ziwei_view = fatebridge.run("ziwei_timing", ziwei_birth, fields=["mutagen_links"])
+    ziwei_view = fatebridge.run(
+        "ziwei_timing", ziwei_birth, fields=["mutagen_links"], format="json"
+    )
     assert set(ziwei_view) == {"scopes"}
     assert ziwei_view["scopes"]
     assert all(
@@ -376,7 +388,9 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         for scope_val in ziwei_view["scopes"].values()
     )
 
-    bad_field_err = fatebridge.run("bazi_birth_chart", bazi_birth, fields=["patternz"])
+    bad_field_err = fatebridge.run(
+        "bazi_birth_chart", bazi_birth, fields=["patternz"], format="json"
+    )
     assert bad_field_err["error_code"] == "validation_error"
     assert bad_field_err["status_code"] == 422
     assert bad_field_err["retryable"] is False
@@ -407,6 +421,7 @@ def test_time_adjustment_resolution_advisory_stays_in_tier1() -> None:
             "birth_hour": 10,
             "gender": "male",
         },
+        format="json",
     )
     adj = res["person_info"].get("time_adjustment")
     assert isinstance(adj, dict) and adj.get("applied") is False
@@ -503,13 +518,13 @@ def test_epistemic_class_declared_for_all_tools_and_projected_cleanly() -> None:
         else:
             assert spec.epistemic_class != "empirical_psychometrics", spec.name
 
-    summary = fatebridge.discover(family="bazi", detail="summary")
+    summary = fatebridge.discover(family="bazi", detail="summary", format="json")
     assert all(
         row.get("epistemic_class") in allowed_classes for row in summary["tools"]
     )
-    brief = fatebridge.discover(tool="bazi_birth_chart", detail="brief")
+    brief = fatebridge.discover(tool="bazi_birth_chart", detail="brief", format="json")
     assert brief["tools"][0]["epistemic_class"] == "symbolic_calendrical"
-    full = fatebridge.discover(tool="ipip_big_five", detail="full")
+    full = fatebridge.discover(tool="ipip_big_five", detail="full", format="json")
     assert full["tools"][0]["epistemic_class"] == "empirical_psychometrics"
 
     bazi_birth = {
@@ -522,22 +537,29 @@ def test_epistemic_class_declared_for_all_tools_and_projected_cleanly() -> None:
         "birth_timezone": "Asia/Shanghai",
         "birth_place": "北京",
     }
-    default_out = fatebridge.run("bazi_birth_chart", bazi_birth)
+    default_out = fatebridge.run("bazi_birth_chart", bazi_birth, format="json")
     assert default_out["run_metadata"]["epistemic_class"] == "symbolic_calendrical"
 
-    audit_out = fatebridge.run("bazi_birth_chart", bazi_birth, include=["audit"])
+    audit_out = fatebridge.run(
+        "bazi_birth_chart", bazi_birth, include=["audit"], format="json"
+    )
     assert audit_out["run_metadata"]["epistemic_class"] == "symbolic_calendrical"
 
-    full_out = fatebridge.run("bazi_birth_chart", bazi_birth, include=["*"])
+    full_out = fatebridge.run(
+        "bazi_birth_chart", bazi_birth, include=["*"], format="json"
+    )
     assert full_out["run_metadata"]["epistemic_class"] == "symbolic_calendrical"
 
     epistemic_proj = fatebridge.run(
-        "ziwei_birth_chart", bazi_birth, fields=["run_metadata.epistemic_class"]
+        "ziwei_birth_chart",
+        bazi_birth,
+        fields=["run_metadata.epistemic_class"],
+        format="json",
     )
     assert set(epistemic_proj) == {"run_metadata"}
     assert epistemic_proj["run_metadata"] == {"epistemic_class": "symbolic_calendrical"}
 
     run_id_only = fatebridge.run(
-        "ziwei_birth_chart", bazi_birth, fields=["run_metadata.run_id"]
+        "ziwei_birth_chart", bazi_birth, fields=["run_metadata.run_id"], format="json"
     )
     assert set(run_id_only["run_metadata"]) == {"run_id"}

@@ -44,6 +44,8 @@ def test_five_not_meet_retains_only_documented_rule_disagreements(
         "--no-auto-download-ephemeris",
         "--as-of",
         "2026-12-15T12:00:00+08:00",
+        "--format",
+        "json",
     ]
     assert run(args) == 0
     result = json.loads(capsys.readouterr().out)

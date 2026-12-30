@@ -237,7 +237,7 @@ async def test_heavy_api_routes_honor_shared_concurrency_limit(
     )
 
     results = await asyncio.gather(
-        *(rest_handler("bazi_timing")(request) for _ in range(5))
+        *(rest_handler("bazi_timing")(request, format="json") for _ in range(5))
     )
 
     assert tracked_semaphore.entries == 5

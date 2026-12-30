@@ -275,6 +275,7 @@ def test_non_element_lord_explains_empty_relationship_table() -> None:
             birth_latitude=27.71,
             gender="female",
         ),
+        format="json",
     )
     table = chart["en_yong_nan_chou"]
     assert table["life_degree_lord"] == "月"

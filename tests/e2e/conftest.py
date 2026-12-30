@@ -214,7 +214,7 @@ def extract_error_issues(payload: dict[str, Any]) -> list[dict[str, Any]]:
 def _cached_full_specs() -> dict[str, dict[str, Any]]:
     import fatebridge
 
-    summary = fatebridge.discover(detail="summary")
+    summary = fatebridge.discover(detail="summary", format="json")
     tool_names = sorted(
         {
             name
@@ -231,6 +231,7 @@ def _cached_full_specs() -> dict[str, dict[str, Any]]:
             tool=name,
             detail="full",
             include_output_schema=True,
+            format="json",
         )
         for record in manifest.get("tools", []):
             specs[record["tool"]] = record
@@ -279,6 +280,7 @@ def call_python_run(
         kwargs["include"] = list(include)
     if fields is not None:
         kwargs["fields"] = list(fields)
+    kwargs.setdefault("format", "json")
     result = fatebridge.run(tool, arguments, **kwargs)
     is_err = "error" in result
     status_code = result.get("status_code") if is_err else 200
@@ -295,7 +297,10 @@ async def call_mcp_tool(
     args: dict[str, Any] | None = None,
 ) -> SurfaceOutcome:
     """Invoke an MCP meta-tool with `raise_on_error=False` and no hidden defaults."""
-    result = await mcp_client.call_tool(name, args or {}, raise_on_error=False)
+    req_args = dict(args or {})
+    if name in {"discover_tools", "run_calculation", "run_batch"}:
+        req_args.setdefault("format", "json")
+    result = await mcp_client.call_tool(name, req_args, raise_on_error=False)
     payload: dict[str, Any]
     if result.structured_content is not None:
         payload = dict(result.structured_content)
@@ -330,14 +335,24 @@ def call_rest(
     headers: dict[str, str] | None = None,
 ) -> SurfaceOutcome:
     """Invoke a REST GET/POST endpoint and normalize its JSON or text outcome."""
+    req_params = params
+    if path.startswith("/api/"):
+        if isinstance(req_params, list):
+            if not any(k == "format" for k, _ in req_params):
+                req_params = [*req_params, ("format", "json")]
+        elif isinstance(req_params, dict):
+            if "format" not in req_params:
+                req_params = {**req_params, "format": "json"}
+        elif req_params is None:
+            req_params = {"format": "json"}
     if method.upper() == "GET":
-        response = rest_client.get(path, params=params, headers=headers)
+        response = rest_client.get(path, params=req_params, headers=headers)
     else:
         response = rest_client.request(
             method.upper(),
             path,
             json={} if json_body is None else json_body,
-            params=params,
+            params=req_params,
             headers=headers,
         )
     try:
@@ -372,9 +387,20 @@ def call_cli(
     timeout: float = 60.0,
 ) -> SurfaceOutcome:
     """Invoke FateBridge CLI in-process by default, or via subprocess for process-boundary tests."""
+    cli_argv = list(args)
+    if (
+        cli_argv
+        and cli_argv[0]
+        not in {"list", "doctor", "fetch-data", "--help", "-h", "--version", "-V"}
+        and "--format" not in cli_argv
+        and not any(a.startswith("--format=") for a in cli_argv)
+        and "--help" not in cli_argv
+        and "-h" not in cli_argv
+    ):
+        cli_argv.extend(["--format", "json"])
     if use_subprocess:
         proc = subprocess.run(
-            [sys.executable, "-m", "fatebridge", *args],
+            [sys.executable, "-m", "fatebridge", *cli_argv],
             input=stdin_text,
             capture_output=True,
             text=True,
@@ -394,7 +420,7 @@ def call_cli(
                 contextlib.redirect_stdout(stdout_buf),
                 contextlib.redirect_stderr(stderr_buf),
             ):
-                exit_code = cli_run(list(args))
+                exit_code = cli_run(cli_argv)
         finally:
             sys.stdin = orig_stdin
         stdout, stderr = stdout_buf.getvalue(), stderr_buf.getvalue()

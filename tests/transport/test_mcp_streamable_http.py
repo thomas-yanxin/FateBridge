@@ -159,7 +159,7 @@ async def test_create_mcp_http_app_streamable_http_round_trip(
             assert instructions == mcp_server.MCP_INSTRUCTIONS == ""
 
             disc = await client.call_tool(
-                "discover_tools", {"tool": "bazi_birth_chart"}
+                "discover_tools", {"tool": "bazi_birth_chart", "format": "json"}
             )
             assert not disc.is_error
             assert disc.structured_content is not None
@@ -172,6 +172,7 @@ async def test_create_mcp_http_app_streamable_http_round_trip(
                     "arguments": _BIRTH_ARGS,
                     "as_of": _AS_OF,
                     "fields": ["four_pillars.day.stem"],
+                    "format": "json",
                 },
             )
             assert not calc.is_error
@@ -196,6 +197,7 @@ async def test_create_mcp_http_app_streamable_http_round_trip(
                         },
                     ],
                     "as_of": _AS_OF,
+                    "format": "json",
                 },
             )
             assert not batch.is_error
@@ -282,6 +284,7 @@ async def test_create_mcp_http_app_enforces_api_key_auth(
                     "arguments": _BIRTH_ARGS,
                     "as_of": _AS_OF,
                     "fields": ["four_pillars.day.stem"],
+                    "format": "json",
                 },
             )
             assert not res.is_error
@@ -330,7 +333,11 @@ async def test_api_mounted_mcp_works_alongside_rest_and_enforces_auth(
             auth_rest = raw_client.post(
                 "/api/bazi/birth-chart",
                 json=_BIRTH_ARGS,
-                params={"as_of": _AS_OF, "fields": "four_pillars.day.stem"},
+                params={
+                    "as_of": _AS_OF,
+                    "fields": "four_pillars.day.stem",
+                    "format": "json",
+                },
                 headers={"X-API-Key": "api-secret-key"},
             )
             assert auth_rest.status_code == 200
@@ -363,7 +370,7 @@ async def test_api_mounted_mcp_works_alongside_rest_and_enforces_auth(
                 httpx_client_factory=_asgi_client_factory(api_module.app),
             )
             async with Client(transport) as client:
-                disc = await client.call_tool("discover_tools", {})
+                disc = await client.call_tool("discover_tools", {"format": "json"})
                 assert not disc.is_error
                 assert disc.structured_content is not None
                 assert disc.structured_content["detail"] == "summary"
@@ -375,6 +382,7 @@ async def test_api_mounted_mcp_works_alongside_rest_and_enforces_auth(
                         "arguments": _BIRTH_ARGS,
                         "as_of": _AS_OF,
                         "fields": ["four_pillars.day.stem"],
+                        "format": "json",
                     },
                 )
                 assert not calc.is_error
@@ -394,6 +402,7 @@ async def test_api_mounted_mcp_works_alongside_rest_and_enforces_auth(
                             }
                         ],
                         "as_of": _AS_OF,
+                        "format": "json",
                     },
                 )
                 assert not batch.is_error

@@ -65,7 +65,7 @@ def test_original_input_replay_and_identity_agree_across_actual_surfaces(
         response = rest.post(
             spec.rest_path,
             json=payload,
-            params={"as_of": as_of, **opts},
+            params={"as_of": as_of, "format": "json", **opts},
         )
         assert response.status_code == 200
         all_values.append(response.json())

@@ -28,6 +28,7 @@ def test_literal_pillar_link_checks(
         month_pillar=month,
         day_pillar="丙寅",
         hour_pillar=hour,
+        format="json",
     )
     context = result["analysis_context"]
     assert context["pillars"] == ["甲申", month, "丙寅", hour]
@@ -66,6 +67,7 @@ def test_indexed_hour_discrepancy_preserves_the_literal_case() -> None:
         month_pillar="丙寅",
         day_pillar="戊辰",
         hour_pillar="癸卯",
+        format="json",
     )
     comparison = result["source_comparison"]
     record = next(
@@ -90,6 +92,7 @@ def test_qualified_editorial_strength_dispute_stays_intact() -> None:
         month_pillar="甲子",
         day_pillar="丙寅",
         hour_pillar="乙未",
+        format="json",
     )
     comparison = result["source_comparison"]
     assert comparison["status"] == "known_annotation_mismatch"

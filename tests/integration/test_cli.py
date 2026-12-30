@@ -47,6 +47,8 @@ def test_cli_runs_bazi_birth_chart(capsys: pytest.CaptureFixture[str]) -> None:
             "10",
             "--gender",
             "male",
+            "--format",
+            "json",
         ]
     )
     out = capsys.readouterr().out
@@ -75,6 +77,8 @@ def test_cli_fields_projection_trims_payload(
             "male",
             "--fields",
             "four_pillars",
+            "--format",
+            "json",
         ]
     )
     out = capsys.readouterr().out
@@ -103,6 +107,8 @@ def test_cli_fields_dotted_subpath_prunes_block(
             "male",
             "--fields",
             "day_master",
+            "--format",
+            "json",
         ]
     )
     out = capsys.readouterr().out
@@ -116,7 +122,7 @@ def test_cli_fields_dotted_subpath_prunes_block(
 def test_discover_flat_tool_emits_schema_and_example(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    brief_code = run(["discover", "bazi_birth_chart"])
+    brief_code = run(["discover", "bazi_birth_chart", "--format", "json"])
     brief_payload = json.loads(capsys.readouterr().out)
     assert brief_code == 0
     assert brief_payload["matched_count"] == 1
@@ -132,7 +138,7 @@ def test_discover_flat_tool_emits_schema_and_example(
         in brief_info["input"]["constraints"]
     )
 
-    code = run(["discover", "bazi_birth_chart", "--detail", "full"])
+    code = run(["discover", "bazi_birth_chart", "--detail", "full", "--format", "json"])
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 0
@@ -161,6 +167,8 @@ def test_discover_flat_tool_emits_schema_and_example(
             "--detail",
             "full",
             "--include-output-schema",
+            "--format",
+            "json",
         ]
     )
     assert code_with_out == 0
@@ -171,7 +179,9 @@ def test_discover_flat_tool_emits_schema_and_example(
 def test_discover_required_birth_clock_accepts_time_shorthand(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert run(["discover", "western_timing", "--detail", "full"]) == 0
+    assert (
+        run(["discover", "western_timing", "--detail", "full", "--format", "json"]) == 0
+    )
     contract = json.loads(capsys.readouterr().out)["tools"][0]
     validator = Draft202012Validator(contract["input_schema"])
     assert validator.is_valid({"birth_date": "1990-05-15", "birth_time": "10:30"})
@@ -183,7 +193,9 @@ def test_discover_required_birth_clock_accepts_time_shorthand(
 def test_discover_relationship_tool_lists_shared_surface(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    code = run(["discover", "relationship_chart", "--detail", "full"])
+    code = run(
+        ["discover", "relationship_chart", "--detail", "full", "--format", "json"]
+    )
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 0
@@ -205,7 +217,21 @@ def test_discover_multi_tool_brief_mode_and_lazy_catalog_parity(
 
     assert set(known_tool_names()) == {spec.name for spec in all_catalog()}
 
-    assert run(["discover", "qimen", "liuren", "jinkou", "--detail", "brief"]) == 0
+    assert (
+        run(
+            [
+                "discover",
+                "qimen",
+                "liuren",
+                "jinkou",
+                "--detail",
+                "brief",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     brief_payload = json.loads(capsys.readouterr().out)
     assert brief_payload["detail"] == "brief"
     assert brief_payload["matched_count"] == 3
@@ -223,7 +249,20 @@ def test_discover_multi_tool_brief_mode_and_lazy_catalog_parity(
     assert "example_input" not in first_brief
     assert "input_schema" not in first_brief
 
-    assert run(["discover", "--tools", "qimen,liuren", "--detail", "brief"]) == 0
+    assert (
+        run(
+            [
+                "discover",
+                "--tools",
+                "qimen,liuren",
+                "--detail",
+                "brief",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     csv_payload = json.loads(capsys.readouterr().out)
     assert csv_payload["matched_count"] == 2
 
@@ -238,6 +277,8 @@ def test_discover_multi_tool_brief_mode_and_lazy_catalog_parity(
             "jinkou",
             "--detail",
             "brief",
+            "--format",
+            "json",
         ],
         capture_output=True,
         text=True,
@@ -261,7 +302,7 @@ def test_discover_unknown_tool_returns_nonzero(
 def test_discover_without_tool_returns_summary_manifest(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    code = run(["discover"])
+    code = run(["discover", "--format", "json"])
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
     assert payload["counts"]["total"] == len(all_catalog())
@@ -357,6 +398,8 @@ def test_cli_bool_flag_explicit_value_runs(capsys: pytest.CaptureFixture[str]) -
             "male",
             "--use-true-solar-time",
             "false",
+            "--format",
+            "json",
         ]
     )
     out = capsys.readouterr().out
@@ -369,7 +412,15 @@ def test_ipip_ratings_preserve_an_unanswered_interior_slot(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A null rating leaves item 2 unanswered and keeps the next rating on item 3."""
-    command = ["ipip_big_five", "--include", "*", "--as-of", "2026-10-12T02:00:00Z"]
+    command = [
+        "ipip_big_five",
+        "--include",
+        "*",
+        "--as-of",
+        "2026-10-12T02:00:00Z",
+        "--format",
+        "json",
+    ]
     assert run([*command, "--responses", '{"1":5,"3":4}']) == 0
     expected = json.loads(capsys.readouterr().out)
     expected.pop("run_metadata", None)
@@ -426,6 +477,8 @@ def test_cli_astro_chart_accepts_gender_and_rejects_unknown_flag(
             "南通",
             "--gender",
             "male",
+            "--format",
+            "json",
         ]
     )
     ok_payload = json.loads(capsys.readouterr().out)
@@ -483,7 +536,17 @@ def test_request_file_supplies_required_and_optional_fields(
             }
         ),
     )
-    code = run(["bazi_birth_chart", "--request-file", subject, "--include", "*"])
+    code = run(
+        [
+            "bazi_birth_chart",
+            "--request-file",
+            subject,
+            "--include",
+            "*",
+            "--format",
+            "json",
+        ]
+    )
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
     assert payload["person_info"]["name"] == "测试甲"
@@ -508,7 +571,17 @@ def test_cli_flag_overrides_request_file(
             }
         ),
     )
-    code = run(["bazi_birth_chart", "--request-file", subject, "--birth-year", "1990"])
+    code = run(
+        [
+            "bazi_birth_chart",
+            "--request-file",
+            subject,
+            "--birth-year",
+            "1990",
+            "--format",
+            "json",
+        ]
+    )
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
     year = payload["four_pillars"]["year"]
@@ -534,7 +607,17 @@ def test_request_file_reused_across_tools(
             }
         ),
     )
-    code = run(["ziwei_birth_chart", "--request-file", subject, "--include", "*"])
+    code = run(
+        [
+            "ziwei_birth_chart",
+            "--request-file",
+            subject,
+            "--include",
+            "*",
+            "--format",
+            "json",
+        ]
+    )
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
     ming_gong = payload["ming_gong"]["ganzhi"]
@@ -630,7 +713,7 @@ def test_full_request_file_remains_reusable_across_current_birth_contracts(
             clock_only = json.load(stream)
         clock_only.pop("gender", None)
         subject_path = _write(tmp_path / "astro_request.json", json.dumps(clock_only))
-    args = [command, "--request-file", subject_path]
+    args = [command, "--request-file", subject_path, "--format", "json"]
     if command == "astrology_chart":
         args.extend(["--birth-latitude", "30.0"])
     code = run(args)
@@ -668,6 +751,8 @@ def test_request_file_rejects_tool_options_not_in_selected_contract(
             "30.0",
             "--include",
             "*",
+            "--format",
+            "json",
         ]
     )
     payload = json.loads(capsys.readouterr().out)
@@ -689,6 +774,8 @@ def test_cli_default_supports_runtime_projection(
                 subject,
                 "--as-of",
                 as_of,
+                "--format",
+                "json",
             ]
         )
         == 0
@@ -713,6 +800,8 @@ def test_cli_default_supports_runtime_projection(
                 as_of,
                 "--include",
                 "audit",
+                "--format",
+                "json",
             ]
         )
         == 0
@@ -731,6 +820,8 @@ def test_cli_default_supports_runtime_projection(
                 as_of,
                 "--fields",
                 "run_metadata.as_of",
+                "--format",
+                "json",
             ]
         )
         == 0
@@ -748,6 +839,8 @@ def test_cli_default_supports_runtime_projection(
                 as_of,
                 "--fields",
                 "day_master",
+                "--format",
+                "json",
             ]
         )
         == 0
@@ -766,6 +859,8 @@ def test_cli_default_supports_runtime_projection(
                 "--fields",
                 "four_pillars",
                 "ten_gods",
+                "--format",
+                "json",
             ]
         )
         == 0
@@ -818,7 +913,7 @@ def test_batch_self_description_and_discover_batch(
     example_payload = json.loads(capsys.readouterr().out)
     assert example_payload == schema_payload["example_input"]
 
-    assert run(["discover", "batch"]) == 0
+    assert run(["discover", "batch", "--format", "json"]) == 0
     discover_payload = json.loads(capsys.readouterr().out)
     assert discover_payload["matched_count"] == 1
     assert discover_payload["detail"] == "brief"
@@ -840,7 +935,10 @@ def test_batch_self_description_and_discover_batch(
     } <= set(batch_brief["output_shape"])
     assert "input_schema" not in batch_brief
 
-    assert run(["discover", "--tool", "batch", "--detail", "full"]) == 0
+    assert (
+        run(["discover", "--tool", "batch", "--detail", "full", "--format", "json"])
+        == 0
+    )
     discover_full_payload = json.loads(capsys.readouterr().out)
     assert discover_full_payload["matched_count"] == 1
     assert discover_full_payload["detail"] == "full"
@@ -893,12 +991,12 @@ def test_discover_bazi_timing_examples_include_analysis_date_fields(
         ("bazi_timing", ("--analysis-year", "--analysis-month", "--analysis-day")),
         ("solar_term_timeline", ("--analysis-year",)),
     ):
-        assert run(["discover", tool_name, "--detail", "full"]) == 0
+        assert run(["discover", tool_name, "--detail", "full", "--format", "json"]) == 0
         info = json.loads(capsys.readouterr().out)["tools"][0]
         assert "analysis_year" in info["example_input"]
         for flag in expected_flags:
             assert flag in info["cli_example"], (tool_name, flag)
-    assert run(["discover", "bazi_timing", "--detail", "full"]) == 0
+    assert run(["discover", "bazi_timing", "--detail", "full", "--format", "json"]) == 0
     timing_info = json.loads(capsys.readouterr().out)["tools"][0]
     assert "analysis_month" in timing_info["example_input"]
 
@@ -936,14 +1034,22 @@ def test_cli_defaults_to_compact_json_and_supports_pretty_flag(
         ),
     )
     commands: list[list[str]] = [
-        ["discover"],
-        ["discover", "bazi_birth_chart"],
-        ["discover", "batch"],
+        ["discover", "--format", "json"],
+        ["discover", "bazi_birth_chart", "--format", "json"],
+        ["discover", "batch", "--format", "json"],
         ["doctor", "--family", "bazi"],
         ["batch", "--schema"],
         ["batch", "--example"],
-        ["batch", "--request-file", batch_file],
-        ["gua_lookup", "--queries", "乾", "--as-of", "2026-10-12T02:00:00Z"],
+        ["batch", "--request-file", batch_file, "--format", "json"],
+        [
+            "gua_lookup",
+            "--queries",
+            "乾",
+            "--as-of",
+            "2026-10-12T02:00:00Z",
+            "--format",
+            "json",
+        ],
     ]
 
     for cmd in commands:
@@ -1026,12 +1132,25 @@ def test_cli_batch_out_manifest_self_contained(
         ),
     )
 
-    assert run(["batch", "--request-file", req_file]) == 0
+    assert run(["batch", "--request-file", req_file, "--format", "json"]) == 0
     hoisted_payload = json.loads(capsys.readouterr().out)
     assert "shared" in hoisted_payload
 
     out_file = tmp_path / "nested" / "batch_out.json"
-    assert run(["batch", "--request-file", req_file, "--out", str(out_file)]) == 0
+    assert (
+        run(
+            [
+                "batch",
+                "--request-file",
+                req_file,
+                "--out",
+                str(out_file),
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     receipt_raw = capsys.readouterr().out.rstrip("\n")
     assert "\n" not in receipt_raw
     receipt = json.loads(receipt_raw)
@@ -1063,7 +1182,18 @@ def test_cli_batch_out_manifest_self_contained(
 
     pretty_out = tmp_path / "pretty_out.json"
     assert (
-        run(["batch", "--request-file", req_file, "--out", str(pretty_out), "--pretty"])
+        run(
+            [
+                "batch",
+                "--request-file",
+                req_file,
+                "--out",
+                str(pretty_out),
+                "--format",
+                "json",
+                "--pretty",
+            ]
+        )
         == 0
     )
     pretty_receipt_raw = capsys.readouterr().out.rstrip("\n")
@@ -1119,7 +1249,20 @@ def test_cli_batch_out_manifest_self_contained(
 
     monkeypatch.setattr(batch_mod, "execute_batch", _mock_execute_batch)
     manifest_out = tmp_path / "manifest_out.json"
-    assert run(["batch", "--request-file", req_file, "--out", str(manifest_out)]) == 0
+    assert (
+        run(
+            [
+                "batch",
+                "--request-file",
+                req_file,
+                "--out",
+                str(manifest_out),
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     partial_receipt = json.loads(capsys.readouterr().out)
     assert partial_receipt["status"] == "partial_error"
     assert partial_receipt["summary"] == {
@@ -1157,14 +1300,12 @@ def test_cli_batch_out_manifest_self_contained(
     assert not missing_out.exists()
 
 
-def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
+def test_cli_read_resolves_refs_and_projects_fields(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     import io
-
-    from fatebridge.application.columnar import decode_columnar
 
     shared_pillars = {
         "year": {"stem": "庚", "branch": "午"},
@@ -1223,49 +1364,136 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
         json.dumps(hoisted_batch, ensure_ascii=False),
     )
 
-    assert run(["read", batch_file]) == 0
+    assert run(["read", batch_file, "--format", "json"]) == 0
     all_raw = capsys.readouterr().out.rstrip("\n")
     assert "\n" not in all_raw
     all_out = json.loads(all_raw)
     assert set(all_out) == {"b1", "tr", "bad"}
     assert all_out["b1"]["four_pillars"] == shared_pillars
-    assert isinstance(all_out["tr"]["aspect_events"], dict)
-    assert "_cols" in all_out["tr"]["aspect_events"]
-    assert decode_columnar(all_out["tr"]["aspect_events"]) == events
+    assert all_out["tr"]["aspect_events"] == events
     assert all_out["bad"]["error_code"] == "unknown_tool"
 
-    assert run(["read", batch_file, "tr", "--fields", "aspect_events", "--pretty"]) == 0
+    # Default read output is human-readable Markdown
+    assert run(["read", batch_file]) == 0
+    md_out = capsys.readouterr().out
+    assert "b1" in md_out and "tr" in md_out and "unknown_tool" in md_out
+
+    assert (
+        run(
+            [
+                "read",
+                batch_file,
+                "tr",
+                "--fields",
+                "aspect_events",
+                "--format",
+                "json",
+                "--pretty",
+            ]
+        )
+        == 0
+    )
     tr_raw = capsys.readouterr().out.rstrip("\n")
     assert "\n" in tr_raw
     tr_out = json.loads(tr_raw)
     assert set(tr_out) == {"aspect_events"}
-    assert decode_columnar(tr_out["aspect_events"]) == events
+    assert tr_out["aspect_events"] == events
 
-    assert run(["read", batch_file, "b1", "tr", "--fields", "*.four_pillars.year"]) == 0
+    assert (
+        run(
+            [
+                "read",
+                batch_file,
+                "b1",
+                "tr",
+                "--fields",
+                "*.four_pillars.year",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     multi_out = json.loads(capsys.readouterr().out)
     assert multi_out == {
         "b1": {"four_pillars": {"year": {"stem": "庚", "branch": "午"}}},
         "tr": {"four_pillars": {"year": {"stem": "庚", "branch": "午"}}},
     }
 
-    assert run(["read", batch_file, "b1", "tr", "--fields", "four_pillars"]) == 0
+    assert (
+        run(
+            [
+                "read",
+                batch_file,
+                "b1",
+                "tr",
+                "--fields",
+                "four_pillars",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     inner_multi = json.loads(capsys.readouterr().out)
     assert inner_multi == {
         "b1": {"four_pillars": shared_pillars},
         "tr": {"four_pillars": shared_pillars},
     }
-    assert run(["read", batch_file, "b1", "tr", "--fields", "day_master"]) == 0
+    assert (
+        run(
+            [
+                "read",
+                batch_file,
+                "b1",
+                "tr",
+                "--fields",
+                "day_master",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     het_multi = json.loads(capsys.readouterr().out)
     assert het_multi == {
         "b1": {"day_master": {"stem": "庚", "element": "金"}},
         "tr": {},
     }
-    assert run(["read", batch_file, "b1", "tr", "--fields", "no_such_field"]) == 1
+    assert (
+        run(
+            [
+                "read",
+                batch_file,
+                "b1",
+                "tr",
+                "--fields",
+                "no_such_field",
+                "--format",
+                "json",
+            ]
+        )
+        == 1
+    )
     multi_err = json.loads(capsys.readouterr().out)
     assert multi_err["error_code"] == "validation_error"
     assert multi_err["issues"][0]["code"] == "unknown_projection_path"
 
-    assert run(["read", batch_file, "b1", "tr", "--fields", "b1.day_master"]) == 0
+    assert (
+        run(
+            [
+                "read",
+                batch_file,
+                "b1",
+                "tr",
+                "--fields",
+                "b1.day_master",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     outer_prefixed = json.loads(capsys.readouterr().out)
     assert outer_prefixed == {"b1": {"day_master": {"stem": "庚", "element": "金"}}}
 
@@ -1284,12 +1512,11 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
         "sys.stdin",
         io.StringIO(json.dumps(single_tool, ensure_ascii=False)),
     )
-    assert run(["read", "-", "--fields", "results"]) == 0
+    assert run(["read", "-", "--fields", "results", "--format", "json"]) == 0
     single_out = json.loads(capsys.readouterr().out)
-    assert isinstance(single_out["results"], dict) and "_cols" in single_out["results"]
-    assert decode_columnar(single_out) == single_tool
+    assert single_out == single_tool
 
-    assert run(["read", batch_file, "missing_id"]) == 1
+    assert run(["read", batch_file, "missing_id", "--format", "json"]) == 1
     unk_err = json.loads(capsys.readouterr().out)
     assert unk_err["error_code"] == "validation_error"
     assert unk_err["issues"][0]["code"] == "unknown_call_id"
@@ -1327,7 +1554,7 @@ def test_cli_unknown_command_and_discover_rejects_removed_surface_flag(
     surf_err = json.loads(capsys.readouterr().out)
     assert surf_err["error_code"] == "usage_error"
 
-    assert run(["discover", "--detail", "summary"]) == 0
+    assert run(["discover", "--detail", "summary", "--format", "json"]) == 0
     disc = json.loads(capsys.readouterr().out)
     assert disc["matched_count"] > 0
 
@@ -1398,7 +1625,7 @@ def test_cli_read_consistent_ids_for_omitted_and_duplicate_entries(
     }
     batch_file = _write(tmp_path / "dup_ids.json", json.dumps(handcrafted))
 
-    assert run(["read", batch_file]) == 0
+    assert run(["read", batch_file, "--format", "json"]) == 0
     full_out = json.loads(capsys.readouterr().out)
     assert list(full_out) == ["gua_lookup#0", "same", "gua_lookup#2"]
     assert full_out["gua_lookup#0"] == {"n": 0}
@@ -1406,7 +1633,7 @@ def test_cli_read_consistent_ids_for_omitted_and_duplicate_entries(
     assert full_out["gua_lookup#2"] == {"n": 2}
 
     for cid, expected_n in (("gua_lookup#0", 0), ("same", 1), ("gua_lookup#2", 2)):
-        assert run(["read", batch_file, cid]) == 0
+        assert run(["read", batch_file, cid, "--format", "json"]) == 0
         filtered = json.loads(capsys.readouterr().out)
         assert filtered == {"n": expected_n}
 
@@ -1417,7 +1644,6 @@ def test_cli_read_audit_and_as_of_parity_with_online(
 ) -> None:
     """cli read --fields audit / run_metadata.as_of / view names match online delivery."""
     import fatebridge
-    from fatebridge.application.columnar import decode_columnar
 
     req_file = _write(
         tmp_path / "req.json",
@@ -1460,7 +1686,20 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     assert run(["batch", "--request-file", req_file, "--out", str(out_file)]) == 0
     capsys.readouterr()
 
-    assert run(["read", str(out_file), "b1", "--fields", "run_metadata.as_of"]) == 0
+    assert (
+        run(
+            [
+                "read",
+                str(out_file),
+                "b1",
+                "--fields",
+                "run_metadata.as_of",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     b1_as_of = json.loads(capsys.readouterr().out)
     assert set(b1_as_of) == {"run_metadata"}
     assert b1_as_of["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
@@ -1478,6 +1717,7 @@ def test_cli_read_audit_and_as_of_parity_with_online(
         },
         as_of="2026-10-12T12:00:00+08:00",
         fields=["run_metadata.as_of"],
+        format="json",
     )
     assert b1_as_of == online_b1_as_of
 
@@ -1486,14 +1726,31 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     assert b1_audit_err["issues"][0]["code"] == "omitted_in_saved_payload"
     assert b1_audit_err["issues"][0]["constraints"]["required_include"] == ["audit"]
 
-    assert run(["read", str(out_file), "b1_aud", "--fields", "audit"]) == 0
+    assert (
+        run(["read", str(out_file), "b1_aud", "--fields", "audit", "--format", "json"])
+        == 0
+    )
     b1_aud_full = json.loads(capsys.readouterr().out)
     assert b1_aud_full["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
     assert b1_aud_full["run_metadata"]["run_id"]
     assert "analysis_type" in b1_aud_full
 
-    assert run(["read", str(out_file), "ac", "--fields", "audit", "planets.*.id"]) == 0
-    ac_union = decode_columnar(json.loads(capsys.readouterr().out))
+    assert (
+        run(
+            [
+                "read",
+                str(out_file),
+                "ac",
+                "--fields",
+                "audit",
+                "planets.*.id",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    ac_union = json.loads(capsys.readouterr().out)
     assert isinstance(ac_union, dict)
     assert len(ac_union["planets"]) == 11
     assert ac_union["planets"][0]["id"] == "sun"
@@ -1502,7 +1759,19 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     assert ac_union["run_metadata"]["run_id"]
 
     assert (
-        run(["read", str(out_file), "b1", "bt", "--fields", "run_metadata.as_of"]) == 0
+        run(
+            [
+                "read",
+                str(out_file),
+                "b1",
+                "bt",
+                "--fields",
+                "run_metadata.as_of",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
     )
     multi_as_of = json.loads(capsys.readouterr().out)
     assert multi_as_of["b1"] == online_b1_as_of
@@ -1520,11 +1789,13 @@ def test_cli_read_audit_and_as_of_parity_with_online(
                 "*.run_metadata.as_of",
                 "ac.houses",
                 "ac.dignity",
+                "--format",
+                "json",
             ]
         )
         == 0
     )
-    prefixed = decode_columnar(json.loads(capsys.readouterr().out))
+    prefixed = json.loads(capsys.readouterr().out)
     assert isinstance(prefixed, dict)
     assert prefixed["b1_aud"]["run_metadata"]["run_id"]
     assert prefixed["b1_aud"]["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"

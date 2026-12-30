@@ -142,7 +142,7 @@ def test_geomagnetic_uncertainty_applicability(
 ) -> None:
     response = rest_client(monkeypatch).post(
         "/api/fengshui/directions",
-        params={"as_of": AS_OF},
+        params={"as_of": AS_OF, "format": "json"},
         json={
             "geomagnetic_reference": {
                 "model_id": requested_model,

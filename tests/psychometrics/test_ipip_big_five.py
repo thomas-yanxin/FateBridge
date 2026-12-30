@@ -351,7 +351,9 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
     spec = next(s for s in all_catalog() if s.name == "ipip_big_five")
     client = _client(monkeypatch)
 
-    tools_manifest = client.get("/api/tools", params={"family": "psychometrics"}).json()
+    tools_manifest = client.get(
+        "/api/tools", params={"family": "psychometrics", "format": "json"}
+    ).json()
     assert [t["tool"] for t in tools_manifest["tools"]] == [
         "ipip_big_five",
         "jungian_type",
@@ -369,7 +371,7 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
     }
     rest_list = client.post(
         "/api/psychometrics/ipip-big-five",
-        params={"include": "*"},
+        params={"include": "*", "format": "json"},
         json={"action": "list_items"},
     )
     assert rest_list.status_code == 200
@@ -379,7 +381,7 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
 
     rest_score = client.post(
         "/api/psychometrics/ipip-big-five",
-        params={"include": "*"},
+        params={"include": "*", "format": "json"},
         json=score_payload,
     )
     assert rest_score.status_code == 200
@@ -396,7 +398,7 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
 
     rest_full = client.post(
         "/api/psychometrics/ipip-big-five",
-        params={"include": "*"},
+        params={"include": "*", "format": "json"},
         json=score_payload,
     )
     assert rest_full.status_code == 200
@@ -417,7 +419,7 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
             all_tools = await discover_capabilities(mcp_client)
             assert "ipip_big_five" in all_tools
             filtered = await mcp_client.call_tool(
-                "discover_tools", {"family": "psychometrics"}
+                "discover_tools", {"family": "psychometrics", "format": "json"}
             )
             assert [item["tool"] for item in filtered.structured_content["tools"]] == [
                 "ipip_big_five",
@@ -441,7 +443,11 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
             assert mcp_list.structured_content["item_count"] == 50
             mcp_list_default = await mcp_client.call_tool(
                 "run_calculation",
-                {"tool": "ipip_big_five", "arguments": {"action": "list_items"}},
+                {
+                    "tool": "ipip_big_five",
+                    "arguments": {"action": "list_items"},
+                    "format": "json",
+                },
             )
             assert not mcp_list_default.is_error
             assert "result_delivery" not in mcp_list_default.structured_content
@@ -452,7 +458,11 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
             assert len(mcp_list_default.structured_content["items"]) == 50
             mcp_score_default = await mcp_client.call_tool(
                 "run_calculation",
-                {"tool": "ipip_big_five", "arguments": score_payload},
+                {
+                    "tool": "ipip_big_five",
+                    "arguments": score_payload,
+                    "format": "json",
+                },
             )
             assert not mcp_score_default.is_error
             assert "result_delivery" not in mcp_score_default.structured_content
@@ -477,7 +487,20 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
 
     mcp_list_body, mcp_score_body = asyncio.run(run_mcp())
 
-    assert cli_run(["ipip_big_five", "--action", "list_items", "--include", "*"]) == 0
+    assert (
+        cli_run(
+            [
+                "ipip_big_five",
+                "--action",
+                "list_items",
+                "--include",
+                "*",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     cli_list_body = json.loads(capsys.readouterr().out)
     assert (
         cli_run(
@@ -487,13 +510,17 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
                 json.dumps(score_payload["responses"]),
                 "--include",
                 "*",
+                "--format",
+                "json",
             ]
         )
         == 0
     )
     cli_score_body = json.loads(capsys.readouterr().out)
 
-    assert cli_run(["ipip_big_five", "--ratings", *(["3"] * 50)]) == 0
+    assert (
+        cli_run(["ipip_big_five", "--ratings", *(["3"] * 50), "--format", "json"]) == 0
+    )
     cli_ratings_body = json.loads(capsys.readouterr().out)
     assert "provenance" not in cli_ratings_body
     assert list(cli_ratings_body["run_metadata"]["omitted_views"]) == [
@@ -528,9 +555,9 @@ def test_all_four_psychometric_scales_share_identical_response_diagnostics() -> 
         "enneagram",
     )
     two_fives = [
-        fatebridge.run(scale, {"action": "score", "responses": {"1": 5, "2": 5}})[
-            "response_diagnostics"
-        ]
+        fatebridge.run(
+            scale, {"action": "score", "responses": {"1": 5, "2": 5}}, format="json"
+        )["response_diagnostics"]
         for scale in scales
     ]
     assert all(diag == two_fives[0] for diag in two_fives)
@@ -540,7 +567,9 @@ def test_all_four_psychometric_scales_share_identical_response_diagnostics() -> 
 
     five_fives = [
         fatebridge.run(
-            scale, {"action": "score", "responses": {str(i): 5 for i in range(1, 6)}}
+            scale,
+            {"action": "score", "responses": {str(i): 5 for i in range(1, 6)}},
+            format="json",
         )["response_diagnostics"]
         for scale in scales
     ]
@@ -559,6 +588,7 @@ def test_all_four_psychometric_scales_share_identical_response_diagnostics() -> 
                 "action": "score",
                 "responses": {str(k): v for k, v in gapped_answers_common.items()},
             },
+            format="json",
         )["response_diagnostics"]
         for scale in scales
     ]
@@ -571,6 +601,7 @@ def test_all_four_psychometric_scales_share_identical_response_diagnostics() -> 
     ipip_gapped = fatebridge.run(
         "ipip_big_five",
         {"action": "score", "responses": {str(k): v for k, v in gapped_50.items()}},
+        format="json",
     )["response_diagnostics"]
     assert ipip_gapped["all_answered_identical"] is True
     assert ipip_gapped["max_consecutive_identical_run"] == 1

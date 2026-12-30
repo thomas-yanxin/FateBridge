@@ -149,8 +149,8 @@ def test_runtime_outputs_are_snake_case_without_cjk_keys_and_truthful_summary() 
 
     for spec in all_catalog():
         args = example_input(spec) or {}
-        default_out = run_tool_api(spec.name, args)
-        full_out = run_tool_api(spec.name, args, include=["*"])
+        default_out = run_tool_api(spec.name, args, format="json")
+        full_out = run_tool_api(spec.name, args, include=["*"], format="json")
 
         for label, payload in (("default", default_out), ("full", full_out)):
             non_snake, cjk = _walk_runtime_keys(payload)
@@ -197,6 +197,7 @@ def test_astrology_dice_sky_context_keys_are_snake_case() -> None:
                 "zodiac_type": zodiac_type,
             },
             include=["*"],
+            format="json",
         )
         non_snake, cjk = _walk_runtime_keys(payload)
         assert not non_snake, f"{zodiac_type}: non-snake_case keys {non_snake}"
@@ -230,7 +231,7 @@ def test_gender_output_values_and_summary_absent() -> None:
 
     for spec in all_catalog():
         args = dict(example_input(spec) or {})
-        default_out = run_tool_api(spec.name, args)
+        default_out = run_tool_api(spec.name, args, format="json")
         if "summary" in default_out:
             prose_summary_leaks.append(spec.name)
 
@@ -243,7 +244,10 @@ def test_gender_output_values_and_summary_absent() -> None:
         zh_args = {**args, **{k: "男" for k in gender_keys}}
         for label, payload in (
             ("default", default_out),
-            ("zh_input_full", run_tool_api(spec.name, zh_args, include=["*"])),
+            (
+                "zh_input_full",
+                run_tool_api(spec.name, zh_args, include=["*"], format="json"),
+            ),
         ):
             for path, value in _walk_gender_values(payload):
                 if value not in allowed_genders:
@@ -319,7 +323,7 @@ def test_default_outputs_contain_no_editorialized_verdict_keys() -> None:
     leaks: list[tuple[str, list[str]]] = []
     for spec in all_catalog():
         args = dict(example_input(spec) or {})
-        out = run_tool_api(spec.name, args)
+        out = run_tool_api(spec.name, args, format="json")
         found = _walk_forbidden_keys(out)
         if found:
             leaks.append((spec.name, found))
@@ -394,6 +398,7 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
             "analysis_timezone": "America/New_York",
             "activity": "clothing",
         },
+        format="json",
     )
     days = suzhan_default["sukuyo"]["candidate_days"]
     assert days and all(
@@ -409,6 +414,7 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
             "activity": "clothing",
         },
         include=["activity_and_doctrines"],
+        format="json",
     )
     assert all(
         "clothing_reference" in d for d in suzhan_with_view["sukuyo"]["candidate_days"]
@@ -428,6 +434,7 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
             "analysis_longitude": 116.4,
             "search_window_hours": 2,
         },
+        format="json",
     )
     assert election_out["topic_id"] == "general"
     assert all("score" not in w for w in election_out["candidate_windows"])
@@ -448,13 +455,15 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
         "use_true_solar_time": False,
         "analysis_year": 2026,
     }
-    heluo_default = run_tool_api("heluo", heluo_args)
+    heluo_default = run_tool_api("heluo", heluo_args, format="json")
     assert (
         "auspiciousness"
         not in heluo_default["heluo_timing"]["selected_annual"]["nayin_relation"]
     )
     assert "selected_texts" not in heluo_default["heluo_timing"]
-    heluo_texts = run_tool_api("heluo", heluo_args, include=["classical_texts"])
+    heluo_texts = run_tool_api(
+        "heluo", heluo_args, include=["classical_texts"], format="json"
+    )
     assert "selected_texts" in heluo_texts["heluo_timing"]
 
     canping_args = {
@@ -468,9 +477,11 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
         "use_true_solar_time": False,
         "method": "ming",
     }
-    canping_default = run_tool_api("canping", canping_args)
+    canping_default = run_tool_api("canping", canping_args, format="json")
     assert "verses" not in canping_default["benming"]
-    canping_texts = run_tool_api("canping", canping_args, include=["classical_texts"])
+    canping_texts = run_tool_api(
+        "canping", canping_args, include=["classical_texts"], format="json"
+    )
     assert canping_texts["benming"]["verses"]
 
     liuyao_args = {
@@ -484,10 +495,10 @@ def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
         "analysis_longitude": 116.4074,
         "seed": 42,
     }
-    liuyao_default = run_tool_api("liuyao", liuyao_args)
+    liuyao_default = run_tool_api("liuyao", liuyao_args, format="json")
     assert "moving_text" not in liuyao_default["liuyao_evidence"]
     liuyao_texts = run_tool_api(
-        "liuyao", liuyao_args, include=["classical_and_calendar"]
+        "liuyao", liuyao_args, include=["classical_and_calendar"], format="json"
     )
     assert "moving_text" in liuyao_texts["liuyao_evidence"]
 
@@ -646,7 +657,7 @@ def test_unknown_birth_time_invariants_across_all_supported_tools() -> None:
     )
 
     for tool_name, payload, allowed_statuses in cases:
-        out = run_tool_api(tool_name, payload)
+        out = run_tool_api(tool_name, payload, format="json")
         assert out.get("status") in allowed_statuses, (tool_name, out)
         assert isinstance(out.get("coverage"), dict), (tool_name, out)
         assert not _walk_forbidden_keys(out), (tool_name, _walk_forbidden_keys(out))
@@ -735,8 +746,8 @@ def test_no_certified_keys_in_schemas_or_outputs() -> None:
 
         args = dict(example_input(spec) or {})
         for label, payload in (
-            ("default", run_tool_api(spec.name, args)),
-            ("full", run_tool_api(spec.name, args, include=["*"])),
+            ("default", run_tool_api(spec.name, args, format="json")),
+            ("full", run_tool_api(spec.name, args, include=["*"], format="json")),
         ):
             hits = _walk_runtime_matching_keys(payload, is_certified)
             if hits:
@@ -749,7 +760,9 @@ def test_no_certified_keys_in_schemas_or_outputs() -> None:
 def test_guolao_chart_retains_de_sha_and_jie_sha() -> None:
     """guolao_chart must retain de_sha (的杀) and jie_sha (劫杀) in runtime output."""
     spec = next(s for s in all_catalog() if s.name == "guolao_chart")
-    out = run_tool_api("guolao_chart", dict(example_input(spec) or {}), include=["*"])
+    out = run_tool_api(
+        "guolao_chart", dict(example_input(spec) or {}), include=["*"], format="json"
+    )
     assert {"de_sha", "jie_sha"} <= set(out["god_sign_index"])
     assert {"de_sha", "jie_sha"} <= set(out["god_positions"]["branches"])
 
@@ -805,7 +818,7 @@ def test_no_silent_birth_time_or_coordinate_defaults_in_request_models() -> None
                 "birth_time_window",
             ):
                 payload.pop(key, None)
-            res = run_tool_api(spec.name, payload)
+            res = run_tool_api(spec.name, payload, format="json")
             if res.get("error_code") != "validation_error":
                 accepted_omitted.append(
                     (spec.name, res.get("status"), res.get("error_code"))

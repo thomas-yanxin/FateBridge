@@ -50,7 +50,7 @@ async def call_calculation(
     *,
     raise_on_error: bool = True,
 ) -> CallToolResult:
-    controls = {"as_of", "include", "fields"}
+    controls = {"as_of", "include", "fields", "format"}
     arguments = {}
     request: dict[str, object] = {
         "tool": tool,
@@ -62,6 +62,7 @@ async def call_calculation(
                 request[name] = value
         else:
             arguments[name] = value
+    request.setdefault("format", "json")
     return await client.call_tool(
         "run_calculation", request, raise_on_error=raise_on_error
     )
@@ -74,7 +75,7 @@ async def describe_capability(
     detail: str | None = "full",
     include_output_schema: bool = False,
 ):
-    args: dict[str, object] = {"tool": tool}
+    args: dict[str, object] = {"tool": tool, "format": "json"}
     if detail is not None:
         args["detail"] = detail
     if include_output_schema:
@@ -89,7 +90,7 @@ async def describe_capability(
 
 
 async def discover_capabilities(client: Client):
-    result = await client.call_tool("discover_tools", {})
+    result = await client.call_tool("discover_tools", {"format": "json"})
     assert result.structured_content is not None
     if "tools" in result.structured_content:
         return [item["tool"] for item in result.structured_content["tools"]]
@@ -173,6 +174,9 @@ def call_cli(spec, payload, tmp_path, capsys, flags=()):
     )
     if not has_delivery:
         extra_flags.extend(["--include", "*"])
+    has_format = any(f == "--format" or f.startswith("--format=") for f in extra_flags)
+    if not has_format:
+        extra_flags.extend(["--format", "json"])
     capsys.readouterr()
     code = cli_run(
         [
@@ -200,6 +204,7 @@ async def native(spec, payload, **flags):
         and payload.get("fields") is None
     ):
         call_flags["include"] = ["*"]
+    call_flags.setdefault("format", "json")
     async with Client(mcp.app) as client:
         return await call_calculation(
             client,
@@ -213,7 +218,7 @@ def run_three(spec, payload, fields, rest, tmp_path, capsys):
     response = rest.post(
         spec.rest_path,
         json=payload,
-        params=[("fields", f) for f in fields],
+        params=[("fields", f) for f in fields] + [("format", "json")],
     )
     code, cli = call_cli(
         spec,
@@ -238,7 +243,7 @@ def business(payload):
 def projected_outputs(spec, payload, fields, rest, tmp_path, capsys):
     """Call the same strict projection on REST, CLI and native MCP."""
     options = dict(fields=fields)
-    params = [("fields", f) for f in fields]
+    params = [("fields", f) for f in fields] + [("format", "json")]
     flags = ["--fields", *fields]
     response = rest.post(
         spec.rest_path,
@@ -296,17 +301,17 @@ def surface_calls(rest, tmp_path, capsys):
         else:
             pass
         if params is None:
-            params = {"include": "*"}
-        elif (
-            isinstance(params, dict)
-            and "include" not in params
-            and "fields" not in params
-        ):
-            params = {**params, "include": "*"}
-        elif isinstance(params, list) and not any(
-            k in {"include", "fields"} for k, _ in params
-        ):
-            params = [*params, ("include", "*")]
+            params = {"include": "*", "format": "json"}
+        elif isinstance(params, dict):
+            if "include" not in params and "fields" not in params:
+                params = {**params, "include": "*"}
+            if "format" not in params:
+                params = {**params, "format": "json"}
+        elif isinstance(params, list):
+            if not any(k in {"include", "fields"} for k, _ in params):
+                params = [*params, ("include", "*")]
+            if not any(k == "format" for k, _ in params):
+                params = [*params, ("format", "json")]
         http = rest.post(
             spec.rest_path,
             json=payload,
@@ -337,6 +342,7 @@ def three_surfaces(spec, payload, fields, as_of, tmp_path, monkeypatch, capsys):
         json=payload,
         params=[
             ("as_of", as_of),
+            ("format", "json"),
             *[("fields", f) for f in fields],
         ],
     )
@@ -367,6 +373,8 @@ def three_surfaces(spec, payload, fields, as_of, tmp_path, monkeypatch, capsys):
             as_of,
             "--fields",
             *fields,
+            "--format",
+            "json",
         ]
     )
     cli = json.loads(capsys.readouterr().out)

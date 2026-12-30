@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from fatebridge.application.projection import projection_syntax_issues
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.utils.errors import ParameterError
+
+OutputFormat = Literal["markdown", "json"]
 
 FIELDS_FLAG_DESC = (
     "仅返回选定字段。支持键名、点号路径、'*'、视图名或 'audit'。"
@@ -14,6 +18,8 @@ FIELDS_FLAG_DESC = (
 )
 
 INCLUDE_FLAG_DESC = "展开路径、视图名、'audit' 或 '*'。"
+
+FORMAT_FLAG_DESC = "格式：'markdown'（默认）或 'json'。"
 
 
 class CallControls(BaseModel):
@@ -31,6 +37,7 @@ class CallControls(BaseModel):
         default=None,
         description=ExecutionOptions.model_fields["as_of"].description,
     )
+    format: OutputFormat = Field(default="markdown", description=FORMAT_FLAG_DESC)
 
     @field_validator("as_of")
     @classmethod

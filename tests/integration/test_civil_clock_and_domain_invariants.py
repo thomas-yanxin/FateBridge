@@ -37,7 +37,7 @@ def test_birth_tools_preserve_utc_offset_disambiguation_and_seconds(
         "birth_longitude": 0.0,
         **extra,
     }
-    ambig_res = fatebridge.run(tool_name, base)
+    ambig_res = fatebridge.run(tool_name, base, format="json")
     assert ambig_res["error_code"] == "validation_error"
     assert (
         ambig_res["issues"][0]["code"] == "ambiguous_local_time"
@@ -48,8 +48,12 @@ def test_birth_tools_preserve_utc_offset_disambiguation_and_seconds(
         "-05:00",
     }
 
-    r_edt = fatebridge.run(tool_name, {**base, "birth_utc_offset": "-04:00"})
-    r_est = fatebridge.run(tool_name, {**base, "birth_utc_offset": "-05:00"})
+    r_edt = fatebridge.run(
+        tool_name, {**base, "birth_utc_offset": "-04:00"}, format="json"
+    )
+    r_est = fatebridge.run(
+        tool_name, {**base, "birth_utc_offset": "-05:00"}, format="json"
+    )
     assert "error" not in r_edt and "error" not in r_est
     assert r_edt != r_est
 
@@ -76,6 +80,7 @@ def test_non_offset_birth_tools_reject_ambiguous_dst(
             "birth_timezone": "America/New_York",
             **extra,
         },
+        format="json",
     )
     assert ambig_res["error_code"] == "validation_error"
     assert (
@@ -107,7 +112,7 @@ def test_leap_second_60_supported_consistently(
     }
     if with_coords:
         payload.update({"birth_latitude": 51.4779, "birth_longitude": 0.0})
-    res = fatebridge.run(tool_name, payload)
+    res = fatebridge.run(tool_name, payload, format="json")
     assert isinstance(res, dict)
     assert "error_code" not in res, res
     if tool_name == "human_design":
@@ -130,6 +135,7 @@ def test_leap_second_60_supported_consistently(
                 "birth_latitude": 90.0,
                 "birth_longitude": 0.0,
             },
+            format="json",
         )
         assert "error_code" not in polar_leap, polar_leap
         assert ":60" in str(polar_leap["person_info"]["birth_datetime"])
@@ -155,11 +161,13 @@ def test_suzhan_and_election_handle_dst_transitions() -> None:
         "suzhan",
         {**amb_base, "analysis_utc_offset": "-04:00"},
         include=["astronomy"],
+        format="json",
     )
     res_est = fatebridge.run(
         "suzhan",
         {**amb_base, "analysis_utc_offset": "-05:00"},
         include=["astronomy"],
+        format="json",
     )
     assert res_edt["astronomy"] != res_est["astronomy"]
 
@@ -178,6 +186,7 @@ def test_suzhan_and_election_handle_dst_transitions() -> None:
             "search_window_hours": 3,
         },
         include=["candidate_windows"],
+        format="json",
     )
     assert len(election["candidate_windows"]) == 4
 
@@ -201,6 +210,7 @@ def test_bazi_daily_hourly_ziwei_unknown_hour_and_los_angeles_lunar() -> None:
             "window_start": "2024-02-04T23:10:00+08:00",
             "window_end": "2024-02-04T23:20:00+08:00",
         },
+        format="json",
     )
     assert len(daily["daily_timeline"]) == 1
     assert daily["daily_timeline"][0]["pillar"] == "己亥"
@@ -214,6 +224,7 @@ def test_bazi_daily_hourly_ziwei_unknown_hour_and_los_angeles_lunar() -> None:
             "window_start": "2024-02-04T13:10:00+05:45",
             "window_end": "2024-02-04T13:20:00+05:45",
         },
+        format="json",
     )
     assert hourly["hourly_timeline"][0]["pillar"] == "己未"
 
@@ -229,6 +240,7 @@ def test_bazi_daily_hourly_ziwei_unknown_hour_and_los_angeles_lunar() -> None:
             "window_end": "2025-02-01",
         },
         include=["decadal_list", "yearly_list"],
+        format="json",
     )
     assert ziwei["nominal_age"] == 35
     assert ziwei["yearly_list"][0]["nominal_age"] == 35
@@ -246,6 +258,7 @@ def test_bazi_daily_hourly_ziwei_unknown_hour_and_los_angeles_lunar() -> None:
             "birth_timezone": "Asia/Shanghai",
         },
         include=["*"],
+        format="json",
     )
     assert unknown_ov["calendar_context"]["lunar_calendar"].get("time_ganzhi") is None
     assert unknown_ov["calendar_context"].get("plum_blossom_cast") is None
@@ -261,6 +274,7 @@ def test_bazi_daily_hourly_ziwei_unknown_hour_and_los_angeles_lunar() -> None:
             "analysis_timezone": "America/Los_Angeles",
             "use_true_solar_time": False,
         },
+        format="json",
     )
     assert la_lunar["lunar_calendar"]["timezone"] == "+08:00"
     assert la_lunar["lunar_calendar"]["month"] == 1
@@ -282,6 +296,7 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
             "use_true_solar_time": False,
         },
         include=["*"],
+        format="json",
     )
     mh_true = fatebridge.run(
         "meihua",
@@ -297,6 +312,7 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
             "use_true_solar_time": True,
         },
         include=["*"],
+        format="json",
     )
     assert (
         mh_false["four_pillars"]["month"]
@@ -304,7 +320,7 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
         == {"stem": "庚", "branch": "午"}
     )
 
-    gua_res = fatebridge.run("gua_lookup", {"queries": ["澤山鹹"]})
+    gua_res = fatebridge.run("gua_lookup", {"queries": ["澤山鹹"]}, format="json")
     assert gua_res["results"][0]["binary_code"] == "001110"
 
     cp = fatebridge.run(
@@ -324,6 +340,7 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
             "window_end": "2001-02-10",
         },
         include=["liunian_series"],
+        format="json",
     )
     assert cp["canping_timing"]["selected"]["dayun_branch"] == "卯"
     assert cp["canping_timing"]["selected"]["num_shun"] == 3114
@@ -346,6 +363,7 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
             "window_end": "2025-01-15",
         },
         include=["*"],
+        format="json",
     )
     assert any(r["year_label"] == 2024 for r in hl["heluo_timing"]["annual_rows"])
 
@@ -363,6 +381,7 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
             "analysis_minute": 0,
             "analysis_timezone": "+08:00",
         },
+        format="json",
     )
     assert lr_known["birth_year_derivation"]["year_fate_age"] == 35
 
@@ -383,6 +402,7 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
             "analysis_hour": 14,
             "analysis_timezone": "+08:00",
         },
+        format="json",
     )
     assert lr_unk["runyear"]["status"] == "boundary_ambiguous"
     assert len(lr_unk["runyear"]["birth_year_candidates"]) == 2
@@ -400,6 +420,7 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
             "use_true_solar_time": False,
             "qimen_options": {"ju_method": "maoshan"},
         },
+        format="json",
     )
     assert qm["ju_number"] == 1 and qm["yuan"] == "上元"
 
@@ -415,6 +436,7 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
             "analysis_timezone": "+08:00",
         },
         include=["*"],
+        format="json",
     )
     assert ty["ruleset"]["time_granularity"] == "double_hour"
 
@@ -429,6 +451,7 @@ def test_divination_and_metaphysics_boundary_invariants() -> None:
             "analysis_timezone": "+08:00",
             "use_true_solar_time": False,
         },
+        format="json",
     )
     assert isinstance(sanshi_ok, dict)
 
@@ -448,6 +471,7 @@ def test_western_and_jyotish_precision_invariants() -> None:
             "window_start": "2026-03-20T14:45:57.400000Z",
             "window_end": "2026-03-20T14:45:57.401000Z",
         },
+        format="json",
     )
     assert narrow["ingresses"] == []
 
@@ -467,6 +491,7 @@ def test_western_and_jyotish_precision_invariants() -> None:
             "window_end": "2001-01-25T23:59:59Z",
         },
         include=["*"],
+        format="json",
     )
     jup_hits = [
         e
@@ -492,6 +517,7 @@ def test_western_and_jyotish_precision_invariants() -> None:
             "analysis_year": 2020,
             "window_start": "2035-01-01",
         },
+        format="json",
     )
     assert prof["profections"]
 
@@ -507,6 +533,7 @@ def test_western_and_jyotish_precision_invariants() -> None:
             "birth_latitude": 51.4779,
             "birth_longitude": 0.0,
         },
+        format="json",
     )
     assert vedic["panchanga"]["tithi"]["end_utc"].startswith("2000-01-02T07:49:4")
 
@@ -526,6 +553,7 @@ def test_western_and_jyotish_precision_invariants() -> None:
             "pd_aspects": [0],
             "pd_max_age_years": 100,
         },
+        format="json",
     )
     pd_al = fatebridge.run(
         "primary_directions",
@@ -543,6 +571,7 @@ def test_western_and_jyotish_precision_invariants() -> None:
             "pd_aspects": [0],
             "pd_max_age_years": 100,
         },
+        format="json",
     )
     assert pd_eq["aspects"] != pd_al["aspects"]
     assert pd_eq["coordinate_system"] != pd_al["coordinate_system"]
@@ -558,6 +587,7 @@ def test_fengshui_direction_and_period_invariants() -> None:
             "school": "bazhai",
             "house": {"facing_degrees": 23.0, "bearing_uncertainty_degrees": 0.5},
         },
+        format="json",
     )
     assert [
         c["sitting_trigram"] for c in bazhai["layers"]["bazhai"]["house_candidates"]
@@ -566,6 +596,7 @@ def test_fengshui_direction_and_period_invariants() -> None:
     mg = fatebridge.run(
         "fengshui_minggua",
         {"gender": "male", "birth_date": "2024-02-04", "birth_timezone": "+08:00"},
+        format="json",
     )
     assert len(mg["layers"]["minggua"]["candidates"]) == 2
 
@@ -576,6 +607,7 @@ def test_fengshui_direction_and_period_invariants() -> None:
             "analysis_datetime": "2026-06-19T12:00:00+08:00",
             "hourly_dun_rule": "solstice_split",
         },
+        format="json",
     )
     assert zibai["layers"]["monthly_stars"]["hourly_stars"]["center_star_number"] == 7
 
@@ -586,6 +618,7 @@ def test_fengshui_direction_and_period_invariants() -> None:
             "monthly": {"window_start": "2026-04-01", "window_end": "2026-05-01"},
             "placements": [{"purpose": "bed", "location_direction": "north"}],
         },
+        format="json",
     )
     assert len(assess["layout_analysis"]["placement_findings"]) == 2
     assert (
@@ -598,6 +631,7 @@ def test_mayan_and_numerology_boundary_invariants() -> None:
     m_0001 = fatebridge.run(
         "mayan_calendar",
         {"birth_year": 1, "birth_month": 1, "birth_day": 1},
+        format="json",
     )
     assert m_0001["natal"]["dreamspell"]["kin"] is not None
 
@@ -605,6 +639,7 @@ def test_mayan_and_numerology_boundary_invariants() -> None:
         "mayan_calendar",
         {"birth_year": 9949, "birth_month": 1, "birth_day": 1},
         include=["*"],
+        format="json",
     )
     assert len(m_9949["destiny_cycle_52_years"]) == 51
     assert m_9949["destiny_cycle_52_years_total_count"] == 52
@@ -620,6 +655,7 @@ def test_mayan_and_numerology_boundary_invariants() -> None:
             "analysis_month": 4,
             "analysis_day": 1,
         },
+        format="json",
     )
     assert chrono_res["error_code"] == "validation_error"
     assert chrono_res["issues"][0]["code"] == "chronology_error"
@@ -627,10 +663,12 @@ def test_mayan_and_numerology_boundary_invariants() -> None:
     n_lukasz_unicode = fatebridge.run(
         "numerology",
         {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "full_name": "Łukasz"},
+        format="json",
     )
     n_lukasz_ascii = fatebridge.run(
         "numerology",
         {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "full_name": "Lukasz"},
+        format="json",
     )
     assert (
         n_lukasz_unicode["name_profile"]["expression_number"]
@@ -640,10 +678,12 @@ def test_mayan_and_numerology_boundary_invariants() -> None:
     n_gross_unicode = fatebridge.run(
         "numerology",
         {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "full_name": "Groß"},
+        format="json",
     )
     n_gross_ascii = fatebridge.run(
         "numerology",
         {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "full_name": "Gross"},
+        format="json",
     )
     assert (
         n_gross_unicode["name_profile"]["expression_number"]
@@ -658,6 +698,7 @@ def test_mayan_and_numerology_boundary_invariants() -> None:
             "birth_day": 15,
             "full_name": "李 Alice",
         },
+        format="json",
     )
     assert n_mixed["name_profile"]["ignored_characters"] == ["李"]
     assert "warnings" in n_mixed["run_metadata"]
@@ -665,24 +706,32 @@ def test_mayan_and_numerology_boundary_invariants() -> None:
 
 def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
     assert "western_return" in {
-        t["tool"] for t in fatebridge.discover(q="日返")["tools"]
+        t["tool"] for t in fatebridge.discover(q="日返", format="json")["tools"]
     }
-    unk_tools = {t["tool"] for t in fatebridge.discover(q="不知道出生时辰")["tools"]}
+    unk_tools = {
+        t["tool"]
+        for t in fatebridge.discover(q="不知道出生时辰", format="json")["tools"]
+    }
     assert "bazi_birth_chart" in unk_tools
 
-    bazi_all = {t["tool"] for t in fatebridge.discover(q="八字")["tools"]}
+    bazi_all = {
+        t["tool"] for t in fatebridge.discover(q="八字", format="json")["tools"]
+    }
     assert {"bazi_birth_chart", "bazi_timing"} <= bazi_all
     bazi_timing_structured = {
         t["tool"]
-        for t in fatebridge.discover(intent="timing", tradition="bazi")["tools"]
+        for t in fatebridge.discover(intent="timing", tradition="bazi", format="json")[
+            "tools"
+        ]
     }
     assert "bazi_timing" in bazi_timing_structured
-    assert fatebridge.discover(q="未来半年")["matched_count"] == 0
+    assert fatebridge.discover(q="未来半年", format="json")["matched_count"] == 0
 
     st = fatebridge.run(
         "solar_terms_for_year",
         {"analysis_year": 2026, "jieqis": ["无效"]},
         fields=["solar_terms"],
+        format="json",
     )
     assert st["solar_terms"] == []
     assert any("未识别" in w for w in st["run_metadata"]["warnings"])
@@ -697,6 +746,7 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
             "use_true_solar_time": True,
         },
         fields=["year_ganzhi"],
+        format="json",
     )
     assert lt_err["error_code"] == "validation_error"
     assert any(
@@ -712,6 +762,7 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
             "analysis_hour": 12,
         },
         fields=["year_ganzhi"],
+        format="json",
     )
     assert "error_code" not in lt_ok and "year_ganzhi" in lt_ok
 
@@ -722,28 +773,31 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
     assert sp["candidates_truncated"] is True
 
     for scale_tool in ("ipip_big_five", "romantic_competence", "enneagram"):
-        li = fatebridge.run(scale_tool, {"action": "list_items"})
+        li = fatebridge.run(scale_tool, {"action": "list_items"}, format="json")
         assert "response_scale" in li
         assert set(li["response_scale"]) == {"1", "2", "3", "4", "5"}
 
     tied_en = fatebridge.run(
-        "enneagram", {"responses": {str(i): 3 for i in range(1, 46)}}
+        "enneagram", {"responses": {str(i): 3 for i in range(1, 46)}}, format="json"
     )
     assert compact_json_bytes(tied_en) <= 10_240
     tied_full = fatebridge.run(
         "enneagram",
         {"responses": {str(i): 3 for i in range(1, 46)}},
         include=["tie_candidates"],
+        format="json",
     )
     assert len(tied_full["candidate_profiles"]) == 9
 
-    acg_example = fatebridge.discover(tool="astrocartography", detail="full")["tools"][
-        0
-    ]["example_input"]
-    acg = fatebridge.run("astrocartography", acg_example)
+    acg_example = fatebridge.discover(
+        tool="astrocartography", detail="full", format="json"
+    )["tools"][0]["example_input"]
+    acg = fatebridge.run("astrocartography", acg_example, format="json")
     assert compact_json_bytes(acg) <= 10_240
     assert AUDIT_VIEW_NAME in acg["run_metadata"]["omitted_views"]
-    acg_audit = fatebridge.run("astrocartography", acg_example, include=["audit"])
+    acg_audit = fatebridge.run(
+        "astrocartography", acg_example, include=["audit"], format="json"
+    )
     assert "gast_degrees" in acg_audit["chart_profile"]
 
 
@@ -768,13 +822,17 @@ def test_all_astrology_and_event_tools_support_explicit_utc_offset_on_dst_fold()
         ("astrocartography", {}),
     ):
         payload = {**extra, **nyc_fold}
-        ambig = fatebridge.run(tool, payload)
+        ambig = fatebridge.run(tool, payload, format="json")
         assert ambig["error_code"] == "validation_error", (tool, ambig)
         assert ambig["status_code"] in {400, 422}, (tool, ambig)
         assert ambig["issues"][0]["code"] == "ambiguous_local_time", (tool, ambig)
 
-        ok_edt = fatebridge.run(tool, {**payload, "birth_utc_offset": "-04:00"})
-        ok_est = fatebridge.run(tool, {**payload, "birth_utc_offset": "-05:00"})
+        ok_edt = fatebridge.run(
+            tool, {**payload, "birth_utc_offset": "-04:00"}, format="json"
+        )
+        ok_est = fatebridge.run(
+            tool, {**payload, "birth_utc_offset": "-05:00"}, format="json"
+        )
         assert "error_code" not in ok_edt, (tool, ok_edt)
         assert "error_code" not in ok_est, (tool, ok_est)
         assert ok_edt != ok_est, tool
@@ -788,6 +846,7 @@ def test_all_astrology_and_event_tools_support_explicit_utc_offset_on_dst_fold()
                 "birth_hour": 2,
                 "birth_utc_offset": "-05:00",
             },
+            format="json",
         )
         assert gap["error_code"] == "validation_error", (tool, gap)
         assert gap["status_code"] in {400, 422}, (tool, gap)
@@ -799,7 +858,7 @@ def test_all_astrology_and_event_tools_support_explicit_utc_offset_on_dst_fold()
         "inner_birth_utc_offset": "-04:00",
         "outer_birth_utc_offset": "-05:00",
     }
-    rel_ok = fatebridge.run("relationship_chart", rel_payload)
+    rel_ok = fatebridge.run("relationship_chart", rel_payload, format="json")
     assert "error_code" not in rel_ok, rel_ok
 
     event_fold = {
@@ -813,7 +872,9 @@ def test_all_astrology_and_event_tools_support_explicit_utc_offset_on_dst_fold()
     }
     for event_kind in ("horary", "election"):
         ambig = fatebridge.run(
-            "western_event_chart", {"event_kind": event_kind, **event_fold}
+            "western_event_chart",
+            {"event_kind": event_kind, **event_fold},
+            format="json",
         )
         assert ambig["error_code"] == "validation_error", (event_kind, ambig)
         assert ambig["status_code"] in {400, 422}, (event_kind, ambig)
@@ -826,11 +887,13 @@ def test_all_astrology_and_event_tools_support_explicit_utc_offset_on_dst_fold()
             "western_event_chart",
             {"event_kind": event_kind, **event_fold, "analysis_utc_offset": "-04:00"},
             include=["*"],
+            format="json",
         )
         ok_est = fatebridge.run(
             "western_event_chart",
             {"event_kind": event_kind, **event_fold, "analysis_utc_offset": "-05:00"},
             include=["*"],
+            format="json",
         )
         assert "error_code" not in ok_edt, (event_kind, ok_edt)
         assert "error_code" not in ok_est, (event_kind, ok_est)

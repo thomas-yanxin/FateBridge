@@ -21,6 +21,7 @@ def test_normal_mid_year_zodiac_agrees_across_boundaries(
             "birth_minute": 30,
             "birth_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert out["status"] == "complete"
     assert out["boundary_conflict"] is False
@@ -43,6 +44,7 @@ def test_dual_boundary_conflict_between_lichun_and_lunar_new_year() -> None:
             "birth_minute": 0,
             "birth_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert out["status"] == "complete"
     assert out["boundary_conflict"] is True
@@ -59,6 +61,7 @@ def test_unknown_birth_time_on_lichun_day_preserves_both_candidates() -> None:
             "birth_time_unknown": True,
             "birth_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert out["status"] == "partial"
     assert out["lichun"] is None
@@ -76,6 +79,7 @@ def test_annual_tai_sui_and_pair_relations() -> None:
             "birth_day": 15,
             "analysis_year": 2026,
         },
+        format="json",
     )
     tags_rat = rat_2026["annual_tai_sui"]["by_convention"]["lichun"]["tai_sui_tags"]
     assert "chong_tai_sui" in tags_rat
@@ -88,6 +92,7 @@ def test_annual_tai_sui_and_pair_relations() -> None:
             "birth_day": 15,
             "analysis_year": 2026,
         },
+        format="json",
     )
     tags_horse = horse_2026["annual_tai_sui"]["by_convention"]["lichun"]["tai_sui_tags"]
     assert "zhi_tai_sui" in tags_horse and "xing_tai_sui" in tags_horse
@@ -102,6 +107,7 @@ def test_annual_tai_sui_and_pair_relations() -> None:
             "person2_birth_month": 6,
             "person2_birth_day": 15,
         },
+        format="json",
     )
     assert (
         compat_he["compatibility"]["relations_by_convention"]["lichun"]["six_harmony"]
@@ -118,6 +124,7 @@ def test_annual_tai_sui_and_pair_relations() -> None:
             "person2_birth_month": 6,
             "person2_birth_day": 15,
         },
+        format="json",
     )
     assert (
         compat_sanhe["compatibility"]["relations_by_convention"]["lichun"][
@@ -136,6 +143,7 @@ def test_annual_tai_sui_and_pair_relations() -> None:
             "person2_birth_month": 6,
             "person2_birth_day": 15,
         },
+        format="json",
     )
     assert (
         compat_chong["compatibility"]["relations_by_convention"]["lichun"]["six_clash"]
@@ -148,6 +156,7 @@ def test_chinese_zodiac_lichun_day_omitted_birth_hour_returns_partial() -> None:
     out = fatebridge.run(
         "chinese_zodiac",
         {"birth_year": 2024, "birth_month": 2, "birth_day": 4},
+        format="json",
     )
     assert out["status"] == "partial"
     assert out["lichun"] is None
@@ -172,16 +181,20 @@ def test_chinese_zodiac_cold_and_warm_solar_cache_emit_identical_metadata() -> N
         "analysis_year": 2026,
     }
     get_solar_terms_for_year.cache_clear()
-    cold = fatebridge.run("chinese_zodiac", payload)
-    warm = fatebridge.run("chinese_zodiac", payload)
+    cold = fatebridge.run("chinese_zodiac", payload, format="json")
+    warm = fatebridge.run("chinese_zodiac", payload, format="json")
     assert cold["run_metadata"] == warm["run_metadata"]
     assert json.dumps(cold, sort_keys=True, ensure_ascii=False) == json.dumps(
         warm, sort_keys=True, ensure_ascii=False
     )
 
     get_solar_terms_for_year.cache_clear()
-    cold_audit = fatebridge.run("chinese_zodiac", payload, include=["audit"])
-    warm_audit = fatebridge.run("chinese_zodiac", payload, include=["audit"])
+    cold_audit = fatebridge.run(
+        "chinese_zodiac", payload, include=["audit"], format="json"
+    )
+    warm_audit = fatebridge.run(
+        "chinese_zodiac", payload, include=["audit"], format="json"
+    )
     assert cold_audit["run_metadata"].get("ephemeris_model") == warm_audit[
         "run_metadata"
     ].get("ephemeris_model")

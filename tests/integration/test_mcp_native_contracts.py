@@ -175,7 +175,7 @@ async def verify_default_app():
 
     assert app is server.app
     async with Client(app) as client:
-        result = await client.call_tool('discover_tools', {})
+        result = await client.call_tool('discover_tools', {'format': 'json'})
     catalog = result.structured_content
     assert set(catalog['families']) == {'bazi'}
     assert catalog['by_intent']

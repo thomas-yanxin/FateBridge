@@ -312,6 +312,7 @@ def test_lunar_window_upper_bound_intersection_and_coverage_truncation() -> None
         analysis_hour=12,
         window_start="2095-01-01",
         window_end="2100-12-31",
+        format="json",
     )
     assert "error" not in api_out, api_out
     assert api_out["coverage"]["status"] == "partial"
@@ -394,6 +395,7 @@ def test_wave3_ziwei_soul_body_lichun_birthday_and_cny_lichun_sync() -> None:
         birth_time_unknown=True,
         birth_place="北京",
         gender="male",
+        format="json",
     )
     assert unk["candidates"][0]["soul_star"] is not None
     assert unk["candidates"][0]["body_star"] is not None

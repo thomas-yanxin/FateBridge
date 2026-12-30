@@ -25,6 +25,7 @@ def test_lunar_birthday_direct_and_batch_subject_profile() -> None:
             "gender": "male",
         },
         include=["calendar_basis"],
+        format="json",
     )
     assert direct["calendar_context"]["lunar_calendar"]["solar_datetime"].startswith(
         solar_expected
@@ -41,6 +42,7 @@ def test_lunar_birthday_direct_and_batch_subject_profile() -> None:
             "birth_place": "北京",
             "gender": "male",
         },
+        format="json",
     )
     assert zw["lunar_date"]["month"] == 4
     assert zw["lunar_date"]["day"] == 1
@@ -64,6 +66,7 @@ def test_lunar_birthday_direct_and_batch_subject_profile() -> None:
                 "gender": "female",
             }
         },
+        format="json",
     )
     assert batch_out["status"] == "ok"
     assert batch_out["results"][0]["result"]["calendar_context"]["lunar_calendar"][
@@ -87,6 +90,7 @@ def test_lunar_leap_month_ambiguity_disambiguation_and_guards() -> None:
             "birth_hour": 9,
             "birth_place": "北京",
         },
+        format="json",
     )
     assert "error" in ambiguous
     issue = ambiguous["issues"][0]
@@ -103,6 +107,7 @@ def test_lunar_leap_month_ambiguity_disambiguation_and_guards() -> None:
             "birth_place": "北京",
         },
         include=["calendar_basis"],
+        format="json",
     )
     leap_false = fatebridge.run(
         "bazi_birth_chart",
@@ -114,6 +119,7 @@ def test_lunar_leap_month_ambiguity_disambiguation_and_guards() -> None:
             "birth_place": "北京",
         },
         include=["calendar_basis"],
+        format="json",
     )
     assert leap_true["calendar_context"]["lunar_calendar"]["solar_datetime"].startswith(
         "1995-10-09"
@@ -131,6 +137,7 @@ def test_lunar_leap_month_ambiguity_disambiguation_and_guards() -> None:
             "birth_hour": 9,
             "birth_place": "北京",
         },
+        format="json",
     )
     assert "error" in solar_err
     assert solar_err["issues"][0]["code"] == "invalid_lunar_options"
@@ -159,6 +166,7 @@ def test_birth_time_window_bazi_and_ziwei_single_vs_multi_and_late_zi() -> None:
             "use_true_solar_time": False,
             "gender": "male",
         },
+        format="json",
     )
     assert single_bz["status"] == "complete"
     assert single_bz["four_pillars"]["hour"]["branch"] == "辰"
@@ -173,6 +181,7 @@ def test_birth_time_window_bazi_and_ziwei_single_vs_multi_and_late_zi() -> None:
             "use_true_solar_time": False,
             "gender": "male",
         },
+        format="json",
     )
     assert multi_bz["status"] == "partial"
     assert multi_bz["coverage"]["mode"] == "birth_time_window"
@@ -192,6 +201,7 @@ def test_birth_time_window_bazi_and_ziwei_single_vs_multi_and_late_zi() -> None:
             "birth_place": "上海",
             "use_true_solar_time": False,
         },
+        format="json",
     )
     assert [c["slot_id"] for c in late_zi_bz["birth_time_window_candidates"]] == [
         "hai",
@@ -208,6 +218,7 @@ def test_birth_time_window_bazi_and_ziwei_single_vs_multi_and_late_zi() -> None:
             "gender": "male",
         },
         include=["palaces"],
+        format="json",
     )
     assert single_zw["status"] == "complete"
     assert single_zw["birth_time_window"]["shichen_count"] == 1
@@ -221,6 +232,7 @@ def test_birth_time_window_bazi_and_ziwei_single_vs_multi_and_late_zi() -> None:
             "birth_place": "上海",
             "use_true_solar_time": False,
         },
+        format="json",
     )
     assert single_zw_unknown_gender["status"] == "partial"
     assert "daxian_direction" in single_zw_unknown_gender["unavailable_fields"]
@@ -233,6 +245,7 @@ def test_birth_time_window_bazi_and_ziwei_single_vs_multi_and_late_zi() -> None:
             "birth_place": "上海",
             "use_true_solar_time": False,
         },
+        format="json",
     )
     assert multi_zw["status"] == "partial"
     assert len(multi_zw["candidates"]) == 3
@@ -248,6 +261,7 @@ def test_birth_time_window_western_vedic_hd_and_batch_guards() -> None:
             "birth_place": "北京",
         },
         include=["houses"],
+        format="json",
     )
     assert exact_w["status"] == "complete"
     assert len(exact_w["houses"]) == 12
@@ -259,6 +273,7 @@ def test_birth_time_window_western_vedic_hd_and_batch_guards() -> None:
             "birth_time_window": ["08:00", "10:00"],
             "birth_place": "北京",
         },
+        format="json",
     )
     assert win_w["status"] == "partial"
     assert win_w["coverage"]["mode"] == "birth_time_window"
@@ -271,6 +286,7 @@ def test_birth_time_window_western_vedic_hd_and_batch_guards() -> None:
             "birth_time_window": ["08:00", "10:00"],
             "birth_place": "New Delhi",
         },
+        format="json",
     )
     assert win_v["status"] == "partial"
     assert win_v["coverage"]["mode"] == "birth_time_window"
@@ -282,6 +298,7 @@ def test_birth_time_window_western_vedic_hd_and_batch_guards() -> None:
             "birth_time_window": ["08:00", "10:00"],
             "birth_place": "北京",
         },
+        format="json",
     )
     assert win_hd["status"] == "partial"
     assert win_hd["coverage"]["mode"] == "birth_time_window"
@@ -293,6 +310,7 @@ def test_birth_time_window_western_vedic_hd_and_batch_guards() -> None:
             "birth_time_window": ["10:00", "08:00"],
             "birth_place": "北京",
         },
+        format="json",
     )
     assert "error" in bad_order
     assert bad_order["issues"][0]["code"] == "invalid_birth_time_window"
@@ -312,6 +330,7 @@ def test_birth_time_window_western_vedic_hd_and_batch_guards() -> None:
                 "birth_place": "北京",
             }
         },
+        format="json",
     )
     assert batch_supported["status"] == "ok"
     assert all(r["ok"] for r in batch_supported["results"])
@@ -325,6 +344,7 @@ def test_birth_time_window_western_vedic_hd_and_batch_guards() -> None:
                 "birth_place": "北京",
             }
         },
+        format="json",
     )
     assert batch_unsupported["status"] != "ok"
     assert (
@@ -346,6 +366,7 @@ def test_unknown_birth_time_hourly_ziwei_compat_and_relationship() -> None:
             "analysis_day": 10,
             "analysis_hour": 14,
         },
+        format="json",
     )
     assert hourly["status"] == "partial"
     assert hourly["coverage"]["mode"] == "three_pillars_hour_unknown"
@@ -359,6 +380,7 @@ def test_unknown_birth_time_hourly_ziwei_compat_and_relationship() -> None:
             "birth_place": "北京",
             "gender": "female",
         },
+        format="json",
     )
     assert zw_unknown["status"] == "partial"
     assert zw_unknown["coverage"]["mode"] == "birth_time_unknown"
@@ -376,6 +398,7 @@ def test_unknown_birth_time_hourly_ziwei_compat_and_relationship() -> None:
             "person2_birth_place": "上海",
             "person2_gender": "female",
         },
+        format="json",
     )
     assert zw_compat["status"] == "partial"
     assert zw_compat["coverage"]["person1_birth_time_unknown"] is True
@@ -394,6 +417,7 @@ def test_unknown_birth_time_hourly_ziwei_compat_and_relationship() -> None:
             "outer_birth_place": "上海",
             "relative_mode": "compare",
         },
+        format="json",
     )
     assert rel_compare["status"] == "partial"
     assert rel_compare["coverage"]["mode"] == "birth_time_unknown"
@@ -411,6 +435,7 @@ def test_unknown_birth_time_hourly_ziwei_compat_and_relationship() -> None:
             "outer_birth_place": "上海",
             "relative_mode": "composite",
         },
+        format="json",
     )
     assert rel_comp["status"] == "partial"
     assert "chart" in rel_comp
@@ -433,6 +458,7 @@ def test_lunar_batch_subset_catalog_and_timezone_validation() -> None:
             "birth_place": "北京",
             "gender": "male",
         },
+        format="json",
     )
     req = BatchRequest.model_validate(
         {
@@ -465,6 +491,7 @@ def test_lunar_batch_subset_catalog_and_timezone_validation() -> None:
             "birth_hour": 10,
             "birth_timezone": "Mars/Olympus",
         },
+        format="json",
     )
     assert "error" in bad_tz
     assert bad_tz["error_code"] == "validation_error"
@@ -480,6 +507,7 @@ def test_lunar_batch_subset_catalog_and_timezone_validation() -> None:
             "gender": "male",
         },
         include=["calendar_basis"],
+        format="json",
     )
     assert ny_lunar["calendar_context"]["timezone"] == "America/New_York"
 
@@ -493,6 +521,7 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
             "birth_place": "北京",
             "gender": "male",
         },
+        format="json",
     )
     bz_explicit = fatebridge.run(
         "bazi_birth_chart",
@@ -504,6 +533,7 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
             "birth_place": "北京",
             "gender": "male",
         },
+        format="json",
     )
     assert bz_time["four_pillars"] == bz_explicit["four_pillars"]
     assert (
@@ -518,6 +548,7 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
             "birth_time": "10:30",
             "birth_place": "北京",
         },
+        format="json",
     )
     assert "error" not in as_time
     assert as_time["person_info"]["birth_datetime"].startswith("1990-05-15T10:30:00")
@@ -530,6 +561,7 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
             "birth_hour": 11,
             "birth_place": "北京",
         },
+        format="json",
     )
     assert conflict_time["error_code"] == "validation_error"
     assert conflict_time["issues"][0]["code"] == "conflicting_birth_time"
@@ -548,6 +580,7 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
             "person2_birth_place": "上海",
             "person2_gender": "female",
         },
+        format="json",
     )
     assert "error" not in compat_lunar
     assert compat_lunar["natal_contexts"]["person1"]["four_pillars"]["day"] == {
@@ -568,16 +601,19 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
             "outer_birth_place": "上海",
             "relative_mode": "compare",
         },
+        format="json",
     )
     assert "error" not in rel_lunar
 
     mg_lunar = fatebridge.run(
         "fengshui_minggua",
         {"birth_calendar": "lunar", "birth_date": "1990-01-01", "gender": "male"},
+        format="json",
     )
     mg_solar = fatebridge.run(
         "fengshui_minggua",
         {"birth_date": "1990-01-27", "gender": "male"},
+        format="json",
     )
     assert (
         mg_lunar["layers"]["minggua"]["candidates"]
@@ -595,6 +631,7 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
             "birth_place": "北京",
             "gender": "male",
         },
+        format="json",
     )
     assert "error" not in cp_lunar
 
@@ -607,6 +644,7 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
             "birth_place": "北京",
             "gender": "male",
         },
+        format="json",
     )
     assert "error" not in hl_lunar
 
@@ -636,6 +674,7 @@ def test_birth_time_window_across_compatibility_tools() -> None:
             "person2_gender": "female",
         },
         include=["coverage"],
+        format="json",
     )
     assert bz_single["status"] == "complete"
     assert bz_single["coverage"]["mode"] == "birth_time_window"
@@ -654,6 +693,7 @@ def test_birth_time_window_across_compatibility_tools() -> None:
             "person2_gender": "female",
         },
         include=["coverage"],
+        format="json",
     )
     assert bz_multi["status"] == "partial"
     assert len(bz_multi["birth_time_window_candidates"]["person1"]) == 2
@@ -670,6 +710,7 @@ def test_birth_time_window_across_compatibility_tools() -> None:
             "person2_birth_place": "上海",
             "person2_gender": "female",
         },
+        format="json",
     )
     assert zw_single["status"] == "complete"
     assert zw_single["person1_to_person2_flying_sihua"] is not None
@@ -686,6 +727,7 @@ def test_birth_time_window_across_compatibility_tools() -> None:
             "person2_birth_place": "上海",
             "person2_gender": "female",
         },
+        format="json",
     )
     assert zw_multi["status"] == "partial"
     assert zw_multi["coverage"]["mode"] == "birth_time_window"
@@ -703,6 +745,7 @@ def test_birth_time_window_across_compatibility_tools() -> None:
             "person2_birth_place": "上海",
             "person2_gender": "female",
         },
+        format="json",
     )
     assert "error" not in vd_compat
     assert vd_compat["coverage"]["windowed_persons"] == ["person1"]
@@ -719,6 +762,7 @@ def test_birth_time_window_across_compatibility_tools() -> None:
             "outer_birth_place": "上海",
             "relative_mode": "compare",
         },
+        format="json",
     )
     assert rel_win["status"] == "partial"
     assert rel_win["coverage"]["mode"] == "birth_time_window"
@@ -734,6 +778,7 @@ def test_birth_time_window_across_compatibility_tools() -> None:
             "person2_birth_hour": 14,
             "person2_birth_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert sk_win["status"] == "complete"
     assert sk_win["birth_time_window"]["person1"]["host_date_invariant"] is True
@@ -750,6 +795,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
             "scope": "yearly",
             "analysis_year": 2026,
         },
+        format="json",
     )
     assert bt_yearly["status"] == "complete"
     assert bt_yearly["birth_time_window"]["shichen_count"] == 1
@@ -764,6 +810,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
             "scope": "luck_cycles",
             "analysis_year": 2026,
         },
+        format="json",
     )
     assert bt_luck["status"] == "partial"
     assert "dayun_exact_onset_hour" in bt_luck["unavailable_fields"]
@@ -780,6 +827,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
             "analysis_month": 5,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert zw_single["status"] == "complete"
     zw_multi = fatebridge.run(
@@ -793,6 +841,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
             "analysis_month": 5,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert zw_multi["status"] == "partial"
     assert len(zw_multi["candidates"]) == 2
@@ -808,6 +857,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
             "analysis_day": 15,
         },
         include=["coverage"],
+        format="json",
     )
     assert vim_win["status"] == "partial"
     assert vim_win["coverage"]["mode"] == "birth_time_window"
@@ -822,6 +872,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
             "analysis_month": 5,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert tr_win["status"] == "partial"
     assert tr_win["house_emphasis"] is None
@@ -839,6 +890,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
             "use_true_solar_time": False,
         },
         include=["candidates"],
+        format="json",
     )
     assert "error" not in rect_win
     assert len(rect_win["candidates"]) == 2
@@ -854,6 +906,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
             "window_end": "2027-01-01",
             "traditions": ["bazi", "ziwei", "western"],
         },
+        format="json",
     )
     assert ct_win["birth_time_window"]["window"] == ["07:15", "08:45"]
     assert "ziwei" in ct_win["coverage"]["included_traditions"]
@@ -902,6 +955,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
                 "gender": "female",
             },
         },
+        format="json",
     )
     assert batch_win["status"] == "ok", batch_win
 
@@ -915,6 +969,7 @@ def test_birth_time_window_across_timing_tools_and_batch() -> None:
                 "gender": "male",
             }
         },
+        format="json",
     )
     assert batch_unk_err["status"] == "error"
     assert (
@@ -942,7 +997,9 @@ def test_term_splits_candidates_within_one_shichen(tool: str) -> None:
             person2_gender="female",
             person2_use_true_solar_time=False,
         )
-    result = fatebridge.run(tool, birth, as_of="2026-04-01T12:00:00+08:00")
+    result = fatebridge.run(
+        tool, birth, as_of="2026-04-01T12:00:00+08:00", format="json"
+    )
     window = result["birth_time_window"]
     candidates = result["birth_time_window_candidates"]
     if tool == "bazi_compatibility":
@@ -964,6 +1021,7 @@ def test_ziwei_candidates_map_previous_solar_day_to_input_clock() -> None:
             birth_time_window=["00:00", "03:59"],
             gender="male",
         ),
+        format="json",
     )
     first = result["candidates"][0]
     assert first["shichen"] == "亥"
@@ -976,6 +1034,7 @@ def test_lunar_conversion_marks_date_skipped_in_reference_zone() -> None:
     converted = fatebridge.run(
         "lunar_to_solar",
         dict(lunar_year=2011, lunar_month=12, lunar_day=6, timezone="Pacific/Apia"),
+        format="json",
     )
     assert converted["solar_date"] == "2011-12-30"
     candidate = converted["candidates"][0]

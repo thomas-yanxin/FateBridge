@@ -185,7 +185,7 @@ def test_invalid_http_detail_uses_safe_validation_error(
     assert body["issues"][0]["path"] == "detail"
     assert body["issues"][0]["code"] == "extra_forbidden"
     assert body["issues"][0]["constraints"] == {
-        "allowed_fields": ["include", "fields", "as_of"]
+        "allowed_fields": ["include", "fields", "as_of", "format"]
     }
     assert detail not in response.text
 
@@ -209,7 +209,7 @@ def test_invalid_http_detail_uses_safe_validation_error(
             "parameters", []
         )
     }
-    assert calc_params == {"include", "fields", "as_of"}
+    assert calc_params == {"include", "fields", "as_of", "format"}
     tools_resp = rest.get(
         "/api/tools", params={"family": "divination", "detail": "brief"}
     )
@@ -449,22 +449,22 @@ def test_rest_response_cache_bypasses_receipt_fields_and_parity_unknown_time(
         "birth_timezone": "Asia/Shanghai",
     }
     r1 = rest.post(
-        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&fields=run_metadata",
+        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&fields=run_metadata&format=json",
         json=body,
     )
     r2 = rest.post(
-        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&fields=run_metadata",
+        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&fields=run_metadata&format=json",
         json=body,
     )
     assert r1.status_code == 200 and r2.status_code == 200
     assert r1.json()["run_metadata"]["run_id"] != r2.json()["run_metadata"]["run_id"]
 
     r3 = rest.post(
-        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&include=run_metadata.*",
+        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&include=run_metadata.*&format=json",
         json=body,
     )
     r4 = rest.post(
-        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&include=run_metadata.*",
+        "/api/bazi/birth-chart?as_of=2026-10-12T02:00:00Z&include=run_metadata.*&format=json",
         json=body,
     )
     assert r3.status_code == 200 and r4.status_code == 200
@@ -481,8 +481,8 @@ def test_rest_response_cache_bypasses_receipt_fields_and_parity_unknown_time(
             }
         ],
     }
-    b1 = rest.post("/api/batch", json=b_req)
-    b2 = rest.post("/api/batch", json=b_req)
+    b1 = rest.post("/api/batch", json=b_req, params={"format": "json"})
+    b2 = rest.post("/api/batch", json=b_req, params={"format": "json"})
     assert b1.status_code == 200 and b2.status_code == 200
     assert (
         b1.json()["results"][0]["result"]["run_metadata"]["run_id"]

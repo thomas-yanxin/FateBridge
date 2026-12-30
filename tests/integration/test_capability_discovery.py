@@ -30,7 +30,7 @@ __all__ = ["rest"]
 
 
 def _tools_payload() -> dict:
-    return TestClient(app).get("/api/tools").json()
+    return TestClient(app).get("/api/tools", params={"format": "json"}).json()
 
 
 def test_tools_endpoint_counts_match_catalog() -> None:
@@ -69,7 +69,11 @@ def test_tools_endpoint_records_are_well_formed() -> None:
             assert trad_name
             assert names and all(isinstance(n, str) and n for n in names)
 
-    filtered = TestClient(app).get("/api/tools", params={"family": "knowledge"}).json()
+    filtered = (
+        TestClient(app)
+        .get("/api/tools", params={"family": "knowledge", "format": "json"})
+        .json()
+    )
     for record in filtered["tools"]:
         assert record["summary"]
         assert record["family"] == "knowledge"
@@ -96,7 +100,14 @@ def test_mcp_transport_flags_are_self_describing() -> None:
             )
 
     properties, batch_schema = asyncio.run(fetch())
-    assert set(properties) == {"tool", "arguments", "include", "fields", "as_of"}
+    assert set(properties) == {
+        "tool",
+        "arguments",
+        "include",
+        "fields",
+        "as_of",
+        "format",
+    }
     assert properties["include"]["description"]
     assert properties["fields"]["description"]
     assert "detail" not in batch_schema["properties"]
@@ -111,14 +122,20 @@ def test_reference_discovery_uses_public_names(
     names = {"place_lookup"}
     records = {}
     for name in sorted(names):
-        response = rest.get("/api/tools", params={"tool": name, "detail": "summary"})
+        response = rest.get(
+            "/api/tools",
+            params={"tool": name, "detail": "summary", "format": "json"},
+        )
         assert response.status_code == 200, response.text
         rest_payload = response.json()
         assert rest_payload["matched_count"] == 1
         record = rest_payload["tools"][0]
         assert record["tool"] == name
         assert record["surfaces"]["mcp"] is True
-        assert run(["discover", "--tool", name, "--detail", "summary"]) == 0
+        assert (
+            run(["discover", "--tool", name, "--detail", "summary", "--format", "json"])
+            == 0
+        )
         cli_payload = json.loads(capsys.readouterr().out)
         assert cli_payload["matched_count"] == 1
         cli_record = cli_payload["tools"][0]
@@ -150,7 +167,8 @@ def test_reference_discovery_uses_public_names(
             assert set(await discover_capabilities(client)) == names
             for name in sorted(names):
                 discovered = await client.call_tool(
-                    "discover_tools", {"tool": name, "detail": "summary"}
+                    "discover_tools",
+                    {"tool": name, "detail": "summary", "format": "json"},
                 )
                 assert discovered.structured_content["matched_count"] == 1
                 contract = discovered.structured_content["tools"][0]
@@ -159,7 +177,7 @@ def test_reference_discovery_uses_public_names(
             for name in sorted(retired):
                 result = await client.call_tool(
                     "run_calculation",
-                    {"tool": name, "arguments": {}},
+                    {"tool": name, "arguments": {}, "format": "json"},
                     raise_on_error=False,
                 )
                 assert result.is_error
@@ -177,7 +195,7 @@ def test_blank_q_with_full_detail_requires_filter_across_surfaces(
     import fatebridge
 
     with pytest.raises(ParameterError) as py_err:
-        fatebridge.discover(q=blank_q, detail="full")
+        fatebridge.discover(q=blank_q, detail="full", format="json")
     assert py_err.value.status_code == 422
     assert py_err.value.issues[0]["code"] == "filter_required_for_full_detail"
 
@@ -196,7 +214,7 @@ def test_blank_q_with_full_detail_requires_filter_across_surfaces(
         async with Client(cached_mcp_app()) as client:
             return await client.call_tool(
                 "discover_tools",
-                {"q": blank_q, "detail": "full"},
+                {"q": blank_q, "detail": "full", "format": "json"},
                 raise_on_error=False,
             )
 
@@ -227,15 +245,15 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
     """Exact-tool queries use the unified tools[] envelope and enforce facet filters."""
     import fatebridge
 
-    py_single = fatebridge.discover(tool="bazi_birth_chart")
+    py_single = fatebridge.discover(tool="bazi_birth_chart", format="json")
     assert py_single["matched_count"] == 1
     assert py_single["detail"] == "brief"
     assert py_single["tools"][0]["tool"] == "bazi_birth_chart"
     assert py_single["tools"][0]["input_modes"] == ["birth_timed", "birth_date_only"]
-    assert py_single == fatebridge.discover(tools=["bazi_birth_chart"])
+    assert py_single == fatebridge.discover(tools=["bazi_birth_chart"], format="json")
 
     capsys.readouterr()
-    assert run(["discover", "bazi_birth_chart"]) == 0
+    assert run(["discover", "bazi_birth_chart", "--format", "json"]) == 0
     cli_single = json.loads(capsys.readouterr().out)
     assert cli_single == py_single
 
@@ -271,7 +289,7 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
         async with Client(cached_mcp_app()) as client:
             return await client.call_tool(
                 "discover_tools",
-                {"tool": "bazi_birth_chart", **extra_filter},
+                {"tool": "bazi_birth_chart", **extra_filter, "format": "json"},
                 raise_on_error=False,
             )
 
@@ -281,19 +299,35 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
     assert mcp_err.structured_content["error_code"] == "unknown_tool"
     assert mcp_err.structured_content["issues"][0]["code"] == "filtered_out"
 
-    py_match = fatebridge.discover(tool="bazi_birth_chart", input_mode="birth_timed")
+    py_match = fatebridge.discover(
+        tool="bazi_birth_chart", input_mode="birth_timed", format="json"
+    )
     assert py_match["matched_count"] == 1
     assert [row["tool"] for row in py_match["tools"]] == ["bazi_birth_chart"]
     assert py_match == py_single
 
     capsys.readouterr()
-    assert run(["discover", "bazi_birth_chart", "--input-mode", "birth_timed"]) == 0
+    assert (
+        run(
+            [
+                "discover",
+                "bazi_birth_chart",
+                "--input-mode",
+                "birth_timed",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     cli_match = json.loads(capsys.readouterr().out)
     assert cli_match == py_match
 
     with pytest.raises(ParameterError) as multi_err:
         fatebridge.discover(
-            tools=["bazi_timing", "bazi_birth_chart"], input_mode="spatial"
+            tools=["bazi_timing", "bazi_birth_chart"],
+            input_mode="spatial",
+            format="json",
         )
     assert multi_err.value.status_code == 404
     assert multi_err.value.error_code == "unknown_tool"
@@ -324,26 +358,31 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
     import fatebridge
 
     requested = ["bazi_timing", "batch", "bazi_birth_chrat"]
-    py_res = fatebridge.discover(tools=requested)
-    rest_res = rest.get("/api/tools", params={"tools": ",".join(requested)})
+    py_res = fatebridge.discover(tools=requested, format="json")
+    rest_res = rest.get(
+        "/api/tools", params={"tools": ",".join(requested), "format": "json"}
+    )
     assert rest_res.status_code == 200
     capsys.readouterr()
-    assert run(["discover", *requested]) == 0
+    assert run(["discover", *requested, "--format", "json"]) == 0
     cli_res = json.loads(capsys.readouterr().out)
 
     async def _mcp_partial():
         async with Client(cached_mcp_app()) as client:
-            valid = await client.call_tool("discover_tools", {"tools": requested})
+            valid = await client.call_tool(
+                "discover_tools", {"tools": requested, "format": "json"}
+            )
             filtered = await client.call_tool(
                 "discover_tools",
                 {
                     "tools": ["bazi_timing", "fengshui_assess"],
                     "input_mode": "spatial",
+                    "format": "json",
                 },
             )
             batch_filtered = await client.call_tool(
                 "discover_tools",
-                {"tool": "batch", "tradition": "bazi"},
+                {"tool": "batch", "tradition": "bazi", "format": "json"},
                 raise_on_error=False,
             )
             return valid, filtered, batch_filtered
@@ -359,16 +398,30 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
     assert "bazi_birth_chart" in py_res["unknown_tools"][0]["suggestions"]
 
     py_filtered = fatebridge.discover(
-        tools=["bazi_timing", "fengshui_assess"], input_mode="spatial"
+        tools=["bazi_timing", "fengshui_assess"], input_mode="spatial", format="json"
     )
     rest_filtered = rest.get(
         "/api/tools",
-        params={"tools": "bazi_timing,fengshui_assess", "input_mode": "spatial"},
+        params={
+            "tools": "bazi_timing,fengshui_assess",
+            "input_mode": "spatial",
+            "format": "json",
+        },
     )
     assert rest_filtered.status_code == 200
     capsys.readouterr()
     assert (
-        run(["discover", "bazi_timing", "fengshui_assess", "--input-mode", "spatial"])
+        run(
+            [
+                "discover",
+                "bazi_timing",
+                "fengshui_assess",
+                "--input-mode",
+                "spatial",
+                "--format",
+                "json",
+            ]
+        )
         == 0
     )
     cli_filtered = json.loads(capsys.readouterr().out)
@@ -385,7 +438,7 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
     ]
 
     with pytest.raises(ParameterError) as batch_err:
-        fatebridge.discover(tool="batch", tradition="bazi")
+        fatebridge.discover(tool="batch", tradition="bazi", format="json")
     assert batch_err.value.status_code == 404
     assert batch_err.value.issues[0]["code"] == "filtered_out"
     assert (
@@ -411,7 +464,9 @@ def test_scoped_mcp_batch_example_retains_full_context_and_subjects(
 
         async def _fetch_batch():
             async with Client(cached_mcp_app(families="fengshui")) as client:
-                return await client.call_tool("discover_tools", {"tool": "batch"})
+                return await client.call_tool(
+                    "discover_tools", {"tool": "batch", "format": "json"}
+                )
 
         res = asyncio.run(_fetch_batch())
         assert not res.is_error

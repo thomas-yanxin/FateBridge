@@ -163,7 +163,7 @@ def test_canping_annual_series_ends_with_the_twelfth_luck_period() -> None:
         "gender": "female",
         "dayun_method": "bazi_appendix_v1",
     }
-    result = run("canping", birth, include=["periods", "annual_series"])
+    result = run("canping", birth, include=["periods", "annual_series"], format="json")
     final_period = result["dayun"][-1]
     final_row = result["liunian_series"]["rows"][-1]
     assert (final_period["pillar"], final_period["end_at"]) == (
@@ -182,12 +182,14 @@ def test_canping_annual_series_ends_with_the_twelfth_luck_period() -> None:
         "canping",
         {**birth, "window_start": just_before, "window_end": just_before},
         include=["annual_series"],
+        format="json",
     )
     assert [row["year"] for row in covered["liunian_series"]["rows"]] == [2143]
     outside = run(
         "canping",
         {**birth, "window_start": boundary, "window_end": boundary},
         include=["annual_series"],
+        format="json",
     )
     assert outside["liunian_series"]["rows"] == []
 

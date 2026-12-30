@@ -254,7 +254,7 @@ def test_jungian_ties_clarity_bands_and_proration() -> None:
     assert jungian_spec is not None
     assert "oejts" not in jungian_spec.keywords
     audited_j = fatebridge.run(
-        "jungian_type", {"action": "list_items"}, include=["audit"]
+        "jungian_type", {"action": "list_items"}, include=["audit"], format="json"
     )
     assert audited_j["provenance"]["license"] == "Apache-2.0"
     for axis in AXIS_ORDER:
@@ -430,7 +430,10 @@ def test_romantic_competence_items_and_quadrants() -> None:
     assert border_res["response_diagnostics"]["is_straightlined"] is True
     assert (
         fatebridge.run(
-            "romantic_competence", {"action": "list_items"}, include=["audit"]
+            "romantic_competence",
+            {"action": "list_items"},
+            include=["audit"],
+            format="json",
         )["provenance"]["license"]
         == "Apache-2.0"
     )
@@ -646,9 +649,9 @@ def test_enneagram_wing_wraparound_ties_and_proration() -> None:
     assert tie_45["tritype"]["ordered_types"] == []
     assert set(tie_45["tritype"]["tritype_candidates"]) == {"459", "549"}
     assert (
-        fatebridge.run("enneagram", {"action": "list_items"}, include=["audit"])[
-            "provenance"
-        ]["license"]
+        fatebridge.run(
+            "enneagram", {"action": "list_items"}, include=["audit"], format="json"
+        )["provenance"]["license"]
         == "Apache-2.0"
     )
 
@@ -712,7 +715,9 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
     monkeypatch.setenv("FATEBRIDGE_STRICT_OUTPUT_VALIDATION", "1")
     client = _client(monkeypatch)
 
-    tools_manifest = client.get("/api/tools", params={"family": "psychometrics"}).json()
+    tools_manifest = client.get(
+        "/api/tools", params={"family": "psychometrics", "format": "json"}
+    ).json()
     assert [t["tool"] for t in tools_manifest["tools"]] == [
         "ipip_big_five",
         "jungian_type",
@@ -748,7 +753,9 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
         assert spec.output_model is not None
 
         rest_list = client.post(
-            rest_path, params={"include": "*"}, json={"action": "list_items"}
+            rest_path,
+            params={"include": "*", "format": "json"},
+            json={"action": "list_items"},
         )
         assert rest_list.status_code == 200
         rest_list_body = rest_list.json()
@@ -757,7 +764,9 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
             rest_list_body
         )
 
-        rest_default = client.post(rest_path, json=score_payload)
+        rest_default = client.post(
+            rest_path, json=score_payload, params={"format": "json"}
+        )
         assert rest_default.status_code == 200
         default_body = rest_default.json()
         assert "item_breakdown" not in default_body
@@ -774,7 +783,9 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
 
         if tool_name in {"jungian_type", "romantic_competence"}:
             rest_eng = client.post(
-                rest_path, params={"include": "engineering_indices"}, json=score_payload
+                rest_path,
+                params={"include": "engineering_indices", "format": "json"},
+                json=score_payload,
             )
             assert rest_eng.status_code == 200
             eng_body = rest_eng.json()
@@ -782,7 +793,9 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
             assert "formulas" in eng_body["engineering_indices"]
             assert "cutpoints" in eng_body["engineering_indices"]
 
-        rest_full = client.post(rest_path, params={"include": "*"}, json=score_payload)
+        rest_full = client.post(
+            rest_path, params={"include": "*", "format": "json"}, json=score_payload
+        )
         assert rest_full.status_code == 200
         rest_full_body = rest_full.json()
         assert len(rest_full_body["item_breakdown"]) == item_total
@@ -792,7 +805,20 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
         )
         _assert_strict_snake_case_keys(rest_full_body)
 
-        assert cli_run([tool_name, "--action", "list_items", "--include", "*"]) == 0
+        assert (
+            cli_run(
+                [
+                    tool_name,
+                    "--action",
+                    "list_items",
+                    "--include",
+                    "*",
+                    "--format",
+                    "json",
+                ]
+            )
+            == 0
+        )
         cli_list_body = json.loads(capsys.readouterr().out)
         assert cli_list_body["item_count"] == item_total
 
@@ -803,6 +829,8 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
                 *[str(v) for v in score_payload["ratings"]],
                 "--include",
                 "*",
+                "--format",
+                "json",
             ]
         else:
             cli_args = [
@@ -811,6 +839,8 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
                 json.dumps(score_payload["responses"]),
                 "--include",
                 "*",
+                "--format",
+                "json",
             ]
         assert cli_run(cli_args) == 0
         cli_full_body = json.loads(capsys.readouterr().out)
@@ -824,7 +854,7 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
     async def run_mcp_checks() -> None:
         async with Client(mcp_module.create_mcp_app()) as mcp_client:
             filtered = await mcp_client.call_tool(
-                "discover_tools", {"family": "psychometrics"}
+                "discover_tools", {"family": "psychometrics", "format": "json"}
             )
             assert [item["tool"] for item in filtered.structured_content["tools"]] == [
                 "ipip_big_five",
@@ -841,7 +871,11 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
                 assert "item_breakdown" in contract["evidence_views"]
                 mcp_default = await mcp_client.call_tool(
                     "run_calculation",
-                    {"tool": tool_name, "arguments": score_payload},
+                    {
+                        "tool": tool_name,
+                        "arguments": score_payload,
+                        "format": "json",
+                    },
                 )
                 assert not mcp_default.is_error
                 assert "item_breakdown" not in mcp_default.structured_content
@@ -893,6 +927,7 @@ def test_compare_preserves_equal_differences_before_rounding() -> None:
     result = fatebridge.run(
         "psychometrics_compare",
         dict(scale="ipip_big_five", person1_answers=first, person2_answers=second),
+        format="json",
     )
     tied = {"extraversion", "agreeableness", "emotional_stability"}
     pairing = result["structural_pairing"]
@@ -907,7 +942,7 @@ def test_compare_preserves_equal_differences_before_rounding() -> None:
 def test_unscorable_questionnaire_and_disjoint_dimensions_have_no_scored_dimensions() -> (
     None
 ):
-    single = fatebridge.run("ipip_big_five", {"responses": {"1": 1}})
+    single = fatebridge.run("ipip_big_five", {"responses": {"1": 1}}, format="json")
     pair = fatebridge.run(
         "psychometrics_compare",
         dict(
@@ -915,6 +950,7 @@ def test_unscorable_questionnaire_and_disjoint_dimensions_have_no_scored_dimensi
             person1_answers={str(i): 4 for i in range(1, 51, 5)},
             person2_answers={str(i): 2 for i in range(2, 51, 5)},
         ),
+        format="json",
     )
     assert all(d["delta"] is None for d in pair["dimensions"].values())
     for result in (single, pair):

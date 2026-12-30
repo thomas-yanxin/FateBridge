@@ -137,17 +137,22 @@ def test_public_descriptor_drives_each_available_adapter_without_private_input_d
     data = record["example_input"]
     fields = None
     if spec.rest_path:
-        params: dict[str, object] = {"as_of": AS_OF}
+        params: dict[str, object] = {"as_of": AS_OF, "format": "json"}
         if fields is not None:
             params["fields"] = fields
         response = rest.post(spec.rest_path, json=data, params=params)
         assert response.status_code == 200
         values.append(("rest", response.json()))
-    assert cli_run(["discover", "--tool", spec.name, "--detail", "full"]) == 0
+    assert (
+        cli_run(
+            ["discover", "--tool", spec.name, "--detail", "full", "--format", "json"]
+        )
+        == 0
+    )
     description = json.loads(capsys.readouterr().out)["tools"][0]
     assert description["example_input"] == data
     assert "example_context" not in description
-    flags: list[str] = []
+    flags: list[str] = ["--format", "json"]
     if fields is not None:
         flags += ["--fields", *fields]
     subject = tmp_path / "published-example.json"

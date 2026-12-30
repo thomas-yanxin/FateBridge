@@ -82,11 +82,13 @@ def test_western_progression_tertiary_quotidian_vs_naibod_and_month_basis(
         "western_progression",
         {**common, "tertiary_house_method": "quotidian_at_progressed_utc"},
         include=["audit"],
+        format="json",
     )
     naibod = fatebridge.run(
         "western_progression",
         {**common, "tertiary_house_method": "naibod_in_ra"},
         include=["audit"],
+        format="json",
     )
     synodic = fatebridge.run(
         "western_progression",
@@ -96,6 +98,7 @@ def test_western_progression_tertiary_quotidian_vs_naibod_and_month_basis(
             "tertiary_house_method": "quotidian_at_progressed_utc",
         },
         include=["audit"],
+        format="json",
     )
 
     assert quotidian["analysis_type"] == "西占三限盘"
@@ -138,6 +141,7 @@ def test_western_timing_includes_tertiary_when_requested_and_guards_modes(
             "analysis_day": 15,
         },
         include=["audit"],
+        format="json",
     )
     tp = out["directions"]["tertiary_progression"]
     assert tp["calculation_options"]["month_basis"] == "fixed_27_321661_nominal_days"
@@ -151,6 +155,7 @@ def test_western_timing_includes_tertiary_when_requested_and_guards_modes(
             "analysis_month": 6,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert "tertiary_progression" not in (default_wt.get("directions") or {})
     assert "tertiary_progression" in default_wt["run_metadata"]["omitted_views"]
@@ -165,6 +170,7 @@ def test_western_timing_includes_tertiary_when_requested_and_guards_modes(
             "analysis_month": 6,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert bad_sec["error_code"] == "validation_error"
     assert bad_sec["issues"][0]["code"] == "invalid_mode_parameters"
@@ -177,6 +183,7 @@ def test_western_timing_includes_tertiary_when_requested_and_guards_modes(
             "window_start": "2026-01-01",
             "window_end": "2026-12-31",
         },
+        format="json",
     )
     assert bad_win["error_code"] == "validation_error"
     assert bad_win["issues"][0]["code"] == "invalid_mode_parameters"

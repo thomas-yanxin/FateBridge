@@ -146,13 +146,13 @@ def test_missing_root_and_legal_projection_across_rest_mcp_cli(
     for name, value in inputs.items():
         argv += ["--" + name.replace("_", "-"), str(value)]
 
-    projected = {"fields": ["day_master"]}
+    projected = {"fields": ["day_master"], "format": "json"}
     http = client.post(spec.rest_path, json=inputs, params=projected)
     native = asyncio.run(protocol(projected))
     assert http.status_code == 200 and not native.is_error
     assert "four_pillars" not in http.json()
     assert "four_pillars" not in native.structured_content
-    assert cli.run(argv + ["--fields", "day_master"]) == 0
+    assert cli.run(argv + ["--fields", "day_master", "--format", "json"]) == 0
     assert "four_pillars" not in json.loads(capsys.readouterr().out)
 
     original = execution.invoke_validated_service

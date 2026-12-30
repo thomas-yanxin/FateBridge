@@ -19,6 +19,7 @@ def test_zero_silent_defaults_and_tst_explicitness() -> None:
             "analysis_year": 2026,
             "analysis_place": "London",
         },
+        format="json",
     )
     assert "error_code" not in ingress_ok, ingress_ok
     assert ingress_ok["analysis_context"]["location"]["timezone"] == "Europe/London"
@@ -32,6 +33,7 @@ def test_zero_silent_defaults_and_tst_explicitness() -> None:
             "analysis_longitude": -0.1276,
             "analysis_latitude": 51.5072,
         },
+        format="json",
     )
     assert "error_code" in ingress_no_tz, ingress_no_tz
     assert any(issue["code"] == "missing_timezone" for issue in ingress_no_tz["issues"])
@@ -93,7 +95,7 @@ def test_zero_silent_defaults_and_tst_explicitness() -> None:
             },
         ),
     ]:
-        res = fatebridge.run(tool_name, payload)
+        res = fatebridge.run(tool_name, payload, format="json")
         assert "error_code" in res, (tool_name, res)
         assert any(
             issue["code"] == "timezone_required_with_longitude"
@@ -110,6 +112,7 @@ def test_zero_silent_defaults_and_tst_explicitness() -> None:
             "analysis_timezone": "Asia/Shanghai",
             "use_true_solar_time": True,
         },
+        format="json",
     )
     assert "error_code" in lct_tst, lct_tst
     assert any(
@@ -126,6 +129,7 @@ def test_zero_silent_defaults_and_tst_explicitness() -> None:
             "use_true_solar_time": True,
             "gender": "male",
         },
+        format="json",
     )
     assert "error_code" in rect_tst, rect_tst
     assert any(
@@ -143,6 +147,7 @@ def test_zero_silent_defaults_and_tst_explicitness() -> None:
             "analysis_timezone": "Asia/Shanghai",
             "use_true_solar_time": True,
         },
+        format="json",
     )
     assert "error_code" in sanshi_tst, sanshi_tst
     assert any(issue["code"] == "missing_coordinates" for issue in sanshi_tst["issues"])
@@ -167,6 +172,7 @@ def test_epistemic_partial_status_and_coverage() -> None:
             "birth_place": "北京",
             "gender": "male",
         },
+        format="json",
     )
     assert bz["status"] == "partial"
     assert "hour_pillar" in bz["unavailable_fields"]
@@ -184,6 +190,7 @@ def test_epistemic_partial_status_and_coverage() -> None:
                 "analysis_month": 5,
                 "analysis_day": 15,
             },
+            format="json",
         )
         assert bt["status"] == "partial", (scope, bt)
         assert bt["unavailable_fields"], (scope, bt)
@@ -200,6 +207,7 @@ def test_epistemic_partial_status_and_coverage() -> None:
             "analysis_month": 5,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert bt_unk_gender["status"] == "partial"
     assert "dayun" in bt_unk_gender["unavailable_fields"]
@@ -212,6 +220,7 @@ def test_epistemic_partial_status_and_coverage() -> None:
             "birth_place": "北京",
             "gender": "unknown",
         },
+        format="json",
     )
     assert zw_natal["status"] == "partial"
     assert zw_natal["coverage"]["mode"] == "gender_unknown"
@@ -228,6 +237,7 @@ def test_epistemic_partial_status_and_coverage() -> None:
             "analysis_month": 5,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert zw_timing["status"] == "partial"
     assert "scopes.decadal" in zw_timing["unavailable_fields"]
@@ -245,6 +255,7 @@ def test_epistemic_partial_status_and_coverage() -> None:
             "analysis_hour": 10,
             "analysis_place": "北京",
         },
+        format="json",
     )
     assert lr["status"] == "partial"
     assert "birth_hour" in lr["unavailable_fields"]
@@ -257,6 +268,7 @@ def test_epistemic_partial_status_and_coverage() -> None:
             "analysis_day": 15,
             "analysis_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert sz["status"] == "partial"
     assert "chart" in sz["unavailable_fields"]
@@ -275,6 +287,7 @@ def test_epistemic_partial_status_and_coverage() -> None:
                 "birth_place": "北京",
                 **extra,
             },
+            format="json",
         )
         assert out["status"] == "partial"
         assert out["coverage"]["mode"] == "birth_time_unknown"
@@ -292,6 +305,7 @@ def test_symmetric_birth_time_unknown_on_newly_enabled_tools() -> None:
             "analysis_month": 5,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert "error_code" not in zt, zt
     assert zt["status"] == "partial"
@@ -309,6 +323,7 @@ def test_symmetric_birth_time_unknown_on_newly_enabled_tools() -> None:
             "analysis_month": 5,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert "error_code" not in vd, vd
     assert vd["status"] == "partial"
@@ -325,6 +340,7 @@ def test_symmetric_birth_time_unknown_on_newly_enabled_tools() -> None:
             "analysis_month": 5,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert "error_code" not in tr, tr
     assert tr["status"] == "partial"
@@ -342,6 +358,7 @@ def test_symmetric_birth_time_unknown_on_newly_enabled_tools() -> None:
             "person2_birth_hour": 14,
             "person2_birth_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert "error_code" not in sk_cross, sk_cross
     assert sk_cross["status"] == "partial"
@@ -360,6 +377,7 @@ def test_symmetric_birth_time_unknown_on_newly_enabled_tools() -> None:
             "person2_birth_hour": 14,
             "person2_birth_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert "error_code" not in sk_inv, sk_inv
     assert sk_inv["status"] == "complete"

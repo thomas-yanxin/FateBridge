@@ -222,6 +222,7 @@ def _all_transports(monkeypatch, capsys, tool, path, payload):
         params=[
             ("as_of", AS_OF),
             ("fields", "analysis_context"),
+            ("format", "json"),
         ],
     )
 
@@ -242,7 +243,7 @@ def _all_transports(monkeypatch, capsys, tool, path, payload):
 
     protocol, complete = asyncio.run(native_call())
     capsys.readouterr()
-    exit_code = run(_cli_arguments(tool, payload))
+    exit_code = run([*_cli_arguments(tool, payload), "--format", "json"])
     cli_payload = json.loads(capsys.readouterr().out)
     return response, protocol, exit_code, cli_payload, complete
 

@@ -45,7 +45,7 @@ def test_native_extension_is_explained_without_rewriting_the_dice(
     response = rest.post(
         SPEC.rest_path,
         json=inputs,
-        params={"fields": fields},
+        params={"fields": fields, "format": "json"},
     )
     assert response.status_code == 200, response.text
 
@@ -66,7 +66,7 @@ def test_native_extension_is_explained_without_rewriting_the_dice(
     flags = ["astrology_dice"]
     for key, value in inputs.items():
         flags.extend(["--" + key.replace("_", "-"), str(value)])
-    assert run([*flags, "--fields", *fields]) == 0
+    assert run([*flags, "--fields", *fields, "--format", "json"]) == 0
     cli = json.loads(capsys.readouterr().out)
     values = [response.json(), mcp, cli]
     for result in values:

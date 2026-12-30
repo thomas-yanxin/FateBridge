@@ -688,13 +688,13 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
 ) -> None:
     import fatebridge
 
-    unk = fatebridge.run("bazi_birth_chat")
+    unk = fatebridge.run("bazi_birth_chat", format="json")
     assert unk["error_code"] == "unknown_tool"
     assert unk["status_code"] == 404
     assert unk["retryable"] is False
     assert "bazi_birth_chart" in unk["issues"][0]["constraints"]["suggestions"]
 
-    non_map = fatebridge.run("bazi_birth_chart", "bad-arguments")  # type: ignore[arg-type]
+    non_map = fatebridge.run("bazi_birth_chart", "bad-arguments", format="json")  # type: ignore[arg-type]
     assert non_map["error_code"] == "validation_error"
     assert non_map["status_code"] == 422
     assert non_map["retryable"] is False
@@ -733,6 +733,7 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
             "birth_timezone": "Asia/Shanghai",
             "birth_longitude": 116.4,
         },
+        format="json",
     )
     assert "error" not in ok_coord
     ok_tz = fatebridge.run(
@@ -746,6 +747,7 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
             "birth_place": "火星基地",
             "birth_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert "error" not in ok_tz
     ok_unprovided = fatebridge.run(
@@ -758,6 +760,7 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
             "birth_hour": 10,
             "birth_place": "未提供",
         },
+        format="json",
     )
     assert "error" not in ok_unprovided
 
@@ -790,6 +793,7 @@ async def test_batch_null_subjects_defaults_arguments_parity_across_surfaces(
         context=batch_payload["context"],
         defaults=None,
         as_of=e2e_as_of,
+        format="json",
     )
     rest_out = call_rest(rest_client, "POST", "/api/batch", json_body=batch_payload)
     mcp_out = await call_mcp_tool(mcp_client, "run_batch", batch_payload)

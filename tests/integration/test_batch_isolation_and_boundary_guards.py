@@ -141,6 +141,7 @@ def test_batch_place_override_invalidates_old_coords_and_timezone() -> None:
         birth_minute=30,
         birth_place="London",
         include=["audit"],
+        format="json",
     )
     assert out["chart_profile"]["julian_day_ut1"] == pytest.approx(
         standalone["chart_profile"]["julian_day_ut1"], abs=1e-9
@@ -161,6 +162,7 @@ def test_batch_place_override_invalidates_old_coords_and_timezone() -> None:
         birth_hour=10,
         birth_minute=30,
         birth_place="London",
+        format="json",
     )
     bazi_out = by_id["bazi_london"]
     assert bazi_out["person_info"]["birth_timezone"] == "Europe/London"
@@ -200,6 +202,7 @@ def test_batch_context_analysis_datetime_matches_standalone_as_of() -> None:
         birth_minute=30,
         birth_place="北京",
         as_of="2024-02-04T12:00:00Z",
+        format="json",
     )
     assert bazi_res["liunian"]["pillar"] == standalone["liunian"]["pillar"] == "甲辰"
 
@@ -568,12 +571,21 @@ def test_batch_duplicate_id_and_cli_read_error_exit_code(
     )
     _ = capsys.readouterr()
     assert code_batch == 0
-    code_read = cli_run(["read", str(out_file), "bad_call"])
+    code_read = cli_run(["read", str(out_file), "bad_call", "--format", "json"])
     read_out = capsys.readouterr().out
     assert code_read == 1
     assert json.loads(read_out)["error_code"] == "validation_error"
     code_read_multi = cli_run(
-        ["read", str(out_file), "ok_call", "bad_call", "--fields", "life_path"]
+        [
+            "read",
+            str(out_file),
+            "ok_call",
+            "bad_call",
+            "--fields",
+            "life_path",
+            "--format",
+            "json",
+        ]
     )
     multi_out = json.loads(capsys.readouterr().out)
     assert code_read_multi == 0
@@ -607,7 +619,17 @@ def test_batch_duplicate_id_and_cli_read_error_exit_code(
         encoding="utf-8",
     )
     assert (
-        cli_run(["read", str(legacy_dup_file), "same", "--fields", "life_path.value"])
+        cli_run(
+            [
+                "read",
+                str(legacy_dup_file),
+                "same",
+                "--fields",
+                "life_path.value",
+                "--format",
+                "json",
+            ]
+        )
         == 0
     )
     same_out = json.loads(capsys.readouterr().out)
@@ -620,6 +642,8 @@ def test_batch_duplicate_id_and_cli_read_error_exit_code(
                 "numerology#1",
                 "--fields",
                 "life_path.value",
+                "--format",
+                "json",
             ]
         )
         == 0
@@ -648,6 +672,8 @@ def test_cli_flags_coordinate_parity_and_strict_type_guards(
             "+08:00",
             "--analysis-longitude",
             "1e2",
+            "--format",
+            "json",
         ]
     )
     cli_payload = json.loads(capsys.readouterr().out)
@@ -661,6 +687,7 @@ def test_cli_flags_coordinate_parity_and_strict_type_guards(
         analysis_minute=0,
         analysis_timezone="+08:00",
         analysis_longitude="1e2",
+        format="json",
     )
     assert (
         cli_payload["lunar_calendar"]["solar_datetime"]
@@ -855,6 +882,7 @@ def test_batch_default_omit_does_not_poison_full_include_cache_or_hide_moshier(
             {"id": "b1", "tool": "bazi_birth_chart", "subject": "p1"},
             {"id": "b2", "tool": "bazi_birth_chart", "subject": "p1", "include": ["*"]},
         ],
+        format="json",
     )
     by_id = {row["id"]: row["result"] for row in batch_res["results"]}
     assert "_omitted" not in by_id["c2"]["classical"]

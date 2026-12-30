@@ -61,6 +61,7 @@ def test_western_lifespan_technique_all_12_techniques_and_harmonic_chart(
     harm_res = fatebridge.run(
         "western_specialized_chart",
         {**_ASTRO_BIRTH, "chart_kind": "harmonic"},
+        format="json",
     )
     assert "error" not in harm_res, harm_res
     assert "harmonic" in harm_res
@@ -69,6 +70,7 @@ def test_western_lifespan_technique_all_12_techniques_and_harmonic_chart(
         res = fatebridge.run(
             "western_lifespan_technique",
             {**_ASTRO_BIRTH, "technique": technique},
+            format="json",
         )
         assert "error" not in res, (technique, res)
         assert "analysis_context" in res
@@ -101,18 +103,22 @@ def test_western_lifespan_technique_per_technique_validation_and_omit_views() ->
         },
     ]
     for extra in bad_cases:
-        err = fatebridge.run("western_lifespan_technique", {**_ASTRO_BIRTH, **extra})
+        err = fatebridge.run(
+            "western_lifespan_technique", {**_ASTRO_BIRTH, **extra}, format="json"
+        )
         assert err["error_code"] == "validation_error", (extra, err)
 
     pd_ok = fatebridge.run(
         "western_lifespan_technique",
         {**_ASTRO_BIRTH, "technique": "persian_directions", "max_hits": 600},
+        format="json",
     )
     assert "error" not in pd_ok
 
     persian_default = fatebridge.run(
         "western_lifespan_technique",
         {**_ASTRO_BIRTH, "technique": "persian_directions"},
+        format="json",
     )
     assert "aspects" not in persian_default
     assert "aspects" in persian_default["run_metadata"]["omitted_views"]
@@ -125,6 +131,7 @@ def test_western_lifespan_technique_per_technique_validation_and_omit_views() ->
             "window_start": "2025-01-01",
             "window_end": "2028-12-31",
         },
+        format="json",
     )
     assert "aspects" in persian_windowed
     assert "aspects" not in persian_windowed["run_metadata"].get("omitted_views", [])
@@ -132,6 +139,7 @@ def test_western_lifespan_technique_per_technique_validation_and_omit_views() ->
     arc_default = fatebridge.run(
         "western_lifespan_technique",
         {**_ASTRO_BIRTH, "technique": "planetary_arc_directions"},
+        format="json",
     )
     assert "aspects" in arc_default
     assert "positions" not in arc_default
@@ -145,6 +153,7 @@ def test_western_lifespan_technique_per_technique_validation_and_omit_views() ->
             "window_end": "2027-12-31",
             "max_hits": 20,
         },
+        format="json",
     )
     assert "aspects" not in arc_windowed
     assert "aspect_events" in arc_windowed
@@ -153,6 +162,7 @@ def test_western_lifespan_technique_per_technique_validation_and_omit_views() ->
     decl_default = fatebridge.run(
         "western_lifespan_technique",
         {**_ASTRO_BIRTH, "technique": "declination_progressions"},
+        format="json",
     )
     assert "parallels" in decl_default
 
@@ -173,6 +183,7 @@ def test_western_lifespan_technique_per_technique_validation_and_omit_views() ->
                 "arguments": {"technique": "planetary_ages"},
             },
         ],
+        format="json",
     )
     assert batch_res["failed"] == 0, batch_res
     assert batch_res["results"][1]["result"]["active_planet"] is not None
@@ -186,10 +197,10 @@ def test_western_lifespan_technique_per_technique_validation_and_omit_views() ->
 
 def test_bazi_overview_folded_into_compact_bazi_birth_chart() -> None:
     assert get_spec("bazi_overview") is None
-    err = fatebridge.run("bazi_overview", _CANONICAL_PERSON)
+    err = fatebridge.run("bazi_overview", _CANONICAL_PERSON, format="json")
     assert err["error_code"] == "unknown_tool"
 
-    default_res = fatebridge.run("bazi_birth_chart", _CANONICAL_PERSON)
+    default_res = fatebridge.run("bazi_birth_chart", _CANONICAL_PERSON, format="json")
     assert "error" not in default_res
     default_bytes = len(
         json.dumps(default_res, ensure_ascii=False, separators=(",", ":")).encode(
@@ -200,7 +211,9 @@ def test_bazi_overview_folded_into_compact_bazi_birth_chart() -> None:
         default_bytes <= 3600
     ), f"bazi_birth_chart default size {default_bytes} > 3600"
 
-    full_res = fatebridge.run("bazi_birth_chart", _CANONICAL_PERSON, include=["*"])
+    full_res = fatebridge.run(
+        "bazi_birth_chart", _CANONICAL_PERSON, include=["*"], format="json"
+    )
     for key in (
         "person_info",
         "four_pillars",
@@ -224,7 +237,7 @@ def test_bazi_overview_folded_into_compact_bazi_birth_chart() -> None:
         assert key in full_res, key
 
     dated_res = fatebridge.run(
-        "bazi_birth_chart", {**_CANONICAL_PERSON, "analysis_year": 2026}
+        "bazi_birth_chart", {**_CANONICAL_PERSON, "analysis_year": 2026}, format="json"
     )
     assert "timing_overview" in dated_res
 
@@ -255,7 +268,7 @@ def test_birth_clock_base_gender_and_birth_date_ergonomics() -> None:
         ("western_timing", {}),
         ("western_return", {"return_type": "solar"}),
     ):
-        res = fatebridge.run(tool_name, {**_CANONICAL_PERSON, **extra})
+        res = fatebridge.run(tool_name, {**_CANONICAL_PERSON, **extra}, format="json")
         assert "error" not in res, (tool_name, res)
 
     for bad in (
@@ -266,7 +279,7 @@ def test_birth_clock_base_gender_and_birth_date_ergonomics() -> None:
         {**_CANONICAL_PERSON, "birth_date": "1990-02-30"},
         {**_CANONICAL_PERSON, "unknown_extra_key": 1},
     ):
-        err = fatebridge.run("astrology_chart", bad)
+        err = fatebridge.run("astrology_chart", bad, format="json")
         assert err["error_code"] == "validation_error", (bad, err)
 
 
@@ -342,6 +355,7 @@ def test_batch_cross_call_from_piping_and_error_isolation() -> None:
                 },
             },
         ],
+        format="json",
     )
     by_id = {entry["id"]: entry for entry in pipe_res["results"]}
     assert by_id["chart"]["ok"] is True
@@ -375,6 +389,7 @@ def test_batch_cross_call_from_piping_and_error_isolation() -> None:
                 },
             },
         ],
+        format="json",
     )
     assert chain_res["status"] == "ok", chain_res
     assert chain_res["failed"] == 0
@@ -465,7 +480,9 @@ def test_pair_birth_date_shorthands_expand_strip_and_reject_conflicts(
 ) -> None:
     spec = get_spec(tool_name)
     assert spec is not None
-    contract = fatebridge.discover(tool=tool_name, detail="full")["tools"][0]
+    contract = fatebridge.discover(tool=tool_name, detail="full", format="json")[
+        "tools"
+    ][0]
     validator = Draft202012Validator(contract["input_schema"])
     components = contract["example_input"]
     payload = dict(components)
@@ -502,7 +519,7 @@ def test_pair_birth_date_shorthands_expand_strip_and_reject_conflicts(
         **payload,
         f"{first_prefix}birth_year": expected_dates[first_prefix][0] + 1,
     }
-    err = fatebridge.run(tool_name, conflict_payload)
+    err = fatebridge.run(tool_name, conflict_payload, format="json")
     assert err["error_code"] == "validation_error", err
     assert err["issues"][0]["code"] == "conflicting_birth_date", err
 
@@ -516,22 +533,26 @@ def test_pair_birth_date_shorthand_end_to_end_and_batch_from_discovery() -> None
         spec = get_spec(tool_name)
         assert spec is not None
         payload = dict(
-            fatebridge.discover(tool=tool_name, detail="full")["tools"][0][
-                "example_input"
-            ]
+            fatebridge.discover(tool=tool_name, detail="full", format="json")["tools"][
+                0
+            ]["example_input"]
         )
         for prefix in prefixes:
             y = int(payload.pop(f"{prefix}birth_year"))
             m = int(payload.pop(f"{prefix}birth_month"))
             d = int(payload.pop(f"{prefix}birth_day"))
             payload[f"{prefix}birth_date"] = f"{y:04d}-{m:02d}-{d:02d}"
-        out = fatebridge.run(tool_name, payload)
+        out = fatebridge.run(tool_name, payload, format="json")
         assert "error" not in out, (tool_name, out)
 
-    batch_summary = fatebridge.discover(tool="batch", detail="summary")["tools"][0]
+    batch_summary = fatebridge.discover(tool="batch", detail="summary", format="json")[
+        "tools"
+    ][0]
     assert "$from" in batch_summary["summary"]
 
-    batch_full = fatebridge.discover(tool="batch", detail="full")["tools"][0]
+    batch_full = fatebridge.discover(tool="batch", detail="full", format="json")[
+        "tools"
+    ][0]
     assert "$from" in batch_full["summary"]
     call_props = batch_full["input_schema"]["$defs"]["BatchCall"]["properties"]
     assert "$from" in call_props["arguments"]["description"]
@@ -552,6 +573,7 @@ def test_subject_mapping_window_suzhan_override_and_hd_partner_guards() -> None:
             {"id": "mg", "tool": "fengshui_minggua", "subject": "p1"},
         ],
         subjects=win_subj,
+        format="json",
     )
     assert res_unsupported["status"] == "error"
     for item in res_unsupported["results"]:
@@ -569,6 +591,7 @@ def test_subject_mapping_window_suzhan_override_and_hd_partner_guards() -> None:
     res_suzhan = fatebridge.batch(
         [{"id": "sz", "tool": "suzhan", "subject": "p1"}],
         subjects=unk_subj,
+        format="json",
     )
     assert res_suzhan["status"] == "ok", res_suzhan
 
@@ -591,6 +614,7 @@ def test_subject_mapping_window_suzhan_override_and_hd_partner_guards() -> None:
             }
         ],
         subjects=base_subj,
+        format="json",
     )
     assert res_override["status"] == "ok", res_override
     assert (
@@ -612,6 +636,7 @@ def test_subject_mapping_window_suzhan_override_and_hd_partner_guards() -> None:
                 "birth_place": "北京",
             },
         },
+        format="json",
     )
     assert hd_err["status"] == "error"
     issue = hd_err["results"][0]["error"]["issues"][0]
@@ -645,7 +670,8 @@ def test_batch_from_omitted_view_partial_defaults_and_explicit_seed_cache(
                     }
                 },
             },
-        ]
+        ],
+        format="json",
     )
     assert omitted_ref["failed"] == 1
     omitted_issue = omitted_ref["results"][1]["error"]["issues"][0]
@@ -667,7 +693,8 @@ def test_batch_from_omitted_view_partial_defaults_and_explicit_seed_cache(
                     "birth_hour": 9,
                 },
             },
-        ]
+        ],
+        format="json",
     )
     assert partial_ref["failed"] == 1
     partial_issue = partial_ref["results"][1]["error"]["issues"][0]
@@ -677,6 +704,7 @@ def test_batch_from_omitted_view_partial_defaults_and_explicit_seed_cache(
     bad_defaults = fatebridge.batch(
         [{"id": "bz", "tool": "bazi_birth_chart"}],
         defaults={"birth_date": {"$from": "other", "path": "solar_date"}},
+        format="json",
     )
     assert bad_defaults["error_code"] == "validation_error"
     assert bad_defaults["issues"][0]["code"] == "unsupported_reference_in_defaults"
@@ -723,7 +751,8 @@ def test_batch_from_omitted_view_partial_defaults_and_explicit_seed_cache(
                     "analysis_longitude": 116.4074,
                 },
             },
-        ]
+        ],
+        format="json",
     )
     assert seeded["status"] == "ok", seeded
     assert call_count == 1

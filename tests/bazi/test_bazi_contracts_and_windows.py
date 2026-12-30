@@ -435,12 +435,16 @@ def test_calendar_term_discloses_future_civil_projection(
     }
     for audit in (False, True):
         annual = fatebridge.run(
-            "solar_terms_for_year", annual_input, include=["audit"] if audit else None
+            "solar_terms_for_year",
+            annual_input,
+            include=["audit"] if audit else None,
+            format="json",
         )
         lunar = fatebridge.run(
             "lunar_calendar_time",
             lunar_input,
             include=["audit", "calendar_basis"] if audit else None,
+            format="json",
         )
         term = annual["solar_terms"][0]
         assert term["name"] == term_name
@@ -726,11 +730,11 @@ def test_eastern_window_splits_only_at_the_requested_calendar_boundary() -> None
         "birth_date": "2024-03-20",
         "birth_time_window": ["11:01", "11:15"],
     }
-    bazi = fatebridge.run("bazi_birth_chart", equinox)
+    bazi = fatebridge.run("bazi_birth_chart", equinox, format="json")
     assert bazi["status"] == "complete"
     assert bazi["four_pillars"]["hour"] == {"stem": "戊", "branch": "午"}
     ziwei = fatebridge.run(
-        "ziwei_birth_chart", equinox | {"year_boundary_policy": "lichun"}
+        "ziwei_birth_chart", equinox | {"year_boundary_policy": "lichun"}, format="json"
     )
     assert ziwei["status"] == "complete"
     assert ziwei["ming_gong"]["branch"] == ziwei["shen_gong"]["branch"] == "酉"
@@ -739,14 +743,14 @@ def test_eastern_window_splits_only_at_the_requested_calendar_boundary() -> None
         "birth_date": "2024-03-05",
         "birth_time_window": ["10:16", "10:30"],
     }
-    bazi = fatebridge.run("bazi_birth_chart", jingzhe)
+    bazi = fatebridge.run("bazi_birth_chart", jingzhe, format="json")
     assert bazi["coverage"]["boundary_sensitive_pillars"] == ["month"]
     assert {row["month"] for row in bazi["coverage"]["three_pillar_candidates"]} == {
         "丙寅",
         "丁卯",
     }
     ziwei = fatebridge.run(
-        "ziwei_birth_chart", jingzhe | {"year_boundary_policy": "lichun"}
+        "ziwei_birth_chart", jingzhe | {"year_boundary_policy": "lichun"}, format="json"
     )
     assert ziwei["status"] == "complete"
 
@@ -755,7 +759,7 @@ def test_eastern_window_splits_only_at_the_requested_calendar_boundary() -> None
         "birth_time_window": ["16:20", "16:35"],
     }
     ziwei = fatebridge.run(
-        "ziwei_birth_chart", lichun | {"year_boundary_policy": "lichun"}
+        "ziwei_birth_chart", lichun | {"year_boundary_policy": "lichun"}, format="json"
     )
     assert ziwei["status"] == "partial"
     assert "year_stem" in ziwei["coverage"]["boundary_sensitive_fields"]
@@ -823,6 +827,7 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
             "birth_timezone": "America/New_York",
             "gender": "male",
         },
+        format="json",
     )
     assert dst_gap["status"] in {"complete", "partial"}
     assert dst_gap["four_pillars"]["day"] is not None
@@ -835,6 +840,7 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
             "birth_timezone": "America/New_York",
             "gender": "female",
         },
+        format="json",
     )
     assert dst_fold["status"] in {"complete", "partial"}
 
@@ -847,6 +853,7 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
             "gender": "male",
         },
         fields=["intra_month_duty"],
+        format="json",
     )
     duty = duty_boundary["intra_month_duty"]
     assert duty["ten_god"] is None
@@ -863,6 +870,7 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
             "scope": "luck_cycles",
             "max_age_years": 35,
         },
+        format="json",
     )
     assert all(item["age_range"]["start"] < 35 for item in capped["dayun_timeline"])
 
@@ -880,6 +888,7 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
                 "analysis_day": 15,
                 "analysis_hour": 10,
             },
+            format="json",
         )
         assert not clean_win["coverage"].get("boundary_sensitive_pillars")
         assert clean_win["element_distribution"] is not None
@@ -898,6 +907,7 @@ def test_wave2_bazi_regressions_strength_dst_duty_windows_and_child_limit() -> N
                 "analysis_day": 15,
                 "analysis_hour": 10,
             },
+            format="json",
         )
         assert set(lichun_win["coverage"]["boundary_sensitive_pillars"]) >= {
             "year",

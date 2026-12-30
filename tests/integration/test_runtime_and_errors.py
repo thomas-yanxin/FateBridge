@@ -148,14 +148,14 @@ def test_calculate_birth_route_executes_service_via_threadpool(
     )
 
     birth_route = rest_handler("bazi_birth_chart")
-    result = asyncio.run(birth_route(request))
+    result = asyncio.run(birth_route(request, format="json"))
 
     assert "four_pillars" in result
     assert "analysis_type" not in result
     assert "audit" in result["run_metadata"]["omitted_views"]
     assert "run_id" not in result["run_metadata"]
     assert "generated_at" not in result["run_metadata"]
-    audited = asyncio.run(birth_route(request, include=["audit"]))
+    audited = asyncio.run(birth_route(request, include=["audit"], format="json"))
     assert audited["analysis_type"] == "bazi_birth_chart"
     assert audited["run_metadata"]["tool_name"] == "bazi_birth_chart"
     assert audited["run_metadata"]["engine"] == "fatebridge-offline"
@@ -380,6 +380,7 @@ def test_mcp_outer_argument_validation_returns_structured_feedback(
                 {
                     "tool": "bazi_birth_chart",
                     "arguments": "private-mcp-input",
+                    "format": "json",
                 },
                 raise_on_error=False,
             )

@@ -483,13 +483,17 @@ def test_three_surface_batch_parity_mcp_rest_cli(
         api.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
     )
     client_http = TestClient(api.app)
-    rest_res = client_http.post("/api/batch", json=request_payload)
+    rest_res = client_http.post(
+        "/api/batch", json=request_payload, params={"format": "json"}
+    )
     assert rest_res.status_code == 200, rest_res.text
     rest_body = rest_res.json()
 
     async def mcp_call():
         async with Client(cached_mcp_app()) as mcp_client:
-            return await mcp_client.call_tool("run_batch", request_payload)
+            return await mcp_client.call_tool(
+                "run_batch", {**request_payload, "format": "json"}
+            )
 
     mcp_res = asyncio.run(mcp_call())
     assert not mcp_res.is_error
@@ -501,14 +505,14 @@ def test_three_surface_batch_parity_mcp_rest_cli(
         json.dumps(request_payload, ensure_ascii=False), encoding="utf-8"
     )
     capsys.readouterr()
-    code = cli.run(["batch", "--request-file", str(req_file)])
+    code = cli.run(["batch", "--request-file", str(req_file), "--format", "json"])
     assert code == 0
     cli_body = json.loads(capsys.readouterr().out)
 
     monkeypatch.setattr(
         cli.sys, "stdin", io.StringIO(json.dumps(request_payload, ensure_ascii=False))
     )
-    code_stdin = cli.run(["batch", "--request-file", "-"])
+    code_stdin = cli.run(["batch", "--request-file", "-", "--format", "json"])
     assert code_stdin == 0
     cli_stdin_body = json.loads(capsys.readouterr().out)
 
@@ -550,7 +554,9 @@ def test_batch_boundary_errors_across_surfaces(
     async def mcp_bad():
         async with Client(cached_mcp_app()) as mcp_client:
             return await mcp_client.call_tool(
-                "run_batch", bad_subject_payload, raise_on_error=False
+                "run_batch",
+                {**bad_subject_payload, "format": "json"},
+                raise_on_error=False,
             )
 
     mcp_err = asyncio.run(mcp_bad())
@@ -1238,7 +1244,7 @@ def test_batch_null_mappings_and_discriminated_response_schema_across_surfaces(
     from fatebridge.application.batch_models import BatchResponse
 
     batch_meta = fatebridge.discover(
-        tool="batch", detail="full", include_output_schema=True
+        tool="batch", detail="full", include_output_schema=True, format="json"
     )["tools"][0]
     in_validator = Draft202012Validator(batch_meta["input_schema"])
     out_validator = Draft202012Validator(batch_meta["output_schema"])
@@ -1252,7 +1258,7 @@ def test_batch_null_mappings_and_discriminated_response_schema_across_surfaces(
     }
     in_validator.validate(null_payload)
 
-    sdk_out = fatebridge.batch(**null_payload)
+    sdk_out = fatebridge.batch(**null_payload, format="json")
     out_validator.validate(sdk_out)
     BatchResponse.model_validate(sdk_out)
 
@@ -1268,7 +1274,9 @@ def test_batch_null_mappings_and_discriminated_response_schema_across_surfaces(
             "content"
         ]["application/json"]["schema"]
         assert rest_200_schema == {"$ref": "#/components/schemas/BatchResponse"}
-        rest_out = rest_client.post("/api/batch", json=null_payload).json()
+        rest_out = rest_client.post(
+            "/api/batch", json=null_payload, params={"format": "json"}
+        ).json()
         Draft202012Validator({**openapi, **rest_200_schema}).validate(rest_out)
     out_validator.validate(rest_out)
     assert rest_out["status"] == "ok"
@@ -1276,13 +1284,15 @@ def test_batch_null_mappings_and_discriminated_response_schema_across_surfaces(
     req_file = tmp_path / "null_batch.json"
     req_file.write_text(json.dumps(null_payload), encoding="utf-8")
     capsys.readouterr()
-    assert cli.run(["batch", "--request-file", str(req_file)]) == 0
+    assert cli.run(["batch", "--request-file", str(req_file), "--format", "json"]) == 0
     cli_out = json.loads(capsys.readouterr().out)
     out_validator.validate(cli_out)
 
     async def _mcp_call() -> dict[str, object]:
         async with Client(mcp.create_mcp_app()) as client:
-            res = await client.call_tool("run_batch", null_payload)
+            res = await client.call_tool(
+                "run_batch", {**null_payload, "format": "json"}
+            )
             assert not res.is_error
             assert res.structured_content is not None
             return res.structured_content
@@ -1301,7 +1311,8 @@ def test_batch_null_mappings_and_discriminated_response_schema_across_surfaces(
             {"id": "ok1", "tool": "gua_lookup", "arguments": {"queries": ["乾"]}},
             {"id": "ok2", "tool": "gua_lookup", "arguments": {"queries": ["乾"]}},
             {"id": "bad", "tool": "nonexistent_tool", "arguments": {}},
-        ]
+        ],
+        format="json",
     )
     assert partial_out["status"] == "partial_error"
     out_validator.validate(partial_out)
@@ -1392,6 +1403,7 @@ def test_batch_caches_natal_subject_and_ziwei_chart_across_tools(
             {"id": "zw1", "tool": "ziwei_birth_chart", "subject": "alice"},
             {"id": "zw2", "tool": "ziwei_timing", "subject": "alice"},
         ],
+        format="json",
     )
     assert res["status"] == "ok", res
     assert natal_calls == 1

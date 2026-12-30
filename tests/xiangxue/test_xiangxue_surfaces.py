@@ -14,13 +14,13 @@ from tests.support.transports import cached_mcp_app, rest
 
 def test_discovery_finds_face_and_palm_reading() -> None:
     """Natural Chinese/English queries surface face_reading and palm_reading."""
-    face_res = fatebridge.discover(q="面相")
+    face_res = fatebridge.discover(q="面相", format="json")
     assert "face_reading" in {row["tool"] for row in face_res["tools"]}
 
-    palm_res = fatebridge.discover(q="手相")
+    palm_res = fatebridge.discover(q="手相", format="json")
     assert "palm_reading" in {row["tool"] for row in palm_res["tools"]}
 
-    fam_res = fatebridge.discover(family="xiangxue", detail="brief")
+    fam_res = fatebridge.discover(family="xiangxue", detail="brief", format="json")
     assert {row["tool"] for row in fam_res["tools"]} == {
         "face_reading",
         "palm_reading",
@@ -57,8 +57,8 @@ def test_four_surface_parity_and_batch_integration(rest, tmp_path, capsys) -> No
         ],
     }
 
-    sdk_face = fatebridge.run("face_reading", face_payload)
-    sdk_palm = fatebridge.run("palm_reading", palm_payload)
+    sdk_face = fatebridge.run("face_reading", face_payload, format="json")
+    sdk_palm = fatebridge.run("palm_reading", palm_payload, format="json")
     assert sdk_face["annual_age_site"]["current_site"]["site_id"] == "zhong_yang"
     assert sdk_face["complexion_timing"]["season"] == "summer"
     assert "classical_citations" not in sdk_face
@@ -67,20 +67,26 @@ def test_four_surface_parity_and_batch_integration(rest, tmp_path, capsys) -> No
     assert sdk_palm["hand_shape"]["western_four_element"]["element"] == "earth"
 
     sdk_face_full = fatebridge.run(
-        "face_reading", face_payload, include=["classical_citations"]
+        "face_reading", face_payload, include=["classical_citations"], format="json"
     )
     assert sdk_face_full["classical_citations"]
 
-    rest_face = rest.post("/api/xiangxue/face-reading", json=face_payload)
+    rest_face = rest.post(
+        "/api/xiangxue/face-reading", json=face_payload, params={"format": "json"}
+    )
     assert rest_face.status_code == 200
     assert rest_face.json()["annual_age_site"] == sdk_face["annual_age_site"]
-    rest_palm = rest.post("/api/xiangxue/palm-reading", json=palm_payload)
+    rest_palm = rest.post(
+        "/api/xiangxue/palm-reading", json=palm_payload, params={"format": "json"}
+    )
     assert rest_palm.status_code == 200
     assert rest_palm.json()["line_timing"] == sdk_palm["line_timing"]
 
     req_file = tmp_path / "face.json"
     req_file.write_text(json.dumps(face_payload, ensure_ascii=False), encoding="utf-8")
-    exit_code = cli_run(["face_reading", "--request-file", str(req_file)])
+    exit_code = cli_run(
+        ["face_reading", "--request-file", str(req_file), "--format", "json"]
+    )
     assert exit_code == 0
     cli_face = json.loads(capsys.readouterr().out)
     assert cli_face["annual_age_site"] == sdk_face["annual_age_site"]
@@ -122,6 +128,7 @@ def test_four_surface_parity_and_batch_integration(rest, tmp_path, capsys) -> No
             "analysis_hour": 12,
             "analysis_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert batch["status"] == "ok"
     assert batch["succeeded"] == 3
@@ -136,6 +143,7 @@ async def test_mcp_surface_runs_xiangxue_tools() -> None:
             {
                 "tool": "face_reading",
                 "arguments": {"nominal_age": 28, "gender": "male"},
+                "format": "json",
             },
         )
         assert not res.is_error

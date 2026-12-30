@@ -39,7 +39,7 @@ def cli_call(
     extra_flags: list[str] | None = None,
 ) -> tuple[int, dict[str, JsonValue]]:
     """Exercise the published flags for flat birth and pair requests."""
-    args = [SPECS[tool].name, *(extra_flags or ())]
+    args = [SPECS[tool].name, "--format", "json", *(extra_flags or ())]
     for field, value in inputs.items():
         rendered = str(value).lower() if isinstance(value, bool) else str(value)
         args.extend(["--" + field.replace("_", "-"), rendered])
@@ -101,7 +101,11 @@ def test_relationship_facts_match_across_transports(
         inputs.pop("relationship_type")
     else:
         inputs["relationship_type"] = kind
-    response = rest.post(SPECS[tool].rest_path, json=inputs, params={"include": ["*"]})
+    response = rest.post(
+        SPECS[tool].rest_path,
+        json=inputs,
+        params={"include": ["*"], "format": "json"},
+    )
     protocol = asyncio.run(mcp_call(tool, {**inputs, "include": ["*"]}))
     code, cli = cli_call(tool, inputs, capsys, extra_flags=["--include", "*"])
     assert response.status_code == 200 and not protocol.is_error and code == 0

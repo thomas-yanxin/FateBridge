@@ -121,6 +121,7 @@ def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None
         birth_timezone="Asia/Shanghai",
         window_start="2024-06-01",
         window_end="2026-06-30",
+        format="json",
     )
     assert "error" not in out, out
     assert out["analysis_context"]["basis"] == "window_anchor_start"
@@ -140,6 +141,7 @@ def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None
         birth_timezone="Asia/Shanghai",
         window_start="2020-01-01",
         window_end="2026-12-31",
+        format="json",
     )
     assert "monthly_list" not in long_win
     assert long_win["yearly_list"]
@@ -156,6 +158,7 @@ def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None
         window_start="2025-01-01",
         window_end="2026-12-31",
         fields=["yearly_list"],
+        format="json",
     )
     assert set(only_years) == {"yearly_list"}
 
@@ -190,6 +193,7 @@ def test_zodiacal_releasing_no_window_periods_and_level_caps() -> None:
         max_level=4,
         lots=["spirit"],
         include=["*"],
+        format="json",
     )
     assert "error" not in out, out
     track = out["spirit"]
@@ -207,6 +211,7 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
         analysis_day=1,
         window_start="2045-01-01",
         window_end="2050-12-31",
+        format="json",
     )
     assert "error" not in pd_chart, pd_chart
     aspects = pd_chart["aspects"]
@@ -218,7 +223,11 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
     )
 
     luck_full = fatebridge.run(
-        "bazi_timing", scope="luck_cycles", **_BIRTH_BAZI, analysis_year=2026
+        "bazi_timing",
+        scope="luck_cycles",
+        **_BIRTH_BAZI,
+        analysis_year=2026,
+        format="json",
     )
     luck_win = fatebridge.run(
         "bazi_timing",
@@ -227,11 +236,15 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
         analysis_year=2026,
         window_start="2025-01-01",
         window_end="2030-12-31",
+        format="json",
     )
     assert 1 <= len(luck_win["dayun_timeline"]) < len(luck_full["dayun_timeline"])
 
     gl_full = fatebridge.run(
-        "guolao_chart", **_BIRTH_ASTRO, include=["dongwei_daxian.periods"]
+        "guolao_chart",
+        **_BIRTH_ASTRO,
+        include=["dongwei_daxian.periods"],
+        format="json",
     )
     gl_win = fatebridge.run(
         "guolao_chart",
@@ -239,6 +252,7 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
         window_start="2025-01-01",
         window_end="2030-12-31",
         include=["dongwei_daxian.periods"],
+        format="json",
     )
     full_periods = gl_full["dongwei_daxian"]["periods"]
     win_periods = gl_win["dongwei_daxian"]["periods"]
@@ -267,7 +281,9 @@ def test_analysis_location_mixin_atomic_validation_and_wiring() -> None:
     assert req.analysis_timezone is not None
     assert "analysis_place" not in req.service_inputs()
 
-    res = fatebridge.run("transit_chart", **_BIRTH_ASTRO, analysis_place="伦敦")
+    res = fatebridge.run(
+        "transit_chart", **_BIRTH_ASTRO, analysis_place="伦敦", format="json"
+    )
     assert "error" not in res, res
     assert (
         res["analysis_context"]["analysis_location"]["timezone"]
@@ -338,6 +354,7 @@ def test_silent_mode_conflicts_fail_closed() -> None:
         analysis_day=12,
         orb_limit=10.0,
         transit_bodies=["sun"],
+        format="json",
     )
     assert "error" not in snap, snap
     assert snap["aspects"]
@@ -379,13 +396,14 @@ def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
         "natal_relations",
         "shensha",
     }
-    overview = fatebridge.run("bazi_birth_chart", **_BIRTH_BAZI)
+    overview = fatebridge.run("bazi_birth_chart", **_BIRTH_BAZI, format="json")
     yearly = fatebridge.run(
         "bazi_timing",
         scope="yearly",
         **_BIRTH_BAZI,
         window_start="2026-03-01",
         window_end="2027-06-01",
+        format="json",
     )
     monthly = fatebridge.run(
         "bazi_timing",
@@ -393,6 +411,7 @@ def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
         **_BIRTH_BAZI,
         window_start="2026-05-01",
         window_end="2026-06-30",
+        format="json",
     )
     daily = fatebridge.run(
         "bazi_timing",
@@ -400,6 +419,7 @@ def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
         **_BIRTH_BAZI,
         window_start="2026-05-15",
         window_end="2026-05-16",
+        format="json",
     )
     hourly = fatebridge.run(
         "bazi_timing",
@@ -407,6 +427,7 @@ def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
         **_BIRTH_BAZI,
         window_start="2026-05-15T08:00:00+08:00",
         window_end="2026-05-15T10:00:00+08:00",
+        format="json",
     )
     for out, key, model_cls in (
         (yearly, "yearly_timeline", bazi_contracts.BaziYearlyTimelineItem),

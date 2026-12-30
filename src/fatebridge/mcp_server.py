@@ -55,8 +55,30 @@ _INPUT_MODE_HINT = "|".join(get_args(InputMode))
 MCP_INSTRUCTIONS = ""
 
 
-def protocol_result(payload: "ServiceResult", *, failed: bool) -> ToolResult:
-    """Carry structured content, serialized JSON text content, and native MCP error status."""
+def protocol_result(
+    payload: "ServiceResult",
+    *,
+    failed: bool,
+    output_format: str = "json",
+    rendered_markdown: str | None = None,
+) -> ToolResult:
+    """Carry markdown-only content by default, or dual JSON content when format='json'."""
+    if output_format == "markdown":
+        if rendered_markdown is None:
+            from fatebridge.application.rendering import render_error_output
+
+            text = (
+                render_error_output(payload)
+                if failed
+                else json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+            )
+        else:
+            text = rendered_markdown
+        return ToolResult(
+            content=text,
+            structured_content=None,
+            is_error=failed,
+        )
     return ToolResult(
         content=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
         structured_content=payload,
@@ -64,8 +86,23 @@ def protocol_result(payload: "ServiceResult", *, failed: bool) -> ToolResult:
     )
 
 
-def _render_protocol_error(failure: "ServiceResult", operation: str) -> ToolResult:
-    return protocol_result(error_response_payload(failure, operation), failed=True)
+def _render_protocol_error(
+    failure: "ServiceResult",
+    operation: str,
+    *,
+    output_format: str = "markdown",
+) -> ToolResult:
+    payload = error_response_payload(failure, operation)
+    if output_format == "markdown":
+        from fatebridge.application.rendering import render_error_output
+
+        return protocol_result(
+            payload,
+            failed=True,
+            output_format="markdown",
+            rendered_markdown=render_error_output(payload),
+        )
+    return protocol_result(payload, failed=True, output_format="json")
 
 
 class _ToolValidationFeedback(Middleware):
@@ -111,7 +148,13 @@ class _ToolValidationFeedback(Middleware):
                     tool_name,
                     ("discover_tools", "run_calculation", "run_batch"),
                 ).as_result()
-            return _render_protocol_error(err, tool_name)
+            req_args = context.message.arguments or {}
+            req_fmt = (
+                str(req_args.get("format"))
+                if req_args.get("format") in ("markdown", "json")
+                else "markdown"
+            )
+            return _render_protocol_error(err, tool_name, output_format=req_fmt)
         except (MCPValidationError, ValidationError) as exc:
             from pydantic_core import ErrorDetails
 
@@ -150,6 +193,12 @@ class _ToolValidationFeedback(Middleware):
                 )
                 for item in cause.errors(include_input=False, include_url=False)
             ]
+            req_args = context.message.arguments or {}
+            req_fmt = (
+                str(req_args.get("format"))
+                if req_args.get("format") in ("markdown", "json")
+                else "markdown"
+            )
             return _render_protocol_error(
                 validation_issues_result(
                     entries,
@@ -157,6 +206,7 @@ class _ToolValidationFeedback(Middleware):
                     root_model=root_model,
                 ),
                 tool_name,
+                output_format=req_fmt,
             )
 
 
@@ -172,7 +222,9 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     )
     from fatebridge.application.delivery_flags import (
         FIELDS_FLAG_DESC,
+        FORMAT_FLAG_DESC,
         INCLUDE_FLAG_DESC,
+        OutputFormat,
     )
     from fatebridge.application.discovery import (
         DiscoveryDetail,
@@ -235,6 +287,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         include_output_schema: bool = Field(
             default=False, description="With detail='full'"
         ),
+        format: OutputFormat = Field(default="markdown", description=FORMAT_FLAG_DESC),
     ) -> ToolResult:
         outcome = run_guarded_operation(
             "discover_tools",
@@ -255,8 +308,19 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
             root_model=DiscoveryQuery,
         )
         if outcome.failed:
-            return _render_protocol_error(outcome.payload, outcome.operation)
-        return protocol_result(outcome.payload, failed=False)
+            return _render_protocol_error(
+                outcome.payload, outcome.operation, output_format=format
+            )
+        if format == "markdown":
+            from fatebridge.application.rendering import render_discovery_output
+
+            return protocol_result(
+                outcome.payload,
+                failed=False,
+                output_format="markdown",
+                rendered_markdown=render_discovery_output(outcome.payload),
+            )
+        return protocol_result(outcome.payload, failed=False, output_format="json")
 
     def run_calculation(
         tool: str = Field(description="Catalog tool name"),
@@ -266,21 +330,39 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         include: list[str] | None = Field(default=None, description=INCLUDE_FLAG_DESC),
         fields: list[str] | None = Field(default=None, description=FIELDS_FLAG_DESC),
         as_of: str | None = Field(default=None, description="ISO-8601 tz clock"),
+        format: OutputFormat = Field(default="markdown", description=FORMAT_FLAG_DESC),
     ) -> ToolResult:
         spec = exposed_by_name.get(tool)
         if spec is None:
             err = unknown_tool_error(tool, allowed_tools).as_result()
-            return _render_protocol_error(err, "run_calculation")
+            return _render_protocol_error(err, "run_calculation", output_format=format)
         outcome = run_tool(
             spec,
             arguments,
             include=include,
             fields=fields,
             as_of=as_of,
+            output_format=format,
         )
         if outcome.failed:
-            return _render_protocol_error(outcome.payload, outcome.operation)
-        return protocol_result(outcome.payload, failed=False)
+            return _render_protocol_error(
+                outcome.payload, outcome.operation, output_format=format
+            )
+        if format == "markdown":
+            from fatebridge.application.rendering import render_tool_output
+
+            return protocol_result(
+                outcome.payload,
+                failed=False,
+                output_format="markdown",
+                rendered_markdown=render_tool_output(
+                    spec.name,
+                    outcome.payload,
+                    include=include,
+                    fields=fields,
+                ),
+            )
+        return protocol_result(outcome.payload, failed=False, output_format="json")
 
     def run_batch(
         calls: Annotated[
@@ -301,11 +383,13 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         as_of: str | None = Field(default=None, description="ISO-8601 tz clock"),
         stop_on_error: bool = Field(default=False, description="Halt on failure"),
         hoist_shared: bool = Field(default=True, description="Hoist $ref blocks"),
+        format: OutputFormat = Field(default="markdown", description=FORMAT_FLAG_DESC),
     ) -> ToolResult:
         batch_input: dict[str, object] = {
             "calls": calls,
             "stop_on_error": stop_on_error,
             "hoist_shared": hoist_shared,
+            "format": format,
         }
         if subjects is not None:
             batch_input["subjects"] = subjects
@@ -325,8 +409,29 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
             root_model=BatchRequest,
         )
         if outcome.failed:
-            return _render_protocol_error(outcome.payload, outcome.operation)
-        return protocol_result(outcome.payload, failed=False)
+            return _render_protocol_error(
+                outcome.payload, outcome.operation, output_format=format
+            )
+        if format == "markdown":
+            from fatebridge.application.rendering import render_batch_output
+
+            raw_subjects = (
+                {k: v.model_dump() for k, v in subjects.items()}
+                if subjects is not None
+                else None
+            )
+            raw_context = context.model_dump() if context is not None else None
+            return protocol_result(
+                outcome.payload,
+                failed=False,
+                output_format="markdown",
+                rendered_markdown=render_batch_output(
+                    outcome.payload,
+                    subjects=raw_subjects,
+                    context=raw_context,
+                ),
+            )
+        return protocol_result(outcome.payload, failed=False, output_format="json")
 
     _register_compact_tool(
         discover_tools,

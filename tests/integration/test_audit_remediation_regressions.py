@@ -75,6 +75,7 @@ def test_shared_utc_instant_preserved_across_places_and_tools() -> None:
             }
         },
         context={"analysis_datetime": utc_str},
+        format="json",
     )
     assert res["failed"] == 0, res
     by_id = {x["id"]: x["result"] for x in res["results"]}
@@ -171,6 +172,7 @@ def test_duplicate_minute_and_timezone_override_do_not_shift_or_crash() -> None:
             "analysis_datetime": "2027-11-03T08:10:00-04:00",
             "analysis_timezone": "America/New_York",
         },
+        format="json",
     )
     assert res["failed"] == 0, res
     by_id = {x["id"]: x["result"] for x in res["results"]}
@@ -217,6 +219,7 @@ def test_explicit_context_and_subject_timezone_preserved_with_coords() -> None:
             "analysis_minute": 30,
             "analysis_timezone": "America/Los_Angeles",
         },
+        format="json",
     )
     together = fatebridge.batch(
         [
@@ -254,6 +257,7 @@ def test_explicit_context_and_subject_timezone_preserved_with_coords() -> None:
                 "include": ["timing_candidates"],
             },
         ],
+        format="json",
     )
     assert split["failed"] == 0 and together["failed"] == 0
     s_by = {x["id"]: x["result"] for x in split["results"]}
@@ -299,6 +303,7 @@ def test_birth_split_timezone_and_coords_all_succeed() -> None:
                 "gender": "female",
             }
         },
+        format="json",
     )
     assert res["failed"] == 0, [x for x in res["results"] if not x["ok"]]
 
@@ -328,6 +333,7 @@ def test_calendar_window_tools_inherit_context_timezone_not_lunar_to_solar() -> 
             },
         ],
         context={"analysis_timezone": "America/Los_Angeles"},
+        format="json",
     )
     assert res["failed"] == 0, res
     by_id = {x["id"]: x["result"] for x in res["results"]}
@@ -365,6 +371,7 @@ def test_fengshui_assess_preserves_datetime_with_effective_year_and_monthly_over
         ],
         context=ctx,
         hoist_shared=False,
+        format="json",
     )
     assert res["failed"] == 0, res
     by_id = {x["id"]: x["result"] for x in res["results"]}
@@ -450,6 +457,7 @@ def test_mixed_batch_blocks_forbidden_context_fields_including_defaults() -> Non
             "window_start": "2027-01-01",
             "window_end": "2027-12-31",
         },
+        format="json",
     )
     assert res["failed"] == 0, [x for x in res["results"] if not x["ok"]]
 
@@ -469,6 +477,7 @@ def test_mixed_batch_blocks_forbidden_context_fields_including_defaults() -> Non
         ],
         defaults={"mode": "explicit"},
         context={"analysis_datetime": "2027-06-20T09:30:00-07:00"},
+        format="json",
     )
     assert res_def["failed"] == 0, res_def
 
@@ -490,6 +499,7 @@ def test_bazi_single_shichen_dayun_uncertainty_and_cross_shichen_scoping() -> No
             "analysis_day": 11,
         },
         include=["*"],
+        format="json",
     )
     BaziBirthChartOutput.model_validate(bc, context={"full_result": True})
     assert bc["status"] == "partial"
@@ -512,6 +522,7 @@ def test_bazi_single_shichen_dayun_uncertainty_and_cross_shichen_scoping() -> No
                 "analysis_hour": 12,
             },
             include=["*"],
+            format="json",
         )
         if scope == "comprehensive":
             BaziTimingOutput.model_validate(bt, context={"full_result": True})
@@ -535,6 +546,7 @@ def test_bazi_single_shichen_dayun_uncertainty_and_cross_shichen_scoping() -> No
             "analysis_day": 11,
             "analysis_hour": 12,
         },
+        format="json",
     )
     assert bt_monthly["status"] == "partial"
     assert "dayun_exact_onset_hour" in bt_monthly["unavailable_fields"]
@@ -550,6 +562,7 @@ def test_bazi_single_shichen_dayun_uncertainty_and_cross_shichen_scoping() -> No
             "analysis_day": 11,
             "analysis_hour": 12,
         },
+        format="json",
     )
     assert multi["dayun"]["status"] == "active"
     assert multi["dayun"]["current_dayun"] == "壬寅"
@@ -569,6 +582,7 @@ def test_window_gap_2251_lichun_minute_and_rectification_handoff() -> None:
             "analysis_year": 2024,
         },
         include=["coverage"],
+        format="json",
     )
     cands = gap["coverage"]["day_pillar_candidates"]
     assert cands[0]["clock_window"] == "22:40-22:50"
@@ -585,6 +599,7 @@ def test_window_gap_2251_lichun_minute_and_rectification_handoff() -> None:
             "scope": "luck_cycles",
             "analysis_year": 2027,
         },
+        format="json",
     )
     assert lichun_bt["status"] == "partial"
     assert lichun_bt["dayun"]["direction"] is None
@@ -598,6 +613,7 @@ def test_window_gap_2251_lichun_minute_and_rectification_handoff() -> None:
             "birth_time_window": ["09:00", "10:50"],
             "birth_place": "乌鲁木齐",
         },
+        format="json",
     )
     rc = fatebridge.run(
         "birth_time_rectification",
@@ -608,6 +624,7 @@ def test_window_gap_2251_lichun_minute_and_rectification_handoff() -> None:
             "traditions": ["bazi"],
         },
         include=["candidates"],
+        format="json",
     )
     assert [c["shichen"] for c in bz["birth_time_window_candidates"]] == [
         c["shichen"] for c in rc["candidates"]
@@ -630,6 +647,7 @@ def test_timeline_prenatal_western_window_and_dst_utc_endpoints() -> None:
                 "window_end": "1990-12-31",
                 **extra,
             },
+            format="json",
         )
         assert tl_pre["status"] == "unavailable"
         assert tl_pre["events"] == []
@@ -648,6 +666,7 @@ def test_timeline_prenatal_western_window_and_dst_utc_endpoints() -> None:
             "window_start": "2027-11-03T11:00:00Z",
             "window_end": "2027-11-03T11:01:00Z",
         },
+        format="json",
     )
     assert "western.annual_profection" in tl_prof["unavailable_fields"]
     assert not [
@@ -666,6 +685,7 @@ def test_timeline_prenatal_western_window_and_dst_utc_endpoints() -> None:
             "window_start": "2000-06-15T05:10:00Z",
             "window_end": "2000-06-15T05:15:00Z",
         },
+        format="json",
     )
     assert "western.firdaria" in tl_fird["unavailable_fields"]
     assert not [e for e in tl_fird["events"] if e.get("event_kind") == "firdaria_sub"]
@@ -685,6 +705,7 @@ def test_timeline_prenatal_western_window_and_dst_utc_endpoints() -> None:
                 "window_start": ws,
                 "window_end": we,
             },
+            format="json",
         )
         assert "error" not in tl_dst
         assert tl_dst["status"] in {"complete", "partial"}
@@ -703,6 +724,7 @@ def test_ziwei_unknown_matches_full_day_window_and_is_context_honest(
             "gender": "female",
         },
         include=["*"],
+        format="json",
     )
     win = fatebridge.run(
         "ziwei_birth_chart",
@@ -713,6 +735,7 @@ def test_ziwei_unknown_matches_full_day_window_and_is_context_honest(
             "gender": "female",
         },
         include=["*"],
+        format="json",
     )
     ZiweiBirthChartOutput.model_validate(unk, context={"full_result": True})
     ZiweiBirthChartOutput.model_validate(win, context={"full_result": True})
@@ -738,6 +761,7 @@ def test_ziwei_unknown_matches_full_day_window_and_is_context_honest(
             "person2_birth_place": "上海",
             "person2_gender": "male",
         },
+        format="json",
     )
     assert compat["person_info"]["person1"]["year_stem"] is None
     assert compat["person_info"]["person1"]["lunar_date"] is None
@@ -752,6 +776,7 @@ def test_ziwei_unknown_matches_full_day_window_and_is_context_honest(
             "gender": "female",
             "traditions": ["ziwei"],
         },
+        format="json",
     )
     assert prof["traditions"]["ziwei"]["year_stem"] is None
 
@@ -765,6 +790,7 @@ def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
             "birth_place": "哈尔滨",
             "gender": "female",
         },
+        format="json",
     )
     assert harbin["year_stem"] is None
     assert harbin["lunar_date"] is None
@@ -779,6 +805,7 @@ def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
             "year_boundary_policy": "lichun",
             "gender": "female",
         },
+        format="json",
     )
     assert lichun_23["year_stem"] is None
 
@@ -790,6 +817,7 @@ def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
             "birth_place": "北京",
             "gender": "female",
         },
+        format="json",
     )
     assert leap_zw["lunar_date"] is None
 
@@ -801,6 +829,7 @@ def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
             "birth_place": "北京",
             "gender": "female",
         },
+        format="json",
     )
     assert "亥" in {c["shichen"] for c in dst_bj["candidates"]}
 
@@ -814,6 +843,7 @@ def test_ziwei_sibling_boundaries_and_horoscope_person_info_honesty() -> None:
             "analysis_year": 2026,
         },
         include=["*"],
+        format="json",
     )
     assert "normalized_birth_datetime" not in zt["person_info"]
 
@@ -841,6 +871,7 @@ def test_polar_isolation_relocated_receipts_and_dst_event_offsets() -> None:
                 "gender": "male",
                 **extra,
             },
+            format="json",
         )
         assert res["status"] == "partial"
         assert any(
@@ -862,6 +893,7 @@ def test_polar_isolation_relocated_receipts_and_dst_event_offsets() -> None:
             "analysis_timezone": "Europe/Oslo",
             "high_latitude_fallback": "whole_sign",
         },
+        format="json",
     )
     assert sr["analysis_context"]["house_system"] == "whole_sign"
     assert sr["analysis_context"]["natal_house_system"] == "placidus"
@@ -887,6 +919,7 @@ def test_polar_isolation_relocated_receipts_and_dst_event_offsets() -> None:
                 "analysis_latitude": 40.7128,
                 **extra,
             },
+            format="json",
         )
         d2 = fatebridge.run(
             "western_event_chart",
@@ -902,6 +935,7 @@ def test_polar_isolation_relocated_receipts_and_dst_event_offsets() -> None:
                 "analysis_latitude": 40.7128,
                 **extra,
             },
+            format="json",
         )
         assert (
             d1["analysis_context"]["analysis_datetime"] == "2024-11-03T01:30:00-04:00"
@@ -953,12 +987,12 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
     )
     assert br.returncode == 0
     r_bare = subprocess.run(
-        [*CLI_CMD, "read", str(cap_out), "--fields", "dayun"],
+        [*CLI_CMD, "read", str(cap_out), "--fields", "dayun", "--format", "json"],
         capture_output=True,
         text=True,
     )
     r_star = subprocess.run(
-        [*CLI_CMD, "read", str(cap_out), "--fields", "*.dayun"],
+        [*CLI_CMD, "read", str(cap_out), "--fields", "*.dayun", "--format", "json"],
         capture_output=True,
         text=True,
     )
@@ -972,7 +1006,15 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
     assert d_bare == d_star
 
     r_amb = subprocess.run(
-        [*CLI_CMD, "read", str(cap_out), "--fields", "dayun.status"],
+        [
+            *CLI_CMD,
+            "read",
+            str(cap_out),
+            "--fields",
+            "dayun.status",
+            "--format",
+            "json",
+        ],
         capture_output=True,
         text=True,
     )
@@ -1007,7 +1049,16 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
         encoding="utf-8",
     )
     sr = subprocess.run(
-        [*CLI_CMD, "batch", "--request-file", str(stop_req), "--out", str(stop_out)],
+        [
+            *CLI_CMD,
+            "batch",
+            "--request-file",
+            str(stop_req),
+            "--out",
+            str(stop_out),
+            "--format",
+            "json",
+        ],
         capture_output=True,
         text=True,
     )
@@ -1053,6 +1104,7 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
             "birth_place": "上海",
             "gender": "female",
         },
+        format="json",
     )
     bz_file.write_text(json.dumps(bz_saved, ensure_ascii=False), encoding="utf-8")
     r_om = subprocess.run(
@@ -1065,5 +1117,7 @@ def test_cli_readback_collision_summaries_exit_codes_and_omitted_views(
     assert err_om["issues"][0]["code"] == "omitted_in_saved_payload"
     assert err_om["issues"][0]["constraints"]["required_include"] == ["timing_overview"]
 
-    amb = fatebridge.run("place_lookup", {"query": "朝阳"}, fields=["candidates"])
+    amb = fatebridge.run(
+        "place_lookup", {"query": "朝阳"}, fields=["candidates"], format="json"
+    )
     assert amb["run_metadata"]["result_status"] == "ambiguous"

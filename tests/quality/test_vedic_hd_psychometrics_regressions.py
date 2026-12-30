@@ -36,7 +36,7 @@ def test_vedic_dst_spring_forward_window_stays_inside_window() -> None:
         "birth_latitude": 40.7128,
         "birth_longitude": -74.006,
     }
-    vc = fb.run("vedic_chart", kwargs, include=["*"])
+    vc = fb.run("vedic_chart", kwargs, include=["*"], format="json")
     assert vc["evaluated_instants"]
     for inst in vc["evaluated_instants"]:
         assert "T03:0" in inst or "T03:10:00" in inst, vc["evaluated_instants"]
@@ -52,6 +52,7 @@ def test_vedic_dst_spring_forward_window_stays_inside_window() -> None:
             "birth_longitude": -74.006,
         },
         include=["*"],
+        format="json",
     )
     naks = {c["name"] for c in pre_gap["moon_nakshatra_candidates"]}
     assert {"Krittika", "Rohini"}.issubset(naks), pre_gap["moon_nakshatra_candidates"]
@@ -108,7 +109,9 @@ def test_vimshottari_polar_window_keeps_chara_and_ashtottari_unavailable() -> No
         "birth_time_window": ["10:30", "10:31"],
     }
     kwargs.pop("birth_time")
-    res = fb.run("vimshottari_dasha", kwargs, include=["chara", "ashtottari"])
+    res = fb.run(
+        "vimshottari_dasha", kwargs, include=["chara", "ashtottari"], format="json"
+    )
     assert res.get("chara") is None
     assert res["ashtottari"]["applicable"] is None
 
@@ -124,6 +127,7 @@ def test_vedic_windowed_nested_ascendant_status() -> None:
             "profile.ascendant_status",
             "charts.d1.ascendant_status",
         ],
+        format="json",
     )
     assert res["ascendant_status"] == "unavailable_birth_time_window"
     assert res["profile"]["ascendant_status"] == "unavailable_birth_time_window"
@@ -139,6 +143,7 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
             "birth_time_window": ["00:00", "23:59"],
         },
         include=["*"],
+        format="json",
     )
     assert "projector" in win["type_candidates"]
     assert "self_projected" in win["authority_candidates"]
@@ -152,6 +157,7 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
             "birth_time_unknown": True,
         },
         include=["*"],
+        format="json",
     )
     assert "reflector" in refl["type_candidates"]
     assert "lunar_no_inner_authority" in refl["authority_candidates"]
@@ -164,6 +170,7 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
             "birth_time_window": ["01:30", "01:31"],
         },
         include=["*"],
+        format="json",
     )
     assert dst_fold["sample_count"] == 4
 
@@ -175,6 +182,7 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
             "birth_time_window": ["02:26", "03:10"],
         },
         include=["*"],
+        format="json",
     )
     sf_valid = fb.run(
         "human_design",
@@ -184,6 +192,7 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
             "birth_time_window": ["03:00", "03:10"],
         },
         include=["*"],
+        format="json",
     )
     assert sf_gap["invariant_channels"] == sf_valid["invariant_channels"]
     assert "30-41" not in sf_gap["invariant_channels"]
@@ -197,6 +206,7 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
             "birth_time_window": ["02:26", "03:10"],
         },
         include=["*"],
+        format="json",
     )
     assert sf_off["sample_count"] >= 5
     assert 41 not in sf_off["invariant_gates"]
@@ -209,6 +219,7 @@ def test_human_design_catches_short_gate_gap_and_reflector() -> None:
             "birth_timezone": "Invalid/Zone",
             "birth_time_window": ["02:26", "03:10"],
         },
+        format="json",
     )
     assert bad_tz["error_code"] == "validation_error", bad_tz
     assert bad_tz["issues"][0]["path"] == "birth_timezone", bad_tz
@@ -229,6 +240,7 @@ def test_chaldean_essence_number_has_no_pythagorean_karmic_debt() -> None:
             "timing.essence_number",
             "provenance.karmic_debt_numbers",
         ],
+        format="json",
     )
     assert res["name_profile"]["expression_number"]["karmic_debt"] is None
     assert res["timing"]["essence_number"]["karmic_debt"] is None
@@ -265,6 +277,7 @@ def test_batch_compare_rejects_oversized_null_padded_ratings() -> None:
             "a": {"psychometrics": {"enneagram": {"ratings": [3] * 45 + [None]}}},
             "b": {"psychometrics": {"enneagram": {"ratings": [3] * 45}}},
         },
+        format="json",
     )
     assert "error_code" in res or res["results"][0]["ok"] is False
 
@@ -278,6 +291,7 @@ def test_psychometrics_coverage_preserves_insufficient_items() -> None:
             "coverage.requested_analysis_status",
             "coverage.scored_dimensions",
         ],
+        format="json",
     )
     assert single["status"] == "insufficient_items"
     assert single["coverage"]["requested_analysis_status"] == "partial"
@@ -289,6 +303,7 @@ def test_psychometrics_coverage_preserves_insufficient_items() -> None:
             "person1_answers": dict.fromkeys(range(1, 41, 5), 3),
             "person2_answers": dict.fromkeys(range(2, 42, 5), 3),
         },
+        format="json",
     )
     assert comp["coverage"]["scored_dimensions"] == []
     assert comp["status"] == "insufficient_items"
@@ -298,10 +313,12 @@ def test_psychometrics_unrounded_intermediate_symmetry() -> None:
     pos = fb.run(
         "jungian_type",
         {"responses": dict(zip(range(1, 25, 4), [5, 1, 5, 1, 3, 3]))},
+        format="json",
     )
     neg = fb.run(
         "jungian_type",
         {"responses": dict(zip(range(1, 25, 4), [1, 5, 1, 5, 3, 3]))},
+        format="json",
     )
     assert pos["dichotomies"]["ie"]["polarity_score"] == 0.6667
     assert neg["dichotomies"]["ie"]["polarity_score"] == -0.6667
@@ -309,6 +326,7 @@ def test_psychometrics_unrounded_intermediate_symmetry() -> None:
     pct = fb.run(
         "jungian_type",
         {"responses": dict(zip(range(1, 29, 4), [5, 1, 5, 1, 5, 1, 2]))},
+        format="json",
     )
     assert pct["dichotomies"]["ie"]["high_pole_pct"] == 89.29
 
@@ -316,12 +334,14 @@ def test_psychometrics_unrounded_intermediate_symmetry() -> None:
         "romantic_competence",
         {"ratings": [4, 4, 4, 4, 3] + [3] * 25},
         include=["engineering_indices"],
+        format="json",
     )
     assert rc1["engineering_indices"]["overall_mean"] == 3.1333
 
     rc2 = fb.run(
         "romantic_competence",
         {"ratings": [4, 2] + [3] * 28},
+        format="json",
     )
     assert rc2["composite"]["dimension_spread"] == 0.3333
 
@@ -332,6 +352,7 @@ def test_psychometrics_unrounded_intermediate_symmetry() -> None:
             "person1_answers": dict(enumerate([4] + [3] * 29, 1)),
             "person2_answers": dict(enumerate([2] + [3] * 29, 1)),
         },
+        format="json",
     )
     assert comp["structural_pairing"]["anxiety_delta"] == -0.3333
     assert comp["structural_pairing"]["overall_mean_delta"] == 0.0667

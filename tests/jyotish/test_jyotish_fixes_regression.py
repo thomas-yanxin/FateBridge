@@ -152,7 +152,7 @@ def test_vedic_and_vimshottari_birth_time_uncertainty_wired() -> None:
         "birth_latitude": 28.6139,
     }
     vc = fatebridge.run(
-        "vedic_chart", {**payload, "birth_time_uncertainty_minutes": 10}
+        "vedic_chart", {**payload, "birth_time_uncertainty_minutes": 10}, format="json"
     )
     assert vc["birth_time_sensitivity"]["status"] == "assessed"
     assert vc["birth_time_sensitivity"]["sample_count"] == 21
@@ -167,6 +167,7 @@ def test_vedic_and_vimshottari_birth_time_uncertainty_wired() -> None:
             "birth_time_uncertainty_minutes": 30,
         },
         include=["birth_time_sensitivity"],
+        format="json",
     )
     sens = vd["birth_time_sensitivity"]
     assert sens["status"] == "assessed"
@@ -570,13 +571,15 @@ def test_jyotish_leap_second_60_and_location_provenance_ssot() -> None:
     non_leap = {**leap_payload, "birth_year": 2020, "birth_month": 5, "birth_day": 15}
     with pytest.raises(ValidationError):
         VedicChartRequest.model_validate(non_leap)
-    err = fatebridge.run("vedic_chart", non_leap)
+    err = fatebridge.run("vedic_chart", non_leap, format="json")
     assert err["status_code"] == 422
     assert err["error_code"] == "validation_error"
     assert err["issues"][0]["path"] == "birth_second"
 
     vc = fatebridge.run(
-        "vedic_chart", {**leap_payload, "birth_time_uncertainty_minutes": 1}
+        "vedic_chart",
+        {**leap_payload, "birth_time_uncertainty_minutes": 1},
+        format="json",
     )
     assert "error" not in vc
     assert ":60" in vc["person_info"]["birth_datetime"]
@@ -593,6 +596,7 @@ def test_jyotish_leap_second_60_and_location_provenance_ssot() -> None:
             "birth_time_uncertainty_minutes": 1,
         },
         include=["birth_time_sensitivity"],
+        format="json",
     )
     assert "error" not in vd
     assert ":60" in vd["person_info"]["birth_datetime"]
@@ -616,12 +620,13 @@ def test_jyotish_leap_second_60_and_location_provenance_ssot() -> None:
         "birth_minute": 30,
         "birth_timezone": "+05:30",
     }
-    vc_missing = fatebridge.run("vedic_chart", base_tz)
+    vc_missing = fatebridge.run("vedic_chart", base_tz, format="json")
     assert vc_missing["error_code"] == "validation_error"
     assert vc_missing["issues"][0]["code"] == "missing_coordinates"
     vc_explicit = fatebridge.run(
         "vedic_chart",
         {**base_tz, "birth_longitude": 77.2090, "birth_latitude": 28.6139},
+        format="json",
     )
     assert vc_explicit["person_info"]["location_source"] == "explicit_coordinates"
     vc_place = fatebridge.run(
@@ -634,6 +639,7 @@ def test_jyotish_leap_second_60_and_location_provenance_ssot() -> None:
             "birth_minute": 30,
             "birth_place": "北京",
         },
+        format="json",
     )
     assert vc_place["person_info"]["location_source"] == "birth_place"
 
@@ -641,6 +647,7 @@ def test_jyotish_leap_second_60_and_location_provenance_ssot() -> None:
         "vimshottari_dasha",
         {**base_tz, "analysis_year": 2026},
         include=["coverage", "chara", "ashtottari"],
+        format="json",
     )
     assert "error" not in vd_omitted
     assert vd_omitted["status"] == "partial"
@@ -706,6 +713,7 @@ def test_wave5_jyotish_shadbala_panchanga_and_dasha_clipping() -> None:
             "birth_longitude": 77.2090,
             "birth_latitude": 28.6139,
         },
+        format="json",
     )
     assert "error" not in unk_vc
     assert unk_vc["sampling_policy"] == "civil_day_2h_grid_plus_235959"
@@ -729,6 +737,7 @@ def test_wave5_jyotish_shadbala_panchanga_and_dasha_clipping() -> None:
             "analysis_timezone": "+05:30",
         },
         include=["birth_time_sensitivity"],
+        format="json",
     )
     assert "error" not in clipped
     assert clipped["birth_time_sensitivity"]["sample_count"] == 6

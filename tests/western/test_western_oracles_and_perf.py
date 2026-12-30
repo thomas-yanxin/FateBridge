@@ -373,6 +373,7 @@ def test_wave4_alcabitius_conjunction_horary_antiscia_lilith_balance_and_polar_f
             "birth_place": "北京",
             "extra_bodies": ["lilith"],
         },
+        format="json",
     )
     assert sum(chart_with_lilith["element_balance"].values()) == 10
 

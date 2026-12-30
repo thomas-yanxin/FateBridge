@@ -37,7 +37,7 @@ def test_catalog_has_66_tools_14_families_and_clean_output_schemas(
     import fatebridge
 
     assert len(all_tool_specs) == EXPECTED_TOOL_COUNT
-    summary = fatebridge.discover(detail="summary")
+    summary = fatebridge.discover(detail="summary", format="json")
     assert summary["counts"]["total"] == EXPECTED_TOOL_COUNT
     assert len(summary["families"]) == EXPECTED_FAMILY_COUNT
 
@@ -59,6 +59,7 @@ async def test_discovery_detail_levels_across_surfaces(
     py_manifest = fatebridge.discover(
         tool="bazi_birth_chart",
         detail=detail_level,
+        format="json",
     )
     mcp_out = await call_mcp_tool(
         mcp_client,
@@ -103,7 +104,10 @@ async def test_discovery_detail_levels_across_surfaces(
 
     if detail_level == "full":
         py_out = fatebridge.discover(
-            tool="bazi_birth_chart", detail="full", include_output_schema=True
+            tool="bazi_birth_chart",
+            detail="full",
+            include_output_schema=True,
+            format="json",
         )
         mcp_with_out = await call_mcp_tool(
             mcp_client,
@@ -150,7 +154,7 @@ async def test_discovery_smart_default_detail_and_batch_parity_across_surfaces(
 ) -> None:
     import fatebridge
 
-    py_brief = fatebridge.discover(tool="bazi_birth_chart")
+    py_brief = fatebridge.discover(tool="bazi_birth_chart", format="json")
     mcp_brief = await call_mcp_tool(
         mcp_client, "discover_tools", {"tool": "bazi_birth_chart"}
     )
@@ -162,7 +166,7 @@ async def test_discovery_smart_default_detail_and_batch_parity_across_surfaces(
     assert py_brief == mcp_brief.payload == rest_brief.payload == cli_brief.payload
     assert py_brief["detail"] == "brief"
 
-    py_batch = fatebridge.discover(tool="batch")
+    py_batch = fatebridge.discover(tool="batch", format="json")
     mcp_batch = await call_mcp_tool(mcp_client, "discover_tools", {"tool": "batch"})
     rest_batch = call_rest(rest_client, "GET", "/api/tools", params={"tool": "batch"})
     cli_batch = call_cli(["discover", "batch"])
@@ -181,7 +185,9 @@ async def test_discovery_filtering_parity_across_surfaces(
 ) -> None:
     import fatebridge
 
-    py_fam = fatebridge.discover(family="psychometrics", detail="summary")
+    py_fam = fatebridge.discover(
+        family="psychometrics", detail="summary", format="json"
+    )
     mcp_fam = await call_mcp_tool(
         mcp_client, "discover_tools", {"family": "psychometrics", "detail": "summary"}
     )
@@ -203,7 +209,7 @@ async def test_discovery_filtering_parity_across_surfaces(
     for payload in (py_fam, mcp_fam.payload, rest_fam.payload, cli_fam.payload):
         assert {item["tool"] for item in payload["tools"]} == expected_psychometrics
 
-    py_q = fatebridge.discover(q="法达", detail="brief")
+    py_q = fatebridge.discover(q="法达", detail="brief", format="json")
     mcp_q = await call_mcp_tool(
         mcp_client, "discover_tools", {"q": "法达", "detail": "brief"}
     )
@@ -243,7 +249,7 @@ async def test_discovery_filtering_parity_across_surfaces(
         assert [item["tool"] for item in payload["tools"]] == target_tools
         assert all(item["surfaces"]["mcp"] is True for item in payload["tools"])
 
-    py_tools = fatebridge.discover(tools=target_tools, detail="summary")
+    py_tools = fatebridge.discover(tools=target_tools, detail="summary", format="json")
     assert [item["tool"] for item in py_tools["tools"]] == target_tools
 
 
@@ -294,7 +300,7 @@ async def test_discovery_unknown_tool_returns_404_with_suggestions(
 
     typo = "bazi_birth_chrat"
     with pytest.raises(ValueError) as exc_info:
-        fatebridge.discover(tool=typo)
+        fatebridge.discover(tool=typo, format="json")
     assert getattr(exc_info.value, "status_code", None) == 404
     py_issues = getattr(exc_info.value, "issues", [])
     assert py_issues and py_issues[0]["code"] == "unknown_tool"
@@ -474,13 +480,13 @@ with tempfile.TemporaryDirectory() as empty_dir:
 
     ready_resp = client.get("/ready")
     rest_resp = client.post("/api/astrology/timing", json=astro_args)
-    py_resp = fatebridge.run("western_timing", astro_args)
+    py_resp = fatebridge.run("western_timing", astro_args, format="json")
 
     async def call_mcp():
         async with Client(create_mcp_app()) as mcp_c:
             return await mcp_c.call_tool(
                 "run_calculation",
-                {"tool": "western_timing", "arguments": astro_args},
+                {"tool": "western_timing", "arguments": astro_args, "format": "json"},
                 raise_on_error=False,
             )
 
@@ -537,6 +543,7 @@ with tempfile.TemporaryDirectory() as empty_dir:
             "birth_hour": 10, "birth_minute": 30, "birth_timezone": "Asia/Shanghai",
         },
         as_of="2026-10-12T02:00:00Z",
+        format="json",
     )
     os.environ["FATEBRIDGE_DE441_DIR"] = empty_dir
     astro_res = fatebridge.run(
@@ -548,6 +555,7 @@ with tempfile.TemporaryDirectory() as empty_dir:
             "birth_timezone": "Asia/Shanghai",
         },
         as_of="2026-10-12T02:00:00Z",
+        format="json",
     )
     print(json.dumps({"bazi": bazi_res["run_metadata"], "astro": astro_res["run_metadata"]}, ensure_ascii=False))
 """

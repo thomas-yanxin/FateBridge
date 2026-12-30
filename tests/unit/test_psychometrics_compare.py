@@ -109,6 +109,7 @@ def test_psychometrics_compare_disjoint_borderline_quadrants(swap: bool) -> None
             "person2_answers": second,
         },
         include=["*"],
+        format="json",
     )
     pairing = result["structural_pairing"]
     assert pairing["person1_quadrant"] == pairing["person2_quadrant"] == "borderline"

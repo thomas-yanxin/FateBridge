@@ -452,7 +452,9 @@ def test_legacy_gender_and_house_system_inputs_fail_with_validation_error() -> N
         "birth_place": "北京",
     }
     for bad_gender in ("男", "女", "m", "f", "1", True):
-        err = fatebridge.run("bazi_birth_chart", {**base_bazi, "gender": bad_gender})
+        err = fatebridge.run(
+            "bazi_birth_chart", {**base_bazi, "gender": bad_gender}, format="json"
+        )
         assert err["error_code"] == "validation_error", (bad_gender, err)
 
     base_astro = {
@@ -464,21 +466,21 @@ def test_legacy_gender_and_house_system_inputs_fail_with_validation_error() -> N
     }
     for bad_house in (3, "3", "P", "W", "Placidus", "普拉西德"):
         err_offline = fatebridge.run(
-            "astrology_chart", {**base_astro, "house_system": bad_house}
+            "astrology_chart", {**base_astro, "house_system": bad_house}, format="json"
         )
         assert err_offline["error_code"] == "validation_error", (bad_house, err_offline)
         err_timing = fatebridge.run(
-            "western_timing", {**base_astro, "house_system": bad_house}
+            "western_timing", {**base_astro, "house_system": bad_house}, format="json"
         )
         assert err_timing["error_code"] == "validation_error", (bad_house, err_timing)
 
     for bad_zodiac in ("Tropical", "Sidereal", "TROPICAL"):
         err_astro = fatebridge.run(
-            "astrology_chart", {**base_astro, "zodiac_type": bad_zodiac}
+            "astrology_chart", {**base_astro, "zodiac_type": bad_zodiac}, format="json"
         )
         assert err_astro["error_code"] == "validation_error", (bad_zodiac, err_astro)
         err_timing = fatebridge.run(
-            "western_timing", {**base_astro, "zodiac_type": bad_zodiac}
+            "western_timing", {**base_astro, "zodiac_type": bad_zodiac}, format="json"
         )
         assert err_timing["error_code"] == "validation_error", (bad_zodiac, err_timing)
 
@@ -526,17 +528,21 @@ def test_naming_unification_guards() -> None:
     assert "monthly_stars_details" in get_spec("fengshui_flying_stars").omit_views
     assert get_spec("sukuyo_compatibility").rest_path == "/api/sukuyo/compatibility"
 
-    summary = fatebridge.discover(detail="summary")
+    summary = fatebridge.discover(detail="summary", format="json")
     assert summary["counts"]["mcp_protocol_tools"] == 3
     assert summary["counts"]["mcp_capabilities"] == summary["counts"]["total"]
     assert "mcp" not in summary["counts"]
 
-    batch_direct = fatebridge.discover(tool="batch")
-    batch_alias = fatebridge.discover(tool="run_batch")
+    batch_direct = fatebridge.discover(tool="batch", format="json")
+    batch_alias = fatebridge.discover(tool="run_batch", format="json")
     assert batch_direct == batch_alias
 
-    dice_first = fatebridge.discover(tools=["astrology_dice", "western_event_chart"])
-    horary_first = fatebridge.discover(tools=["western_event_chart", "astrology_dice"])
+    dice_first = fatebridge.discover(
+        tools=["astrology_dice", "western_event_chart"], format="json"
+    )
+    horary_first = fatebridge.discover(
+        tools=["western_event_chart", "astrology_dice"], format="json"
+    )
     assert dice_first["shared_profiles"] == horary_first["shared_profiles"]
 
 
@@ -760,6 +766,7 @@ def test_sukuyo_and_rectification_birth_utc_offset_execution() -> None:
             "person2_birth_utc_offset": "+08:00",
         },
         include=["calendar"],
+        format="json",
     )
     assert sukuyo_out["person1"]["natal_su27"]
     assert sukuyo_out["person1"]["calendar"]["input_datetime"].endswith("-05:00")
@@ -774,6 +781,7 @@ def test_sukuyo_and_rectification_birth_utc_offset_execution() -> None:
             "traditions": ["bazi"],
         },
         include=["candidates"],
+        format="json",
     )
     assert rect_out["candidates"][0]["local_datetime"].endswith("-05:00")
 

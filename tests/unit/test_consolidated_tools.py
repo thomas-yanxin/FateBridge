@@ -118,7 +118,9 @@ def test_consolidated_catalog_surface_is_exactly_66_tools() -> None:
 def test_bazi_timing_all_6_scopes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FATEBRIDGE_STRICT_OUTPUT_VALIDATION", "1")
     for scope in BAZI_TIMING_SCOPE_OUTPUT_MODELS:
-        res = fatebridge.run("bazi_timing", {**_BIRTH_BAZI, "scope": scope})
+        res = fatebridge.run(
+            "bazi_timing", {**_BIRTH_BAZI, "scope": scope}, format="json"
+        )
         assert "error" not in res, (scope, res)
         assert "analysis_context" in res
 
@@ -138,6 +140,7 @@ def test_meihua_both_modes_and_cross_mode_rejection(
             "analysis_minute": 0,
             "analysis_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert "error" not in r_time, r_time
 
@@ -152,6 +155,7 @@ def test_meihua_both_modes_and_cross_mode_rejection(
                 "hour_branch": "wu",
             },
         },
+        format="json",
     )
     assert "error" not in r_exp, r_exp
 
@@ -170,6 +174,7 @@ def test_meihua_both_modes_and_cross_mode_rejection(
                 "hour_branch": "wu",
             },
         },
+        format="json",
     )
     assert bad_time["error_code"] == "validation_error"
 
@@ -185,6 +190,7 @@ def test_meihua_both_modes_and_cross_mode_rejection(
                 "hour_branch": "wu",
             },
         },
+        format="json",
     )
     assert bad_exp["error_code"] == "validation_error"
 
@@ -203,6 +209,7 @@ def test_liuren_both_modes(monkeypatch: pytest.MonkeyPatch) -> None:
             "analysis_timezone": "Asia/Shanghai",
             "use_true_solar_time": False,
         },
+        format="json",
     )
     assert "error" not in r_chart, r_chart
     assert "four_lessons" in r_chart
@@ -224,6 +231,7 @@ def test_liuren_both_modes(monkeypatch: pytest.MonkeyPatch) -> None:
             "birth_hour": 10,
             "gender": "male",
         },
+        format="json",
     )
     assert "error" not in r_yearly, r_yearly
     assert "runyear" in r_yearly
@@ -239,6 +247,7 @@ def test_liuren_both_modes(monkeypatch: pytest.MonkeyPatch) -> None:
             "window_start": "2026-01-01",
             "window_end": "2027-01-01",
         },
+        format="json",
     )
     assert bad_chart["error_code"] == "validation_error"
 
@@ -255,6 +264,7 @@ def test_fengshui_consolidated_tools_all_variants(
         res = fatebridge.run(
             "fengshui_flying_stars",
             {"scope": scope, **LEGACY_PAYLOADS[key]},
+            format="json",
         )
         assert "error" not in res, (scope, res)
         assert res["status"] == "complete"
@@ -266,6 +276,7 @@ def test_fengshui_consolidated_tools_all_variants(
             "effective_year": 2026,
             **LEGACY_PAYLOADS["xuankong_house_chart"],
         },
+        format="json",
     )
     assert bad_fs["error_code"] == "validation_error"
 
@@ -273,6 +284,7 @@ def test_fengshui_consolidated_tools_all_variants(
         res = fatebridge.run(
             "fengshui_school_analysis",
             {"school": school, **LEGACY_PAYLOADS[school]},
+            format="json",
         )
         assert "error" not in res, (school, res)
         assert res["status"] == "complete"
@@ -280,6 +292,7 @@ def test_fengshui_consolidated_tools_all_variants(
     bad_school = fatebridge.run(
         "fengshui_school_analysis",
         {"school": "jinsuo", **LEGACY_PAYLOADS["bazhai"]},
+        format="json",
     )
     assert bad_school["error_code"] == "validation_error"
 
@@ -302,6 +315,7 @@ def test_western_consolidated_tools_all_variants(
         res = fatebridge.run(
             "western_return",
             {**payload, "return_type": return_type},
+            format="json",
         )
         assert "error" not in res, (return_type, res)
         assert "analysis_context" in res
@@ -309,6 +323,7 @@ def test_western_consolidated_tools_all_variants(
     bad_ret = fatebridge.run(
         "western_return",
         {**_BIRTH_ASTRO, "return_type": "planetary", "orb_limit": 2.0},
+        format="json",
     )
     assert bad_ret["error_code"] == "validation_error"
 
@@ -316,6 +331,7 @@ def test_western_consolidated_tools_all_variants(
         res = fatebridge.run(
             "hellenistic_timing",
             {**_BIRTH_ASTRO, "technique": technique},
+            format="json",
         )
         assert "error" not in res, (technique, res)
         assert "analysis_context" in res
@@ -327,6 +343,7 @@ def test_western_consolidated_tools_all_variants(
             "technique": "profection",
             "firdaria_night_order": "classical_al_biruni",
         },
+        format="json",
     )
     assert bad_hell["error_code"] == "validation_error"
 
@@ -334,6 +351,7 @@ def test_western_consolidated_tools_all_variants(
         res = fatebridge.run(
             "primary_directions",
             {**_BIRTH_ASTRO, "mode": mode},
+            format="json",
         )
         assert "error" not in res, (mode, res)
         assert "current_arc_degrees" in res
@@ -342,6 +360,7 @@ def test_western_consolidated_tools_all_variants(
         res = fatebridge.run(
             "western_progression",
             {**_BIRTH_ASTRO, "technique": technique},
+            format="json",
         )
         assert "error" not in res, (technique, res)
         assert "analysis_context" in res
@@ -359,13 +378,14 @@ def test_western_consolidated_tools_all_variants(
         },
     ]
     for payload in event_cases:
-        res = fatebridge.run("western_event_chart", payload)
+        res = fatebridge.run("western_event_chart", payload, format="json")
         assert "error" not in res, (payload["event_kind"], res)
         assert "analysis_context" in res
 
     bad_evt = fatebridge.run(
         "western_event_chart",
         {**_EVENT_CLOCK, "event_kind": "horary", "topic_id": "marriage"},
+        format="json",
     )
     assert bad_evt["error_code"] == "validation_error"
 
@@ -391,6 +411,7 @@ def test_western_consolidated_tools_all_variants(
         res = fatebridge.run(
             "western_specialized_chart",
             {**natal_only_astro, "chart_kind": chart_kind},
+            format="json",
         )
         assert "error" not in res, (chart_kind, res)
         assert "chart_profile" in res
@@ -398,6 +419,7 @@ def test_western_consolidated_tools_all_variants(
     bad_spec = fatebridge.run(
         "western_specialized_chart",
         {**natal_only_astro, "chart_kind": "hellenistic", "harmonic": 9},
+        format="json",
     )
     assert bad_spec["error_code"] == "validation_error"
 

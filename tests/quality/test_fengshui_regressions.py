@@ -15,6 +15,7 @@ def test_fengshui_assess_reports_cross_layer_year_mismatch() -> None:
             "monthly": {"effective_year": 2024, "solar_month_number": 1},
         },
         fields=["status", "conflicts", "palace_overlay.c"],
+        format="json",
     )
     assert any(
         c.get("type") == "cross_layer_year_mismatch"
@@ -32,6 +33,7 @@ def test_fengshui_flying_stars_date_only_window_uses_analysis_timezone() -> None
             "window_end": "2026-02-04",
         },
         fields=["status", "layers.annual_stars.periods.*.effective_year"],
+        format="json",
     )
     years = [
         p["effective_year"] for p in date_only["layers"]["annual_stars"]["periods"]
@@ -47,11 +49,14 @@ def test_fengshui_flying_stars_moshier_guard_preserved_in_window(
     monkeypatch.setenv("FATEBRIDGE_HOME", str(empty_home))
     t = "2024-02-04T16:27:07.800000+08:00"
     instant = fatebridge.run(
-        "fengshui_flying_stars", {"scope": "annual", "analysis_datetime": t}
+        "fengshui_flying_stars",
+        {"scope": "annual", "analysis_datetime": t},
+        format="json",
     )
     win = fatebridge.run(
         "fengshui_flying_stars",
         {"scope": "annual", "window_start": t, "window_end": t},
+        format="json",
     )
     if instant.get("status") == "partial":
         assert win.get("status") == "partial"
@@ -59,15 +64,20 @@ def test_fengshui_flying_stars_moshier_guard_preserved_in_window(
 
 def test_fengshui_flying_stars_valid_from_replays_inclusively() -> None:
     a = fatebridge.run(
-        "fengshui_flying_stars", {"scope": "annual", "effective_year": 2026}
+        "fengshui_flying_stars",
+        {"scope": "annual", "effective_year": 2026},
+        format="json",
     )
     t = a["layers"]["annual_stars"]["time_context"]["valid_from"]
     b = fatebridge.run(
-        "fengshui_flying_stars", {"scope": "annual", "analysis_datetime": t}
+        "fengshui_flying_stars",
+        {"scope": "annual", "analysis_datetime": t},
+        format="json",
     )
     c = fatebridge.run(
         "fengshui_flying_stars",
         {"scope": "annual", "window_start": t, "window_end": t},
+        format="json",
     )
     if b["layers"]["annual_stars"].get("status") == "partial":
         assert c["layers"]["annual_stars"]["status"] == "partial"
@@ -88,6 +98,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
             "window_start": "2026-02-04",
             "window_end": "2026-02-04",
         },
+        format="json",
     )
     assert yr_win["layers"]["annual_stars"]["window_matched"] is True
 
@@ -97,11 +108,14 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     monkeypatch.setenv("SE_EPHE_PATH", str(empty_home))
     t = "2024-02-04T16:27:07.800000+08:00"
     instant = fatebridge.run(
-        "fengshui_flying_stars", {"scope": "monthly", "analysis_datetime": t}
+        "fengshui_flying_stars",
+        {"scope": "monthly", "analysis_datetime": t},
+        format="json",
     )
     win = fatebridge.run(
         "fengshui_flying_stars",
         {"scope": "monthly", "window_start": t, "window_end": t},
+        format="json",
     )
     if instant["layers"]["monthly_stars"].get("status") == "partial":
         assert win["layers"]["monthly_stars"].get("status") == "partial"
@@ -110,11 +124,14 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     t1 = "2024-02-04T16:27:07.900000+08:00"
     for scope, key in (("annual", "annual_stars"), ("monthly", "monthly_stars")):
         inst = fatebridge.run(
-            "fengshui_flying_stars", {"scope": scope, "analysis_datetime": t0}
+            "fengshui_flying_stars",
+            {"scope": scope, "analysis_datetime": t0},
+            format="json",
         )
         span = fatebridge.run(
             "fengshui_flying_stars",
             {"scope": scope, "window_start": t0, "window_end": t1},
+            format="json",
         )
         if inst["layers"][key].get("status") == "partial":
             assert span["layers"][key].get("status") == "partial"
@@ -127,6 +144,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
             "window_start": "2026-02-04",
             "window_end": "2026-02-04T03:00:00+08:00",
         },
+        format="json",
     )
     assert "error_code" not in mixed_ok
 
@@ -138,6 +156,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
             "window_start": "2026-02-04T03:00:00+08:00",
             "window_end": "2026-02-03",
         },
+        format="json",
     )
     assert mixed_rev["error_code"] == "validation_error"
     assert mixed_rev["issues"][0]["code"] == "invalid_time_window"
@@ -150,6 +169,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
             "window_start": "0001-01-01",
             "window_end": "0001-01-02",
         },
+        format="json",
     )
     assert low_yr["error_code"] == "validation_error"
     assert low_yr["status_code"] == 422
@@ -162,6 +182,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
             "window_start": "2200-01-01",
             "window_end": "2200-01-02",
         },
+        format="json",
     )
     assert high_yr["error_code"] == "validation_error"
     assert high_yr["issues"][0]["code"] == "time_window_out_of_range"
@@ -174,6 +195,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
             "window_start": "0001-01-01T00:00:00+08:00",
             "window_end": "0001-01-02T00:00:00+08:00",
         },
+        format="json",
     )
     assert low_dt["error_code"] == "validation_error"
     assert low_dt["status_code"] == 422
@@ -186,6 +208,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
             "window_start": "2200-01-01T00:00:00+08:00",
             "window_end": "2200-01-02T00:00:00+08:00",
         },
+        format="json",
     )
     assert high_dt["error_code"] == "validation_error"
     assert high_dt["issues"][0]["code"] == "time_window_out_of_range"
@@ -198,6 +221,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
                 "window_start": "2024-02-04T16:27:02+08:00",
                 "window_end": "2024-02-04T16:27:07.800000+08:00",
             },
+            format="json",
         )
         assert edge_span["layers"][key].get("status") == "partial", (scope, edge_span)
 
@@ -213,6 +237,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
                 "window_start": ws,
                 "window_end": we,
             },
+            format="json",
         )
         assert "error_code" not in edge_ok, (ws, we, edge_ok)
 
@@ -224,6 +249,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
             "window_end": "2024-02-04T16:27:07.800000+08:00",
         },
         fields=["status", "layers.annual_stars.periods.*.effective_year"],
+        format="json",
     )
     assert "error_code" not in ann_multi, ann_multi
     assert ann_multi["status"] == "partial"
@@ -236,6 +262,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
             "window_start": "2022-01-01",
             "window_end": "2024-02-04T16:27:07.800000+08:00",
         },
+        format="json",
     )
     assert mon_multi["status"] == "partial"
     assert len(mon_multi["layers"]["monthly_stars"]["periods"]) == 26
@@ -252,6 +279,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
                 "window_start": ws,
                 "window_end": we,
             },
+            format="json",
         )
         assert oor["error_code"] == "validation_error", (ws, we, oor)
         assert oor["status_code"] == 422
@@ -265,6 +293,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
             "window_start": "1974-03-01",
             "window_end": "2024-02-29",
         },
+        format="json",
     )
     assert "error_code" not in fifty, fifty
     assert len(fifty["layers"]["annual_stars"]["periods"]) == 51
@@ -274,6 +303,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     cand_ann = fatebridge.run(
         "fengshui_flying_stars",
         {"scope": "annual", "analysis_datetime": "2024-02-04T16:27:07.800000+08:00"},
+        format="json",
     )
     c_intervals = cand_ann["layers"]["annual_stars"]["time_context"][
         "candidate_year_intervals"
@@ -281,7 +311,9 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     assert c_intervals, cand_ann
     t_vf = c_intervals[-1]["valid_from"]
     replay = fatebridge.run(
-        "fengshui_flying_stars", {"scope": "annual", "analysis_datetime": t_vf}
+        "fengshui_flying_stars",
+        {"scope": "annual", "analysis_datetime": t_vf},
+        format="json",
     )
     r_ctx = replay["layers"]["annual_stars"]["time_context"]
     assert r_ctx.get("provisional_effective_year", r_ctx.get("effective_year")) == (
@@ -289,7 +321,9 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     )
     t_prev = (datetime.fromisoformat(t_vf) - timedelta(microseconds=1)).isoformat()
     replay_prev = fatebridge.run(
-        "fengshui_flying_stars", {"scope": "annual", "analysis_datetime": t_prev}
+        "fengshui_flying_stars",
+        {"scope": "annual", "analysis_datetime": t_prev},
+        format="json",
     )
     p_ctx = replay_prev["layers"]["annual_stars"]["time_context"]
     assert p_ctx.get("provisional_effective_year", p_ctx.get("effective_year")) == (
@@ -299,6 +333,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     cand_mon = fatebridge.run(
         "fengshui_flying_stars",
         {"scope": "monthly", "analysis_datetime": "2024-02-04T16:27:07.800000+08:00"},
+        format="json",
     )
     cm_intervals = cand_mon["layers"]["monthly_stars"]["time_context"][
         "candidate_months"
@@ -306,7 +341,9 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     assert cm_intervals, cand_mon
     tm_vf = cm_intervals[-1]["valid_from"]
     m_rep = fatebridge.run(
-        "fengshui_flying_stars", {"scope": "monthly", "analysis_datetime": tm_vf}
+        "fengshui_flying_stars",
+        {"scope": "monthly", "analysis_datetime": tm_vf},
+        format="json",
     )
     mr_ctx = m_rep["layers"]["monthly_stars"]["time_context"]
     assert (
@@ -321,7 +358,9 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
     )
     tm_prev = (datetime.fromisoformat(tm_vf) - timedelta(microseconds=1)).isoformat()
     m_prev = fatebridge.run(
-        "fengshui_flying_stars", {"scope": "monthly", "analysis_datetime": tm_prev}
+        "fengshui_flying_stars",
+        {"scope": "monthly", "analysis_datetime": tm_prev},
+        format="json",
     )
     mp_ctx = m_prev["layers"]["monthly_stars"]["time_context"]
     assert (
@@ -345,6 +384,7 @@ def test_fengshui_monthly_moshier_guard_and_localized_effective_year_window(
                     "window_start": f"2026-02-04{sep}17:00:00",
                     "window_end": "2026-02-04",
                 },
+                format="json",
             )
             assert "error_code" not in naive_mix, (scope, sep, naive_mix)
             assert naive_mix["layers"][key]["periods"], (scope, sep, naive_mix)
@@ -360,6 +400,7 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
                 "window_end": "2026-02-04",
             },
         },
+        format="json",
     )
     explicit = fatebridge.run(
         "fengshui_assess",
@@ -371,6 +412,7 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
                 "window_end": "2026-02-04",
             },
         },
+        format="json",
     )
     assert "error_code" not in inherited, inherited
     assert "error_code" not in explicit, explicit
@@ -389,6 +431,7 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
                 "window_end": "2025-10-25",
             },
         },
+        format="json",
     )
     beirut_exp = fatebridge.run(
         "fengshui_assess",
@@ -399,6 +442,7 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
                 "window_end": "2025-10-25T23:59:59.999999+02:00",
             },
         },
+        format="json",
     )
     assert "error_code" not in beirut, beirut
     assert "error_code" not in beirut_exp, beirut_exp
@@ -417,6 +461,7 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
                 "window_end": "2010-03-04",
             },
         },
+        format="json",
     )
     assert "error_code" not in casey, casey
     assert len(casey["layers"]["monthly_stars"]["periods"]) == 1
@@ -430,6 +475,7 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
                 "window_start": "1919-03-31",
                 "window_end": "1919-03-31T04:45:00Z",
             },
+            format="json",
         )
         assert "error_code" not in tor, (scope, tor)
         assert len(tor["layers"][key]["periods"]) == 1, (scope, tor)
@@ -439,7 +485,9 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
         "window_start": "2021-01-31T23:00:00",
         "window_end": "2024-02-28T01:00:00Z",
     }
-    ny_fs = fatebridge.run("fengshui_flying_stars", {"scope": "monthly", **ny_38})
+    ny_fs = fatebridge.run(
+        "fengshui_flying_stars", {"scope": "monthly", **ny_38}, format="json"
+    )
     assert ny_fs["error_code"] == "validation_error", ny_fs
     assert ny_fs["status_code"] == 422, ny_fs
     assert ny_fs["issues"][0]["code"] == "time_window_too_wide", ny_fs
@@ -452,6 +500,7 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
                 "window_end": "2024-02-28T01:00:00Z",
             },
         },
+        format="json",
     )
     assert ny_as["error_code"] == "validation_error", ny_as
     assert ny_as["status_code"] == 422, ny_as
@@ -464,6 +513,7 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
             "window_start": "1968-01-01T00:00:00+11:00",
             "window_end": "1970-12-31",
         },
+        format="json",
     )
     assert "error_code" not in kw_fs, kw_fs
     kw_as = fatebridge.run(
@@ -475,6 +525,7 @@ def test_fengshui_assess_inherits_parent_timezone_into_monthly_window() -> None:
                 "window_end": "1970-12-31",
             },
         },
+        format="json",
     )
     assert "error_code" not in kw_as, kw_as
 
@@ -511,6 +562,7 @@ def test_fengshui_assess_nested_occupant_ignores_default_ny_timezone() -> None:
             },
         },
         defaults={"birth_timezone": "America/New_York"},
+        format="json",
     )
     assert res["results"][0]["ok"] is True, res
     fs = res["results"][0]["result"]

@@ -29,6 +29,7 @@ def test_antimeridian_true_solar_time_preserves_calendar_day() -> None:
             "use_true_solar_time": True,
             "gender": "male",
         },
+        format="json",
     )
     assert "error" not in chart
     assert chart["person_info"]["normalized_birth_datetime"].startswith(
@@ -53,6 +54,7 @@ def test_date_window_search_domain_boundaries_and_dst() -> None:
             "end_date": "2024-05-02",
             "western": {"planet_in_sign": {"south_node": ["libra"]}},
         },
+        format="json",
     )
     assert "error" not in sn
     assert sn["returned_count"] >= 1
@@ -65,6 +67,7 @@ def test_date_window_search_domain_boundaries_and_dst() -> None:
             "granularity": "hour",
             "almanac": {"hour_branch_in": ["zi"]},
         },
+        format="json",
     )
     row_23 = next(
         r
@@ -83,6 +86,7 @@ def test_date_window_search_domain_boundaries_and_dst() -> None:
             "reference_clock": "20:00:00",
             "almanac": {"day_branch_in": ["xu"]},
         },
+        format="json",
     )
     assert day_20["matches"][0]["almanac"]["month_branch"] == "寅"
     assert day_20["matches"][0]["almanac"]["jianchu"] == "cheng"
@@ -95,6 +99,7 @@ def test_date_window_search_domain_boundaries_and_dst() -> None:
             "granularity": "hour",
             "almanac": {"month_branch_in": ["yin"]},
         },
+        format="json",
     )
     assert hour_yin["returned_count"] == 7
 
@@ -107,6 +112,7 @@ def test_date_window_search_domain_boundaries_and_dst() -> None:
             "granularity": "hour",
             "western": {"planet_in_sign": {"sun": ["pisces"]}},
         },
+        format="json",
     )
     dts = [row["datetime_local"] for row in dst_gap["matches"]]
     assert len(dts) == 23
@@ -119,6 +125,7 @@ def test_date_window_search_domain_boundaries_and_dst() -> None:
             "end_date": "2024-05-02",
             "almanac": {"lunar_month": True},
         },
+        format="json",
     )
     assert "error" in bool_err
 
@@ -138,6 +145,7 @@ def test_cross_tradition_timeline_firdaria_ziwei_prebirth_and_dst_window() -> No
             "window_end": "2026-12-31",
             "traditions": ["western"],
         },
+        format="json",
     )
     kinds = {ev["event_kind"] for ev in win_tl["events"]}
     assert "firdaria_major" in kinds
@@ -158,6 +166,7 @@ def test_cross_tradition_timeline_firdaria_ziwei_prebirth_and_dst_window() -> No
             "window_end": "1996-12-31",
             "traditions": ["ziwei"],
         },
+        format="json",
     )
     assert "error" not in prebirth_zw
     assert prebirth_zw["unavailable_traditions"][0]["reason"] == "window_precedes_birth"
@@ -177,6 +186,7 @@ def test_cross_tradition_timeline_firdaria_ziwei_prebirth_and_dst_window() -> No
             "window_end": "2026-12-31",
             "traditions": ["western"],
         },
+        format="json",
     )
     assert "error" not in dst_sydney
 
@@ -195,6 +205,7 @@ def test_bazi_timing_unknown_gender_with_window() -> None:
                 "scope": scope,
                 "analysis_year": 2025,
             },
+            format="json",
         )
         assert "error" not in res, (scope, res)
 
@@ -217,6 +228,7 @@ def test_vedic_compatibility_dst_noon_and_ambiguous_pada() -> None:
             "person2_birth_timezone": "Asia/Kolkata",
             "person2_gender": "female",
         },
+        format="json",
     )
     assert "error" not in dst_res
 
@@ -236,6 +248,7 @@ def test_vedic_compatibility_dst_noon_and_ambiguous_pada() -> None:
             "person2_birth_timezone": "UTC",
             "person2_gender": "female",
         },
+        format="json",
     )
     assert pada_res["status"] == "partial"
     assert len(pada_res["candidates"]) >= 2
@@ -260,6 +273,7 @@ def test_rectification_dst_and_polar_latitudes() -> None:
             "birth_time_window": ["00:30", "02:30"],
             "traditions": ["bazi", "vedic", "ziwei"],
         },
+        format="json",
     )
     assert "error" not in fall_back
 
@@ -278,6 +292,7 @@ def test_rectification_dst_and_polar_latitudes() -> None:
             "use_true_solar_time": False,
         },
         include=["candidates"],
+        format="json",
     )
     chou = next(c for c in spring_gap["candidates"] if c["slot_id"] == "02:00")
     yin = next(c for c in spring_gap["candidates"] if c["slot_id"] == "04:00")
@@ -296,6 +311,7 @@ def test_rectification_dst_and_polar_latitudes() -> None:
             "end_hour": 14,
             "traditions": ["western"],
         },
+        format="json",
     )
     assert "error" not in tromso
 
@@ -313,6 +329,7 @@ def test_rectification_dst_and_polar_latitudes() -> None:
             "traditions": ["vedic"],
         },
         include=["candidates"],
+        format="json",
     )
     assert pole_vedic["status"] == "partial"
     assert pole_vedic["candidates"][0]["vedic"]["rising_nakshatra"] is None
@@ -329,6 +346,7 @@ def test_human_design_mixed_subtype_invariant_null() -> None:
             "birth_time_unknown": True,
             "birth_timezone": "UTC",
         },
+        format="json",
     )
     assert hd["bodygraph"]["type"] is None
     assert hd["bodygraph"]["subtype"] is None
@@ -346,6 +364,7 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
             "birth_longitude": -74.0,
             "birth_latitude": 40.71,
         },
+        format="json",
     )
     assert gap_err["error_code"] == "validation_error"
 
@@ -363,6 +382,7 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
             "analysis_month": 6,
             "analysis_day": 15,
         },
+        format="json",
     )
     assert "error" not in tr
 
@@ -378,6 +398,7 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
             "use_true_solar_time": True,
             "gender": "male",
         },
+        format="json",
     )
     assert urumqi["status"] == "partial"
     assert len(urumqi["birth_time_window_candidates"]) == 2
@@ -397,6 +418,7 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
             "use_true_solar_time": False,
             "gender": "male",
         },
+        format="json",
     )
     assert lichun["status"] == "partial"
     year_pillars = {
@@ -415,6 +437,7 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
             "birth_timezone": "America/New_York",
             "gender": "male",
         },
+        format="json",
     )
     assert zw_dst["status"] == "partial"
 
@@ -428,6 +451,7 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
             "day_divide": "forward",
             "gender": "male",
         },
+        format="json",
     )
     assert zw_2100["status"] == "partial"
     assert "late_zi" in zw_2100["coverage"]["out_of_lunar_range_slots"]
@@ -445,5 +469,6 @@ def test_dst_gap_unknown_window_and_eastern_tst_solar_term_honesty() -> None:
             "use_true_solar_time": True,
             "gender": "male",
         },
+        format="json",
     )
     assert zw_1900["error_code"] == "validation_error"

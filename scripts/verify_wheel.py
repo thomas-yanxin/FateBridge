@@ -93,11 +93,33 @@ def run_installed_smoke(forbid_path: Path | None) -> None:
         assert openapi.status_code == 200, openapi.text
         assert openapi.json()["info"]["version"] == __version__
 
+        md_response = client.post(
+            "/api/bazi/birth-chart",
+            params={
+                "fields": ["day_master", "run_metadata"],
+                "include": ["audit"],
+            },
+            json={
+                "birth_year": 1990,
+                "birth_month": 5,
+                "birth_day": 15,
+                "birth_hour": 10,
+                "birth_minute": 30,
+                "gender": "male",
+                "birth_place": "北京",
+                "birth_timezone": "Asia/Shanghai",
+            },
+        )
+        assert md_response.status_code == 200, md_response.text
+        assert md_response.headers["content-type"].startswith("text/markdown")
+        assert "日主" in md_response.text
+
         response = client.post(
             "/api/bazi/birth-chart",
             params={
                 "fields": ["day_master", "run_metadata"],
                 "include": ["audit"],
+                "format": "json",
             },
             json={
                 "birth_year": 1990,

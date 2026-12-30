@@ -48,6 +48,7 @@ def _probe_suzhan(
         "context": ctx,
         "subjects": {"s": subject},
         "hoist_shared": False,
+        "format": "json",
         "calls": [
             {
                 "tool": "suzhan",
@@ -76,11 +77,14 @@ def test_overseas_lunar_prc_alias_window_equivalence_and_isolation() -> None:
         "gender": "male",
         "birth_timezone": "Asia/Shanghai",
     }
-    r_sh = fatebridge.run("bazi_birth_chart", base_sh, fields=["four_pillars.day"])
+    r_sh = fatebridge.run(
+        "bazi_birth_chart", base_sh, fields=["four_pillars.day"], format="json"
+    )
     r_prc = fatebridge.run(
         "bazi_birth_chart",
         {**base_sh, "birth_timezone": "PRC"},
         fields=["four_pillars.day"],
+        format="json",
     )
     assert r_sh["four_pillars"]["day"] == r_prc["four_pillars"]["day"]
 
@@ -97,6 +101,7 @@ def test_overseas_lunar_prc_alias_window_equivalence_and_isolation() -> None:
             "birth_timezone": "America/New_York",
         },
         fields=["four_pillars.day"],
+        format="json",
     )
     for window in (["20:30", "20:30"], ["20:30", "20:31"]):
         ny_win = fatebridge.run(
@@ -111,6 +116,7 @@ def test_overseas_lunar_prc_alias_window_equivalence_and_isolation() -> None:
                 "birth_timezone": "America/New_York",
             },
             fields=["four_pillars.day"],
+            format="json",
         )
         assert ny_exact["four_pillars"]["day"] == ny_win["four_pillars"]["day"]
 
@@ -134,6 +140,7 @@ def test_overseas_lunar_prc_alias_window_equivalence_and_isolation() -> None:
             },
         ],
         subjects={"amb": amb_subj},
+        format="json",
     )
     assert mixed_batch["results"][0]["ok"] is True
     assert mixed_batch["results"][1]["ok"] is True
@@ -154,6 +161,7 @@ def test_overseas_lunar_prc_alias_window_equivalence_and_isolation() -> None:
             }
         },
         defaults={"birth_time_window": ["10:30", "11:30"]},
+        format="json",
     )
     assert def_batch["results"][0]["ok"] is False
     assert (
@@ -173,6 +181,7 @@ def test_overseas_lunar_prc_alias_window_equivalence_and_isolation() -> None:
             "birth_timezone": "America/New_York",
             "gender": "male",
         },
+        format="json",
     )
     assert dst_gap["error_code"] == "validation_error"
     assert dst_gap["issues"][0]["code"] == "nonexistent_overseas_lunar_clock"

@@ -56,6 +56,7 @@ def test_workflow_lunar_to_solar_batch_piping_and_leap_ambiguity() -> None:
                 },
             },
         ],
+        format="json",
     )
     assert piped_batch["status"] == "ok", piped_batch
     assert piped_batch["failed"] == 0
@@ -68,6 +69,7 @@ def test_workflow_lunar_to_solar_batch_piping_and_leap_ambiguity() -> None:
     ambiguous = fatebridge.run(
         "lunar_to_solar",
         {"lunar_year": 2023, "lunar_month": 2, "lunar_day": 15},
+        format="json",
     )
     assert ambiguous["status"] == "partial"
     assert ambiguous["leap_month_ambiguous"] is True
@@ -105,6 +107,7 @@ def test_workflow_cross_tradition_unknown_birth_time_never_fabricates_noon() -> 
             {"id": "vedic", "tool": "vedic_chart", "subject": "client"},
             {"id": "hd", "tool": "human_design", "subject": "client"},
         ],
+        format="json",
     )
     assert res["status"] == "ok", res
     assert res["succeeded"] == 5
@@ -154,6 +157,7 @@ def test_workflow_birth_time_rectification_and_event_hits() -> None:
             ],
         },
         include=["candidates"],
+        format="json",
     )
     assert out["status"] == "complete"
     assert [c["slot_id"] for c in out["candidates"]] == [
@@ -188,6 +192,7 @@ def test_workflow_almanac_window_structured_filtering() -> None:
             "exclude_clash_branches": ["zi"],
             "jianchu_in": ["jian", "chu", "man", "ding", "cheng", "kai"],
         },
+        format="json",
     )
     assert out["status"] == "complete"
     assert out["scanned_days_count"] == 10
@@ -233,6 +238,7 @@ def test_workflow_extended_compatibility_via_shared_subjects_batch() -> None:
                 },
             },
         ],
+        format="json",
     )
     assert res["status"] == "ok", res
     assert res["succeeded"] == 3
@@ -260,6 +266,7 @@ def test_workflow_cross_tradition_timeline_alignment() -> None:
             "window_end": "2026-12-31",
             "traditions": ["bazi", "ziwei", "western", "vedic"],
         },
+        format="json",
     )
     assert out["status"] == "complete"
     assert out["events"]
@@ -315,6 +322,7 @@ def test_workflow_batch_shared_context_safety_and_geocentric_unknown_time() -> N
             {"id": "astro_unk", "tool": "astrology_chart", "subject": "unk_tz_only"},
             {"id": "transit_unk", "tool": "transit_chart", "subject": "unk_tz_only"},
         ],
+        format="json",
     )
     assert res["status"] == "ok", res
     assert res["failed"] == 0
@@ -336,6 +344,7 @@ def test_workflow_batch_shared_context_safety_and_geocentric_unknown_time() -> N
             "outer_birth_time_unknown": True,
             "outer_birth_timezone": "UTC",
         },
+        format="json",
     )
     assert rel["status"] == "partial"
     assert rel["relationship_profile"]["mode_status"] == "partial_birth_time_unknown"
@@ -352,6 +361,7 @@ def test_workflow_batch_shared_context_safety_and_geocentric_unknown_time() -> N
             "outer_birth_time_unknown": True,
             "outer_birth_timezone": "UTC",
         },
+        format="json",
     )
     assert comp["status"] == "partial"
     assert comp["chart"]["angles"] is None
@@ -366,6 +376,7 @@ def test_workflow_batch_shared_context_safety_and_geocentric_unknown_time() -> N
             "outer_birth_time_unknown": True,
             "outer_birth_timezone": "UTC",
         },
+        format="json",
     )
     assert err["error_code"] == "validation_error"
     assert err["issues"][0]["code"] == "missing_coordinates"

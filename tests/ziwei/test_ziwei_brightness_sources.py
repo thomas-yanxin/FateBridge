@@ -59,6 +59,7 @@ def test_explicit_iztro_brightness_matches_the_published_cells(
             arguments | {"brightness_source": selector},
             include=["audit", "palaces"],
             as_of="2026-12-15T13:00:00Z",
+            format="json",
         )
         palace = next(row for row in chart["palaces"] if row["palace_branch"] == "酉")
         observed_star = next(

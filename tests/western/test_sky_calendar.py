@@ -22,6 +22,7 @@ def test_sky_calendar_2026_eclipses_equinox_and_mercury_station(
             "timezone": "Asia/Shanghai",
         },
         include=["audit"],
+        format="json",
     )
     events = out["events"]
     assert events == sorted(events, key=lambda ev: ev["at_utc"])
@@ -59,6 +60,7 @@ def test_sky_calendar_2026_eclipses_equinox_and_mercury_station(
     solar_terms = fatebridge.run(
         "solar_terms_for_year",
         {"analysis_year": 2026, "analysis_timezone": "UTC", "jieqis": ["春分"]},
+        format="json",
     )
     spring_dt = datetime.fromisoformat(
         solar_terms["solar_terms"][0]["datetime_with_offset"]
@@ -83,6 +85,7 @@ def test_sky_calendar_filters_sidereal_and_byte_budget() -> None:
             "end_date": "2026-03-31",
             "timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     byte_len = len(
         json.dumps(march_default, ensure_ascii=False, separators=(",", ":")).encode(
@@ -98,6 +101,7 @@ def test_sky_calendar_filters_sidereal_and_byte_budget() -> None:
             "end_date": "2026-03-31",
             "event_types": ["lunation"],
         },
+        format="json",
     )
     assert only_lun["events"]
     assert all(e["event_type"] == "lunation" for e in only_lun["events"])
@@ -110,6 +114,7 @@ def test_sky_calendar_filters_sidereal_and_byte_budget() -> None:
             "event_types": ["mundane_aspect"],
             "include_lunar_aspects": False,
         },
+        format="json",
     )
     with_moon_aspects = fatebridge.run(
         "sky_calendar",
@@ -119,6 +124,7 @@ def test_sky_calendar_filters_sidereal_and_byte_budget() -> None:
             "event_types": ["mundane_aspect"],
             "include_lunar_aspects": True,
         },
+        format="json",
     )
     assert len(with_moon_aspects["events"]) > len(no_moon_aspects["events"])
     assert all(
@@ -134,6 +140,7 @@ def test_sky_calendar_filters_sidereal_and_byte_budget() -> None:
             "bodies": ["sun"],
             "zodiac_type": "tropical",
         },
+        format="json",
     )
     sid_ing = fatebridge.run(
         "sky_calendar",
@@ -144,6 +151,7 @@ def test_sky_calendar_filters_sidereal_and_byte_budget() -> None:
             "bodies": ["sun"],
             "zodiac_type": "sidereal",
         },
+        format="json",
     )
     assert trop_ing["events"][0]["to_sign"] == "aries"
     assert sid_ing["events"][0]["to_sign"] == "pisces"
@@ -151,6 +159,7 @@ def test_sky_calendar_filters_sidereal_and_byte_budget() -> None:
     too_wide = fatebridge.run(
         "sky_calendar",
         {"start_date": "2026-01-01", "end_date": "2027-06-01"},
+        format="json",
     )
     assert too_wide["error_code"] == "validation_error"
     assert too_wide["issues"][0]["code"] == "time_window_too_wide"

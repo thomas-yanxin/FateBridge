@@ -218,7 +218,8 @@ def test_taiyi_evidence_across_real_transports(
     response = TestClient(api.app).post(
         route,
         json=payload,
-        params=[("as_of", options["as_of"])] + [("fields", f) for f in fields],
+        params=[("as_of", options["as_of"]), ("format", "json")]
+        + [("fields", f) for f in fields],
     )
     assert response.status_code == 200, response.text
 
@@ -242,7 +243,7 @@ def test_taiyi_evidence_across_real_transports(
             "--" + name.replace("_", "-"),
             json.dumps(value) if isinstance(value, dict) else str(value),
         ]
-    args += ["--as-of", options["as_of"], "--fields", *fields]
+    args += ["--as-of", options["as_of"], "--fields", *fields, "--format", "json"]
     capsys.readouterr()
     status = run(args)
     cli = json.loads(capsys.readouterr().out)

@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from pydantic.warnings import UnsupportedFieldAttributeWarning
@@ -45,6 +45,10 @@ from fatebridge import __version__ as APP_VERSION  # noqa: E402
 from fatebridge.core.ephemeris_runtime import configure_ephemeris_path  # noqa: E402
 
 configure_ephemeris_path()
+from fatebridge.application.delivery_flags import (  # noqa: E402
+    FORMAT_FLAG_DESC,
+    OutputFormat,
+)
 from fatebridge.application.discovery import (  # noqa: E402
     DiscoveryDetail,
     discover_specs,
@@ -234,7 +238,10 @@ class FateBridgeApi(FastAPI):
                 )
                 responses["200"] = {
                     "description": "Successful Response",
-                    "content": {"application/json": {"schema": root_schema}},
+                    "content": {
+                        "text/markdown": {"schema": {"type": "string"}},
+                        "application/json": {"schema": root_schema},
+                    },
                 }
                 del out_defs, root_schema
             for code in route_meta.error_status_codes:
@@ -583,7 +590,8 @@ async def _execute_service(
     include: list[str] | None = None,
     fields: list[str] | None = None,
     as_of: str | None = None,
-) -> ServiceResult:
+    output_format: OutputFormat = "markdown",
+) -> ServiceResult | str:
     outcome = await run_in_threadpool(
         run_tool,
         spec,
@@ -591,12 +599,22 @@ async def _execute_service(
         include=include,
         fields=fields,
         as_of=as_of,
+        output_format=output_format,
         executor=execute_with_receipt,
     )
     if outcome.failed:
         raise HTTPException(
             status_code=outcome.status_code,
             detail=_build_error_detail(outcome.payload),
+        )
+    if output_format == "markdown":
+        from fatebridge.application.rendering import render_tool_output
+
+        return render_tool_output(
+            spec.name,
+            outcome.payload,
+            include=include,
+            fields=fields,
         )
     return outcome.payload
 
@@ -638,12 +656,13 @@ app.router.routes.append(
 
 @app.get(
     "/api/tools",
+    response_model=None,
     description=(
-        "Machine-readable capability manifest for agents.\n\n"
+        "Capability manifest for agents and humans.\n\n"
         "Returns the same self-describing record as `fatebridge discover` for every\n"
-        "catalog tool — 2D intent×tradition routing index, parameters, types, surfaces,\n"
-        "family — so an agent can enumerate capabilities and call conventions without\n"
-        "scraping Markdown docs. Derived from the central ToolSpec catalog."
+        "catalog tool (2D intent x tradition routing index, parameters, types, surfaces,\n"
+        "and family). Returns compact text/markdown by default; pass `?format=json` for\n"
+        "raw canonical JSON. Derived from the central ToolSpec catalog."
     ),
 )
 async def list_tools(
@@ -656,8 +675,9 @@ async def list_tools(
     tools: Annotated[list[str] | None, Query()] = None,
     detail: DiscoveryDetail | None = None,
     include_output_schema: bool = False,
+    format: Annotated[OutputFormat, Query(description=FORMAT_FLAG_DESC)] = "markdown",
     _: None = Depends(DISCOVER_QUERY_GUARD),
-) -> ServiceResult:
+) -> ServiceResult | Response:
     normalized_tools: list[str] | str | None
     if tools is None:
         normalized_tools = None
@@ -667,7 +687,7 @@ async def list_tools(
         ]
         normalized_tools = flattened or ""
     try:
-        return await run_in_threadpool(
+        payload = await run_in_threadpool(
             discover_specs,
             exposed_rest_specs,
             family=family,
@@ -684,6 +704,14 @@ async def list_tools(
         raise HTTPException(
             status_code=exception.status_code, detail=exception.as_result()
         ) from exception
+    if format == "markdown":
+        from fatebridge.application.rendering import render_discovery_output
+
+        return Response(
+            content=render_discovery_output(payload).encode("utf-8"),
+            media_type="text/markdown; charset=utf-8",
+        )
+    return payload
 
 
 def main() -> None:

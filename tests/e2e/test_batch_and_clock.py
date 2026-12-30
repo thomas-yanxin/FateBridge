@@ -151,6 +151,7 @@ async def test_batch_four_level_precedence_across_surfaces(
         context=batch_payload["context"],
         defaults=batch_payload["defaults"],
         as_of=batch_payload["as_of"],
+        format="json",
     )
     assert py_batch["status"] == "ok"
     assert py_batch["succeeded"] == 4
@@ -408,6 +409,7 @@ async def test_batch_per_call_delivery_partial_error_and_stop_on_error(
         subjects=stop_first_payload["subjects"],
         as_of=e2e_as_of,
         stop_on_error=True,
+        format="json",
     )
     for out_payload in (
         rest_first.payload,
@@ -448,11 +450,11 @@ async def test_batch_max_calls_boundary_64_pass_vs_65_fail_422(
         assert surface_out.ok and surface_out.payload["status"] == "ok"
         assert surface_out.payload["succeeded"] == 64
 
-    py_ok = fatebridge.batch(calls_64, as_of=e2e_as_of)
+    py_ok = fatebridge.batch(calls_64, as_of=e2e_as_of, format="json")
     assert py_ok["status"] == "ok" and py_ok["succeeded"] == 64
 
     for bad_payload in (empty_payload, err_payload):
-        py_err = fatebridge.batch(bad_payload["calls"], as_of=e2e_as_of)
+        py_err = fatebridge.batch(bad_payload["calls"], as_of=e2e_as_of, format="json")
         assert py_err.get("status_code") == 422
         assert py_err.get("error_code") == "validation_error"
         py_issues = extract_error_issues(py_err)
@@ -845,6 +847,7 @@ def test_batch_subcall_clock_dedup_and_no_wall_clock_leak() -> None:
         ],
         subjects=subjects,
         context=context,
+        format="json",
     )
     assert no_root_as_of["status"] == "ok"
     assert "as_of" not in no_root_as_of
@@ -863,6 +866,7 @@ def test_batch_subcall_clock_dedup_and_no_wall_clock_leak() -> None:
         subjects=subjects,
         context=context,
         as_of="2026-06-15T12:00:15+08:00",
+        format="json",
     )
     assert matching_root["status"] == "ok"
     assert matching_root["as_of"] == "2026-06-15T04:00:15Z"
@@ -880,5 +884,6 @@ def test_batch_subcall_clock_dedup_and_no_wall_clock_leak() -> None:
         subjects=subjects,
         context=context,
         as_of="2026-06-15T12:00:15+00:99",
+        format="json",
     )
     assert invalid_offset["error_code"] == "validation_error"

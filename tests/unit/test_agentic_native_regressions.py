@@ -37,6 +37,7 @@ def test_dimension1_self_healing_errors_and_shortcuts(
             "birth_place": "北京",
             "analysis_year": 2026,
         },
+        format="json",
     )
     assert unk["error_code"] == "validation_error"
     assert unk["issues"][0]["code"] == "birth_time_unknown_unsupported"
@@ -50,6 +51,7 @@ def test_dimension1_self_healing_errors_and_shortcuts(
             "birth_place": "北京",
             "gender": "male",
         },
+        format="json",
     )
     assert win["issues"][0]["code"] == "birth_time_window_unsupported"
 
@@ -59,9 +61,7 @@ def test_dimension1_self_healing_errors_and_shortcuts(
                 "bazi_birth_chart", {"birth_date": "1990-05-15"}, raise_on_error=False
             )
             assert res.is_error
-            assert "run_calculation" in json.dumps(
-                res.structured_content, ensure_ascii=False
-            )
+            assert "run_calculation" in res.content[0].text
 
     asyncio.run(check_mcp_redirect())
 
@@ -73,11 +73,17 @@ def test_dimension1_self_healing_errors_and_shortcuts(
     )
     client = TestClient(api.app)
     r_csv = client.get(
-        "/api/tools", params={"tools": "qimen,liuren", "detail": "summary"}
+        "/api/tools",
+        params={"tools": "qimen,liuren", "detail": "summary", "format": "json"},
     )
     r_rep = client.get(
         "/api/tools",
-        params=[("tools", "qimen"), ("tools", "liuren"), ("detail", "summary")],
+        params=[
+            ("tools", "qimen"),
+            ("tools", "liuren"),
+            ("detail", "summary"),
+            ("format", "json"),
+        ],
     )
     assert r_csv.status_code == 200 and r_rep.status_code == 200
     assert [t["tool"] for t in r_csv.json()["tools"]] == ["qimen", "liuren"]
@@ -170,6 +176,7 @@ def test_dimension1_self_healing_errors_and_shortcuts(
             },
         ],
         hoist_shared=False,
+        format="json",
     )
     assert "shared" not in b_res
     by_id = {row["id"]: row for row in b_res["results"]}
@@ -194,6 +201,7 @@ def test_dimension1_self_healing_errors_and_shortcuts(
             },
         ],
         stop_on_error=True,
+        format="json",
     )
     assert stopped["skipped"] == 1
 
@@ -207,6 +215,7 @@ def test_dimension2_context_hygiene_and_domain_contracts() -> None:
             "birth_place": "北京",
             "gender": "male",
         },
+        format="json",
     )
     views = out["run_metadata"]["omitted_views"]
     assert isinstance(views, dict) and views
@@ -224,18 +233,22 @@ def test_dimension2_context_hygiene_and_domain_contracts() -> None:
             "gender": "male",
         },
         fields=["four_pillars"],
+        format="json",
     )
     assert projected["run_metadata"]["result_status"] == "partial"
     assert projected["run_metadata"]["unavailable_fields"]
     assert projected["run_metadata"]["next_tools"] == ["birth_time_rectification"]
 
     dice = fatebridge.run(
-        "astrology_dice", {"planet": "sun", "sign": "aries", "house": 1}, include=["*"]
+        "astrology_dice",
+        {"planet": "sun", "sign": "aries", "house": 1},
+        include=["*"],
+        format="json",
     )
     assert dice["house"] == 1
     assert dice["symbolic_details"]["house_number"] == 1
     bad_dice = fatebridge.run(
-        "astrology_dice", {"planet": "sun", "sign": "aries", "house": 0}
+        "astrology_dice", {"planet": "sun", "sign": "aries", "house": 0}, format="json"
     )
     assert bad_dice["error_code"] == "validation_error"
 
@@ -250,6 +263,7 @@ def test_dimension2_context_hygiene_and_domain_contracts() -> None:
             "outer_birth_place": "上海",
             "relative_mode": "compare",
         },
+        format="json",
     )
     assert "chart" not in rel
     assert rel["synastry_aspects"][0]["source_chart"] == "inner"
@@ -270,6 +284,7 @@ def test_dimension3_and_4_accuracy_discovery_and_next_tools() -> None:
             "birth_longitude": 0.0,
         },
         include=["houses"],
+        format="json",
     )
     assert polar["status"] == "partial"
     assert (
@@ -277,14 +292,14 @@ def test_dimension3_and_4_accuracy_discovery_and_next_tools() -> None:
         or polar["charts"]["d1"]["ascendant"]["longitude"] is None
     )
 
-    bz_q = fatebridge.discover(q="帮我排八字流年")
+    bz_q = fatebridge.discover(q="帮我排八字流年", format="json")
     assert bz_q["matched_count"] > 0
     assert "bazi_timing" in [row["tool"] for row in bz_q["tools"]]
 
-    lunar_q = fatebridge.discover(q="农历转阳历")
+    lunar_q = fatebridge.discover(q="农历转阳历", format="json")
     assert "lunar_to_solar" in [row["tool"] for row in lunar_q["tools"]]
 
-    life_q = fatebridge.discover(q="我该换工作吗")
+    life_q = fatebridge.discover(q="我该换工作吗", format="json")
     assert life_q["matched_count"] == 0
     assert life_q["tools"] == []
     assert "discovery_hint" in life_q
@@ -294,11 +309,11 @@ def test_dimension3_and_4_accuracy_discovery_and_next_tools() -> None:
     ).as_result()
     assert "astrology_chart" in err["issues"][0]["constraints"]["suggestions"]
 
-    brief = fatebridge.discover(tool="bazi_birth_chart")["tools"][0]
+    brief = fatebridge.discover(tool="bazi_birth_chart", format="json")["tools"][0]
     assert brief["batch_binding"] == "subject"
     assert brief["next_tools"] == ["bazi_timing", "bazi_compatibility"]
     assert "example_input" in brief
 
     with pytest.raises(Exception) as exc_info:
-        fatebridge.discover(intent="timing", detail="full")
+        fatebridge.discover(intent="timing", detail="full", format="json")
     assert exc_info.value.issues[0]["code"] == "too_many_tools_for_full_detail"

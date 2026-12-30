@@ -45,6 +45,7 @@ def test_bazi_unknown_time_dst_omitted_longitude_flags_day_boundary() -> None:
             "use_true_solar_time": True,
             "zi_hour_policy": "night_zi_same_day_next_hour_stem",
         },
+        format="json",
     )
     assert res["status"] == "partial"
     assert res["four_pillars"]["day"] is None
@@ -70,6 +71,7 @@ def test_ziwei_timing_discloses_lichun_cny_doujun_mismatch() -> None:
             "analysis_hour": 12,
         },
         include=["*"],
+        format="json",
     )
     basis = res["scopes"]["monthly"]["flowing_star_basis"]
     assert res["doujun_branch"] == "申"
@@ -91,6 +93,7 @@ def test_taiyi_minute_accumulation_starts_at_one_after_solstice() -> None:
             "analysis_longitude": 116.4074,
             "use_true_solar_time": True,
         },
+        format="json",
     )
     assert res["core_board"]["accumulation"] == 1
     assert res["core_board"]["kook_number"] == 1
@@ -110,6 +113,7 @@ def test_guolao_sidereal_keeps_tropical_seasonal_sun_palace_basis() -> None:
             "zodiac_type": "sidereal",
         },
         include=["*"],
+        format="json",
     )
     assert (
         res["life_palace"]["sun_palace_basis"] == "tropical_seasonal_30_degree_palaces"
@@ -129,6 +133,7 @@ def test_lunar_calendar_time_warns_when_utc8_crosses_local_day() -> None:
             "analysis_timezone": "America/New_York",
             "use_true_solar_time": False,
         },
+        format="json",
     )
     assert res["lunar_date_basis"] == "civil_utc8_gb_t_33661_2017"
     assert res["warnings"]
@@ -151,6 +156,7 @@ def test_vimshottari_dasha_polar_ascendant_unresolved_is_partial() -> None:
             "analysis_day": 22,
         },
         include=["chara", "ashtottari"],
+        format="json",
     )
     assert res["status"] == "partial"
     assert res["chara"] is None
@@ -174,9 +180,11 @@ def test_firdaria_calendar_anniversary_honors_explicit_utc_offset() -> None:
         "analysis_day": 1,
         "firdaria_year_basis": "calendar_anniversary",
     }
-    ok = fatebridge.run("hellenistic_timing", {**base, "birth_utc_offset": "-04:00"})
+    ok = fatebridge.run(
+        "hellenistic_timing", {**base, "birth_utc_offset": "-04:00"}, format="json"
+    )
     assert "error" not in ok
-    bad = fatebridge.run("hellenistic_timing", base)
+    bad = fatebridge.run("hellenistic_timing", base, format="json")
     assert bad["error_code"] == "validation_error"
 
 
@@ -202,6 +210,7 @@ def test_human_design_require_data_files_fails_loud_in_cycle_search(
             "cycle_reference_datetime": "2450-01-01T00:00:00Z",
             "ephemeris_policy": "require_data_files",
         },
+        format="json",
     )
     assert res["error_code"] == "ephemeris_source_inconsistent"
     assert res["status_code"] == 503
@@ -215,6 +224,7 @@ def test_sky_calendar_lunation_refines_apparent_syzygy_and_window_bounds() -> No
             "end_date": "2026-03-04",
             "event_types": ["lunation"],
         },
+        format="json",
     )
     fm = next(e for e in sc["events"] if e.get("phase") == "full_moon")
     ts = datetime.fromisoformat(fm["at_utc"].replace("Z", "+00:00"))
@@ -232,6 +242,7 @@ def test_sky_calendar_lunation_refines_apparent_syzygy_and_window_bounds() -> No
             "window_start": "2020-01-01",
             "window_end": "2030-01-07",
         },
+        format="json",
     )
     assert tl["error_code"] == "validation_error"
 
@@ -247,6 +258,7 @@ def test_rectification_rejects_pre_birth_event_and_compare_insufficient_items() 
             "traditions": ["bazi"],
             "life_events": [{"date": "1985-01-01", "label": "pre-birth"}],
         },
+        format="json",
     )
     assert rt["error_code"] == "validation_error"
 
@@ -257,6 +269,7 @@ def test_rectification_rejects_pre_birth_event_and_compare_insufficient_items() 
             "person1_answers": {"1": 3},
             "person2_answers": {"1": 3},
         },
+        format="json",
     )
     assert pc["status"] == "insufficient_items"
 
@@ -275,5 +288,6 @@ def test_fengshui_accepts_chinese_mountain_characters() -> None:
                 }
             ],
         },
+        format="json",
     )
     assert "error" not in fs

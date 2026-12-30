@@ -148,7 +148,9 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
 
 def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> None:
     """Single-tool and multi-tool full return standalone JSON Schemas without dead metadata."""
-    single_env = fatebridge.discover(tool="western_timing", detail="full")
+    single_env = fatebridge.discover(
+        tool="western_timing", detail="full", format="json"
+    )
     assert single_env["matched_count"] == 1
     assert single_env["detail"] == "full"
     assert "shared_input_properties" not in single_env
@@ -157,7 +159,7 @@ def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> No
         assert dead_key not in single
 
     tool_names = ["western_timing", "western_return", "transit_chart"]
-    multi = fatebridge.discover(tools=tool_names, detail="full")
+    multi = fatebridge.discover(tools=tool_names, detail="full", format="json")
     assert "shared_input_properties" not in multi
 
     by_name = {spec.name: spec for spec in all_catalog()}
@@ -173,16 +175,21 @@ def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> No
             for pschema in props.values()
         )
 
-    western_spec = fatebridge.discover(tool="western_specialized_chart", detail="full")
+    western_spec = fatebridge.discover(
+        tool="western_specialized_chart", detail="full", format="json"
+    )
     assert "output_schema" not in western_spec["tools"][0]
     assert _compact_bytes(western_spec) < 20_000
 
-    astro_full = fatebridge.discover(family="astro", detail="full")
+    astro_full = fatebridge.discover(family="astro", detail="full", format="json")
     assert all("output_schema" not in item for item in astro_full["tools"])
     assert _compact_bytes(astro_full) < 80_000
 
     western_with_out = fatebridge.discover(
-        tool="western_specialized_chart", detail="full", include_output_schema=True
+        tool="western_specialized_chart",
+        detail="full",
+        include_output_schema=True,
+        format="json",
     )
     assert isinstance(western_with_out["tools"][0].get("output_schema"), dict)
 
@@ -191,6 +198,7 @@ def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> No
             tool="western_specialized_chart",
             detail="brief",
             include_output_schema=True,
+            format="json",
         )
     assert (
         exc_non_full.value.issues[0]["code"]
@@ -198,13 +206,15 @@ def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> No
     )
 
     with pytest.raises(ParameterError) as exc_budget:
-        fatebridge.discover(family="astro", detail="full", include_output_schema=True)
+        fatebridge.discover(
+            family="astro", detail="full", include_output_schema=True, format="json"
+        )
     assert exc_budget.value.issues[0]["code"] == "full_discovery_budget_exceeded"
 
 
 def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
     """Default discover() stays <= 5.5 KiB with 2D by_intent routing; intent/q find cross-tradition tools."""
-    overview = fatebridge.discover()
+    overview = fatebridge.discover(format="json")
     assert _compact_bytes(overview) <= 5_632
     assert "by_intent" in overview and "catalog" not in overview
     assert list(overview["by_intent"]) == [
@@ -216,7 +226,7 @@ def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
         "reference",
     ]
 
-    timing = fatebridge.discover(intent="timing")
+    timing = fatebridge.discover(intent="timing", format="json")
     timing_tools = {item["tool"] for item in timing["tools"]}
     assert {
         "bazi_timing",
@@ -227,7 +237,7 @@ def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
         "fengshui_flying_stars",
     } <= timing_tools
 
-    compat = fatebridge.discover(intent="compatibility")
+    compat = fatebridge.discover(intent="compatibility", format="json")
     compat_tools = {item["tool"] for item in compat["tools"]}
     assert compat_tools == {
         "bazi_compatibility",
@@ -244,13 +254,15 @@ def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
     }
 
     assert "relationship_chart" in {
-        item["tool"] for item in fatebridge.discover(q="compatibility")["tools"]
+        item["tool"]
+        for item in fatebridge.discover(q="compatibility", format="json")["tools"]
     }
     assert "vedic_chart" in {
-        item["tool"] for item in fatebridge.discover(q="ashtakavarga")["tools"]
+        item["tool"]
+        for item in fatebridge.discover(q="ashtakavarga", format="json")["tools"]
     }
     assert "vedic_chart" in {
-        item["tool"] for item in fatebridge.discover(q="vedic")["tools"]
+        item["tool"] for item in fatebridge.discover(q="vedic", format="json")["tools"]
     }
 
 
@@ -259,37 +271,73 @@ def test_intent_and_tradition_discovery_parity_across_all_four_surfaces(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Python SDK, CLI, REST, and MCP agree on intent/tradition filtering and invalid facet errors."""
-    py_compat = fatebridge.discover(intent="compatibility", detail="brief")
+    py_compat = fatebridge.discover(
+        intent="compatibility", detail="brief", format="json"
+    )
     rest_compat = rest.get(
-        "/api/tools", params={"intent": "compatibility", "detail": "brief"}
+        "/api/tools",
+        params={"intent": "compatibility", "detail": "brief", "format": "json"},
     )
     assert rest_compat.status_code == 200
     capsys.readouterr()
-    assert cli_run(["discover", "--intent", "compatibility", "--detail", "brief"]) == 0
+    assert (
+        cli_run(
+            [
+                "discover",
+                "--intent",
+                "compatibility",
+                "--detail",
+                "brief",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     cli_compat = json.loads(capsys.readouterr().out)
 
-    py_vedic = fatebridge.discover(tradition="vedic", detail="summary")
+    py_vedic = fatebridge.discover(tradition="vedic", detail="summary", format="json")
     rest_vedic = rest.get(
-        "/api/tools", params={"tradition": "vedic", "detail": "summary"}
+        "/api/tools",
+        params={"tradition": "vedic", "detail": "summary", "format": "json"},
     )
     assert rest_vedic.status_code == 200
     capsys.readouterr()
-    assert cli_run(["discover", "--tradition", "vedic", "--detail", "summary"]) == 0
+    assert (
+        cli_run(
+            [
+                "discover",
+                "--tradition",
+                "vedic",
+                "--detail",
+                "summary",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     cli_vedic = json.loads(capsys.readouterr().out)
 
     async def mcp_checks():
         async with Client(cached_mcp_app()) as client:
             c_res = await client.call_tool(
-                "discover_tools", {"intent": "compatibility", "detail": "brief"}
+                "discover_tools",
+                {"intent": "compatibility", "detail": "brief", "format": "json"},
             )
             v_res = await client.call_tool(
-                "discover_tools", {"tradition": "vedic", "detail": "summary"}
+                "discover_tools",
+                {"tradition": "vedic", "detail": "summary", "format": "json"},
             )
             bad_intent = await client.call_tool(
-                "discover_tools", {"intent": "bogus"}, raise_on_error=False
+                "discover_tools",
+                {"intent": "bogus", "format": "json"},
+                raise_on_error=False,
             )
             bad_trad = await client.call_tool(
-                "discover_tools", {"tradition": "bogus"}, raise_on_error=False
+                "discover_tools",
+                {"tradition": "bogus", "format": "json"},
+                raise_on_error=False,
             )
             return c_res, v_res, bad_intent, bad_trad
 
@@ -306,7 +354,7 @@ def test_intent_and_tradition_discovery_parity_across_all_four_surfaces(
     }
 
     with pytest.raises(ParameterError) as py_err:
-        fatebridge.discover(intent="bogus")
+        fatebridge.discover(intent="bogus", format="json")
     assert py_err.value.issues[0]["code"] == "unknown_intent"
     assert rest.get("/api/tools", params={"intent": "bogus"}).status_code == 422
     assert mcp_bad_intent.is_error
@@ -364,7 +412,7 @@ def test_default_discover_exposes_input_modes_and_tradition_profiles_within_budg
     canonical_modes = get_args(InputMode)
     canonical_traditions = get_args(Tradition)
 
-    overview = fatebridge.discover()
+    overview = fatebridge.discover(format="json")
     assert _compact_bytes(overview) <= 5_632
 
     assert set(overview["input_modes"]) == set(canonical_modes)
@@ -402,10 +450,10 @@ def test_timing_discovery_covers_all_timing_traditions_within_brief_budget() -> 
         "western_event_chart",
     }
 
-    summary = fatebridge.discover(intent="timing")
+    summary = fatebridge.discover(intent="timing", format="json")
     assert expected_timing_tools <= {row["tool"] for row in summary["tools"]}
 
-    brief = fatebridge.discover(intent="timing", detail="brief")
+    brief = fatebridge.discover(intent="timing", detail="brief", format="json")
     assert _compact_bytes(brief) <= 138_000
     assert expected_timing_tools <= {row["tool"] for row in brief["tools"]}
     assert "shared_profiles" in brief
@@ -423,7 +471,10 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
 ) -> None:
     """Python SDK, CLI, REST, and MCP agree on input_mode filtering and 422 errors."""
     py_mode = fatebridge.discover(
-        input_mode="birth_date_only", intent="compatibility", detail="brief"
+        input_mode="birth_date_only",
+        intent="compatibility",
+        detail="brief",
+        format="json",
     )
     rest_mode = rest.get(
         "/api/tools",
@@ -431,6 +482,7 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
             "input_mode": "birth_date_only",
             "intent": "compatibility",
             "detail": "brief",
+            "format": "json",
         },
     )
     assert rest_mode.status_code == 200
@@ -445,6 +497,8 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
                 "compatibility",
                 "--detail",
                 "brief",
+                "--format",
+                "json",
             ]
         )
         == 0
@@ -459,10 +513,13 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
                     "input_mode": "birth_date_only",
                     "intent": "compatibility",
                     "detail": "brief",
+                    "format": "json",
                 },
             )
             bad_mode = await client.call_tool(
-                "discover_tools", {"input_mode": "bogus"}, raise_on_error=False
+                "discover_tools",
+                {"input_mode": "bogus", "format": "json"},
+                raise_on_error=False,
             )
             return m_res, bad_mode
 
@@ -483,7 +540,7 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
     }
 
     with pytest.raises(ParameterError) as py_err:
-        fatebridge.discover(input_mode="bogus")
+        fatebridge.discover(input_mode="bogus", format="json")
     assert py_err.value.status_code == 422
     assert py_err.value.issues[0]["code"] == "unknown_input_mode"
 
@@ -492,7 +549,7 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
     assert rest_err.json()["issues"][0]["code"] == "unknown_input_mode"
 
     capsys.readouterr()
-    assert cli_run(["discover", "--input-mode", "bogus"]) == 1
+    assert cli_run(["discover", "--input-mode", "bogus", "--format", "json"]) == 1
     cli_err = json.loads(capsys.readouterr().out)
     assert cli_err["status_code"] == 422
     assert cli_err["issues"][0]["code"] == "unknown_input_mode"
@@ -512,7 +569,7 @@ def test_mcp_families_env_scopes_tradition_profiles_and_input_modes(
 
         async def fetch_overview():
             async with Client(mcp_server._default_mcp_app()) as client:
-                return await client.call_tool("discover_tools", {})
+                return await client.call_tool("discover_tools", {"format": "json"})
 
         res = asyncio.run(fetch_overview())
         assert not res.is_error
@@ -595,7 +652,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         "input_profiles", []
     )
     lifespan_brief_env = fatebridge.discover(
-        tool="western_lifespan_technique", detail="brief"
+        tool="western_lifespan_technique", detail="brief", format="json"
     )
     assert (
         "house_system(whole_sign|alcabitius|"
@@ -634,9 +691,11 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["western_timing"]["input"]["optional"]
     )
 
-    single_brief_env = fatebridge.discover(tool="bazi_birth_chart", detail="brief")
+    single_brief_env = fatebridge.discover(
+        tool="bazi_birth_chart", detail="brief", format="json"
+    )
     assert single_brief_env == fatebridge.discover(
-        tools=["bazi_birth_chart"], detail="brief"
+        tools=["bazi_birth_chart"], detail="brief", format="json"
     )
     assert list(single_brief_env["shared_profiles"]) == [
         "birth_clock",
@@ -683,7 +742,9 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         "LiuyaoLineRequest" in by_name["liuyao"]["input_models"]
         and "value*:int(0..1)" in by_name["liuyao"]["input_models"]["LiuyaoLineRequest"]
     )
-    liuyao_full = fatebridge.discover(tool="liuyao", detail="full")["tools"][0]
+    liuyao_full = fatebridge.discover(tool="liuyao", detail="full", format="json")[
+        "tools"
+    ][0]
     line_schema = liuyao_full["input_schema"]["$defs"]["LiuyaoLineRequest"][
         "properties"
     ]["value"]
@@ -700,20 +761,21 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
                 {"value": 1},
             ]
         },
+        format="json",
     )
     assert liuyao_bad["error_code"] == "validation_error"
     bazi_birth_brief = by_name["bazi_birth_chart"]
     assert "birth_year:int(1900..2100)" in bazi_birth_brief["input"]["optional"]
 
-    assert "shared_input_models" not in fatebridge.discover(tool="qimen")
-    qimen_single = fatebridge.discover(tool="qimen")["tools"][0]
+    assert "shared_input_models" not in fatebridge.discover(tool="qimen", format="json")
+    qimen_single = fatebridge.discover(tool="qimen", format="json")["tools"][0]
     assert "QimenOptions" in qimen_single["input_models"]
-    fs_brief = fatebridge.discover(family="fengshui", detail="brief")
+    fs_brief = fatebridge.discover(family="fengshui", detail="brief", format="json")
     assert "shared_input_models" in fs_brief
     assert "House" in fs_brief["shared_input_models"]
     assert all("input_models" not in row for row in fs_brief["tools"])
 
-    timing_brief = fatebridge.discover(intent="timing", detail="brief")
+    timing_brief = fatebridge.discover(intent="timing", detail="brief", format="json")
     timing_shapes = timing_brief.get("shared_output_shapes", {})
     bazi_timing_rec = next(
         row for row in timing_brief["tools"] if row["tool"] == "bazi_timing"
@@ -741,7 +803,9 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     assert cal_raw.startswith("#s") and cal_raw in timing_shapes
     assert "solar_datetime" in timing_shapes[cal_raw]
 
-    western_brief = fatebridge.discover(tradition="western", detail="brief")
+    western_brief = fatebridge.discover(
+        tradition="western", detail="brief", format="json"
+    )
     assert _compact_bytes(western_brief) <= 110_000
     shared_shapes = western_brief.get("shared_output_shapes")
     assert isinstance(shared_shapes, dict) and shared_shapes
@@ -759,7 +823,9 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         resolved = {k: _expand_shape(v) for k, v in rec["output_shape"].items()}
         assert resolved == by_name[rec["tool"]]["output_shape"], rec["tool"]
 
-    rel_brief = fatebridge.discover(tool="relationship_chart", detail="brief")
+    rel_brief = fatebridge.discover(
+        tool="relationship_chart", detail="brief", format="json"
+    )
     rel_shared = rel_brief.get("shared_output_shapes") or {}
     assert rel_shared
     assert _compact_bytes(rel_brief) < 25_000
@@ -775,11 +841,17 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         k: _expand_single(v) for k, v in rel_brief["tools"][0]["output_shape"].items()
     } == by_name["relationship_chart"]["output_shape"]
 
-    sr_names = {r["tool"] for r in fatebridge.discover(q="solar_return")["tools"]}
+    sr_names = {
+        r["tool"] for r in fatebridge.discover(q="solar_return", format="json")["tools"]
+    }
     assert "western_return" in sr_names
-    pr_names = {r["tool"] for r in fatebridge.discover(q="profections")["tools"]}
+    pr_names = {
+        r["tool"] for r in fatebridge.discover(q="profections", format="json")["tools"]
+    }
     assert "hellenistic_timing" in pr_names
-    syn_names = {r["tool"] for r in fatebridge.discover(q="synastry")["tools"]}
+    syn_names = {
+        r["tool"] for r in fatebridge.discover(q="synastry", format="json")["tools"]
+    }
     assert "relationship_chart" in syn_names
     assert "psychometrics_compare" not in syn_names
 
@@ -892,7 +964,7 @@ def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all
     for spec in all_catalog():
         _check_model_recursively(spec.request_model, spec.name, set())
 
-        brief_env = fatebridge.discover(tool=spec.name)
+        brief_env = fatebridge.discover(tool=spec.name, format="json")
         assert brief_env["detail"] == "brief"
         assert brief_env["matched_count"] == 1
         brief = brief_env["tools"][0]
@@ -913,20 +985,22 @@ def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all
 def test_batch_discovery_parity_across_all_four_surfaces(
     rest: TestClient, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    py_batch = fatebridge.discover(tool="batch")
-    rest_resp = rest.get("/api/tools", params={"tool": "batch"})
+    py_batch = fatebridge.discover(tool="batch", format="json")
+    rest_resp = rest.get("/api/tools", params={"tool": "batch", "format": "json"})
     assert rest_resp.status_code == 200
     rest_batch = rest_resp.json()
 
     async def _mcp_batch() -> dict[str, object]:
         async with Client(cached_mcp_app()) as client:
-            res = await client.call_tool("discover_tools", {"tool": "batch"})
+            res = await client.call_tool(
+                "discover_tools", {"tool": "batch", "format": "json"}
+            )
             assert not res.is_error
             assert res.structured_content is not None
             return res.structured_content
 
     mcp_batch = asyncio.run(_mcp_batch())
-    assert cli_run(["discover", "batch"]) == 0
+    assert cli_run(["discover", "batch", "--format", "json"]) == 0
     cli_batch = json.loads(capsys.readouterr().out)
 
     assert py_batch["matched_count"] == 1
@@ -982,7 +1056,7 @@ def test_brief_zero_phantom_fields_and_surfaces_cross_field_constraints() -> Non
         return names
 
     for spec in all_catalog():
-        brief_env = fatebridge.discover(tool=spec.name, detail="brief")
+        brief_env = fatebridge.discover(tool=spec.name, detail="brief", format="json")
         brief = brief_env["tools"][0]
         allowed = set(spec.request_model.model_fields)
         input_sig = brief["input"]
@@ -1002,11 +1076,13 @@ def test_brief_zero_phantom_fields_and_surfaces_cross_field_constraints() -> Non
         phantom = sorted(advertised - allowed)
         assert not phantom, f"{spec.name} advertised phantom fields: {phantom}"
 
-    ipip_brief = fatebridge.discover(tool="ipip_big_five", detail="brief")["tools"][0]
+    ipip_brief = fatebridge.discover(
+        tool="ipip_big_five", detail="brief", format="json"
+    )["tools"][0]
     assert ipip_brief["input"]["constraints"]
-    minggua_brief = fatebridge.discover(tool="fengshui_minggua", detail="brief")[
-        "tools"
-    ][0]
+    minggua_brief = fatebridge.discover(
+        tool="fengshui_minggua", detail="brief", format="json"
+    )["tools"][0]
     assert minggua_brief["input"]["constraints"]
 
 
@@ -1041,7 +1117,7 @@ def test_semantic_topic_discovery_recall_across_traditions(
     query: str, expected_tools: set[str]
 ) -> None:
     """Technical/tradition/intent aliases recall all matching capabilities without business-topic bias."""
-    res = fatebridge.discover(q=query)
+    res = fatebridge.discover(q=query, format="json")
     matched = {row["tool"] for row in res["tools"]}
     assert expected_tools <= matched, (query, expected_tools - matched)
 
@@ -1058,7 +1134,7 @@ def test_semantic_topic_discovery_recall_across_traditions(
 )
 def test_discovery_does_not_rank_tools_for_natural_life_questions(query: str) -> None:
     """Free-form user life questions must not trigger hardcoded business-topic or substring tool ranking."""
-    res = fatebridge.discover(q=query)
+    res = fatebridge.discover(q=query, format="json")
     assert res["matched_count"] == 0
     assert res["tools"] == []
 
@@ -1070,17 +1146,18 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
     for generic_q in ("星盘", "占星"):
         hits = {
             row["tool"]: row["tradition"]
-            for row in fatebridge.discover(q=generic_q)["tools"]
+            for row in fatebridge.discover(q=generic_q, format="json")["tools"]
         }
         assert {"western", "vedic", "guolao"} == set(hits.values()), (generic_q, hits)
         assert "fengshui_monthly_stars" not in hits
 
-    assert {row["tradition"] for row in fatebridge.discover(q="西占")["tools"]} == {
-        "western"
-    }
+    assert {
+        row["tradition"]
+        for row in fatebridge.discover(q="西占", format="json")["tools"]
+    } == {"western"}
 
     for unk_q in ("no birth time", "八字 不知时辰", "八字不知时辰"):
-        res = fatebridge.discover(q=unk_q)
+        res = fatebridge.discover(q=unk_q, format="json")
         matched = {row["tool"] for row in res["tools"]}
         assert "bazi_birth_chart" in matched, unk_q
         assert "bazi_timing" in matched, unk_q
@@ -1090,24 +1167,28 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
         ), unk_q
 
     with pytest.raises(ParameterError) as err:
-        fatebridge.discover(tool="solar_term_timeline", q="八字不知时辰")
+        fatebridge.discover(tool="solar_term_timeline", q="八字不知时辰", format="json")
     assert err.value.status_code == 404
     assert err.value.issues[0]["code"] == "filtered_out"
 
-    liuyao_opt = fatebridge.discover(tool="liuyao")["tools"][0]["input"]["optional"]
+    liuyao_opt = fatebridge.discover(tool="liuyao", format="json")["tools"][0]["input"][
+        "optional"
+    ]
     assert "lines:list[LiuyaoLineRequest]=[]" in liuyao_opt
     assert "coins:list[int(6..9)]" in liuyao_opt
 
-    qimen_opt = fatebridge.discover(tool="qimen")["tools"][0]["input"]["optional"]
-    assert "qimen_options:QimenOptions={}" in qimen_opt
-
-    ipip_opt = fatebridge.discover(tool="ipip_big_five")["tools"][0]["input"][
+    qimen_opt = fatebridge.discover(tool="qimen", format="json")["tools"][0]["input"][
         "optional"
     ]
+    assert "qimen_options:QimenOptions={}" in qimen_opt
+
+    ipip_opt = fatebridge.discover(tool="ipip_big_five", format="json")["tools"][0][
+        "input"
+    ]["optional"]
     assert "responses:dict[str,int(1..5)|null]" in ipip_opt
     assert "ratings:list[int(1..5)|null]" in ipip_opt
 
-    num_res = fatebridge.discover(tool="numerology")
+    num_res = fatebridge.discover(tool="numerology", format="json")
     num_shared = num_res.get("shared_output_shapes") or {}
     num_shape = num_res["tools"][0]["output_shape"]
 
@@ -1122,7 +1203,9 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
     assert "innate_digit_counts: {digit_1" in _expand_num(num_shape["natal_grid"])
     assert "codes: {i_code" in _expand_num(num_shape["life_code_triangle"])
 
-    canping_shape = fatebridge.discover(tool="canping")["tools"][0]["output_shape"]
+    canping_shape = fatebridge.discover(tool="canping", format="json")["tools"][0][
+        "output_shape"
+    ]
     assert "benming" in canping_shape
 
     from fatebridge.core.contracts import canping as canping_contracts
@@ -1171,44 +1254,45 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
 
 def test_discovery_search_precision_constraints_and_brief_budgets() -> None:
     """Verify query precision/recall, honest input constraints, and bounded brief shapes."""
-    syn = fatebridge.discover(q="synastry")
+    syn = fatebridge.discover(q="synastry", format="json")
     assert [row["tool"] for row in syn["tools"]] == ["relationship_chart"]
 
-    bz = fatebridge.discover(q="八字排盘")
+    bz = fatebridge.discover(q="八字排盘", format="json")
     assert bz["tools"][0]["tool"] == "bazi_birth_chart"
 
-    iching = fatebridge.discover(q="i ching")
+    iching = fatebridge.discover(q="i ching", format="json")
     assert iching["matched_count"] > 0
     assert {row["tradition"] for row in iching["tools"]} == {"yijing"}
     assert {"liuyao", "meihua", "gua_lookup"} <= {
         row["tool"] for row in iching["tools"]
     }
 
-    rect = fatebridge.discover(q="生时校正")
+    rect = fatebridge.discover(q="生时校正", format="json")
     assert [row["tool"] for row in rect["tools"]] == ["birth_time_rectification"]
 
     assert {"almanac_window", "date_window_search"} <= {
-        row["tool"] for row in fatebridge.discover(q="吉日")["tools"]
+        row["tool"] for row in fatebridge.discover(q="吉日", format="json")["tools"]
     }
     assert "date_window_search" in {
-        row["tool"] for row in fatebridge.discover(q="水逆")["tools"]
+        row["tool"] for row in fatebridge.discover(q="水逆", format="json")["tools"]
     }
     assert {"lunar_calendar_time", "date_window_search"} <= {
-        row["tool"] for row in fatebridge.discover(q="月相")["tools"]
+        row["tool"] for row in fatebridge.discover(q="月相", format="json")["tools"]
     }
     assert "astrology_chart" in {
-        row["tool"] for row in fatebridge.discover(q="fixed stars")["tools"]
+        row["tool"]
+        for row in fatebridge.discover(q="fixed stars", format="json")["tools"]
     }
-    date_res = fatebridge.discover(q="date")
+    date_res = fatebridge.discover(q="date", format="json")
     assert date_res["matched_count"] <= 4
     assert {"almanac_window", "date_window_search"} <= {
         row["tool"] for row in date_res["tools"]
     }
 
     for win_tool in ("bazi_birth_chart", "bazi_timing", "cross_tradition_timeline"):
-        constraints = fatebridge.discover(tool=win_tool, detail="brief")["tools"][0][
-            "input"
-        ]["constraints"]
+        constraints = fatebridge.discover(tool=win_tool, detail="brief", format="json")[
+            "tools"
+        ][0]["input"]["constraints"]
         assert any("birth_date" in c for c in constraints), (win_tool, constraints)
         assert any("birth_time_window" in c for c in constraints), (
             win_tool,
@@ -1221,7 +1305,9 @@ def test_discovery_search_precision_constraints_and_brief_budgets() -> None:
 
     rel_bytes = len(
         json.dumps(
-            fatebridge.discover(tool="relationship_chart", detail="brief"),
+            fatebridge.discover(
+                tool="relationship_chart", detail="brief", format="json"
+            ),
             ensure_ascii=False,
             separators=(",", ":"),
         )
@@ -1229,7 +1315,7 @@ def test_discovery_search_precision_constraints_and_brief_budgets() -> None:
     assert rel_bytes < 9_000, rel_bytes
     west_bytes = len(
         json.dumps(
-            fatebridge.discover(tradition="western", detail="brief"),
+            fatebridge.discover(tradition="western", detail="brief", format="json"),
             ensure_ascii=False,
             separators=(",", ":"),
         )

@@ -11,7 +11,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from fatebridge.application import run_metadata
 from fatebridge.application.compute_limits import heavy_calculation_budget
-from fatebridge.application.delivery_flags import CallControls
+from fatebridge.application.delivery_flags import CallControls, OutputFormat
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.run_metadata import receipt_read_clock
 from fatebridge.application.tool_spec import (
@@ -372,6 +372,7 @@ def run_tool(
     include: list[str] | None = None,
     fields: list[str] | None = None,
     as_of: str | None = None,
+    output_format: OutputFormat = "markdown",
     options: ExecutionOptions | None = None,
     executor: Callable[..., ServiceResult] | None = None,
     business_cache: BusinessCache | None = None,
@@ -385,6 +386,7 @@ def run_tool(
                 "include": include,
                 "fields": fields,
                 "as_of": options.as_of if options is not None else as_of,
+                "format": output_format,
             }
         )
     except (ValidationError, ParameterError) as exc:

@@ -148,7 +148,7 @@ def test_real_human_design_adapters_keep_actual_swiss_flags_after_thread_polluti
             response = rest.post(
                 spec.rest_path,
                 json=payload,
-                params={"as_of": AS_OF, "include": "*"},
+                params={"as_of": AS_OF, "include": "*", "format": "json"},
             )
             assert response.status_code == 200
             body = response.json()

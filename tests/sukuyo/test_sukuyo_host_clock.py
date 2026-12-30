@@ -125,7 +125,9 @@ def test_historical_half_candidates_and_directed_relations_across_three_surfaces
     payload.update(calendar_basis=BASIS, calendar_profile="hinoo_t1299_host27")
     spec = SPECS[tool_name]
     response = rest_client(monkeypatch).post(
-        spec.rest_path, json=payload, params={"as_of": AS_OF, "include": "*"}
+        spec.rest_path,
+        json=payload,
+        params={"as_of": AS_OF, "include": "*", "format": "json"},
     )
     protocol = asyncio.run(native(spec, payload, include=["*"]))
     exit_code, cli = call_cli(spec, payload, tmp_path, capsys, flags=["--include", "*"])
@@ -270,7 +272,9 @@ def test_dst_invalid_clock_fails_on_all_public_surfaces(
         "calendar_basis": "japanese_hutime_1002_1_utc09",
     }
     response = rest_client(monkeypatch).post(
-        spec.rest_path, json=payload, params={"as_of": AS_OF}
+        spec.rest_path,
+        json=payload,
+        params={"as_of": AS_OF, "format": "json"},
     )
     protocol = asyncio.run(native(spec, payload))
     exit_code, cli = call_cli(spec, payload, tmp_path, capsys)
@@ -321,9 +325,9 @@ def test_suzhan_missing_clock_names_a_supported_input():
     from fatebridge import run
 
     args = dict(analysis_year=2024, analysis_month=2, analysis_day=10)
-    partial = run("suzhan", args)
+    partial = run("suzhan", args, format="json")
     assert partial["unavailable_fields"] == ["analysis_hour", "chart", "astronomy"]
-    timed = run("suzhan", dict(args, analysis_hour=0))
+    timed = run("suzhan", dict(args, analysis_hour=0), format="json")
     assert timed["unavailable_fields"] == ["chart", "astronomy"]
     assert timed["analysis_context"]["time"] == "00:00:00"
 
@@ -333,8 +337,8 @@ def test_suzhan_rejects_orphan_clock_components(component):
     from fatebridge import run
 
     args = dict(analysis_year=2024, analysis_month=2, analysis_day=10)
-    result = run("suzhan", {**args, component: 15})
+    result = run("suzhan", {**args, component: 15}, format="json")
     assert result["status_code"] == 422
     assert result["issues"][0]["path"] == "analysis_hour"
-    timed = run("suzhan", {**args, component: 15, "analysis_hour": 0})
+    timed = run("suzhan", {**args, component: 15, "analysis_hour": 0}, format="json")
     assert "15" in timed["analysis_context"]["time"]

@@ -400,7 +400,9 @@ def test_rectification_keeps_both_utc_instants_and_event_rows(
         "traditions": ["western"],
         "life_events": [{"date": "2025-08-09"}],
     }
-    result = fatebridge.run("birth_time_rectification", request, include=["candidates"])
+    result = fatebridge.run(
+        "birth_time_rectification", request, include=["candidates"], format="json"
+    )
     candidates = result["candidates"]
     assert [row["local_datetime"] for row in candidates] == [
         "2024-11-03T01:30:00-04:00",
@@ -421,6 +423,7 @@ def test_rectification_keeps_both_utc_instants_and_event_rows(
         "birth_time_rectification",
         request | {"birth_utc_offset": "-05:00"},
         include=["candidates"],
+        format="json",
     )
     assert [row["local_datetime"] for row in selected["candidates"]] == [
         "2024-11-03T01:30:00-05:00"
@@ -437,6 +440,7 @@ def test_rectification_keeps_fold_inside_a_wider_shichen() -> None:
             "traditions": ["bazi"],
         },
         include=["candidates"],
+        format="json",
     )
     clocks = [row["local_datetime"] for row in result["candidates"]]
     assert len(clocks) == 2
@@ -463,6 +467,7 @@ def test_rectification_rejects_a_window_without_a_civil_instant(
             "birth_time_window": [minute, minute],
             "traditions": ["bazi"],
         },
+        format="json",
     )
     assert result["issues"][0]["code"] == "nonexistent_local_time"
 
@@ -478,6 +483,7 @@ def test_rectification_keeps_event_with_a_nonexistent_noon() -> None:
             "traditions": ["bazi"],
             "life_events": [{"date": "2000-01-15"}],
         },
+        format="json",
     )
     assert result["status"] == "partial"
     event = result["event_hits"][0]

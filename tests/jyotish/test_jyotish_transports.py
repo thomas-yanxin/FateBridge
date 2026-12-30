@@ -43,6 +43,7 @@ def call_surfaces(monkeypatch, capsys, key, payload, fields):
         json=payload,
         params=[
             ("as_of", AS_OF),
+            ("format", "json"),
             *[("fields", f) for f in fields],
         ],
     )
@@ -61,7 +62,7 @@ def call_surfaces(monkeypatch, capsys, key, payload, fields):
             "--" + name.replace("_", "-"),
             *([str(x) for x in value] if isinstance(value, list) else [str(value)]),
         ]
-    args += ["--as-of", AS_OF, "--fields", *fields]
+    args += ["--as-of", AS_OF, "--fields", *fields, "--format", "json"]
     capsys.readouterr()
     code = run(args)
     cli = json.loads(capsys.readouterr().out)
@@ -244,7 +245,7 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
         {**astro_payload(), "divisions": [9]},
         {**astro_payload(), "ayanamsa": "invalid"},
     ):
-        sdk_res = fatebridge.run("vedic_chart", bad_payload)
+        sdk_res = fatebridge.run("vedic_chart", bad_payload, format="json")
         assert sdk_res["status_code"] == 422
         assert sdk_res["error_code"] == "validation_error"
 
@@ -265,7 +266,7 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
         {**astro_payload(), "window_start": "2028-01-01", "window_end": "2025-01-01"},
         {**astro_payload(), "dasha_depth": 7},
     ):
-        sdk_vim = fatebridge.run("vimshottari_dasha", bad_vim)
+        sdk_vim = fatebridge.run("vimshottari_dasha", bad_vim, format="json")
         assert sdk_vim["status_code"] == 422
         rest_vim = client_http.post(SPECS["vimshottari_dasha"].rest_path, json=bad_vim)
         assert rest_vim.status_code == 422
@@ -279,7 +280,7 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
     rest_vim_ok = client_http.post(
         SPECS["vimshottari_dasha"].rest_path,
         json=vim_args,
-        params=[("as_of", AS_OF)],
+        params=[("as_of", AS_OF), ("format", "json")],
     )
     assert rest_vim_ok.status_code == 200
     rest_vim_json = rest_vim_ok.json()
@@ -293,7 +294,12 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
         async with Client(cached_mcp_app()) as client:
             vim_mcp = await client.call_tool(
                 "run_calculation",
-                {"tool": "vimshottari_dasha", "arguments": vim_args, "as_of": AS_OF},
+                {
+                    "tool": "vimshottari_dasha",
+                    "arguments": vim_args,
+                    "as_of": AS_OF,
+                    "format": "json",
+                },
             )
             ved_mcp = await call_calculation(
                 client,
@@ -310,7 +316,7 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
     cli_vim_args = ["vimshottari_dasha"]
     for name, value in vim_args.items():
         cli_vim_args += ["--" + name.replace("_", "-"), str(value)]
-    cli_vim_args += ["--as-of", AS_OF]
+    cli_vim_args += ["--as-of", AS_OF, "--format", "json"]
     capsys.readouterr()
     assert run(cli_vim_args) == 0
     cli_vim_json = json.loads(capsys.readouterr().out)
@@ -321,7 +327,7 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
     rest_ved_ok = client_http.post(
         SPECS["vedic_chart"].rest_path,
         json=astro_payload(),
-        params=[("as_of", AS_OF), ("include", "d10")],
+        params=[("as_of", AS_OF), ("include", "d10"), ("format", "json")],
     )
     assert rest_ved_ok.status_code == 200
     rest_ved_json = rest_ved_ok.json()
@@ -333,7 +339,7 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
     cli_args = ["vedic_chart"]
     for name, value in astro_payload().items():
         cli_args += ["--" + name.replace("_", "-"), str(value)]
-    cli_args += ["--as-of", AS_OF, "--include", "d10"]
+    cli_args += ["--as-of", AS_OF, "--include", "d10", "--format", "json"]
     capsys.readouterr()
     assert run(cli_args) == 0
     cli_ved_json = json.loads(capsys.readouterr().out)
@@ -408,7 +414,7 @@ def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
         "birth_place": "New York",
     }
     for tool in ("vedic_chart", "vimshottari_dasha"):
-        ambig = fatebridge.run(tool, nyc_fold)
+        ambig = fatebridge.run(tool, nyc_fold, format="json")
         assert ambig["error_code"] == "validation_error"
         assert ambig["status_code"] in {400, 422}
         assert ambig["issues"][0]["code"] == "ambiguous_local_time"
@@ -442,7 +448,7 @@ def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
         "analysis_minute": 30,
         "analysis_timezone": "America/New_York",
     }
-    dasha_ambig = fatebridge.run("vimshottari_dasha", dasha_fold)
+    dasha_ambig = fatebridge.run("vimshottari_dasha", dasha_fold, format="json")
     assert dasha_ambig["error_code"] == "validation_error"
     assert dasha_ambig["status_code"] in {400, 422}
     assert dasha_ambig["issues"][0]["code"] == "ambiguous_local_time"
@@ -451,11 +457,13 @@ def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
         "vimshottari_dasha",
         {**dasha_fold, "analysis_utc_offset": "-04:00"},
         fields=["analysis_context", "person_info"],
+        format="json",
     )
     dasha_est = fatebridge.run(
         "vimshottari_dasha",
         {**dasha_fold, "analysis_utc_offset": "-05:00"},
         fields=["analysis_context", "person_info"],
+        format="json",
     )
     assert dasha_edt["analysis_context"]["analysis_datetime"].endswith("-04:00")
     assert dasha_est["analysis_context"]["analysis_datetime"].endswith("-05:00")
@@ -485,6 +493,7 @@ def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
                 "fields": ["analysis_context", "person_info"],
             },
         ],
+        format="json",
     )
     assert batch_out["status"] == "ok"
     vc_person = batch_out["results"][0]["result"]["person_info"]
@@ -507,7 +516,7 @@ def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
         "birth_place": "New York",
         "birth_utc_offset": "-05:00",
     }
-    gap_err = fatebridge.run("vedic_chart", gap)
+    gap_err = fatebridge.run("vedic_chart", gap, format="json")
     assert gap_err["error_code"] == "validation_error"
     assert gap_err["status_code"] in {400, 422}
     assert gap_err["issues"][0]["code"] == "nonexistent_local_time"
@@ -525,5 +534,6 @@ def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
             "birth_utc_offset": "+00:00",
         },
         fields=["person_info"],
+        format="json",
     )
     assert ":60" in leap_res["person_info"]["birth_datetime"]

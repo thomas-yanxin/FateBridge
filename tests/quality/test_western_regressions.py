@@ -42,6 +42,7 @@ def test_batch_rejects_nonzero_birth_second_when_target_lacks_second() -> None:
                 "birth_time": "10:30:45",
             }
         },
+        format="json",
     )
     entry = res["results"][0]
     assert entry["ok"] is False
@@ -60,6 +61,7 @@ def test_batch_rejects_nonzero_birth_second_when_target_lacks_second() -> None:
             }
         ],
         subjects={"a": {**_BASE_BIRTH, "birth_time": "10:30:45"}},
+        format="json",
     )
     assert hour_only["results"][0]["ok"] is False
     assert (
@@ -80,6 +82,7 @@ def test_batch_rejects_nonzero_birth_second_when_target_lacks_second() -> None:
             "a": {**_BASE_BIRTH, "birth_time": "10:30:45"},
             "b": _SECOND_BIRTH,
         },
+        format="json",
     )
     assert unk_ovr["results"][0]["ok"] is True
 
@@ -89,11 +92,13 @@ def test_true_node_extra_body_deduplicated_in_natal_and_acg() -> None:
         "astrology_chart",
         {**_BASE_BIRTH, "node_mode": "true"},
         include=["*"],
+        format="json",
     )
     dup_natal = fb.run(
         "astrology_chart",
         {**_BASE_BIRTH, "node_mode": "true", "extra_bodies": ["true_node"]},
         include=["*"],
+        format="json",
     )
     assert not [
         a
@@ -106,11 +111,13 @@ def test_true_node_extra_body_deduplicated_in_natal_and_acg() -> None:
         "astrocartography",
         {**_BASE_BIRTH, "node_mode": "true"},
         include=["parans"],
+        format="json",
     )
     dup_acg = fb.run(
         "astrocartography",
         {**_BASE_BIRTH, "node_mode": "true", "extra_bodies": ["true_node"]},
         include=["parans"],
+        format="json",
     )
     assert len(dup_acg["parans"]) == len(base_acg["parans"])
     assert "true_node" not in dup_acg.get("unavailable_bodies", [])
@@ -122,7 +129,9 @@ def test_relationship_repeated_hour_window_sample_count_consistent() -> None:
         "birth_timezone": "America/New_York",
         "birth_time_window": ["01:30", "01:30"],
     }
-    res = fb.run("relationship_chart", _pair(dst_party, dst_party), include=["*"])
+    res = fb.run(
+        "relationship_chart", _pair(dst_party, dst_party), include=["*"], format="json"
+    )
     cov = res["coverage"]
     assert cov["inner_sample_count"] == 2
     assert cov["outer_sample_count"] == 2
@@ -134,6 +143,7 @@ def test_relationship_clock_error_preserves_party_prefix() -> None:
     res = fb.run(
         "relationship_chart",
         {**_pair(_BASE_BIRTH, _SECOND_BIRTH), "outer_birth_utc_offset": "+09:00"},
+        format="json",
     )
     assert res["error_code"] == "validation_error"
     assert res["issues"][0]["path"] == "outer_birth_utc_offset"
@@ -141,6 +151,7 @@ def test_relationship_clock_error_preserves_party_prefix() -> None:
     res_inner = fb.run(
         "relationship_chart",
         {**_pair(_BASE_BIRTH, _SECOND_BIRTH), "inner_birth_utc_offset": "+08:00"},
+        format="json",
     )
     assert res_inner["error_code"] == "validation_error"
     assert res_inner["issues"][0]["path"] == "inner_birth_utc_offset"
@@ -157,6 +168,7 @@ def test_transit_no_false_grazing_at_orb_local_maximum() -> None:
             "window_end": "2026-11-30",
         },
         include=["*"],
+        format="json",
     )
     merc_grazing = [e for e in res["grazing_events"] if e["target"] == "mercury"]
     assert merc_grazing == []
@@ -174,6 +186,7 @@ def test_transit_no_false_grazing_at_orb_local_maximum() -> None:
             "window_end": "2026-04-30",
         },
         include=["*"],
+        format="json",
     )
     assert any(
         e["source"] == "jupiter"
@@ -193,6 +206,7 @@ def test_transit_no_false_grazing_at_orb_local_maximum() -> None:
             "window_end": "2026-04-30T03:40:00Z",
         },
         include=["*"],
+        format="json",
     )
     assert any(
         e["source"] == "jupiter"
@@ -211,6 +225,7 @@ def test_transit_no_false_grazing_at_orb_local_maximum() -> None:
             "window_end": "2026-11-30T03:40:00Z",
         },
         include=["*"],
+        format="json",
     )
     assert [e for e in res_shifted["grazing_events"] if e["target"] == "mercury"] == []
 
@@ -227,6 +242,7 @@ def test_return_window_excludes_prenatal_returns() -> None:
                 "window_end": "1990-05-16",
             },
             include=["*"],
+            format="json",
         )
         assert res["returns_total_count"] == 1
         assert (
@@ -245,6 +261,7 @@ def test_western_timing_discloses_snapshot_only_for_progression_windows() -> Non
                 "window_end": "2027-01-31",
             },
             include=["*"],
+            format="json",
         )
         assert "error_code" not in res
         warnings = res["run_metadata"]["warnings"]
@@ -262,6 +279,7 @@ def test_lifespan_subperiods_respect_max_age_years() -> None:
             "window_end": "1996-06-05",
         },
         include=["*"],
+        format="json",
     )
     for period in bal["periods"]:
         assert period["start_age_years"] < 1.0
@@ -278,6 +296,7 @@ def test_lifespan_subperiods_respect_max_age_years() -> None:
             "window_end": "2113-12-31",
         },
         include=["*"],
+        format="json",
     )
     for period in bal_max["periods"]:
         for sub in period["subperiods"]:
@@ -295,6 +314,7 @@ def test_return_inclusive_birth_instant_accepted_and_preserved() -> None:
             "window_end": "1990-05-15T01:30:00Z",
         },
         include=["*"],
+        format="json",
     )
     assert "error_code" not in res
     assert res["returns_total_count"] == 1
@@ -312,6 +332,7 @@ def test_return_inclusive_birth_instant_accepted_and_preserved() -> None:
             "window_end": "1990-05-16T00:00:00Z",
         },
         include=["*"],
+        format="json",
     )
     assert after_birth["returns_total_count"] == 0
 
@@ -328,6 +349,7 @@ def test_return_inclusive_birth_instant_accepted_and_preserved() -> None:
             "analysis_datetime": "1991-05-13T10:30:00+09:00",
         },
         fields=["return_datetime_utc"],
+        format="json",
     )
     assert at_b91["return_datetime_utc"].startswith("1991-05-13T01:30:00"), at_b91
     win_b91 = fb.run(
@@ -339,6 +361,7 @@ def test_return_inclusive_birth_instant_accepted_and_preserved() -> None:
             "window_end": "1991-05-13T01:30:00Z",
         },
         fields=["returns_total_count", "returns_in_window.*.return_datetime_utc"],
+        format="json",
     )
     assert win_b91["returns_total_count"] == 1, win_b91
     assert win_b91["returns_in_window"][0]["return_datetime_utc"].startswith(
@@ -352,6 +375,7 @@ def test_return_inclusive_birth_instant_accepted_and_preserved() -> None:
             "analysis_datetime": "1991-05-13T10:30:01+09:00",
         },
         fields=["return_datetime_utc"],
+        format="json",
     )
     assert (
         after_1s["return_datetime_utc"]
@@ -372,6 +396,7 @@ def test_sky_calendar_eclipse_when_syzygy_precedes_start_date() -> None:
             "event_types": ["eclipse"],
         },
         include=["*"],
+        format="json",
     )
     assert len(res["events"]) == 1
     assert res["events"][0]["eclipse_body"] == "lunar"
@@ -385,6 +410,7 @@ def test_sky_calendar_eclipse_when_syzygy_precedes_start_date() -> None:
             "event_types": ["eclipse"],
         },
         include=["*"],
+        format="json",
     )
     assert len(res_solar["events"]) == 1
     assert res_solar["events"][0]["eclipse_body"] == "solar"
@@ -399,6 +425,7 @@ def test_sky_calendar_deduplicates_bodies() -> None:
             "bodies": ["sun", "jupiter"],
         },
         include=["*"],
+        format="json",
     )
     dup = fb.run(
         "sky_calendar",
@@ -408,6 +435,7 @@ def test_sky_calendar_deduplicates_bodies() -> None:
             "bodies": ["sun", "sun", "jupiter", "jupiter"],
         },
         include=["*"],
+        format="json",
     )
     assert dup["events_total_count"] == unique["events_total_count"]
     assert dup["events"] == unique["events"]
@@ -415,7 +443,7 @@ def test_sky_calendar_deduplicates_bodies() -> None:
 
 
 def test_western_event_chart_brief_discloses_mode_dependent_house_default() -> None:
-    brief = fb.discover(tools=["western_event_chart"], detail="brief")
+    brief = fb.discover(tools=["western_event_chart"], detail="brief", format="json")
     tool = brief["tools"][0]
     constraints = " ".join(tool["input"].get("constraints", ()))
     assert "regiomontanus" in constraints
@@ -426,6 +454,7 @@ def test_sky_calendar_enforces_2100_end_date_limit() -> None:
     res = fb.run(
         "sky_calendar",
         {"start_date": "2100-12-31", "end_date": "2101-01-05"},
+        format="json",
     )
     assert res["error_code"] == "validation_error"
     assert res["issues"][0]["code"] == "date_out_of_range"
@@ -434,6 +463,7 @@ def test_sky_calendar_enforces_2100_end_date_limit() -> None:
     res_omit = fb.run(
         "sky_calendar",
         {"start_date": "2100-12-31"},
+        format="json",
     )
     assert res_omit["error_code"] == "validation_error"
     assert res_omit["issues"][0]["code"] == "date_out_of_range"

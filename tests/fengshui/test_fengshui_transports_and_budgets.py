@@ -138,11 +138,13 @@ def test_three_surface_parity_default_full_and_include(
             "arguments": inputs,
             "as_of": AS_OF,
         }
-        cli_flags: list[str] = ["--as-of", AS_OF]
+        cli_flags: list[str] = ["--as-of", AS_OF, "--format", "json"]
         if include_items is not None:
             params.extend(("include", item) for item in include_items)
             mcp_req["include"] = include_items
             cli_flags.extend(["--include", *include_items])
+        params.append(("format", "json"))
+        mcp_req["format"] = "json"
 
         http = rest_client(monkeypatch).post(
             spec.rest_path,
@@ -250,7 +252,7 @@ def test_include_and_fields_compose_and_view_fields_work_across_surfaces(
     http = rest_client(monkeypatch).post(
         spec.rest_path,
         json=inputs,
-        params={"include": "*", "fields": "status"},
+        params={"include": "*", "fields": "status", "format": "json"},
     )
     assert http.status_code == 200, http.text
     assert set(http.json()) == {"status", "run_metadata"}
@@ -280,6 +282,8 @@ def test_include_and_fields_compose_and_view_fields_work_across_surfaces(
             "*",
             "--fields",
             "status",
+            "--format",
+            "json",
         ]
     )
     assert code == 0

@@ -45,6 +45,7 @@ from fatebridge.utils.formatting import format_json_response
 if TYPE_CHECKING:
     from pydantic import JsonValue
 
+    from fatebridge.application.delivery_flags import OutputFormat
     from fatebridge.application.tool_spec import ServiceResult, ToolSpec
 
 __all__ = ["build_parser", "main", "run"]
@@ -102,7 +103,7 @@ def _print_tools(
             "  batch                          多对象多工具批量计算（--schema / --example / --request-file PATH|-）"
         )
         lines.append(
-            "  read <file> [call_id ...]      读取批量或工具 JSON，解析 $ref、按 --fields 投影并列式紧凑输出"
+            "  read <file> [call_id ...]      读取批量或工具 JSON，解析 $ref、按 --fields 投影并以 Markdown 或 JSON 输出"
         )
         lines.append(
             "  discover [tool ...]            查看工具契约与示例（支持多工具、--detail brief 与 batch）"
@@ -223,7 +224,6 @@ def _spec_for_saved_payload(
 
 
 def _run_read_command(args: object) -> int:
-    from fatebridge.application.columnar import decode_columnar, encode_columnar
     from fatebridge.utils.errors import ParameterError
 
     file_arg: str = getattr(args, "file")
@@ -231,6 +231,7 @@ def _run_read_command(args: object) -> int:
     explicit_tool: str | None = getattr(args, "tool", None)
     fields: list[str] | None = getattr(args, "fields", None)
     pretty: bool = bool(getattr(args, "pretty", False))
+    output_format: str = str(getattr(args, "format", None) or "markdown")
 
     explicit_spec: ToolSpec | None = None
     if explicit_tool is not None:
@@ -246,7 +247,7 @@ def _run_read_command(args: object) -> int:
             )
 
     try:
-        data = decode_columnar(load_json_input(file_arg))
+        data = load_json_input(file_arg)
     except ValueError as error:
         err_issues = getattr(error, "issues", None)
         return emit_error(usage_error_payload(str(error), issues=err_issues), 2)
@@ -450,7 +451,57 @@ def _run_read_command(args: object) -> int:
         except ParameterError as exc:
             return emit_error(exc.as_result(), 1)
 
-    _emit_json(encode_columnar(target), pretty=pretty)
+    if output_format == "markdown":
+        from fatebridge.application.rendering import (
+            render_error_output,
+            render_tool_output,
+        )
+
+        if (
+            all_selected_failed
+            and isinstance(target, Mapping)
+            and "error_code" in target
+        ):
+            print(render_error_output(target))
+        elif is_batch and len(call_ids) != 1 and isinstance(target, Mapping):
+            sections: list[str] = []
+            for cid, entry in target.items():
+                if not isinstance(entry, Mapping):
+                    sections.append(f"## {cid}\n- {entry}")
+                    continue
+                if cid in failed_keys:
+                    sections.append(f"## {cid} 调用失败\n" + render_error_output(entry))
+                else:
+                    entry_spec = specs_by_key.get(cid)
+                    tname = entry_spec.name if entry_spec is not None else cid
+                    sections.append(
+                        render_tool_output(
+                            tname, entry, title=f"{tname} [{cid}]", fields=fields
+                        )
+                    )
+            print("\n\n".join(sections))
+        elif isinstance(target, Mapping):
+            single_spec_for_title: ToolSpec | None = (
+                explicit_spec
+                if explicit_spec is not None
+                else (
+                    specs_by_key.get(call_ids[0])
+                    if is_batch and len(call_ids) == 1
+                    else None
+                )
+            )
+            single_name = (
+                single_spec_for_title.name if single_spec_for_title is not None else ""
+            )
+            if not single_name:
+                rm = target.get("run_metadata")
+                if isinstance(rm, Mapping) and isinstance(rm.get("tool_name"), str):
+                    single_name = str(rm["tool_name"])
+            print(render_tool_output(single_name or "result", target, fields=fields))
+        else:
+            print(format_json_response(target, compact=not pretty, default_str=True))
+    else:
+        _emit_json(target, pretty=pretty)
     return 1 if all_selected_failed else 0
 
 
@@ -769,8 +820,17 @@ def run(argv: list[str] | None = None) -> int:
         if outcome.failed:
             return emit_error(outcome.payload, 1)
 
-        serialized = format_json_response(outcome.payload, compact=not args.pretty)
+        cli_format: str | None = getattr(args, "format", None)
+        body_format = batch_data.get("format")
+        effective_format = (
+            cli_format
+            if cli_format in ("markdown", "json")
+            else (
+                str(body_format) if body_format in ("markdown", "json") else "markdown"
+            )
+        )
         if args.out is not None:
+            serialized = format_json_response(outcome.payload, compact=not args.pretty)
             serialized_bytes = (serialized + "\n").encode("utf-8")
             try:
                 out_path = Path(args.out).expanduser()
@@ -795,10 +855,32 @@ def run(argv: list[str] | None = None) -> int:
                 output_file=str(out_path.resolve()),
                 output_bytes=len(serialized_bytes),
             )
-            _emit_json(receipt, pretty=args.pretty)
+            if effective_format == "markdown":
+                from fatebridge.application.rendering import render_tool_output
+
+                print(
+                    render_tool_output("batch_receipt", receipt, title="批量计算回执")
+                )
+            else:
+                _emit_json(receipt, pretty=args.pretty)
             return 1 if outcome.payload.get("status") == "error" else 0
 
-        print(serialized)
+        if effective_format == "markdown":
+            from fatebridge.application.rendering import render_batch_output
+
+            raw_subjects = batch_data.get("subjects")
+            raw_context = batch_data.get("context")
+            print(
+                render_batch_output(
+                    outcome.payload,
+                    subjects=(
+                        raw_subjects if isinstance(raw_subjects, Mapping) else None
+                    ),
+                    context=raw_context if isinstance(raw_context, Mapping) else None,
+                )
+            )
+        else:
+            print(format_json_response(outcome.payload, compact=not args.pretty))
         return 1 if outcome.payload.get("status") == "error" else 0
 
     if args.command in {"list", "discover"}:
@@ -873,7 +955,13 @@ def run(argv: list[str] | None = None) -> int:
                         catalog,
                         specs_by_name={spec.name: spec for spec in source_specs},
                     )
-                _emit_json(catalog, pretty=args.pretty)
+                disc_format: str = str(getattr(args, "format", None) or "markdown")
+                if disc_format == "markdown":
+                    from fatebridge.application.rendering import render_discovery_output
+
+                    print(render_discovery_output(catalog))
+                else:
+                    _emit_json(catalog, pretty=args.pretty)
             else:
                 selected = select_specs(all_catalog(), **filters)
                 _print_tools(selected, include_footer=not any(filters.values()))
@@ -916,6 +1004,9 @@ def run(argv: list[str] | None = None) -> int:
         dl_ctx = auto_download_ephemeris(auto_download_flag)
     else:
         dl_ctx = nullcontext()
+    tool_format: OutputFormat = (
+        "json" if getattr(args, "format", None) == "json" else "markdown"
+    )
     with dl_ctx:
         outcome = run_tool(
             spec,
@@ -923,10 +1014,23 @@ def run(argv: list[str] | None = None) -> int:
             include=args.include,
             fields=args.fields,
             as_of=getattr(args, "as_of", None),
+            output_format=tool_format,
         )
     if outcome.failed:
         return emit_error(outcome.payload, 1)
-    print(format_json_response(outcome.payload, compact=not args.pretty))
+    if tool_format == "markdown":
+        from fatebridge.application.rendering import render_tool_output
+
+        print(
+            render_tool_output(
+                spec.name,
+                outcome.payload,
+                include=args.include,
+                fields=args.fields,
+            )
+        )
+    else:
+        print(format_json_response(outcome.payload, compact=not args.pretty))
     return 0
 
 

@@ -51,6 +51,7 @@ def test_progressed_then_composite_matches_independent_midpoint(
             **target,
         },
         include=["natal_composite_chart", "audit"],
+        format="json",
     )
     assert (
         comp_tert["relationship_profile"]["relative_mode_normalized"]
@@ -81,6 +82,7 @@ def test_progressed_then_composite_matches_independent_midpoint(
             "technique": "tertiary_progression",
             **target,
         },
+        format="json",
     )
     outer_tp = fatebridge.run(
         "western_progression",
@@ -97,6 +99,7 @@ def test_progressed_then_composite_matches_independent_midpoint(
             "technique": "tertiary_progression",
             **target,
         },
+        format="json",
     )
     comp_planets = {p["id"]: p for p in comp_tert["chart"]["planets"]}
     expected_sun = unique_midpoint(
@@ -131,6 +134,7 @@ def test_davison_tertiary_and_naibod_house_method(
             "analysis_minute": 0,
         },
         include=["chart_details", "audit"],
+        format="json",
     )
     assert dav_out["relationship_profile"]["davison_variant"] == "spherical"
     assert dav_out["progression_context"]["davison_progressed_datetime"] is not None
@@ -150,6 +154,7 @@ def test_davison_tertiary_and_naibod_house_method(
             "analysis_minute": 0,
         },
         include=["chart_details"],
+        format="json",
     )
     assert naibod_out["progression_context"]["tertiary_house_method"] == "naibod_in_ra"
     assert len(naibod_out["chart"]["houses"]) == 12
@@ -159,6 +164,7 @@ def test_composite_tertiary_mode_guards() -> None:
     bad_mode = fatebridge.run(
         "relationship_chart",
         {**_PAIR, "relative_mode": "compare", "analysis_year": 2026},
+        format="json",
     )
     assert bad_mode["error_code"] == "validation_error"
     assert bad_mode["issues"][0]["code"] == "invalid_mode_parameters"
@@ -183,6 +189,7 @@ def test_composite_tertiary_mode_guards() -> None:
             "relative_mode": "composite_tertiary",
             "analysis_year": 2026,
         },
+        format="json",
     )
     assert bad_unknown["error_code"] == "validation_error"
     assert bad_unknown["issues"][0]["code"] == "invalid_mode_parameters"

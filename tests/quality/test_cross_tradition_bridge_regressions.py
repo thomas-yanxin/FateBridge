@@ -33,6 +33,7 @@ def test_timeline_excludes_pre_birth_events() -> None:
             "window_start": "1989-01-01",
             "window_end": "1991-01-01",
         },
+        format="json",
     )
     for ev in res["events"]:
         end_or_at = ev.get("end_at") or ev["at"]
@@ -46,6 +47,7 @@ def test_timeline_ziwei_yearly_covers_final_fractional_second() -> None:
     res = fb.run(
         "cross_tradition_timeline",
         {**_A, "traditions": ["ziwei"], "window_start": t, "window_end": t},
+        format="json",
     )
     kinds = [ev["event_kind"] for ev in res["events"]]
     assert any("year" in k for k in kinds), res["events"]
@@ -60,6 +62,7 @@ def test_timeline_date_only_birth_day_with_ziwei_succeeds() -> None:
             "window_start": "1990-05-15",
             "window_end": "1991-01-01",
         },
+        format="json",
     )
     assert "error_code" not in res
     assert set(res["coverage"]["included_traditions"]) == {"western", "ziwei", "bazi"}
@@ -77,6 +80,7 @@ def test_timeline_discloses_default_shanghai_timezone() -> None:
             "window_end": "2026-01-02",
         },
         include=["*"],
+        format="json",
     )
     flags = (
         res.get("boundary_flags") or res.get("coverage", {}).get("boundary_flags") or []
@@ -96,6 +100,7 @@ def test_psychometrics_only_bridge_no_shanghai_timezone_flag() -> None:
         "cross_tradition_profile",
         {"psychometrics": p, "traditions": ["psychometrics"]},
         include=["*"],
+        format="json",
     )
     prof_flags = (
         prof.get("boundary_flags")
@@ -114,6 +119,7 @@ def test_psychometrics_only_bridge_no_shanghai_timezone_flag() -> None:
             "traditions": ["psychometrics"],
         },
         include=["*"],
+        format="json",
     )
     comp_flags = (
         comp.get("boundary_flags")
@@ -129,6 +135,7 @@ def test_compatibility_brief_mentions_birth_time_window() -> None:
     brief = fb.discover(
         tools=["bazi_compatibility", "vedic_compatibility", "ziwei_compatibility"],
         detail="brief",
+        format="json",
     )
     for tool in brief["tools"]:
         constraints = " ".join(tool["input"].get("constraints", ()))
@@ -138,7 +145,9 @@ def test_compatibility_brief_mentions_birth_time_window() -> None:
 
 def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
     for tool in ("vedic_compatibility", "ziwei_compatibility"):
-        res = fb.run(tool, {**_pair(), "person2_birth_utc_offset": "+05:00"})
+        res = fb.run(
+            tool, {**_pair(), "person2_birth_utc_offset": "+05:00"}, format="json"
+        )
         assert res["error_code"] == "validation_error"
         assert res["issues"][0]["path"] == "person2_birth_utc_offset", (tool, res)
 
@@ -149,6 +158,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "person2_birth_date": "1992-03-02",
             "person2_birth_timezone": "Invalid/Zone",
         },
+        format="json",
     )
     assert sk["error_code"] == "validation_error"
     assert sk.get("issues"), sk
@@ -168,6 +178,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "person2_birth_utc_offset": "+05:00",
             "person2_gender": _B["gender"],
         },
+        format="json",
     )
     assert p2_win["error_code"] == "validation_error", p2_win
     assert p2_win["issues"][0]["path"] == "person2_birth_utc_offset", p2_win
@@ -185,6 +196,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "person2_birth_timezone": "America/New_York",
             "person2_gender": _B["gender"],
         },
+        format="json",
     )
     assert p2_gap["error_code"] == "validation_error", p2_gap
     assert p2_gap["issues"][0]["path"] == "person2_birth_utc_offset", p2_gap
@@ -203,6 +215,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "person2_birth_utc_offset": "-05:00",
             "person2_gender": _B["gender"],
         },
+        format="json",
     )
     assert p2_gap_off["error_code"] == "validation_error", p2_gap_off
     assert p2_gap_off["issues"][0]["path"] == "person2_birth_utc_offset", p2_gap_off
@@ -216,6 +229,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "window_start": "1990-05-15",
             "window_end": "1991-01-01",
         },
+        format="json",
     )
     assert "error_code" not in f16_08, f16_08
     assert set(f16_08["coverage"]["included_traditions"]) == {
@@ -233,6 +247,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "window_start": "1990-05-15T00:00:00",
             "window_end": "1991-01-01",
         },
+        format="json",
     )
     assert "error_code" not in f16_naive, f16_naive
     assert set(f16_naive["coverage"]["included_traditions"]) == {
@@ -254,6 +269,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "person2_birth_timezone": "America/New_York",
             "person2_gender": _B["gender"],
         },
+        format="json",
     )
     assert bz_gap["error_code"] == "validation_error", bz_gap
     assert bz_gap["issues"][0]["path"] == "person2_birth_utc_offset", bz_gap
@@ -267,6 +283,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "person2_birth_minute": 15,
             "person2_birth_timezone": "America/New_York",
         },
+        format="json",
     )
     assert sk_gap["error_code"] == "validation_error", sk_gap
     assert sk_gap["issues"][0]["path"] == "person2_birth_utc_offset", sk_gap
@@ -284,6 +301,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "person2_birth_timezone": "Invalid/Zone",
             "person2_gender": _B["gender"],
         },
+        format="json",
     )
     assert vd_tz["error_code"] == "validation_error", vd_tz
     assert vd_tz["issues"][0]["path"] == "person2_birth_timezone", vd_tz
@@ -297,6 +315,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "window_start": "2100-03-01",
             "window_end": "2100-12-31",
         },
+        format="json",
     )
     assert "error_code" not in tl_2100, tl_2100
     assert set(tl_2100["coverage"]["included_traditions"]) == {
@@ -312,6 +331,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "person2_birth_date": "2011-12-30",
             "person2_birth_timezone": "Pacific/Apia",
         },
+        format="json",
     )
     assert sk_apia["error_code"] == "validation_error", sk_apia
     assert sk_apia.get("issues"), sk_apia
@@ -334,6 +354,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "window_start": "1980-07-01",
             "window_end": "1990-06-30",
         },
+        format="json",
     )
     assert "error_code" not in tl_dst_10y, tl_dst_10y
     assert len(tl_dst_10y["events"]) == 58, len(tl_dst_10y["events"])
@@ -363,6 +384,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "window_start": "2100-12-31T15:59:59Z",
             "window_end": "2110-12-31T15:59:59Z",
         },
+        format="json",
     )
     assert tl_post_2100.get("error_code") == "validation_error", tl_post_2100
     assert tl_post_2100.get("status_code") == 422, tl_post_2100
@@ -383,6 +405,7 @@ def test_partner_validation_errors_preserve_prefix_and_issues() -> None:
             "window_start": "2100-12-31T15:59:59Z",
             "window_end": "2100-12-31T23:59:59Z",
         },
+        format="json",
     )
     assert (
         tl_post_2100_same_day.get("error_code") == "validation_error"

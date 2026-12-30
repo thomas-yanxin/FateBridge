@@ -382,6 +382,7 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
         target_year=2024,
         urgent=True,
         include=["activity_and_doctrines"],
+        format="json",
     )
     assert urgent_res["sukuyo"]["kuyou_annual"]["star"] == "月曜星"
     assert urgent_res["sukuyo"]["ryohan"]["in_ryohan"] is True
@@ -404,6 +405,7 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
         natal_mansion="危",
         activity="travel",
         include=["activity_and_doctrines"],
+        format="json",
     )
     assert rasetsu_day["sukuyo"]["ryohan"]["rasetsu_present"] is True
     assert rasetsu_day["sukuyo"]["ryohan"]["rasetsu_inverted"] is False
@@ -433,6 +435,7 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
         natal_mansion="危",
         activity="study",
         include=["activity_and_doctrines"],
+        format="json",
     )
     ganro_rules = [
         r
@@ -455,6 +458,7 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
         activity="travel",
         leap_month_policy="unresolved",
         include=["activity_and_doctrines"],
+        format="json",
     )
     assert leap_res["sukuyo"]["ryohan"]["status"] == "unresolved_leap_month"
     assert leap_res["sukuyo"]["ryohan"]["in_ryohan"] is None
@@ -522,5 +526,6 @@ def test_wave3_suzhan_place_timezone_and_pre_cny_kuyou_error() -> None:
             "analysis_day": 15,
             "birth_year": 2024,
         },
+        format="json",
     )
     assert err["error_code"] == "invalid_target_year" or err.get("status_code") == 422

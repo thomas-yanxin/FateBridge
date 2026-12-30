@@ -25,6 +25,7 @@ from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import PydanticCustomError, core_schema
 
 from fatebridge.application.batch_models import MAX_BATCH_CALLS
+from fatebridge.application.delivery_flags import FORMAT_FLAG_DESC, OutputFormat
 from fatebridge.application.execution import BusinessCache, run_tool
 from fatebridge.application.location_clock import (
     _parse_context_aware_datetime,
@@ -164,6 +165,7 @@ class BatchRequest(BaseModel):
     as_of: str | None = None
     stop_on_error: bool = False
     hoist_shared: bool = True
+    format: OutputFormat = Field(default="markdown", description=FORMAT_FLAG_DESC)
 
     @field_validator("as_of")
     @classmethod

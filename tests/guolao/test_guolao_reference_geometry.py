@@ -208,6 +208,7 @@ def test_partial_reference_geometry_across_native_mcp_rest_cli_and_projection(
         json=payload,
         params=[
             ("as_of", options["as_of"]),
+            ("format", "json"),
             *[("fields", f) for f in fields],
         ],
     )
@@ -228,6 +229,8 @@ def test_partial_reference_geometry_across_native_mcp_rest_cli_and_projection(
         options["as_of"],
         "--fields",
         *fields,
+        "--format",
+        "json",
     ]
     capsys.readouterr()
     assert run(args) == 0
@@ -243,6 +246,7 @@ def test_partial_reference_geometry_across_native_mcp_rest_cli_and_projection(
         json=payload,
         params={
             "fields": "profile.reference_geometry.houses_status",
+            "format": "json",
         },
     )
     assert projection.status_code == 200, projection.text

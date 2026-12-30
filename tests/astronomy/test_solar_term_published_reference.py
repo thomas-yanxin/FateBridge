@@ -27,6 +27,7 @@ def moshier_terms(tmp_path_factory):
             "solar_terms_for_year",
             {"analysis_year": 2026, "analysis_timezone": "Asia/Hong_Kong"},
             include=["audit"],
+            format="json",
         )
         terms = payload["solar_terms"]
         assert len(terms) == 24

@@ -77,6 +77,7 @@ def test_mixed_tradition_four_thread_swisseph_parity() -> None:
                 str(spec["tool"]),
                 dict(spec["args"]),  # type: ignore[arg-type]
                 as_of="2026-06-15T10:00:00Z",
+                format="json",
             )
         )
         for label, spec in jobs
@@ -91,6 +92,7 @@ def test_mixed_tradition_four_thread_swisseph_parity() -> None:
                 str(spec["tool"]),
                 dict(spec["args"]),  # type: ignore[arg-type]
                 as_of="2026-06-15T10:00:00Z",
+                format="json",
             )
         )
 

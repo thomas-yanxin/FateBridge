@@ -615,6 +615,7 @@ def test_boundary_sensitive_nulls_and_window_scoping_epistemic_honesty() -> None
             "birth_place": "北京",
             "gender": "female",
         },
+        format="json",
     )
     assert unk_2024["status"] == "partial"
     assert unk_2024["four_pillars"] == {
@@ -638,6 +639,7 @@ def test_boundary_sensitive_nulls_and_window_scoping_epistemic_honesty() -> None
             "birth_place": "上海",
             "gender": "male",
         },
+        format="json",
     )
     assert win_clean["status"] == "partial"
     assert win_clean["coverage"]["known_pillars"] == ["year", "month", "day"]
@@ -658,6 +660,7 @@ def test_boundary_sensitive_nulls_and_window_scoping_epistemic_honesty() -> None
             "birth_place": "北京",
             "gender": "female",
         },
+        format="json",
     )
     assert win_lichun["status"] == "partial"
     assert win_lichun["coverage"]["boundary_sensitive_pillars"] == ["year", "month"]

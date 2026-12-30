@@ -145,6 +145,7 @@ def test_readme_live_examples_and_excerpts_match_runtime() -> None:
         "chinese_zodiac",
         {"birth_date": "2024-02-06", "birth_timezone": "Asia/Shanghai"},
         fields=["lichun.zodiac_zh", "lunar_new_year.zodiac_zh", "boundary_conflict"],
+        format="json",
     )
     assert zodiac["lichun"]["zodiac_zh"] == "龙"
     assert zodiac["lunar_new_year"]["zodiac_zh"] == "兔"
@@ -158,6 +159,7 @@ def test_readme_live_examples_and_excerpts_match_runtime() -> None:
             "event_types": ["lunation"],
         },
         fields=["events"],
+        format="json",
     )
     assert any(
         ev.get("phase") == "full_moon"
@@ -183,6 +185,7 @@ def test_readme_live_examples_and_excerpts_match_runtime() -> None:
             "time_algorithm",
             "person_info.time_adjustment",
         ],
+        format="json",
     )
     unknown_live = fatebridge.run(
         "bazi_birth_chart",
@@ -196,6 +199,7 @@ def test_readme_live_examples_and_excerpts_match_runtime() -> None:
             "birth_timezone": "Asia/Shanghai",
         },
         fields=["status", "four_pillars"],
+        format="json",
     )
     sdk_live = fatebridge.run(
         "bazi_birth_chart",
@@ -210,6 +214,7 @@ def test_readme_live_examples_and_excerpts_match_runtime() -> None:
             "birth_timezone": "Asia/Shanghai",
         },
         fields=["day_master.stem", "day_master.element", "day_master.polarity"],
+        format="json",
     )
     assert sdk_live["day_master"] == {
         "stem": "庚",

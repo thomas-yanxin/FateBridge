@@ -20,9 +20,9 @@
   <a href="https://www.modelscope.cn/mcp/servers/thomas/FateBridge"><img src="https://img.shields.io/badge/ModelScope-MCP%20Server-624AFF.svg" alt="ModelScope MCP Server"></a>
 </p>
 
-FateBridge runs local, deterministic calculations for Chinese metaphysics, astrology, and psychometrics. You can call it through MCP, a REST API, a CLI, or a Python SDK. Every call returns structured facts, time conventions, and execution receipts.
+FateBridge runs local, deterministic calculations for Chinese metaphysics, astrology, and psychometrics. You can call it through MCP, a REST API, a CLI, or a Python SDK. All four surfaces default to structured Markdown charts for humans and agents, and accept `format="json"` (CLI `--format json`, REST `?format=json`) for raw canonical JSON, time conventions, and execution receipts.
 
-FateBridge **0.1.5** exposes 66 business REST routes, `POST /api/batch`, and Streamable HTTP MCP at `/mcp`. Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to 66 capabilities across 14 families. The catalog contains 66 entries, and the CLI runs all 66. Query live schemas with `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
+FateBridge **0.2.0** exposes 66 business REST routes, `POST /api/batch`, and Streamable HTTP MCP at `/mcp`. Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to 66 capabilities across 14 families. The catalog contains 66 entries, and the CLI runs all 66. Query live schemas with `fatebridge discover`, `GET /api/tools`, or MCP `discover_tools`.
 
 The calculation rules match over 1,200 metaphysics and psychology texts and run in production for tens of millions of users.
 
@@ -31,12 +31,12 @@ The calculation rules match over 1,200 metaphysics and psychology texts and run 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.10 or newer. To use the CLI, MCP server, or REST API, install the package first. Then check the installed version and MCP connection.
 
 ```bash
-uv tool install --python 3.12 "fatebridge==0.1.5"
+uv tool install --python 3.12 "fatebridge==0.2.0"
 fatebridge --version
 fatebridge doctor --mcp
 ```
 
-To import the SDK in a Python project, run `uv pip install "fatebridge==0.1.5"` in the project's virtual environment. For development, install from source and use `uv run fatebridge` to run the checkout.
+To import the SDK in a Python project, run `uv pip install "fatebridge==0.2.0"` in the project's virtual environment. For development, install from source and use `uv run fatebridge` to run the checkout.
 
 ```bash
 git clone https://github.com/thomas-yanxin/FateBridge.git
@@ -56,7 +56,8 @@ fatebridge bazi_birth_chart \
 	--birth-year 1986 --birth-month 5 --birth-day 4 \
 	--birth-hour 23 --birth-minute 30 --gender male \
 	--birth-place 乌鲁木齐 --birth-timezone Asia/Shanghai \
-	--fields status four_pillars time_algorithm person_info.time_adjustment
+	--fields status four_pillars time_algorithm person_info.time_adjustment \
+	--format json
 ```
 
 The output excerpt below includes the four pillars and clock corrections:
@@ -112,6 +113,7 @@ result = fatebridge.run(
 		"birth_timezone": "Asia/Shanghai",
 	},
 	fields=["day_master.stem", "day_master.element", "day_master.polarity"],
+	format="json",
 )
 ```
 
@@ -185,7 +187,8 @@ fatebridge bazi_birth_chart \
 	--birth-year 1990 --birth-month 5 --birth-day 15 \
 	--birth-time-unknown --gender male \
 	--birth-place 北京 --birth-timezone Asia/Shanghai \
-	--fields status four_pillars
+	--fields status four_pillars \
+	--format json
 ```
 
 ```json

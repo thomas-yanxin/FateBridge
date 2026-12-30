@@ -152,7 +152,7 @@ def test_actual_rest_mcp_cli_and_same_run_source_view(
         r = client.post(
             spec.rest_path,
             json=values,
-            params=[("fields", f) for f in fields],
+            params=[("fields", f) for f in fields] + [("format", "json")],
         )
     assert r.status_code == 200, r.text
     extract = (
@@ -161,7 +161,7 @@ def test_actual_rest_mcp_cli_and_same_run_source_view(
         else (lambda payload: payload["taiyi"])
     )
     expected = extract(r.json())
-    argv = [spec.name, "--fields", *fields]
+    argv = [spec.name, "--fields", *fields, "--format", "json"]
     for key, value in values.items():
         if key == "use_true_solar_time":
             argv += ["--use-true-solar-time", "false"]

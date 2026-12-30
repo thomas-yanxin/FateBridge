@@ -59,6 +59,8 @@ class BenchmarkRow:
 
 
 def _compact_wire_bytes(payload: object) -> int:
+    if isinstance(payload, str):
+        return len(payload.encode("utf-8"))
     return len(
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     )
@@ -87,6 +89,9 @@ def _percentile(values: list[float], pct: float) -> float:
 
 
 def _is_failed_payload(payload: object) -> bool:
+    if isinstance(payload, str):
+        stripped = payload.strip()
+        return not stripped or stripped.startswith("### 错误 [")
     if not isinstance(payload, dict):
         return True
     if payload.get("isError") is True:
@@ -153,6 +158,8 @@ def _measure_cold_subprocess(
     iterations: int,
     command: list[str],
     env: dict[str, str],
+    *,
+    output_format: str = "markdown",
 ) -> BenchmarkRow:
     latencies_ms: list[float] = []
     failures = 0
@@ -172,11 +179,14 @@ def _measure_cold_subprocess(
         if proc.returncode != 0:
             failures += 1
             continue
-        try:
-            payload = json.loads(proc.stdout)
-        except json.JSONDecodeError:
-            failures += 1
-            continue
+        if output_format == "json":
+            try:
+                payload: object = json.loads(proc.stdout)
+            except json.JSONDecodeError:
+                failures += 1
+                continue
+        else:
+            payload = proc.stdout
         if _is_failed_payload(payload):
             failures += 1
         wire_bytes = len(proc.stdout.encode("utf-8"))
@@ -195,16 +205,25 @@ def _make_batch_runner(
     calls: list[dict[str, object]],
     subjects: dict[str, dict[str, object]],
     as_of: str,
+    output_format: str,
 ) -> Callable[[], object]:
     import fatebridge
 
     def _run() -> object:
-        return fatebridge.batch(calls, subjects=subjects, as_of=as_of)
+        if output_format == "json":
+            return fatebridge.batch(
+                calls, subjects=subjects, as_of=as_of, format="json"
+            )
+        return fatebridge.batch(
+            calls, subjects=subjects, as_of=as_of, format="markdown"
+        )
 
     return _run
 
 
-def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
+def run_benchmarks(
+    iterations: int, *, output_format: str = "markdown"
+) -> list[BenchmarkRow]:
     with TemporaryDirectory(prefix="fatebridge-bench-") as empty_home:
         bench_env = isolated_ci_env(os.environ, empty_home)
         os.environ.clear()
@@ -212,21 +231,31 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
 
         import fatebridge
 
-        fatebridge.discover()
+        if output_format == "json":
+            fatebridge.discover(format="json")
+        else:
+            fatebridge.discover(format="markdown")
 
         rows: list[BenchmarkRow] = []
 
-        cold_sdk_code = (
-            "import json, fatebridge; "
-            f"out = fatebridge.run('bazi_birth_chart', {json.dumps(BAZI_SUBJECT)}, as_of={AS_OF!r}); "
-            "print(json.dumps(out, ensure_ascii=False, separators=(',', ':')))"
-        )
+        if output_format == "json":
+            cold_sdk_code = (
+                "import json, fatebridge; "
+                f"out = fatebridge.run('bazi_birth_chart', {json.dumps(BAZI_SUBJECT)}, as_of={AS_OF!r}, format='json'); "
+                "print(json.dumps(out, ensure_ascii=False, separators=(',', ':')))"
+            )
+        else:
+            cold_sdk_code = (
+                "import fatebridge; "
+                f"print(fatebridge.run('bazi_birth_chart', {json.dumps(BAZI_SUBJECT)}, as_of={AS_OF!r}, format='markdown'))"
+            )
         rows.append(
             _measure_cold_subprocess(
                 "sdk_cold_bazi_birth_chart",
                 iterations,
                 [sys.executable, "-c", cold_sdk_code],
                 bench_env,
+                output_format=output_format,
             )
         )
         rows.append(
@@ -256,51 +285,83 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
                     "北京",
                     "--as-of",
                     AS_OF,
+                    "--format",
+                    output_format,
                 ],
                 bench_env,
+                output_format=output_format,
             )
         )
+
+        def _sdk_run(
+            tool: str, args: dict[str, object], *, include: list[str] | None = None
+        ) -> object:
+            if output_format == "json":
+                return fatebridge.run(
+                    tool, args, include=include, as_of=AS_OF, format="json"
+                )
+            return fatebridge.run(
+                tool, args, include=include, as_of=AS_OF, format="markdown"
+            )
 
         rows.append(
             _measure_in_process(
                 "sdk_warm_bazi_birth_chart",
                 iterations,
-                lambda: fatebridge.run("bazi_birth_chart", BAZI_SUBJECT, as_of=AS_OF),
+                lambda: _sdk_run("bazi_birth_chart", BAZI_SUBJECT),
             )
         )
         rows.append(
             _measure_in_process(
                 "sdk_warm_astrology_chart",
                 iterations,
-                lambda: fatebridge.run("astrology_chart", ASTRO_ARGS, as_of=AS_OF),
+                lambda: _sdk_run("astrology_chart", ASTRO_ARGS),
             )
         )
         rows.append(
             _measure_in_process(
                 "discover_overview",
                 iterations,
-                lambda: fatebridge.discover(),
+                lambda: (
+                    fatebridge.discover(format="json")
+                    if output_format == "json"
+                    else fatebridge.discover(format="markdown")
+                ),
             )
         )
         rows.append(
             _measure_in_process(
                 "discover_timing_brief",
                 iterations,
-                lambda: fatebridge.discover(intent="timing", detail="brief"),
+                lambda: (
+                    fatebridge.discover(intent="timing", detail="brief", format="json")
+                    if output_format == "json"
+                    else fatebridge.discover(
+                        intent="timing", detail="brief", format="markdown"
+                    )
+                ),
             )
         )
         rows.append(
             _measure_in_process(
                 "discover_western_brief",
                 iterations,
-                lambda: fatebridge.discover(tradition="western", detail="brief"),
+                lambda: (
+                    fatebridge.discover(
+                        tradition="western", detail="brief", format="json"
+                    )
+                    if output_format == "json"
+                    else fatebridge.discover(
+                        tradition="western", detail="brief", format="markdown"
+                    )
+                ),
             )
         )
         rows.append(
             _measure_in_process(
                 "long_window_bazi_monthly_36m",
                 iterations,
-                lambda: fatebridge.run(
+                lambda: _sdk_run(
                     "bazi_timing",
                     {
                         **BAZI_SUBJECT,
@@ -308,7 +369,6 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
                         "window_start": "2026-01-01",
                         "window_end": "2028-12-31",
                     },
-                    as_of=AS_OF,
                 ),
             )
         )
@@ -316,25 +376,26 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
             _measure_in_process(
                 "long_window_transit_366d",
                 iterations,
-                lambda: fatebridge.run(
+                lambda: _sdk_run(
                     "transit_chart",
                     {
                         **ASTRO_ARGS,
                         "window_start": "2026-01-01",
                         "window_end": "2027-01-01",
                     },
-                    as_of=AS_OF,
                 ),
             )
         )
 
-        single_call = [{"id": "c0", "tool": "bazi_birth_chart", "subject": "p0"}]
+        single_call: list[dict[str, object]] = [
+            {"id": "c0", "tool": "bazi_birth_chart", "subject": "p0"}
+        ]
         rows.append(
             _measure_in_process(
                 "batch_1_call",
                 iterations,
-                lambda: fatebridge.batch(
-                    single_call, subjects={"p0": BAZI_SUBJECT}, as_of=AS_OF
+                _make_batch_runner(
+                    single_call, {"p0": BAZI_SUBJECT}, AS_OF, output_format
                 ),
             )
         )
@@ -348,7 +409,9 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
                 _measure_in_process(
                     f"batch_{count}_repeated",
                     iterations,
-                    _make_batch_runner(repeated_calls, {"p0": BAZI_SUBJECT}, AS_OF),
+                    _make_batch_runner(
+                        repeated_calls, {"p0": BAZI_SUBJECT}, AS_OF, output_format
+                    ),
                 )
             )
             distinct_subjects = _distinct_bazi_subjects(count)
@@ -360,7 +423,9 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
                 _measure_in_process(
                     f"batch_{count}_distinct",
                     iterations,
-                    _make_batch_runner(distinct_calls, distinct_subjects, AS_OF),
+                    _make_batch_runner(
+                        distinct_calls, distinct_subjects, AS_OF, output_format
+                    ),
                 )
             )
 
@@ -368,12 +433,7 @@ def run_benchmarks(iterations: int) -> list[BenchmarkRow]:
             _measure_in_process(
                 "audit_full_bazi_birth_chart",
                 iterations,
-                lambda: fatebridge.run(
-                    "bazi_birth_chart",
-                    BAZI_SUBJECT,
-                    include=["*"],
-                    as_of=AS_OF,
-                ),
+                lambda: _sdk_run("bazi_birth_chart", BAZI_SUBJECT, include=["*"]),
             )
         )
         return rows
@@ -388,6 +448,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Number of measured iterations per scenario (default: 3).",
     )
     parser.add_argument(
+        "--format",
+        choices=("markdown", "json"),
+        default="markdown",
+        help="Output format to benchmark (default: markdown).",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Emit benchmark rows as JSON.",
@@ -396,7 +462,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.iterations < 1:
         raise SystemExit("--iterations must be >= 1")
 
-    rows = run_benchmarks(args.iterations)
+    rows = run_benchmarks(args.iterations, output_format=args.format)
     if args.json:
         print(
             json.dumps(

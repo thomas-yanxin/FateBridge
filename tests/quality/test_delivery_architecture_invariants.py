@@ -109,6 +109,7 @@ def test_astrology_chart_partial_classical_include_has_no_contradiction() -> Non
         "astrology_chart",
         dict(_CLOCK_BIRTH_SAMPLE),
         include=["classical.sect"],
+        format="json",
     )
     assert "classical" in res
     assert "sect" in res["classical"]
@@ -134,6 +135,7 @@ def test_western_timing_explicit_techniques_auto_unomit() -> None:
                 "zodiacal_releasing",
             ],
         },
+        format="json",
     )
     assert "solar_arc" in res["directions"]
     assert "primary_directions" in res["directions"]
@@ -146,11 +148,13 @@ def test_western_timing_explicit_techniques_auto_unomit() -> None:
 
 def test_vedic_chart_divisions_controlled_via_include() -> None:
     vedic_birth = {k: v for k, v in _BIRTH_SAMPLE.items() if k != "gender"}
-    res_default = fatebridge.run("vedic_chart", vedic_birth)
+    res_default = fatebridge.run("vedic_chart", vedic_birth, format="json")
     assert "d9" in res_default["run_metadata"].get("omitted_views", [])
     assert "divisions" in res_default["run_metadata"].get("omitted_views", [])
 
-    res = fatebridge.run("vedic_chart", vedic_birth, include=["divisions"])
+    res = fatebridge.run(
+        "vedic_chart", vedic_birth, include=["divisions"], format="json"
+    )
     charts = res["charts"]
     assert "d2" in charts
     assert "d9" in charts
@@ -168,6 +172,7 @@ def test_windowed_timelines_and_optional_dasha_via_include() -> None:
             "window_start": "2026-01-01",
             "window_end": "2028-12-31",
         },
+        format="json",
     )
     assert "timeline" in firdaria_win
     assert "timeline" not in firdaria_win["run_metadata"].get("omitted_views", [])
@@ -176,6 +181,7 @@ def test_windowed_timelines_and_optional_dasha_via_include() -> None:
         "vimshottari_dasha",
         dict(_CLOCK_BIRTH_SAMPLE),
         include=["yogini"],
+        format="json",
     )
     assert "yogini" in dasha
     assert "timeline" in dasha["yogini"]
@@ -218,7 +224,9 @@ def test_astrology_chart_non_native_apparent_model_auto_unomits() -> None:
 
 
 def test_slim_run_metadata_omits_empty_boilerplate_and_replay_shell() -> None:
-    res = fatebridge.run("bazi_birth_chart", {**_BIRTH_SAMPLE, "analysis_year": 2025})
+    res = fatebridge.run(
+        "bazi_birth_chart", {**_BIRTH_SAMPLE, "analysis_year": 2025}, format="json"
+    )
     meta = res["run_metadata"]
     assert "replay" not in meta
     assert "effective_time" not in meta
@@ -239,13 +247,15 @@ def test_slim_run_metadata_omits_empty_boilerplate_and_replay_shell() -> None:
             assert hidden not in meta, hidden
     assert AUDIT_VIEW_NAME in meta["omitted_views"]
 
-    ziwei_meta = fatebridge.run("ziwei_birth_chart", dict(_BIRTH_SAMPLE))[
-        "run_metadata"
-    ]
+    ziwei_meta = fatebridge.run(
+        "ziwei_birth_chart", dict(_BIRTH_SAMPLE), format="json"
+    )["run_metadata"]
     for hidden in (*always_hidden, "warnings", "engine_is_approximate"):
         assert hidden not in ziwei_meta, hidden
 
-    audited = fatebridge.run("bazi_birth_chart", dict(_BIRTH_SAMPLE), include=["audit"])
+    audited = fatebridge.run(
+        "bazi_birth_chart", dict(_BIRTH_SAMPLE), include=["audit"], format="json"
+    )
     audit_meta = audited["run_metadata"]
     for key in (
         "run_id",
@@ -283,6 +293,7 @@ def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> No
         ],
         subjects={"p1": dict(_BIRTH_SAMPLE)},
         as_of=as_of,
+        format="json",
     )
     assert batch["failed"] == 0
     assert "shared" in batch and batch["shared"]
@@ -304,7 +315,9 @@ def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> No
             assert hidden not in meta, hidden
 
     standalone_chart = _normalize_geocoder_source(
-        fatebridge.run("bazi_birth_chart", dict(_BIRTH_SAMPLE), as_of=as_of)
+        fatebridge.run(
+            "bazi_birth_chart", dict(_BIRTH_SAMPLE), as_of=as_of, format="json"
+        )
     )
     resolved_chart = _normalize_geocoder_source(
         _resolve_batch_refs(batch["results"][0]["result"], batch["shared"])
@@ -342,6 +355,7 @@ def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:
             "analysis_place": "上海",
             "use_true_solar_time": True,
         },
+        format="json",
     )
     assert batch["failed"] == 0
     sr_standalone_bj = fatebridge.run(
@@ -355,6 +369,7 @@ def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:
             "analysis_hour": 12,
             "analysis_minute": 0,
         },
+        format="json",
     )
     sr_asc = batch["results"][0]["result"]["ascendant"]["longitude"]
     wt_asc = batch["results"][1]["result"]["returns"]["solar_return"]["ascendant"][
@@ -364,7 +379,9 @@ def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:
     assert sr_asc == pytest.approx(wt_asc, abs=1e-4)
     assert abs(sr_asc - bj_asc) > 5.0
 
-    ac_standalone = fatebridge.run("astrology_chart", dict(_CLOCK_BIRTH_SAMPLE))
+    ac_standalone = fatebridge.run(
+        "astrology_chart", dict(_CLOCK_BIRTH_SAMPLE), format="json"
+    )
     assert batch["results"][2]["result"]["angles"]["ascendant"][
         "longitude"
     ] == pytest.approx(ac_standalone["angles"]["ascendant"]["longitude"], abs=1e-6)
@@ -383,6 +400,7 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
             }
         ],
         subjects={"p1": dict(_BIRTH_SAMPLE)},
+        format="json",
     )
     assert sub_res["failed"] == 1
     assert any(
@@ -399,6 +417,7 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
             }
         ],
         defaults={"nonexistent_flag": True},
+        format="json",
     )
     assert def_res["error_code"] == "validation_error"
     assert any(
@@ -412,7 +431,8 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
                 "tool": "solar_terms_for_year",
                 "analysis_year": 2026,
             }
-        ]
+        ],
+        format="json",
     )
     assert call_res["error_code"] == "validation_error"
     assert any("arguments" in issue["message"] for issue in call_res["issues"])
@@ -420,6 +440,7 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
     ctx_res = fatebridge.batch(
         calls=[{"id": "st", "tool": "solar_terms_for_year"}],
         context={"year": 2026},
+        format="json",
     )
     assert ctx_res["error_code"] == "validation_error"
     assert any(
@@ -430,6 +451,7 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
     tz_res = fatebridge.batch(
         calls=[{"id": "ov", "tool": "bazi_birth_chart", "subject": "p1"}],
         subjects={"p1": {"birth_year": 1990, "timezone": "Asia/Shanghai"}},
+        format="json",
     )
     assert tz_res["error_code"] == "validation_error"
     assert any(
@@ -453,6 +475,7 @@ def test_bazi_timing_person_info_hoists_identically_with_natal_tools_in_batch() 
             "analysis_minute": 0,
             "analysis_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     assert batch["failed"] == 0
     ov_pi = batch["results"][0]["result"]["person_info"]
@@ -487,6 +510,7 @@ def test_batch_explicit_return_place_overrides_context_location_atomically() -> 
             "analysis_timezone": "Asia/Shanghai",
             "analysis_place": "上海",
         },
+        format="json",
     )
     assert batch["failed"] == 0
     sr_standalone_ny = fatebridge.run(
@@ -501,6 +525,7 @@ def test_batch_explicit_return_place_overrides_context_location_atomically() -> 
             "analysis_minute": 0,
             "analysis_place": "纽约",
         },
+        format="json",
     )
     assert batch["results"][0]["result"]["ascendant"]["longitude"] == pytest.approx(
         sr_standalone_ny["ascendant"]["longitude"], abs=1e-4
@@ -516,41 +541,52 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
     }
 
     ipip_base = {"action": "score", "ratings": [3] * 50}
-    ipip_default = fatebridge.run("ipip_big_five", ipip_base)
+    ipip_default = fatebridge.run("ipip_big_five", ipip_base, format="json")
     assert "item_breakdown" not in ipip_default
-    ipip_full = fatebridge.run("ipip_big_five", ipip_base, include=["item_breakdown"])
+    ipip_full = fatebridge.run(
+        "ipip_big_five", ipip_base, include=["item_breakdown"], format="json"
+    )
     assert len(ipip_full["item_breakdown"]) == 50
 
-    vd_default = fatebridge.run("vimshottari_dasha", vedic_birth)
+    vd_default = fatebridge.run("vimshottari_dasha", vedic_birth, format="json")
     for key in ("yogini", "ashtottari", "chara"):
         assert key not in vd_default
     vd_inc = fatebridge.run(
-        "vimshottari_dasha", vedic_birth, include=["yogini", "ashtottari", "chara"]
+        "vimshottari_dasha",
+        vedic_birth,
+        include=["yogini", "ashtottari", "chara"],
+        format="json",
     )
     assert {"yogini", "ashtottari", "chara"} <= set(vd_inc)
 
-    vc = fatebridge.run("vedic_chart", vedic_birth, fields=["d9", "d10"])
+    vc = fatebridge.run("vedic_chart", vedic_birth, fields=["d9", "d10"], format="json")
     assert set(vc["charts"]) == {"d9", "d10"}
 
-    pd_full = fatebridge.run("primary_directions", astro_birth, include=["timeline"])
+    pd_full = fatebridge.run(
+        "primary_directions", astro_birth, include=["timeline"], format="json"
+    )
     assert len(pd_full["timeline"]) == pd_full["total_timeline_count"]
 
     pdc = fatebridge.run(
         "primary_directions",
         {**astro_birth, "mode": "chart"},
         include=["bounds_overlay"],
+        format="json",
     )
     assert pdc["bounds_overlay"]["enabled"] is True
 
-    wt_default = fatebridge.run("western_timing", astro_birth)
+    wt_default = fatebridge.run("western_timing", astro_birth, format="json")
     assert "timeline" not in wt_default["time_lords"]["firdaria"]
-    wt_ft = fatebridge.run("western_timing", astro_birth, include=["firdaria_timeline"])
+    wt_ft = fatebridge.run(
+        "western_timing", astro_birth, include=["firdaria_timeline"], format="json"
+    )
     assert len(wt_ft["time_lords"]["firdaria"]["timeline"]) >= 9
 
     fs_m = fatebridge.run(
         "fengshui_flying_stars",
         {"scope": "monthly", "analysis_datetime": "2026-04-06T10:30:00+08:00"},
         include=["daily_hourly_palaces"],
+        format="json",
     )
     assert "palaces" in fs_m["layers"]["monthly_stars"]["daily_stars"]
     assert "palaces" in fs_m["layers"]["monthly_stars"]["hourly_stars"]
@@ -562,6 +598,7 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
             "placements": [{"purpose": "desk", "location_direction": "north"}],
         },
         include=["layout_details"],
+        format="json",
     )
     assert fs_a["layout_analysis"]["status"] == "partial"
     assert "element_relationships" in fs_a["layout_analysis"]
@@ -572,7 +609,10 @@ def test_unified_single_call_and_batch_receipt_semantics() -> None:
     """Strict CallControls validation, batch run_metadata.as_of/audit projection, distinct run_ids, and no failed as_of leak."""
     for bad_include in ("audit", 123):
         err = fatebridge.run(
-            "gua_lookup", {"queries": ["乾"]}, include=bad_include  # type: ignore[arg-type]
+            "gua_lookup",
+            {"queries": ["乾"]},
+            include=bad_include,  # type: ignore[arg-type]
+            format="json",
         )
         assert err["error_code"] == "validation_error", bad_include
         assert err["status_code"] == 422, bad_include
@@ -607,6 +647,7 @@ def test_unified_single_call_and_batch_receipt_semantics() -> None:
             },
         ],
         as_of=pinned,
+        format="json",
     )
     assert res["status"] == "ok" and res["failed"] == 0
     by_id = {item["id"]: item["result"] for item in res["results"]}
@@ -629,6 +670,7 @@ def test_unified_single_call_and_batch_receipt_semantics() -> None:
                 "fields": ["nonexistent_field_xyz"],
             }
         ],
+        format="json",
     )
     assert failed_batch["status"] == "error"
     assert failed_batch["failed"] == 1
@@ -656,6 +698,7 @@ def test_single_fact_ownership_invariants() -> None:
             {"id": "may", "tool": "mayan_calendar", "subjects": ["p1", "p2"]},
             {"id": "num", "tool": "numerology", "subjects": ["p1", "p2"]},
         ],
+        format="json",
     )
     assert batch_pair["status"] == "ok" and batch_pair["failed"] == 0, batch_pair
     assert "compatibility" in batch_pair["results"][0]["result"]

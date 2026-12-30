@@ -107,7 +107,9 @@ async def _probe_stdio(env: dict[str, str]) -> StdioProbeResult:
                     stage = "tools/list"
                     tools = await client.list_tools()
                     stage = "discover_tools"
-                    summary = await client.call_tool("discover_tools", {})
+                    summary = await client.call_tool(
+                        "discover_tools", {"format": "json"}
+                    )
                     catalog = summary.structured_content
                     assert isinstance(catalog, dict)
                     summary_text = json.dumps(catalog, ensure_ascii=False)

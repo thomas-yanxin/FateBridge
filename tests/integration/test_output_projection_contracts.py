@@ -197,13 +197,17 @@ def test_declared_absent_result_fields_project_online_and_from_saved_receipt(
         "coverage.sampled_birth_datetimes",
         "aspect_events.*.peak_at_earliest",
     ]
-    full = rest.post(spec.rest_path, json=inputs, params={"as_of": AS_OF})
+    full = rest.post(
+        spec.rest_path, json=inputs, params={"as_of": AS_OF, "format": "json"}
+    )
     assert full.status_code == 200, full.text
     assert full.json()["aspect_events"]
     saved = tmp_path / "transit.json"
     saved.write_text(full.text, encoding="utf-8")
     response = rest.post(
-        spec.rest_path, json=inputs, params={"as_of": AS_OF, "fields": fields}
+        spec.rest_path,
+        json=inputs,
+        params={"as_of": AS_OF, "fields": fields, "format": "json"},
     )
     assert response.status_code == 200, response.text
 
@@ -216,12 +220,27 @@ def test_declared_absent_result_fields_project_online_and_from_saved_receipt(
                     "arguments": inputs,
                     "as_of": AS_OF,
                     "fields": fields,
+                    "format": "json",
                 },
             )
 
     mcp_result = asyncio.run(project_over_mcp())
     assert not mcp_result.is_error, mcp_result.content
-    assert run(["read", str(saved), "--tool", spec.name, "--fields", *fields]) == 0
+    assert (
+        run(
+            [
+                "read",
+                str(saved),
+                "--tool",
+                spec.name,
+                "--fields",
+                *fields,
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     for body in (
         response.json(),
         mcp_result.structured_content,
@@ -248,6 +267,7 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
                 "tool": spec.name,
                 "detail": "full",
                 "include_output_schema": "true",
+                "format": "json",
             },
         ).json()["tools"][0]["output_schema"]
         for spec in all_catalog()
@@ -284,6 +304,8 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
                     "--detail",
                     "full",
                     "--include-output-schema",
+                    "--format",
+                    "json",
                 ]
             )
             == 0
@@ -323,7 +345,9 @@ def test_each_coverage_and_layer_field_projects_on_native_mcp_rest_and_cli(
         inputs["xuankong"] = natal
         inputs["methods"] = ["bazhai", "jinsuo", "annual_stars", "xuankong_natal"]
     full = rest.post(
-        spec.rest_path, json=inputs, params={"as_of": AS_OF, "include": "*"}
+        spec.rest_path,
+        json=inputs,
+        params={"as_of": AS_OF, "include": "*", "format": "json"},
     )
     assert full.status_code == 200, full.text
     cases = []
@@ -378,6 +402,7 @@ def test_each_coverage_and_layer_field_projects_on_native_mcp_rest_and_cli(
             params={
                 "as_of": AS_OF,
                 "fields": field,
+                "format": "json",
             },
         )
         code = run(
@@ -389,6 +414,8 @@ def test_each_coverage_and_layer_field_projects_on_native_mcp_rest_and_cli(
                 AS_OF,
                 "--fields",
                 field,
+                "--format",
+                "json",
             ]
         )
         cli = json.loads(capsys.readouterr().out)
@@ -527,6 +554,7 @@ def test_mcp_arguments_are_separate_from_delivery_controls() -> None:
                     "tool": spec.name,
                     "arguments": {"fields": ["domain"]},
                     "fields": ["selection"],
+                    "format": "json",
                 },
                 raise_on_error=False,
             )

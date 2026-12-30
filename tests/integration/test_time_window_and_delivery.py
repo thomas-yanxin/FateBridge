@@ -213,7 +213,7 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
     ]
 
     capsys.readouterr()
-    assert cli_run(["discover"]) == 0
+    assert cli_run(["discover", "--format", "json"]) == 0
     cli_unfiltered_text = capsys.readouterr().out
     assert len(cli_unfiltered_text.encode("utf-8")) <= 6_144
     cli_unfiltered = json.loads(cli_unfiltered_text)
@@ -231,7 +231,7 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
     } <= flat_names
 
     with pytest.raises(Exception) as sdk_exc:
-        fatebridge.discover(detail="brief")
+        fatebridge.discover(detail="brief", format="json")
     assert getattr(sdk_exc.value, "status_code", None) == 422
     assert (
         getattr(sdk_exc.value, "issues", [])[0]["code"]
@@ -243,14 +243,16 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
     assert rest_422.json()["issues"][0]["code"] == "filter_required_for_brief_detail"
 
     capsys.readouterr()
-    assert cli_run(["discover", "--detail", "brief"]) == 1
+    assert cli_run(["discover", "--detail", "brief", "--format", "json"]) == 1
     cli_422 = json.loads(capsys.readouterr().out)
     assert cli_422["status_code"] == 422
     assert cli_422["issues"][0]["code"] == "filter_required_for_brief_detail"
 
     async with Client(cached_mcp_app()) as client:
         mcp_422 = await client.call_tool(
-            "discover_tools", {"detail": "brief"}, raise_on_error=False
+            "discover_tools",
+            {"detail": "brief", "format": "json"},
+            raise_on_error=False,
         )
         assert mcp_422.is_error
         assert mcp_422.structured_content["status_code"] == 422
@@ -260,17 +262,28 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
         )
 
         capsys.readouterr()
-        assert cli_run(["discover", *sample_tools, "--detail", "brief"]) == 0
+        assert (
+            cli_run(
+                ["discover", *sample_tools, "--detail", "brief", "--format", "json"]
+            )
+            == 0
+        )
         cli_brief_text = capsys.readouterr().out
         assert len(cli_brief_text.encode("utf-8")) <= 45_056
         cli_brief = json.loads(cli_brief_text)
 
         rest_brief = rest.get(
-            "/api/tools", params={"tools": ",".join(sample_tools), "detail": "brief"}
+            "/api/tools",
+            params={
+                "tools": ",".join(sample_tools),
+                "detail": "brief",
+                "format": "json",
+            },
         )
         assert rest_brief.status_code == 200
         mcp_brief = await client.call_tool(
-            "discover_tools", {"tools": sample_tools, "detail": "brief"}
+            "discover_tools",
+            {"tools": sample_tools, "detail": "brief", "format": "json"},
         )
         assert not mcp_brief.is_error
         assert cli_brief == rest_brief.json() == mcp_brief.structured_content

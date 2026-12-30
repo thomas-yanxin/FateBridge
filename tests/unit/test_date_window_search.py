@@ -24,6 +24,7 @@ def test_almanac_window_ten_year_reverse_lookup_by_day_pillar_and_lunar_date() -
             "day_pillar_in": ["甲子"],
             "max_days": 80,
         },
+        format="json",
     )
     assert pillar_res["status"] == "complete"
     assert pillar_res["scanned_days_count"] == 3653
@@ -40,6 +41,7 @@ def test_almanac_window_ten_year_reverse_lookup_by_day_pillar_and_lunar_date() -
             "lunar_day": 15,
             "max_days": 20,
         },
+        format="json",
     )
     assert lunar_res["total_matched_count"] >= 10
     assert all(
@@ -69,7 +71,7 @@ def test_date_window_search_counts_physical_hours(
         "granularity": "hour",
         "western": {"planet_in_sign": {"sun": [sun_sign]}},
     }
-    result = fatebridge.run("date_window_search", request)
+    result = fatebridge.run("date_window_search", request, format="json")
     assert result["scanned_count"] == count
     assert len(result["matches"]) == count
     if count == 25:
@@ -78,7 +80,7 @@ def test_date_window_search_counts_physical_hours(
             "2024-11-03T01:00:00-05:00",
         ]
     rejected = fatebridge.run(
-        "date_window_search", request | {"almanac": {"lunar_month": 5}}
+        "date_window_search", request | {"almanac": {"lunar_month": 5}}, format="json"
     )
     assert rejected["scanned_count"] == count
     assert rejected["matches"] == []
@@ -94,6 +96,7 @@ def test_date_window_search_keeps_lord_howe_half_hour_fold() -> None:
             "reference_clock": "01:45:00",
             "western": {"planet_in_sign": {"sun": ["aries"]}},
         },
+        format="json",
     )
     assert result["scanned_count"] == 2
     assert [row["datetime_local"] for row in result["matches"]] == [
@@ -112,6 +115,7 @@ def test_almanac_window_mansion_stem_branch_and_span_rejection() -> None:
             "month_branch_in": ["yin"],
             "mansion_28_in": ["角", "心宿", "斗木獬"],
         },
+        format="json",
     )
     assert filtered["status"] == "complete"
     assert filtered["filters_applied"]["day_stem_in"] == ["甲"]
@@ -140,6 +144,7 @@ def test_date_window_search_cross_tradition_conjunction_and_voc() -> None:
             "western": {"planet_in_sign": {"sun": ["aquarius", "pisces"]}},
             "vedic": {"paksha_in": ["shukla"]},
         },
+        format="json",
     )
     assert base["status"] == "complete"
     assert base["returned_count"] >= 1
@@ -163,6 +168,7 @@ def test_date_window_search_cross_tradition_conjunction_and_voc() -> None:
                 "moon_phase_in": ["waxing_gibbous", "full_moon"],
             },
         },
+        format="json",
     )
     assert voc_filtered["returned_count"] >= 1
     for row in voc_filtered["matches"]:
@@ -179,6 +185,7 @@ def test_date_window_search_granularity_and_ten_year_outer_planets() -> None:
             "granularity": "shichen",
             "almanac": {"hour_branch_in": ["si"], "huangdao_only": True},
         },
+        format="json",
     )
     assert shichen_res["granularity"] == "shichen"
     assert shichen_res["returned_count"] >= 1
@@ -193,6 +200,7 @@ def test_date_window_search_granularity_and_ten_year_outer_planets() -> None:
             "almanac": {"hour_branch_in": ["wu"]},
             "max_results": 5,
         },
+        format="json",
     )
     assert hour_res["granularity"] == "hour"
     assert hour_res["total_matched_count"] == 2
@@ -205,6 +213,7 @@ def test_date_window_search_granularity_and_ten_year_outer_planets() -> None:
             "western": {"planet_in_sign": {"jupiter": ["aries"]}},
             "max_results": 10,
         },
+        format="json",
     )
     assert outer_res["scanned_count"] > 1000
     assert outer_res["returned_count"] == 10
@@ -236,6 +245,7 @@ def test_date_window_search_day_rollover_at_23_matches_hour_stem() -> None:
             "reference_clock": "12:00:00",
             "almanac": {"lunar_month": 12},
         },
+        format="json",
     )["matches"][0]
     feb2_day_pillar = feb2_noon["almanac"]["day_pillar"]
 
@@ -251,6 +261,7 @@ def test_date_window_search_day_rollover_at_23_matches_hour_stem() -> None:
                 "hour_branch_in": ["zi"],
             },
         },
+        format="json",
     )
     feb1 = next(
         m for m in res["matches"] if str(m["datetime_local"]).startswith("2026-02-01")

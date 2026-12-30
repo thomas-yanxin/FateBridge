@@ -17,7 +17,6 @@ import fatebridge
 from fatebridge import api
 from fatebridge import cli as cli_module
 from fatebridge import fetch_data
-from fatebridge.application.columnar import decode_columnar, encode_columnar
 from fatebridge.core import de440_solar
 from fatebridge.core.ephemeris_download import ALL_DATASETS
 from fatebridge.diagnostics import diagnose
@@ -41,8 +40,16 @@ _MALE_BEIJING: dict[str, Any] = {
 
 def _run_cli_json(argv: list[str]) -> tuple[int, dict[str, Any]]:
     buf = StringIO()
+    full_argv = list(argv)
+    if (
+        full_argv
+        and full_argv[0] not in {"list", "doctor", "fetch-data"}
+        and "--format" not in full_argv
+        and not any(a.startswith("--format=") for a in full_argv)
+    ):
+        full_argv.extend(["--format", "json"])
     with redirect_stdout(buf):
-        code = cli_module.run(argv)
+        code = cli_module.run(full_argv)
     return code, json.loads(buf.getvalue())
 
 
@@ -75,6 +82,7 @@ def test_batch_place_override_updates_coordinates_and_timezone() -> None:
         "bazi_birth_chart",
         {**subject, "birth_place": "纽约"},
         include=["audit"],
+        format="json",
     )
     batched = fatebridge.batch(
         [
@@ -87,6 +95,7 @@ def test_batch_place_override_updates_coordinates_and_timezone() -> None:
             }
         ],
         subjects={"p1": subject},
+        format="json",
     )
     row = batched["results"][0]
     assert row["ok"] is True
@@ -118,6 +127,7 @@ def test_batch_unknown_birth_time_blocks_defaults_backfill() -> None:
             }
         },
         defaults={"birth_hour": 10},
+        format="json",
     )
     by_id = {r["id"]: r for r in resp["results"]}
     assert by_id["bz"]["ok"] is True
@@ -154,6 +164,7 @@ def test_batch_true_solar_cache_order_and_stop_on_error() -> None:
         ],
         subjects={"p1": subject},
         stop_on_error=True,
+        format="json",
     )
     assert res["status"] == "partial_error"
     assert [r["id"] for r in res["results"]] == ["implicit", "explicit"]
@@ -177,6 +188,7 @@ def test_batch_shorthand_merged_without_dropping_fine_components() -> None:
             "birth_place": "北京",
             "use_true_solar_time": True,
         },
+        format="json",
     )
     batched = fatebridge.batch(
         [{"id": "c1", "tool": "bazi_birth_chart", "subject": "p1"}],
@@ -191,6 +203,7 @@ def test_batch_shorthand_merged_without_dropping_fine_components() -> None:
                 "use_true_solar_time": True,
             }
         },
+        format="json",
     )
     assert batched["results"][0]["ok"] is True
     assert batched["results"][0]["result"]["four_pillars"] == direct["four_pillars"]
@@ -215,6 +228,7 @@ def test_batch_context_dst_fold_and_gap_rejected_consistently() -> None:
             "analysis_minute": 30,
             "analysis_timezone": "America/New_York",
         },
+        format="json",
     )
     assert all(
         not r["ok"] and r["error"]["error_code"] == "validation_error"
@@ -238,6 +252,7 @@ def test_batch_context_dst_fold_and_gap_rejected_consistently() -> None:
             "analysis_minute": 30,
             "analysis_timezone": "America/New_York",
         },
+        format="json",
     )
     assert all(
         not r["ok"] and r["error"]["error_code"] == "validation_error"
@@ -247,12 +262,20 @@ def test_batch_context_dst_fold_and_gap_rejected_consistently() -> None:
 
 def test_discovery_brief_profile_immutable_across_queries() -> None:
     """Querying canping (+08:00) never mutates bazi_compatibility or relationship_chart profiles."""
-    compat_before = fatebridge.discover(tool="bazi_compatibility")["shared_profiles"]
-    rel_before = fatebridge.discover(tool="relationship_chart")["shared_profiles"]
-    fatebridge.discover(tool="canping")
-    fatebridge.discover(tool="bazi_birth_chart")
-    compat_after = fatebridge.discover(tool="bazi_compatibility")["shared_profiles"]
-    rel_after = fatebridge.discover(tool="relationship_chart")["shared_profiles"]
+    compat_before = fatebridge.discover(tool="bazi_compatibility", format="json")[
+        "shared_profiles"
+    ]
+    rel_before = fatebridge.discover(tool="relationship_chart", format="json")[
+        "shared_profiles"
+    ]
+    fatebridge.discover(tool="canping", format="json")
+    fatebridge.discover(tool="bazi_birth_chart", format="json")
+    compat_after = fatebridge.discover(tool="bazi_compatibility", format="json")[
+        "shared_profiles"
+    ]
+    rel_after = fatebridge.discover(tool="relationship_chart", format="json")[
+        "shared_profiles"
+    ]
     assert compat_before == compat_after
     assert rel_before == rel_after
     assert "+08:00" not in compat_after.get("pair_birth_clock", "")
@@ -272,6 +295,7 @@ def test_receipt_subfields_preserve_alerts_and_batch_out_truncated_count(
             }
         ],
         subjects={"p1": _MALE_BEIJING},
+        format="json",
     )
     assert "as_of" in batch_timing
     bt_meta = batch_timing["results"][0]["result"]["run_metadata"]
@@ -291,6 +315,7 @@ def test_receipt_subfields_preserve_alerts_and_batch_out_truncated_count(
             "analysis_latitude": 39.9042,
         },
         fields=["run_metadata.engine"],
+        format="json",
     )
     assert isinstance(ly["run_metadata"]["replay_overrides"]["seed"], int)
 
@@ -350,12 +375,13 @@ def test_liuyao_unseeded_validation_error_preserves_replay_seed() -> None:
         "focus_line": 1,
         "focus_kinship": "parent",
     }
-    first = fatebridge.run("liuyao", base_args)
+    first = fatebridge.run("liuyao", base_args, format="json")
     if first.get("error_code") == "validation_error":
         seed = first["run_metadata"]["replay_overrides"]["seed"]
         replay = fatebridge.run(
             "liuyao",
             {**base_args, "seed": seed},
+            format="json",
         )
         assert replay["error_code"] == "validation_error"
         assert replay["issues"] == first["issues"]
@@ -363,6 +389,7 @@ def test_liuyao_unseeded_validation_error_preserves_replay_seed() -> None:
         fixed = fatebridge.run(
             "liuyao",
             {**base_args, "seed": seed, "focus_kinship": expected},
+            format="json",
         )
         assert "error_code" not in fixed
 
@@ -382,6 +409,7 @@ def test_ziwei_timing_cny_boundary_uses_local_timezone() -> None:
             "window_end": "2024-02-10T00:31:00+08:00",
         },
         include=["yearly_list", "monthly_list"],
+        format="json",
     )
     assert any(item["year_ganzhi"] == "甲辰" for item in res["yearly_list"])
     assert any(item["lunar_month"] == 1 for item in res["monthly_list"])
@@ -404,6 +432,7 @@ def test_bazi_daily_timing_respects_day_rollover_at_23() -> None:
             "window_end": "2024-02-10",
         },
         include=["daily_timeline"],
+        format="json",
     )
     assert res["liuri"]["pillar"] == "甲辰"
     matching = [item for item in res["daily_timeline"] if item["pillar"] == "甲辰"]
@@ -427,11 +456,13 @@ def test_transit_chart_honors_birth_second_and_utc_offset() -> None:
         "analysis_hour": 12,
         "analysis_minute": 0,
     }
-    r0 = fatebridge.run("transit_chart", {**base, "birth_second": 0})
-    r59 = fatebridge.run("transit_chart", {**base, "birth_second": 59})
+    r0 = fatebridge.run("transit_chart", {**base, "birth_second": 0}, format="json")
+    r59 = fatebridge.run("transit_chart", {**base, "birth_second": 59}, format="json")
     assert r0["aspects"] != r59["aspects"]
 
-    bad_off = fatebridge.run("transit_chart", {**base, "birth_utc_offset": "+01:00"})
+    bad_off = fatebridge.run(
+        "transit_chart", {**base, "birth_utc_offset": "+01:00"}, format="json"
+    )
     assert bad_off["error_code"] == "validation_error"
 
     fold_ok = fatebridge.run(
@@ -451,6 +482,7 @@ def test_transit_chart_honors_birth_second_and_utc_offset() -> None:
             "analysis_hour": 12,
             "analysis_minute": 0,
         },
+        format="json",
     )
     assert "error_code" not in fold_ok
 
@@ -470,10 +502,11 @@ def test_fengshui_assess_preserves_top_level_timezone() -> None:
         "analysis_timezone": "America/New_York",
         "analysis_datetime": "2024-02-09T11:30:00-05:00",
     }
-    without_monthly = fatebridge.run("fengshui_assess", base)
+    without_monthly = fatebridge.run("fengshui_assess", base, format="json")
     with_monthly = fatebridge.run(
         "fengshui_assess",
         {**base, "monthly": {"analysis_datetime": "2024-02-09T11:30:00-05:00"}},
+        format="json",
     )
     assert (
         without_monthly["layers"]["monthly_stars"]
@@ -485,7 +518,10 @@ def test_semantic_discovery_and_trimmed_mcp_batch_example(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """q='八字 时辰未知' surfaces three-pillar tools; trimmed MCP batch example has only exposed tools."""
-    found = [row["tool"] for row in fatebridge.discover(q="八字 时辰未知")["tools"]]
+    found = [
+        row["tool"]
+        for row in fatebridge.discover(q="八字 时辰未知", format="json")["tools"]
+    ]
     assert {
         "bazi_birth_chart",
         "bazi_timing",
@@ -495,10 +531,12 @@ def test_semantic_discovery_and_trimmed_mcp_batch_example(
 
     async def _probe() -> dict[str, Any]:
         async with Client(create_mcp_app()) as client:
-            disc = await client.call_tool("discover_tools", {"tool": "batch"})
+            disc = await client.call_tool(
+                "discover_tools", {"tool": "batch", "format": "json"}
+            )
             batch_example = disc.structured_content["tools"][0]["example_input"]
             res = await client.call_tool(
-                "run_batch", batch_example, raise_on_error=False
+                "run_batch", {**batch_example, "format": "json"}, raise_on_error=False
             )
             return res.structured_content
 
@@ -517,7 +555,7 @@ def test_openapi_window_policy_and_standalone_full_schemas() -> None:
     assert "x-window-policy" in schema["components"]["schemas"][comp_name]
 
     full = fatebridge.discover(
-        tools=["bazi_birth_chart", "ziwei_birth_chart"], detail="full"
+        tools=["bazi_birth_chart", "ziwei_birth_chart"], detail="full", format="json"
     )
     for entry in full["tools"]:
         assert not _external_schema_refs(entry["input_schema"])
@@ -565,6 +603,7 @@ def test_cli_args_lunar_tz_and_empty_wildcard_projection(tmp_path: Path) -> None
             "natal_mansion": "奎",
             "activity": "marriage",
         },
+        format="json",
     )
     assert (
         r_cli["analysis_context"]["longitude"] == r_sdk["analysis_context"]["longitude"]
@@ -624,6 +663,7 @@ def test_cli_args_lunar_tz_and_empty_wildcard_projection(tmp_path: Path) -> None
             "analysis_minute": 30,
             "analysis_timezone": "America/New_York",
         },
+        format="json",
     )
     assert lunar["lunar_calendar"]["solar_datetime"].startswith("2024-02-10")
     assert lunar["lunar_calendar"]["timezone"] == "+08:00"
@@ -644,12 +684,13 @@ def test_cli_args_lunar_tz_and_empty_wildcard_projection(tmp_path: Path) -> None
             "transit_bodies": ["pluto"],
         },
         fields=["aspect_events.*.peak_at"],
+        format="json",
     )
     assert empty_hits["aspect_events"] == []
 
 
-def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
-    """read supports views, audit, mixed-batch errors, duplicate IDs, and literal {_cols,_rows} objects."""
+def test_cli_read_views_audit_and_duplicate_ids(tmp_path: Path) -> None:
+    """read supports views, audit, mixed-batch errors, duplicate IDs, and Markdown default."""
     batch_file = tmp_path / "dup.json"
     batch_file.write_text(
         json.dumps(
@@ -701,7 +742,10 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
 
     zw_file = tmp_path / "ziwei_full.json"
     zw_full = fatebridge.run(
-        "ziwei_timing", {**_MALE_BEIJING, "analysis_year": 2026}, include=["*"]
+        "ziwei_timing",
+        {**_MALE_BEIJING, "analysis_year": 2026},
+        include=["*"],
+        format="json",
     )
     zw_file.write_text(json.dumps(zw_full), encoding="utf-8")
     c_mut, d_mut = _run_cli_json(["read", str(zw_file), "--fields", "mutagen_links"])
@@ -722,6 +766,7 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
         },
         include=["hidden_stems"],
         as_of="2026-10-12T02:00:00Z",
+        format="json",
     )
     qimen_file.write_text(json.dumps(qimen_payload), encoding="utf-8")
     c_qm_path, d_qm_path = _run_cli_json(
@@ -742,7 +787,7 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
 
     bazi_file = tmp_path / "bazi_no_meta.json"
     bazi_slim = fatebridge.run(
-        "bazi_birth_chart", _MALE_BEIJING, include=["calendar_basis"]
+        "bazi_birth_chart", _MALE_BEIJING, include=["calendar_basis"], format="json"
     )
     bazi_slim.pop("run_metadata", None)
     bazi_slim["analysis_type"] = "bazi_birth_chart"
@@ -774,31 +819,25 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
     assert c_conf_tool == 1
     assert d_conf_tool["issues"][0]["code"] == "conflicting_tool_name"
 
-    literal_obj = {"_cols": ["a", "b", "c"], "_rows": [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}
-    records = [
-        {"a": 1, "b": 2, "c": 3},
-        {"a": 4, "b": 5, "c": 6},
-        {"a": 7, "b": 8, "c": 9},
-    ]
-    enc_lit = encode_columnar(literal_obj)
-    enc_rec = encode_columnar(records)
-    assert enc_lit != enc_rec
-    assert decode_columnar(enc_lit) == literal_obj
-    assert decode_columnar(enc_rec) == records
+    md_buf = StringIO()
+    with redirect_stdout(md_buf):
+        c_md = cli_module.run(["read", str(batch_file), "same"])
+    assert c_md == 0
+    assert "乾" in md_buf.getvalue()
 
 
 def test_uniform_errors_readiness_doctor_and_fetch_data(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Covers uniform error envelopes, /ready de440 check, doctor env forwarding, and fetch-data."""
-    assert fatebridge.run(None)["error_code"] == "validation_error"  # type: ignore[arg-type]
+    assert fatebridge.run(None, format="json")["error_code"] == "validation_error"  # type: ignore[arg-type]
     with pytest.raises(Exception) as disc_exc:
-        fatebridge.discover(tool=[])  # type: ignore[arg-type]
+        fatebridge.discover(tool=[], format="json")  # type: ignore[arg-type]
     assert hasattr(disc_exc.value, "as_result")
 
     empty_tools_err = None
     try:
-        fatebridge.discover(tools=[])
+        fatebridge.discover(tools=[], format="json")
     except Exception as exc:
         empty_tools_err = exc.as_result()
     assert empty_tools_err is not None
@@ -812,7 +851,9 @@ def test_uniform_errors_readiness_doctor_and_fetch_data(
 
     async def _mcp_miss() -> dict[str, Any]:
         async with Client(create_mcp_app()) as client:
-            r = await client.call_tool("run_calculaton", {}, raise_on_error=False)
+            r = await client.call_tool(
+                "run_calculaton", {"format": "json"}, raise_on_error=False
+            )
             return r.structured_content
 
     mcp_res = asyncio.run(_mcp_miss())
@@ -874,7 +915,7 @@ def test_failure_seed_and_delivery_error_metadata_hygiene(
         "focus_line": 1,
         "focus_kinship": "parent",
     }
-    first = fatebridge.run("liuyao", liuyao_fail_args)
+    first = fatebridge.run("liuyao", liuyao_fail_args, format="json")
     if first.get("error_code") == "validation_error":
         meta = first["run_metadata"]
         assert isinstance(meta["replay_overrides"]["seed"], int)
@@ -882,7 +923,9 @@ def test_failure_seed_and_delivery_error_metadata_hygiene(
         assert RECEIPT_TELEMETRY_KEYS.isdisjoint(meta)
         assert "omitted_views" not in meta
 
-    audited_err = fatebridge.run("liuyao", liuyao_fail_args, include=["audit"])
+    audited_err = fatebridge.run(
+        "liuyao", liuyao_fail_args, include=["audit"], format="json"
+    )
     if audited_err.get("error_code") == "validation_error":
         audit_meta = audited_err["run_metadata"]
         assert isinstance(audit_meta["replay_overrides"]["seed"], int)
@@ -954,6 +997,7 @@ def test_failure_seed_and_delivery_error_metadata_hygiene(
                 "fields": ["nonexistent_field_xyz"],
             }
         ],
+        format="json",
     )
     assert batch_err["status"] == "error"
     assert "as_of" not in batch_err

@@ -344,6 +344,7 @@ def test_numerology_scores_canonical_spellings_equally(
                 "system": system,
             },
             as_of="2026-12-15T00:00:00Z",
+            format="json",
         )
         profile = result["name_profile"]
         expression = profile["expression_number"]
@@ -532,6 +533,7 @@ def test_request_validation_and_strict_output_contract_and_omit_views(
     err_result = fatebridge.run(
         "numerology",
         {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "full_name": "张三"},
+        format="json",
     )
     assert err_result["error_code"] == "validation_error"
     assert err_result["status_code"] == 422

@@ -257,7 +257,8 @@ async def test_views_are_discoverable_on_demand_and_aliases_are_not_guessed() ->
                 for tool in tools
             )
             discovered = await client.call_tool(
-                "discover_tools", {"tool": spec.name, "detail": "full"}
+                "discover_tools",
+                {"tool": spec.name, "detail": "full", "format": "json"},
             )
             assert discovered.structured_content["tools"][0]["evidence_views"] == (
                 json.loads(json.dumps(views))
@@ -286,7 +287,7 @@ async def test_task_evidence_agrees_across_rest_mcp_and_cli(
             },
         )
         mcp = await original_payload(client, result)
-    query = [("include", view), ("as_of", as_of)]
+    query = [("include", view), ("as_of", as_of), ("format", "json")]
     with TestClient(app) as client:
         response = client.post(spec.rest_path, json=example_input(spec), params=query)
     assert response.status_code == 200, response.text
@@ -298,6 +299,8 @@ async def test_task_evidence_agrees_across_rest_mcp_and_cli(
             as_of,
             "--include",
             view,
+            "--format",
+            "json",
         ]
     )
     output = json.loads(capsys.readouterr().out)

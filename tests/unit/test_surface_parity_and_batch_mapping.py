@@ -92,6 +92,7 @@ def test_batch_double_validation_and_subject_mapping_overrides() -> None:
             "analysis_datetime": "2026-06-15T14:30:25+08:00",
             "analysis_place": "北京",
         },
+        format="json",
     )
     assert sec_batch["status"] == "ok", sec_batch
     assert (
@@ -159,6 +160,7 @@ def test_batch_double_validation_and_subject_mapping_overrides() -> None:
             "analysis_datetime": "2026-06-15T10:00:00",
             "analysis_place": "北京",
         },
+        format="json",
     )
     assert ovr_batch["status"] == "ok", ovr_batch
 
@@ -175,6 +177,7 @@ def test_batch_double_validation_and_subject_mapping_overrides() -> None:
                 "gender": "male",
             }
         },
+        format="json",
     )
     assert lunar_ok["status"] == "ok", lunar_ok
     assert lunar_ok["results"][0]["result"]["person_info"]["birth_timezone"] == "+09:00"

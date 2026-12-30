@@ -21,8 +21,10 @@ from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.batch_models import BatchResponse
 from fatebridge.application.delivery_flags import (
     FIELDS_FLAG_DESC,
+    FORMAT_FLAG_DESC,
     INCLUDE_FLAG_DESC,
     CallControls,
+    OutputFormat,
 )
 from fatebridge.application.discovery import DiscoveryQuery
 from fatebridge.application.execution import run_guarded_operation
@@ -93,8 +95,8 @@ _CALC_QUERY_GUARD = _require_allowed_query_params(
     CALC_ALLOWED_QUERY_PARAMS,
     multi_value_fields=("include", "fields"),
 )
-_BATCH_QUERY_GUARD = _require_allowed_query_params(())
-DISCOVER_ALLOWED_QUERY_PARAMS = tuple(DiscoveryQuery.model_fields)
+_BATCH_QUERY_GUARD = _require_allowed_query_params(("format",))
+DISCOVER_ALLOWED_QUERY_PARAMS = (*DiscoveryQuery.model_fields, "format")
 DISCOVER_QUERY_GUARD = _require_allowed_query_params(
     DISCOVER_ALLOWED_QUERY_PARAMS,
     multi_value_fields=("tools",),
@@ -110,7 +112,8 @@ class RestCalculationExecutor(Protocol):
         include: list[str] | None = None,
         fields: list[str] | None = None,
         as_of: str | None = None,
-    ) -> ServiceResult: ...
+        output_format: OutputFormat = "markdown",
+    ) -> ServiceResult | str: ...
 
 
 def register_rest(
@@ -128,7 +131,7 @@ _RESPONSE_CACHE_MAX_ENTRIES = 1024
 _RESPONSE_CACHE_MAX_BYTES = 32 * 1024 * 1024
 _RESPONSE_CACHE_MAX_ITEM_BYTES = 1024 * 1024
 _AUDIT_INCLUDE_FLAGS = frozenset({"*", "audit", "run_metadata"})
-_RESPONSE_CACHE: OrderedDict[tuple[object, ...], bytes] = OrderedDict()
+_RESPONSE_CACHE: OrderedDict[tuple[object, ...], tuple[bytes, str]] = OrderedDict()
 _RESPONSE_CACHE_BYTES = 0
 
 
@@ -185,6 +188,8 @@ def _build_http_cache_key(
         include_key: tuple[str, ...] = ()
         fields_key: tuple[str, ...] = ()
         as_of_key: str = req.as_of
+        q_fmt = kwargs.get("format")
+        format_key = str(q_fmt) if q_fmt in ("markdown", "json") else req.format
     else:
         raw_as_of = kwargs.get("as_of")
         if not isinstance(raw_as_of, str) or not raw_as_of:
@@ -198,6 +203,8 @@ def _build_http_cache_key(
         include_key = tuple(raw_include) if isinstance(raw_include, list) else ()
         fields_key = tuple(raw_fields) if isinstance(raw_fields, list) else ()
         as_of_key = raw_as_of
+        q_fmt = kwargs.get("format")
+        format_key = str(q_fmt) if q_fmt in ("markdown", "json") else "markdown"
     from fatebridge.core import de440_solar, ephemeris_runtime
     from fatebridge.core.ephemeris_runtime import (
         configured_ephemeris_path,
@@ -214,6 +221,7 @@ def _build_http_cache_key(
         as_of_key,
         include_key,
         fields_key,
+        format_key,
         is_strict_output_validation_enabled(),
         ephemeris_generation(),
         de440_solar.cache_generation(),
@@ -256,7 +264,7 @@ def _record_openapi_route(app: FastAPI, meta: RestOpenApiRouteMeta) -> None:
 
 
 class _DirectJsonAPIRoute(APIRoute):
-    """Serialize dict responses straight to UTF-8 JSON while keeping dict endpoints."""
+    """Serialize str responses as text/markdown and dict responses as application/json with format-keyed caching."""
 
     def get_route_handler(
         self,
@@ -270,30 +278,36 @@ class _DirectJsonAPIRoute(APIRoute):
             global _RESPONSE_CACHE_BYTES
             cache_key = _build_http_cache_key(route_path, orig_call, kwargs)
             if cache_key is not None:
-                cached_bytes = _RESPONSE_CACHE.get(cache_key)
-                if cached_bytes is not None:
+                cached = _RESPONSE_CACHE.get(cache_key)
+                if cached is not None:
+                    cached_bytes, cached_media = cached
                     _RESPONSE_CACHE.move_to_end(cache_key)
-                    return Response(content=cached_bytes, media_type="application/json")
+                    return Response(content=cached_bytes, media_type=cached_media)
             payload = await orig_call(**kwargs)
             if isinstance(payload, Response):
                 return payload
-            body_bytes = _encode_json_bytes(payload)
+            if isinstance(payload, str):
+                body_bytes = payload.encode("utf-8")
+                media_type = "text/markdown; charset=utf-8"
+            else:
+                body_bytes = _encode_json_bytes(payload)
+                media_type = "application/json"
             if (
                 cache_key is not None
                 and len(body_bytes) <= _RESPONSE_CACHE_MAX_ITEM_BYTES
             ):
-                old_bytes = _RESPONSE_CACHE.pop(cache_key, None)
-                if old_bytes is not None:
-                    _RESPONSE_CACHE_BYTES -= len(old_bytes)
-                _RESPONSE_CACHE[cache_key] = body_bytes
+                old_entry = _RESPONSE_CACHE.pop(cache_key, None)
+                if old_entry is not None:
+                    _RESPONSE_CACHE_BYTES -= len(old_entry[0])
+                _RESPONSE_CACHE[cache_key] = (body_bytes, media_type)
                 _RESPONSE_CACHE_BYTES += len(body_bytes)
                 while (
                     len(_RESPONSE_CACHE) > _RESPONSE_CACHE_MAX_ENTRIES
                     or _RESPONSE_CACHE_BYTES > _RESPONSE_CACHE_MAX_BYTES
                 ):
                     _, evicted = _RESPONSE_CACHE.popitem(last=False)
-                    _RESPONSE_CACHE_BYTES -= len(evicted)
-            return Response(content=body_bytes, media_type="application/json")
+                    _RESPONSE_CACHE_BYTES -= len(evicted[0])
+            return Response(content=body_bytes, media_type=media_type)
 
         dependant_copy = copy.copy(orig_dependant)
         dependant_copy.call = _encoded_call
@@ -343,8 +357,11 @@ def register_rest_route(
         ] = None,
         fields: Annotated[list[str] | None, Query(description=FIELDS_FLAG_DESC)] = None,
         as_of: str | None = None,
+        format: Annotated[
+            OutputFormat, Query(description=FORMAT_FLAG_DESC)
+        ] = "markdown",
         _: None = Depends(_CALC_QUERY_GUARD),
-    ) -> ServiceResult:
+    ) -> ServiceResult | str:
         if logger.isEnabledFor(logging.INFO):
             logger.info("Processing %s request", spec.name)
         return await execute_service(
@@ -353,6 +370,7 @@ def register_rest_route(
             include=include,
             fields=fields,
             as_of=as_of,
+            output_format=format,
         )
 
     calculation_route.__name__ = f"rest_{spec.name}"
@@ -426,8 +444,15 @@ def register_batch_route(app: FastAPI, specs: list[ToolSpec]) -> None:
 
     async def batch_route(
         request: BatchRequest,
+        *,
+        format: Annotated[
+            OutputFormat | None, Query(description=FORMAT_FLAG_DESC)
+        ] = None,
         _: None = Depends(_BATCH_QUERY_GUARD),
-    ) -> dict[str, JsonValue]:
+    ) -> dict[str, JsonValue] | str:
+        effective_format: OutputFormat = (
+            format if format is not None else request.format
+        )
         outcome = await run_in_threadpool(
             run_guarded_operation,
             "batch",
@@ -439,6 +464,18 @@ def register_batch_route(app: FastAPI, specs: list[ToolSpec]) -> None:
             raise HTTPException(
                 status_code=outcome.status_code,
                 detail=outcome.payload,
+            )
+        if effective_format == "markdown":
+            from fatebridge.application.rendering import render_batch_output
+
+            raw_subjects = {k: v.model_dump() for k, v in request.subjects.items()}
+            raw_context = (
+                request.context.model_dump() if request.context is not None else None
+            )
+            return render_batch_output(
+                outcome.payload,
+                subjects=raw_subjects,
+                context=raw_context,
             )
         return outcome.payload
 

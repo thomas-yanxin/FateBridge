@@ -66,7 +66,7 @@ def test_place_lookup_three_surface_parity(
     rest: TestClient, capsys: pytest.CaptureFixture[str]
 ) -> None:
     payload = {"query": "朝阳", "limit": 5}
-    http = rest.post("/api/places/lookup", json=payload)
+    http = rest.post("/api/places/lookup", json=payload, params={"format": "json"})
     assert http.status_code == 200, http.text
 
     async def mcp_call():
@@ -77,7 +77,9 @@ def test_place_lookup_three_surface_parity(
     assert not mcp_res.is_error
 
     capsys.readouterr()
-    code = cli_run(["place_lookup", "--query", "朝阳", "--limit", "5"])
+    code = cli_run(
+        ["place_lookup", "--query", "朝阳", "--limit", "5", "--format", "json"]
+    )
     assert code == 0
     cli_res = json.loads(capsys.readouterr().out)
 

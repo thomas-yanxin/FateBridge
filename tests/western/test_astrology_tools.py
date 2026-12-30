@@ -165,11 +165,15 @@ def test_core_chart_accepts_canonical_gender_and_rejects_unknown_extra() -> None
         birth_latitude=39.9042,
         birth_place="北京",
     )
-    with_gender = fatebridge.run("astrology_chart", {**payload, "gender": "male"})
+    with_gender = fatebridge.run(
+        "astrology_chart", {**payload, "gender": "male"}, format="json"
+    )
     assert "error_code" not in with_gender
     assert "planets" in with_gender
 
-    bad = fatebridge.run("astrology_chart", {**payload, "unexpected_flag": True})
+    bad = fatebridge.run(
+        "astrology_chart", {**payload, "unexpected_flag": True}, format="json"
+    )
     assert bad["error_code"] == "validation_error"
     assert bad["status_code"] == 422
     assert bad["issues"][0]["path"] == "unexpected_flag"
@@ -1331,6 +1335,7 @@ def test_core_chart_place_provenance_and_batch_preservation() -> None:
             "birth_minute": 30,
             "birth_place": "北京",
         },
+        format="json",
     )
     city_person = city_chart["person_info"]
     assert city_person["coordinate_source"] == "birth_place"
@@ -1351,6 +1356,7 @@ def test_core_chart_place_provenance_and_batch_preservation() -> None:
             "birth_minute": 30,
             "birth_place": "江苏省未收录地点",
         },
+        format="json",
     )
     prov_person = prov_chart["person_info"]
     assert prov_person["coordinate_source"] == "birth_place"
@@ -1372,6 +1378,7 @@ def test_core_chart_place_provenance_and_batch_preservation() -> None:
             "birth_latitude": 38.0428,
             "birth_timezone": "Asia/Shanghai",
         },
+        format="json",
     )
     explicit_person = explicit_chart["person_info"]
     assert explicit_person["coordinate_source"] == "explicit"
@@ -1397,6 +1404,7 @@ def test_core_chart_place_provenance_and_batch_preservation() -> None:
                 "birth_place": "河北",
             }
         },
+        format="json",
     )
     assert batch_out["succeeded"] == 1, batch_out
     batch_person = batch_out["results"][0]["result"]["person_info"]

@@ -109,6 +109,7 @@ def test_unified_subject_and_context_single_batch() -> None:
             "window_end": "2026-12-31",
         },
         as_of="2026-06-15T12:00:00Z",
+        format="json",
     )
     assert "error" not in batch, batch
     by_id = {row["id"]: row for row in batch["results"]}
@@ -168,6 +169,7 @@ def test_unified_pair_subjects_single_batch() -> None:
         ],
         subjects={"p1": _p1_subject_full(), "p2": _p2_subject_full()},
         as_of="2026-06-15T12:00:00Z",
+        format="json",
     )
     assert "error" not in batch, batch
     by_id = {row["id"]: row for row in batch["results"]}
@@ -238,6 +240,7 @@ def test_psychometrics_only_subject_and_error_edges() -> None:
             },
         ],
         subjects={"p1": psy_only_p1, "p2": psy_only_p2},
+        format="json",
     )
     by_id = {row["id"]: row for row in batch["results"]}
     assert by_id["ipip"]["ok"] is True
@@ -287,16 +290,17 @@ def test_epistemic_envelope_and_provenance_audit_layer() -> None:
             {"action": "score", "responses": {str(i): 3 for i in range(1, 51)}},
         ),
     ]:
-        default_res = fatebridge.run(tool_name, payload)
+        default_res = fatebridge.run(tool_name, payload, format="json")
         assert "provenance" not in default_res, (tool_name, default_res)
         assert "audit_provenance" not in default_res, (tool_name, default_res)
-        audit_res = fatebridge.run(tool_name, payload, include=["audit"])
+        audit_res = fatebridge.run(tool_name, payload, include=["audit"], format="json")
         assert "provenance" in audit_res, (tool_name, audit_res)
         assert "audit_provenance" not in audit_res, (tool_name, audit_res)
 
     ipip_partial = fatebridge.run(
         "ipip_big_five",
         {"action": "score", "responses": {str(i): 3 for i in range(1, 21)}},
+        format="json",
     )
     assert ipip_partial["status"] == "insufficient_items"
     assert ipip_partial["coverage"]["mode"] == "questionnaire"
@@ -307,6 +311,7 @@ def test_epistemic_envelope_and_provenance_audit_layer() -> None:
         "ipip_big_five",
         {"action": "score", "responses": {str(i): 3 for i in range(1, 21)}},
         fields=["scale_id"],
+        format="json",
     )
     assert "status" not in ipip_proj
     assert ipip_proj["run_metadata"]["result_status"] == "insufficient_items"
@@ -318,6 +323,7 @@ def test_epistemic_envelope_and_provenance_audit_layer() -> None:
             "person1_answers": {"1": 3, "2": 4},
             "person2_answers": {str(i): 4 for i in range(1, 51)},
         },
+        format="json",
     )
     assert cmp_partial["status"] == "partial"
     assert cmp_partial["coverage"]["mode"] == "questionnaire_pair"
@@ -331,6 +337,7 @@ def test_epistemic_envelope_and_provenance_audit_layer() -> None:
             "person2_answers": {str(i): 4 for i in range(1, 51)},
         },
         fields=["scale_id"],
+        format="json",
     )
     assert cmp_proj["run_metadata"]["result_status"] == "partial"
 
@@ -342,6 +349,7 @@ def test_epistemic_envelope_and_provenance_audit_layer() -> None:
             "day_pillar": "癸亥",
             "hour_pillar": "癸丑",
         },
+        format="json",
     )
     assert bazi_cmp["status"] == "complete"
     assert any(
@@ -357,6 +365,7 @@ def test_epistemic_envelope_and_provenance_audit_layer() -> None:
             "hour_pillar": "癸丑",
         },
         include=["audit"],
+        format="json",
     )
     assert bazi_cmp_audit["coverage"]["mode"] == "classical_source_index"
     bazi_cmp_proj = fatebridge.run(
@@ -368,6 +377,7 @@ def test_epistemic_envelope_and_provenance_audit_layer() -> None:
             "hour_pillar": "癸丑",
         },
         fields=["four_pillars"],
+        format="json",
     )
     assert bazi_cmp_proj["run_metadata"]["has_conflicts"] is True
 
@@ -375,7 +385,7 @@ def test_epistemic_envelope_and_provenance_audit_layer() -> None:
 def test_three_axis_bridges_complete_partial_and_timeline_overlay() -> None:
     """Verify complete and degraded epistemic states and fact-only output for all 3 bridge tools."""
     prof_ex = example_input(get_spec("cross_tradition_profile"))
-    prof_full = fatebridge.run("cross_tradition_profile", prof_ex)
+    prof_full = fatebridge.run("cross_tradition_profile", prof_ex, format="json")
     assert prof_full["status"] == "complete"
     assert "structural_index" in prof_full
     _assert_no_summary_or_subjective_scores(prof_full)
@@ -391,12 +401,15 @@ def test_three_axis_bridges_complete_partial_and_timeline_overlay() -> None:
             "birth_place": "北京",
             "traditions": ["bazi", "ziwei", "western"],
         },
+        format="json",
     )
     assert prof_unk["status"] == "partial"
     assert prof_unk["traditions"]["ziwei"]["status"] == "partial"
 
     compat_ex = example_input(get_spec("cross_tradition_compatibility"))
-    compat_full = fatebridge.run("cross_tradition_compatibility", compat_ex)
+    compat_full = fatebridge.run(
+        "cross_tradition_compatibility", compat_ex, format="json"
+    )
     assert compat_full["status"] == "complete"
     assert "relationship_index" in compat_full
     _assert_no_summary_or_subjective_scores(compat_full)
@@ -422,6 +435,7 @@ def test_three_axis_bridges_complete_partial_and_timeline_overlay() -> None:
             "person1_psychometrics": {"jungian_type": {"ratings": [4] * 32}},
             "traditions": ["bazi", "psychometrics"],
         },
+        format="json",
     )
     assert compat_unpaired["status"] == "partial"
     unavail = {row["tradition"] for row in compat_unpaired["unavailable_traditions"]}
@@ -446,6 +460,7 @@ def test_three_axis_bridges_complete_partial_and_timeline_overlay() -> None:
             "traditions": ["bazi"],
             "life_events": [{"date": "2014-06-15", "label": "graduation"}],
         },
+        format="json",
     )
     obs = [ev for ev in tl["events"] if ev.get("tradition") == "observation"]
     assert len(obs) == 1
@@ -468,6 +483,7 @@ def test_cross_tradition_profile_delivers_degrees_within_angle_signs() -> None:
             "birth_latitude": 40.76,
             "traditions": ["western"],
         },
+        format="json",
     )
     western = result["traditions"]["western"]
     assert western["ascendant"]["sign"] == "sagittarius"
@@ -505,6 +521,7 @@ def test_cross_tradition_timeline_excludes_periods_ending_at_window_start(
             "window_end": at,
             "traditions": ["western"],
         },
+        format="json",
     )
     assert [
         event["facts"][field]
@@ -515,11 +532,13 @@ def test_cross_tradition_timeline_excludes_periods_ending_at_window_start(
 
 def test_four_surface_parity_for_new_cross_tradition_bridges() -> None:
     """Verify Python SDK, REST API, and discover() metadata parity for the new cross-tradition bridges."""
-    disc_compat = fatebridge.discover(intent="compatibility", detail="brief")
+    disc_compat = fatebridge.discover(
+        intent="compatibility", detail="brief", format="json"
+    )
     assert any(
         row["tool"] == "cross_tradition_compatibility" for row in disc_compat["tools"]
     )
-    disc_natal = fatebridge.discover(intent="natal", detail="brief")
+    disc_natal = fatebridge.discover(intent="natal", detail="brief", format="json")
     assert any(row["tool"] == "cross_tradition_profile" for row in disc_natal["tools"])
 
     with TestClient(api.app) as client:
@@ -528,8 +547,10 @@ def test_four_surface_parity_for_new_cross_tradition_bridges() -> None:
             ("cross_tradition_compatibility", "/api/compatibility/cross-tradition"),
         ]:
             payload = example_input(get_spec(tool_name))
-            py_out: dict[str, object] = fatebridge.run(tool_name, payload)
-            rest_resp = client.post(endpoint, json=payload)
+            py_out: dict[str, object] = fatebridge.run(
+                tool_name, payload, format="json"
+            )
+            rest_resp = client.post(endpoint, json=payload, params={"format": "json"})
             assert rest_resp.status_code == 200, (tool_name, rest_resp.text)
             rest_out = rest_resp.json()
             assert rest_out["status"] == py_out["status"]
@@ -572,7 +593,8 @@ def test_zero_copy_business_cache_preserves_view_isolation() -> None:
                 "arguments": bazi_args,
                 "fields": ["day_master"],
             },
-        ]
+        ],
+        format="json",
     )
     by_id = {item["id"]: item["result"] for item in batch_res["results"]}
     assert set(by_id["pillars_only"]) - {"run_metadata"} == {"four_pillars"}
@@ -606,6 +628,7 @@ def test_cross_tradition_hd_definition_and_bazi_pre_birth_window() -> None:
             "birth_place": "北京",
             "traditions": ["human_design"],
         },
+        format="json",
     )
     assert prof["traditions"]["human_design"]["definition"] == "split"
 
@@ -621,6 +644,7 @@ def test_cross_tradition_hd_definition_and_bazi_pre_birth_window() -> None:
             "window_end": "1999-12-31",
             "traditions": ["bazi"],
         },
+        format="json",
     )
     assert tl["events"] == []
     assert any(
@@ -632,10 +656,14 @@ def test_cross_tradition_hd_definition_and_bazi_pre_birth_window() -> None:
 def test_profile_and_western_natal_keep_recorded_seconds() -> None:
     birth = dict(birth_date="2000-02-29", birth_place="南京", birth_time="08:58:40")
     profile = fatebridge.run(
-        "cross_tradition_profile", birth | {"traditions": ["western", "bazi"]}
+        "cross_tradition_profile",
+        birth | {"traditions": ["western", "bazi"]},
+        format="json",
     )
-    natal = fatebridge.run("astrology_chart", birth)
-    minute = fatebridge.run("astrology_chart", birth | {"birth_time": "08:58"})
+    natal = fatebridge.run("astrology_chart", birth, format="json")
+    minute = fatebridge.run(
+        "astrology_chart", birth | {"birth_time": "08:58"}, format="json"
+    )
     assert profile.get("status") == "complete"
     assert "08:58:40" in natal["person_info"]["birth_datetime"]
     asc = natal["angles"]["ascendant"]["longitude"]
@@ -656,6 +684,7 @@ def test_uncertain_synastry_preserves_orb_range_in_compatibility() -> None:
             person2_birth_time="18:36",
             traditions=["western"],
         ),
+        format="json",
     )
     aspects = result["traditions"]["western"]["tightest_aspects"]
     assert aspects
@@ -679,6 +708,7 @@ def test_compatibility_reports_each_actual_house_system() -> None:
             high_latitude_fallback="whole_sign",
             traditions=["western"],
         ),
+        format="json",
     )
     west = result["traditions"]["western"]
     assert west["house_systems"] == {"person1": "whole_sign", "person2": "placidus"}

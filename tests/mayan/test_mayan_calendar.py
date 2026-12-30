@@ -310,7 +310,9 @@ def test_request_validation_and_feb29_timing() -> None:
     with pytest.raises(ParameterError):
         calculate_mayan_calendar(birth_year=2025, birth_month=2, birth_day=30)
     invalid_res = fatebridge.run(
-        "mayan_calendar", {"birth_year": 2025, "birth_month": 2, "birth_day": 30}
+        "mayan_calendar",
+        {"birth_year": 2025, "birth_month": 2, "birth_day": 30},
+        format="json",
     )
     assert invalid_res["error_code"] == "validation_error"
     assert invalid_res["status_code"] == 422

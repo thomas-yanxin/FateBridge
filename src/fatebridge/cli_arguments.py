@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, NoReturn, get_args, get_or
 from fatebridge import __version__ as APP_VERSION
 from fatebridge.application.delivery_flags import (
     FIELDS_FLAG_DESC,
+    FORMAT_FLAG_DESC,
     INCLUDE_FLAG_DESC,
 )
 from fatebridge.application.tool_spec import InputMode, Intent, ServiceResult, Tradition
@@ -424,6 +425,7 @@ def build_parser(
         version=f"fatebridge {APP_VERSION}",
         help="显示版本号并退出",
     )
+    _add_format_flag(parser, is_root=True)
     _add_pretty_flag(parser, is_root=True)
     sub = parser.add_subparsers(dest="command", metavar="<tool>")
 
@@ -431,7 +433,8 @@ def build_parser(
     _add_discovery_flags(listing)
 
     discovery = sub.add_parser(
-        "discover", help="发现工具目录或读取指定工具的调用契约与示例（JSON）"
+        "discover",
+        help="发现工具目录或读取指定工具的调用契约与示例（默认 Markdown，支持 --format json）",
     )
     discovery.add_argument(
         "tool_pos",
@@ -456,6 +459,7 @@ def build_parser(
         default=False,
         help="仅配合 --detail full 使用：额外附带完整 output_schema",
     )
+    _add_format_flag(discovery)
     _add_pretty_flag(discovery)
 
     doctor = sub.add_parser("doctor", help="检查安装；--mcp 验证独立 stdio 进程")
@@ -493,6 +497,7 @@ def build_parser(
         help="将 100%% 自包含的完整批量 JSON 写入 PATH，并在 stdout 输出紧凑的逐条摘要清单",
     )
     _add_auto_download_flag(batch)
+    _add_format_flag(batch)
     _add_pretty_flag(batch)
 
     fetch_data = sub.add_parser(
@@ -503,7 +508,7 @@ def build_parser(
 
     reader = sub.add_parser(
         "read",
-        help="读取批量或单工具 JSON，解析 $ref、按 --fields 投影并以无损列式紧凑 JSON 输出",
+        help="读取批量或单工具 JSON，解析 $ref、按 --fields 投影并以 Markdown 或规范 JSON 输出",
     )
     reader.add_argument(
         "file",
@@ -529,6 +534,7 @@ def build_parser(
         metavar="KEY",
         help=_escape_help(FIELDS_FLAG_DESC),
     )
+    _add_format_flag(reader)
     _add_pretty_flag(reader)
 
     target_specs: list[ToolSpec]
@@ -579,12 +585,25 @@ def _add_execution_flags(parser: argparse.ArgumentParser) -> None:
         )
 
 
+def _add_format_flag(
+    parser: argparse.ArgumentParser,
+    *,
+    is_root: bool = False,
+) -> None:
+    parser.add_argument(
+        "--format",
+        choices=("markdown", "json"),
+        default="markdown" if is_root else None,
+        help=_escape_help(FORMAT_FLAG_DESC),
+    )
+
+
 def _add_pretty_flag(parser: argparse.ArgumentParser, *, is_root: bool = False) -> None:
     parser.add_argument(
         "--pretty",
         action="store_true",
         default=False if is_root else argparse.SUPPRESS,
-        help="以缩进 JSON 格式输出（默认紧凑单行 JSON）",
+        help="以缩进 JSON 格式输出（仅在 --format json 下生效）",
     )
 
 
@@ -615,6 +634,7 @@ def _add_transport_flags(parser: argparse.ArgumentParser) -> None:
         metavar="KEY",
         help=_escape_help(FIELDS_FLAG_DESC),
     )
+    _add_format_flag(parser)
     _add_pretty_flag(parser)
 
 

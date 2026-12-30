@@ -35,7 +35,7 @@ def test_modified_spec_bypasses_precomputed_brief_catalog() -> None:
 def test_discover_timing_brief_stays_lazy() -> None:
     code = (
         "import sys, fatebridge; "
-        "res = fatebridge.discover(intent='timing', detail='brief'); "
+        "res = fatebridge.discover(intent='timing', detail='brief', format='json'); "
         "assert len(res['tools']) > 0; "
         "heavy = [m for m in ('numpy', 'erfa', 'astronomy', "
         "'fatebridge.services.bazi', 'fatebridge.services.western_timing', "

@@ -87,18 +87,21 @@ async def test_batch_combines_astrocartography_mayan_and_numerology(
         payload["calls"],
         subjects=payload["subjects"],
         context=payload["context"],
+        format="json",
     )
     assert sdk_batch["status"] == "ok"
     assert sdk_batch["failed"] == 0
 
     rest_client = _rest_client(monkeypatch)
-    rest_resp = rest_client.post("/api/batch", json=payload)
+    rest_resp = rest_client.post("/api/batch", json=payload, params={"format": "json"})
     assert rest_resp.status_code == 200, rest_resp.text
     rest_batch = rest_resp.json()
     assert rest_batch["failed"] == 0
 
     async with Client(cached_mcp_app()) as mcp_client:
-        mcp_resp = await mcp_client.call_tool("run_batch", payload)
+        mcp_resp = await mcp_client.call_tool(
+            "run_batch", {**payload, "format": "json"}
+        )
     assert not mcp_resp.is_error
     mcp_batch = mcp_resp.structured_content
     assert mcp_batch is not None
@@ -173,7 +176,7 @@ async def test_new_psychometrics_tools_parity_across_sdk_mcp_and_rest(
     }
     as_of = "2026-10-12T12:00:00+08:00"
 
-    sdk_default = fatebridge.run(tool_name, score_args, as_of=as_of)
+    sdk_default = fatebridge.run(tool_name, score_args, as_of=as_of, format="json")
     assert core_key in sdk_default
     assert "item_breakdown" not in sdk_default
     assert "provenance" not in sdk_default
@@ -187,14 +190,21 @@ async def test_new_psychometrics_tools_parity_across_sdk_mcp_and_rest(
         assert "tritype_candidates" in sdk_default["tritype"]
 
     rest_client = _rest_client(monkeypatch)
-    rest_resp = rest_client.post(rest_path, json=score_args, params={"as_of": as_of})
+    rest_resp = rest_client.post(
+        rest_path, json=score_args, params={"as_of": as_of, "format": "json"}
+    )
     assert rest_resp.status_code == 200, rest_resp.text
     rest_default = rest_resp.json()
 
     async with Client(cached_mcp_app()) as mcp_client:
         mcp_resp = await mcp_client.call_tool(
             "run_calculation",
-            {"tool": tool_name, "arguments": score_args, "as_of": as_of},
+            {
+                "tool": tool_name,
+                "arguments": score_args,
+                "as_of": as_of,
+                "format": "json",
+            },
         )
         assert not mcp_resp.is_error
         mcp_default = mcp_resp.structured_content
@@ -207,6 +217,7 @@ async def test_new_psychometrics_tools_parity_across_sdk_mcp_and_rest(
                 "arguments": score_args,
                 "include": expected_omitted,
                 "as_of": as_of,
+                "format": "json",
             },
         )
         assert not mcp_full_resp.is_error

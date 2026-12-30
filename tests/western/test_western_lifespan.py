@@ -1074,11 +1074,13 @@ def test_firdaria_and_triplicity_project_natal_reference_sect_identically() -> N
             "analysis_day": 12,
         },
         fields=["natal_reference.sect", "sect"],
+        format="json",
     )
     triplicity_res = fatebridge.run(
         "western_lifespan_technique",
         {**birth_inputs, "technique": "triplicity_ruler_periods"},
         fields=["natal_reference.sect", "sect"],
+        format="json",
     )
     assert firdaria_res["sect"] == firdaria_res["natal_reference"]["sect"] == "day"
     assert triplicity_res["natal_reference"]["sect"] == "day"
@@ -1098,9 +1100,11 @@ def test_harmonic_chart_resolves_place_before_computing_angles() -> None:
     import fatebridge
 
     birth = dict(birth_date="2000-02-29", birth_time="08:58:40", birth_place="南京")
-    chart = fatebridge.run("astrology_chart", birth)
+    chart = fatebridge.run("astrology_chart", birth, format="json")
     harmonic = fatebridge.run(
-        "western_specialized_chart", birth | {"chart_kind": "harmonic", "harmonic": 1}
+        "western_specialized_chart",
+        birth | {"chart_kind": "harmonic", "harmonic": 1},
+        format="json",
     )
     for angle in ("ascendant", "midheaven"):
         assert harmonic["positions"][angle]["natal_absolute_degree"] == round(
