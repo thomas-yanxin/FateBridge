@@ -354,7 +354,7 @@ def build_destiny_payload(
     person = context.person
     normalized = context.normalized_birth_time
     ea = context.element_analysis
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
 
     payload: dict[str, Any] = {
         "analysis_type": analysis_type,

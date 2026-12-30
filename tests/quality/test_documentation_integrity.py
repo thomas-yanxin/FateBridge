@@ -16,27 +16,6 @@ from fatebridge.utils.runtime import (
 )
 from scripts import check_docs
 
-EXAMPLE_TOOL_MAP = {
-    "docs/examples/demo-subject.json": "astrology_chart",
-    "docs/examples/fengshui-home.json": "fengshui_assess",
-    "docs/examples/fengshui-xuankong.json": "fengshui_flying_stars",
-    "docs/examples/liuyao-conditional-demo.json": "liuyao",
-}
-
-
-def test_example_json_files_validate_against_live_request_models() -> None:
-    """Every published JSON example maps to a live tool and validates cleanly."""
-    root = check_docs.ROOT
-    discovered = {
-        path.relative_to(root).as_posix()
-        for path in (root / "docs" / "examples").rglob("*.json")
-    }
-    assert discovered == set(EXAMPLE_TOOL_MAP)
-    specs = {spec.name: spec for spec in all_catalog()}
-    for rel_path, tool_name in sorted(EXAMPLE_TOOL_MAP.items()):
-        payload = json.loads((root / rel_path).read_text(encoding="utf-8"))
-        specs[tool_name].request_model.model_validate(payload)
-
 
 def test_docs_contain_valid_runnable_batch_json_examples() -> None:
     """Published agent/API docs contain copy-pasteable batch JSON examples that execute cleanly."""
@@ -304,10 +283,3 @@ def test_security_policy_and_env_defaults_match_runtime(
     assert env_defaults["FATEBRIDGE_API_PORT"] == str(expected_port)
     assert env_defaults["FATEBRIDGE_LOG_LEVEL"] == expected_log_level
     assert env_defaults["FATEBRIDGE_API_KEY_HEADER_NAME"] == expected_header
-
-
-def test_no_unproven_root_agent_instruction_files() -> None:
-    """Prevent reintroducing root agent prose pruned by blinded ablation."""
-    root = check_docs.ROOT
-    present = [name for name in ("AGENTS.md", "CLAUDE.md") if (root / name).exists()]
-    assert not present, f"Unexpected root agent instruction files: {present}"

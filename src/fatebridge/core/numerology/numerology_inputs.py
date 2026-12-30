@@ -27,30 +27,9 @@ CLOCK_INPUT_POLICY_ID = "numerology_clock_text_provenance_v1"
 CLOCK_INPUT_SCOPE = (
     "记录所给钟时分量与计算补位；文本格式不认证出生记录的实际精度，不据此推定误差区间。"
 )
-DISPLAY_SCOPE = (
-    "输出日期的小数或秒位不提升出生记录的实际精度；未据文本格式推定误差区间。"
-)
 NUMEROLOGY_DEFAULT_TIMEZONE = "+08:00"
 TIMEZONE_POLICY_ID = "numerology_fixed_default_explicit_region_v1"
 BIRTH_OFFSET_POLICY_ID = "numerology_confirmed_civil_offset_v1"
-BIRTH_OFFSET_DESCRIPTION = (
-    "Optional confirmed birth UTC offset ±HH:MM[:SS]. With an IANA zone, verifies "
-    "or selects the occurrence of a repeated birth clock while retaining regional "
-    "rules for later boundaries. Never infer an unknown offset; cannot make a "
-    "nonexistent local time valid or replace birth-record precision."
-)
-NUMEROLOGY_DATE_DESCRIPTION = (
-    "Birth date YYYY-MM-DD in the proleptic Gregorian calendar, including before "
-    "1582; no automatic Julian/Gregorian cutover or historical lunar/era conversion. "
-    "Historical source dates require a separately evidenced conversion."
-)
-NUMEROLOGY_TIME_DESCRIPTION = (
-    "Known birth local time HH:MM[:SS[.ffffff]], up to six fractional digits; "
-    "required, blank is not midnight; timezone goes in timezone. Supplied components "
-    "are retained separately from zero calculation defaults. Textual digits "
-    "do not certify birth-record precision or imply an uncertainty interval."
-)
-
 PILLAR_RULESET_ID = "heluo_volume7_pillar_links_v1"
 PILLAR_SOURCE_PATH = (
     Path(__file__).resolve().parents[2] / "data/numerology/pillar-links-v1.json"

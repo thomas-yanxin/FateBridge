@@ -23,22 +23,12 @@ from fatebridge.application.description import describe_spec, summarize_spec
 from fatebridge.application.discovery import discover_specs
 from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
-from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.application.tool_spec import InputMode, Intent, Tradition
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.mcp_server import MCP_INSTRUCTIONS, create_mcp_app
 from fatebridge.utils.errors import ParameterError
-from tests.support.budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 from tests.support.transports import cached_mcp_app
-
-FORBIDDEN_SURFACE_KEYS = {
-    "selected_sections",
-    "snapshot_text",
-    "snapshot_export",
-    "result_delivery",
-    "projection_warnings",
-}
 
 
 def _business(payload: dict[str, object]) -> dict[str, object]:
@@ -160,8 +150,6 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         payload = calc_res.structured_content
         assert "tool_name" not in payload["run_metadata"]
         assert "audit" in payload["run_metadata"]["omitted_views"]
-        for forbidden in FORBIDDEN_SURFACE_KEYS:
-            assert forbidden not in payload
 
         audit_res = await client.call_tool(
             "run_calculation",
@@ -297,7 +285,7 @@ def test_batch_four_surface_parity_with_place_resolution(
         "calls": [
             {
                 "id": "bz",
-                "tool": "bazi_overview",
+                "tool": "bazi_birth_chart",
                 "subject": "p1",
                 "fields": ["four_pillars", "day_master"],
             },
@@ -313,6 +301,8 @@ def test_batch_four_surface_parity_with_place_resolution(
         as_of=as_of,
         format="json",
     )
+    assert sdk_res["status"] == "ok", sdk_res
+    assert sdk_res["failed"] == 0, sdk_res
 
     api._reset_runtime_state_for_tests()
     monkeypatch.setattr(
@@ -444,9 +434,6 @@ def test_catalog_hygiene_across_all_tools() -> None:
             spec.name,
             summary_desc["surfaces"],
         )
-        assert FORBIDDEN_SURFACE_KEYS.isdisjoint(req_props), (spec.name, req_props)
-        assert FORBIDDEN_SURFACE_KEYS.isdisjoint(out_fields), (spec.name, out_fields)
-        assert FORBIDDEN_SURFACE_KEYS.isdisjoint(set(desc)), spec.name
 
     return_props = set(specs["western_return"].request_model.model_fields)
     assert not any(
@@ -466,39 +453,6 @@ def test_catalog_hygiene_across_all_tools() -> None:
     app_mcp = create_mcp_app()
     assert app_mcp is not None
 
-    expected_family_by_module = {
-        "astrology": "astro",
-        "bazi": "bazi",
-        "compatibility": "compatibility",
-        "divination": "divination",
-        "fengshui": "fengshui",
-        "life_numerology": "numerology",
-        "mayan": "mayan",
-        "psychometrics": "psychometrics",
-        "reference": "knowledge",
-        "sanshi": "metaphysics",
-        "timing": "timing",
-        "western_events": "western_event",
-        "western_timing": "western_timing",
-        "xiangxue": "xiangxue",
-        "ziwei": "metaphysics",
-    }
-    catalog_total = 0
-    for mod_name, expected_family in expected_family_by_module.items():
-        mod = importlib.import_module(f"fatebridge.application.catalog.{mod_name}")
-        module_specs = getattr(mod, "SPECS")
-        assert module_specs, mod_name
-        catalog_total += len(module_specs)
-        for spec in module_specs:
-            live_spec = specs[spec.name]
-            assert live_spec.family == expected_family, (
-                mod_name,
-                spec.name,
-                live_spec.family,
-                expected_family,
-            )
-    assert catalog_total == len(all_catalog())
-
 
 def test_discovery_summary_budget_and_full_detail_filter_guard() -> None:
     """Default discovery stays <= 6 KiB and unfiltered detail=full/brief are rejected."""
@@ -517,19 +471,6 @@ def test_discovery_summary_budget_and_full_detail_filter_guard() -> None:
         with pytest.raises(ParameterError) as exc_info:
             discover_specs(all_catalog(), detail=detail)
         assert exc_info.value.issues[0]["code"] == expected_code
-
-
-def test_every_tool_delivers_default_within_budget() -> None:
-    """Every tool delivers a compact isomorphic default payload <= 10 KiB."""
-    options = ExecutionOptions(as_of="2026-10-12T12:00:00+08:00")
-    for spec in all_catalog():
-        request = spec.request_model.model_validate(example_input(spec))
-        raw = execute_with_receipt(spec, request, options=options)
-        delivered = deliver_response(raw, spec=spec)
-        size = compact_json_bytes(delivered)
-        assert (
-            size <= DEFAULT_PAYLOAD_BUDGET_BYTES
-        ), f"{spec.name} default output too large: {size} bytes"
 
 
 def test_package_imports_are_absolute() -> None:

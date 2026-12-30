@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal, cast
 
@@ -221,7 +222,7 @@ def _collect_dayun_boundary_ranges_for_instants(
 
 def _window_shichen_timing_candidates(
     person: PersonInfo,
-    win_cands: list[dict[str, object]],
+    win_cands: Sequence[Mapping[str, object]],
     *,
     zi_hour_policy: ZiHourPolicy,
     changsheng_school: ChangshengSchool,
@@ -229,7 +230,7 @@ def _window_shichen_timing_candidates(
 ) -> list[dict[str, object]]:
     gender_known = canonical_gender(person.gender) in {"male", "female"}
 
-    def _eval_one(cand: dict[str, object]) -> dict[str, object]:
+    def _eval_one(cand: Mapping[str, object]) -> dict[str, object]:
         cand_person = apply_candidate_clock(
             person, cand, fallback_offset=person.birth_utc_offset
         )
@@ -269,7 +270,7 @@ def _window_shichen_timing_candidates(
 
 def _handle_single_shichen_window_timing(
     person: PersonInfo,
-    cand: dict[str, object],
+    cand: Mapping[str, object],
     start_hm: str,
     end_hm: str,
     *,
@@ -725,7 +726,7 @@ def calculate_comprehensive_timing(
         "analysis_date_context": analysis_calendar_context,
     }
 
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
     result: dict[str, Any] = {
         "analysis_type": "bazi_timing",
         "person_info": build_bazi_person_info(birth_context),
@@ -1046,17 +1047,7 @@ def calculate_dayun_analysis(
     window_bounds: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     """大运专项分析：包含起运童限(X年Y月Z日)、交运时刻与干支、十年一运及起运前小运。"""
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
-    if unknown_hour and birth_time_uncertainty_minutes is not None:
-        raise ParameterError(
-            "birth_time_unknown=True 时不能同时指定 birth_time_uncertainty_minutes",
-            [
-                {
-                    "path": "birth_time_uncertainty_minutes",
-                    "code": "conflicting_uncertainty_with_unknown_birth_time",
-                }
-            ],
-        )
+    unknown_hour = person.birth_time_unknown
     birth_context = build_birth_computation_context(
         person,
         zi_hour_policy=zi_hour_policy,

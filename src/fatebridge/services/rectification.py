@@ -521,13 +521,13 @@ def _build_physical_slots(
             preserve_civil_offset=True,
         )
         for c in ew.candidates:
-            ch = int(c["representative_hour"])  # type: ignore[call-overload]
-            cm = int(c["representative_minute"])  # type: ignore[call-overload]
+            ch = c["representative_hour"]
+            cm = c["representative_minute"]
             slot_item: ShichenSlot = {
                 "slot_id": f"{ch:02d}:{cm:02d}",
                 "hour": ch,
                 "minute": cm,
-                "shichen": str(c["shichen"]),
+                "shichen": c["shichen"],
             }
             offset = c.get("birth_utc_offset")
             instant = resolve_civil_clock(
@@ -551,10 +551,10 @@ def _build_physical_slots(
         raw_slots = (
             [
                 ShichenSlot(
-                    slot_id=str(c["slot_id"]),
-                    hour=int(c["representative_hour"]),  # type: ignore[call-overload]
-                    minute=int(c["representative_minute"]),  # type: ignore[call-overload]
-                    shichen=str(c["shichen"]),
+                    slot_id=c["slot_id"],
+                    hour=c["representative_hour"],
+                    minute=c["representative_minute"],
+                    shichen=c["shichen"],
                 )
                 for c in shichen_candidates_for_window(cfg.win_start, cfg.win_end)
             ]

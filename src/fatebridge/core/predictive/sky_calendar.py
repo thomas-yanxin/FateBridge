@@ -49,7 +49,6 @@ ALL_SKY_BODIES: tuple[str, ...] = (
     "pluto",
 )
 
-MAX_SKY_CALENDAR_SPAN_DAYS = 366
 DEFAULT_SKY_CALENDAR_DAYS = 30
 
 _LUNATION_MAP: dict[int, tuple[str, str]] = {

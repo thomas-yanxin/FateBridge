@@ -5,7 +5,7 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import Annotated, Literal
 
-from pydantic import Field, JsonValue, ValidationInfo, model_validator
+from pydantic import Field, ValidationInfo, model_validator
 
 from fatebridge.core.contracts.base import FULL_FACT, PartialOutput, ProjectedOutput
 from fatebridge.core.contracts.common import (

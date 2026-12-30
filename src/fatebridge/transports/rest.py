@@ -147,9 +147,11 @@ def _touches_audit_or_receipt(paths: Sequence[str] | None) -> bool:
 def _fields_set_signature(value: object) -> object:
     if isinstance(value, BaseModel):
         nested = tuple(
-            (name, _fields_set_signature(getattr(value, name, None)))
+            (name, _fields_set_signature(child))
             for name in sorted(type(value).model_fields)
-            if isinstance(getattr(value, name, None), (BaseModel, dict, list, tuple))
+            if isinstance(
+                (child := getattr(value, name)), (BaseModel, dict, list, tuple)
+            )
         )
         return (
             tuple(sorted(value.model_fields_set)),
@@ -421,7 +423,7 @@ def register_rest_route(
         app,
         RestOpenApiRouteMeta(
             route_path=route_path,
-            output_model_loader=lambda s=spec: s.output_model,  # type: ignore[misc]
+            output_model_loader=lambda: spec.output_model,
         ),
     )
 

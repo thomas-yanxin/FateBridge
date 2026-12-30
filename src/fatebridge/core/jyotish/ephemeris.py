@@ -31,8 +31,6 @@ from fatebridge.utils.errors import EphemerisSourceError
 AyanamsaMode = Literal["lahiri", "true_citra", "raman", "kp", "true_pushya"]
 
 SEVEN_GRAHAS = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn")
-NINE_GRAHAS = (*SEVEN_GRAHAS, "rahu", "ketu")
-
 SIMON_LOWER_TT, SIMON_UPPER_TT = 2415020.5, 2470172.5
 SIMON_LONGITUDE_COEFFICIENTS = {
     "mercury": ("252.25090552", "5381016286.88982", "-1.92789", "0.00639"),

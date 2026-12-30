@@ -34,7 +34,6 @@ from fatebridge.core.classical_western import combustion_state
 from fatebridge.core.planetary_event_order import ordered_contact
 from fatebridge.utils.house_systems import (
     house_system_name_for_letter,
-    normalize_zodiac_type,
 )
 
 _ORIG_NATIVE_PLANETARY_EVENTS = native_planetary_events
@@ -355,11 +354,7 @@ def build_election_payload(
             if isinstance(house_code, str) and house_code
             else house_code
         )
-        canonical_zt = (
-            normalize_zodiac_type(zodiac)
-            if isinstance(zodiac, str) and zodiac
-            else zodiac
-        )
+        canonical_zt = zodiac if isinstance(zodiac, str) and zodiac else zodiac
         source_method = canonical_hs == "regiomontanus" and canonical_zt == "tropical"
         houses = []
         parties = []

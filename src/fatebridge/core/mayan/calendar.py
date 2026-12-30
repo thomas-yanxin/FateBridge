@@ -46,6 +46,17 @@ OvertonePulsarType = Literal["1_6_11", "2_7_12", "3_8_13", "4_9", "5_10"]
 EarthFamilyType = Literal["cardinal", "core", "signal", "gateway", "polar"]
 OracleRoleType = Literal["destiny", "guide", "analog", "antipode", "occult"]
 LordOfNightType = Literal["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"]
+_LORDS_OF_NIGHT: tuple[LordOfNightType, ...] = (
+    "G1",
+    "G2",
+    "G3",
+    "G4",
+    "G5",
+    "G6",
+    "G7",
+    "G8",
+    "G9",
+)
 
 _COLORS: tuple[ColorType, ...] = ("red", "white", "blue", "yellow")
 _DIRECTIONS: tuple[DirectionType, ...] = ("east", "north", "west", "south")
@@ -683,7 +694,7 @@ def classic_maya_for_date(year: int, month: int, day: int) -> dict[str, JsonValu
     haab_month = _HAAB_MONTHS[haab_month_idx0]
 
     night_idx = ((_CLASSIC_EPOCH_NIGHT_LORD - 1 + total_days) % 9) + 1
-    lord_of_night: LordOfNightType = f"G{night_idx}"  # type: ignore[assignment]
+    lord_of_night: LordOfNightType = _LORDS_OF_NIGHT[night_idx - 1]
     calendar_round_day = (total_days % 18980) + 1
 
     yb_total_days = total_days - haab_doy

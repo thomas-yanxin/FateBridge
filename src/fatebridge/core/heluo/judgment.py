@@ -44,15 +44,10 @@ _HELUO_DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "heluo"
 
 SOLAR_POLICY_ID = "heluo_shared_solar_context_v1"
 BODY_RULESET_ID = "heluo_wenming_nayin_body_relations_v1"
-LINE_RULESET_ID = "heluo_wenming_line_conditions_v1"
 MONTH_RULESET_ID = "heluo_wenming_assigned_month_and_windows_v2"
-NAJIA_RULESET_ID = "heluo_wenming_najia_sources_v1"
-OPPOSITION_RULESET_ID = "heluo_wenming_yuanqi_opposition_v1"
 QI_RULESET_ID = "heluo_wenming_phase_qi_v1"
 SEASONAL_RULESET_ID = "heluo_wenming_number_conditions_v1"
 STRUCTURE_RULESET_ID = "heluo_wenming_jian_structure_v1"
-JIEHOU_RULESET_ID = "heluo_wenming_jiehou_v1"
-
 LI_TERMS = frozenset({"立春", "立夏", "立秋", "立冬"})
 MONTH_BRANCHES = "寅卯辰巳午未申酉戌亥子丑"
 

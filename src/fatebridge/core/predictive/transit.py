@@ -44,7 +44,6 @@ from fatebridge.core.predictive._common import (
 from fatebridge.core.time_window import parse_window_bound
 from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
-from fatebridge.utils.house_systems import normalize_zodiac_type
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name
 
 _SCAN_PLANET_SEQUENCE = (
@@ -1025,7 +1024,7 @@ def _build_transit_range_scan_impl(
         "engine_backend": basis_src.get("engine_backend", "fatebridge-offline"),
         "ephemeris_model": summary_model or basis_src.get("ephemeris_model", "swieph"),
         "time_scale": "TT",
-        "zodiac_type": str(normalize_zodiac_type(zodiac_type)),
+        "zodiac_type": str(zodiac_type),
     }
     if len(sorted_models) > 1:
         basis_payload["ephemeris_models"] = sorted_models

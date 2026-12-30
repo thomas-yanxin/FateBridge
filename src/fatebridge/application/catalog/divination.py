@@ -8,7 +8,6 @@ from fatebridge.application.bindings import bind_kwargs, request_model_ref, serv
 from fatebridge.application.catalog._meta import catalog_meta_fields, catalog_omit_views
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
-    OmitView,
     OutputContractError,
     RandomSeedPolicy,
     ServiceResult,
@@ -81,27 +80,6 @@ def _liuyao_needs_seed(request: BaseModel) -> bool:
     from fatebridge.core.liuyao.casting import needs_random_coin_cast
 
     return needs_random_coin_cast(request.model_dump())
-
-
-_MEIHUA_SHARED_OMIT_VIEWS: dict[str, OmitView] = {
-    "classical": OmitView(
-        paths=(
-            "base_hexagram.classical",
-            "changed_hexagram.classical",
-            "interpretation.classical_text_reference",
-        ),
-        purpose="查看本卦与变卦《周易》经文及实际动爻原文参照。",
-    ),
-    "line_oracles": OmitView(
-        paths=(
-            "interpretation.line_oracles",
-            "interpretation.moving_line_oracle",
-            "interpretation.traditional_stage_readings",
-            "interpretation.casting_readings",
-        ),
-        purpose="查看各爻假想变卦、阶段体用说明与计数变体明细。",
-    ),
-}
 
 
 def _validate_meihua_mode_output(

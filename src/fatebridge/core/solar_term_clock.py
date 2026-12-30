@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import TypedDict
 
+from fatebridge.core.astro.runtime import native_ephemeris_errors
 from fatebridge.core.astro.time_scales import (
     ephemeris_time,
     utc_clock,
@@ -42,7 +43,7 @@ def native_solar_root_point(jd_tt: float | TTInstant) -> CivilPoint:
         raise
     except (ValueError, OverflowError) as error:
         raise SolarTermClockError("solar_root_civil_unrepresentable") from error
-    except Exception as error:
+    except native_ephemeris_errors() + (LookupError, OSError) as error:
         raise SolarTermClockError("solar_root_clock_unavailable") from error
 
 
@@ -62,7 +63,7 @@ def native_solar_root_time_policy(
         raise
     except (ValueError, OverflowError) as error:
         raise SolarTermClockError("solar_root_civil_unrepresentable") from error
-    except Exception as error:
+    except native_ephemeris_errors() + (LookupError, OSError) as error:
         raise SolarTermClockError("solar_root_clock_unavailable") from error
     return {
         "civil_time_policy": clock.method,

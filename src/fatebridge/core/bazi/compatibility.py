@@ -164,32 +164,6 @@ def analyze_day_pillar_synergy(first: Pillars, second: Pillars) -> dict[str, Any
     }
 
 
-def analyze_element_complementarity(
-    p1_useful: list[str],
-    p1_avoid: list[str],
-    p1_dist: dict[str, float],
-    p2_useful: list[str],
-    p2_avoid: list[str],
-    p2_dist: dict[str, float],
-) -> dict[str, Any]:
-    """Measure mutual 喜用神 complementarity based on dominant elements (>=20%)."""
-    p1_strong = [e for e, pct in p1_dist.items() if pct >= 20.0]
-    p2_strong = [e for e, pct in p2_dist.items() if pct >= 20.0]
-    p2_supplies_p1 = [e for e in p1_useful if e in p2_strong]
-    p1_supplies_p2 = [e for e in p2_useful if e in p1_strong]
-    p2_hits_p1_avoid = [e for e in p1_avoid if e in p2_strong]
-    p1_hits_p2_avoid = [e for e in p2_avoid if e in p1_strong]
-    return {
-        "person1_useful_elements": p1_useful,
-        "person2_useful_elements": p2_useful,
-        "person2_supports_person1_useful": p2_supplies_p1,
-        "person1_supports_person2_useful": p1_supplies_p2,
-        "person2_overlaps_person1_avoid": p2_hits_p1_avoid,
-        "person1_overlaps_person2_avoid": p1_hits_p2_avoid,
-        "mutual_useful_overlap": [e for e in p1_useful if e in p2_useful],
-    }
-
-
 def analyze_cross_shensha(first: Pillars, second: Pillars) -> dict[str, Any]:
     """Check cross-chart 神煞互照 (天乙, 桃花, 红鸾, 天喜, 孤辰寡宿, 空亡填实)."""
 

@@ -129,13 +129,6 @@ for _k_en, _k_zh in _KARANA_NAMES:
     _KARANA_LOOKUP[_k_en.lower()] = _k_en
     _KARANA_LOOKUP[_k_zh] = _k_en
 
-_MONTH_RULE_KEYS = (
-    "month_branch_set",
-    "jianchu_set",
-    "exclude_jianchu_set",
-    "huangdao_only",
-)
-
 
 class NormalizedAspectRule(TypedDict):
     body_a: str

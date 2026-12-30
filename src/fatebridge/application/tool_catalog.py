@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import lru_cache
 from typing import TYPE_CHECKING
@@ -169,10 +169,25 @@ def _load_canonical_profile_models() -> tuple[type[BaseModel], ...]:
     )
 
 
-def _lazy_lunar_to_solar(*args: object, **kwargs: object) -> dict[str, object]:
+def _lazy_lunar_to_solar(
+    lunar_year: int,
+    lunar_month: int,
+    lunar_day: int,
+    *,
+    is_leap_month: bool | None = None,
+    timezone: str = "Asia/Shanghai",
+) -> dict[str, object]:
     from fatebridge.core.lunar_converter import lunar_to_solar
 
-    return lunar_to_solar(*args, **kwargs)  # type: ignore[arg-type, return-value]
+    return dict(
+        lunar_to_solar(
+            lunar_year,
+            lunar_month,
+            lunar_day,
+            is_leap_month=is_leap_month,
+            timezone=timezone,
+        )
+    )
 
 
 @lru_cache(maxsize=1)

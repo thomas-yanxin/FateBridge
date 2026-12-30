@@ -117,28 +117,6 @@ def validate_twelve_rows(
             raise ValueError(message)
 
 
-def assert_fields_equal(
-    obj: object, expected: Mapping[str, object], *, message: str
-) -> None:
-    """Assert every dot-path key in `expected` matches `obj` when present (not None)."""
-    for field_path, exp in expected.items():
-        assert_same_field(obj, field_path, exp, message=message)
-
-
-def assert_all_equal(
-    obj: object,
-    pairs: Sequence[tuple[str, object]],
-    *,
-    message: str,
-) -> None:
-    """Assert `(field_path, expected)` pairs when the field is explicitly set."""
-    for field_path, exp in pairs:
-        if has_field(obj, field_path.split(".", 1)[0]):
-            actual = get_nested(obj, *field_path.split("."))
-            if actual is not None and actual != exp:
-                raise ValueError(f"{message}：{field_path}")
-
-
 def assert_false_flags(obj: object, keys: Sequence[str], *, message: str) -> None:
     """Assert every explicitly-set field in `keys` is strictly `False`."""
     for key in keys:

@@ -42,7 +42,7 @@ def _get_erfa() -> Any:
     global erfa
     if erfa is _ERFA_UNSET:
         try:
-            import erfa as _erfa  # type: ignore[import-untyped]
+            import erfa as _erfa
         except ImportError:
             erfa = None
         else:

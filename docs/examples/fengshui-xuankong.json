@@ -1,9 +1,0 @@
-{
-  "scope": "house_chart",
-  "house": {
-    "facing_degrees": 255
-  },
-  "period": {
-    "event_year": 2004
-  }
-}

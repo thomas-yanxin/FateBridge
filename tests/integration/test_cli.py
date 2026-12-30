@@ -1013,7 +1013,7 @@ def test_cli_rejects_abbreviated_misspelled_flags(
     assert bad_flag in payload["error"]
 
 
-def test_cli_defaults_to_compact_json_and_supports_pretty_flag(
+def test_cli_json_format_defaults_compact_and_supports_pretty_flag(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -1550,10 +1550,6 @@ def test_cli_unknown_command_and_discover_rejects_removed_surface_flag(
     assert err["status_code"] == 404
     assert "bazi_birth_chart" in err["issues"][0]["constraints"]["suggestions"]
 
-    assert run(["discover", "--surface", "python", "--detail", "summary"]) == 2
-    surf_err = json.loads(capsys.readouterr().out)
-    assert surf_err["error_code"] == "usage_error"
-
     assert run(["discover", "--detail", "summary", "--format", "json"]) == 0
     disc = json.loads(capsys.readouterr().out)
     assert disc["matched_count"] > 0
@@ -1562,7 +1558,7 @@ def test_cli_unknown_command_and_discover_rejects_removed_surface_flag(
 def test_cli_help_formatting_across_all_parsers_and_batch_help(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Every parser (root, built-ins, and all 81 tool subcommands) formats help without % crashes."""
+    """Every parser (root, built-ins, and all tool subcommands) formats help without % crashes."""
     from fatebridge.cli_arguments import build_parser
 
     root_parser = build_parser(command="__root__")

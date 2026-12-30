@@ -79,40 +79,6 @@ def test_consolidated_catalog_surface_is_exactly_66_tools() -> None:
         "western_specialized_chart",
     }
     assert consolidated <= set(specs)
-    removed = {
-        "bazi_luck_cycles",
-        "bazi_yearly_timing",
-        "bazi_monthly_timing",
-        "bazi_daily_timing",
-        "bazi_hourly_timing",
-        "meihua_time_cast",
-        "meihua_cast",
-        "liuren_chart",
-        "liuren_yearly_timing",
-        "fengshui_annual_stars",
-        "fengshui_monthly_stars",
-        "fengshui_xuankong_house_chart",
-        "fengshui_bazhai",
-        "fengshui_jinsuo",
-        "solar_return",
-        "lunar_return",
-        "planetary_returns",
-        "profection",
-        "zodiacal_releasing",
-        "firdaria",
-        "decennials",
-        "primary_directions_chart",
-        "solar_arc",
-        "chart_for_year",
-        "horary_chart",
-        "election_chart",
-        "mundane_ingress_chart",
-        "thirteen_sector_chart",
-        "hellenistic_chart",
-        "hamburg_midpoint_chart",
-        "harmonic_chart",
-    }
-    assert removed.isdisjoint(specs)
 
 
 def test_bazi_timing_all_6_scopes(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -11,7 +11,6 @@ from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.bazi.compatibility import (
     analyze_cross_shensha,
     analyze_day_pillar_synergy,
-    analyze_element_complementarity,
     analyze_nayin_compatibility,
     cross_chart_relations,
 )
@@ -124,17 +123,6 @@ def test_nayin_day_pillar_synergy_complementarity_and_cross_shensha() -> None:
     assert synergy["stem_combination"] is True
     assert synergy["branch_six_harmony"] is True
     assert synergy["yuanyang_he"] is True
-
-    comp = analyze_element_complementarity(
-        ["water", "wood"],
-        ["fire", "earth"],
-        {"metal": 20.0, "wood": 10.0, "water": 10.0, "fire": 40.0, "earth": 20.0},
-        ["fire", "earth"],
-        ["water", "wood"],
-        {"metal": 15.0, "wood": 30.0, "water": 35.0, "fire": 10.0, "earth": 10.0},
-    )
-    assert "water" in comp["person2_supports_person1_useful"]
-    assert "fire" in comp["person1_supports_person2_useful"]
 
     shensha = analyze_cross_shensha(first, second)
     assert "person1_activated_by_person2" in shensha

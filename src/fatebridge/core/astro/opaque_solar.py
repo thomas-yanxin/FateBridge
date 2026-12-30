@@ -33,7 +33,7 @@ from fatebridge.utils.errors import EphemerisSourceError
 
 erfa: Any = None
 try:
-    import erfa  # type: ignore[import-untyped,no-redef]
+    import erfa  # type: ignore[no-redef]
 except ImportError:
     pass
 

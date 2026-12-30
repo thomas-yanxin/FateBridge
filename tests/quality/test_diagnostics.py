@@ -22,7 +22,6 @@ def test_doctor_real_stdio_and_invalid_family() -> None:
     assert result["mcp"]["scope"] == "initialize, tools/list, discover_tools"
     assert Path(result["mcp_server"]["command"]).is_absolute()
     assert result["mcp_server"]["args"] == ["-m", "fatebridge.mcp_server"]
-    assert "codex" not in result
     empty = diagnose(family="missing-family")
     assert not empty["ok"] and empty["issues"][0]["code"] == "unknown_family"
 

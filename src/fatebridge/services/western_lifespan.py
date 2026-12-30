@@ -60,7 +60,6 @@ from fatebridge.utils.civil_time import UTCCalendar
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
     house_system_fields,
-    normalize_zodiac_type,
 )
 
 PERSIAN_TARGET_BODIES = [
@@ -129,7 +128,7 @@ def _analysis_context(
         "birth_datetime": birth_info.local_datetime.isoformat(),
         "timezone": birth_info.timezone,
         **house_system_fields(house_system),
-        "zodiac_type": str(normalize_zodiac_type(zodiac_type)),
+        "zodiac_type": str(zodiac_type),
         "sect": sect,
         "sect_label": sect_label(sect),
         "engine": "fatebridge-offline",

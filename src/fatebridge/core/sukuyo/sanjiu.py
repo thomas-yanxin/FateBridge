@@ -13,8 +13,6 @@ from fatebridge.core.sukuyo.texts import (
     load_source,
 )
 
-SU28_NAMES = "角亢氐房心尾箕斗牛女虚危室壁奎娄胃昴毕觜参井鬼柳星张翼轸"
-_TRAD = str.maketrans("虚娄毕参张轸", "虛婁畢參張軫")
 DistanceRule = Literal["symmetric", "cyclic", "none"]
 
 RELATION_TEMPLATE = [

@@ -75,21 +75,6 @@ POINT_ATTRIBUTE_NAMES = {
     "house_12": "twelfth_house",
 }
 
-SIGN_ABBREVIATIONS = {
-    "ari": "aries",
-    "tau": "taurus",
-    "gem": "gemini",
-    "can": "cancer",
-    "leo": "leo",
-    "vir": "virgo",
-    "lib": "libra",
-    "sco": "scorpio",
-    "sag": "sagittarius",
-    "cap": "capricorn",
-    "aqu": "aquarius",
-    "pis": "pisces",
-}
-
 PLANET_LABELS = {
     "sun": "太阳",
     "moon": "月亮",

@@ -33,7 +33,6 @@ from fatebridge.core.ephemeris_runtime import (
 from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_CALL
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.utils.errors import EphemerisSourceError
-from fatebridge.utils.house_systems import normalize_zodiac_type
 
 RAYS = {
     0: ("conjunction", "合"),
@@ -404,8 +403,7 @@ def native_lunar_contacts(subject: Any) -> dict[str, Any]:
     trace = PhysicalEphemerisTrace()
     models: dict[str, str] = {}
     sidereal = (
-        isinstance(subject.zodiac_type, str)
-        and normalize_zodiac_type(subject.zodiac_type) == "sidereal"
+        isinstance(subject.zodiac_type, str) and subject.zodiac_type == "sidereal"
     )
     use_fast = (
         runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL

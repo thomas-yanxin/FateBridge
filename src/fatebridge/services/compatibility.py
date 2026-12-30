@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from itertools import product
@@ -33,6 +33,7 @@ from fatebridge.core.jyotish.ashtakoota import (
     moon_lunar_state,
 )
 from fatebridge.core.jyotish.ephemeris import moon_longitude, positions
+from fatebridge.core.metaphysics.common import MetaphysicsSeed
 from fatebridge.core.ziwei.calendar import build_ziwei_person_seed
 from fatebridge.core.ziwei.chart import build_ziwei_chart
 from fatebridge.core.ziwei.compatibility import build_ziwei_compatibility
@@ -145,7 +146,7 @@ def _evaluate_element_relationship(
 
 def _bazi_window_shichen_candidates(
     person: PersonInfo,
-    win_cands: list[dict[str, object]],
+    win_cands: Sequence[Mapping[str, object]],
     *,
     field_prefix: str,
     zi_hour_policy: ZiHourPolicy,
@@ -1396,7 +1397,7 @@ def _ziwei_unknown_compat_bundle(
     day_divide: str,
     year_boundary_policy: str,
     natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None,
-    cands: list[dict[str, object]] | None = None,
+    cands: Sequence[Mapping[str, object]] | None = None,
     birth_time_window: list[str] | None = None,
 ) -> tuple[
     dict[str, JsonValue],
@@ -1405,19 +1406,23 @@ def _ziwei_unknown_compat_bundle(
     dict[str, list[str]],
 ]:
     if cands is None:
-        cands = resolve_eastern_birth_time_window(
-            person,
-            ["00:00", "23:59"],
-            birth_utc_offset=birth_utc_offset,
-            boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
-        ).candidates
+        resolved_cands: Sequence[Mapping[str, object]] = (
+            resolve_eastern_birth_time_window(
+                person,
+                ["00:00", "23:59"],
+                birth_utc_offset=birth_utc_offset,
+                boundary_terms=("立春",) if year_boundary_policy == "lichun" else (),
+            ).candidates
+        )
+    else:
+        resolved_cands = cands
     cand_rows: list[dict[str, JsonValue]] = []
     ref_chart: dict[str, object] | None = None
     ref_seed = None
     year_stems: set[str] = set()
     lunar_keys: set[tuple[object, ...]] = set()
     out_of_lunar_range_slots: list[str] = []
-    for cand in cands:
+    for cand in resolved_cands:
         cand_person = apply_candidate_clock(
             person, cand, fallback_offset=birth_utc_offset
         )
@@ -1580,7 +1585,7 @@ def _resolve_ziwei_party_window(
     PersonInfo,
     str | None,
     dict[str, JsonValue] | None,
-    list[dict[str, object]] | None,
+    Sequence[Mapping[str, object]] | None,
 ]:
     if party.birth_time_window is None:
         return (
@@ -1620,8 +1625,8 @@ def _resolve_ziwei_party_window(
             else party.birth_utc_offset
         )
         person = party.build_person(
-            hour=int(cand["representative_hour"]),  # type: ignore[call-overload]
-            minute=int(cand["representative_minute"]),  # type: ignore[call-overload]
+            hour=cand["representative_hour"],
+            minute=cand["representative_minute"],
             second=None,
             offset=eff_off,
             unknown=party.birth_time_unknown,
@@ -1645,23 +1650,23 @@ def _resolve_ziwei_party_window(
 
 
 def _summarize_ziwei_party(
-    person: PersonInfo, seed: object, chart: dict[str, object]
+    person: PersonInfo,
+    seed: MetaphysicsSeed,
+    chart: dict[str, object],
 ) -> dict[str, JsonValue]:
-    input_dt = getattr(seed, "input_datetime")
-    clock_dt = getattr(seed, "clock")
     return {
         "name": person.name or "未提供",
         "gender": canonical_gender(person.gender),
-        "birth_datetime": format_birth_datetime_display(input_dt, include_minutes=True),
+        "birth_datetime": format_birth_datetime_display(
+            seed.input_datetime, include_minutes=True
+        ),
         "normalized_birth_datetime": format_birth_datetime_display(
-            clock_dt, include_minutes=True
+            seed.clock, include_minutes=True
         ),
         "birth_place": person.birth_place or "未提供",
-        "birth_timezone": cast(JsonValue, getattr(seed, "timezone")),
-        "birth_longitude": cast(JsonValue, getattr(seed, "longitude")),
-        "time_algorithm": (
-            "真太阳时" if getattr(seed, "applied_true_solar") else "直接时间"
-        ),
+        "birth_timezone": seed.timezone,
+        "birth_longitude": seed.longitude,
+        "time_algorithm": "真太阳时" if seed.applied_true_solar else "直接时间",
         "ming_gong": cast(JsonValue, chart["ming_gong"]),
         "shen_gong": cast(JsonValue, chart["shen_gong"]),
         "wuxing_ju": cast(JsonValue, chart["wuxing_ju"]),
@@ -1675,7 +1680,7 @@ def _build_ziwei_chart_for_person(
     person: PersonInfo,
     offset: str | None,
     opts: _ZiweiChartOptions,
-) -> tuple[object, dict[str, object]]:
+) -> tuple[MetaphysicsSeed, dict[str, object]]:
     seed = _run_prefixed(
         role, lambda: build_ziwei_person_seed(person, birth_utc_offset=offset)
     )
@@ -1697,7 +1702,12 @@ def _build_ziwei_chart_for_person(
 
 def _build_ziwei_partial_compat(
     resolved_parties: list[
-        tuple[_ZiweiPartyInput, PersonInfo, str | None, list[dict[str, object]] | None]
+        tuple[
+            _ZiweiPartyInput,
+            PersonInfo,
+            str | None,
+            Sequence[Mapping[str, object]] | None,
+        ]
     ],
     opts: _ZiweiChartOptions,
     ziwei_win_meta: dict[str, JsonValue],
@@ -1898,7 +1908,12 @@ def calculate_ziwei_compatibility(
 
     ziwei_win_meta: dict[str, JsonValue] = {}
     resolved_parties: list[
-        tuple[_ZiweiPartyInput, PersonInfo, str | None, list[dict[str, object]] | None]
+        tuple[
+            _ZiweiPartyInput,
+            PersonInfo,
+            str | None,
+            Sequence[Mapping[str, object]] | None,
+        ]
     ] = []
     for party in parties:
         person, eff_off, win_meta, win_cands = _resolve_ziwei_party_window(party, opts)

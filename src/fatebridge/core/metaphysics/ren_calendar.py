@@ -19,7 +19,7 @@ from fatebridge.core.almanac import (
 )
 from fatebridge.core.astro import time_scales, utc_policy
 from fatebridge.core.bazi.calendar import get_bazi_year
-from fatebridge.core.ephemeris_runtime import ephemeris_call
+from fatebridge.core.ephemeris_runtime import ephemeris_call, native_ephemeris_errors
 from fatebridge.core.metaphysics.common import (
     YUE_JIANG_NAMES,
     MetaphysicsSeed,
@@ -98,7 +98,9 @@ def solar_longitude_at(instant: datetime) -> float:
         try:
             pos, _ = ephemeris_call("calc_ut", jd_ut, swe.SUN, flag)
             return float(pos[0]) % 360.0
-        except Exception:
+        except EphemerisSourceError:
+            raise
+        except native_ephemeris_errors(swe):
             continue
     raise EphemerisSourceError("solar_longitude_unavailable")
 

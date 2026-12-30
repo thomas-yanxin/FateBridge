@@ -568,8 +568,7 @@ async def test_multi_tradition_batch_consultation_workflow(
         meta = res.get("run_metadata") or {}
         assert "as_of" not in meta
         assert "tool_name" not in meta
-        if item["id"] != "ref":
-            assert compact_json_bytes(res) <= DEFAULT_PAYLOAD_BUDGET_BYTES
+        assert compact_json_bytes(res) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
 
 @pytest.mark.asyncio

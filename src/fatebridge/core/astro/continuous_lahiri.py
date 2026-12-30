@@ -14,15 +14,10 @@ ecliptics are distinct approximations, not interchangeable reference frames.
 from __future__ import annotations
 
 import math
-from fractions import Fraction
 from functools import lru_cache
-from typing import Sequence, TypedDict
 
 from fatebridge.core.astro.cartesian import (
     Matrix,
-    Vector,
-    dot,
-    madd,
     mm,
     mv,
     transpose,
@@ -31,37 +26,12 @@ from fatebridge.core.astro.nutation import nutation
 from fatebridge.core.astro.reference_frames import (
     DATA,
     ecliptic_rotation,
-    mean_ecliptic_frame,
     pair,
     pmat76,
     precession,
 )
 from fatebridge.core.astro.tt_epoch import TTInstant
 
-
-class FrameState(TypedDict):
-    epoch_jd_tt: float
-    mean_frame: Matrix
-    mean_frame_derivative_per_TT_day: Matrix
-    frame: Matrix
-    frame_derivative_per_TT_day: Matrix
-    mean_omega: Matrix
-    omega: Matrix
-    origin_degrees: float
-    origin_rate_degrees_per_TT_day: float
-    model_id: str
-
-
-class SphericalState(TypedDict):
-    longitude_degrees: float | None
-    latitude_degrees: float
-    radius: float
-    longitude_rate_degrees_per_day: float | None
-    latitude_rate_degrees_per_day: float | None
-    radial_rate_per_day: float
-
-
-METHOD_ID = "fatebridge_continuous_scalar_lahiri_frame_v1"
 DEG = 180.0 / math.pi
 
 
@@ -98,80 +68,3 @@ def apparent_lahiri_origin(tt: float | TTInstant) -> tuple[float, float]:
     origin, origin_d = _mean_origin(*precession(tt))
     dpsi, _, dpsi_d, _ = nutation(tt)
     return (origin * DEG + dpsi) % 360.0, origin_d * DEG + dpsi_d
-
-
-def frame_state(tt: float | TTInstant) -> FrameState:
-    point = TTInstant.from_value(tt)
-    if not Fraction(3442851, 2) <= point.days <= Fraction(10746971, 2):
-        raise ValueError("TT epoch outside the declared continuous-frame domain")
-    matrix, matrix_d = precession(point)
-    mean, mean_d = mean_ecliptic_frame(point)
-    origin, origin_d = _mean_origin(matrix, matrix_d)
-    c, s = math.cos(origin), math.sin(origin)
-    sidereal = ((c, s, 0.0), (-s, c, 0.0), (0.0, 0.0, 1.0))
-    sidereal_d = (
-        (-s * origin_d, c * origin_d, 0.0),
-        (-c * origin_d, -s * origin_d, 0.0),
-        (0.0, 0.0, 0.0),
-    )
-    frame = mm(sidereal, mean)
-    frame_d = madd(mm(sidereal_d, mean), mm(sidereal, mean_d))
-    return {
-        "epoch_jd_tt": point.as_float(),
-        "mean_frame": mean,
-        "mean_frame_derivative_per_TT_day": mean_d,
-        "frame": frame,
-        "frame_derivative_per_TT_day": frame_d,
-        "mean_omega": mm(mean_d, transpose(mean)),
-        "omega": mm(frame_d, transpose(frame)),
-        "origin_degrees": origin * DEG,
-        "origin_rate_degrees_per_TT_day": origin_d * DEG,
-        "model_id": METHOD_ID,
-    }
-
-
-def _vector(values: Sequence[float]) -> Vector:
-    if len(values) != 3 or any(isinstance(v, bool) for v in values):
-        raise ValueError("A finite Cartesian three-vector is required")
-    result = tuple(float(v) for v in values)
-    if not all(math.isfinite(v) for v in result):
-        raise ValueError("A finite Cartesian three-vector is required")
-    return result
-
-
-def spherical_state(
-    position: Sequence[float], velocity: Sequence[float]
-) -> SphericalState:
-    """Spherical position and derivative in the supplied distance/day units.
-
-    Longitude is undefined at a pole. Latitude has no two-sided derivative
-    there for a generic transverse velocity, so neither rate is fabricated.
-    """
-    p, v = _vector(position), _vector(velocity)
-    rho = math.hypot(p[0], p[1])
-    radius = math.hypot(*p)
-    if radius == 0:
-        raise ValueError("The zero vector has no spherical direction")
-    radial = dot(p, v) / radius
-    if rho == 0:
-        return {
-            "longitude_degrees": None,
-            "latitude_degrees": math.copysign(90.0, p[2]),
-            "radius": radius,
-            "longitude_rate_degrees_per_day": None,
-            "latitude_rate_degrees_per_day": None,
-            "radial_rate_per_day": radial,
-        }
-    rho_d = (p[0] * v[0] + p[1] * v[1]) / rho
-    return {
-        "longitude_degrees": math.degrees(math.atan2(p[1], p[0])) % 360.0,
-        "latitude_degrees": math.degrees(math.atan2(p[2], rho)),
-        "radius": radius,
-        "longitude_rate_degrees_per_day": math.degrees(
-            (p[0] * v[1] - p[1] * v[0]) / rho**2
-        ),
-        "latitude_rate_degrees_per_day": math.degrees(
-            (rho * v[2] - p[2] * rho_d) / radius**2
-        ),
-        "radial_rate_per_day": radial,
-    }

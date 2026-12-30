@@ -131,28 +131,8 @@ def test_calculate_liuren_runyear_uses_birth_context() -> None:
     assert result["liuren"]["three_transmissions"]["initial"]["branch"]
 
 
-def test_liuren_runyear_independent_of_birth_pillars(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import fatebridge.core.metaphysics.seed as seed_mod
-
-    def _boom(*args, **kwargs):
-        raise ValueError("行年分析不应依赖出生四柱")
-
-    monkeypatch.setattr(seed_mod, "_build_person_seed", _boom)
-
-    person = create_person_info(
-        birth_year=1994,
-        birth_month=8,
-        birth_day=23,
-        birth_hour=14,
-        name="张三",
-        gender="male",
-        birth_place="上海",
-    )
-
-    result = calculate_liuren_runyear(
-        person,
+def test_liuren_runyear_independent_of_birth_pillars() -> None:
+    kwargs = dict(
         analysis_year=2026,
         analysis_month=4,
         analysis_day=4,
@@ -161,10 +141,38 @@ def test_liuren_runyear_independent_of_birth_pillars(
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
     )
+    timed = calculate_liuren_runyear(
+        create_person_info(
+            birth_year=1994,
+            birth_month=8,
+            birth_day=23,
+            birth_hour=14,
+            name="张三",
+            gender="male",
+            birth_place="上海",
+        ),
+        **kwargs,
+    )
+    untimed = calculate_liuren_runyear(
+        create_person_info(
+            birth_year=1994,
+            birth_month=8,
+            birth_day=23,
+            birth_hour=None,
+            birth_time_unknown=True,
+            name="张三",
+            gender="male",
+            birth_place="北京",
+        ),
+        **kwargs,
+    )
 
-    assert "error" not in result
-    assert result["analysis_type"] == "大六壬行年"
-    assert result["runyear"]["engine"] == "fatebridge-offline"
+    assert "error" not in timed and "error" not in untimed
+    assert timed["analysis_type"] == "大六壬行年"
+    assert timed["runyear"]["engine"] == "fatebridge-offline"
+    assert {k: v for k, v in timed["runyear"].items() if k != "birth_civil_clock"} == {
+        k: v for k, v in untimed["runyear"].items() if k != "birth_civil_clock"
+    }
 
 
 def test_calculate_liuren_gods_distinguishes_liuhe_style() -> None:

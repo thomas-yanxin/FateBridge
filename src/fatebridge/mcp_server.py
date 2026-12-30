@@ -4,7 +4,7 @@
 import argparse
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import cache
 from typing import TYPE_CHECKING, Annotated, get_args
 
@@ -254,7 +254,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     )
 
     def _register_compact_tool(
-        fn: object,
+        fn: Callable[..., object],
         *,
         name: str,
         description: str,
@@ -262,7 +262,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         tags: set[str],
     ) -> None:
         tool_obj = Tool.from_function(
-            fn,  # type: ignore[arg-type]
+            fn,
             name=name,
             description=description,
             annotations=annotations,

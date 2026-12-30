@@ -60,8 +60,6 @@ ZIWEI_NATAL_LEAP_MONTH_LABELS: dict[ZiweiNatalLeapMonthPolicy, str] = {
 
 QUANSHU_SOURCE = "紫微斗数全书·卷二"
 IZTRO_SOURCE = "iztro 2.5.8"
-NAJ_MING_SOURCE = "内阁文库明刻本紫微斗数全书"
-FEIXING_SOURCE = "梁若瑜飞星/钦天四化"
 ZHONGZHOU_SOURCE = "中州派（王亭之）"
 
 BRIGHTNESS_SOURCE_DESCRIPTION = (
@@ -101,15 +99,6 @@ MUTAGEN_SUFFIXES: tuple[str, ...] = ("化禄", "化权", "化科", "化忌")
 ZiweiScopeName = Literal[
     "decadal", "minor_limit", "yearly", "monthly", "daily", "hourly"
 ]
-ZIWEI_SCOPE_ORDER: tuple[ZiweiScopeName, ...] = (
-    "decadal",
-    "minor_limit",
-    "yearly",
-    "monthly",
-    "daily",
-    "hourly",
-)
-
 PALACE_ZH_TO_EN: dict[str, str] = {
     "命宫": "life",
     "父母宫": "parents",

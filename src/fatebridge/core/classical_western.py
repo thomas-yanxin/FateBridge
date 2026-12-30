@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from fractions import Fraction
 from typing import Any, cast
 
-from mpmath import mp  # type: ignore[import-untyped]
+from mpmath import mp
 
 from fatebridge.core.astro.astrology_tables import (
     CHALDEAN_ORDER,

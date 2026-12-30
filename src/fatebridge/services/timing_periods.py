@@ -495,7 +495,7 @@ def calculate_liunian_analysis(
         candidate_pillars=candidate_pillars,
     )
     liunian_info = liunian_result["liunian_info"]
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
     result: dict[str, Any] = {
         "analysis_type": "bazi_yearly_timing",
         "status": "partial" if unknown_hour else "complete",
@@ -813,7 +813,7 @@ def calculate_liuyue_analysis(
     liuyue_info = liuyue_analysis["liuyue_info"]
     detailed_analysis = liuyue_analysis["detailed_analysis"]
 
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
     unavailable_liuyue: list[str] = []
     if unknown_hour:
         unavailable_liuyue.extend(["hour_pillar", "xiaoyun", "dayun_exact_onset_hour"])
@@ -999,7 +999,7 @@ def calculate_liuri_analysis(
     liuri_info = liuri_result["liuri_info"]
     detailed = liuri_result["detailed_analysis"]
     shishen = detailed["shishen_analysis"]
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
     liuri_payload = format_period_layer_summary(
         liuri_info,
         detailed,
@@ -1203,7 +1203,7 @@ def calculate_liushi_analysis(
         ),
         "analysis_context": resolution.reference,
     }
-    if bool(getattr(person, "birth_time_unknown", False)):
+    if person.birth_time_unknown:
         result["status"] = "partial"
         _attach_period_unknown_hour_fields(
             result,

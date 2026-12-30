@@ -7,41 +7,6 @@ from pydantic import JsonValue
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.lilly_house_assignment import HOUSE_ATTRIBUTES
 
-CANDIDATE = dict(
-    analysis_year=2025,
-    analysis_month=3,
-    analysis_day=15,
-    analysis_hour=10,
-    analysis_minute=0,
-    analysis_timezone="Asia/Shanghai",
-    analysis_longitude=116.4,
-    analysis_latitude=39.9,
-)
-
-
-QUESTION = dict(
-    analysis_year=2024,
-    analysis_month=6,
-    analysis_day=1,
-    analysis_hour=14,
-    analysis_minute=30,
-    analysis_timezone="Asia/Shanghai",
-    analysis_longitude=116.4,
-    analysis_latitude=39.9,
-)
-
-
-def state(planet: str, longitude: float, speed: float | None) -> dict[str, JsonValue]:
-    return {
-        "id": planet,
-        "label_zh": planet,
-        "longitude": longitude,
-        "longitude_speed": speed,
-        "sign": "aries",
-        "sign_zh": "白羊",
-        "dignities": [],
-    }
-
 
 def synthetic_subject(**changes: tuple[float, float | None]) -> SimpleNamespace:
     rows = {

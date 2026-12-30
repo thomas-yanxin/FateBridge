@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
-from fatebridge.application.bindings import (
-    ServiceInputProvider,
-    resolve_service,
-    service_ref,
-)
+from fatebridge.application.bindings import resolve_service, service_ref
 from fatebridge.application.tool_spec import BoundServiceCall, ServiceInput
 
 if TYPE_CHECKING:
@@ -35,10 +31,8 @@ def bind_astro_natal_chart(
     from fatebridge.core.requests.astrology import AstroNatalChartRequest
 
     assert isinstance(request, AstroNatalChartRequest)
-    arguments: dict[str, ServiceInput] = (
-        dict(request.service_inputs())
-        if isinstance(request, ServiceInputProvider)
-        else request.model_dump()
+    arguments: dict[str, ServiceInput] = cast(
+        dict[str, ServiceInput], dict(request.service_inputs())
     )
     return BoundServiceCall(
         resolve_service(calculate_core_chart_analysis),

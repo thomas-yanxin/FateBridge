@@ -44,7 +44,6 @@ from fatebridge.core.ephemeris_runtime import (
 from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_CALL
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.utils.errors import EphemerisSourceError
-from fatebridge.utils.house_systems import normalize_zodiac_type
 
 BODIES = ("sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn")
 
@@ -773,9 +772,7 @@ def native_planetary_events(
     models: dict[str, str] = {}
     question_tt = getattr(subject, "julian_day_tt", None)
     raw_zodiac = getattr(subject, "zodiac_type", None)
-    normalized_zodiac = (
-        normalize_zodiac_type(raw_zodiac) if isinstance(raw_zodiac, str) else None
-    )
+    normalized_zodiac = raw_zodiac if isinstance(raw_zodiac, str) else None
     sidereal = normalized_zodiac == "sidereal"
     use_fast = (
         runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL

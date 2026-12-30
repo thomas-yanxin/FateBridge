@@ -53,7 +53,7 @@ from fatebridge.utils.civil_time import (
     parse_strict_datetime_text,
     utc_calendar,
 )
-from fatebridge.utils.house_systems import normalize_house_system, normalize_zodiac_type
+from fatebridge.utils.house_systems import normalize_house_system
 from fatebridge.utils.timezones import (
     parse_timezone_name,
     require_defined_gap_offsets,
@@ -441,7 +441,7 @@ def build_subject(
 ) -> NativeSubject:
     ensure_predictive_backend_available()
     normalized_house = normalize_house_system(house_system)
-    normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
+    normalized_zodiac = str(zodiac_type)
 
     return build_native_subject(
         name=name,

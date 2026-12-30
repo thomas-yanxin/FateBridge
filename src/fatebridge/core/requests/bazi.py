@@ -27,6 +27,7 @@ from fatebridge.core.requests.birth import (
     _strip_fields,
 )
 from fatebridge.utils.data import SEXAGENARY_INDEX
+from fatebridge.utils.errors import ParameterError
 
 LITERAL_PILLAR_PATTERN = "^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$"
 _Pillar = Annotated[
@@ -75,7 +76,7 @@ def _validate_zodiac_clock(model: BaseModel, prefix: str = "") -> None:
 
         try:
             parse_explicit_utc_offset(utc_offset, f"{p}utc_offset")
-        except Exception as exc:
+        except ParameterError as exc:
             raise _err(
                 "invalid_utc_offset", f"无效 UTC 偏移：{utc_offset}", f"{p}utc_offset"
             ) from exc

@@ -7,7 +7,6 @@ from typing import Any, Callable
 from fatebridge.core.planetary_event_order import ordered_contact
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
-    normalize_zodiac_type,
 )
 
 HOUSE_ORDER = (1, 10, 7, 4, 11, 5, 9, 3, 2, 8, 6, 12)
@@ -38,9 +37,7 @@ def house_condition(
         else house_system
     )
     canonical_zt = (
-        normalize_zodiac_type(zodiac_type)
-        if isinstance(zodiac_type, str) and zodiac_type
-        else zodiac_type
+        zodiac_type if isinstance(zodiac_type, str) and zodiac_type else zodiac_type
     )
     return {
         "occupied_house": occupied_house,

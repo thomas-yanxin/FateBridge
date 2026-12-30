@@ -40,7 +40,7 @@ def test_all_66_tools_render_markdown_and_preserve_synthetic_keys() -> None:
         assert not outcome.failed, f"{spec.name} failed: {outcome.payload}"
         md = render_tool_output(spec.name, outcome.payload)
         assert isinstance(md, str) and md.startswith("# "), spec.name
-        assert "{" not in md or "格式" in md or len(md) > 0
+        assert not md.lstrip().startswith("{"), spec.name
 
         # Zero-silent-omission invariant: injecting an unknown key MUST appear in rendered output.
         probe_key = "_synthetic_probe_field"

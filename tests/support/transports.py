@@ -214,28 +214,6 @@ async def native(spec, payload, **flags):
         )
 
 
-def run_three(spec, payload, fields, rest, tmp_path, capsys):
-    response = rest.post(
-        spec.rest_path,
-        json=payload,
-        params=[("fields", f) for f in fields] + [("format", "json")],
-    )
-    code, cli = call_cli(
-        spec,
-        payload,
-        tmp_path,
-        capsys,
-        flags=["--fields", *fields],
-    )
-    mcp = asyncio.run(
-        native(
-            spec,
-            {**payload, "fields": fields},
-        )
-    )
-    return response, code, cli, mcp
-
-
 def business(payload):
     return {k: v for k, v in payload.items() if k != "run_metadata"}
 

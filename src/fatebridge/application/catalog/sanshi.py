@@ -13,7 +13,6 @@ from fatebridge.application.catalog._meta import catalog_meta_fields, catalog_om
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
     ConditionalSubjectFieldFilter,
-    OmitView,
     OutputContractError,
     ServiceResult,
     ToolSpec,
@@ -57,65 +56,6 @@ calculate_taiyi_analysis = service_ref(
 calculate_sanshiunited_analysis = service_ref(
     "fatebridge.services.sanshi", "calculate_sanshiunited_analysis"
 )
-
-
-_LIUREN_CHART_OMIT_VIEWS: dict[str, OmitView] = {
-    "board": OmitView(
-        paths=(
-            "twelve_board",
-            "life_stages",
-            "auxiliary_stars",
-            "month_building_element",
-        ),
-        purpose="展开六壬十二神盘、十二长生、神煞与月建五行。",
-    ),
-    "relations": OmitView(
-        paths=(
-            "transmission_relations",
-            "transmission_progression",
-            "branch_relations",
-            "emptiness_evidence",
-            "god_yin",
-            "seasonal_evidence",
-            "day_placement_patterns",
-            "cross_harmony",
-        ),
-        purpose="展开三传生克递进、支神合冲刑害、空亡、阴神与季候旺相证据。",
-    ),
-    "calendar_basis": OmitView(
-        paths=("calendar_context",),
-        purpose="复核起课历法上下文。",
-    ),
-}
-
-_LIUREN_YEARLY_OMIT_VIEWS: dict[str, OmitView] = {
-    "board": OmitView(
-        paths=(
-            "liuren.twelve_board",
-            "liuren.life_stages",
-            "liuren.auxiliary_stars",
-            "liuren.month_building_element",
-        ),
-        purpose="展开六壬十二神盘、十二长生、神煞与月建五行。",
-    ),
-    "relations": OmitView(
-        paths=(
-            "liuren.transmission_relations",
-            "liuren.transmission_progression",
-            "liuren.branch_relations",
-            "liuren.emptiness_evidence",
-            "liuren.god_yin",
-            "liuren.seasonal_evidence",
-            "liuren.day_placement_patterns",
-            "liuren.cross_harmony",
-        ),
-        purpose="展开三传生克递进、支神合冲刑害、空亡、阴神与季候旺相证据。",
-    ),
-    "calendar_basis": OmitView(
-        paths=("calendar_context",),
-        purpose="复核起课历法上下文。",
-    ),
-}
 
 
 def _validate_liuren_mode_output(

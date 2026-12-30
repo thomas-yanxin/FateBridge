@@ -6,7 +6,7 @@ import argparse
 import difflib
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Annotated, Literal, NoReturn, get_args, get_origin
 
 from fatebridge import __version__ as APP_VERSION
@@ -390,7 +390,9 @@ def _add_field_argument(
         )
     else:
         if preserve_raw_str:
-            arg_type: object = _parse_nullable_str if allow_null else str
+            arg_type: Callable[[str], object] = (
+                _parse_nullable_str if allow_null else str
+            )
         elif annotation is int:
             arg_type = _parse_nullable_integer if allow_null else int
         elif annotation is float:
@@ -400,7 +402,7 @@ def _add_field_argument(
         parser.add_argument(
             flag,
             dest=name,
-            type=arg_type,  # type: ignore[arg-type]
+            type=arg_type,
             default=default,
             required=required,
             help=_escape_help(help_text),

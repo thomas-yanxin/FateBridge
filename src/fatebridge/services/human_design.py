@@ -806,17 +806,6 @@ def calculate_human_design(
     partner: HumanDesignPartner | dict[str, object] | None = None,
 ) -> dict[str, Any]:
     """Compute a complete deterministic Human Design chart in-process (<10 ms)."""
-    if ephemeris_policy not in ("auto", "require_data_files"):
-        raise ParameterError(
-            "ephemeris_policy 必须为 auto 或 require_data_files",
-            [
-                {
-                    "path": "ephemeris_policy",
-                    "code": "enum",
-                    "constraints": {"allowed": ["auto", "require_data_files"]},
-                }
-            ],
-        )
     require_swiss_files = ephemeris_policy == "require_data_files"
     resolved_timezone = _resolve_timezone(birth_timezone, birth_place)
     partial, exact_hms, exact_window_meta = _hd_window_route(

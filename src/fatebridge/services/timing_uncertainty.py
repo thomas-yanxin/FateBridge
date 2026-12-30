@@ -205,11 +205,11 @@ def _record_dayun_candidate(
     analysis_age: int | None,
     local_analysis_moment: datetime | None,
 ) -> None:
-    effective_age = (
-        analysis_age
-        if analysis_age is not None
-        else calculate_analysis_age(local, local_analysis_moment)  # type: ignore[arg-type]
-    )
+    if analysis_age is not None:
+        effective_age = analysis_age
+    else:
+        assert local_analysis_moment is not None
+        effective_age = calculate_analysis_age(local, local_analysis_moment)
     result = BaziTimingEffectsAnalysis.analyze_dayun_effects(
         pillars,
         local,

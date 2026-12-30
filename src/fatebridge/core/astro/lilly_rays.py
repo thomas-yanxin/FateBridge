@@ -10,7 +10,6 @@ from typing import Any
 
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.geometry import angle_fraction
-from fatebridge.utils.house_systems import normalize_zodiac_type
 
 METHOD_ID = "lilly1647_p108_109_directed_sign_tables_v1"
 
@@ -77,11 +76,7 @@ def directed_sign_relationship(
     agrees = None
     if selected_degree_aspect is not None and status != "not_in_either_table":
         agrees = selected_degree_aspect == ("conjunction" if steps == 0 else ray)
-    canonical_zt = (
-        normalize_zodiac_type(zodiac_type)
-        if isinstance(zodiac_type, str) and zodiac_type
-        else None
-    )
+    canonical_zt = zodiac_type if isinstance(zodiac_type, str) and zodiac_type else None
     return {
         "method_id": METHOD_ID,
         "caster": caster,

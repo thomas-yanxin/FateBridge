@@ -4,8 +4,26 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from typing import TypedDict
 
 from pydantic_core import PydanticCustomError
+from typing_extensions import NotRequired
+
+
+class ShichenCandidate(TypedDict):
+    slot_id: str
+    shichen: str
+    branch_en: str | None
+    time_range: str
+    overlap_range: str
+    representative_hour: int
+    representative_minute: int
+    is_late_zi: bool
+    effective_date: NotRequired[str]
+    civil_samples: NotRequired[list[str]]
+    representative_second: NotRequired[int]
+    birth_utc_offset: NotRequired[str | None]
+
 
 _HHMM_RE = re.compile(r"([0-9]{2}):([0-9]{2})")
 
@@ -83,7 +101,7 @@ def validate_birth_time_window(
 def shichen_candidates_for_window(
     start_hm: str,
     end_hm: str,
-) -> list[dict[str, object]]:
+) -> list[ShichenCandidate]:
     """Return every Chinese shichen slice overlapping [start_hm, end_hm]."""
     start_min = parse_hhmm_minutes(start_hm)
     end_min = parse_hhmm_minutes(end_hm)
@@ -93,7 +111,7 @@ def shichen_candidates_for_window(
             "birth_time_window 起始时刻不能晚于结束时刻",
             {"path": "birth_time_window"},
         )
-    candidates: list[dict[str, object]] = []
+    candidates: list[ShichenCandidate] = []
     for slot_id, label, branch_en, slot_start, slot_end, is_late_zi in _SHICHEN_SLICES:
         ov_start = max(start_min, slot_start)
         ov_end = min(end_min, slot_end)

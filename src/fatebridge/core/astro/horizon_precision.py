@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any
 
-from mpmath import mp  # type: ignore[import-untyped]
+from mpmath import mp
 
 METHOD_ID = "eastern_horizon_scalar_precision_v1"
 WORKING_DIGITS = (80, 120, 160, 200)

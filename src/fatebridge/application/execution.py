@@ -61,7 +61,7 @@ def _model_fields_set_tree(value: object) -> object:
             name: _model_fields_set_tree(child)
             for name in sorted(type(value).model_fields)
             if isinstance(
-                (child := getattr(value, name, None)), (BaseModel, Mapping, list, tuple)
+                (child := getattr(value, name)), (BaseModel, Mapping, list, tuple)
             )
         }
         return {"__fields__": sorted(value.model_fields_set), **nested}
@@ -88,11 +88,6 @@ def _request_cache_fingerprint(request: BaseModel) -> str:
     )
 
 
-def strict_output_validation_enabled() -> bool:
-    """Read the opt-in flag for full output and domain validation."""
-    return is_strict_output_validation_enabled()
-
-
 def invoke_validated_service(
     spec: ToolSpec,
     request: BaseModel,
@@ -110,7 +105,7 @@ def invoke_validated_service(
     with heavy_calculation_budget().semaphore if spec.cpu_bound else nullcontext():
         result = invoke_service()
     strict = (
-        strict_output_validation_enabled()
+        is_strict_output_validation_enabled()
         if strict_validation is None
         else strict_validation
     )

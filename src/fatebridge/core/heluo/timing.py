@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import json
 from copy import deepcopy
 from datetime import datetime, timedelta
-from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 from dateutil.tz import resolve_imaginary
@@ -16,52 +13,14 @@ from fatebridge.core.heluo.chart import _flip_line, _ying, assess_nayin_relation
 from fatebridge.core.heluo.texts import GAN, ZHI, lines_to_gua, yao_text
 from fatebridge.core.time_window import overlaps_window, parse_local_window_bound
 from fatebridge.core.zhouyi import classical_hexagram
-from fatebridge.utils.errors import NumerologySourceError
 
 RULESET_ID = "heluo_xiaoxiang_nlc_sequence_v1"
-CLOCK_RULESET_ID = "heluo_wenming_baike_clock_v1"
-CLOCK_SOURCE_PATH = Path(__file__).resolve().parents[2] / "data/heluo/clock-v1.json"
 BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
-LONG_BRANCHES = ("寅", "申", "巳", "亥")
 CYCLE = tuple(GAN[i % 10] + ZHI[i % 12] for i in range(60))
 
 
 class HeluoYearContextError(ValueError):
     """A chart's selected pillar year disagrees with its supplied Ganzhi."""
-
-
-@lru_cache(maxsize=1)
-def _clock_source() -> dict[str, Any]:
-    try:
-        data: dict[str, Any] = json.loads(CLOCK_SOURCE_PATH.read_bytes())
-        expected = dict(
-            day_ke=100,
-            twelve_base_total_ke=96,
-            extra_branch_ke=9,
-            nominal_year_days=360,
-            printed_year_days=365,
-            extra_month_shi=5,
-            months=12,
-            extra_year_shi=60,
-            daily_extra_ke=1,
-            daily_extra_fen=7,
-            block_nominal_days=6,
-            block_extra_shi=1,
-        )
-        if (
-            data["ruleset_id"] != CLOCK_RULESET_ID
-            or data["version"] != "1.0.0"
-            or data["source_pdf_pages"] != [41]
-            or data["extra_branches_in_printed_order"] != list(LONG_BRANCHES)
-            or data["source_fen_per_ke"] is not None
-            or any(
-                type(data[k]) is not int or data[k] != n for k, n in expected.items()
-            )
-        ):
-            raise ValueError("所选百刻原句或未定分制被改写。")
-    except (OSError, KeyError, TypeError, ValueError) as exc:
-        raise NumerologySourceError("invalid_heluo_clock_source") from exc
-    return data
 
 
 def year_context(chart: dict[str, Any], birth_ganzhi: str) -> dict[str, Any]:

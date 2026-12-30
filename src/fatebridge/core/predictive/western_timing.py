@@ -51,7 +51,6 @@ from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.house_systems import (
     house_system_fields,
     house_system_name_for_letter,
-    normalize_zodiac_type,
 )
 from fatebridge.utils.timezones import parse_timezone_name
 
@@ -143,7 +142,7 @@ def _build_western_timing_analysis_context(
         "birth_place": birth_info.birth_place,
         "analysis_datetime": analysis_datetime.isoformat(),
         **house_system_fields(effective_house_system or house_system),
-        "zodiac_type": normalize_zodiac_type(zodiac_type),
+        "zodiac_type": zodiac_type,
         "analysis_location": analysis_location,
     }
     if natal_house_system is not None and natal_house_system != context.get(

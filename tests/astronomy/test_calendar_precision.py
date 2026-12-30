@@ -8,12 +8,17 @@ from fatebridge.core.almanac import get_solar_terms_for_year, localize_datetime
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.metaphysics.seed import (
-    _build_person_seed,
+    assemble_metaphysics_seed,
     build_analysis_seed,
 )
 from fatebridge.core.metaphysics.seed import (
     build_local_metaphysics_seed as _build_metaphysics_seed,
 )
+from fatebridge.core.solar_time import (
+    SOLAR_TIME_STRATEGY_APPARENT,
+    normalize_birth_time,
+)
+from fatebridge.core.ziwei.calendar import birth_clock_receipt
 from fatebridge.services.bazi import _resolve_analysis_date, calculate_bazi_birth
 from fatebridge.services.bazi_timing import calculate_dayun_analysis
 from fatebridge.services.birth_context import (
@@ -21,6 +26,7 @@ from fatebridge.services.birth_context import (
 )
 from fatebridge.services.calendar_tools import calculate_nongli_time
 from fatebridge.utils.birth_input import create_person_info
+from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.timezones import parse_timezone_name
 
 
@@ -71,8 +77,21 @@ def test_solar_adjustment_does_not_move_seasonal_boundary(
 def test_beijing_lichun_birth_and_metaphysics_paths_keep_civil_year_month() -> None:
     moment = datetime(2024, 2, 4, 16, 30)
     person = _person(moment)
+    norm = normalize_birth_time(
+        person, solar_time_strategy=SOLAR_TIME_STRATEGY_APPARENT
+    )
+    person_seed = assemble_metaphysics_seed(
+        civil=localize_datetime(norm.input_datetime, norm.timezone),
+        clock=NominalClockLabel.from_local_datetime(norm.corrected_datetime),
+        timezone_name=norm.timezone,
+        input_offset_visible=norm.input_datetime.utcoffset() is not None,
+        longitude=norm.longitude,
+        applied_true_solar=norm.applied,
+        total_correction_minutes=norm.total_correction_minutes,
+        birth_time_normalization=birth_clock_receipt(person, norm),
+    )
     seeds = [
-        _build_person_seed(person),
+        person_seed,
         build_analysis_seed(
             analysis_year=2024,
             analysis_month=2,

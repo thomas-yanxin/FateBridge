@@ -20,7 +20,6 @@ from fatebridge.core.astro.lilly_orbs import (
 from fatebridge.core.classical_western import combustion_state, solar_condition_policy
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
-    normalize_zodiac_type,
 )
 
 RULESET = "lilly1647_p115_fortitudes_cusp_virtue_v3"
@@ -469,9 +468,7 @@ def evaluate_fortitudes(
         else house_system
     )
     canonical_zt = (
-        normalize_zodiac_type(zodiac_type)
-        if isinstance(zodiac_type, str) and zodiac_type
-        else zodiac_type
+        zodiac_type if isinstance(zodiac_type, str) and zodiac_type else zodiac_type
     )
     longitudes = {p: _longitude(states.get(p, {})) for p in ORDER}
     own = {

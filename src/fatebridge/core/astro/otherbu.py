@@ -24,7 +24,6 @@ from fatebridge.utils.house_systems import (
     InvalidHouseCodeError,
     OfflineHouseSystem,
     UnsupportedGauquelinError,
-    normalize_zodiac_type,
     resolve_offline_house_code,
 )
 
@@ -40,7 +39,7 @@ def _resolve_otherbu_chart_options(
         raise ValueError(str(exc)) from exc
     if not isinstance(zodiac_type, str):
         raise ValueError("zodiac_type必须为tropical或sidereal，仅用于附加天象盘")
-    normalized = normalize_zodiac_type(zodiac_type)
+    normalized = zodiac_type
     if normalized == "tropical":
         return house_system, house_system, 0, "tropical"
     if normalized == "sidereal":

@@ -2,7 +2,7 @@
 
 import pytest
 
-from fatebridge.core.ziwei.flying import build_flying_sihua, palace_sihua_relations
+from fatebridge.core.ziwei.flying import build_flying_sihua
 from fatebridge.services.ziwei import (
     calculate_ziwei_birth,
     calculate_ziwei_horoscope,
@@ -100,36 +100,6 @@ def test_flying_sihua_matrix_and_laiyin_palace(
     assert fumu["lu_to_ji"] is not None
     assert fumu["ji_to_ji"] is not None
     assert fumu["ji_clash"] is not None
-
-
-def test_reverse_groups_keep_every_occurrence_and_unlocated_assignment() -> None:
-    evidence = palace_sihua_relations(
-        [
-            ("命宫", "甲寅", ["武曲", "廉贞", "廉贞"]),
-            ("父母宫", "甲子", []),
-            ("福德宫", "乙卯", ["廉贞"]),
-        ],
-        {
-            "甲": dict(zip(TRANSFORMATIONS, ["廉贞", "破军", "武曲", "太阳"])),
-            "乙": dict(zip(TRANSFORMATIONS, ["廉贞", "天梁", "紫微", "太阴"])),
-        },
-        sihua_rule="fixture",
-    )
-    groups = evidence["groups"]
-    wealth = groups[0]
-    assert wealth["transformation"] == "lu"
-    assert wealth["target_star"] == "廉贞"
-    assert [
-        (row["source_branch"], row["self_transformation"]) for row in wealth["origins"]
-    ] == [
-        ("寅", True),
-        ("子", False),
-        ("卯", True),
-    ]
-    missing = groups[1]
-    assert (missing["transformation"], missing["target_star"]) == ("quan", "破军")
-    assert missing["target_occurrences"] == []
-    assert [row["self_transformation"] for row in missing["origins"]] == [None, None]
 
 
 def test_inward_and_outward_self_transformations_and_ji_clash() -> None:

@@ -428,7 +428,7 @@ def calculate_liuren_runyear(
     birth_zone, birth_zone_source = resolve_runyear_birth_zone(
         person.birth_timezone, person.birth_place, person.birth_longitude
     )
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
     birth_date_obj = date(person.birth_year, person.birth_month, person.birth_day)
     birth_moment, birth_clock = resolve_runyear_birth_clock(
         datetime(

@@ -255,7 +255,7 @@ def normalize_birth_time(
     field_prefix: str = "",
 ) -> NormalizedBirthTime:
     """Normalize birth time and optionally apply true solar time correction."""
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
     input_datetime = create_birth_datetime(
         person.birth_year,
         person.birth_month,

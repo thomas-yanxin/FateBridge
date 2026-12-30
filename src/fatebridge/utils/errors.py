@@ -87,7 +87,6 @@ class NumerologySourceError(DomainSourceError, RuntimeError):
         "invalid_canping_text_collation": "参评主本原文或校勘身份与已核修订不符，需维护者核查。",
         "runtime_canping_schedule_profile_conflict": "参评配运来源回执与实际方法不一致，需维护者核查。",
         "runtime_canping_schedule_binding_conflict": "参评配运释文、来源角色或时钟回执不一致，需维护者核查。",
-        "invalid_heluo_clock_source": "河洛卷一百刻与寄时原句来源未能通过一致性核对。",
         "runtime_heluo_jiehou_context_conflict": "内部节气名、象限或时刻证据不一致，需维护者核查节候上下文。",
         "runtime_heluo_year_context_conflict": "内部岁运年标签与出生年柱不一致，需维护者核查计算上下文。",
         "runtime_heluo_yuanqi_context_conflict": "内部年命元气映射或同阶段卦体不一致，需维护者核查计算上下文。",

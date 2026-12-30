@@ -20,7 +20,6 @@ from fatebridge.core.astro.lilly import (
 from fatebridge.core.classical_western import combustion_state
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
-    normalize_zodiac_type,
 )
 
 CLAUSES = (
@@ -486,8 +485,6 @@ def evaluate_radicality(
             else house_system
         ),
         "zodiac_type": (
-            normalize_zodiac_type(zodiac_type)
-            if isinstance(zodiac_type, str) and zodiac_type
-            else zodiac_type
+            zodiac_type if isinstance(zodiac_type, str) and zodiac_type else zodiac_type
         ),
     }

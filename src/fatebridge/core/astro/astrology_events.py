@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from fractions import Fraction
@@ -356,7 +355,6 @@ def _planet_motion(
 
 
 _ORIG_PLANET_MOTION = _planet_motion
-_NULL_LOCK = nullcontext()
 
 
 def _wrapped_diff(longitude: float, target: float) -> float:
@@ -843,27 +841,6 @@ def resolve_longitude_crossing(
     return min(crossings, key=lambda at: abs(at.tt.days - anchor), default=None)
 
 
-def find_longitude_crossing_utc(
-    planet_id: int,
-    target_longitude: float,
-    anchor_utc: datetime,
-    *,
-    window_days: float = 40.0,
-    step_days: float = 1.0,
-    sidereal: bool = False,
-) -> datetime | None:
-    """Civil display adapter for the nearest native TT crossing."""
-    crossing = resolve_longitude_crossing(
-        planet_id,
-        target_longitude,
-        anchor_utc,
-        window_days=window_days,
-        step_days=step_days,
-        sidereal=sidereal,
-    )
-    return crossing.require_utc_datetime() if crossing is not None else None
-
-
 def planet_longitude_at_utc(
     planet_id: int,
     moment: datetime | UTCCalendar,
@@ -1093,7 +1070,6 @@ __all__ = [
     "resolve_cardinal_ingress",
     "resolve_planet_returns",
     "resolve_planet_returns_in_window",
-    "find_longitude_crossing_utc",
     "find_cardinal_ingress_utc",
     "find_planet_returns",
     "planet_longitude_at_utc",

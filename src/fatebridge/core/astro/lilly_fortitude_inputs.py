@@ -20,7 +20,6 @@ from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_
 from fatebridge.core.fixed_stars import apparent_positions
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.utils.errors import EphemerisSourceError
-from fatebridge.utils.house_systems import normalize_zodiac_type
 
 STAR_CATALOGUE_NAMES = {
     "regulus": "Regulus",
@@ -62,7 +61,7 @@ def collect_fortitude_inputs(subject: Any) -> dict[str, Any]:
     if not isinstance(zodiac, str):
         result["reason"] = "unknown_zodiac_frame"
         return result
-    normalized_zodiac = normalize_zodiac_type(zodiac)
+    normalized_zodiac = zodiac
     if normalized_zodiac not in {"tropical", "sidereal"}:
         result["reason"] = "unknown_zodiac_frame"
         return result

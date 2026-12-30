@@ -14,6 +14,7 @@ from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.birth_time_window import (
     _SHICHEN_SLICES,
+    ShichenCandidate,
     parse_hhmm_minutes,
     shichen_candidates_for_window,
 )
@@ -31,7 +32,7 @@ from fatebridge.utils.timezones import (
 
 @dataclass(frozen=True)
 class EasternWindowResolution:
-    candidates: list[dict[str, object]]
+    candidates: list[ShichenCandidate]
     is_single_invariant: bool
     crosses_solar_term: bool
     solar_term_names: tuple[str, ...]
@@ -105,10 +106,10 @@ def _pick_dst_safe_slot(
     month: int,
     day: int,
     tz_name: str,
-    cand: dict[str, object],
+    cand: ShichenCandidate,
     *,
     explicit_offset: str | None = None,
-) -> dict[str, object] | None:
+) -> ShichenCandidate | None:
     rep_min = _require_int(
         cand["representative_hour"], "representative_hour"
     ) * 60 + _require_int(cand["representative_minute"], "representative_minute")
@@ -139,10 +140,17 @@ def _pick_dst_safe_slot(
         return None
     off = dt.utcoffset()
     offset_str = format_utc_offset(off) if off is not None else explicit_offset
-    updated = dict(cand)
-    updated["representative_hour"] = dt.hour
-    updated["representative_minute"] = dt.minute
-    updated["birth_utc_offset"] = offset_str
+    updated: ShichenCandidate = {
+        "slot_id": cand["slot_id"],
+        "shichen": cand["shichen"],
+        "branch_en": cand["branch_en"],
+        "time_range": cand["time_range"],
+        "overlap_range": cand["overlap_range"],
+        "representative_hour": dt.hour,
+        "representative_minute": dt.minute,
+        "is_late_zi": cand["is_late_zi"],
+        "birth_utc_offset": offset_str,
+    }
     return updated
 
 
@@ -152,11 +160,11 @@ def _resolve_dst_safe_shichen_candidates(
     end_hm: str,
     *,
     birth_utc_offset: str | None = None,
-) -> list[dict[str, object]]:
+) -> list[ShichenCandidate]:
     """Filter shichen candidates to physically existing DST-safe instants with explicit offsets."""
     tz_name = _resolve_tz_name(person)
     raw_cands = shichen_candidates_for_window(start_hm, end_hm)
-    safe: list[dict[str, object]] = []
+    safe: list[ShichenCandidate] = []
     for cand in raw_cands:
         resolved = _pick_dst_safe_slot(
             person.birth_year,
@@ -436,7 +444,7 @@ def _format_grouped_candidates(
     birth_date_obj: date,
     birth_utc_offset: str | None,
     branch_en_by_slot: Mapping[str, str],
-) -> list[dict[str, object]]:
+) -> list[ShichenCandidate]:
     slot_dates: dict[str, set[date]] = {}
     slot_regimes: dict[str, set[int]] = {}
     slot_offsets: dict[str, set[timedelta | None]] = {}
@@ -447,7 +455,7 @@ def _format_grouped_candidates(
         slot_regimes.setdefault(_slot_id, set()).add(_regime)
         slot_offsets.setdefault(_slot_id, set()).add(_offset)
 
-    resolved_cands: list[dict[str, object]] = []
+    resolved_cands: list[ShichenCandidate] = []
     for (_sol_date, _slot_id, _regime, _offset), items in groups.items():
         mid_dt, _, sl = items[len(items) // 2]
         first_sol, last_sol = items[0][1], items[-1][1]
@@ -539,7 +547,18 @@ def resolve_eastern_birth_time_window(
             solar_term_names=(),
         )
 
-    only_cand = dict(safe_cands[0])
+    only_cand: ShichenCandidate = {
+        "slot_id": safe_cands[0]["slot_id"],
+        "shichen": safe_cands[0]["shichen"],
+        "branch_en": safe_cands[0]["branch_en"],
+        "time_range": safe_cands[0]["time_range"],
+        "overlap_range": safe_cands[0]["overlap_range"],
+        "representative_hour": safe_cands[0]["representative_hour"],
+        "representative_minute": safe_cands[0]["representative_minute"],
+        "is_late_zi": safe_cands[0]["is_late_zi"],
+    }
+    if "birth_utc_offset" in safe_cands[0]:
+        only_cand["birth_utc_offset"] = safe_cands[0]["birth_utc_offset"]
     branch_en_by_slot = {row[0]: row[2] for row in _SHICHEN_SLICES}
     start_probe = _probe_person_at(person, start_dt, explicit_offset=birth_utc_offset)
     end_probe = _probe_person_at(person, end_dt, explicit_offset=birth_utc_offset)
@@ -593,7 +612,7 @@ def resolve_eastern_birth_time_window(
 
 def apply_candidate_clock(
     person: PersonInfo,
-    cand: dict[str, object],
+    cand: Mapping[str, object],
     *,
     fallback_offset: str | None = None,
 ) -> PersonInfo:

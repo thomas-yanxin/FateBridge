@@ -8,7 +8,6 @@ from typing import Any, TypedDict
 from fatebridge.core.almanac import (
     build_calendar_context,
     get_adjacent_solar_terms,
-    localize_datetime,
 )
 from fatebridge.core.batch_cache import batch_cached, freeze_cache_value
 from fatebridge.core.bazi.calendar import BaZiCalendar
@@ -16,11 +15,8 @@ from fatebridge.core.metaphysics.common import MetaphysicsSeed
 from fatebridge.core.solar_time import (
     SOLAR_TIME_STRATEGY_APPARENT,
     calculate_solar_time_adjustment,
-    normalize_birth_time,
 )
 from fatebridge.core.solar_time_provenance import solar_time_receipt
-from fatebridge.core.ziwei.calendar import birth_clock_receipt
-from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_clock import parse_local_datetime, resolve_civil_clock
 from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.errors import ParameterError
@@ -77,32 +73,6 @@ class AnalysisClockContext(TypedDict):
     current_jieqi: str
     next_jieqi: str
     lunar_display: str | None
-
-
-def _build_person_seed(
-    person: PersonInfo, *, birth_utc_offset: str | None = None
-) -> MetaphysicsSeed:
-    normalized_birth_time = normalize_birth_time(
-        person,
-        solar_time_strategy=SOLAR_TIME_STRATEGY_APPARENT,
-        birth_utc_offset=birth_utc_offset,
-    )
-    civil = localize_datetime(
-        normalized_birth_time.input_datetime, normalized_birth_time.timezone
-    )
-    return assemble_metaphysics_seed(
-        civil=civil,
-        clock=NominalClockLabel.from_local_datetime(
-            normalized_birth_time.corrected_datetime
-        ),
-        timezone_name=normalized_birth_time.timezone,
-        input_offset_visible=normalized_birth_time.input_datetime.utcoffset()
-        is not None,
-        longitude=normalized_birth_time.longitude,
-        applied_true_solar=normalized_birth_time.applied,
-        total_correction_minutes=normalized_birth_time.total_correction_minutes,
-        birth_time_normalization=birth_clock_receipt(person, normalized_birth_time),
-    )
 
 
 def _analysis_context_payload(seed: MetaphysicsSeed) -> AnalysisClockContext:

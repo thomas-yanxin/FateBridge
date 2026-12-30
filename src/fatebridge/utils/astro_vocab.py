@@ -10,16 +10,7 @@ import re
 from typing import Literal
 
 __all__ = [
-    "CLASSICAL_PLANETS",
-    "DIRECTIONS_8",
-    "EXTRA_BODY_NAMES",
-    "MODALITIES",
-    "TRANSIT_BODY_NAMES",
-    "WESTERN_ELEMENTS",
-    "ZODIAC_SIGNS",
-    "ZODIAC_TYPES",
     "ClassicalPlanet",
-    "Direction8",
     "ExtraBodyName",
     "Modality",
     "TransitBodyName",
@@ -83,57 +74,6 @@ ExtraBodyName = Literal[
 ]
 WesternElement = Literal["fire", "earth", "air", "water"]
 Modality = Literal["cardinal", "fixed", "mutable"]
-Direction8 = Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]
-
-ZODIAC_TYPES: tuple[ZodiacType, ...] = ("tropical", "sidereal")
-ZODIAC_SIGNS: tuple[ZodiacSign, ...] = (
-    "aries",
-    "taurus",
-    "gemini",
-    "cancer",
-    "leo",
-    "virgo",
-    "libra",
-    "scorpio",
-    "sagittarius",
-    "capricorn",
-    "aquarius",
-    "pisces",
-)
-CLASSICAL_PLANETS: tuple[ClassicalPlanet, ...] = (
-    "sun",
-    "moon",
-    "mercury",
-    "venus",
-    "mars",
-    "jupiter",
-    "saturn",
-)
-TRANSIT_BODY_NAMES: tuple[TransitBodyName, ...] = (
-    "sun",
-    "moon",
-    "mercury",
-    "venus",
-    "mars",
-    "jupiter",
-    "saturn",
-    "uranus",
-    "neptune",
-    "pluto",
-)
-EXTRA_BODY_NAMES: tuple[ExtraBodyName, ...] = (
-    "chiron",
-    "lilith",
-    "ceres",
-    "pallas",
-    "juno",
-    "vesta",
-    "true_node",
-)
-WESTERN_ELEMENTS: tuple[WesternElement, ...] = ("fire", "earth", "air", "water")
-MODALITIES: tuple[Modality, ...] = ("cardinal", "fixed", "mutable")
-DIRECTIONS_8: tuple[Direction8, ...] = ("n", "ne", "e", "se", "s", "sw", "w", "nw")
-
 _BOUNDARY_ACRONYM_RE = re.compile(r"([A-Z]+)([A-Z][a-z])")
 _BOUNDARY_LOWER_UPPER_RE = re.compile(r"([a-z])([A-Z])")
 _BOUNDARY_DIGIT_WORD_RE = re.compile(r"([0-9])([A-Z][a-z])")

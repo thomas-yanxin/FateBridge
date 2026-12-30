@@ -17,7 +17,6 @@ from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
     house_system_fields,
-    normalize_zodiac_type,
 )
 from fatebridge.utils.timezones import format_utc_offset, parse_timezone_name
 
@@ -146,7 +145,7 @@ def calculate_election(
                 ],
             )
         house_system = canonical_house_system_name(house_system)
-        normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
+        normalized_zodiac = str(zodiac_type)
         analysis_local, calendar_conversion, hour_origin_conversion = (
             event_wall_datetime(
                 analysis_year,

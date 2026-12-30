@@ -9,7 +9,6 @@ from fatebridge.core.ziwei.calendar import (
     build_ziwei_analysis_seed,
     build_ziwei_person_seed,
     resolve_exact_month_context,
-    resolve_exact_month_pillar,
     solar_month_windows_for_bazi_year,
     solar_year_bounds,
 )
@@ -138,9 +137,6 @@ def test_solar_month_windows_and_exact_context_consistency() -> None:
         target_seed.input_datetime, target_seed.timezone, year_divide="lunar_new_year"
     )
     assert ctx == (2024, "丙", "寅", "立春", "惊蛰")
-    assert resolve_exact_month_pillar(
-        target_seed.input_datetime, target_seed.timezone, year_divide="lunar_new_year"
-    ) == ("丙", "寅")
 
 
 @pytest.mark.parametrize("year_divide", ["lunar_new_year", "lichun"])

@@ -23,7 +23,6 @@ from fatebridge.utils.errors import EphemerisSourceError
 from fatebridge.utils.timezones import parse_timezone_name
 
 POLICY_ID = "canping_lichun_projection_context_v1"
-EXTENDED_POLICY_ID = "canping_lichun_extended_projection_context_v1"
 VSOP2013_POLICY_ID = "canping_lichun_vsop2013_projection_context_v1"
 
 

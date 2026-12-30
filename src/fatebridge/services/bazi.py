@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -457,7 +458,7 @@ def _guard_birth_chart_derivations(
 
 def _build_single_window_bazi_birth(
     person: PersonInfo,
-    cand: dict[str, object],
+    cand: Mapping[str, object],
     start_hm: str,
     end_hm: str,
     *,
@@ -552,7 +553,7 @@ def _build_single_window_bazi_birth(
 
 def _build_multi_window_bazi_birth(
     person: PersonInfo,
-    win_candidates: list[dict[str, object]],
+    win_candidates: Sequence[Mapping[str, object]],
     solar_term_names: tuple[str, ...],
     start_hm: str,
     end_hm: str,
@@ -566,7 +567,7 @@ def _build_multi_window_bazi_birth(
 ) -> dict[str, object]:
     cand_ctxs: list[BirthComputationContext] = []
 
-    def _eval_cand(cand: dict[str, object]) -> dict[str, object]:
+    def _eval_cand(cand: Mapping[str, object]) -> dict[str, object]:
         cand_person = apply_candidate_clock(
             person, cand, fallback_offset=person.birth_utc_offset
         )
@@ -804,7 +805,7 @@ def calculate_bazi_birth(
         birth_context, analysis_type="bazi_birth_chart"
     )
     omitted = active_default_omit_paths()
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
     safe_default_solar_range = (
         1800 <= person.birth_year <= 2200 and 1800 <= analysis_date.year <= 2200
     )

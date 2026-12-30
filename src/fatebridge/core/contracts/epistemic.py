@@ -7,9 +7,6 @@ from typing import Annotated, Literal
 from pydantic import JsonValue
 
 from fatebridge.core.contracts.base import FULL_FACT, PartialOutput
-from fatebridge.core.receipt_models import EpistemicClass as EpistemicClass
-
-EpistemicStatus = Literal["complete", "partial", "unavailable"]
 
 
 class EpistemicConflict(PartialOutput):

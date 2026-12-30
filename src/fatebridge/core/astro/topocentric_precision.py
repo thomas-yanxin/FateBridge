@@ -15,8 +15,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any
 
-from mpmath import mp  # type: ignore[import-untyped]
-from mpmath.libmp import to_rational  # type: ignore[import-untyped]
+from mpmath import mp
+from mpmath.libmp import to_rational
 
 from fatebridge.core.astro.horizon_precision import (
     CONVERGENCE_DEGREES,

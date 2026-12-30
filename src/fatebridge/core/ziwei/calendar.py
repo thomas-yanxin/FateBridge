@@ -637,16 +637,6 @@ def resolve_exact_month_context(
     )
 
 
-def resolve_exact_month_pillar(
-    civil_datetime: datetime, timezone_name: str, *, year_divide: ZiweiYearDivide
-) -> tuple[str, str]:
-    """Compute solar-term month pillar when horoscope_divide == 'exact'."""
-    _, month_stem, month_branch, _, _ = resolve_exact_month_context(
-        civil_datetime, timezone_name, year_divide=year_divide
-    )
-    return month_stem, month_branch
-
-
 def _date_fields(lunar: dict[str, Any] | None) -> dict[str, Any] | None:
     if not lunar:
         return None
@@ -743,15 +733,11 @@ def calendar_basis(
     return result
 
 
-def placement_lunar_display(basis: dict[str, Any]) -> str:
-    return lunar_display_from_dict(basis["placement_lunar_date"])
-
-
 def context_basis(basis: dict[str, Any]) -> dict[str, Any]:
     boundary = "23:00" if basis["day_divide"] == "forward" else "midnight"
     result: dict[str, Any] = {
         "lunar_date_basis": f"{basis['placement_clock']}_date_label_at_{boundary}",
-        "lunar_display": placement_lunar_display(basis),
+        "lunar_display": lunar_display_from_dict(basis["placement_lunar_date"]),
         "calendar_date_shift_days": basis["date_shift_days"],
     }
     if basis.get("time_input"):

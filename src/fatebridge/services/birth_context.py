@@ -1139,7 +1139,7 @@ def build_birth_computation_context(
 ) -> BirthComputationContext:
     """Build the shared birth context once so downstream services can reuse it."""
     eff_person = person
-    if window_bounds is not None and bool(getattr(person, "birth_time_unknown", False)):
+    if window_bounds is not None and person.birth_time_unknown:
         from fatebridge.utils.birth_time_window import parse_hhmm_minutes
 
         s_min = parse_hhmm_minutes(window_bounds[0])
@@ -1195,7 +1195,7 @@ def build_birth_computation_context(
         civil_datetime=normalized_birth_time.input_datetime,
         zi_hour_policy=zi_hour_policy,
     )
-    hour_unknown = bool(getattr(person, "birth_time_unknown", False))
+    hour_unknown = person.birth_time_unknown
     birth_pillars = (
         {k: v for k, v in raw_pillars.items() if k != "hour"}
         if hour_unknown

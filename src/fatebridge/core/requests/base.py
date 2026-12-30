@@ -17,7 +17,6 @@ from pydantic import (
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from fatebridge.core.civil_calendar import gregorian_date
-from fatebridge.core.fengshui.directions import TRIGRAM_TO_ZH as TRIGRAM_TO_ZH
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.utils.astro_vocab import ZodiacType
 from fatebridge.utils.house_systems import (

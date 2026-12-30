@@ -33,23 +33,6 @@ def unique_preserving_order(values: Sequence[T]) -> list[T]:
     return seen
 
 
-def partition_invariant_fields(
-    samples: Sequence[Mapping[str, object]],
-    keys: Sequence[str],
-) -> tuple[dict[str, object], dict[str, list[object]]]:
-    """Split `keys` across candidate dicts into invariant values and varying unique lists."""
-    invariant: dict[str, object] = {}
-    varying: dict[str, list[object]] = {}
-    for key in keys:
-        vals = [sample.get(key) for sample in samples]
-        is_same, common = fold_invariant_values(vals)
-        if is_same:
-            invariant[key] = common
-        else:
-            varying[key] = unique_preserving_order(vals)
-    return invariant, varying
-
-
 def evaluate_candidates(
     candidates: Sequence[T],
     evaluate_one: Callable[[T], dict[str, object]],
@@ -67,28 +50,3 @@ def evaluate_candidates(
         else:
             rows.append(row)
     return rows
-
-
-def build_window_summary(
-    *,
-    mode: str,
-    window: Sequence[str] | None,
-    candidate_count: int,
-    invariant_fields: Sequence[str] = (),
-    varying_fields: Sequence[str] = (),
-    extra: Mapping[str, object] | None = None,
-) -> dict[str, object]:
-    """Build a uniform birth-time-window coverage/uncertainty summary dict."""
-    summary: dict[str, object] = {
-        "mode": mode,
-        "candidate_count": candidate_count,
-    }
-    if window is not None:
-        summary["birth_time_window"] = list(window)
-    if invariant_fields:
-        summary["invariant_fields"] = list(invariant_fields)
-    if varying_fields:
-        summary["varying_fields"] = list(varying_fields)
-    if extra:
-        summary.update(extra)
-    return summary

@@ -402,25 +402,6 @@ class LunarDate(PartialOutput):
     is_leap_month: bool | None = None
 
 
-class ScopedModel(PartialOutput):
-    """Shared optional provenance/scope metadata for business sub-objects."""
-
-    scope: str | None = None
-    note: str | None = None
-    basis: str | None = None
-
-
-class ProvenanceAudit(AuditOutput):
-    """Shared Tier-2 audit provenance fields across scholarly/engineering evidence."""
-
-    method_id: str | None = None
-    ruleset_id: str | None = None
-    source_url: str | None = None
-    source_section: str | None = None
-    scope: str | None = None
-    note: str | None = None
-
-
 class AstroPointBase(PartialOutput):
     """Shared canonical ecliptic point coordinates across Western/Vedic/Guolao contracts."""
 
@@ -437,13 +418,3 @@ class TimedAstroPointBase(AstroPointBase):
 
     longitude_speed: float | None = None
     retrograde: bool | None = None
-
-
-class AspectBase(PartialOutput):
-    """Shared aspect geometry fields across natal, predictive, horary, and election outputs."""
-
-    aspect: str | None = None
-    aspect_zh: str | None = None
-    orb: float | None = None
-    exact_angle: float | None = None
-    applying: bool | None = None

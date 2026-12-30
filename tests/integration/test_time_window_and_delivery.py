@@ -16,11 +16,11 @@ from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.execution import run_tool
 from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run as cli_run
+from fatebridge.core.fengshui.directions import TRIGRAM_TO_ZH
 from fatebridge.core.requests.base import (
     BRANCH_TO_ZH,
     CARDINAL_INGRESS_TO_ZH,
     LIUQIN_TO_ZH,
-    TRIGRAM_TO_ZH,
     CardinalIngress,
     EarthlyBranch,
     LiuqinKinship,

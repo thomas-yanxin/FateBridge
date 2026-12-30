@@ -36,7 +36,6 @@ jobs:
             code:
               - '**'
               - '!README*.md'
-              - '!docs/**/*.md'
 
   documentation:
     runs-on: ubuntu-24.04

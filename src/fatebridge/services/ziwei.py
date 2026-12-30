@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from calendar import monthrange
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -147,7 +147,7 @@ def _ziwei_person_info(
 def _finalize_single_window_result(
     result: dict[str, Any],
     window: Sequence[str],
-    cand: dict[str, object],
+    cand: Mapping[str, object],
 ) -> dict[str, Any]:
     if result.get("status") != "partial" and not result.get("unavailable_fields"):
         result["status"] = "complete"
@@ -350,7 +350,7 @@ def _date_key(raw: object) -> tuple[object, ...] | None:
 
 def _evaluate_ziwei_partial_birth(
     person: PersonInfo,
-    mode_cands: list[dict[str, object]],
+    mode_cands: Sequence[Mapping[str, object]],
     cov_mode: str,
     *,
     school: str,
@@ -519,7 +519,7 @@ def _evaluate_ziwei_partial_birth(
             ref_seed,
             birth_datetime=f"{date_display} ({suffix})",
             include_normalized=False,
-            birth_time_unknown=bool(getattr(person, "birth_time_unknown", False)),
+            birth_time_unknown=person.birth_time_unknown,
         ),
         "analysis_context": honest_analysis_context,
         "engine": ref_chart["engine"],
@@ -583,7 +583,7 @@ def _ziwei_chart_bundle(
 
 def _ziwei_candidate_entry(
     person: PersonInfo,
-    cand: dict[str, object],
+    cand: Mapping[str, object],
     *,
     school: str,
     astro_type: str,
@@ -670,7 +670,7 @@ def calculate_ziwei_birth(
             return _finalize_single_window_result(single, birth_time_window, cand)
         mode_cands = win_res.candidates
         cov_mode = "birth_time_window"
-    elif getattr(person, "birth_time_unknown", False):
+    elif person.birth_time_unknown:
         mode_cands = resolve_eastern_birth_time_window(
             person,
             ["00:00", "23:59"],
@@ -850,7 +850,7 @@ def calculate_ziwei_horoscope(
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
     if birth_time_window is not None or unknown_hour:
         return _evaluate_ziwei_horoscope_window(
             person,

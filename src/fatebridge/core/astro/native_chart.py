@@ -50,7 +50,6 @@ from fatebridge.utils.civil_time import (
     ZonedCalendar,
     utc_calendar,
 )
-from fatebridge.utils.house_systems import normalize_zodiac_type
 from fatebridge.utils.timezones import (
     is_unspecified_local_time,
     parse_timezone_name,
@@ -160,7 +159,7 @@ def build_native_subject(
         not math.isfinite(latitude) or not -90 < latitude < 90
     ):
         raise ValueError("Chart latitude must be strictly between the geographic poles")
-    normalized_zodiac = normalize_zodiac_type(zodiac_type)
+    normalized_zodiac = zodiac_type
     if normalized_zodiac not in {"tropical", "sidereal"}:
         raise ValueError("Unsupported zodiac_type; use tropical or sidereal")
     # Swiss distinguishes the two Sunshine variants I/i.

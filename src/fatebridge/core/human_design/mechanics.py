@@ -15,7 +15,6 @@ from fatebridge.utils.data import load_package_json
 from fatebridge.utils.errors import EphemerisSourceError
 
 RULESET_ID = "human_design_public_mechanics_v2"
-RULESET_VERSION = "2.0.0"
 GATE_41_START_DEGREES: float = 302.0
 
 _HD_TABLES = cast(

@@ -425,10 +425,6 @@ BRANCH_PUNISHMENT_TARGETS = {
     for index, branch in enumerate(group)
 }
 BRANCH_PUNISHMENT_TARGETS.update({branch: branch for branch in BRANCH_SELF_PUNISHMENTS})
-BRANCH_PUNISHMENT_GROUPS = BRANCH_THREE_PUNISHMENTS + tuple(
-    (branch,) for branch in EARTHLY_BRANCHES if branch in BRANCH_SELF_PUNISHMENTS
-)
-
 BRANCH_SEASONAL_COMBINATIONS = {
     "寅卯辰": "木局",
     "巳午未": "火局",
@@ -446,15 +442,6 @@ BUREAU_ELEMENT = {
 BRANCH_TRIPLE_ELEMENTS = {
     tuple(group): BUREAU_ELEMENT[bureau]
     for group, bureau in BRANCH_TRIPLE_COMBINATIONS.items()
-}
-
-BRANCH_COMBINATION_ELEMENT = {
-    frozenset({"子", "丑"}): Element.EARTH,
-    frozenset({"寅", "亥"}): Element.WOOD,
-    frozenset({"卯", "戌"}): Element.FIRE,
-    frozenset({"辰", "酉"}): Element.METAL,
-    frozenset({"巳", "申"}): Element.WATER,
-    frozenset({"午", "未"}): Element.EARTH,
 }
 
 TRIPLE_COMBINATION_PEAK = {

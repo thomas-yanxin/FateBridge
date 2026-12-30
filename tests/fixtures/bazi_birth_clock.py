@@ -9,11 +9,6 @@ from tests.support.transports import inputs
 
 TIMING_NAMES = {
     "bazi_timing",
-    "bazi_luck_cycles",
-    "bazi_yearly_timing",
-    "bazi_monthly_timing",
-    "bazi_daily_timing",
-    "bazi_hourly_timing",
     "solar_term_timeline",
 }
 SPECS = [

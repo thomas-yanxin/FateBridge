@@ -41,15 +41,6 @@ LEVELS = (
 )
 RULE = "jyotish.vimshottari_recursive_rao2000.v1"
 QUANTIZATION_RULE = "jyotish.vimshottari_birth_epoch_quantization.v1"
-QUANTIZATION_METHOD = "fatebridge_birth_epoch_rational_microseconds_v1"
-QUANTIZATION_SOURCE = {
-    "id": "fatebridge_vimshottari_quantization_v1",
-    "title": "FateBridge common-birth-epoch rational boundary quantization",
-    "source_kind": "implementation_policy",
-    "version": "1",
-    "scope": "Exact rational boundary quantization per nominal UTC birth epoch.",
-}
-
 YOGINI_ORDER = (
     ("Mangala", "moon", 1),
     ("Pingala", "sun", 2),

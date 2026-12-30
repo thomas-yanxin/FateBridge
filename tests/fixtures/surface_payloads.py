@@ -613,14 +613,6 @@ REST_POST_CASES = {
     },
 }
 
-REST_GET_CASES = {
-    "/health": lambda body: body["status"] == "healthy",
-    "/ready": lambda body: body["status"] == "ready",
-    "/metrics": lambda body: body is None,
-    "/api/tools": lambda body: body["counts"]["total"] >= 1
-    and isinstance(body.get("by_intent"), dict),
-}
-
 MCP_CASES = {
     "bazi_source_comparison": (
         "bazi_source_comparison",

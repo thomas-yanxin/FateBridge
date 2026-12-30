@@ -2013,11 +2013,15 @@ def _resolve_unknown_subject_date_phase(
     assert ci is not None
     dst_tz, src_tz = _resolved_tz(st.resolved), _model_effective_tz(ctx, "analysis_")
     tz_obj = _try_parse_zone(dst_tz)
-    to_loc = lambda inst: (
-        inst
-        if dst_tz is None
-        else (_safe_astz(inst, tz_obj) if tz_obj is not None else None)
-    )  # noqa: E731
+
+    def _to_loc(inst: datetime) -> datetime | None:
+        return (
+            inst
+            if dst_tz is None
+            else (_safe_astz(inst, tz_obj) if tz_obj is not None else None)
+        )
+
+    to_loc = _to_loc
     all_int, has_d = all(type(v) is int for v in ovr.values()), any(
         k in ovr for k in _YMD
     )

@@ -28,7 +28,6 @@ ASPECT_ZH = _d("ASPECT_ZH")
 DIGNITY_ZH = _d("DIGNITY_ZH")
 MODALITY_ZH = _d("MODALITY_ZH")
 STATUS_ZH = _d("STATUS_ZH")
-REL_TYPE_ZH = _d("REL_TYPE_ZH")
 MUTAGEN_ZH = _d("MUTAGEN_ZH")
 DOOR_REL_ZH = _d("DOOR_REL_ZH")
 HD_TYPE_ZH = _d("HD_TYPE_ZH")
@@ -57,16 +56,6 @@ def tr_sign(sign: object) -> str:
 def tr_aspect(aspect: object) -> str:
     key = str(aspect)
     return ASPECT_ZH.get(key.lower(), key)
-
-
-def tr_elem(elem: object) -> str:
-    key = str(elem)
-    return ELEM_ZH.get(key.lower(), key)
-
-
-def tr_status(status: object) -> str:
-    key = str(status)
-    return STATUS_ZH.get(key, key)
 
 
 def tr_tool(tool_name: str) -> str:

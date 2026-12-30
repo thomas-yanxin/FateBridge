@@ -31,9 +31,6 @@ DESC_BIRTH_UTC_OFFSET = (
 DESC_BIRTH_PLACE = "出生城市/地点名称（支持离线地名库自动补全 birth_longitude / birth_latitude / birth_timezone）"
 DESC_BIRTH_LON = "Birth longitude (-180 to 180)"
 DESC_BIRTH_LAT = "Birth latitude (-90 to 90)"
-DESC_USE_TRUE_SOLAR = (
-    "Apply true solar time correction using birth longitude before calculation."
-)
 DESC_HIGH_LAT_FALLBACK = (
     "Fallback when the requested quadrant houses cannot be computed: "
     "error (default), porphyry, or whole_sign."
@@ -90,23 +87,6 @@ class BirthClockFieldsMixin(BirthDateFieldsMixin):
     birth_minute: int = Field(default=0, ge=0, le=59, description=DESC_BIRTH_MINUTE)
 
 
-class BirthClockWithSecondFieldsMixin(BirthClockFieldsMixin):
-    """Required birth date/hour + optional minute and second (default 0)."""
-
-    birth_second: int = Field(default=0, ge=0, le=59, description=DESC_BIRTH_SECOND)
-
-
-class OptionalBirthClockFieldsMixin(BirthDateFieldsMixin):
-    """Required birth date + optional hour/minute (for unknown-birth-time models)."""
-
-    birth_hour: int | None = Field(
-        default=None, ge=0, le=23, description=DESC_BIRTH_HOUR
-    )
-    birth_minute: int | None = Field(
-        default=None, ge=0, le=59, description=DESC_BIRTH_MINUTE
-    )
-
-
 class BirthLocationFieldsMixin(BaseModel):
     """Optional birth place, coordinates, timezone, and UTC offset."""
 
@@ -121,12 +101,6 @@ class BirthLocationFieldsMixin(BaseModel):
     birth_utc_offset: str | None = Field(
         default=None, description=DESC_BIRTH_UTC_OFFSET
     )
-
-
-class BirthTrueSolarFieldMixin(BaseModel):
-    """Optional `use_true_solar_time` toggle defaulting to False."""
-
-    use_true_solar_time: bool = Field(default=False, description=DESC_USE_TRUE_SOLAR)
 
 
 class OptionalAnalysisFullClockFieldsMixin(BaseModel):
@@ -176,74 +150,4 @@ class HighLatFallbackMixin(BaseModel):
 
     high_latitude_fallback: HighLatFallback = Field(
         default="error", description=DESC_HIGH_LAT_FALLBACK
-    )
-
-
-class PairPerson1BirthFieldsMixin(BaseModel):
-    """Required person1 birth date/clock + optional location/offset fields."""
-
-    person1_birth_year: int = Field(description="Person 1 birth year")
-    person1_birth_month: int = Field(
-        ge=1, le=12, description="Person 1 birth month (1-12)"
-    )
-    person1_birth_day: int = Field(ge=1, le=31, description="Person 1 birth day (1-31)")
-    person1_birth_hour: int | None = Field(
-        default=None, ge=0, le=23, description="Person 1 birth hour (0-23)"
-    )
-    person1_birth_minute: int | None = Field(
-        default=None, ge=0, le=59, description="Person 1 birth minute (0-59)"
-    )
-    person1_birth_second: int | None = Field(
-        default=None, ge=0, le=59, description="Person 1 birth second (0-59)"
-    )
-    person1_birth_timezone: str | None = Field(
-        default=None, description="Person 1 birth timezone (IANA or UTC offset)"
-    )
-    person1_birth_utc_offset: str | None = Field(
-        default=None, description="Person 1 confirmed birth UTC offset ±HH:MM[:SS]"
-    )
-    person1_birth_longitude: float | None = Field(
-        default=None, ge=-180, le=180, description="Person 1 birth longitude"
-    )
-    person1_birth_latitude: float | None = Field(
-        default=None, ge=-90, le=90, description="Person 1 birth latitude"
-    )
-    person1_birth_place: str | None = Field(
-        default=None,
-        description="第一人出生城市/地点名称（支持离线地名库自动补全经纬度与时区）",
-    )
-
-
-class PairPerson2BirthFieldsMixin(BaseModel):
-    """Required person2 birth date/clock + optional location/offset fields."""
-
-    person2_birth_year: int = Field(description="Person 2 birth year")
-    person2_birth_month: int = Field(
-        ge=1, le=12, description="Person 2 birth month (1-12)"
-    )
-    person2_birth_day: int = Field(ge=1, le=31, description="Person 2 birth day (1-31)")
-    person2_birth_hour: int | None = Field(
-        default=None, ge=0, le=23, description="Person 2 birth hour (0-23)"
-    )
-    person2_birth_minute: int | None = Field(
-        default=None, ge=0, le=59, description="Person 2 birth minute (0-59)"
-    )
-    person2_birth_second: int | None = Field(
-        default=None, ge=0, le=59, description="Person 2 birth second (0-59)"
-    )
-    person2_birth_timezone: str | None = Field(
-        default=None, description="Person 2 birth timezone (IANA or UTC offset)"
-    )
-    person2_birth_utc_offset: str | None = Field(
-        default=None, description="Person 2 confirmed birth UTC offset ±HH:MM[:SS]"
-    )
-    person2_birth_longitude: float | None = Field(
-        default=None, ge=-180, le=180, description="Person 2 birth longitude"
-    )
-    person2_birth_latitude: float | None = Field(
-        default=None, ge=-90, le=90, description="Person 2 birth latitude"
-    )
-    person2_birth_place: str | None = Field(
-        default=None,
-        description="第二人出生城市/地点名称（支持离线地名库自动补全经纬度与时区）",
     )

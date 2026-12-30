@@ -10,14 +10,13 @@ from fastmcp import Client
 from fatebridge.cli import run
 from fatebridge.mcp_server import create_mcp_app
 from tests.fixtures.astrodice_transports import SPEC
-from tests.fixtures.astrodice_transports import rest as rest  # noqa: F401
 from tests.support.transports import call_calculation
 
 
 @pytest.mark.local_data
 @pytest.mark.parametrize("zodiac_type", ["tropical", "sidereal"])
 def test_native_extension_is_explained_without_rewriting_the_dice(
-    rest: TestClient,  # noqa: F811
+    rest: TestClient,
     capsys: pytest.CaptureFixture[str],
     zodiac_type: str,
     native_ephemeris_files,

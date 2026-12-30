@@ -22,14 +22,6 @@ TERMS = frozenset(
 REFERENCE_OFFSET = timezone(timedelta(hours=8))
 COMPARED = {"published_date_match", "published_date_disagreement"}
 
-TENDENCIES: dict[str, tuple[str, str]] = {
-    "体用比和": ("比和", "体用同气，传统取协调之意"),
-    "体生用": ("泄出", "体生外卦，传统提示主体有所耗泄"),
-    "体克用": ("克出", "体制外卦，传统取可以制用之意"),
-    "用生体": ("生入", "外卦生体，传统取有扶助之意"),
-    "用克体": ("克入", "外卦克体，传统提示存在制约"),
-}
-
 BAGUA_WANWU: dict[str, dict[str, Any]] = cast(
     dict[str, dict[str, Any]],
     load_package_json("reference", "meihua_bagua_wanwu.json"),

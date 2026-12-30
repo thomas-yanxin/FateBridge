@@ -247,12 +247,6 @@ def compare_selection(actual: object, expected: object) -> None:
     )
 
 
-# Backward-compatible aliases kept concise
-compare_present_branches = _cmp_br
-compare_present_empty = _cmp_empty
-compare_present_relations = _cmp_rel
-
-
 def _align_sky_gods(
     board: object,
     sky: Mapping[str, object],

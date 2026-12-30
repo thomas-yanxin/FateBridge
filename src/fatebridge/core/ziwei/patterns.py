@@ -29,8 +29,6 @@ ZIWEI_MAJOR_STARS = frozenset(
     }
 )
 SHA_STARS = frozenset({"擎羊", "陀罗", "火星", "铃星", "地空", "地劫"})
-JI_STARS = frozenset({"左辅", "右弼", "文昌", "文曲", "天魁", "天钺"})
-
 PATTERN_CATALOGUE: tuple[dict[str, str], ...] = tuple(
     cast(
         list[dict[str, str]],

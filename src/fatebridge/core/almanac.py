@@ -95,8 +95,6 @@ SOLAR_TERM_NAMES = [
     "冬至",
 ]
 
-NATIVE_SOLAR_ROOT_MODEL_ID = "native_swiss_tt_solar_bisection_v2"
-
 GAN = tuple(HEAVENLY_STEMS)
 ZHI = tuple(EARTHLY_BRANCHES)
 

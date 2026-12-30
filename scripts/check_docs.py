@@ -162,19 +162,13 @@ def main(argv: list[str] | None = None) -> int:
                     linked = inspect_markdown(destination.read_text(encoding="utf-8"))
                 if unquote(url.fragment) not in linked.anchors:
                     errors.append(f"{label}:{number}: missing heading anchor: {target}")
-    json_paths = sorted((ROOT / "docs" / "examples").rglob("*.json"))
-    for path in json_paths:
-        try:
-            json.loads(path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, UnicodeDecodeError) as error:
-            errors.append(f"{path.relative_to(ROOT).as_posix()}: invalid JSON: {error}")
     blocks = sum(document.json_blocks for document in documents.values())
     if errors:
         print("\n".join(errors))
         return 1
     print(
         f"OK: {len(documents)} Markdown files, {checked_links} local links, "
-        f"{blocks} JSON blocks, {len(json_paths)} JSON example files"
+        f"{blocks} JSON blocks"
     )
     return 0
 

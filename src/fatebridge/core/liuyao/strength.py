@@ -27,8 +27,6 @@ ADVANCES = {
     "辰": "未",
     "未": "戌",
 }
-RETREATS = {v: k for k, v in ADVANCES.items()}
-
 THREE_HARMONY_GROUPS: tuple[tuple[str, str], ...] = (
     ("申子辰", "水"),
     ("巳酉丑", "金"),

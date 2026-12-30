@@ -39,7 +39,6 @@ from fatebridge.utils.errors import EphemerisSourceError
 from fatebridge.utils.runtime import get_solar_spk_file
 
 MODEL_ID = "fatebridge_jpl_spk_solar_v1"
-FILE_ENV = "FATEBRIDGE_SOLAR_SPK_FILE"
 AU_KM = 149597870.7
 LOCK = RLock()
 

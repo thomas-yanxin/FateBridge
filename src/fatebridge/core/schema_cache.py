@@ -196,9 +196,7 @@ def _compact_schema(
 class CompactJsonSchema(GenerateJsonSchema):
     """Canonical compact Draft 2020-12 JSON Schema generator for FateBridge contracts."""
 
-    def __init__(self, *args: object, **kwargs: object) -> None:
-        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
-        self._auto_enum_titles: set[str] = set()
+    _auto_enum_titles: set[str]
 
     def field_title_should_be_set(self, schema: object) -> bool:
         return False
@@ -228,6 +226,7 @@ class CompactJsonSchema(GenerateJsonSchema):
     def generate(
         self, schema: CoreSchema, mode: JsonSchemaMode = "validation"
     ) -> JsonSchemaValue:
+        self._auto_enum_titles = set()
         result = super().generate(schema, mode=mode)
         _compact_schema(result, auto_enum_titles=frozenset(self._auto_enum_titles))
         return result

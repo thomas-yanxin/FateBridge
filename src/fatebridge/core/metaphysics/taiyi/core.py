@@ -34,8 +34,6 @@ PALACE_ORDER = (1, 8, 3, 4, 9, 2, 7, 6)
 
 DOORS = tuple("开休生伤杜景死惊")
 GOOD_DOORS = frozenset({"开", "休", "生"})
-GOOD = GOOD_DOORS
-
 SECTORS = {
     spirit: number
     for number, spirits in (

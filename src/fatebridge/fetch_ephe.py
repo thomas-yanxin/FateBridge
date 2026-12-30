@@ -37,9 +37,6 @@ from fatebridge.core.ephemeris_paths import (
 from fatebridge.core.ephemeris_runtime import bump_ephemeris_generation
 from fatebridge.utils.runtime import get_configured_fatebridge_home, load_runtime_env
 
-# note (mirror): This URL serves raw files where the astro.com front serves HTML.
-BASE_URL = load_ephemeris_manifest()["base_url"]
-
 DEFAULT_FILES = ("sepl_18.se1", "semo_18.se1", "seas_18.se1")
 
 TIMEOUT_SECONDS = 60

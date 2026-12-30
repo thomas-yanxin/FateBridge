@@ -34,11 +34,15 @@ def create_pillar_dict(
     pillars: Mapping[str, tuple[str, str] | None],
 ) -> dict[str, dict[str, str] | None]:
     """Name the stem and branch of each pillar (hour may be None in 3-pillar mode)."""
+    year = pillars["year"]
+    month = pillars["month"]
+    day = pillars["day"]
+    assert year is not None and month is not None and day is not None
     hour = pillars.get("hour")
     return {
-        "year": {"stem": pillars["year"][0], "branch": pillars["year"][1]},  # type: ignore[index]
-        "month": {"stem": pillars["month"][0], "branch": pillars["month"][1]},  # type: ignore[index]
-        "day": {"stem": pillars["day"][0], "branch": pillars["day"][1]},  # type: ignore[index]
+        "year": {"stem": year[0], "branch": year[1]},
+        "month": {"stem": month[0], "branch": month[1]},
+        "day": {"stem": day[0], "branch": day[1]},
         "hour": ({"stem": hour[0], "branch": hour[1]} if hour is not None else None),
     }
 

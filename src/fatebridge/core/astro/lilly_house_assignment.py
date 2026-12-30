@@ -8,7 +8,6 @@ from fatebridge.core.astro.geometry import Angle, angle_fraction, longitude_floa
 from fatebridge.core.astro.lilly_houses import house_condition
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
-    normalize_zodiac_type,
 )
 
 HOUSE_ATTRIBUTES = tuple(
@@ -65,9 +64,7 @@ def assign_cusp_virtue(
         else house_system
     )
     canonical_zt = (
-        normalize_zodiac_type(zodiac_type)
-        if isinstance(zodiac_type, str) and zodiac_type
-        else zodiac_type
+        zodiac_type if isinstance(zodiac_type, str) and zodiac_type else zodiac_type
     )
     result: dict[str, Any] = {
         "rule_id": "lilly_1647_p33_nearest_cusp_virtue_v1",

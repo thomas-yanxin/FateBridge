@@ -1815,19 +1815,3 @@ class AssessOutput(BaseFengshuiOutput):
     layers: AssessLayers | None = None
     palace_overlay: dict[str, Object] | None = None
     layout_analysis: Object | None = None
-
-
-class FengshuiOutput(AssessOutput):
-    @model_validator(mode="after")
-    def require_declared_layers(self, info: ValidationInfo) -> FengshuiOutput:
-        if info.context and info.context.get("full_result") and self.coverage:
-            lm = (
-                self.layers.model_dump(exclude_none=True)
-                if isinstance(self.layers, BaseModel)
-                else (self.layers or {})
-            )
-            if set(self.coverage.implemented_layers or []) - {
-                n for n, v in lm.items() if v is not None
-            }:
-                raise ValueError("完整风水结果缺少已声明计算的图层")
-        return self

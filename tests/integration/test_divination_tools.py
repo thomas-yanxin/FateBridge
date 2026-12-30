@@ -1006,7 +1006,9 @@ def test_tongshefa_composes_all_hexagrams_in_lower_to_upper_order() -> None:
     codes = set()
     for upper_name in names:
         for lower_name in names:
-            hexagram = _t._hex(_t._bagua(upper_name), _t._bagua(lower_name))
+            hexagram = _t._to_tongshefa_hexagram(
+                _t.build_hexagram(upper_name, lower_name)
+            )
             assert hexagram["lines"] == [
                 *hexagram["lower"]["lines"],
                 *hexagram["upper"]["lines"],

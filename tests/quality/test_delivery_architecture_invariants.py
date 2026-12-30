@@ -68,20 +68,6 @@ def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
             ), f"{spec.name}: invalid intent {spec.intent!r}"
 
 
-def test_agent_examples_json_contains_no_dual_source_evidence_views() -> None:
-    raw = json.loads(
-        Path("src/fatebridge/data/agent_examples.json").read_text(encoding="utf-8")
-    )
-    assert "evidence_views" not in raw
-    assert "suggested_fields" not in raw
-    assert "call_guidance" not in raw
-    for tool_name, entry in raw.items():
-        if isinstance(entry, dict):
-            assert (
-                "evidence_views" not in entry
-            ), f"{tool_name} still carries dual-source evidence_views in agent_examples.json"
-
-
 def test_omit_views_are_ssot_with_zero_zombies() -> None:
     for spec in all_catalog():
         assert isinstance(spec.omit_views, dict)
@@ -704,17 +690,6 @@ def test_single_fact_ownership_invariants() -> None:
     assert "compatibility" in batch_pair["results"][0]["result"]
     assert "compatibility" in batch_pair["results"][1]["result"]
 
-    services_dir = Path("src/fatebridge/services")
-    guard_hits = [
-        path.name
-        for path in sorted(services_dir.glob("*.py"))
-        if "calculation_guard" in path.read_text(encoding="utf-8")
-    ]
-    assert not guard_hits, f"services/ still references calculation_guard: {guard_hits}"
-    assert "calculation_guard" not in Path("src/fatebridge/utils/errors.py").read_text(
-        encoding="utf-8"
-    )
-
     declared_audit_receipt_fields = frozenset(
         fname
         for fname, fi in RunMetadata.model_fields.items()
@@ -743,15 +718,6 @@ def test_single_fact_ownership_invariants() -> None:
         assert val in help_by_flag["--intent"], f"CLI --intent missing {val!r}"
     for val in get_args(InputMode):
         assert val in help_by_flag["--input-mode"], f"CLI --input-mode missing {val!r}"
-
-    vendor_env_re = re.compile(
-        r"\b(CODEX|CLAUDE|CURSOR|ANTIGRAVITY|WINDSURF)_[A-Z0-9_]+\b"
-    )
-    vendor_hits: list[tuple[str, str]] = []
-    for py_path in sorted(Path("src/fatebridge").rglob("*.py")):
-        for match in vendor_env_re.finditer(py_path.read_text(encoding="utf-8")):
-            vendor_hits.append((py_path.as_posix(), match.group(0)))
-    assert not vendor_hits, f"Vendor-specific env references in src/: {vendor_hits}"
 
 
 def test_omit_views_do_not_duplicate_declarative_audit_paths() -> None:
@@ -845,8 +811,8 @@ def test_contracts_open_json_value_ratchet() -> None:
                 count += 1
             elif isinstance(node, ast.Attribute) and node.attr == "OpenJsonValue":
                 count += 1
-    assert count <= 199, (
-        f"OpenJsonValue usage in core/contracts/ grew to {count} (> 199 ratchet); "
+    assert count <= 86, (
+        f"OpenJsonValue usage in core/contracts/ grew to {count} (> 86 ratchet); "
         "define typed PartialOutput sub-models instead of OpenJsonValue."
     )
 

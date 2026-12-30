@@ -92,15 +92,6 @@ TrigramRegionId = Literal[
     "qian", "kan", "gen", "zhen", "xun", "li", "kun", "dui", "mingtang"
 ]
 MountProminence = Literal["prominent", "balanced", "flat", "depressed"]
-PalmLineId = Literal[
-    "life_line",
-    "head_line",
-    "heart_line",
-    "fate_line",
-    "sun_line",
-    "marriage_lines",
-    "health_line",
-]
 TimingLineId = Literal["life_line", "head_line", "heart_line", "fate_line"]
 LineQuality = Literal["deep_clear", "balanced", "faint_broken", "chained", "absent"]
 LineOriginPattern = Literal[

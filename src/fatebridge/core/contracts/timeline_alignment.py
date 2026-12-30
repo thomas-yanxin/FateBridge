@@ -20,7 +20,6 @@ TimelineTradition = Literal["bazi", "ziwei", "western", "vedic", "guolao"]
 TimelineEventTradition = Literal[
     "bazi", "ziwei", "western", "vedic", "guolao", "observation"
 ]
-UnavailableTradition = UnavailableTraditionEntry
 
 
 class TimelineEvent(PartialOutput):
@@ -74,5 +73,5 @@ class CrossTraditionTimelineOutput(ProjectedOutput):
     events: list[TimelineEvent] | None = None
     coverage: TimelineCoverage | None = None
     unavailable_fields: list[str] | None = None
-    unavailable_traditions: list[UnavailableTradition] | None = None
+    unavailable_traditions: list[UnavailableTraditionEntry] | None = None
     provenance: TimelineAlignmentProvenance | None = AUDIT_FACT

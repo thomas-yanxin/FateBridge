@@ -57,7 +57,6 @@ from fatebridge.utils.house_systems import (
     canonical_house_system_name,
     house_system_fields,
     house_system_name_for_letter,
-    normalize_zodiac_type,
 )
 from fatebridge.utils.timezones import is_unspecified_local_time, parse_timezone_name
 
@@ -77,7 +76,7 @@ def calculate_mundane(
     """在某年某节气（vernal_equinox/summer_solstice/autumnal_equinox/winter_solstice）的精确入宫时刻排世俗盘。"""
     label = "世俗入宫盘"
     house_system = canonical_house_system_name(house_system)
-    normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
+    normalized_zodiac = str(zodiac_type)
     ingress_term_zh = CARDINAL_INGRESS_TO_ZH[ingress_term]
     ingress = resolve_cardinal_ingress(analysis_year, ingress_term_zh)
     epoch = PhysicalEpoch.from_tt(ingress.tt)
@@ -266,11 +265,8 @@ def _build_extrareturn_entry(
     local_tz: tzinfo,
     observed_models: set[str],
 ) -> dict[str, JsonValue]:
-    raw_pid = spec["planet_id"]
-    raw_period = spec["period_days"]
-    assert isinstance(raw_pid, int) and isinstance(raw_period, (int, float))
-    planet_id = int(raw_pid)
-    period_days = float(raw_period)
+    planet_id = spec["planet_id"]
+    period_days = spec["period_days"]
     natal_motion = (
         _events_planet_motion(
             birth_tt, planet_id, sidereal=sidereal, collect_files=True
@@ -440,7 +436,7 @@ def calculate_extrareturns(
 ) -> dict[str, Any]:
     """求土星 / 木星 / 月交点回到本命黄经的最近一次与下一次返照时刻。"""
     label = "多重回归"
-    normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
+    normalized_zodiac = str(zodiac_type)
     if normalized_zodiac not in {"tropical", "sidereal"}:
         raise ParameterError(
             "Unsupported zodiac_type; use tropical or sidereal",

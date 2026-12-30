@@ -47,12 +47,6 @@ CHECKS = [
         LIVE_CATALOG,
     ),
     (
-        "README.en.md",
-        "README.en CLI entries",
-        r"with\s+(\d+)\s+available\s+through\s+the\s+CLI",
-        LIVE_CLI,
-    ),
-    (
         "README.md",
         "README family 数",
         r"(\d+)\s*个\s*family",
@@ -87,15 +81,6 @@ def test_documented_count_matches_catalog(
 ) -> None:
     path = REPO_ROOT / rel_path
     text = path.read_text(encoding="utf-8")
-    if not re.search(pattern, text):
-        if label in {
-            "README.md catalog 数",
-            "README.md CLI 数",
-            "README.md MCP 业务能力",
-            "README.en catalog entries",
-            "README.en CLI entries",
-        }:
-            return
     found = re.findall(pattern, text)
     assert found, (
         f"{label}: 在 {rel_path} 未找到匹配 /{pattern}/ 的计数语句——"

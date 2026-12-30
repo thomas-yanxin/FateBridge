@@ -40,7 +40,6 @@ from fatebridge.utils.timezones import (
 )
 
 OFFSET = re.compile(r"^([+-])(\d{2}):(\d{2})(?::(\d{2}))?$")
-LOCAL_INTERVAL_METHOD_ID = "local_wall_interval_preimage_v1"
 DAY = timedelta(days=1)
 FIRST_UTC = utc_calendar(datetime.min.replace(tzinfo=timezone.utc))
 LAST_UTC = utc_calendar(datetime.max.replace(tzinfo=timezone.utc))

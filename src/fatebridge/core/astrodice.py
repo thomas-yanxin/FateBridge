@@ -25,7 +25,6 @@ from fatebridge.utils.coordinates import parse_geo_coordinate
 
 METHOD_ID = "astrodice_symbolic_v7"
 SIGN_RULESET = "ptolemy_ashmand_1822_signs"
-EDITORIAL_RULESET = "fatebridge_astrodice_editorial_v7"
 DETRIMENT_RULESET = "houlding_opposite_domicile_definition_v1"
 HOUSE_RULESET = "lilly_1647_house_joys_v1"
 TRIPLICITY_RULESET = "ptolemy_robbins_1940_symbolic_triangles_v2"

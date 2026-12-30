@@ -22,8 +22,6 @@ from fatebridge.utils.timezones import parse_timezone_name
 
 HORIZON_DAYS = 65 * 365.25
 STEP_DAYS = 2.0
-ROOT_SECONDS = 0.0002
-RESIDUAL_DEGREES = 1e-7
 BODIES: dict[str, tuple[int, float]] = {
     "saturn": (6, 360.0),
     "uranus": (7, 180.0),
@@ -237,7 +235,7 @@ def _derive_body_contacts(
         failure = None
     except EphemerisSourceError:
         raise
-    except Exception as exc:
+    except runtime.native_ephemeris_errors() + (ValueError, OverflowError) as exc:
         status = "unavailable" if first is None else "partial"
         failure = {"reason": str(exc)}
 

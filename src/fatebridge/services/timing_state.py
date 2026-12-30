@@ -112,7 +112,7 @@ def build_bazi_person_info(birth_context: BirthComputationContext) -> dict[str, 
     include_minutes = (
         person.birth_minute != 0 or normalized.applied or corrected.minute != 0
     )
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
     birth_display = (
         f"{birth_datetime.year:04d}年{birth_datetime.month:02d}月{birth_datetime.day:02d}日 (时辰未知)"
         if unknown_hour

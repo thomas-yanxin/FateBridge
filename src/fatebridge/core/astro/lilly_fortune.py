@@ -22,7 +22,6 @@ from fatebridge.core.astro.lilly_orbs import STELLAR_ORB_DEGREES
 from fatebridge.core.classical_western import combustion_state
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
-    normalize_zodiac_type,
 )
 
 ROW_SPECS = (
@@ -108,9 +107,7 @@ def evaluate_fortune(
         else house_system
     )
     canonical_zt = (
-        normalize_zodiac_type(zodiac_type)
-        if isinstance(zodiac_type, str) and zodiac_type
-        else zodiac_type
+        zodiac_type if isinstance(zodiac_type, str) and zodiac_type else zodiac_type
     )
     positions = {
         p: None if s.get("longitude") is None else angle_fraction(s["longitude"]) % 360

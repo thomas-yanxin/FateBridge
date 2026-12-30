@@ -426,14 +426,14 @@ def ephemeris_call(operation: str, *args: Any, **kwargs: Any) -> Any:
             ):
                 _record_observed_ephemeris_retflag(result[1])
             return result
+        args, kwargs, strict_result = prepare_jpl_call(
+            swe, jpl, operation, args, kwargs
+        )
         try:
-            args, kwargs, strict_result = prepare_jpl_call(
-                swe, jpl, operation, args, kwargs
-            )
             result = invoke(swe, operation, args, kwargs)
         except EphemerisSourceError:
             raise
-        except Exception as error:
+        except native_ephemeris_errors(swe) + (OSError, ValueError) as error:
             raise EphemerisSourceError("jpl_native_failed") from error
         if strict_result:
             check_jpl_result(swe, result, operation)

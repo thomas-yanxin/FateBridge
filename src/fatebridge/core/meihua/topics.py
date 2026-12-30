@@ -15,7 +15,6 @@ from fatebridge.core.meihua.relations import (
 from fatebridge.core.meihua.texts import load_meihua_json, render_yaoci_text
 from fatebridge.core.zhouyi import classical_hexagram
 
-WEATHER_LABELS = {"thunder": "雷", "wind": "风", "rain": "雨", "clear": "晴"}
 _TRIGRAM_TO_SLUG = {
     "乾": "qian",
     "兑": "dui",
@@ -26,7 +25,6 @@ _TRIGRAM_TO_SLUG = {
     "艮": "gen",
     "坤": "kun",
 }
-NEW_MANIFESTATIONS = ("gold_silver_treasure", "weapon")
 CONTEXT_FIELDS = ("quiet_room", "nothing_heard", "nothing_seen")
 
 WeatherSeason = Literal["spring", "summer", "autumn", "winter"]

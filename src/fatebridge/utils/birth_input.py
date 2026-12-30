@@ -25,7 +25,6 @@ _BIRTH_INT_ADAPTER: TypeAdapter[int] = TypeAdapter(int)
 
 
 Gender = Literal["male", "female", "unknown"]
-CANONICAL_GENDERS: frozenset[str] = frozenset({"male", "female", "unknown"})
 _GENDER_TO_ZH: dict[Gender, Literal["男", "女", "未知"]] = {
     "male": "男",
     "female": "女",

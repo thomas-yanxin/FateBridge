@@ -232,7 +232,7 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_tool
     assert not budget_breaches, f"Tools exceeding 10 KiB default cap: {budget_breaches}"
     assert (
         total_default_bytes <= 355_000
-    ), f"Aggregate 64-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
+    ), f"Aggregate {len(catalog)}-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
     assert (
         total_default_bytes < total_audit_bytes
     ), f"Default ({total_default_bytes}) should be smaller than audit ({total_audit_bytes})"

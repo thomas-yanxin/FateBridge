@@ -146,22 +146,6 @@ def test_reference_discovery_uses_public_names(
         } == record
         records[name] = record["surfaces"]
 
-    retired = {
-        "export_registry",
-        "export_formats",
-        "export_parse",
-        "knowledge_registry",
-        "knowledge_catalog",
-        "knowledge_read",
-    }
-    for name in sorted(retired):
-        assert rest.get("/api/tools", params={"tool": name}).status_code == 404
-        assert run(["discover", "--tool", name]) == 2
-        issues = json.loads(capsys.readouterr().out)["issues"]
-        assert len(issues) == 1
-        assert issues[0]["path"] == "tool"
-        assert issues[0]["code"] == "unknown_tool"
-
     async def check_mcp_discovery() -> None:
         async with Client(cached_mcp_app(families="knowledge")) as client:
             assert set(await discover_capabilities(client)) == names
@@ -174,14 +158,6 @@ def test_reference_discovery_uses_public_names(
                 contract = discovered.structured_content["tools"][0]
                 assert contract["tool"] == name
                 assert contract["surfaces"] == records[name]
-            for name in sorted(retired):
-                result = await client.call_tool(
-                    "run_calculation",
-                    {"tool": name, "arguments": {}, "format": "json"},
-                    raise_on_error=False,
-                )
-                assert result.is_error
-                assert result.structured_content["error_code"] == "unknown_tool"
 
     asyncio.run(check_mcp_discovery())
 

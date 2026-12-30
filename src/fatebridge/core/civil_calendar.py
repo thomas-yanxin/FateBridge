@@ -7,9 +7,7 @@ a country's reform date, or infer English March25 year numbering.
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
 
-CivilCalendar = Literal["proleptic_gregorian", "julian"]
 GREGORIAN_ORDINAL_TO_JDN = 1721425
 
 

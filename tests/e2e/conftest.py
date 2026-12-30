@@ -33,8 +33,6 @@ BLOAT_KEYS: frozenset[str] = frozenset(
     {"rule_trace", "source_citations", "source_catalog", "conventions"}
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
 AUGMENTED_TOOL_INPUTS: dict[str, dict[str, Any]] = {
     "ipip_big_five": REST_POST_CASES["/api/psychometrics/ipip-big-five"](),
 }
@@ -471,7 +469,7 @@ def e2e_as_of() -> str:
 
 @pytest.fixture(scope="session")
 def all_tool_specs() -> dict[str, dict[str, Any]]:
-    """All 82 public tool discovery records (detail='full')."""
+    """All public tool discovery records (detail='full')."""
     return get_all_full_specs()
 
 

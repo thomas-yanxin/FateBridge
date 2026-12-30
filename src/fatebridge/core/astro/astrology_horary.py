@@ -60,7 +60,6 @@ from fatebridge.core.astro.western_points import (
 from fatebridge.core.classical_western import _aspect_phase, build_almuten_figuris
 from fatebridge.utils.house_systems import (
     house_system_name_for_letter,
-    normalize_zodiac_type,
 )
 
 
@@ -343,9 +342,7 @@ def _horary_ephemeris_source_identity(
         earth_rotation_model = str(basis["time_scale"])
 
     zodiac = getattr(subject, "zodiac_type", None)
-    normalized_zodiac = (
-        normalize_zodiac_type(zodiac) if isinstance(zodiac, str) else None
-    )
+    normalized_zodiac = zodiac if isinstance(zodiac, str) else None
     frame = (
         "sidereal_lahiri"
         if normalized_zodiac == "sidereal"

@@ -16,7 +16,6 @@ from fatebridge.core.contracts.base import (
 )
 from fatebridge.core.contracts.common import (
     CalendarContext,
-    CivilPointEvidence,
     FourPillars,
     LunarCalendar,
     PersonInfo,
@@ -325,63 +324,6 @@ class PillarsCandidate(PartialOutput):
     evidence_sources: (
         list[Literal["minute_grid", "event_probe", "dayun_event_probe"]] | None
     ) = None
-
-
-class BirthTimeEvent(PartialOutput):
-    kind: (
-        Literal[
-            "jie",
-            "civil_clock",
-            "solar_clock",
-            "dayun_nominal_month_carry",
-            "dayun_civil_clock",
-            "dayun_future_civil_gap_end",
-            "dayun_future_civil_fold_end",
-            "dayun_analysis_moment",
-            "dayun_decade_leap_clip",
-        ]
-        | None
-    ) = None
-    name: str | None = None
-    lower_utc: str | None = None
-    upper_utc: str | None = None
-    at_utc: str | None = None
-    bracket_width_seconds: float | None = None
-    civil_point: CivilPointEvidence | None = None
-    reference_point: CivilPointEvidence | None = None
-    bracket_basis: Literal["nominal_gregorian_microsecond_enclosure_v1"] | None = None
-    source: dict[str, str] | None = None
-
-    @model_validator(mode="after")
-    def preserve_nominal_point_bracket(self, info: ValidationInfo) -> "BirthTimeEvent":
-        if self.bracket_basis != "nominal_gregorian_microsecond_enclosure_v1":
-            return self
-        if info.context and info.context.get("full_result"):
-            if None in (self.civil_point, self.lower_utc, self.upper_utc):
-                raise ValueError("完整名义事件括区间须保留主点及两端标签")
-            if (
-                self.kind == "dayun_nominal_month_carry"
-                and self.reference_point is None
-            ):
-                raise ValueError("完整名义月进位须保留同次实际参考节令主点")
-        day = self.civil_point.known_day() if self.civil_point is not None else None
-        if day is None:
-            return self
-        exp_lo, exp_hi = nominal_calendar_bracket(day)
-        for ts, expected, msg in (
-            (self.lower_utc, exp_lo, "名义事件下端须为保留坐标的微秒格点下包"),
-            (self.upper_utc, exp_hi, "名义事件上端须为保留坐标的微秒格点上包"),
-            (self.at_utc, exp_hi, "名义事件代表标签须为括区间上端，不冒充未舍入主点"),
-        ):
-            if ts is not None and ZonedCalendar.from_isoformat(ts).utc != expected:
-                raise ValueError(msg)
-        width = float((exp_hi.julian_day_exact() - exp_lo.julian_day_exact()) * 86400)
-        if (
-            self.bracket_width_seconds is not None
-            and self.bracket_width_seconds != width
-        ):
-            raise ValueError("名义事件括区间宽度须与所声明坐标外包一致")
-        return self
 
 
 class BirthTimeSensitivity(PartialOutput):

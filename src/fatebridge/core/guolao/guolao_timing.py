@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Literal
+from typing import Any
 
 from fatebridge.core.almanac import fast_lunar_dict
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
@@ -14,8 +14,6 @@ from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.data import year_ganzhi
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.timezones import is_unspecified_local_time
-
-MonthBasis = Literal["jie_month", "chinese_lunar_utc8"]
 
 
 def _calendar_clock(instant: datetime, recorded: datetime) -> datetime:

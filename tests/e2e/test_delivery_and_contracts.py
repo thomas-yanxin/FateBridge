@@ -1,4 +1,4 @@
-"""Opaque-box E2E tests for 82-tool delivery, isomorphism, <=10 KiB budget & scope limits."""
+"""Opaque-box E2E tests for catalog delivery, isomorphism, <=10 KiB budget & scope limits."""
 
 from __future__ import annotations
 

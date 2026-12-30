@@ -28,8 +28,6 @@ def _expected_package_files(repo_root: Path) -> set[str]:
             continue
         if "__pycache__" in path.parts:
             continue
-        if path.is_relative_to(pkg_dir / "validation"):
-            continue
         if path.name == "de440-solar-record-atlas-v1.bin.gz":
             continue
         if path.match("data/astronomy/de441-planetary-*-part-*.bin.gz"):

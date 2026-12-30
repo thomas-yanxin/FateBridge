@@ -23,8 +23,6 @@ TRINES = ((0, 4, 8), (1, 5, 9), (2, 6, 10), (3, 7, 11))
 PAIRS = ((0, 7), (1, 6), (2, 5), (8, 11), (9, 10))
 RASI_WEIGHTS = (7, 10, 8, 4, 10, 6, 7, 8, 9, 5, 11, 12)
 GRAHA_WEIGHTS = (5, 5, 8, 5, 10, 7, 5)
-BAV_TOTALS = dict(zip(REFERENCES, (48, 49, 39, 54, 56, 52, 39, 49)))
-
 _ASHTAKAVARGA_DATA: dict[str, Any] = cast(
     dict[str, Any],
     load_package_json("reference", "jyotish_ashtakavarga.json"),

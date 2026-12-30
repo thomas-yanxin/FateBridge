@@ -14,7 +14,6 @@ from fatebridge.application.bindings import (
 from fatebridge.application.catalog._meta import catalog_meta_fields, catalog_omit_views
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
-    OmitView,
     OutputContractError,
     ServiceResult,
     ToolSpec,
@@ -98,17 +97,6 @@ def _validate_jieqi_year_output(
     solar_terms = result.get("solar_terms")
     if not isinstance(solar_terms, list) or (not requested_jieqis and not solar_terms):
         raise OutputContractError("全年节气输出缺少 solar_terms 列表")
-
-
-_CALENDAR_BASIS_VIEW = OmitView(
-    paths=("calendar_context",),
-    purpose="复核同次出生历法与节气上下文。",
-)
-
-_ANALYSIS_CALENDAR_VIEW = OmitView(
-    paths=("analysis_calendar",),
-    purpose="展开分析日历法与节气上下文。",
-)
 
 
 def _validate_bazi_timing_scope_output(

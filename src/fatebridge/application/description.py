@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping
-from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib.resources import files
@@ -401,8 +400,7 @@ def _brief_type_label(
             dict.fromkeys(_brief_type_label(a, preserve_null=False) for a in non_none)
         )
         if len(labels) <= 3 or all(
-            isinstance(unwrap_annotated(a), type)
-            and issubclass(unwrap_annotated(a), BaseModel)  # type: ignore[arg-type]
+            isinstance(u := unwrap_annotated(a), type) and issubclass(u, BaseModel)
             for a in non_none
         ):
             joined = "|".join(labels)

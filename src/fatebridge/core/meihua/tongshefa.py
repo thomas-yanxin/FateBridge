@@ -79,10 +79,6 @@ def _to_tongshefa_hexagram(raw: dict[str, Any]) -> HexagramPayload:
     }
 
 
-def _hex(upper: TrigramPayload, lower: TrigramPayload) -> HexagramPayload:
-    return _to_tongshefa_hexagram(build_hexagram(upper["name"], lower["name"]))
-
-
 def _element_relationship(left_element: str, right_element: str) -> str:
     if left_element == right_element:
         return "思同实"

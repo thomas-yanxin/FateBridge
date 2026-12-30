@@ -509,11 +509,16 @@ def compute_panchanga(
         with runtime.preserve_ephemeris_path():
             swe.set_sid_mode(sid_mode, 0.0, 0.0)
 
+            class _PanchangaEphemerisFailed(Exception):
+                pass
+
             def _sidereal_sun_moon(t_eval: float) -> tuple[float, float]:
                 s_res, s_flag = runtime.ephemeris_call("calc", t_eval, swe.SUN, flags)
                 m_res, m_flag = runtime.ephemeris_call("calc", t_eval, swe.MOON, flags)
                 if s_flag < 0 or m_flag < 0:
-                    raise RuntimeError("Panchanga ephemeris evaluation failed")
+                    raise _PanchangaEphemerisFailed(
+                        "Panchanga ephemeris evaluation failed"
+                    )
                 if ephemeris_policy == "require_data_files" and (
                     runtime.ephemeris_model_from_retflag(s_flag)
                     not in {"swieph", "jpl"}
@@ -526,7 +531,9 @@ def compute_panchanga(
             def _sidereal_moon(t_eval: float) -> float:
                 m_res, m_flag = runtime.ephemeris_call("calc", t_eval, swe.MOON, flags)
                 if m_flag < 0:
-                    raise RuntimeError("Panchanga ephemeris evaluation failed")
+                    raise _PanchangaEphemerisFailed(
+                        "Panchanga ephemeris evaluation failed"
+                    )
                 if ephemeris_policy == "require_data_files" and (
                     runtime.ephemeris_model_from_retflag(m_flag)
                     not in {"swieph", "jpl"}
@@ -599,7 +606,7 @@ def compute_panchanga(
                         if karana_end_utc is not None:
                             karana_end_method = "ephemeris_root"
                             karana_end_source = "swisseph_sidereal_root"
-            except RuntimeError:
+            except _PanchangaEphemerisFailed:
                 pass
 
     if tithi_end_utc is None:

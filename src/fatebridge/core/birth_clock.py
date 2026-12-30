@@ -36,7 +36,7 @@ def birth_clock_input_receipt(
     person: PersonInfo, normalized: NormalizedBirthTime
 ) -> BirthClockReceipt:
     """Declare old nominal defaults without inventing a recording interval."""
-    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    unknown_hour = person.birth_time_unknown
     if unknown_hour:
         supplied = ["year", "month", "day"]
         omitted = ["hour", "minute", "second"]

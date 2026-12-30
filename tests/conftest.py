@@ -20,12 +20,8 @@ pytest_plugins = (
 def pytest_pyfunc_call(pyfuncitem: pytest.Function) -> bool | None:
     if pyfuncitem.get_closest_marker("native_engine_fault") is None:
         return None
-    else:
-        pass
     if os.environ.get("_FATEBRIDGE_TEST_FAULT_WORKER") == "1":
         return None
-    else:
-        pass
     worker = Path(__file__).with_name("native_engine_test_worker.py")
     completed = subprocess.run(
         [sys.executable, "-I", str(worker), pyfuncitem.nodeid],

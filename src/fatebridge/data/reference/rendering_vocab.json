@@ -241,15 +241,6 @@
     "yang": "阳",
     "yin": "阴"
   },
-  "REL_TYPE_ZH": {
-    "generates": "生",
-    "generated_by": "被生",
-    "controls": "克",
-    "controlled_by": "被克",
-    "same": "比和",
-    "same_element": "比和",
-    "neutral": "中和"
-  },
   "SIGN_ZH": {
     "aries": "白羊",
     "taurus": "金牛",

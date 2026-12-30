@@ -32,27 +32,6 @@ def _compact_bytes(payload: object) -> int:
     )
 
 
-def _resolve_shared_input_props(
-    schema: dict[str, object], shared: dict[str, object]
-) -> dict[str, object]:
-    props = schema.get("properties")
-    if not isinstance(props, dict):
-        return schema
-    resolved_props: dict[str, object] = {}
-    for pname, pschema in props.items():
-        if (
-            isinstance(pschema, dict)
-            and set(pschema.keys()) == {"$ref"}
-            and isinstance(pschema["$ref"], str)
-            and pschema["$ref"].startswith("#/shared_input_properties/")
-        ):
-            ref_key = pschema["$ref"].removeprefix("#/shared_input_properties/")
-            resolved_props[pname] = shared[ref_key]
-        else:
-            resolved_props[pname] = pschema
-    return {**schema, "properties": resolved_props}
-
-
 def test_brief_never_hides_optional_params_or_omit_views_across_all_tools() -> None:
     """Zero (+N) input folding and zero _more_views view truncation across the entire catalog."""
     assert len(all_catalog()) == 66
@@ -1149,7 +1128,6 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
             for row in fatebridge.discover(q=generic_q, format="json")["tools"]
         }
         assert {"western", "vedic", "guolao"} == set(hits.values()), (generic_q, hits)
-        assert "fengshui_monthly_stars" not in hits
 
     assert {
         row["tradition"]
@@ -1208,44 +1186,9 @@ def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_detai
     ]
     assert "benming" in canping_shape
 
-    from fatebridge.core.contracts import canping as canping_contracts
-    from fatebridge.core.contracts import guolao as guolao_contracts
-    from fatebridge.core.contracts import heluo as heluo_contracts
-    from fatebridge.core.contracts import meihua as meihua_contracts
-    from fatebridge.core.contracts import qimen as qimen_contracts
-    from fatebridge.core.contracts import taiyi as taiyi_contracts
     from fatebridge.core.contracts import western_lifespan as wl_contracts
     from fatebridge.core.contracts import western_timing as wt_contracts
-    from fatebridge.core.fengshui import models as fs_models
 
-    assert not hasattr(qimen_contracts, "QimenOptions")
-    for field in ("options_applied", "reference"):
-        assert field not in qimen_contracts.QimenOutput.model_fields
-
-    for field in (
-        "elemental_guan_assessment",
-        "victory_matrix_assessment",
-        "count_source_assessment",
-        "count_assessment",
-        "opposition_assessment",
-        "enclosure_assessment",
-        "day_source_comparisons",
-        "big_pattern",
-        "small_pattern",
-    ):
-        assert field not in taiyi_contracts.TaiyiOutput.model_fields
-
-    for field in (
-        "moira_rule_evaluation",
-        "moira_source_provider",
-        "purple_model_audit",
-    ):
-        assert field not in guolao_contracts.GuolaoChartOutput.model_fields
-
-    assert "source_url" not in meihua_contracts.MeihuaCastOutput.model_fields
-    assert "calendar_context" not in canping_contracts.CanpingOutput.model_fields
-    assert "calendar_context" not in heluo_contracts.HeluoOutput.model_fields
-    assert "summary" not in fs_models.BaseFengshuiOutput.model_fields
     for field in ("muntha", "lord_of_year", "lord_of_year_label"):
         assert field not in wt_contracts.LunarReturnOutput.model_fields
         assert field in wt_contracts.SolarReturnOutput.model_fields

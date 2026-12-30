@@ -135,7 +135,7 @@ def batch_example_input(
 
     calls: list[JsonValue]
     chosen_specs: list[ToolSpec]
-    batch_subjects: dict[str, JsonValue]
+    batch_subjects: dict[str, dict[str, JsonValue]]
     defaults: dict[str, JsonValue] | None
 
     if use_showcase:
@@ -228,9 +228,7 @@ def batch_example_input(
                     batch_subjects["p1"] = subj_vals or p1_profile
                 call_obj["subject"] = "p1"
                 extra_args = {
-                    k: v
-                    for k, v in ex.items()
-                    if batch_subjects["p1"].get(k) != v  # type: ignore[union-attr]
+                    k: v for k, v in ex.items() if batch_subjects["p1"].get(k) != v
                 }
                 if extra_args:
                     call_obj["arguments"] = extra_args
@@ -289,7 +287,11 @@ def batch_example_input(
         context_payload["analysis_place"] = raw_p1["birth_place"]
 
     payload: dict[str, JsonValue] = {
-        **({"subjects": batch_subjects} if batch_subjects else {}),
+        **(
+            {"subjects": {k: dict(v) for k, v in batch_subjects.items()}}
+            if batch_subjects
+            else {}
+        ),
         "context": context_payload,
         **({"defaults": defaults} if defaults is not None else {}),
         "calls": calls,

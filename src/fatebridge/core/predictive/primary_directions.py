@@ -58,14 +58,6 @@ from fatebridge.core.time_window import overlaps_window
 from fatebridge.utils.civil_time import ZonedCalendar
 from fatebridge.utils.timezones import format_local_time_or_utc
 
-PRIMARY_DIRECTION_METHODS = (
-    "placidus",
-    "regiomontanus",
-    "campanus",
-    "alcabitius",
-    "equatorial",
-)
-
 PRIMARY_DIRECTION_METHOD_LABELS = {
     "placidus": "Placidus 半弧主限",
     "regiomontanus": "Regiomontanus 位置圈主限",
@@ -105,17 +97,6 @@ PRIMARY_DIRECTION_SIGNIFICATOR_CUSPS = [
 ]
 PRIMARY_DIRECTION_MAX_AGE_YEARS = 100.0
 PRIMARY_DIRECTION_EXACT_WINDOW_YEARS = 0.01
-
-PRIMARY_DIRECTION_QUADRANT_LABELS = {
-    "above_east": "地平上东侧",
-    "above_west": "地平上西侧",
-    "below_west": "地平下西侧",
-    "below_east": "地平下东侧",
-    "horizon_east": "东方地平",
-    "horizon_west": "西方地平",
-    "upper_meridian": "上中天",
-    "lower_meridian": "下中天",
-}
 
 PRIMARY_DIRECTION_TIMING_PHASE_LABELS = {
     "past": "已发生",
@@ -682,10 +663,7 @@ def normalize_primary_direction_aspects(pd_aspects: list[int] | None) -> list[in
         return PRIMARY_DIRECTION_DEFAULT_ASPECTS.copy()
     normalized: list[int] = []
     for value in pd_aspects:
-        try:
-            degree = int(float(value)) % 360
-        except (TypeError, ValueError):
-            continue
+        degree = value % 360
         if degree not in normalized:
             normalized.append(degree)
     return normalized or PRIMARY_DIRECTION_DEFAULT_ASPECTS.copy()

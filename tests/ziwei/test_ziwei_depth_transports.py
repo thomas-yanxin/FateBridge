@@ -580,7 +580,6 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
     birth_full = fatebridge.run(
         "ziwei_birth_chart", **BIRTH, include=["*"], format="json"
     )
-    assert "palace_sihua_relations" not in birth_full
     assert "unmatched_ids" not in birth_full["named_patterns"]
     ev0 = birth_full["palaces"][0]["structural_evidence"]
     assert len(ev0["adjacent_branches"]) == 2
