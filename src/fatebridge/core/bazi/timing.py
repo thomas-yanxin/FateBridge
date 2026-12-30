@@ -503,8 +503,21 @@ def _solar_year_window(
     }
 
 
+def _clone_plain(value: Any) -> Any:
+    vt = type(value)
+    if vt is dict:
+        return {k: _clone_plain(v) for k, v in value.items()}
+    if vt is list:
+        return [_clone_plain(v) for v in value]
+    if vt is tuple:
+        return tuple(_clone_plain(v) for v in value)
+    if vt in (str, int, float, bool, type(None)):
+        return value
+    return deepcopy(value)
+
+
 def _copy_timing_info(info: dict[str, Any]) -> dict[str, Any]:
-    return deepcopy(info)
+    return _clone_plain(info)  # type: ignore[no-any-return]
 
 
 class TimingAnalysis:

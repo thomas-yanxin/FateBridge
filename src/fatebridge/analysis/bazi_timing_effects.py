@@ -239,6 +239,7 @@ class BaziTimingEffectsAnalysis:
         solar_time_strategy: str = "apparent",
         zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
         precomputed_dayun: tuple[Any, Any] | None = None,
+        include_effects: bool = True,
     ) -> dict[str, Any]:
         """Select active Dayun (or pre-Dayun 小运 + ChildLimit) and compute element effects."""
         if allow_missing_gender and canonical_gender(gender) not in {"male", "female"}:
@@ -539,6 +540,11 @@ class BaziTimingEffectsAnalysis:
             xiaoyun = calculate_xiaoyun_pillar(
                 birth_pillars["hour"], gender, start_info["year_stem"], nominal_age
             )
+            if not include_effects:
+                return {
+                    "status": "before_dayun",
+                    "xiaoyun_info": xiaoyun,
+                }
             day_stem = birth_pillars["day"][0]
             xiaoyun["stem_ten_god"] = get_shishen(day_stem, xiaoyun["stem"])
             xiaoyun["hidden_stems"] = _hidden_stems_with_ten_gods(
@@ -588,6 +594,14 @@ class BaziTimingEffectsAnalysis:
             }
 
         current_dayun = sequence[period_index]
+        if not include_effects:
+            return {
+                "status": "active",
+                "dayun_info": {
+                    "stem": current_dayun["stem"],
+                    "branch": current_dayun["branch"],
+                },
+            }
         years_in_period = (
             elapsed_days_between(
                 parse_iso_datetime(current_dayun["start"]),

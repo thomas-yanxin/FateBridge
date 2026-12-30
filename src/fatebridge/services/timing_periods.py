@@ -91,6 +91,7 @@ def _resolve_active_dayun_context(
         solar_time_strategy=normalized.solar_time_strategy or "apparent",
         zi_hour_policy=birth_context.zi_hour_policy,
         precomputed_dayun=precomputed_dayun,
+        include_effects=False,
     )
     if "dayun_info" in dayun_res:
         info = dayun_res["dayun_info"]
