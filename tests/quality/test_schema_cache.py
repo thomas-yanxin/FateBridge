@@ -6,11 +6,16 @@ import json
 from enum import Enum
 from typing import Literal
 
+import pytest
 from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field
 
 from fatebridge.application.tool_catalog import all_catalog
-from fatebridge.core.schema_cache import clear_contract_caches, model_schema
+from fatebridge.core.schema_cache import (
+    clear_contract_caches,
+    model_core_schema_for_json_schema,
+    model_schema,
+)
 
 
 class _SampleEnum(str, Enum):
@@ -170,3 +175,85 @@ def test_all_catalog_schemas_are_valid_draft_2020_12_and_compact() -> None:
 
     assert input_bytes < 400_000, input_bytes
     assert output_bytes < 3_500_000, output_bytes
+
+
+class _TwoFieldDeferred(BaseModel):
+    model_config = ConfigDict(defer_build=True)
+
+    count: int
+    target: "_DeferredTarget"
+
+
+class _NativeDeferred(BaseModel):
+    model_config = ConfigDict(defer_build=True)
+
+    name: str
+    target: "_DeferredTarget"
+
+
+class _FallbackDeferred(BaseModel):
+    model_config = ConfigDict(defer_build=True)
+
+    value: int
+    target: "_DeferredTarget"
+
+
+class _DeferredTarget(BaseModel):
+    label: str
+
+
+def test_model_core_schema_handles_dict_rebuild_return(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pydantic._internal import _model_construction
+
+    assert _TwoFieldDeferred.__pydantic_fields_complete__ is False
+    real_rebuild = _model_construction.rebuild_model_fields
+    calls = 0
+
+    def _dict_only_rebuild(*args: object, **kwargs: object) -> object:
+        nonlocal calls
+        calls += 1
+        result = real_rebuild(*args, **kwargs)  # type: ignore[arg-type]
+        return result[0] if isinstance(result, tuple) else result
+
+    monkeypatch.setattr(_model_construction, "rebuild_model_fields", _dict_only_rebuild)
+
+    schema = model_core_schema_for_json_schema(_TwoFieldDeferred)
+    assert calls == 1
+    assert schema["type"] == "model"
+    assert _TwoFieldDeferred.__pydantic_fields_complete__ is True
+    assert isinstance(_TwoFieldDeferred.__pydantic_fields__, dict)
+    assert _TwoFieldDeferred.__pydantic_complete__ is False
+
+
+def test_model_core_schema_native_deferred_model() -> None:
+    assert _NativeDeferred.__pydantic_fields_complete__ is False
+    schema = model_core_schema_for_json_schema(_NativeDeferred)
+    assert schema["type"] == "model"
+    assert _NativeDeferred.__pydantic_fields_complete__ is True
+    assert _NativeDeferred.__pydantic_complete__ is False
+
+
+def test_model_core_schema_unexpected_rebuild_shape_falls_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pydantic._internal import _model_construction
+
+    assert _FallbackDeferred.__pydantic_fields_complete__ is False
+    real_rebuild = _model_construction.rebuild_model_fields
+    calls = 0
+
+    def _bad_once_rebuild(*args: object, **kwargs: object) -> object:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return ("unexpected", "three", "items")
+        return real_rebuild(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(_model_construction, "rebuild_model_fields", _bad_once_rebuild)
+
+    schema = model_core_schema_for_json_schema(_FallbackDeferred)
+    assert calls >= 2
+    assert schema["type"] == "model"
+    assert _FallbackDeferred.__pydantic_complete__ is True

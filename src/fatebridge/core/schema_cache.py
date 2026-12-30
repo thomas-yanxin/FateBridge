@@ -262,18 +262,25 @@ def model_core_schema_for_json_schema(model: type[BaseModel]) -> CoreSchema:
         ns_resolver = NsResolver(parent_namespace=model.__pydantic_parent_namespace__)
         typevars_map = get_model_typevars_map(model)
         if not model.__pydantic_fields_complete__:
-            model.__pydantic_fields__, model.__pydantic_extra_info__ = (
-                rebuild_model_fields(
-                    model,
-                    config_wrapper=config_wrapper,
-                    ns_resolver=ns_resolver,
-                    typevars_map=typevars_map,
-                )
+            rebuilt = rebuild_model_fields(
+                model,
+                config_wrapper=config_wrapper,
+                ns_resolver=ns_resolver,
+                typevars_map=typevars_map,
             )
+            # Pydantic 2.12 returns dict[str, FieldInfo]; 2.14+ returns (fields, extra_info).
+            if isinstance(rebuilt, dict):
+                model.__pydantic_fields__ = rebuilt
+            elif isinstance(rebuilt, tuple) and len(rebuilt) == 2:
+                model.__pydantic_fields__, model.__pydantic_extra_info__ = rebuilt
+            else:
+                raise TypeError(
+                    f"Unexpected rebuild_model_fields return type: {type(rebuilt).__name__}"
+                )
         gen_schema = GenerateSchema(config_wrapper, ns_resolver, typevars_map)
         schema = gen_schema.generate_schema(model)
         return gen_schema.clean_schema(schema)
-    except (AttributeError, TypeError):
+    except (ImportError, AttributeError, TypeError):
         model.model_rebuild()
         return model.__pydantic_core_schema__
 
