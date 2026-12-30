@@ -617,10 +617,55 @@ def _replace_exact_brace_block(text: str, target: str, token: str) -> str:
     return "".join(out)
 
 
+@lru_cache(maxsize=256)
+def _factor_shared_output_shapes_cached(
+    shape_key: tuple[tuple[tuple[str, str], ...] | None, ...],
+) -> tuple[tuple[dict[str, str] | None, ...], dict[str, str]]:
+    pseudo_records: list[ServiceResult] = [
+        {"output_shape": dict(items)} if items is not None else {}
+        for items in shape_key
+    ]
+    factored, shared = _factor_shared_output_shapes_uncached(pseudo_records)
+    shapes_out = tuple(
+        cast_shape if isinstance((cast_shape := rec.get("output_shape")), dict) else None
+        for rec in factored
+    )
+    return shapes_out, shared
+
+
 def _factor_shared_output_shapes(
     records: list[ServiceResult],
 ) -> tuple[list[ServiceResult], dict[str, str]]:
     """Hoist repeated top-level (#sN) and nested (#mN) output_shape blocks losslessly when bytes shrink."""
+    if not records:
+        return records, {}
+    key_parts: list[tuple[tuple[str, str], ...] | None] = []
+    hashable = True
+    for rec in records:
+        shape = rec.get("output_shape")
+        if isinstance(shape, dict):
+            items = tuple(shape.items())
+            if not all(isinstance(k, str) and isinstance(v, str) for k, v in items):
+                hashable = False
+                break
+            key_parts.append(items)
+        else:
+            key_parts.append(None)
+    if hashable:
+        shapes_out, shared = _factor_shared_output_shapes_cached(tuple(key_parts))
+        factored: list[ServiceResult] = []
+        for rec, new_shape in zip(records, shapes_out, strict=True):
+            copied = dict(rec)
+            if new_shape is not None:
+                copied["output_shape"] = dict(new_shape)
+            factored.append(copied)
+        return factored, dict(shared)
+    return _factor_shared_output_shapes_uncached(records)
+
+
+def _factor_shared_output_shapes_uncached(
+    records: list[ServiceResult],
+) -> tuple[list[ServiceResult], dict[str, str]]:
     if not records:
         return records, {}
 
