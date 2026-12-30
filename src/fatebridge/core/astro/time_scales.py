@@ -87,9 +87,7 @@ def fallback_julian_day_tt(
 
     return TTInstant.from_parts(
         2451545.0,
-        astronomy.Time(
-            UT1Instant.from_value(julian_day_ut1).as_float() - 2451545.0
-        ).tt,
+        astronomy.Time(UT1Instant.from_value(julian_day_ut1).as_float() - 2451545.0).tt,
     )
 
 

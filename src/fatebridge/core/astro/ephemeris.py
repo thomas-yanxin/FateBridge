@@ -410,7 +410,11 @@ def _swisseph_planet_lon_speed_tt(
             trace.finish()
     elif active_batch_trace is None:
         trace.finish()
-    return normalize_angle(longitude), longitude_speed, native_factor_model(body_id, flag)
+    return (
+        normalize_angle(longitude),
+        longitude_speed,
+        native_factor_model(body_id, flag),
+    )
 
 
 @dataclass(frozen=True)

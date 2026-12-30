@@ -97,7 +97,9 @@ def _aa1996_resolution(year: int, term_name: str, timezone_name: str) -> dict[st
         aa1996=True,
         expected_aa1996_key=context[-1][2],
     )
-    receipt = almanac.aa1996_solar.source_receipt()
+    from fatebridge.core import aa1996_solar
+
+    receipt = aa1996_solar.source_receipt()
     if receipt["qualified_solar_term_years"] != list(SOFTWARE_YEARS):
         raise EphemerisSourceError("solar_aa1996_range")
     try:

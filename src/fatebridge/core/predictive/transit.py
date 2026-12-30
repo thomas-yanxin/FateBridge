@@ -743,7 +743,13 @@ def _build_transit_range_scan_impl(
                                 or (r_b == 0.0)
                             ):
                                 t_peak, spd_p = _bisect_target_crossing_with_state(
-                                    body, tgt, t_a, t_b, sidereal=sidereal, fa=r_a, fb=r_b
+                                    body,
+                                    tgt,
+                                    t_a,
+                                    t_b,
+                                    sidereal=sidereal,
+                                    fa=r_a,
+                                    fb=r_b,
                                 )
                                 if not (jd_start <= t_peak <= jd_end):
                                     continue

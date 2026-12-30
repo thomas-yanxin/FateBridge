@@ -7,7 +7,7 @@ import json
 import shlex
 import sys
 from collections.abc import Mapping
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -752,6 +752,7 @@ def run(argv: list[str] | None = None) -> int:
             )
 
         auto_download_flag = getattr(args, "auto_download_ephemeris", None)
+        dl_ctx: AbstractContextManager[None]
         if auto_download_flag is not None:
             from fatebridge.core.ephemeris_download import auto_download_ephemeris
 

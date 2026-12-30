@@ -498,10 +498,7 @@ def _solar_term_as_dict_template(
         result["comparison_policy"] = "retained_nominal_civil_point_v1"
         lower_label, _ = civil_point.nominal_calendar_bracket()
         clock = time_scales.utc_clock(lower_label)
-        if (
-            term.tt_instant is not None
-            and clock.future_leap_seconds_assumed_unchanged
-        ):
+        if term.tt_instant is not None and clock.future_leap_seconds_assumed_unchanged:
             result["assumed_tt_minus_utc_seconds"] = float(
                 (term.tt_instant.days - civil_point.day) * 86400
             )
@@ -818,11 +815,12 @@ def _solar_term_utc_via_swe(
                     "resolved_civil_point": civil_point,
                 }
             )
-            if (
-                len(models) == 1
-                and next(iter(models))
-                not in {"swieph", "jpl", "moshier", analytic_solar.MODEL_ID}
-            ):
+            if len(models) == 1 and next(iter(models)) not in {
+                "swieph",
+                "jpl",
+                "moshier",
+                analytic_solar.MODEL_ID,
+            }:
                 from fatebridge.core import de441_solar
 
                 if models == {de441_solar.MODEL_ID}:

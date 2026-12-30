@@ -25,6 +25,8 @@ from fatebridge.core.bazi.relations import (
 from fatebridge.core.bazi.shensha import timing_shensha
 from fatebridge.core.bazi.strength import ELEMENT_COUNT_WEIGHTS, count_elements
 from fatebridge.core.bazi.timing import (
+    DayunStartResolution,
+    DayunTimeline,
     TimingAnalysis,
     calculate_xiaoyun_pillar,
     calculate_xiaoyun_timeline,
@@ -238,7 +240,7 @@ class BaziTimingEffectsAnalysis:
         longitude: float | None = None,
         solar_time_strategy: str = "apparent",
         zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
-        precomputed_dayun: tuple[Any, Any] | None = None,
+        precomputed_dayun: tuple[DayunStartResolution, DayunTimeline] | None = None,
         include_effects: bool = True,
     ) -> dict[str, Any]:
         """Select active Dayun (or pre-Dayun 小运 + ChildLimit) and compute element effects."""

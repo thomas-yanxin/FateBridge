@@ -19,7 +19,11 @@ from fatebridge.core.bazi.policies import (
     YearBoundaryPolicy,
     ZiHourPolicy,
 )
-from fatebridge.core.bazi.timing import TimingAnalysis
+from fatebridge.core.bazi.timing import (
+    DayunStartResolution,
+    DayunTimeline,
+    TimingAnalysis,
+)
 from fatebridge.core.requests.bazi_timing import (
     LiunianAnalysisRequest,
     LiuriAnalysisRequest,
@@ -73,7 +77,7 @@ def _resolve_active_dayun_context(
     birth_context: BirthComputationContext,
     moment: datetime,
     *,
-    precomputed_dayun: tuple[Any, Any] | None = None,
+    precomputed_dayun: tuple[DayunStartResolution, DayunTimeline] | None = None,
 ) -> tuple[tuple[str, str] | None, Literal["dayun", "xiaoyun"], str | None]:
     normalized = birth_context.normalized_birth_time
     dayun_res = BaziTimingEffectsAnalysis.analyze_dayun_effects(
@@ -487,7 +491,7 @@ def calculate_liuyue_analysis(
         boundary_sensitive_pillars=sensitive_pillars,
         candidate_pillars=candidate_pillars,
     )
-    precomputed_dayun: tuple[Any, Any] | None = None
+    precomputed_dayun: tuple[DayunStartResolution, DayunTimeline] | None = None
     if birth_context.person.gender is not None:
         from fatebridge.utils.birth_input import canonical_gender
 

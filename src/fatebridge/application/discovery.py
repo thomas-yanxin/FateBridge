@@ -627,7 +627,11 @@ def _factor_shared_output_shapes_cached(
     ]
     factored, shared = _factor_shared_output_shapes_uncached(pseudo_records)
     shapes_out = tuple(
-        cast_shape if isinstance((cast_shape := rec.get("output_shape")), dict) else None
+        (
+            cast_shape
+            if isinstance((cast_shape := rec.get("output_shape")), dict)
+            else None
+        )
         for rec in factored
     )
     return shapes_out, shared
