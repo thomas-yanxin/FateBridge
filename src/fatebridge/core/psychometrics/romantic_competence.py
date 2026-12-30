@@ -21,6 +21,7 @@ from fatebridge.core.psychometrics.engine import (
     normalized_mean_100,
     score_likert_scale,
 )
+from fatebridge.utils.data import load_package_json
 
 RomanticDimension = Literal[
     "attachment_security",
@@ -79,217 +80,18 @@ def _item(
     )
 
 
-ROMANTIC_COMPETENCE_ITEMS: tuple[ScaleItem, ...] = (
+ROMANTIC_COMPETENCE_ITEMS: tuple[ScaleItem, ...] = tuple(
     _item(
-        1,
-        "attachment_security",
-        1,
-        "I feel confident that a close partner values our bond even during brief distance.",
-        "即使短暂保持距离，我也相信伴侣依然重视这段关系。",
-    ),
-    _item(
-        2,
-        "intimacy_openness",
-        1,
-        "I feel comfortable sharing my deeper feelings and vulnerabilities with a partner.",
-        "我能够自在地向伴侣分享内心深处的感受与脆弱。",
-    ),
-    _item(
-        3,
-        "communication_repair",
-        1,
-        "After a disagreement, I take constructive steps to reconnect and clarify misunderstandings.",
-        "发生分歧后，我会主动采取建设性方式重新连接并澄清误会。",
-    ),
-    _item(
-        4,
-        "empathy_attunement",
-        1,
-        "I notice subtle shifts in a partner's mood and respond with genuine care.",
-        "我能察觉伴侣情绪的细微变化，并给予真诚的回应与关切。",
-    ),
-    _item(
-        5,
-        "boundary_autonomy",
-        1,
-        "I maintain my own interests and personal standards while being in a committed relationship.",
-        "在亲密关系中，我仍能保持自己的兴趣爱好与个人原则。",
-    ),
-    _item(
-        6,
-        "attachment_security",
-        -1,
-        "I frequently worry that a partner will lose interest or leave me unexpectedly.",
-        "我常担心伴侣会突然失去兴趣或离开我。",
-    ),
-    _item(
-        7,
-        "intimacy_openness",
-        -1,
-        "I prefer to keep emotional distance so I do not become overly dependent.",
-        "我倾向保持情感距离，以免对伴侣产生过度依赖。",
-    ),
-    _item(
-        8,
-        "communication_repair",
-        -1,
-        "During conflict, I tend to shut down or bring up unrelated past grievances.",
-        "在冲突中，我容易冷处理或翻出不相关的旧账。",
-    ),
-    _item(
-        9,
-        "empathy_attunement",
-        -1,
-        "When a partner is upset, I find it hard to understand why they feel that way.",
-        "当伴侣情绪低落时，我很难理解对方为什么会有那样的感受。",
-    ),
-    _item(
-        10,
-        "boundary_autonomy",
-        -1,
-        "I often agree to things I do not want just to keep my partner happy.",
-        "为了迎合伴侣开心，我经常勉强答应自己并不愿意的事。",
-    ),
-    _item(
-        11,
-        "attachment_security",
-        1,
-        "When a partner needs solo time, I feel calm rather than threatened.",
-        "当伴侣需要独处时间时，我能保持平静而不会感到受威胁。",
-    ),
-    _item(
-        12,
-        "intimacy_openness",
-        1,
-        "I welcome emotional closeness and mutual reliance in romantic relationships.",
-        "我在恋爱关系中乐于接纳情感亲近与彼此依靠。",
-    ),
-    _item(
-        13,
-        "communication_repair",
-        1,
-        "I can express dissatisfaction using calm, specific statements rather than blame.",
-        "我能用平静、具体的表达说明不满，而不是一味指责。",
-    ),
-    _item(
-        14,
-        "empathy_attunement",
-        1,
-        "I listen carefully to understand my partner's perspective before defending my own.",
-        "在替自己辩解之前，我会先认真倾听并理解伴侣的视角。",
-    ),
-    _item(
-        15,
-        "boundary_autonomy",
-        1,
-        "I can say no kindly and clearly when a partner's request crosses my limits.",
-        "当伴侣的要求超出我的底线时，我能温和而清晰地说不。",
-    ),
-    _item(
-        16,
-        "attachment_security",
-        -1,
-        "Delayed replies from a partner easily trigger anxious worst-case thoughts for me.",
-        "伴侣回复消息稍慢，就容易让我产生焦虑和最坏的猜测。",
-    ),
-    _item(
-        17,
-        "intimacy_openness",
-        -1,
-        "I feel uneasy when a relationship starts becoming deeply intimate or serious.",
-        "当一段关系变得非常亲密或认真时，我会感到不自在。",
-    ),
-    _item(
-        18,
-        "communication_repair",
-        -1,
-        "Unresolved arguments often linger between us because neither of us addresses them directly.",
-        "未解决的争执常常持续搁置，因为我习惯回避直接沟通。",
-    ),
-    _item(
-        19,
-        "empathy_attunement",
-        -1,
-        "I often dismiss a partner's distress as an overreaction instead of validating it.",
-        "我常把伴侣的困扰看作小题大做，而忽略去共情和确认其感受。",
-    ),
-    _item(
-        20,
-        "boundary_autonomy",
-        -1,
-        "My daily mood and sense of self-worth depend almost entirely on my partner's approval.",
-        "我每天的心情和自我价值感几乎完全取决于伴侣的认可。",
-    ),
-    _item(
-        21,
-        "attachment_security",
-        1,
-        "I trust that small misunderstandings do not mean a relationship is falling apart.",
-        "我相信小的误会并不意味着整段关系正在破裂。",
-    ),
-    _item(
-        22,
-        "intimacy_openness",
-        1,
-        "I openly ask for affection, support, or reassurance when I genuinely need it.",
-        "当我真正需要关爱、支持或安抚时，我能坦诚地向伴侣提出。",
-    ),
-    _item(
-        23,
-        "communication_repair",
-        1,
-        "I am willing to apologize sincerely when my actions hurt my partner.",
-        "当我的行为伤害到伴侣时，我愿意真诚道歉并承担责任。",
-    ),
-    _item(
-        24,
-        "empathy_attunement",
-        1,
-        "I adapt my communication tone thoughtfully to match what my partner can receive.",
-        "我会体贴地调整沟通语气，使之符合伴侣当下的承受与接受状态。",
-    ),
-    _item(
-        25,
-        "boundary_autonomy",
-        1,
-        "I respect my partner's independent friendships and personal space without resentment.",
-        "我能尊重伴侣独立的社交圈和个人空间，而不会心生怨怼。",
-    ),
-    _item(
-        26,
-        "attachment_security",
-        -1,
-        "I feel a constant need to test or seek repeated proof of my partner's commitment.",
-        "我总觉得需要不断试探或反复确认伴侣的承诺。",
-    ),
-    _item(
-        27,
-        "intimacy_openness",
-        -1,
-        "I rarely talk about personal struggles with a partner, preferring to handle everything alone.",
-        "我极少向伴侣倾诉个人困扰，更习惯独自扛下所有事情。",
-    ),
-    _item(
-        28,
-        "communication_repair",
-        -1,
-        "Once upset in an argument, I say harsh things I later regret.",
-        "在争吵情绪上来时，我会说出事后让自己后悔的伤人话。",
-    ),
-    _item(
-        29,
-        "empathy_attunement",
-        -1,
-        "I tend to focus strictly on my own goals during shared decisions, overlooking my partner's feelings.",
-        "在做共同决定时，我往往只盯着自己的目标而忽略伴侣感受。",
-    ),
-    _item(
-        30,
-        "boundary_autonomy",
-        -1,
-        "I feel responsible for fixing every negative emotion my partner experiences.",
-        "我觉得自己有责任去平复或解决伴侣经历的每一种负面情绪。",
-    ),
+        cast(int, row["item_id"]),
+        cast(RomanticDimension, row["dimension"]),
+        cast(Keying, row["keying"]),
+        cast(str, row["text"]),
+        cast(str, row["gloss_zh"]),
+    )
+    for row in cast(
+        list[dict[str, object]],
+        load_package_json("psychometrics", "romantic_competence_items.json"),
+    )
 )
 
 ITEMS_BY_ID: dict[int, ScaleItem] = {

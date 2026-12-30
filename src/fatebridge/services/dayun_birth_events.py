@@ -14,7 +14,6 @@ from dateutil.relativedelta import relativedelta
 from typing_extensions import NotRequired
 
 from fatebridge.core.almanac import SolarTerm, localize_datetime
-from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.policies import ZiHourPolicy
 from fatebridge.core.bazi.timing import DEFAULT_DAYUN_PERIODS, TimingAnalysis
 from fatebridge.core.solar_time import NormalizedBirthTime, rebase_birth_clock
@@ -24,6 +23,7 @@ from fatebridge.services.birth_time_events import (
     NatalEventPayload,
     NatalEventProbe,
     UnresolvedBirthEvent,
+    evaluate_event_probe_records,
 )
 from fatebridge.utils.civil_clock import (
     CivilClockFold,
@@ -163,6 +163,62 @@ class FutureClockScan(TypedDict):
     scan_step_seconds: NotRequired[int]
 
 
+def _append_inverse_gap_event(
+    cell: DayunWallCell,
+    gap: CivilClockGap | CivilClockFold,
+    index: int,
+    *,
+    seen: set[tuple[datetime, datetime, datetime, int, datetime]],
+    events: list[BirthEventRecord],
+    name_template: str,
+    extra_source: dict[str, str] | None = None,
+) -> None:
+    fold = gap.offset_after_seconds < gap.offset_before_seconds
+    change_name = "fold" if fold else "gap"
+    for target in TimingAnalysis._dayun_wall_year_preimages(gap.upper_wall, index * 10):
+        bracket = cell.inverse(target)
+        if bracket is None:
+            continue
+        lower, upper = bracket
+        key = (lower, upper, gap.instant_utc, index, target)
+        if key in seen:
+            continue
+        seen.add(key)
+        source: dict[str, str] = {
+            "policy": "three_days_one_year_calendar_v1",
+            "direction": "forward" if cell.is_forward else "backward",
+            "reference_jie": cell.reference_term.name,
+            "reference_at_utc": cell.reference_timestamp,
+            f"future_{change_name}_at_utc": gap.instant_utc.isoformat(),
+            f"future_{change_name}_start_wall": gap.lower_wall.isoformat(),
+            f"future_{change_name}_end_wall": gap.upper_wall.isoformat(),
+            "offset_before_seconds": str(gap.offset_before_seconds),
+            "offset_after_seconds": str(gap.offset_after_seconds),
+            "decade_boundary_index": str(index),
+            "inverse_initial_wall": target.isoformat(),
+        }
+        if extra_source:
+            source.update(extra_source)
+        source["precision_scope"] = "computed_calendar_inverse_not_physical_error_bound"
+        events.append(
+            {
+                "kind": (
+                    "dayun_future_civil_fold_end"
+                    if fold
+                    else "dayun_future_civil_gap_end"
+                ),
+                "name": name_template.format(
+                    index=index, label="回拨" if fold else "跳时"
+                ),
+                "lower_utc": lower.isoformat(),
+                "upper_utc": upper.isoformat(),
+                "at_utc": upper.isoformat(),
+                "bracket_width_seconds": (upper - lower).total_seconds(),
+                "source": source,
+            }
+        )
+
+
 def collect_future_dayun_gap_events(
     template: NormalizedBirthTime,
     analysis_moment: datetime | None,
@@ -206,7 +262,7 @@ def collect_future_dayun_gap_events(
         return [], [], scan, ()
     events: list[BirthEventRecord] = []
     unresolved: list[UnresolvedBirthEvent] = []
-    seen = set()
+    seen: set[tuple[datetime, datetime, datetime, int, datetime]] = set()
     changes: tuple[CivilClockGap | CivilClockFold, ...] = (*gaps, *folds)
     for cell in cells:
         if not cell.is_affine:
@@ -219,51 +275,15 @@ def collect_future_dayun_gap_events(
             )
             continue
         for gap in changes:
-            fold = gap.offset_after_seconds < gap.offset_before_seconds
-            change_name = "fold" if fold else "gap"
             for index in range(DEFAULT_DAYUN_PERIODS + 1):
-                targets = TimingAnalysis._dayun_wall_year_preimages(
-                    gap.upper_wall, index * 10
+                _append_inverse_gap_event(
+                    cell,
+                    gap,
+                    index,
+                    seen=seen,
+                    events=events,
+                    name_template="第{index}个十年边界的未来{label}结束逆像",
                 )
-                for target in targets:
-                    bracket = cell.inverse(target)
-                    if bracket is None:
-                        continue
-                    lower, upper = bracket
-                    key = (lower, upper, gap.instant_utc, index, target)
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    events.append(
-                        {
-                            "kind": (
-                                "dayun_future_civil_fold_end"
-                                if fold
-                                else "dayun_future_civil_gap_end"
-                            ),
-                            "name": f"第{index}个十年边界的未来{'回拨' if fold else '跳时'}结束逆像",
-                            "lower_utc": lower.isoformat(),
-                            "upper_utc": upper.isoformat(),
-                            "at_utc": upper.isoformat(),
-                            "bracket_width_seconds": (upper - lower).total_seconds(),
-                            "source": {
-                                "policy": "three_days_one_year_calendar_v1",
-                                "direction": (
-                                    "forward" if cell.is_forward else "backward"
-                                ),
-                                "reference_jie": cell.reference_term.name,
-                                "reference_at_utc": cell.reference_timestamp,
-                                f"future_{change_name}_at_utc": gap.instant_utc.isoformat(),
-                                f"future_{change_name}_start_wall": gap.lower_wall.isoformat(),
-                                f"future_{change_name}_end_wall": gap.upper_wall.isoformat(),
-                                "offset_before_seconds": str(gap.offset_before_seconds),
-                                "offset_after_seconds": str(gap.offset_after_seconds),
-                                "decade_boundary_index": str(index),
-                                "inverse_initial_wall": target.isoformat(),
-                                "precision_scope": "computed_calendar_inverse_not_physical_error_bound",
-                            },
-                        }
-                    )
     return events, unresolved, scan, gaps
 
 
@@ -479,7 +499,7 @@ def collect_dayun_boundary_clock_events(
     events: list[BirthEventRecord] = []
     unresolved: list[UnresolvedBirthEvent] = []
     windows: list[BoundaryClockWindow] = []
-    seen = set()
+    seen: set[tuple[datetime, datetime, datetime, int, datetime]] = set()
     for cell in cells:
         if not cell.is_affine:
             unresolved.append(
@@ -522,42 +542,17 @@ def collect_dayun_boundary_clock_events(
                 )
             )
             for gap in gaps:
-                for target in TimingAnalysis._dayun_wall_year_preimages(
-                    gap.upper_wall, index * 10
-                ):
-                    bracket = cell.inverse(target)
-                    if bracket is None:
-                        continue
-                    lower, upper = bracket
-                    key = (lower, upper, gap.instant_utc, index, target)
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    events.append(
-                        dict(
-                            kind="dayun_future_civil_gap_end",
-                            name=f"第{index}个十年边界墙钟范围的跳时结束逆像",
-                            lower_utc=lower.isoformat(),
-                            upper_utc=upper.isoformat(),
-                            at_utc=upper.isoformat(),
-                            bracket_width_seconds=(upper - lower).total_seconds(),
-                            source=dict(
-                                policy="three_days_one_year_calendar_v1",
-                                direction="forward" if cell.is_forward else "backward",
-                                reference_jie=cell.reference_term.name,
-                                reference_at_utc=cell.reference_timestamp,
-                                future_gap_at_utc=gap.instant_utc.isoformat(),
-                                future_gap_start_wall=gap.lower_wall.isoformat(),
-                                future_gap_end_wall=gap.upper_wall.isoformat(),
-                                offset_before_seconds=str(gap.offset_before_seconds),
-                                offset_after_seconds=str(gap.offset_after_seconds),
-                                decade_boundary_index=str(index),
-                                inverse_initial_wall=target.isoformat(),
-                                scan_basis="projected_boundary_wall_image_independent_of_analysis_context",
-                                precision_scope="computed_calendar_inverse_not_physical_error_bound",
-                            ),
-                        )
-                    )
+                _append_inverse_gap_event(
+                    cell,
+                    gap,
+                    index,
+                    seen=seen,
+                    events=events,
+                    name_template="第{index}个十年边界墙钟范围的{label}结束逆像",
+                    extra_source={
+                        "scan_basis": "projected_boundary_wall_image_independent_of_analysis_context",
+                    },
+                )
     return (
         events,
         unresolved,
@@ -595,63 +590,17 @@ class DayunBirthEventAssessment:
     probes: tuple[NatalEventProbe, ...]
 
 
-def collect_dayun_birth_event_probes(
-    template: NormalizedBirthTime,
-    start: datetime,
-    end: datetime,
+def _collect_nominal_month_carry_events(
+    low: datetime,
+    high: datetime,
     gender: str | None,
-    *,
-    natal_events: NatalEventPayload,
-    analysis_moment: datetime | None = None,
-    known_clocks: Mapping[datetime, NormalizedBirthTime] | None = None,
-    zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
-) -> DayunBirthEventAssessment:
-    """Probe the selected Jie carry points and the inverse images of Dayun boundaries."""
-    low, high = utc_instant(start), utc_instant(end)
-    if high < low or high - low > timedelta(minutes=240):
-        raise ValueError("大运出生事件需要顺序明确且不超过240分钟的实际范围")
-    clocks = dict(known_clocks or {})
+    template: NormalizedBirthTime,
+    cuts: set[datetime],
+    events: list[BirthEventRecord],
+    clock_at: BirthClockAtInstant,
+) -> None:
     low_day = utc_calendar(low).julian_day_exact()
     high_day = utc_calendar(high).julian_day_exact()
-
-    def clock_at(at: datetime) -> NormalizedBirthTime:
-        if at not in clocks:
-            clocks[at] = rebase_birth_clock(template, at)
-        return clocks[at]
-
-    cuts = {low}
-    jie_guards = set()
-    events: list[BirthEventRecord] = []
-    birth_zone = parse_timezone_name(template.timezone)
-    clock_cuts, _ = birth_civil_clock_cuts(birth_zone, low, high, boundary="date")
-    clock_scope = (
-        "fixed_offset_civil_clock_microsecond"
-        if isinstance(birth_zone, timezone)
-        else "loaded_civil_clock_integer_utc_second"
-    )
-    for at, _ in clock_cuts:
-        cuts.add(at)
-        events.append(
-            {
-                "kind": "dayun_civil_clock",
-                "name": "大运原始民用日期或偏移变更",
-                "lower_utc": at.isoformat(),
-                "upper_utc": at.isoformat(),
-                "at_utc": at.isoformat(),
-                "bracket_width_seconds": 0.0,
-                "source": {
-                    "timezone": template.timezone,
-                    "precision_scope": clock_scope,
-                },
-            }
-        )
-    for event in natal_events.get("events", []):
-        if event["kind"] == "jie":
-            for boundary in {event["lower_utc"], event["upper_utc"]}:
-                at = utc_instant(datetime.fromisoformat(boundary))
-                if low <= at <= high:
-                    cuts.add(at)
-                    jie_guards.add(at)
     ordered = sorted(cuts | {high})
     intervals = list(zip(ordered, ordered[1:])) or [(low, high)]
     seen = set()
@@ -711,6 +660,66 @@ def collect_dayun_birth_event_probes(
                     },
                 }
             )
+
+
+def collect_dayun_birth_event_probes(
+    template: NormalizedBirthTime,
+    start: datetime,
+    end: datetime,
+    gender: str | None,
+    *,
+    natal_events: NatalEventPayload,
+    analysis_moment: datetime | None = None,
+    known_clocks: Mapping[datetime, NormalizedBirthTime] | None = None,
+    zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
+) -> DayunBirthEventAssessment:
+    """Probe the selected Jie carry points and the inverse images of Dayun boundaries."""
+    low, high = utc_instant(start), utc_instant(end)
+    if high < low or high - low > timedelta(minutes=240):
+        raise ValueError("大运出生事件需要顺序明确且不超过240分钟的实际范围")
+    clocks = dict(known_clocks or {})
+
+    def clock_at(at: datetime) -> NormalizedBirthTime:
+        if at not in clocks:
+            clocks[at] = rebase_birth_clock(template, at)
+        return clocks[at]
+
+    cuts = {low}
+    jie_guards = set()
+    events: list[BirthEventRecord] = []
+    birth_zone = parse_timezone_name(template.timezone)
+    clock_cuts, _ = birth_civil_clock_cuts(birth_zone, low, high, boundary="date")
+    clock_scope = (
+        "fixed_offset_civil_clock_microsecond"
+        if isinstance(birth_zone, timezone)
+        else "loaded_civil_clock_integer_utc_second"
+    )
+    for at, _ in clock_cuts:
+        cuts.add(at)
+        events.append(
+            {
+                "kind": "dayun_civil_clock",
+                "name": "大运原始民用日期或偏移变更",
+                "lower_utc": at.isoformat(),
+                "upper_utc": at.isoformat(),
+                "at_utc": at.isoformat(),
+                "bracket_width_seconds": 0.0,
+                "source": {
+                    "timezone": template.timezone,
+                    "precision_scope": clock_scope,
+                },
+            }
+        )
+    for event in natal_events.get("events", []):
+        if event["kind"] == "jie":
+            for boundary in {event["lower_utc"], event["upper_utc"]}:
+                at = utc_instant(datetime.fromisoformat(boundary))
+                if low <= at <= high:
+                    cuts.add(at)
+                    jie_guards.add(at)
+    _collect_nominal_month_carry_events(
+        low, high, gender, template, cuts, events, clock_at
+    )
     future_cuts = cuts | {datetime.fromisoformat(e["at_utc"]) for e in events}
     cells = build_dayun_wall_cells(
         template.timezone, gender, future_cuts, high, clock_at
@@ -741,25 +750,9 @@ def collect_dayun_birth_event_probes(
             probe = at + timedelta(microseconds=displacement)
             if low <= probe <= high:
                 instants.add(probe)
-    probes = []
-    records: list[BirthEventProbeRecord] = []
-    for instant in sorted(instants):
-        normalized = clock_at(instant)
-        pillars = BaZiCalendar.get_four_pillars(
-            normalized.corrected_datetime,
-            timezone_name=template.timezone,
-            civil_datetime=normalized.input_datetime,
-            zi_hour_policy=zi_hour_policy,
-        )
-        probes.append(NatalEventProbe(normalized=normalized, pillars=pillars))
-        records.append(
-            {
-                "instant_utc": instant.isoformat(),
-                "civil_datetime": normalized.input_datetime.isoformat(),
-                "corrected_clock_datetime": normalized.corrected_datetime.isoformat(),
-                "pillars": {k: "".join(v) for k, v in pillars.items()},
-            }
-        )
+    probes, records = evaluate_event_probe_records(
+        sorted(instants), clock_at, template.timezone, zi_hour_policy
+    )
     return DayunBirthEventAssessment(
         payload={
             "method_id": "dayun_all_boundary_gap_and_analysis_probes_v4",

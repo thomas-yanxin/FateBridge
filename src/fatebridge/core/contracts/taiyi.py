@@ -21,7 +21,63 @@ from fatebridge.core.contracts.common import (
 from fatebridge.core.receipt_models import Object, RunMetadata
 
 
-class TaiyiCivilClockResolution(PartialOutput):
+class _Scoped(PartialOutput):
+    scope: str | None = None
+
+
+class _SourceScoped(_Scoped):
+    source: str | None = None
+
+
+class _StatusScoped(_Scoped):
+    status: str | None = None
+    reason: str | None = None
+
+
+class _CalendarCore(_Scoped):
+    provider: str | None = None
+    civil_date: str | None = None
+    year: int | None = None
+    month: int | None = None
+    day: int | None = None
+    is_leap_month: bool | None = None
+    display: str | None = None
+
+
+class _RulesetBase(PartialOutput):
+    id: str | None = None
+    version: str | None = None
+    author: str | None = None
+    classical_author: str | None = None
+
+
+class _RulesetAccepted(_RulesetBase):
+    classical_acceptance_passed: bool | None = None
+
+
+class _RulesetMeta(_SourceScoped):
+    ruleset_id: str | None = None
+    version: str | None = None
+
+
+class _OriginBase(_SourceScoped):
+    winter_clock: str | None = None
+    winter_day_ganzhi: str | None = None
+    winter_anchor_utc: str | None = None
+    winter_anchor_provider: str | None = None
+    origin_effective_date: str | None = None
+    target_effective_date: str | None = None
+    target_day_ganzhi: str | None = None
+    accumulation: int | None = None
+    day_boundary: str | None = None
+
+
+class _ComparisonScoped(_StatusScoped):
+    source_comparison_source: str | None = None
+    source_comparison_scope: str | None = None
+
+
+class TaiyiCivilClockResolution(_Scoped):
     method: str | None = None
     timezone: str | None = None
     wall_datetime: str | None = None
@@ -30,21 +86,12 @@ class TaiyiCivilClockResolution(PartialOutput):
     fold: int | None = Field(default=None, ge=0, le=1)
     instant_utc: str | None = None
     timezone_rules: dict[str, str] | None = None
-    scope: str | None = None
 
 
-class TaiyiCivilLunarCalendar(PartialOutput):
-    civil_date: str | None = None
-    year: int | None = None
-    month: int | None = None
-    day: int | None = None
-    is_leap_month: bool | None = None
-    display: str | None = None
+class TaiyiCivilLunarCalendar(_CalendarCore):
     clock_basis: str | None = None
-    provider: str | None = None
     conversion_source: dict[str, JsonValue] | None = None
     conversion_source_status: str | None = None
-    scope: str | None = None
 
 
 class TaiyiHistoricalLeapHypothesis(PartialOutput):
@@ -52,22 +99,20 @@ class TaiyiHistoricalLeapHypothesis(PartialOutput):
     leap_month: int | None = None
 
 
-class TaiyiHistoricalCalendarDisagreement(PartialOutput):
+class TaiyiHistoricalCalendarDisagreement(_Scoped):
     id: str | None = None
     year: int | None = None
     printed_leap_month: int | None = None
     alternative_hypotheses: list[TaiyiHistoricalLeapHypothesis] | None = None
     adjudicated: Literal[False] | None = None
     affects_selected_year: bool | None = None
-    scope: str | None = None
 
 
-class TaiyiHistoricalYearCalendar(PartialOutput):
+class TaiyiHistoricalYearCalendar(_CalendarCore):
     profile_id: str | None = None
     year_label_basis: str | None = None
     source_disagreements: list[TaiyiHistoricalCalendarDisagreement] | None = None
     calendar_algorithm_identity_adjudicated: Literal[False] | None = None
-    provider: str | None = None
     calendar_title: str | None = None
     calendar_authors: str | None = None
     calendar_edition: str | None = None
@@ -75,11 +120,6 @@ class TaiyiHistoricalYearCalendar(PartialOutput):
     calendar_tradition: str | None = None
     supported_start: str | None = None
     supported_end_exclusive: str | None = None
-    civil_date: str | None = None
-    year: int | None = None
-    month: int | None = None
-    day: int | None = None
-    is_leap_month: bool | None = None
     year_ganzhi: str | None = None
     day_ganzhi: str | None = None
     weekday_sunday_zero: int | None = None
@@ -94,13 +134,11 @@ class TaiyiHistoricalYearCalendar(PartialOutput):
     next_year_start_gregorian: str | None = None
     source_pdf_page: int | None = None
     source_printed_page: int | None = None
-    display: str | None = None
     counter_policy: str | None = None
     date_basis: str | None = None
-    scope: str | None = None
 
 
-class TaiyiHistoricalReference(PartialOutput):
+class TaiyiHistoricalReference(_Scoped):
     case_id: str | None = None
     source_date: str | None = None
     western_source_date: str | None = None
@@ -120,10 +158,9 @@ class TaiyiHistoricalReference(PartialOutput):
     source_hour_branch: str | None = None
     actual_hour_branch: str | None = None
     hour_branch_matches: bool | None = None
-    scope: str | None = None
 
 
-class TaiyiMonthCalendarReference(PartialOutput):
+class TaiyiMonthCalendarReference(_Scoped):
     source_label: str | None = None
     source_calendar_basis: str | None = None
     comparison_hypothesis: str | None = None
@@ -141,12 +178,10 @@ class TaiyiMonthCalendarReference(PartialOutput):
     source_shortcut_count: int | None = None
     actual_shortcut_count: int | None = None
     counter_matches: bool | None = None
-    scope: str | None = None
 
 
-class TaiyiMonthOrigin(PartialOutput):
+class TaiyiMonthOrigin(_SourceScoped):
     profile: str | None = None
-    source: str | None = None
     cycle_year: int | None = None
     counted_year: int | None = None
     counted_year_basis: str | None = None
@@ -179,32 +214,23 @@ class TaiyiMonthOrigin(PartialOutput):
     palace_month_number: int | None = None
     source_chart_ju_unadjudicated: int | None = None
     calendar_reference: TaiyiMonthCalendarReference | None = None
-    scope: str | None = None
 
 
-class TaiyiDayOrigin(PartialOutput):
-    source: str | None = None
-    winter_clock: str | None = None
-    winter_day_ganzhi: str | None = None
-    winter_anchor_utc: str | None = None
-    winter_anchor_provider: str | None = None
-    origin_effective_date: str | None = None
-    target_effective_date: str | None = None
-    target_day_ganzhi: str | None = None
-    accumulation: int | None = None
-    day_boundary: str | None = None
+class TaiyiDayOrigin(_OriginBase):
     same_day_jiazi_included: bool | None = None
     same_day_selection_adjudicated: bool | None = None
     alternative_strict_previous_count: int | None = None
-    scope: str | None = None
 
 
-class TaiyiSourceComparison(PartialOutput):
+class TaiyiEvidenceFact(PartialOutput):
+    field: str | None = None
+    value: str | int | None = None
+
+
+class TaiyiSourceComparison(_SourceScoped):
     field: str | None = None
     source_value: str | int | None = None
     rule_derived_value: str | int | None = None
-    scope: str | None = None
-    source: str | None = None
 
 
 class TaiyiTenCandidate(PartialOutput):
@@ -239,39 +265,24 @@ class TaiyiTenRecord(PartialOutput):
     rule_evidence: TaiyiTenRuleEvidence | None = None
 
 
-class TaiyiTenJing(PartialOutput):
+class TaiyiTenJing(_RulesetMeta):
     status: str | None = None
     accumulation: int | None = None
     yin: bool | None = None
     records: dict[str, TaiyiTenRecord] | None = None
-    source: str | None = None
-    ruleset_id: str | None = None
-    version: str | None = None
     author: str | None = None
     classical_author: str | None = None
     classical_acceptance_passed: bool | None = None
-    scope: str | None = None
 
 
-class TaiyiHourOrigin(PartialOutput):
-    source: str | None = None
-    winter_clock: str | None = None
-    winter_anchor_utc: str | None = None
-    winter_anchor_provider: str | None = None
+class TaiyiHourOrigin(_OriginBase):
     winter_effective_date: str | None = None
-    winter_day_ganzhi: str | None = None
-    origin_effective_date: str | None = None
     origin_day_ganzhi: str | None = None
     origin_clock: str | None = None
     origin_day_selection: str | None = None
-    target_effective_date: str | None = None
-    target_day_ganzhi: str | None = None
     day_number: int | None = None
     hour_number: int | None = None
-    accumulation: int | None = None
     gate_cycle_counter: int | None = None
-    day_boundary: str | None = None
-    scope: str | None = None
 
 
 class TaiyiGateCounter(PartialOutput):
@@ -328,30 +339,20 @@ class TaiyiGateFrame(PartialOutput):
     three_gates: TaiyiGateAssessment | None = None
 
 
-class TaiyiGateRuleset(PartialOutput):
+class TaiyiGateRuleset(_RulesetAccepted):
     sector_rule_id: str | None = None
     sector_sources: list[str] | None = None
-    id: str | None = None
-    version: str | None = None
-    author: str | None = None
-    classical_author: str | None = None
     sources: list[str] | None = None
     classical_conformance: str | None = None
-    classical_acceptance_passed: bool | None = None
     open_issues: list[str] | None = None
 
 
-class TaiyiGates(PartialOutput):
+class TaiyiGates(_ComparisonScoped):
     source_comparisons: list[TaiyiSourceComparison] | None = None
     source_counter_alternatives: list[TaiyiGateCounter] | None = None
-    source_comparison_source: str | None = None
-    source_comparison_scope: str | None = None
-    status: str | None = None
-    reason: str | None = None
     ruleset: TaiyiGateRuleset | None = None
     calculation_mode: str | None = None
     selected_profile: str | None = None
-    scope: str | None = None
     counter: TaiyiGateCounter | None = None
     moving_frame: TaiyiGateFrame | None = None
     old_open_frames: dict[str, TaiyiGateFrame] | None = None
@@ -373,26 +374,17 @@ class TaiyiDeterminateSourceDifference(PartialOutput):
     rule_derived_value: int | None = None
 
 
-class TaiyiDeterminate(PartialOutput):
+class TaiyiDeterminate(_ComparisonScoped):
     source_disagreements: list[TaiyiDeterminateSourceDifference] | None = None
-    source_comparison_source: str | None = None
-    source_comparison_scope: str | None = None
-    status: str | None = None
-    reason: str | None = None
     marker: str | None = None
     count: int | None = None
     general: int | None = None
     vice_general: int | None = None
     rotation: TaiyiDeterminateRotation | None = None
     source: str | None = None
-    scope: str | None = None
 
 
-class TaiyiConditionSource(PartialOutput):
-    id: str | None = None
-    version: str | None = None
-    author: str | None = None
-    classical_author: str | None = None
+class TaiyiConditionSource(_RulesetBase):
     source: str | None = None
     conformance: str | None = None
     relation_profile: str | None = None
@@ -440,13 +432,12 @@ class TaiyiThreeGates(TaiyiGateAssessment):
     pass
 
 
-class TaiyiConditionAssessment(PartialOutput):
+class TaiyiConditionAssessment(_Scoped):
     ruleset: TaiyiConditionSource | None = None
     five_generals: TaiyiFiveGenerals | None = None
     three_gates: TaiyiThreeGates | None = None
     menju_jiangfa: bool | None = None
     adjudication: str | None = None
-    scope: str | None = None
 
 
 class TaiyiLongEpoch(PartialOutput):
@@ -481,14 +472,9 @@ class TaiyiLongMarker(PartialOutput):
     table_yuan: str | None = None
 
 
-class TaiyiLongRuleset(PartialOutput):
-    id: str | None = None
-    version: str | None = None
-    author: str | None = None
-    classical_author: str | None = None
+class TaiyiLongRuleset(_RulesetAccepted):
     source: str | None = None
     classical_conformance: str | None = None
-    classical_acceptance_passed: bool | None = None
 
 
 class TaiyiLongCycles(PartialOutput):
@@ -504,22 +490,16 @@ class TaiyiLongCycles(PartialOutput):
     unresolved: list[str] | None = None
 
 
-class TaiyiLongSummary(PartialOutput):
+class TaiyiLongSummary(_SourceScoped):
+    ruleset_id: str | None = None
     status: str | None = None
     time_granularity: str | None = None
     year: int | None = None
-    ruleset_id: str | None = None
-    source: str | None = None
     positions: dict[str, str] | None = None
     table_disagreements: list[str] | None = None
-    scope: str | None = None
 
 
-class TaiyiShijiRuleset(PartialOutput):
-    id: str | None = None
-    version: str | None = None
-    author: str | None = None
-    classical_author: str | None = None
+class TaiyiShijiRuleset(_RulesetBase):
     source: str | None = None
     corroboration: str | None = None
 
@@ -539,15 +519,12 @@ class TaiyiYinShijiVariant(PartialOutput):
     source: str | None = None
 
 
-class TaiyiShijiDerivation(PartialOutput):
+class TaiyiShijiDerivation(_StatusScoped):
     ruleset: TaiyiShijiRuleset | None = None
     shiji_profile: str | None = None
     requested_shiji_profile: str | None = None
     selected_source: str | None = None
     guest_count_basis: str | None = None
-    status: str | None = None
-    reason: str | None = None
-    scope: str | None = None
     wenchang: str | None = None
     jishen: str | None = None
     earth_anchor: str | None = None
@@ -569,10 +546,7 @@ class TaiyiCounterGroup(PartialOutput):
     size: int | None = None
 
 
-class TaiyiCounterCycles(PartialOutput):
-    ruleset_id: str | None = None
-    version: str | None = None
-    source: str | None = None
+class TaiyiCounterCycles(_RulesetMeta):
     paths_relative_to: str | None = None
     counter_path: str | None = None
     actual_ju_path: str | None = None
@@ -585,7 +559,6 @@ class TaiyiCounterCycles(PartialOutput):
     yuan72: TaiyiCounterGroup | None = None
     actual_kook_number: int | None = None
     calendar_ganzhi_alignment: str | None = None
-    scope: str | None = None
 
 
 class TaiyiCore(PartialOutput):
@@ -633,17 +606,12 @@ class TaiyiPalace(PartialOutput):
     palace: str | None = None
 
 
-class TaiyiRuleset(PartialOutput):
-    id: str | None = None
-    version: str | None = None
-    author: str | None = None
-    classical_author: str | None = None
+class TaiyiRuleset(_RulesetAccepted):
     source_title: str | None = None
     source_kind: str | None = None
     sources: dict[str, str] | None = None
     time_granularity: str | None = None
     classical_conformance: str | None = None
-    classical_acceptance_passed: bool | None = None
     unresolved: list[str] | None = None
 
 
@@ -699,24 +667,17 @@ class TaiyiCalendarRules(PartialOutput):
     pillars_role: str | None = None
 
 
-class TaiyiEvidenceFact(PartialOutput):
-    field: str | None = None
-    value: str | int | None = None
-
-
-class TaiyiPattern(PartialOutput):
+class TaiyiPattern(_SourceScoped):
     name: str | None = None
     subject: str | None = None
     variant: str | None = None
     basis: list[TaiyiEvidenceFact] | None = None
     traditional_meaning: str | None = None
-    source: str | None = None
     supplementary_sources: list[str] | None = None
     relation_profile: str | None = None
-    scope: str | None = None
 
 
-class TaiyiWinterOriginSelection(PartialOutput):
+class TaiyiWinterOriginSelection(_Scoped):
     policy_id: str | None = None
     selection_switch_basis: str | None = None
     selected_winter_utc: str | None = None
@@ -725,7 +686,6 @@ class TaiyiWinterOriginSelection(PartialOutput):
     clock_basis: str | None = None
     classical_source_scope: str | None = None
     classical_activation_adjudicated: bool | None = None
-    scope: str | None = None
 
 
 class Taiyi(PartialOutput):

@@ -6,7 +6,7 @@ import re
 import pytest
 
 import fatebridge
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.transports.http_runtime import API_KEY_EXEMPT_PATHS
 from fatebridge.utils.runtime import (
     get_api_host,

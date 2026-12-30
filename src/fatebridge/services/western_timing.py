@@ -228,21 +228,17 @@ def _matched_transit_hits(
     return hits
 
 
-def _run_transit_window_tool(
+def _resolve_transit_window_endpoints(
     *,
     birth_year: int,
     birth_month: int,
     birth_day: int,
     birth_time_window: list[str] | None,
-    birth_time_unknown: bool = False,
     birth_timezone: str | None,
-    birth_longitude: float | None,
-    birth_latitude: float | None,
     birth_utc_offset: str | None,
     birth_place: str | None,
-    name: str | None,
-    common_kwargs: dict[str, Any],
-) -> dict[str, object]:
+) -> tuple[str, list[datetime], bool]:
+    """Resolve endpoint civil datetimes, timezone name, and exact-window flag."""
     if birth_time_window is not None:
         pts = sample_window_times(
             birth_time_window[0], birth_time_window[1], step_minutes=1440
@@ -300,6 +296,61 @@ def _run_transit_window_tool(
     is_exact = birth_time_window is not None and (
         birth_time_window[0] == birth_time_window[1] and len(endpoints) == 1
     )
+    return tz_name, endpoints, is_exact
+
+
+def _merge_transit_window_hits(
+    out: dict[str, object],
+    end: dict[str, object],
+    max_hits: int | None,
+) -> None:
+    """Keep only slow-natal transit hits that persist across both window endpoints."""
+    for list_key in ("aspects", "exact_aspects", "aspect_events", "grazing_events"):
+        start_rows, end_rows = out.get(list_key), end.get(list_key)
+        if not isinstance(start_rows, list):
+            continue
+        hits = _matched_transit_hits(
+            start_rows, end_rows if isinstance(end_rows, list) else []
+        )
+        if list_key in {"aspect_events", "grazing_events"}:
+            hits.sort(
+                key=lambda row: cast(str, row.get("peak_at") or row["peak_at_earliest"])
+            )
+        count_key = f"{list_key}_total_count"
+        if count_key in out:
+            out[count_key] = len(hits)
+        if max_hits is not None and list_key != "grazing_events":
+            out[list_key] = hits[:max_hits]
+            if list_key != "exact_aspects" and len(hits) > max_hits:
+                out[f"{list_key}_truncated"] = True
+        else:
+            out[list_key] = hits
+
+
+def _run_transit_window_tool(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_time_window: list[str] | None,
+    birth_time_unknown: bool = False,
+    birth_timezone: str | None,
+    birth_longitude: float | None,
+    birth_latitude: float | None,
+    birth_utc_offset: str | None,
+    birth_place: str | None,
+    name: str | None,
+    common_kwargs: dict[str, Any],
+) -> dict[str, object]:
+    tz_name, endpoints, is_exact = _resolve_transit_window_endpoints(
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_time_window=birth_time_window,
+        birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
+        birth_place=birth_place,
+    )
 
     def run_at_clock(clock: datetime) -> dict[str, object]:
         offset = clock.utcoffset()
@@ -324,7 +375,7 @@ def _run_transit_window_tool(
             **kwargs,
         )
 
-    out = run_at_clock(dt_start)
+    out = run_at_clock(endpoints[0])
     coverage: dict[str, object] = {
         "mode": "birth_time_unknown" if birth_time_unknown else "birth_time_window",
         "sample_count": len(endpoints),
@@ -340,7 +391,7 @@ def _run_transit_window_tool(
         out.setdefault("status", "complete")
         return out
 
-    end = run_at_clock(dt_end) if len(endpoints) > 1 else out
+    end = run_at_clock(endpoints[-1]) if len(endpoints) > 1 else out
     out["status"] = "partial"
     coverage.update(
         {
@@ -363,28 +414,133 @@ def _run_transit_window_tool(
         "natal_moon_aspects",
     ]
     out["house_emphasis"] = None
-    max_hits = common_kwargs.get("max_hits")
-    for list_key in ("aspects", "exact_aspects", "aspect_events", "grazing_events"):
-        start_rows, end_rows = out.get(list_key), end.get(list_key)
-        if not isinstance(start_rows, list):
-            continue
-        hits = _matched_transit_hits(
-            start_rows, end_rows if isinstance(end_rows, list) else []
-        )
-        if list_key in {"aspect_events", "grazing_events"}:
-            hits.sort(
-                key=lambda row: cast(str, row.get("peak_at") or row["peak_at_earliest"])
-            )
-        count_key = f"{list_key}_total_count"
-        if count_key in out:
-            out[count_key] = len(hits)
-        if max_hits is not None and list_key != "grazing_events":
-            out[list_key] = hits[:max_hits]
-            if list_key != "exact_aspects" and len(hits) > max_hits:
-                out[f"{list_key}_truncated"] = True
-        else:
-            out[list_key] = hits
+    _merge_transit_window_hits(
+        out, end, cast(int | None, common_kwargs.get("max_hits"))
+    )
     return out
+
+
+def _execute_timing_payload(
+    tool_name: str,
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int | None,
+    birth_timezone: str | None,
+    birth_longitude: float | None,
+    birth_latitude: float | None,
+    name: str | None,
+    birth_minute: int,
+    birth_second: int | None,
+    birth_utc_offset: str | None,
+    birth_place: str | None,
+    analysis_year: int | None,
+    analysis_month: int | None,
+    analysis_day: int | None,
+    analysis_hour: int | None,
+    analysis_minute: int | None,
+    analysis_datetime: str | None,
+    firdaria_night_order: str,
+    firdaria_year_basis: str,
+    analysis_longitude: float | None,
+    analysis_latitude: float | None,
+    analysis_timezone: str | None,
+    house_system: str,
+    zodiac_type: str,
+    pd_method: str,
+    pd_time_key: str,
+    pd_type: Literal["direct", "converse"],
+    pd_aspects: list[int] | None,
+    high_latitude_fallback: str,
+    pd_direction_mode: str,
+    pd_max_age_years: float,
+    pd_window_size: int,
+    orb_limit: float,
+    max_hits: int | None,
+    max_returns: int | None,
+    window_start: str | None,
+    window_end: str | None,
+    lots: Sequence[str] | None,
+    max_level: int | None,
+    transit_bodies: Sequence[str] | None,
+    decennial_start_mode: str,
+    decennial_order_type: str,
+    decennial_calendar_type: str,
+    tertiary_month_basis: TertiaryMonthBasis,
+    tertiary_house_method: TertiaryHouseMethod,
+    birth_time_probe: bool,
+) -> dict[str, object]:
+    if birth_hour is None:
+        raise ParameterError(
+            "缺少出生时辰 birth_hour",
+            [{"path": "birth_hour", "code": "missing_birth_hour"}],
+        )
+    house_system = canonical_house_system_name(house_system)
+    birth_info = build_predictive_birth_info(
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=birth_hour,
+        birth_minute=birth_minute,
+        birth_second=birth_second,
+        birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
+        birth_longitude=birth_longitude,
+        birth_latitude=birth_latitude,
+        name=name,
+        birth_place=birth_place,
+    )
+    resolved_analysis_datetime = build_analysis_datetime(
+        birth_info,
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        analysis_datetime=analysis_datetime,
+    )
+    if tool_name == "firdaria" and firdaria_year_basis == "calendar_anniversary":
+        assert isinstance(birth_info, AstroBirthInfo)
+        validate_calendar_firdaria_inputs(
+            birth_info,
+            resolved_analysis_datetime,
+            birth_disambiguated=birth_utc_offset is not None,
+        )
+    return build_western_timing_tool_payload(
+        birth_info,
+        tool_name=tool_name,
+        analysis_datetime=resolved_analysis_datetime,
+        firdaria_night_order=firdaria_night_order,
+        firdaria_year_basis=firdaria_year_basis,
+        analysis_longitude=analysis_longitude,
+        analysis_latitude=analysis_latitude,
+        analysis_timezone=analysis_timezone,
+        house_system=house_system,
+        zodiac_type=zodiac_type,
+        pd_method=pd_method,
+        pd_time_key=pd_time_key,
+        pd_type=pd_type,
+        pd_aspects=pd_aspects,
+        high_latitude_fallback=high_latitude_fallback,
+        pd_direction_mode=pd_direction_mode,
+        pd_max_age_years=pd_max_age_years,
+        pd_window_size=pd_window_size,
+        orb_limit=orb_limit,
+        max_hits=max_hits,
+        max_returns=max_returns,
+        window_start=window_start,
+        window_end=window_end,
+        lots=lots,
+        max_level=max_level,
+        transit_bodies=transit_bodies,
+        decennial_start_mode=decennial_start_mode,
+        decennial_order_type=decennial_order_type,
+        decennial_calendar_type=decennial_calendar_type,
+        tertiary_month_basis=tertiary_month_basis,
+        tertiary_house_method=tertiary_house_method,
+        birth_time_probe=birth_time_probe,
+    )
 
 
 def _run_timing_tool(
@@ -475,46 +631,26 @@ def _run_timing_tool(
                 "transit_bodies": transit_bodies,
             },
         )
-    if birth_hour is None:
-        raise ParameterError(
-            "缺少出生时辰 birth_hour",
-            [{"path": "birth_hour", "code": "missing_birth_hour"}],
-        )
-    house_system = canonical_house_system_name(house_system)
-    birth_info = build_predictive_birth_info(
+    return _execute_timing_payload(
+        tool_name,
         birth_year=birth_year,
         birth_month=birth_month,
         birth_day=birth_day,
         birth_hour=birth_hour,
-        birth_minute=birth_minute,
-        birth_second=birth_second,
         birth_timezone=birth_timezone,
-        birth_utc_offset=birth_utc_offset,
         birth_longitude=birth_longitude,
         birth_latitude=birth_latitude,
         name=name,
+        birth_minute=birth_minute,
+        birth_second=birth_second,
+        birth_utc_offset=birth_utc_offset,
         birth_place=birth_place,
-    )
-    resolved_analysis_datetime = build_analysis_datetime(
-        birth_info,
         analysis_year=analysis_year,
         analysis_month=analysis_month,
         analysis_day=analysis_day,
         analysis_hour=analysis_hour,
         analysis_minute=analysis_minute,
         analysis_datetime=analysis_datetime,
-    )
-    if tool_name == "firdaria" and firdaria_year_basis == "calendar_anniversary":
-        assert isinstance(birth_info, AstroBirthInfo)
-        validate_calendar_firdaria_inputs(
-            birth_info,
-            resolved_analysis_datetime,
-            birth_disambiguated=birth_utc_offset is not None,
-        )
-    return build_western_timing_tool_payload(
-        birth_info,
-        tool_name=tool_name,
-        analysis_datetime=resolved_analysis_datetime,
         firdaria_night_order=firdaria_night_order,
         firdaria_year_basis=firdaria_year_basis,
         analysis_longitude=analysis_longitude,

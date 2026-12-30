@@ -661,11 +661,15 @@ _GEOMETRY_BUNDLE_ADAPTER = TypeAdapter(MutualGeometryBundle)
 _HOST_GUEST_BUNDLE_ADAPTER = TypeAdapter(HostGuestBundle)
 
 
+_FENGSHUI_DATA_DIR = Path(__file__).parents[2] / "data" / "fengshui"
+
+
 @lru_cache(maxsize=1)
 def _bundle() -> XuankongBundle:
-    path = Path(__file__).parents[2] / "data" / "fengshui" / "xuankong-v1.json"
-    raw = _XUANKONG_BUNDLE_ADAPTER.validate_json(path.read_bytes())
-    _dir_map: dict[
+    raw = _XUANKONG_BUNDLE_ADAPTER.validate_json(
+        (_FENGSHUI_DATA_DIR / "xuankong-v1.json").read_bytes()
+    )
+    dir_map: dict[
         str,
         Literal[
             "north",
@@ -693,7 +697,7 @@ def _bundle() -> XuankongBundle:
             {
                 "name": m["name"],
                 "center_degrees": m["center_degrees"],
-                "direction": _dir_map[m["direction"].lower()],
+                "direction": dir_map[m["direction"].lower()],
                 "yuan": m["yuan"],
                 "polarity": m["polarity"],
             }
@@ -706,16 +710,16 @@ def _bundle() -> XuankongBundle:
 
 @lru_cache(maxsize=1)
 def _city_gate_bundle() -> CityGateBundle:
-    path = Path(__file__).parents[2] / "data" / "fengshui" / "city-gate-v1.json"
-    return _CITY_GATE_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    return _CITY_GATE_BUNDLE_ADAPTER.validate_json(
+        (_FENGSHUI_DATA_DIR / "city-gate-v1.json").read_bytes()
+    )
 
 
 @lru_cache(maxsize=1)
 def _interp_bundle() -> InterpBundle:
-    path = (
-        Path(__file__).parents[2] / "data" / "fengshui" / "natal-interpretation-v1.json"
+    raw = _INTERP_BUNDLE_ADAPTER.validate_json(
+        (_FENGSHUI_DATA_DIR / "natal-interpretation-v1.json").read_bytes()
     )
-    raw = _INTERP_BUNDLE_ADAPTER.validate_json(path.read_bytes())
     return {
         **raw,
         "star_elements": {k: ELEMENT_TO_EN[v] for k, v in raw["star_elements"].items()},
@@ -724,8 +728,9 @@ def _interp_bundle() -> InterpBundle:
 
 @lru_cache(maxsize=1)
 def _lingzheng_bundle() -> LingzhengBundle:
-    path = Path(__file__).parents[2] / "data" / "fengshui" / "fixed-lingzheng-v1.json"
-    raw = _LINGZHENG_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    raw = _LINGZHENG_BUNDLE_ADAPTER.validate_json(
+        (_FENGSHUI_DATA_DIR / "fixed-lingzheng-v1.json").read_bytes()
+    )
     return {
         **raw,
         "five_period_hosting": {
@@ -741,16 +746,16 @@ def _lingzheng_bundle() -> LingzhengBundle:
 
 @lru_cache(maxsize=1)
 def _timeliness_bundle() -> TimelinessBundle:
-    path = Path(__file__).parents[2] / "data" / "fengshui" / "wang-timeliness-v1.json"
-    return _TIMELINESS_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    return _TIMELINESS_BUNDLE_ADAPTER.validate_json(
+        (_FENGSHUI_DATA_DIR / "wang-timeliness-v1.json").read_bytes()
+    )
 
 
 @lru_cache(maxsize=1)
 def _geometry_bundle() -> MutualGeometryBundle:
-    path = (
-        Path(__file__).parents[2] / "data" / "fengshui" / "wang-mutual-geometry-v1.json"
+    raw = _GEOMETRY_BUNDLE_ADAPTER.validate_json(
+        (_FENGSHUI_DATA_DIR / "wang-mutual-geometry-v1.json").read_bytes()
     )
-    raw = _GEOMETRY_BUNDLE_ADAPTER.validate_json(path.read_bytes())
     return {
         **raw,
         "earlier_heaven": {k.lower(): v for k, v in raw["earlier_heaven"].items()},
@@ -760,8 +765,9 @@ def _geometry_bundle() -> MutualGeometryBundle:
 
 @lru_cache(maxsize=1)
 def _host_guest_bundle() -> HostGuestBundle:
-    path = Path(__file__).parents[2] / "data" / "fengshui" / "host-guest-v1.json"
-    raw = _HOST_GUEST_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    raw = _HOST_GUEST_BUNDLE_ADAPTER.validate_json(
+        (_FENGSHUI_DATA_DIR / "host-guest-v1.json").read_bytes()
+    )
     return {
         **raw,
         "star_elements": {k: ELEMENT_TO_EN[v] for k, v in raw["star_elements"].items()},
@@ -827,6 +833,36 @@ def _period_interval(index: int, timezone_name: str) -> PeriodInterval:
     }
 
 
+def _period_confirmation_reason(reason: str) -> str:
+    prefixes = (
+        "moshier",
+        "de441_solar",
+        "analytic_solar",
+        "vsop2013_solar",
+        "aa1996_solar",
+    )
+    matched_prefix = next((p for p in prefixes if reason.startswith(p)), None)
+    if matched_prefix:
+        return f"{matched_prefix}_model_precision_guard_in_period_changeover_year"
+    if reason.startswith("de440_"):
+        return (
+            reason.removesuffix("_guard_not_accuracy_certification")
+            + "_precision_guard_in_period_changeover_year"
+        )
+    return "approximate_lichun_in_period_changeover_year"
+
+
+def _apply_unconfirmed_year(
+    target: PeriodContext, time: dict[str, object], years: list[int], indices: list[int]
+) -> None:
+    target["effective_event_year_status"] = "requires_confirmation"
+    target["candidate_effective_event_years"] = list(years)
+    provisional = time["provisional_effective_year"]
+    assert isinstance(provisional, int)
+    target["provisional_effective_event_year"] = provisional
+    target["candidate_period_numbers"] = [index % 9 + 1 for index in indices]
+
+
 def period_context(period: HousePeriod) -> PeriodContext:
     if period.period_number is not None:
         return {
@@ -858,25 +894,6 @@ def period_context(period: HousePeriod) -> PeriodContext:
         )
     if len(indices) > 1:
         reason = str(time.get("boundary_resolution", {}).get("uncertainty_reason", ""))
-        prefixes = (
-            "moshier",
-            "de441_solar",
-            "analytic_solar",
-            "vsop2013_solar",
-            "aa1996_solar",
-        )
-        matched_prefix = next((p for p in prefixes if reason.startswith(p)), None)
-        if matched_prefix:
-            confirmation_reason = (
-                f"{matched_prefix}_model_precision_guard_in_period_changeover_year"
-            )
-        elif reason.startswith("de440_"):
-            confirmation_reason = (
-                reason.removesuffix("_guard_not_accuracy_certification")
-                + "_precision_guard_in_period_changeover_year"
-            )
-        else:
-            confirmation_reason = "approximate_lichun_in_period_changeover_year"
         uncertain_res: PeriodContext = {
             "basis": period.basis,
             "evidence": period.evidence,
@@ -892,19 +909,12 @@ def period_context(period: HousePeriod) -> PeriodContext:
                     _period_interval(i, period.analysis_timezone) for i in indices
                 ],
             },
-            "confirmation_reason": confirmation_reason,
+            "confirmation_reason": _period_confirmation_reason(reason),
             "valid_from": None,
             "valid_until": None,
         }
         if year_uncertain:
-            uncertain_res["effective_event_year_status"] = "requires_confirmation"
-            uncertain_res["candidate_effective_event_years"] = list(years)
-            uncertain_res["provisional_effective_event_year"] = time[
-                "provisional_effective_year"
-            ]
-            uncertain_res["candidate_period_numbers"] = [
-                index % 9 + 1 for index in indices
-            ]
+            _apply_unconfirmed_year(uncertain_res, time, years, indices)
         return uncertain_res
     window = _period_interval(indices[0], period.analysis_timezone)
     timing: dict[str, object] = dict(window["timing"])
@@ -927,12 +937,7 @@ def period_context(period: HousePeriod) -> PeriodContext:
     if year_uncertain:
         resolved["event_time_context"] = time
         resolved["effective_event_year"] = None
-        resolved["effective_event_year_status"] = "requires_confirmation"
-        resolved["candidate_effective_event_years"] = list(years)
-        resolved["provisional_effective_event_year"] = time[
-            "provisional_effective_year"
-        ]
-        resolved["candidate_period_numbers"] = [index % 9 + 1 for index in indices]
+        _apply_unconfirmed_year(resolved, time, years, indices)
         resolved["resolution_scope"] = "period_number_only_event_year_unconfirmed"
     return resolved
 
@@ -1093,6 +1098,13 @@ def _opposite_comparison(chart: ChartMatrixInput) -> OppositeComparison:
     }
 
 
+def _match_parental_group(
+    chart_map: Mapping[str, int], directions: tuple[str, ...]
+) -> list[int] | None:
+    vals = sorted(chart_map[d] for d in directions)
+    return next((list(g) for g in _PARENTAL_GROUPS if vals == list(g)), None)
+
+
 def _trine_robbery(
     chart: ChartMatrixInput,
     triples: dict[str, list[int]],
@@ -1100,22 +1112,8 @@ def _trine_robbery(
     *,
     double_star_to_facing: bool,
 ) -> TrineRobbery:
-    period_group = next(
-        (
-            list(g)
-            for g in _PARENTAL_GROUPS
-            if sorted(chart["period_chart"][d] for d in directions) == list(g)
-        ),
-        None,
-    )
-    facing_group = next(
-        (
-            list(g)
-            for g in _PARENTAL_GROUPS
-            if sorted(chart["facing_chart"][d] for d in directions) == list(g)
-        ),
-        None,
-    )
+    period_group = _match_parental_group(chart["period_chart"], directions)
+    facing_group = _match_parental_group(chart["facing_chart"], directions)
     facing_in_trine = chart["facing"]["direction"] in directions
     trine_parental = period_group is not None and facing_group is not None
     matched = double_star_to_facing and facing_in_trine and trine_parental
@@ -1483,6 +1481,63 @@ def _city_gate_form(
     }
 
 
+def _build_city_gate_entry(
+    side: str,
+    direction: str,
+    facing: MountainEntry,
+    period: int,
+    base: Mapping[str, int],
+    registry: XuankongBundle,
+    by_name: Mapping[str, MountainEntry],
+    observations: Mapping[str, CityGateObservation],
+    ambiguous: bool,
+) -> CityGateEntry:
+    path = raw_rule_data("flight_path")
+    directions = raw_rule_data("directions")
+    physical = next(
+        m
+        for m in registry["mountains"]
+        if m["direction"] == direction and m["yuan"] == facing["yuan"]
+    )
+    seed = base[direction]
+    home = period if seed == 5 else seed
+    assert home != 5
+    mapped = by_name[registry["star_home_mountains"][str(home)][facing["yuan"]]]
+    reverse = mapped["polarity"] == "yin"
+    flight = {d: wrap9(seed + (-i if reverse else i)) for i, d in enumerate(path)}
+    is_period_star = reverse and flight[direction] == period
+    is_shengqi_star = flight[direction] == wrap9(period + 1)
+    usable = is_period_star or is_shengqi_star
+    pair = sorted(
+        (
+            directions[facing["direction"]]["palace_number"],
+            directions[direction]["palace_number"],
+        )
+    )
+    hetu_pair = pair in ([1, 6], [2, 7], [3, 8], [4, 9])
+    form = _city_gate_form(observations.get(physical["name"]))
+    return {
+        "direction": direction,
+        "side": side,
+        "gate_type": "primary" if hetu_pair else "secondary",
+        "gate_type_zh": "正城门" if hetu_pair else "副城门",
+        "mountain": physical,
+        "same_yuan": facing["yuan"],
+        "seed_star_number": seed,
+        "flight": "reverse" if reverse else "forward",
+        "star_at_gate": flight[direction],
+        "reference_star_reaches_gate_by_reverse_flight": is_period_star,
+        "shengqi_star_reaches_gate": is_shengqi_star,
+        "usable": usable,
+        "fixed_luoshu_pair": pair,
+        "hetu_generation_pair": hetu_pair,
+        "form_assessment": form,
+        "combined_condition_match": (
+            None if ambiguous else _conjunction([usable, form["condition_match"]])
+        ),
+    }
+
+
 def analyze_city_gate(
     config: CityGateRequest,
     orientations: list[CityGateOrientation],
@@ -1506,76 +1561,38 @@ def analyze_city_gate(
             ],
         }
     path = raw_rule_data("flight_path")
-    directions = raw_rule_data("directions")
-    ring = list(directions)
-    mountains = registry["mountains"]
-    by_name = {m["name"]: m for m in mountains}
+    ring = list(raw_rule_data("directions"))
+    by_name = {m["name"]: m for m in registry["mountains"]}
     base = {d: wrap9(period + i) for i, d in enumerate(path)}
-    observations: dict[str, CityGateObservation] = {
-        SLUG_TO_MOUNTAIN[o.mountain]: o for o in config.observations
-    }
+    observations = {SLUG_TO_MOUNTAIN[o.mountain]: o for o in config.observations}
     ambiguous = len(orientations) > 1
     candidates: list[CityGateCandidate] = []
     used: set[str] = set()
     for orientation in orientations:
         facing = orientation["facing"]
-        gates: list[CityGateEntry] = []
         index = ring.index(facing["direction"])
-        for side, direction in (
-            ("counterclockwise", ring[(index - 1) % 8]),
-            ("clockwise", ring[(index + 1) % 8]),
-        ):
-            physical = next(
-                m
-                for m in mountains
-                if m["direction"] == direction and m["yuan"] == facing["yuan"]
+        gates = [
+            _build_city_gate_entry(
+                side,
+                d,
+                facing,
+                period,
+                base,
+                registry,
+                by_name,
+                observations,
+                ambiguous,
             )
-            seed = base[direction]
-            home = period if seed == 5 else seed
-            assert home != 5
-            mapped = by_name[registry["star_home_mountains"][str(home)][facing["yuan"]]]
-            reverse = mapped["polarity"] == "yin"
-            flight = {
-                d: wrap9(seed + (-i if reverse else i)) for i, d in enumerate(path)
-            }
-            shengqi = wrap9(period + 1)
-            is_period_star = reverse and flight[direction] == period
-            is_shengqi_star = flight[direction] == shengqi
-            usable = is_period_star or is_shengqi_star
-            pair = sorted(
-                (
-                    directions[facing["direction"]]["palace_number"],
-                    directions[direction]["palace_number"],
-                )
+            for side, d in (
+                ("counterclockwise", ring[(index - 1) % 8]),
+                ("clockwise", ring[(index + 1) % 8]),
             )
-            hetu_pair = pair in ([1, 6], [2, 7], [3, 8], [4, 9])
-            form = _city_gate_form(observations.get(physical["name"]))
-            if physical["name"] in observations:
-                used.add(physical["name"])
-            gates.append(
-                {
-                    "direction": direction,
-                    "side": side,
-                    "gate_type": "primary" if hetu_pair else "secondary",
-                    "gate_type_zh": "正城门" if hetu_pair else "副城门",
-                    "mountain": physical,
-                    "same_yuan": facing["yuan"],
-                    "seed_star_number": seed,
-                    "flight": "reverse" if reverse else "forward",
-                    "star_at_gate": flight[direction],
-                    "reference_star_reaches_gate_by_reverse_flight": is_period_star,
-                    "shengqi_star_reaches_gate": is_shengqi_star,
-                    "usable": usable,
-                    "fixed_luoshu_pair": pair,
-                    "hetu_generation_pair": hetu_pair,
-                    "form_assessment": form,
-                    "combined_condition_match": (
-                        None
-                        if ambiguous
-                        else _conjunction([usable, form["condition_match"]])
-                    ),
-                }
-            )
+        ]
+        used.update(
+            g["mountain"]["name"]
+            for g in gates
+            if g["mountain"]["name"] in observations
+        )
         candidates.append(
             {
                 "orientation_candidate_id": orientation["orientation_candidate_id"],
@@ -1774,11 +1791,7 @@ def _analyze_fixed_lingzheng(
             facts: dict[str, bool | None] = {
                 k: getattr(obs, k) if obs else None for k in reqs
             }
-            match = (
-                False
-                if False in facts.values()
-                else None if not facts or None in facts.values() else True
-            )
+            match = _conjunction(list(facts.values())) if facts else None
             image = obs is not None and obs.observation_basis == "image_observed"
             cond_status = (
                 "not_selected"
@@ -1928,6 +1941,130 @@ def _ordered_relationship(mountain: str, facing: str) -> str:
     return "facing_controls_mountain"
 
 
+def _eval_external_form(
+    direction: str,
+    role: str,
+    num: int,
+    current: int | None,
+    obs: ExternalFormObservation | None,
+    missing: list[str],
+) -> ExternalFormEvaluation:
+    field = "mountain_present" if role == "mountain" else "water_present"
+    observed: bool | None = getattr(obs, field) if obs is not None else None
+    image = obs is not None and obs.observation_basis == "image_observed"
+    if direction == "c":
+        st = "not_applicable_center"
+    elif current is None:
+        st = "needs_current_period"
+    elif num != current:
+        st = "rule_not_covered_not_inauspicious"
+    elif observed is None:
+        st = "needs_confirmation"
+        missing.append(f"interpretation.external_forms.{direction}.{field}")
+    elif image:
+        st = "candidate_only"
+        missing.append(
+            f"interpretation.external_forms.{direction}.user_or_measurement_confirmation"
+        )
+    else:
+        st = "matches_presence_requirement" if observed else "required_form_absent"
+    return {
+        "status": st,
+        "star_number": num,
+        "observed": observed,
+        "condition_match": (
+            observed
+            if st in {"matches_presence_requirement", "required_form_absent"}
+            else None
+        ),
+    }
+
+
+def _eval_interp_palace(
+    direction: str,
+    palace: XuankongPalace,
+    current: int | None,
+    elements: Mapping[str, str],
+    observations: Mapping[str, ExternalFormObservation],
+    missing: list[str],
+) -> InterpPalaceEntry:
+    m_num, f_num = palace["mountain_star_number"], palace["facing_star_number"]
+    m_elem, f_elem = elements[str(m_num)], elements[str(f_num)]
+    obs = observations.get(direction)
+    ext = {
+        key: _eval_external_form(direction, role, num, current, obs, missing)
+        for key, role, num in (
+            ("mountain", "mountain", m_num),
+            ("water", "facing", f_num),
+        )
+    }
+    timeliness_info: dict[str, StarTimelinessEntry] = {
+        role: {
+            "star_number": num,
+            "status": (
+                "unknown"
+                if current is None
+                else ("current" if num == current else "not_current")
+            ),
+            "author_classification": _classify_timeliness(num, current),
+        }
+        for role, num in (("mountain", m_num), ("facing", f_num))
+    }
+    return {
+        "direction": direction,
+        "period_star_number": palace["period_star_number"],
+        "mountain_star_number": m_num,
+        "facing_star_number": f_num,
+        "ordered_pair": {
+            "mountain_element": m_elem,
+            "facing_element": f_elem,
+            "relationship": _ordered_relationship(m_elem, f_elem),
+        },
+        "timeliness": timeliness_info,
+        "external_form_analysis": ext,
+    }
+
+
+def _eval_placement_finding(
+    placement: Placement,
+    palaces: Mapping[str, InterpPalaceEntry],
+    ambiguous: bool,
+    missing: list[str],
+) -> InterpPlacementFinding:
+    if placement.purpose not in {"bed", "door"}:
+        return {
+            "object_id": placement.object_id,
+            "purpose": placement.purpose,
+            "status": "unsupported",
+        }
+    if placement.location_direction is None:
+        missing.append(f"placements.{placement.object_id}.location_direction")
+        return {
+            "object_id": placement.object_id,
+            "purpose": placement.purpose,
+            "status": "needs_location",
+        }
+    role = "mountain" if placement.purpose == "bed" else "facing"
+    loc_dir = placement.location_direction
+    pal = palaces[loc_dir]
+    ext_cond = pal["external_form_analysis"][
+        "mountain" if role == "mountain" else "water"
+    ]
+    return {
+        "object_id": placement.object_id,
+        "purpose": placement.purpose,
+        "direction": loc_dir,
+        "selected_star_role": role,
+        "selected_star_number": (
+            pal["mountain_star_number"]
+            if role == "mountain"
+            else pal["facing_star_number"]
+        ),
+        "status": ext_cond["status"],
+        "condition_match": ext_cond["condition_match"] if not ambiguous else None,
+    }
+
+
 def analyze_natal_interpretation(
     config: XuankongInterpretationRequest,
     natal: XuankongNatalResult,
@@ -1952,120 +2089,15 @@ def analyze_natal_interpretation(
     elements = _interp_bundle()["star_elements"]
     candidates: list[InterpCandidate] = []
     for chart in charts:
-        palaces: dict[str, InterpPalaceEntry] = {}
-        for direction, palace in chart["palaces"].items():
-            m_num, f_num = palace["mountain_star_number"], palace["facing_star_number"]
-            m_elem, f_elem = elements[str(m_num)], elements[str(f_num)]
-            ext: dict[str, ExternalFormEvaluation] = {}
-            for key, role, num in (
-                ("mountain", "mountain", m_num),
-                ("water", "facing", f_num),
-            ):
-                field = "mountain_present" if role == "mountain" else "water_present"
-                obs = observations.get(direction)
-                observed: bool | None = getattr(obs, field) if obs is not None else None
-                image = obs is not None and obs.observation_basis == "image_observed"
-                if direction == "c":
-                    st = "not_applicable_center"
-                elif current is None:
-                    st = "needs_current_period"
-                elif num != current:
-                    st = "rule_not_covered_not_inauspicious"
-                elif observed is None:
-                    st = "needs_confirmation"
-                    missing.append(f"interpretation.external_forms.{direction}.{field}")
-                elif image:
-                    st = "candidate_only"
-                    missing.append(
-                        f"interpretation.external_forms.{direction}.user_or_measurement_confirmation"
-                    )
-                else:
-                    st = (
-                        "matches_presence_requirement"
-                        if observed
-                        else "required_form_absent"
-                    )
-                ext[key] = {
-                    "status": st,
-                    "star_number": num,
-                    "observed": observed,
-                    "condition_match": (
-                        observed
-                        if st
-                        in {"matches_presence_requirement", "required_form_absent"}
-                        else None
-                    ),
-                }
-            timeliness_info: dict[str, StarTimelinessEntry] = {}
-            for role, num in (("mountain", m_num), ("facing", f_num)):
-                t: StarTimelinessEntry = {
-                    "star_number": num,
-                    "status": (
-                        "unknown"
-                        if current is None
-                        else ("current" if num == current else "not_current")
-                    ),
-                    "author_classification": _classify_timeliness(num, current),
-                }
-                timeliness_info[role] = t
-            palaces[direction] = {
-                "direction": direction,
-                "period_star_number": palace["period_star_number"],
-                "mountain_star_number": m_num,
-                "facing_star_number": f_num,
-                "ordered_pair": {
-                    "mountain_element": m_elem,
-                    "facing_element": f_elem,
-                    "relationship": _ordered_relationship(m_elem, f_elem),
-                },
-                "timeliness": timeliness_info,
-                "external_form_analysis": ext,
-            }
-        findings: list[InterpPlacementFinding] = []
-        for placement in placements:
-            if placement.purpose not in {"bed", "door"}:
-                findings.append(
-                    {
-                        "object_id": placement.object_id,
-                        "purpose": placement.purpose,
-                        "status": "unsupported",
-                    }
-                )
-                continue
-            if placement.location_direction is None:
-                findings.append(
-                    {
-                        "object_id": placement.object_id,
-                        "purpose": placement.purpose,
-                        "status": "needs_location",
-                    }
-                )
-                missing.append(f"placements.{placement.object_id}.location_direction")
-                continue
-            role = "mountain" if placement.purpose == "bed" else "facing"
-            loc_dir = placement.location_direction
-            pal = palaces[loc_dir]
-            ext_cond = pal["external_form_analysis"][
-                "mountain" if role == "mountain" else "water"
-            ]
-            selected_star_number = (
-                pal["mountain_star_number"]
-                if role == "mountain"
-                else pal["facing_star_number"]
+        palaces = {
+            direction: _eval_interp_palace(
+                direction, palace, current, elements, observations, missing
             )
-            findings.append(
-                {
-                    "object_id": placement.object_id,
-                    "purpose": placement.purpose,
-                    "direction": loc_dir,
-                    "selected_star_role": role,
-                    "selected_star_number": selected_star_number,
-                    "status": ext_cond["status"],
-                    "condition_match": (
-                        ext_cond["condition_match"] if not ambiguous else None
-                    ),
-                }
-            )
+            for direction, palace in chart["palaces"].items()
+        }
+        findings = [
+            _eval_placement_finding(p, palaces, ambiguous, missing) for p in placements
+        ]
         cand_entry: InterpCandidate = {
             "candidate_id": chart["candidate_id"],
             "candidate_only": ambiguous,
@@ -2099,8 +2131,6 @@ def analyze_natal_interpretation(
     )
     if fixed is not None:
         missing.extend(fixed["missing_inputs"])
-    host_guest = _analyze_host_guest(natal)
-
     result: NatalInterpretationResult = {
         "status": "partial" if missing or not charts else "complete",
         "ruleset_id": _XUANKONG_INTERPRETATION_RULESET_ID,
@@ -2111,17 +2141,91 @@ def analyze_natal_interpretation(
         },
         "candidates": candidates,
         "missing_inputs": list(dict.fromkeys(missing)),
-        "host_guest_analysis": host_guest,
+        "host_guest_analysis": _analyze_host_guest(natal),
     }
     if fixed is not None:
         result["fixed_lingzheng_analysis"] = fixed
     return result
 
 
+def _build_city_gate_orientations(
+    facing_degrees: float | None,
+    uncertainty: float,
+    confirmed_sitting_zh: str | None,
+    facing_mountain_zh: str | None,
+) -> list[CityGateOrientation]:
+    orientations: dict[int, CityGateOrientation] = {}
+    mountains = _bundle()["mountains"]
+    if facing_degrees is not None:
+        directions_map = raw_rule_data("directions")
+        for (index, _, _), region in _selector_regions(
+            facing_degrees % 360, uncertainty
+        ):
+            facing, sitting = mountains[index], mountains[(index + 12) % 24]
+            if (
+                confirmed_sitting_zh is not None
+                and directions_map[sitting["direction"]]["trigram"]
+                != confirmed_sitting_zh
+            ):
+                continue
+            if index not in orientations:
+                orientations[index] = {
+                    "orientation_candidate_id": f"city-gate-facing:{facing['name']}",
+                    "facing": facing,
+                    "sitting": sitting,
+                    "bearing_regions": [],
+                }
+            orientations[index]["bearing_regions"].append(region)
+    elif facing_mountain_zh is not None:
+        m_idx = [m["name"] for m in mountains].index(facing_mountain_zh)
+        facing, sitting = mountains[m_idx], mountains[(m_idx + 12) % 24]
+        orientations[m_idx] = {
+            "orientation_candidate_id": f"city-gate-facing:{facing['name']}",
+            "facing": facing,
+            "sitting": sitting,
+            "bearing_regions": [],
+        }
+    return list(orientations.values())
+
+
+def _build_bearing_candidates(
+    period_num: int,
+    facing_degrees: float,
+    uncertainty: float,
+    eval_period: int | None,
+    band: FacingBandResult | None,
+    confirmed_sitting_zh: str | None,
+) -> list[XuankongChart]:
+    supported: dict[tuple[int, str], XuankongChart] = {}
+    for selector, region in _selector_regions(facing_degrees % 360, uncertainty):
+        key = selector[:2]
+        if key not in supported:
+            chart = _chart(period_num, selector, current_period=eval_period, band=band)
+            if uncertainty > 0:
+                chart["bearing_support"] = {"regions": [], "mode_reasons": []}
+            supported[key] = chart
+        bearing_support = supported[key].get("bearing_support")
+        if bearing_support is not None:
+            bearing_support["regions"].append(region)
+            if selector[2] not in bearing_support["mode_reasons"]:
+                bearing_support["mode_reasons"].append(selector[2])
+    candidates = list(supported.values())
+    if confirmed_sitting_zh is not None:
+        directions_map = raw_rule_data("directions")
+        candidates = [
+            c
+            for c in candidates
+            if directions_map[c["sitting"]["direction"]]["trigram"]
+            == confirmed_sitting_zh
+        ]
+    return candidates
+
+
 def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
     house = req.house
+    facing_degrees = house.facing_degrees if house is not None else None
     missing: list[str] = []
-    if house is None or house.facing_degrees is None:
+    if facing_degrees is None:
         missing.append("xuankong_natal.house.facing_degrees_magnetic")
     if req.period is None:
         missing.append("xuankong_natal.period")
@@ -2132,11 +2236,7 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
     eval_period = req.current_period_number or (
         req.interpretation.current_period_number if req.interpretation else None
     )
-    band = (
-        classify_facing_band(house.facing_degrees)
-        if house is not None and house.facing_degrees is not None
-        else None
-    )
+    band = classify_facing_band(facing_degrees) if facing_degrees is not None else None
     confirmed_sitting_zh = (
         TRIGRAM_TO_ZH[house.sitting_trigram]
         if house is not None and house.sitting_trigram is not None
@@ -2149,9 +2249,7 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
     )
     orientation_ctx: dict[str, object] = {
         "facing_degrees": (
-            house.facing_degrees % 360
-            if house and house.facing_degrees is not None
-            else None
+            facing_degrees % 360 if facing_degrees is not None else None
         ),
         "north_reference": house.north_reference if house else None,
         "uncertainty_degrees": req.effective_bearing_uncertainty,
@@ -2173,54 +2271,27 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
         "missing_inputs": missing,
     }
     if req.city_gate is not None:
-        orientations: dict[int, CityGateOrientation] = {}
-        if house is not None and house.facing_degrees is not None:
-            mountains = _bundle()["mountains"]
-            directions_map = raw_rule_data("directions")
-            for selector, region in _selector_regions(
-                house.facing_degrees % 360, req.effective_bearing_uncertainty
-            ):
-                index, _, _ = selector
-                facing, sitting = mountains[index], mountains[(index + 12) % 24]
-                if (
-                    confirmed_sitting_zh is not None
-                    and directions_map[sitting["direction"]]["trigram"]
-                    != confirmed_sitting_zh
-                ):
-                    continue
-                if index not in orientations:
-                    orientations[index] = {
-                        "orientation_candidate_id": f"city-gate-facing:{facing['name']}",
-                        "facing": facing,
-                        "sitting": sitting,
-                        "bearing_regions": [],
-                    }
-                orientations[index]["bearing_regions"].append(region)
-        elif facing_mountain_zh is not None:
-            mountains = _bundle()["mountains"]
-            m_idx = [m["name"] for m in mountains].index(facing_mountain_zh)
-            facing, sitting = mountains[m_idx], mountains[(m_idx + 12) % 24]
-            orientations[m_idx] = {
-                "orientation_candidate_id": f"city-gate-facing:{facing['name']}",
-                "facing": facing,
-                "sitting": sitting,
-                "bearing_regions": [],
-            }
+        orientations = _build_city_gate_orientations(
+            facing_degrees,
+            req.effective_bearing_uncertainty,
+            confirmed_sitting_zh,
+            facing_mountain_zh,
+        )
         result["city_gate_analysis"] = analyze_city_gate(
-            req.city_gate, list(orientations.values()), _bundle()
+            req.city_gate, orientations, _bundle()
         )
     if missing:
         if (
-            house is not None
-            and house.facing_degrees is None
+            facing_degrees is None
             and facing_mountain_zh is not None
             and period is not None
             and period["resolution_status"] == "resolved"
         ):
             period_num = period["number"]
             assert period_num is not None
-            mountains = _bundle()["mountains"]
-            m_idx = [m["name"] for m in mountains].index(facing_mountain_zh)
+            m_idx = [m["name"] for m in _bundle()["mountains"]].index(
+                facing_mountain_zh
+            )
             result["candidates"] = [
                 _chart(
                     period_num,
@@ -2235,33 +2306,17 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
             ]
         return result
 
-    assert house is not None and house.facing_degrees is not None and period is not None
+    assert facing_degrees is not None and period is not None
     period_num = period["number"]
     assert period_num is not None
-    supported: dict[tuple[int, str], XuankongChart] = {}
-    for selector, region in _selector_regions(
-        house.facing_degrees % 360, req.effective_bearing_uncertainty
-    ):
-        key = selector[:2]
-        if key not in supported:
-            chart = _chart(period_num, selector, current_period=eval_period, band=band)
-            if req.effective_bearing_uncertainty > 0:
-                chart["bearing_support"] = {"regions": [], "mode_reasons": []}
-            supported[key] = chart
-        bearing_support = supported[key].get("bearing_support")
-        if bearing_support is not None:
-            bearing_support["regions"].append(region)
-            if selector[2] not in bearing_support["mode_reasons"]:
-                bearing_support["mode_reasons"].append(selector[2])
-    candidates = list(supported.values())
-    if confirmed_sitting_zh is not None:
-        directions_map = raw_rule_data("directions")
-        candidates = [
-            c
-            for c in candidates
-            if directions_map[c["sitting"]["direction"]]["trigram"]
-            == confirmed_sitting_zh
-        ]
+    candidates = _build_bearing_candidates(
+        period_num,
+        facing_degrees,
+        req.effective_bearing_uncertainty,
+        eval_period,
+        band,
+        confirmed_sitting_zh,
+    )
     result["candidates"] = candidates
     if len(candidates) == 1:
         result["status"] = "complete"

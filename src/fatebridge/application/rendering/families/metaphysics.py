@@ -7,20 +7,36 @@ from collections.abc import Mapping
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.generic import render_generic_value
 from fatebridge.application.rendering.primitives import (
-    render_epistemic_banner,
-    render_markdown_table,
-    render_omitted_footer,
+    finish_tool_render,
+    render_kv_bullets,
+    render_table_section,
+    render_tool_header,
 )
-from fatebridge.application.rendering.vocab import DOOR_REL_ZH, tr_tool
+from fatebridge.application.rendering.vocab import DOOR_REL_ZH
 
 
 def _fmt_fp_inline(fp: Mapping[str, object]) -> str:
-    parts: list[str] = []
-    for c in ("year", "month", "day", "hour"):
-        col = fp.get(c)
-        if isinstance(col, Mapping):
-            parts.append(f"{col.get('stem','')}{col.get('branch','')}")
-    return " ".join(parts)
+    return " ".join(
+        f"{col.get('stem','')}{col.get('branch','')}"
+        for c in ("year", "month", "day", "hour")
+        if isinstance((col := fp.get(c)), Mapping)
+    )
+
+
+def _fmt_stem_slot(p: Mapping[str, object], list_key: str, single_key: str) -> str:
+    val = p.get(list_key)
+    if isinstance(val, list) and val:
+        return "/".join(str(x) for x in val)
+    return str(p.get(single_key) or "-")
+
+
+_QIMEN_MARK_FIELDS = (
+    ("hour_void_branches", "时空"),
+    ("day_void_branches", "日空"),
+    ("wonder_tombs", "奇墓"),
+    ("instrument_tombs", "仪墓"),
+    ("punishments", "击刑"),
+)
 
 
 def render_qimen(
@@ -30,9 +46,9 @@ def render_qimen(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('qimen')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
+    lines = render_tool_header(
+        "qimen", payload, ctx, title=title, heading_level=heading_level
+    )
 
     ac = ctx.take(payload, "analysis_context")
     fp = ctx.take(payload, "four_pillars")
@@ -73,8 +89,7 @@ def render_qimen(
             line1.append(f"四柱同 [{ctx.prior_refs['four_pillars']}]")
         else:
             line1.append("四柱 " + _fmt_fp_inline(fp))
-    if line1:
-        lines.append("- " + " | ".join(line1))
+    lines.extend(render_kv_bullets(line1))
 
     zf = ctx.take(payload, "zhifu")
     zs = ctx.take(payload, "zhishi")
@@ -93,8 +108,7 @@ def render_qimen(
         line2.append(f"空亡 时({kw or '-'}) 日({dkw or '-'})")
     if isinstance(hs_obj, Mapping) and hs_obj.get("palace"):
         line2.append(f"驿马 {hs_obj['palace']}")
-    if line2:
-        lines.append("- " + " | ".join(line2))
+    lines.extend(render_kv_bullets(line2))
 
     # Surface any True structure flags (fuyin/fanyin/etc.)
     st = ctx.take(payload, "structure")
@@ -114,33 +128,14 @@ def render_qimen(
                 marks.append("驿马")
             if p.get("door_pressure"):
                 marks.append("门迫")
-            if (
-                isinstance(p.get("hour_void_branches"), list)
-                and p["hour_void_branches"]
-            ):
-                marks.append(
-                    f"时空({''.join(str(x) for x in p['hour_void_branches'])})"
-                )
-            if isinstance(p.get("day_void_branches"), list) and p["day_void_branches"]:
-                marks.append(f"日空({''.join(str(x) for x in p['day_void_branches'])})")
-            if isinstance(p.get("wonder_tombs"), list) and p["wonder_tombs"]:
-                marks.append(f"奇墓({''.join(str(x) for x in p['wonder_tombs'])})")
-            if isinstance(p.get("instrument_tombs"), list) and p["instrument_tombs"]:
-                marks.append(f"仪墓({''.join(str(x) for x in p['instrument_tombs'])})")
-            if isinstance(p.get("punishments"), list) and p["punishments"]:
-                marks.append(f"击刑({''.join(str(x) for x in p['punishments'])})")
+            for mk, mlbl in _QIMEN_MARK_FIELDS:
+                mval = p.get(mk)
+                if isinstance(mval, list) and mval:
+                    marks.append(f"{mlbl}({''.join(str(x) for x in mval)})")
             if isinstance(p.get("hosted_stars"), list) and p["hosted_stars"]:
                 marks.append(f"寄星({','.join(str(x) for x in p['hosted_stars'])})")
-            hs = (
-                "/".join(str(x) for x in p["heaven_stems"])
-                if isinstance(p.get("heaven_stems"), list) and p["heaven_stems"]
-                else str(p.get("heaven_stem") or "-")
-            )
-            es = (
-                "/".join(str(x) for x in p["earth_stems"])
-                if isinstance(p.get("earth_stems"), list) and p["earth_stems"]
-                else str(p.get("earth_stem") or "-")
-            )
+            hs = _fmt_stem_slot(p, "heaven_stems", "heaven_stem")
+            es = _fmt_stem_slot(p, "earth_stems", "earth_stem")
             star = (
                 f"{p['star']}({p.get('star_season_state','')})"
                 if p.get("star")
@@ -164,9 +159,8 @@ def render_qimen(
                     " ".join(marks) or "-",
                 ]
             )
-        lines.append("")
         lines.extend(
-            render_markdown_table(
+            render_table_section(
                 [
                     "宫位",
                     "八神",
@@ -189,16 +183,7 @@ def render_qimen(
         if pnames:
             lines.append("- 格局: " + ", ".join(pnames))
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_liuren(
@@ -208,11 +193,14 @@ def render_liuren(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('liuren')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if ctx.in_batch and "analysis_context" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "analysis_context")
+    lines = render_tool_header(
+        "liuren",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_hoisted=("analysis_context",),
+    )
 
     cls_obj = ctx.take(payload, "classification")
     if isinstance(cls_obj, Mapping):
@@ -240,9 +228,8 @@ def render_liuren(
             for x in fl
             if isinstance(x, Mapping)
         ]
-        lines.append("")
         lines.extend(
-            render_markdown_table(["课序", "课体", "六亲", "生克", "长生"], lrows)
+            render_table_section(["课序", "课体", "六亲", "生克", "长生"], lrows)
         )
 
     tt = ctx.take(payload, "three_transmissions")
@@ -263,24 +250,13 @@ def render_liuren(
                     kong,
                 ]
             )
-        if trows:
-            lines.append("")
-            lines.extend(
-                render_markdown_table(
-                    ["三传", "干支", "六亲", "天将", "长生", "空亡"], trows
-                )
+        lines.extend(
+            render_table_section(
+                ["三传", "干支", "六亲", "天将", "长生", "空亡"], trows
             )
+        )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_sanshi_combined_chart(
@@ -290,9 +266,13 @@ def render_sanshi_combined_chart(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('sanshi_combined_chart')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
+    lines = render_tool_header(
+        "sanshi_combined_chart",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+    )
 
     ac = ctx.take(payload, "analysis_context")
     fp = ctx.take(payload, "four_pillars")
@@ -309,17 +289,13 @@ def render_sanshi_combined_chart(
             bits.append(f"四柱同 [{ctx.prior_refs['four_pillars']}]")
         else:
             bits.append("四柱 " + _fmt_fp_inline(fp))
-    if bits:
-        lines.append("- " + " | ".join(bits))
+    lines.extend(render_kv_bullets(bits))
 
     qm = ctx.take(payload, "qimen")
     if isinstance(qm, Mapping):
-        sub_ctx = RenderContext(
-            in_batch=True,
+        sub_ctx = ctx.child(
             hoisted_subject_keys=frozenset({"analysis_context"}),
             prior_refs={"four_pillars": "本盘"},
-            max_table_rows=ctx.max_table_rows,
-            show_raw_precision=ctx.show_raw_precision,
         )
         lines.append("")
         lines.extend(
@@ -340,9 +316,7 @@ def render_sanshi_combined_chart(
                 tbits.append(f"计神:{cb['jishen']}")
             if cb.get("shiji"):
                 tbits.append(f"始击:{cb['shiji']}")
-        lines.append("")
-        lines.append(f"{sub_h} 太乙")
-        lines.append("- " + " | ".join(b for b in tbits if b))
+        lines.extend(["", f"{sub_h} 太乙", *render_kv_bullets(tbits)])
         ty_rest = {
             k: v
             for k, v in ty.items()
@@ -354,27 +328,13 @@ def render_sanshi_combined_chart(
 
     lr = ctx.take(payload, "liuren")
     if isinstance(lr, Mapping):
-        sub_ctx = RenderContext(
-            in_batch=True,
-            hoisted_subject_keys=frozenset({"analysis_context"}),
-            max_table_rows=ctx.max_table_rows,
-            show_raw_precision=ctx.show_raw_precision,
-        )
+        sub_ctx = ctx.child(hoisted_subject_keys=frozenset({"analysis_context"}))
         lines.append("")
         lines.extend(
             render_liuren(lr, sub_ctx, title="六壬", heading_level=heading_level + 1)
         )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render(

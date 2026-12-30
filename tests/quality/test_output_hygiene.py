@@ -7,7 +7,7 @@ from typing import Any
 
 from fatebridge import run as run_tool_api
 from fatebridge.application.examples import example_input
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.application.tool_catalog import all_catalog
 
 SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")

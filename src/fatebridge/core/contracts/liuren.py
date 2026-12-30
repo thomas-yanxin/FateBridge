@@ -138,6 +138,7 @@ _ELEMENTS: dict[str, Element] = {
     "金": "金",
     "水": "水",
 }
+_TRANS_POS = ("initial", "middle", "final")
 _GOD_YIN_INPUTS = (
     "day_ganzhi",
     "month_branch",
@@ -156,32 +157,77 @@ _TRINE_COMPONENTS = {
     "囚": "失时",
     "死": "失时",
 }
+_REQUIRED_AUX_STARS = frozenset(
+    {
+        "heaven_de",
+        "month_de",
+        "day_de",
+        "branch_de",
+        "day_lu",
+        "day_horse",
+        "heaven_horse",
+    }
+)
+_COURSE_POP_KEYS = (
+    "day_ganzhi",
+    "branches",
+    "transmission_branches",
+    "initial_branch",
+    "initial_god",
+    "initial_earth_branch",
+    "initial_stage",
+    "initial_day_stem_stage",
+    "day_stem_house",
+    "xun_head_branch",
+    "xun_tail_branch",
+    "day_xun_head",
+    "day_xun_tail",
+    "matched_ids",
+)
 
 
-def compare_present_branches(actual: object, expected: object) -> None:
+def _dump(m: BaseModel) -> dict[str, object]:
+    return m.model_dump(exclude_unset=True)
+
+
+def _req(cond: object, msg: str) -> None:
+    if not cond:
+        raise ValueError(msg)
+
+
+def _eq(a: object, b: object, msg: str) -> None:
+    if a is not None and b is not None and a != b:
+        raise ValueError(msg)
+
+
+def _as_dict(value: object) -> object:
+    return _dump(value) if isinstance(value, BaseModel) else value
+
+
+def _cmp_br(a: object, e: object) -> None:
     compare_trees(
-        actual,
-        expected,
+        a,
+        e,
         strict_types=False,
         list_message="六壬支位关系队列缺项或重复",
         message="六壬支位关系与同次支位或并存关系不一致",
     )
 
 
-def compare_present_empty(actual: object, expected: object) -> None:
+def _cmp_empty(a: object, e: object) -> None:
     compare_trees(
-        actual,
-        expected,
+        a,
+        e,
         strict_types=False,
         list_message="六壬空亡依据队列与本课不一致",
         message="六壬空亡依据与本课四柱、月将或天地盘不一致",
     )
 
 
-def compare_present_relations(actual: object, expected: object) -> None:
+def _cmp_rel(a: object, e: object) -> None:
     compare_trees(
-        actual,
-        expected,
+        a,
+        e,
         strict_types=False,
         list_message="三传关系的队列与本课不一致",
         message="三传关系与本课日干支、支神、天将或四课不一致",
@@ -201,8 +247,93 @@ def compare_selection(actual: object, expected: object) -> None:
     )
 
 
-def layout_compatibility_basis() -> dict[str, str]:
-    return {"ruleset_id": "tanyuan_supported_noble_layout_necessity_v1"}
+# Backward-compatible aliases kept concise
+compare_present_branches = _cmp_br
+compare_present_empty = _cmp_empty
+compare_present_relations = _cmp_rel
+
+
+def _align_sky_gods(
+    board: object,
+    sky: Mapping[str, object],
+    *,
+    sky_msg: str,
+    gods: Mapping[str, object] | None = None,
+    god_msg: str = "",
+) -> None:
+    rows = _get(board, "twelve_board")
+    if not isinstance(rows, list):
+        return
+    for row in rows:
+        earth, upper = _get(row, "earth_branch"), _get(row, "sky_branch")
+        eslug = BRANCH_ZH_TO_SLUG.get(earth) if isinstance(earth, str) else None
+        if eslug is not None and eslug in sky:
+            _eq(upper, sky[eslug], sky_msg)
+        if gods:
+            uslug = BRANCH_ZH_TO_SLUG.get(upper) if isinstance(upper, str) else None
+            if uslug is not None and uslug in gods:
+                _eq(_get(row, "god"), gods[uslug], god_msg)
+
+
+def _board_sky_map(board: Mapping[str, object], msg: str) -> tuple[str, dict[str, str]]:
+    rows = board.get("twelve_board")
+    _req(isinstance(rows, list) and len(rows) == 12, msg)
+    day = _get_str(board.get("calendar_policy"), "effective_day_ganzhi")
+    _req(day is not None, msg)
+    assert isinstance(rows, list) and day is not None
+    return day, {str(_get(r, "earth_branch")): str(_get(r, "sky_branch")) for r in rows}
+
+
+def _pillar_day(pillars: object) -> str | None:
+    a, b = _get(pillars, "day", "stem"), _get(pillars, "day", "branch")
+    return a + b if isinstance(a, str) and isinstance(b, str) else None
+
+
+def _slug_to_zh(
+    m: Mapping[BranchSlug, Branch] | Mapping[str, object],
+) -> dict[str, str]:
+    return {BRANCH_SLUG_TO_ZH[str(k)]: str(v) for k, v in m.items()}
+
+
+class _Scoped(PartialOutput):
+    scope: str | None = None
+
+
+class _SourceScoped(_Scoped):
+    source_url: str | None = None
+
+
+class _EvidenceBase(_SourceScoped):
+    source_title: str | None = None
+    original_pdf_pages: list[int] | None = None
+    complete_classical_conformance: StrictBool | None = None
+
+
+class _JudgedEvidence(_EvidenceBase):
+    comprehensive_judgement: None = None
+
+
+class _StrictEvidence(_SourceScoped):
+    source_title: str | None = None
+    original_pdf_pages: list[StrictInt] | None = None
+    complete_classical_conformance: StrictBool | None = None
+
+
+class _StrictJudged(_StrictEvidence):
+    comprehensive_judgement: None = None
+
+
+class _YearFateFields(PartialOutput):
+    status: Literal["calculated", "not_calculated"] | None = None
+    earth_branch: str | None = None
+    sky_branch: str | None = None
+    god: str | None = None
+    upper_dun_stem: str | None = None
+    upper_ganzhi: str | None = None
+    upper_relation: str | None = None
+    upper_xun_kong: bool | None = None
+    earth_xun_kong: bool | None = None
+    reason: str | None = None
 
 
 class RenCivilClockResolution(PartialOutput):
@@ -223,14 +354,13 @@ class RenCivilClockResolution(PartialOutput):
     timezone_resolution_advisory: str | None = None
 
 
-class RenRunyearAgeCalendar(PartialOutput):
+class RenRunyearAgeCalendar(_Scoped):
     policy: Literal["one_timezone_lunar_year_age_v1"] | None = None
     timezone: str | None = None
     analysis_civil_datetime: str | None = None
     birth_lunar_year: int | None = None
     analysis_lunar_year: int | None = None
     year_boundary: Literal["正月初一00:00", "立春"] | None = None
-    scope: str | None = None
 
 
 class RenPublishedDateReference(PartialOutput):
@@ -249,10 +379,10 @@ class RenPublishedDateReference(PartialOutput):
     comparison_scope: Literal["published_day_only_not_crossing_instant"] | None = None
 
     @model_validator(mode="after")
-    def matches_own_context(self) -> "RenPublishedDateReference":
+    def matches_own_context(self) -> RenPublishedDateReference:
         if self.term_name is not None and self.computed_hko_moment is not None:
-            compare_present_branches(
-                self.model_dump(exclude_unset=True),
+            _cmp_br(
+                _dump(self),
                 published_date_reference(
                     self.term_name,
                     ZonedCalendar.from_isoformat(self.computed_hko_moment),
@@ -263,49 +393,50 @@ class RenPublishedDateReference(PartialOutput):
 
 def align_published_date(dependency: object) -> None:
     ref = _get(dependency, "published_date_reference")
-    name = _get(dependency, "name")
-    moment = _get(dependency, "civil_moment")
+    name, moment = _get(dependency, "name"), _get(dependency, "civil_moment")
     if ref is not None and isinstance(name, str) and isinstance(moment, str):
-        value = (
-            ref.model_dump(exclude_unset=True)
-            if isinstance(ref, RenPublishedDateReference)
-            else ref
-        )
-        compare_present_branches(
-            value, published_date_reference(name, ZonedCalendar.from_isoformat(moment))
+        _cmp_br(
+            _as_dict(ref),
+            published_date_reference(name, ZonedCalendar.from_isoformat(moment)),
         )
 
 
 def require_complete_published_dates(policy: object) -> None:
-    if not isinstance(policy, Mapping) or policy.get("mode") != "civil_instant_checked":
-        raise ValueError("完整壬课输出缺少交气日期依据")
+    _req(
+        isinstance(policy, Mapping) and policy.get("mode") == "civil_instant_checked",
+        "完整壬课输出缺少交气日期依据",
+    )
+    assert isinstance(policy, Mapping)
     rows = policy.get("solar_term_dependencies")
     if rows is None:
         return
-    if (
-        not isinstance(rows, list)
-        or not all(isinstance(r, Mapping) for r in rows)
-        or [r.get("role") for r in rows]
-        != [
-            "current_term",
-            "next_term",
-            "month_start",
-            "next_month_start",
-            "year_boundary",
-        ]
-    ):
-        raise ValueError("完整壬课输出缺少五项实际交气依赖")
+    expected_roles = [
+        "current_term",
+        "next_term",
+        "month_start",
+        "next_month_start",
+        "year_boundary",
+    ]
+    _req(
+        isinstance(rows, list)
+        and all(isinstance(r, Mapping) for r in rows)
+        and [r.get("role") for r in rows] == expected_roles,
+        "完整壬课输出缺少五项实际交气依赖",
+    )
+    assert isinstance(rows, list)
     for row in rows:
-        name = row.get("name")
-        moment = row.get("civil_moment")
-        if not isinstance(name, str) or not isinstance(moment, str):
-            raise ValueError("完整交气日期对照缺少同次节气与瞬间")
-        expected = published_date_reference(name, ZonedCalendar.from_isoformat(moment))
+        name, moment = row.get("name"), row.get("civil_moment")
+        _req(
+            isinstance(name, str) and isinstance(moment, str),
+            "完整交气日期对照缺少同次节气与瞬间",
+        )
+        expected = published_date_reference(
+            str(name), ZonedCalendar.from_isoformat(str(moment))
+        )
         ref = row.get("published_date_reference")
         if isinstance(ref, dict):
             RenPublishedDateReference.model_validate(ref)
-        if ref != expected:
-            raise ValueError("完整交气官方日期对照缺项或与本次计算不符")
+        _req(ref == expected, "完整交气官方日期对照缺项或与本次计算不符")
 
 
 class LiurenAuxiliaryStar(PartialOutput):
@@ -330,11 +461,8 @@ class LiurenAuxiliaryStar(PartialOutput):
     on_day_branch: StrictBool | None = None
 
 
-class LiurenAuxiliaryStars(PartialOutput):
+class LiurenAuxiliaryStars(_EvidenceBase):
     ruleset_id: Literal["tanyuan_auxiliary_stars_v2"] | None = None
-    source_title: str | None = None
-    source_url: str | None = None
-    original_pdf_pages: list[int] | None = None
     day_ganzhi: str | None = None
     month_building_branch: Branch | None = None
     nominal_month: Annotated[int, Field(strict=True, ge=1, le=12)] | None = None
@@ -344,36 +472,25 @@ class LiurenAuxiliaryStars(PartialOutput):
     )
     tai_shen: dict[str, OpenJsonValue] | None = None
     transmission_category_spirits: list[dict[str, OpenJsonValue]] | None = None
-    complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @field_validator("stars")
     @classmethod
-    def unique_complete_ids(
-        cls, value: list[LiurenAuxiliaryStar] | None
+    def _ids(
+        cls, v: list[LiurenAuxiliaryStar] | None
     ) -> list[LiurenAuxiliaryStar] | None:
-        if (
-            value is not None
-            and all(star.id is not None for star in value)
-            and not {
-                "heaven_de",
-                "month_de",
-                "day_de",
-                "branch_de",
-                "day_lu",
-                "day_horse",
-                "heaven_horse",
-            }.issubset({star.id for star in value})
-        ):
-            raise ValueError("德禄马需保留七项不同的规则标识")
-        return value
+        if v is not None and all(s.id is not None for s in v):
+            _req(
+                _REQUIRED_AUX_STARS <= {s.id for s in v},
+                "德禄马需保留七项不同的规则标识",
+            )
+        return v
 
     @field_validator("complete_classical_conformance", mode="before")
     @classmethod
-    def no_full_book_claim(cls, value: object) -> bool | None:
-        if value is not None and type(value) is not bool:
+    def _bool(cls, v: object) -> bool | None:
+        if v is not None and type(v) is not bool:
             raise ValueError("德禄马符合标识须为布尔值")
-        return value
+        return v
 
 
 class LiurenBranchFacts(PartialOutput):
@@ -396,14 +513,11 @@ class LiurenBranchPair(PartialOutput):
     facts: LiurenBranchFacts | None = None
 
     @model_validator(mode="after")
-    def actual_pair_facts(self) -> "LiurenBranchPair":
-        if (
-            self.left_branch is not None
-            and self.right_branch is not None
-            and self.facts is not None
-        ):
-            compare_present_branches(
-                self.facts.model_dump(exclude_unset=True),
+    def actual_pair_facts(self) -> LiurenBranchPair:
+        if None not in (self.left_branch, self.right_branch, self.facts):
+            assert self.facts is not None and self.left_branch and self.right_branch
+            _cmp_br(
+                _dump(self.facts),
                 branch_pair_facts(self.left_branch, self.right_branch),
             )
         return self
@@ -415,11 +529,8 @@ class LiurenLessonBranches(PartialOutput):
     upper_branch: Branch | None = None
 
 
-class LiurenBranchRelations(PartialOutput):
+class LiurenBranchRelations(_JudgedEvidence):
     ruleset_id: Literal["tanyuan_branch_relations_v1"] | None = None
-    source_title: str | None = None
-    source_url: str | None = None
-    original_pdf_pages: list[int] | None = None
     day_ganzhi: str | None = None
     calendar_branches: dict[Literal["year", "month", "day", "hour"], Branch] | None = (
         None
@@ -431,140 +542,114 @@ class LiurenBranchRelations(PartialOutput):
         dict[Literal["initial", "middle", "final"], Branch] | None
     ) = None
     rows: list[LiurenBranchPair] | None = None
-    comprehensive_judgement: None = None
-    complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
-    def ledger_matches_context(self, info: ValidationInfo) -> "LiurenBranchRelations":
-        if (
-            info.context
-            and info.context.get("full_result")
-            and self.rows is not None
-            and len(self.rows) != 47
-        ):
-            raise ValueError("六壬支位关系须保留47个比较对象")
+    def ledger_matches_context(self, info: ValidationInfo) -> LiurenBranchRelations:
+        if info.context and info.context.get("full_result") and self.rows is not None:
+            _req(len(self.rows) == 47, "六壬支位关系须保留47个比较对象")
         if self.calendar_branches is not None and self.day_ganzhi is not None:
-            if (
+            _req(
                 self.calendar_branches.get("day", self.day_ganzhi[-1:])
-                != self.day_ganzhi[-1:]
-            ):
-                raise ValueError("六壬支位关系日支与日干支不一致")
-        value = self.model_dump(exclude_unset=True)
-        if _branch_context_available(value):
-            compare_present_branches(value, _rebuild_branch_relations(value))
+                == self.day_ganzhi[-1:],
+                "六壬支位关系日支与日干支不一致",
+            )
+        val = _dump(self)
+        if _branch_context_available(val):
+            _cmp_br(val, _rebuild_branch_relations(val))
         return self
 
 
-def _branch_context_available(value: Mapping[str, object]) -> bool:
-    cal = value.get("calendar_branches")
-    sky = value.get("sky_by_earth")
-    lessons = value.get("lesson_branches")
-    trans = value.get("transmission_branches")
+def _branch_context_available(v: Mapping[str, object]) -> bool:
+    cal, sky, lessons, trans = (
+        v.get("calendar_branches"),
+        v.get("sky_by_earth"),
+        v.get("lesson_branches"),
+        v.get("transmission_branches"),
+    )
     return (
-        isinstance(value.get("day_ganzhi"), str)
+        isinstance(v.get("day_ganzhi"), str)
         and isinstance(cal, Mapping)
         and set(cal) == {"year", "month", "day", "hour"}
-        and isinstance(value.get("month_general_branch"), str)
+        and isinstance(v.get("month_general_branch"), str)
         and isinstance(sky, Mapping)
         and len(sky) == 12
         and isinstance(lessons, list)
         and len(lessons) == 4
         and all(
-            isinstance(row, Mapping)
+            isinstance(r, Mapping)
             and all(
-                row.get(k) is not None
-                for k in ("index", "lower_branch", "upper_branch")
+                r.get(k) is not None for k in ("index", "lower_branch", "upper_branch")
             )
-            for row in lessons
+            for r in lessons
         )
         and isinstance(trans, Mapping)
         and set(trans) == {"initial", "middle", "final"}
     )
 
 
-def _rebuild_branch_relations(value: Mapping[str, object]) -> dict[str, object]:
-    cal = _get_dict(value, "calendar_branches")
-    sky = _get_dict(value, "sky_by_earth")
-    trans = _get_dict(value, "transmission_branches")
-    lessons = value.get("lesson_branches")
+def _rebuild_branch_relations(v: Mapping[str, object]) -> dict[str, object]:
+    cal, sky, trans = (
+        _get_dict(v, "calendar_branches"),
+        _get_dict(v, "sky_by_earth"),
+        _get_dict(v, "transmission_branches"),
+    )
+    lessons = v.get("lesson_branches")
     assert isinstance(lessons, list)
     return branch_relations(
-        day_ganzhi=str(value["day_ganzhi"]),
+        day_ganzhi=str(v["day_ganzhi"]),
         year_branch=str(cal["year"]),
         month_branch=str(cal["month"]),
         hour_branch=str(cal["hour"]),
-        month_general_branch=str(value["month_general_branch"]),
-        sky_by_earth={BRANCH_SLUG_TO_ZH[str(k)]: str(v) for k, v in sky.items()},
-        lessons=[dict(row) for row in lessons if isinstance(row, Mapping)],
-        transmissions=[str(trans[p]) for p in ("initial", "middle", "final")],
+        month_general_branch=str(v["month_general_branch"]),
+        sky_by_earth=_slug_to_zh(sky),
+        lessons=[dict(r) for r in lessons if isinstance(r, Mapping)],
+        transmissions=[str(trans[p]) for p in _TRANS_POS],
     )
 
 
 def align_branch_relations(board: object, pillars: object = None) -> None:
-    evidence = _get(board, "branch_relations")
-    if evidence is None:
+    ev = _get(board, "branch_relations")
+    if ev is None:
         return
-    day = _get(evidence, "day_ganzhi")
-    cal = _get_dict(evidence, "calendar_branches")
+    day, cal = _get(ev, "day_ganzhi"), _get_dict(ev, "calendar_branches")
     if pillars is not None:
         for role in ("year", "month", "day", "hour"):
             actual = _get(_get(pillars, role), "branch")
-            if actual is not None and role in cal and cal[role] != actual:
-                raise ValueError("六壬支位关系年月日时支与四柱不一致")
-        stem = _get(_get(pillars, "day"), "stem")
-        branch = _get(_get(pillars, "day"), "branch")
-        if (
-            day is not None
-            and isinstance(stem, str)
-            and isinstance(branch, str)
-            and day != stem + branch
-        ):
-            raise ValueError("六壬支位关系占日与四柱不一致")
-    general = _get(_get(board, "month_general"), "branch")
-    own_general = _get(evidence, "month_general_branch")
-    if general is not None and own_general is not None and own_general != general:
-        raise ValueError("六壬支位关系月将与本课不一致")
-    sky = _get_dict(evidence, "sky_by_earth")
-    twelve = _get(board, "twelve_board")
-    if isinstance(twelve, list):
-        for row in twelve:
-            earth, upper = _get(row, "earth_branch"), _get(row, "sky_branch")
-            earth_slug = (
-                BRANCH_ZH_TO_SLUG.get(earth) if isinstance(earth, str) else None
-            )
-            if (
-                earth_slug is not None
-                and earth_slug in sky
-                and upper is not None
-                and sky[earth_slug] != upper
-            ):
-                raise ValueError("六壬支位关系与同时返回的天地盘不一致")
-    lessons = _get(evidence, "lesson_branches")
-    if isinstance(lessons, list):
-        actual_lessons = _get(board, "four_lessons")
-        if isinstance(actual_lessons, list):
-            if len(lessons) != len(actual_lessons):
-                raise ValueError("六壬支位关系四课队列不一致")
-            for own, actual in zip(lessons, actual_lessons):
-                for k in ("index", "lower_branch", "upper_branch"):
-                    a, b = _get(own, k), _get(actual, k)
-                    if a is not None and b is not None and a != b:
-                        raise ValueError("六壬支位关系与同时返回的四课不一致")
-    transmissions = _get_dict(evidence, "transmission_branches")
-    actual_transmissions = _get(board, "three_transmissions")
-    for position, branch in transmissions.items():
-        actual = _get(_get(actual_transmissions, position), "branch")
-        if actual is not None and branch != actual:
-            raise ValueError("六壬支位关系与同时返回的三传不一致")
+            if role in cal:
+                _eq(actual, cal[role], "六壬支位关系年月日时支与四柱不一致")
+        _eq(day, _pillar_day(pillars), "六壬支位关系占日与四柱不一致")
+    _eq(
+        _get(ev, "month_general_branch"),
+        _get(_get(board, "month_general"), "branch"),
+        "六壬支位关系月将与本课不一致",
+    )
+    _align_sky_gods(
+        board,
+        _get_dict(ev, "sky_by_earth"),
+        sky_msg="六壬支位关系与同时返回的天地盘不一致",
+    )
+    lessons, actual_lessons = _get(ev, "lesson_branches"), _get(board, "four_lessons")
+    if isinstance(lessons, list) and isinstance(actual_lessons, list):
+        _req(len(lessons) == len(actual_lessons), "六壬支位关系四课队列不一致")
+        for own, actual in zip(lessons, actual_lessons):
+            for k in ("index", "lower_branch", "upper_branch"):
+                _eq(_get(own, k), _get(actual, k), "六壬支位关系与同时返回的四课不一致")
+    for pos, br in _get_dict(ev, "transmission_branches").items():
+        _eq(
+            br,
+            _get(board, "three_transmissions", pos, "branch"),
+            "六壬支位关系与同时返回的三传不一致",
+        )
 
 
 def require_complete_branch_relations(board: Mapping[str, object]) -> None:
-    evidence = board.get("branch_relations")
-    if not isinstance(evidence, Mapping) or not _branch_context_available(evidence):
-        raise ValueError("完整六壬输出缺少支位关系依据")
-    if dict(evidence) != _rebuild_branch_relations(evidence):
-        raise ValueError("完整六壬支位关系依据缺项或不一致")
+    ev = board.get("branch_relations")
+    _req(
+        isinstance(ev, Mapping) and _branch_context_available(ev),
+        "完整六壬输出缺少支位关系依据",
+    )
+    assert isinstance(ev, Mapping)
+    _req(dict(ev) == _rebuild_branch_relations(ev), "完整六壬支位关系依据缺项或不一致")
     align_branch_relations(board)
 
 
@@ -596,7 +681,7 @@ class CourseLayoutWitness(PartialOutput):
     original_pdf_pages: list[StrictInt] | None = None
 
 
-class CourseLayoutBasis(PartialOutput):
+class CourseLayoutBasis(_Scoped):
     ruleset_id: Literal["tanyuan_supported_noble_layout_necessity_v1"] | None = None
     stage_subject: Literal["day_stem"] | None = None
     noble_profiles: list[Literal["liuren_common_v1", "tanyuan_xieji_v1"]] | None = None
@@ -608,12 +693,11 @@ class CourseLayoutBasis(PartialOutput):
     authorial_intent_adjudicated: None = None
     original_conditions_rewritten: StrictBool | None = None
     witnesses: list[CourseLayoutWitness] | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
-    def source_basis_is_fixed(self) -> "CourseLayoutBasis":
-        compare_present_branches(
-            self.model_dump(exclude_unset=True), layout_compatibility_basis()
+    def source_basis_is_fixed(self) -> CourseLayoutBasis:
+        _cmp_br(
+            _dump(self), {"ruleset_id": "tanyuan_supported_noble_layout_necessity_v1"}
         )
         return self
 
@@ -625,11 +709,8 @@ class CourseNameReading(PartialOutput):
     adjudication: Literal["selected_scan_literal"] | None = None
 
 
-class LiurenCourseConditions(PartialOutput):
+class LiurenCourseConditions(_StrictJudged):
     ruleset_id: Literal["tanyuan_course_conditions_v1"] | None = None
-    source_title: str | None = None
-    source_url: str | None = None
-    original_pdf_pages: list[StrictInt] | None = None
     stage_basis_pdf_pages: list[StrictInt] | None = None
     day_ganzhi: str | None = None
     branches: list[Branch] | None = Field(default=None, min_length=3, max_length=3)
@@ -663,52 +744,33 @@ class LiurenCourseConditions(PartialOutput):
     name_reading_notes: list[CourseNameReading] | None = Field(
         default=None, min_length=3, max_length=3
     )
-    comprehensive_judgement: None = None
-    complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
     def present_facts_agree(self) -> LiurenCourseConditions:
-        if self.day_ganzhi is not None and self.day_ganzhi not in SEXAGENARY_INDEX:
-            raise ValueError("课体条件需要有效日干支")
-        used_branches = self.branches or self.transmission_branches
-        inputs = (
+        if self.day_ganzhi is not None:
+            _req(self.day_ganzhi in SEXAGENARY_INDEX, "课体条件需要有效日干支")
+        brs = self.branches or self.transmission_branches
+        complete = None not in (
             self.day_ganzhi,
-            used_branches,
+            brs,
             self.initial_god,
             self.initial_earth_branch,
         )
-        complete = all(v is not None for v in inputs)
-        expected = course_conditions(
+        exp = course_conditions(
             self.day_ganzhi or "甲子",
             {
-                p: dict(
-                    branch=(used_branches or ["子"] * 3)[i],
-                    god=self.initial_god or "贵人",
-                    earth_branch=self.initial_earth_branch or "子",
-                )
-                for i, p in enumerate(("initial", "middle", "final"))
+                p: {
+                    "branch": (brs or ["子"] * 3)[i],
+                    "god": self.initial_god or "贵人",
+                    "earth_branch": self.initial_earth_branch or "子",
+                }
+                for i, p in enumerate(_TRANS_POS)
             },
         )
         if not complete:
-            for k in (
-                "day_ganzhi",
-                "branches",
-                "transmission_branches",
-                "initial_branch",
-                "initial_god",
-                "initial_earth_branch",
-                "initial_stage",
-                "initial_day_stem_stage",
-                "day_stem_house",
-                "xun_head_branch",
-                "xun_tail_branch",
-                "day_xun_head",
-                "day_xun_tail",
-                "matched_ids",
-            ):
-                expected.pop(k, None)
-            for group in (
+            for k in _COURSE_POP_KEYS:
+                exp.pop(k, None)
+            for grp in (
                 "stage_god_patterns",
                 "god_patterns",
                 "structural_patterns",
@@ -716,63 +778,54 @@ class LiurenCourseConditions(PartialOutput):
                 "god_pairs",
                 "structural_clauses",
             ):
-                rows = expected.get(group, ())
-                if isinstance(rows, list):
-                    for row in rows:
-                        if isinstance(row, dict):
-                            for k in (
-                                "matched",
-                                "stage_matches",
-                                "god_matches",
-                                "checks",
-                            ):
-                                row.pop(k, None)
+                rows = exp.get(grp)
+                for row in rows if isinstance(rows, list) else ():
+                    if isinstance(row, dict):
+                        for k in ("matched", "stage_matches", "god_matches", "checks"):
+                            row.pop(k, None)
         if self.day_ganzhi is None:
-            for group in ("stage_god_patterns", "stage_god_pairs"):
-                rows = expected.get(group, ())
-                if isinstance(rows, list):
-                    for row in rows:
-                        if isinstance(row, dict):
-                            for k in (
-                                "required_stage_branch",
-                                "possible_god_branches",
-                                "compatible_in_any_supported_noble_layout",
-                            ):
-                                row.pop(k, None)
-        compare_present_branches(self.model_dump(exclude_unset=True), expected)
-        if self.day_ganzhi is not None:
-            if self.branches is not None and self.initial_stage is not None:
-                if (
-                    self.initial_stage
-                    != life_stage_cycle(self.day_ganzhi[0])[self.branches[0]]
-                ):
-                    raise ValueError("初传十二运与本课日干不一致")
+            for grp in ("stage_god_patterns", "stage_god_pairs"):
+                rows = exp.get(grp)
+                for row in rows if isinstance(rows, list) else ():
+                    if isinstance(row, dict):
+                        for k in (
+                            "required_stage_branch",
+                            "possible_god_branches",
+                            "compatible_in_any_supported_noble_layout",
+                        ):
+                            row.pop(k, None)
+        _cmp_br(_dump(self), exp)
+        if self.day_ganzhi is not None and self.branches is not None:
+            _eq(
+                self.initial_stage,
+                life_stage_cycle(self.day_ganzhi[0])[self.branches[0]],
+                "初传十二运与本课日干不一致",
+            )
         return self
 
 
 def require_complete_course_conditions(board: Mapping[str, object]) -> None:
     day = _get_str(_get(board, "calendar_policy"), "effective_day_ganzhi")
+    _req(day is not None, "完整课体条件缺少有效日干支")
+    assert day is not None
     trans = _get_dict(board, "three_transmissions")
-    if day is None:
-        raise ValueError("完整课体条件缺少有效日干支")
-    expected = course_conditions(day, dict(trans))
-    relations = _get_dict(board, "transmission_relations")
-    actual = relations.get("course_conditions")
-    if _canonical_json(actual) != _canonical_json(expected):
-        raise ValueError("完整课体条件缺项或与本课日干支、三传天将承座不一致")
-    if relations.get("day_ganzhi") != day:
-        raise ValueError("课体条件与同次三传关系日干支不一致")
-    rows = relations.get("rows")
-    if not isinstance(rows, list) or len(rows) != 3:
-        raise ValueError("课体条件需要同次完整三传关系")
-    for i, row in enumerate(rows):
-        p = ("initial", "middle", "final")[i]
-        recorded = _get_dict(trans, p)
-        if not isinstance(row, Mapping):
-            raise ValueError("课体条件需要同次完整三传关系")
-        for field in ("branch", "god", "earth_branch"):
-            if row.get(field) != recorded.get(field):
-                raise ValueError("课体条件不能借用另一课三传事实")
+    rel = _get_dict(board, "transmission_relations")
+    _req(
+        _canonical_json(rel.get("course_conditions"))
+        == _canonical_json(course_conditions(day, dict(trans))),
+        "完整课体条件缺项或与本课日干支、三传天将承座不一致",
+    )
+    _req(rel.get("day_ganzhi") == day, "课体条件与同次三传关系日干支不一致")
+    rows = rel.get("rows")
+    _req(isinstance(rows, list) and len(rows) == 3, "课体条件需要同次完整三传关系")
+    assert isinstance(rows, list)
+    for p, row in zip(_TRANS_POS, rows):
+        _req(isinstance(row, Mapping), "课体条件需要同次完整三传关系")
+        rec = _get_dict(trans, p)
+        _req(
+            all(row.get(f) == rec.get(f) for f in ("branch", "god", "earth_branch")),
+            "课体条件不能借用另一课三传事实",
+        )
 
 
 class CrossHarmonyPair(PartialOutput):
@@ -785,23 +838,22 @@ class CrossHarmonyPair(PartialOutput):
 
     @model_validator(mode="after")
     def pair_agrees(self) -> CrossHarmonyPair:
-        if (
-            self.left_branch is not None
-            and self.right_branch is not None
-            and self.liuhe is not None
-        ):
-            if self.liuhe is not branch_pair_facts(
-                self.left_branch, self.right_branch
-            ).get("liuhe", False):
-                raise ValueError("交车六合配对事实不一致")
+        if None not in (self.left_branch, self.right_branch, self.liuhe):
+            assert self.left_branch and self.right_branch
+            _req(
+                self.liuhe
+                is branch_pair_facts(self.left_branch, self.right_branch).get(
+                    "liuhe", False
+                ),
+                "交车六合配对事实不一致",
+            )
         return self
 
 
-class LiurenCrossHarmony(PartialOutput):
+class LiurenCrossHarmony(_SourceScoped):
     ruleset_id: Literal["daquan_siku_bifa21_cross_harmony_v1"] | None = None
     name: Literal["交车合"] | None = None
     source_title: str | None = None
-    source_url: str | None = None
     source_revision: StrictInt | None = None
     source_kind: str | None = None
     witness_source_title: str | None = None
@@ -824,11 +876,10 @@ class LiurenCrossHarmony(PartialOutput):
     exclusion_reason: Literal["干支同宫（八专五日）"] | None = None
     comprehensive_judgement: None = None
     complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
     def present_facts_agree(self) -> LiurenCrossHarmony:
-        expected = cross_harmony_metadata()
+        exp = cross_harmony_metadata()
         pairs: list[dict[str, object]] = [
             {
                 "id": "stem_upper_to_day_branch",
@@ -841,13 +892,12 @@ class LiurenCrossHarmony(PartialOutput):
                 "right_role": "日干寄宫支",
             },
         ]
-        expected["cross_pairs"] = pairs
+        exp["cross_pairs"] = pairs
         if self.day_ganzhi is not None:
-            if self.day_ganzhi not in SEXAGENARY_INDEX:
-                raise ValueError("交车合条件需要有效日干支")
+            _req(self.day_ganzhi in SEXAGENARY_INDEX, "交车合条件需要有效日干支")
             house = STEM_HOUSES[self.day_ganzhi[0]]
             distinct = house != self.day_ganzhi[1]
-            expected.update(
+            exp.update(
                 day_ganzhi=self.day_ganzhi,
                 day_stem_house=house,
                 day_branch=self.day_ganzhi[1],
@@ -855,35 +905,34 @@ class LiurenCrossHarmony(PartialOutput):
                 exclusion_reason=None if distinct else "干支同宫（八专五日）",
             )
             if not distinct:
-                expected["matched"] = False
-            pairs[0]["right_branch"] = self.day_ganzhi[1]
-            pairs[1]["right_branch"] = house
+                exp["matched"] = False
+            pairs[0]["right_branch"], pairs[1]["right_branch"] = (
+                self.day_ganzhi[1],
+                house,
+            )
             if self.sky_by_earth is not None and len(self.sky_by_earth) == 12:
-                sky: dict[str, str] = {
-                    BRANCH_SLUG_TO_ZH[k]: v for k, v in self.sky_by_earth.items()
-                }
-                expected = cross_harmony(self.day_ganzhi, sky)
-        expected_pairs = expected.get("cross_pairs")
-        if isinstance(expected_pairs, list):
-            for key, index in (("stem_upper", 0), ("branch_upper", 1)):
-                val = getattr(self, key)
-                if val is not None and isinstance(expected_pairs[index], dict):
-                    expected_pairs[index]["left_branch"] = val
+                exp = cross_harmony(self.day_ganzhi, _slug_to_zh(self.sky_by_earth))
+        ep = exp.get("cross_pairs")
+        if isinstance(ep, list):
+            for k, i in (("stem_upper", 0), ("branch_upper", 1)):
+                if (val := getattr(self, k)) is not None and isinstance(ep[i], dict):
+                    ep[i]["left_branch"] = val
         both = self.both_cross_pairs
         if self.cross_pairs is not None:
-            values = [p.liuhe for p in self.cross_pairs]
-            if False in values:
-                both = False
-            elif all(v is True for v in values):
-                both = True
+            vals = [p.liuhe for p in self.cross_pairs]
+            both = (
+                False
+                if False in vals
+                else True if all(v is True for v in vals) else both
+            )
             if both is not None:
-                expected["both_cross_pairs"] = both
-        distinct_value = expected.get("distinct_anchors", self.distinct_anchors)
-        if both is False or distinct_value is False:
-            expected["matched"] = False
-        elif both is True and distinct_value is True:
-            expected["matched"] = True
-        compare_present_branches(self.model_dump(exclude_unset=True), expected)
+                exp["both_cross_pairs"] = both
+        dv = exp.get("distinct_anchors", self.distinct_anchors)
+        if both is False or dv is False:
+            exp["matched"] = False
+        elif both is True and dv is True:
+            exp["matched"] = True
+        _cmp_br(_dump(self), exp)
         return self
 
 
@@ -891,30 +940,20 @@ def align_cross_harmony(board: object, day_ganzhi: str | None = None) -> None:
     own = _get(board, "cross_harmony")
     if own is None:
         return
-    day = _get(own, "day_ganzhi")
-    actual = _get_str(_get(board, "calendar_policy"), "effective_day_ganzhi")
-    if day is not None and any(
-        d is not None and d != day for d in (actual, day_ganzhi)
-    ):
-        raise ValueError("交车合条件与本课日干支不一致")
-    sky = _get_dict(own, "sky_by_earth")
-    rows = _get(board, "twelve_board")
-    if isinstance(rows, list):
-        for row in rows:
-            earth, upper = _get(row, "earth_branch"), _get(row, "sky_branch")
-            earth_slug = (
-                BRANCH_ZH_TO_SLUG.get(earth) if isinstance(earth, str) else None
-            )
-            if (
-                earth_slug is not None
-                and earth_slug in sky
-                and upper is not None
-                and sky[earth_slug] != upper
-            ):
-                raise ValueError("交车合条件与本课天地盘不一致")
-    effective = actual or day_ganzhi
+    day, actual = _get(own, "day_ganzhi"), _get_str(
+        _get(board, "calendar_policy"), "effective_day_ganzhi"
+    )
+    if day is not None:
+        _req(
+            all(d is None or d == day for d in (actual, day_ganzhi)),
+            "交车合条件与本课日干支不一致",
+        )
+    _align_sky_gods(
+        board, _get_dict(own, "sky_by_earth"), sky_msg="交车合条件与本课天地盘不一致"
+    )
+    eff, rows = actual or day_ganzhi, _get(board, "twelve_board")
     if (
-        effective is not None
+        eff is not None
         and isinstance(rows, list)
         and len(rows) == 12
         and all(
@@ -923,45 +962,33 @@ def align_cross_harmony(board: object, day_ganzhi: str | None = None) -> None:
             for r in rows
         )
     ):
-        expected = cross_harmony(
-            effective,
-            {str(_get(r, "earth_branch")): str(_get(r, "sky_branch")) for r in rows},
+        _cmp_br(
+            _as_dict(own),
+            cross_harmony(
+                eff,
+                {
+                    str(_get(r, "earth_branch")): str(_get(r, "sky_branch"))
+                    for r in rows
+                },
+            ),
         )
-        value = (
-            own
-            if isinstance(own, Mapping)
-            else (
-                own.model_dump(exclude_unset=True)
-                if isinstance(own, BaseModel)
-                else own
-            )
-        )
-        compare_present_branches(value, expected)
     lessons = _get(board, "four_lessons")
     if isinstance(lessons, list) and len(lessons) >= 3:
-        for key, index in (("stem_upper", 0), ("branch_upper", 2)):
-            own_upper, actual_upper = _get(own, key), _get(
-                lessons[index], "upper_branch"
+        for k, i in (("stem_upper", 0), ("branch_upper", 2)):
+            _eq(
+                _get(own, k),
+                _get(lessons[i], "upper_branch"),
+                "交车合条件与同时返回的干支上神不一致",
             )
-            if (
-                own_upper is not None
-                and actual_upper is not None
-                and own_upper != actual_upper
-            ):
-                raise ValueError("交车合条件与同时返回的干支上神不一致")
 
 
 def require_complete_cross_harmony(board: Mapping[str, object]) -> None:
-    rows = board.get("twelve_board")
-    if not isinstance(rows, list) or len(rows) != 12:
-        raise ValueError("完整交车合条件需要十二位天地盘")
-    day = _get_str(board.get("calendar_policy"), "effective_day_ganzhi")
-    if day is None:
-        raise ValueError("完整交车合条件缺少有效日干支")
-    sky = {str(_get(r, "earth_branch")): str(_get(r, "sky_branch")) for r in rows}
-    expected = cross_harmony(day, sky)
-    if _canonical_json(board.get("cross_harmony")) != _canonical_json(expected):
-        raise ValueError("完整交车合条件缺项或与本课不一致")
+    day, sky = _board_sky_map(board, "完整交车合条件需要十二位天地盘")
+    _req(
+        _canonical_json(board.get("cross_harmony"))
+        == _canonical_json(cross_harmony(day, sky)),
+        "完整交车合条件缺项或与本课不一致",
+    )
 
 
 class DayPlacementRule(PartialOutput):
@@ -978,20 +1005,19 @@ class DayPlacementRule(PartialOutput):
     @model_validator(mode="after")
     def unresolved_harmony_requires_placement(self) -> DayPlacementRule:
         if self.definition_adjudicated is False and "matched" in self.model_fields_set:
-            if self.matched is not (False if self.placement_matches is False else None):
-                raise ValueError("合式未裁时，仅在缺少加临前提时排除")
+            _req(
+                self.matched is (False if self.placement_matches is False else None),
+                "合式未裁时，仅在缺少加临前提时排除",
+            )
         return self
 
 
-class LiurenDayPlacements(PartialOutput):
+class LiurenDayPlacements(_JudgedEvidence):
     ruleset_id: Literal["tanyuan_day_placements_v2"] | None = None
-    source_title: str | None = None
-    source_url: str | None = None
-    original_pdf_pages: list[StrictInt] | None = None
     day_ganzhi: str | None = None
     day_stem_house: Branch | None = None
-    day_stem_element: Literal["木", "火", "土", "金", "水"] | None = None
-    day_branch_element: Literal["木", "火", "土", "金", "水"] | None = None
+    day_stem_element: Element | None = None
+    day_branch_element: Element | None = None
     sky_by_earth: dict[BranchSlug, Branch] | None = None
     placements: (
         dict[Literal["stem_over_branch", "branch_over_stem"], StrictBool] | None
@@ -1004,71 +1030,49 @@ class LiurenDayPlacements(PartialOutput):
     unresolved_count: StrictInt | None = None
     matched_ids: list[MatchedRuleId] | None = None
     unresolved_ids: list[Literal["D11", "D12"]] | None = None
-    comprehensive_judgement: None = None
-    complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
     def present_facts_agree(self) -> LiurenDayPlacements:
-        expected = placement_metadata()
+        exp = placement_metadata()
         if self.day_ganzhi is not None:
-            if self.day_ganzhi not in SEXAGENARY_INDEX:
-                raise ValueError("干支加临需要有效日干支")
-            expected.update(
+            _req(self.day_ganzhi in SEXAGENARY_INDEX, "干支加临需要有效日干支")
+            exp.update(
                 day_ganzhi=self.day_ganzhi,
                 day_stem_house=STEM_HOUSES[self.day_ganzhi[0]],
                 day_stem_element=stem_element_text(self.day_ganzhi[0]),
                 day_branch_element=branch_element_text(self.day_ganzhi[1]),
             )
             if self.sky_by_earth is not None and len(self.sky_by_earth) == 12:
-                sky: dict[str, str] = {
-                    BRANCH_SLUG_TO_ZH[k]: v for k, v in self.sky_by_earth.items()
-                }
-                expected = day_placement_patterns(self.day_ganzhi, sky)
-        compare_present_branches(self.model_dump(exclude_unset=True), expected)
+                exp = day_placement_patterns(
+                    self.day_ganzhi, _slug_to_zh(self.sky_by_earth)
+                )
+        _cmp_br(_dump(self), exp)
         return self
 
 
 def align_day_placements(board: object, day_ganzhi: str | None = None) -> None:
-    evidence = _get(board, "day_placement_patterns")
-    if evidence is None:
+    ev = _get(board, "day_placement_patterns")
+    if ev is None:
         return
-    day = _get(evidence, "day_ganzhi")
-    actual_day = _get(_get(board, "calendar_policy"), "effective_day_ganzhi")
-    if day is not None and actual_day is not None and day != actual_day:
-        raise ValueError("干支加临与本课日干支不一致")
-    if day is not None and day_ganzhi is not None and day != day_ganzhi:
-        raise ValueError("干支加临与同时返回的四柱不一致")
-    sky = _get_dict(evidence, "sky_by_earth")
-    twelve = _get(board, "twelve_board")
-    if isinstance(twelve, list):
-        for row in twelve:
-            earth, upper = _get(row, "earth_branch"), _get(row, "sky_branch")
-            earth_slug = (
-                BRANCH_ZH_TO_SLUG.get(earth) if isinstance(earth, str) else None
-            )
-            if (
-                earth_slug is not None
-                and earth_slug in sky
-                and upper is not None
-                and sky[earth_slug] != upper
-            ):
-                raise ValueError("干支加临与同时返回的天地盘不一致")
+    day = _get(ev, "day_ganzhi")
+    _eq(
+        day,
+        _get(board, "calendar_policy", "effective_day_ganzhi"),
+        "干支加临与本课日干支不一致",
+    )
+    _eq(day, day_ganzhi, "干支加临与同时返回的四柱不一致")
+    _align_sky_gods(
+        board, _get_dict(ev, "sky_by_earth"), sky_msg="干支加临与同时返回的天地盘不一致"
+    )
 
 
 def require_complete_day_placements(board: Mapping[str, object]) -> None:
-    rows = board.get("twelve_board")
-    if not isinstance(rows, list) or len(rows) != 12:
-        raise ValueError("完整干支加临条件需要十二位天地盘")
-    day = _get_str(board.get("calendar_policy"), "effective_day_ganzhi")
-    if day is None:
-        raise ValueError("完整干支加临条件缺少有效日干支")
-    sky = {str(_get(r, "earth_branch")): str(_get(r, "sky_branch")) for r in rows}
-    expected = day_placement_patterns(day, sky)
-    if _canonical_json(board.get("day_placement_patterns")) != _canonical_json(
-        expected
-    ):
-        raise ValueError("完整干支加临条件缺项或与本课不一致")
+    day, sky = _board_sky_map(board, "完整干支加临条件需要十二位天地盘")
+    _req(
+        _canonical_json(board.get("day_placement_patterns"))
+        == _canonical_json(day_placement_patterns(day, sky)),
+        "完整干支加临条件缺项或与本课不一致",
+    )
 
 
 class LiurenEmptyRow(PartialOutput):
@@ -1086,17 +1090,17 @@ class LiurenEmptyRow(PartialOutput):
     effective_empty: None = None
 
     @model_validator(mode="after")
-    def seat_exception_is_local(self) -> "LiurenEmptyRow":
-        if (
-            self.earth_stem_house_exception is None
-            or self.earth_xun_kong is None
-            or self.earth_is_day_stem_house is None
+    def seat_exception_is_local(self) -> LiurenEmptyRow:
+        if None not in (
+            self.earth_stem_house_exception,
+            self.earth_xun_kong,
+            self.earth_is_day_stem_house,
         ):
-            return self
-        if self.earth_stem_house_exception != (
-            self.earth_xun_kong and self.earth_is_day_stem_house
-        ):
-            raise ValueError("地盘日干寄宫空亡例外的条件不一致")
+            _req(
+                self.earth_stem_house_exception
+                == (self.earth_xun_kong and self.earth_is_day_stem_house),
+                "地盘日干寄宫空亡例外的条件不一致",
+            )
         return self
 
 
@@ -1112,11 +1116,8 @@ class LiurenYearFateEarthBranches(PartialOutput):
     annual: Branch | None = None
 
 
-class LiurenEmptinessEvidence(PartialOutput):
+class LiurenEmptinessEvidence(_JudgedEvidence):
     ruleset_id: Literal["liuren_tanyuan_empty_scope_v3"] | None = None
-    source_url: str | None = None
-    source_title: str | None = None
-    original_pdf_pages: list[int] | None = None
     year_fate_placement_pdf_pages: list[int] | None = None
     day_ganzhi: str | None = None
     xun_head: str | None = None
@@ -1134,161 +1135,136 @@ class LiurenEmptinessEvidence(PartialOutput):
         None
     )
     filling_clashing_status: Literal["role_exceptions_only"] | None = None
-    comprehensive_judgement: None = None
-    complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
-    def empty_facts_match_context(self) -> "LiurenEmptinessEvidence":
+    def empty_facts_match_context(self) -> LiurenEmptinessEvidence:
         if self.rows is not None:
             validate_twelve_rows(
                 self.rows,
                 message="六壬空亡依据必须保留十二地盘位，天盘须含十二个不同支位",
             )
-        if (
-            self.role_conditions is not None
-            and all(r.role is not None for r in self.role_conditions)
-            and [r.role for r in self.role_conditions] != ["太岁", "月建", "月将"]
+        if self.role_conditions is not None and all(
+            r.role is not None for r in self.role_conditions
         ):
-            raise ValueError("六壬空亡角色条件不得删减、合并或调序")
+            _req(
+                [r.role for r in self.role_conditions] == ["太岁", "月建", "月将"],
+                "六壬空亡角色条件不得删减、合并或调序",
+            )
         if self.day_ganzhi is not None:
-            if self.day_ganzhi not in SEXAGENARY_INDEX:
-                raise ValueError("六壬空亡依据需要有效日干支")
+            _req(self.day_ganzhi in SEXAGENARY_INDEX, "六壬空亡依据需要有效日干支")
             empty = kongwang_for_ganzhi(self.day_ganzhi)[:2]
-            if self.xun_head is not None and self.xun_head != xun_head_for_ganzhi(
-                self.day_ganzhi
-            ):
-                raise ValueError("六壬空亡旬首与占日不一致")
-            if self.empty_branches is not None and self.empty_branches != list(empty):
-                raise ValueError("六壬空亡两支与占日不一致")
             house = STEM_HOUSES[self.day_ganzhi[0]]
-            if self.day_stem_house is not None and self.day_stem_house != house:
-                raise ValueError("六壬空亡依据的日干寄宫不一致")
+            _eq(
+                self.xun_head,
+                xun_head_for_ganzhi(self.day_ganzhi),
+                "六壬空亡旬首与占日不一致",
+            )
+            _eq(self.empty_branches, list(empty), "六壬空亡两支与占日不一致")
+            _eq(self.day_stem_house, house, "六壬空亡依据的日干寄宫不一致")
             for row in self.rows or []:
-                if (
+                _req(
                     (
-                        row.sky_branch is not None
-                        and row.sky_xun_kong != (row.sky_branch in empty)
+                        row.sky_branch is None
+                        or row.sky_xun_kong == (row.sky_branch in empty)
                     )
-                    or (
-                        row.earth_branch is not None
-                        and row.earth_xun_kong != (row.earth_branch in empty)
+                    and (
+                        row.earth_branch is None
+                        or row.earth_xun_kong == (row.earth_branch in empty)
                     )
-                    or row.earth_is_day_stem_house != (row.earth_branch == house)
-                ):
-                    raise ValueError("天盘本空、地盘本空或日干地盘位与占日不一致")
-            for role in self.role_conditions or []:
-                if role.branch is not None and role.branch_xun_kong != (
-                    role.branch in empty
-                ):
-                    raise ValueError("六壬空亡角色的本空事实与占日不一致")
-            if (
-                self.hour_branch is not None
-                and self.hour_branch_xun_kong is not None
-                and self.hour_branch_xun_kong != (self.hour_branch in empty)
-            ):
-                raise ValueError("六壬占时本空与占日旬空不一致")
-        role_branches = {
+                    and row.earth_is_day_stem_house == (row.earth_branch == house),
+                    "天盘本空、地盘本空或日干地盘位与占日不一致",
+                )
+            for rc in self.role_conditions or []:
+                if rc.branch is not None:
+                    _req(
+                        rc.branch_xun_kong == (rc.branch in empty),
+                        "六壬空亡角色的本空事实与占日不一致",
+                    )
+            if self.hour_branch is not None and self.hour_branch_xun_kong is not None:
+                _req(
+                    self.hour_branch_xun_kong == (self.hour_branch in empty),
+                    "六壬占时本空与占日旬空不一致",
+                )
+        role_br = {
             "太岁": self.year_branch,
             "月建": self.month_building_branch,
             "月将": self.month_general_branch,
         }
-        for role in self.role_conditions or []:
-            if role.role is None:
-                continue
-            branch = role_branches[role.role]
-            if branch is not None and role.branch != branch:
-                raise ValueError("六壬空亡角色支位与本次依据不一致")
-        if (
-            self.day_ganzhi is not None
-            and self.year_branch is not None
-            and self.month_building_branch is not None
-            and self.month_general_branch is not None
-            and self.hour_branch is not None
-            and self.rows is not None
+        for rc in self.role_conditions or []:
+            if rc.role is not None:
+                _eq(rc.branch, role_br[rc.role], "六壬空亡角色支位与本次依据不一致")
+        if None not in (
+            self.day_ganzhi,
+            self.year_branch,
+            self.month_building_branch,
+            self.month_general_branch,
+            self.hour_branch,
+            self.rows,
         ):
-            expected = emptiness_evidence(
-                day_ganzhi=self.day_ganzhi,
-                year_branch=self.year_branch,
-                month_branch=self.month_building_branch,
-                month_general_branch=self.month_general_branch,
-                hour_branch=self.hour_branch,
+            exp = emptiness_evidence(
+                day_ganzhi=str(self.day_ganzhi),
+                year_branch=str(self.year_branch),
+                month_branch=str(self.month_building_branch),
+                month_general_branch=str(self.month_general_branch),
+                hour_branch=str(self.hour_branch),
                 sky_by_earth={
                     r.earth_branch: r.sky_branch
-                    for r in self.rows
-                    if r.earth_branch is not None and r.sky_branch is not None
+                    for r in self.rows or []
+                    if r.earth_branch and r.sky_branch
                 },
             )
-            placements = self.year_fate_earth_branches
-            if (
-                placements is not None
-                and {"natal", "annual"} <= placements.model_fields_set
-            ):
-                apply_year_fate_emptiness(
-                    expected, natal=placements.natal, annual=placements.annual
-                )
+            pl = self.year_fate_earth_branches
+            if pl is not None and {"natal", "annual"} <= pl.model_fields_set:
+                apply_year_fate_emptiness(exp, natal=pl.natal, annual=pl.annual)
             else:
-                for key in ("year_fate_earth_branches", "nianming_status"):
-                    expected.pop(key, None)
-                expected_rows = expected.get("rows")
-                if isinstance(expected_rows, list):
-                    for row in expected_rows:
-                        if isinstance(row, dict):
-                            for key in (
-                                "earth_year_fate_roles",
-                                "earth_year_fate_xunkong_exception",
-                                "earth_xunkong_after_seat_and_year_fate",
-                            ):
-                                row.pop(key, None)
-            compare_present_empty(self.model_dump(exclude_unset=True), expected)
+                for k in ("year_fate_earth_branches", "nianming_status"):
+                    exp.pop(k, None)
+                er = exp.get("rows")
+                for row in er if isinstance(er, list) else ():
+                    if isinstance(row, dict):
+                        for k in (
+                            "earth_year_fate_roles",
+                            "earth_year_fate_xunkong_exception",
+                            "earth_xunkong_after_seat_and_year_fate",
+                        ):
+                            row.pop(k, None)
+            _cmp_empty(_dump(self), exp)
         return self
 
 
 def require_complete_emptiness(
     board: Mapping[str, object], *, natal: str | None = None, annual: str | None = None
 ) -> None:
-    evidence = board.get("emptiness_evidence")
-    required = (
+    ev = board.get("emptiness_evidence")
+    req_keys = (
         "day_ganzhi",
         "year_branch",
         "month_building_branch",
         "month_general_branch",
         "hour_branch",
-        "rows",
     )
-    if not isinstance(evidence, Mapping) or any(
-        evidence.get(k) is None for k in required
-    ):
-        raise ValueError("完整六壬输出缺少空亡计算依据")
-    day_ganzhi = _get_str(evidence, "day_ganzhi")
-    year_branch = _get_str(evidence, "year_branch")
-    month_branch = _get_str(evidence, "month_building_branch")
-    month_general_branch = _get_str(evidence, "month_general_branch")
-    hour_branch = _get_str(evidence, "hour_branch")
-    rows = evidence.get("rows")
-    if (
-        day_ganzhi is None
-        or year_branch is None
-        or month_branch is None
-        or month_general_branch is None
-        or hour_branch is None
-        or not isinstance(rows, list)
-    ):
-        raise ValueError("完整六壬输出缺少空亡计算依据")
-    expected = emptiness_evidence(
-        day_ganzhi=day_ganzhi,
-        year_branch=year_branch,
-        month_branch=month_branch,
-        month_general_branch=month_general_branch,
-        hour_branch=hour_branch,
+    _req(
+        isinstance(ev, Mapping)
+        and all(isinstance(ev.get(k), str) for k in req_keys)
+        and isinstance(ev.get("rows"), list),
+        "完整六壬输出缺少空亡计算依据",
+    )
+    assert isinstance(ev, Mapping)
+    rows = ev["rows"]
+    assert isinstance(rows, list)
+    exp = emptiness_evidence(
+        day_ganzhi=str(ev["day_ganzhi"]),
+        year_branch=str(ev["year_branch"]),
+        month_branch=str(ev["month_building_branch"]),
+        month_general_branch=str(ev["month_general_branch"]),
+        hour_branch=str(ev["hour_branch"]),
         sky_by_earth={
             str(_get(r, "earth_branch")): str(_get(r, "sky_branch")) for r in rows
         },
     )
     if natal is not None or annual is not None:
-        apply_year_fate_emptiness(expected, natal=natal, annual=annual)
-    if dict(evidence) != expected:
-        raise ValueError("完整六壬输出的空亡依据缺项或与计算条件不一致")
+        apply_year_fate_emptiness(exp, natal=natal, annual=annual)
+    _req(dict(ev) == exp, "完整六壬输出的空亡依据缺项或与计算条件不一致")
 
 
 class LiurenSeasonalRow(PartialOutput):
@@ -1308,41 +1284,40 @@ class LiurenSeasonalRow(PartialOutput):
     effective_empty_class: Annotated[None, PRESENT_FACT] = None
 
     @model_validator(mode="after")
-    def inherent_and_raw_facts(self) -> "LiurenSeasonalRow":
-        if (
+    def inherent_and_raw_facts(self) -> LiurenSeasonalRow:
+        _req(
             (
-                self.sky_element is not None
-                and self.sky_branch is not None
-                and self.sky_element != branch_element_text(self.sky_branch)
+                self.sky_element is None
+                or self.sky_branch is None
+                or self.sky_element == branch_element_text(self.sky_branch)
             )
-            or (
-                self.earth_element is not None
-                and self.earth_branch is not None
-                and self.earth_element != branch_element_text(self.earth_branch)
+            and (
+                self.earth_element is None
+                or self.earth_branch is None
+                or self.earth_element == branch_element_text(self.earth_branch)
             )
-            or (
-                self.god_element is not None
-                and self.god is not None
-                and self.god_element != GOD_ELEMENTS[self.god]
-            )
-        ):
-            raise ValueError("季节条件的支神、天将或地盘固有五行不符")
+            and (
+                self.god_element is None
+                or self.god is None
+                or self.god_element == GOD_ELEMENTS[self.god]
+            ),
+            "季节条件的支神、天将或地盘固有五行不符",
+        )
         if (
             "sky_empty_seasonal_condition" in self.model_fields_set
             and self.sky_seasonal_power is not None
             and self.sky_xun_kong is not None
-            and self.sky_empty_seasonal_condition
-            != empty_condition(self.sky_seasonal_power, self.sky_xun_kong)
         ):
-            raise ValueError("真半条件必须按本支五态及本空，不能套天将或日干")
+            _req(
+                self.sky_empty_seasonal_condition
+                == empty_condition(self.sky_seasonal_power, self.sky_xun_kong),
+                "真半条件必须按本支五态及本空，不能套天将或日干",
+            )
         return self
 
 
-class LiurenSeasonalEvidence(PartialOutput):
+class LiurenSeasonalEvidence(_StrictEvidence):
     ruleset_id: Literal["tanyuan_seasonal_month_conditions_v1"] | None = None
-    source_title: str | None = None
-    source_url: str | None = None
-    original_pdf_pages: list[StrictInt] | None = None
     month_partition_profile: Literal["declared_seasonal_month_branches_v1"] | None = (
         None
     )
@@ -1359,206 +1334,179 @@ class LiurenSeasonalEvidence(PartialOutput):
     raw_half_condition_branches: list[Branch] | None = None
     effective_empty_classification: None = None
     effective_true_half_adjudicated: StrictBool | None = None
-    complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
-    def same_seasonal_facts(self) -> "LiurenSeasonalEvidence":
-        present = self.model_dump(exclude_unset=True)
-        for key, expected in seasonal_metadata().items():
-            if key in present:
-                compare_present_branches(present[key], expected)
-        partition = (
+    def same_seasonal_facts(self) -> LiurenSeasonalEvidence:
+        present = _dump(self)
+        for k, exp in seasonal_metadata().items():
+            if k in present:
+                _cmp_br(present[k], exp)
+        part = (
             MONTH_PARTITION[self.month_branch]
             if self.month_branch is not None
             else self.season_partition
         )
-        if (
-            self.month_branch is not None
-            and self.season_partition is not None
-            and partition != self.season_partition
-        ):
-            raise ValueError("季节分组与本次月建支不符")
-        known_powers: Mapping[str, str] | None = (
-            POWERS[partition]
-            if partition is not None
+        if self.month_branch is not None:
+            _eq(self.season_partition, part, "季节分组与本次月建支不符")
+        kp: Mapping[str, str] | None = (
+            POWERS[part]
+            if part is not None
             else (
                 {ELEMENT_SLUG_TO_ZH[k]: v for k, v in self.phase_powers.items()}
                 if self.phase_powers is not None
                 else None
             )
         )
-        if self.phase_powers is not None and known_powers is not None:
-            compare_present_branches(
-                self.phase_powers,
-                {ELEMENT_ZH_TO_SLUG[k]: v for k, v in known_powers.items()},
+        if self.phase_powers is not None and kp is not None:
+            _cmp_br(
+                self.phase_powers, {ELEMENT_ZH_TO_SLUG[k]: v for k, v in kp.items()}
             )
-        day_element = self.day_stem_element
+        day_el = self.day_stem_element
         if self.day_ganzhi is not None:
-            if self.day_ganzhi not in SEXAGENARY_INDEX:
-                raise ValueError("季节条件日干支无效")
-            element = stem_element_text(self.day_ganzhi[0])
-            day_element = _ELEMENTS.get(element)
-            if self.day_stem_element is not None and self.day_stem_element != element:
-                raise ValueError("季节条件日干五行不符")
-            if self.empty_branches is not None and self.empty_branches != list(
-                kongwang_for_ganzhi(self.day_ganzhi)[:2]
-            ):
-                raise ValueError("季节条件旬空两支不符")
-        if (
-            day_element is not None
-            and known_powers is not None
-            and day_element in known_powers
-            and self.day_stem_seasonal_power is not None
-            and self.day_stem_seasonal_power != known_powers[day_element]
-        ):
-            raise ValueError("日干季节五态与同时返回的五态表不符")
-        if self.empty_branches is not None and len(self.empty_branches) != 2:
-            raise ValueError("季节条件须保留两支本空")
-        if self.rows is not None:
-            validate_twelve_rows(
-                self.rows,
-                check_gods=True,
-                message="季节条件须保留十二地盘顺序与完整支神天将",
+            _req(self.day_ganzhi in SEXAGENARY_INDEX, "季节条件日干支无效")
+            el = stem_element_text(self.day_ganzhi[0])
+            day_el = _ELEMENTS.get(el)
+            _eq(self.day_stem_element, el, "季节条件日干五行不符")
+            _eq(
+                self.empty_branches,
+                list(kongwang_for_ganzhi(self.day_ganzhi)[:2]),
+                "季节条件旬空两支不符",
             )
-            for row in self.rows:
-                if known_powers is not None:
-                    for elem, power in [
-                        (row.sky_element, row.sky_seasonal_power),
-                        (row.god_element, row.god_seasonal_power),
-                        (row.earth_element, row.earth_seasonal_power),
-                    ]:
-                        if (
-                            elem is not None
-                            and elem in known_powers
-                            and power != known_powers[elem]
-                        ):
-                            raise ValueError("季节五态与同时返回的对象五行不符")
-                if (
-                    self.day_ganzhi is not None
-                    and row.sky_branch is not None
-                    and row.sky_xun_kong
-                    != (row.sky_branch in kongwang_for_ganzhi(self.day_ganzhi)[:2])
+        if day_el is not None and kp is not None and day_el in kp:
+            _eq(
+                self.day_stem_seasonal_power,
+                kp[day_el],
+                "日干季节五态与同时返回的五态表不符",
+            )
+        if self.empty_branches is not None:
+            _req(len(self.empty_branches) == 2, "季节条件须保留两支本空")
+        if self.rows is None:
+            return self
+        validate_twelve_rows(
+            self.rows,
+            check_gods=True,
+            message="季节条件须保留十二地盘顺序与完整支神天将",
+        )
+        kw = (
+            kongwang_for_ganzhi(self.day_ganzhi)[:2]
+            if self.day_ganzhi is not None
+            else ()
+        )
+        for row in self.rows:
+            if kp is not None:
+                for el_v, pw in (
+                    (row.sky_element, row.sky_seasonal_power),
+                    (row.god_element, row.god_seasonal_power),
+                    (row.earth_element, row.earth_seasonal_power),
                 ):
-                    raise ValueError("季节条件支神本空与日干支不符")
-            for field_name, condition in [
-                ("raw_true_condition_branches", "真空条件"),
-                ("raw_half_condition_branches", "半空条件"),
-            ]:
-                present_branches = getattr(self, field_name)
-                if present_branches is not None and present_branches != [
-                    b
-                    for b in EARTHLY_BRANCHES
-                    if any(
-                        r.sky_branch == b
-                        and r.sky_empty_seasonal_condition == condition
-                        for r in self.rows
-                    )
-                ]:
-                    raise ValueError("原始真半条件支清单与同时返回的十二位不符")
-            if self.day_ganzhi is not None and self.month_branch is not None:
-                expected = seasonal_evidence(
+                    if el_v is not None and el_v in kp:
+                        _req(pw == kp[el_v], "季节五态与同时返回的对象五行不符")
+            if self.day_ganzhi is not None and row.sky_branch is not None:
+                _req(
+                    row.sky_xun_kong == (row.sky_branch in kw),
+                    "季节条件支神本空与日干支不符",
+                )
+        for fn, cond in (
+            ("raw_true_condition_branches", "真空条件"),
+            ("raw_half_condition_branches", "半空条件"),
+        ):
+            if (pb := getattr(self, fn)) is not None:
+                _req(
+                    pb
+                    == [
+                        b
+                        for b in EARTHLY_BRANCHES
+                        if any(
+                            r.sky_branch == b and r.sky_empty_seasonal_condition == cond
+                            for r in self.rows
+                        )
+                    ],
+                    "原始真半条件支清单与同时返回的十二位不符",
+                )
+        if self.day_ganzhi is not None and self.month_branch is not None:
+            _cmp_br(
+                present,
+                seasonal_evidence(
                     day_ganzhi=self.day_ganzhi,
                     month_branch=self.month_branch,
                     sky_by_earth={
                         r.earth_branch: r.sky_branch
                         for r in self.rows
-                        if r.earth_branch is not None and r.sky_branch is not None
+                        if r.earth_branch and r.sky_branch
                     },
                     god_by_sky={
-                        r.sky_branch: r.god
-                        for r in self.rows
-                        if r.sky_branch is not None and r.god is not None
+                        r.sky_branch: r.god for r in self.rows if r.sky_branch and r.god
                     },
-                )
-                compare_present_branches(self.model_dump(exclude_unset=True), expected)
+                ),
+            )
         return self
 
 
 def align_seasonal(board: object, pillars: object = None) -> None:
-    value = _get(board, "seasonal_evidence")
-    if value is None:
+    val = _get(board, "seasonal_evidence")
+    if val is None:
         return
-    day = _get(value, "day_ganzhi")
-    month = _get(value, "month_branch")
+    day, month = _get(val, "day_ganzhi"), _get(val, "month_branch")
     if pillars is not None:
-        a, b = _get(_get(pillars, "day"), "stem"), _get(_get(pillars, "day"), "branch")
-        if (
-            day is not None
-            and isinstance(a, str)
-            and isinstance(b, str)
-            and day != a + b
-        ):
-            raise ValueError("季节条件与同次日干支不符")
-        own = _get(_get(pillars, "month"), "branch")
-        if own is not None and month is not None and own != month:
-            raise ValueError("季节条件必须用同次月建支")
+        _eq(day, _pillar_day(pillars), "季节条件与同次日干支不符")
+        _eq(month, _get(pillars, "month", "branch"), "季节条件必须用同次月建支")
     for name in ("emptiness_evidence", "branch_relations"):
         item = _get(board, name)
-        if (
-            day is not None
-            and _get(item, "day_ganzhi") is not None
-            and day != _get(item, "day_ganzhi")
-        ):
-            raise ValueError("季节条件日干支与本课不符")
+        _eq(day, _get(item, "day_ganzhi"), "季节条件日干支与本课不符")
         mb = (
             _get(item, "month_building_branch")
             if name == "emptiness_evidence"
-            else _get(_get(item, "calendar_branches"), "month")
+            else _get(item, "calendar_branches", "month")
         )
-        if month is not None and mb is not None and month != mb:
-            raise ValueError("季节条件月建与本课不符")
-    rows = _get(value, "rows")
-    if isinstance(rows, list):
-        by_earth = {_get(r, "earth_branch"): r for r in rows}
-        by_sky = {_get(r, "sky_branch"): r for r in rows}
-        twelve = _get(board, "twelve_board")
-        if isinstance(twelve, list):
-            for r in twelve:
-                own_row = by_earth[_get(r, "earth_branch")]
-                if any(
-                    _get(r, k) is not None and _get(r, k) != _get(own_row, k)
-                    for k in ("sky_branch", "god")
-                ):
-                    raise ValueError("季节条件必须沿用同次十二盘支神天将")
-        trans = _get(board, "three_transmissions")
-        for label in ("initial", "middle", "final"):
-            r = _get(trans, label)
-            branch = _get(r, "branch")
-            if branch is not None:
-                own_row = by_sky[branch]
-                if _get(r, "god") is not None and _get(r, "god") != _get(
-                    own_row, "god"
-                ):
-                    raise ValueError("季节条件与三传乘将不符")
-                if _get(r, "xun_kong") is not None and _get(r, "xun_kong") != _get(
-                    own_row, "sky_xun_kong"
-                ):
-                    raise ValueError("季节条件与三传本空不符")
+        _eq(month, mb, "季节条件月建与本课不符")
+    rows = _get(val, "rows")
+    if not isinstance(rows, list):
+        return
+    by_earth = {_get(r, "earth_branch"): r for r in rows}
+    by_sky = {_get(r, "sky_branch"): r for r in rows}
+    twelve = _get(board, "twelve_board")
+    for r in twelve if isinstance(twelve, list) else ():
+        own_row = by_earth[_get(r, "earth_branch")]
+        for k in ("sky_branch", "god"):
+            _eq(_get(r, k), _get(own_row, k), "季节条件必须沿用同次十二盘支神天将")
+    for label in _TRANS_POS:
+        r = _get(board, "three_transmissions", label)
+        br = _get(r, "branch")
+        if br is not None:
+            own_row = by_sky[br]
+            _eq(_get(r, "god"), _get(own_row, "god"), "季节条件与三传乘将不符")
+            _eq(
+                _get(r, "xun_kong"),
+                _get(own_row, "sky_xun_kong"),
+                "季节条件与三传本空不符",
+            )
 
 
 def require_complete_seasonal(board: Mapping[str, object]) -> None:
-    if not isinstance(board, Mapping):
-        raise ValueError("完整六壬输出缺少本课")
-    value = board.get("seasonal_evidence")
-    if not isinstance(value, Mapping):
-        raise ValueError("完整六壬输出缺少季节条件")
-    LiurenSeasonalEvidence.model_validate(value)
-    day_ganzhi = _get_str(value, "day_ganzhi")
-    month_branch = _get_str(value, "month_branch")
-    rows = value.get("rows")
-    if day_ganzhi is None or month_branch is None or not isinstance(rows, list):
-        raise ValueError("完整六壬季节条件缺少同次输入")
-    expected = seasonal_evidence(
-        day_ganzhi=day_ganzhi,
-        month_branch=month_branch,
+    _req(isinstance(board, Mapping), "完整六壬输出缺少本课")
+    val = board.get("seasonal_evidence")
+    _req(isinstance(val, Mapping), "完整六壬输出缺少季节条件")
+    assert isinstance(val, Mapping)
+    LiurenSeasonalEvidence.model_validate(val)
+    day, month, rows = (
+        _get_str(val, "day_ganzhi"),
+        _get_str(val, "month_branch"),
+        val.get("rows"),
+    )
+    _req(
+        day is not None and month is not None and isinstance(rows, list),
+        "完整六壬季节条件缺少同次输入",
+    )
+    assert day is not None and month is not None and isinstance(rows, list)
+    exp = seasonal_evidence(
+        day_ganzhi=day,
+        month_branch=month,
         sky_by_earth={
             str(_get(r, "earth_branch")): str(_get(r, "sky_branch")) for r in rows
         },
         god_by_sky={str(_get(r, "sky_branch")): str(_get(r, "god")) for r in rows},
     )
-    if dict(value) != expected:
-        raise ValueError("完整六壬季节条件缺项或不符")
+    _req(dict(val) == exp, "完整六壬季节条件缺项或不符")
     align_seasonal(board)
 
 
@@ -1582,11 +1530,8 @@ class LiurenGodYinRow(PartialOutput):
     comprehensive_eligibility: None = None
 
 
-class LiurenGodYin(PartialOutput):
+class LiurenGodYin(_EvidenceBase):
     ruleset_id: Literal["tanyuan_category_spirit_yin_v1"] | None = None
-    source_title: str | None = None
-    source_url: str | None = None
-    original_pdf_pages: list[int] | None = None
     day_ganzhi: str | None = None
     month_branch: Branch | None = None
     is_diurnal: StrictBool | None = None
@@ -1598,32 +1543,30 @@ class LiurenGodYin(PartialOutput):
     year_fate_uppers: dict[Literal["natal", "annual"], Branch | None] | None = None
     seasonal_profile: Literal["declared_seasonal_month_branches_v1"] | None = None
     rows: list[LiurenGodYinRow] | None = None
-    complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
-    def values_follow_this_context(self) -> "LiurenGodYin":
-        value = self.model_dump(exclude_unset=True)
-        if self.rows is not None and len(self.rows) != 12:
-            raise ValueError("类神阴神须保留十二天将队列")
-        if self.lesson_uppers is not None and len(self.lesson_uppers) != 4:
-            raise ValueError("类神阴神四课依据需要四个位置")
-        if (
-            self.transmission_branches is not None
-            and len(self.transmission_branches) != 3
+    def values_follow_this_context(self) -> LiurenGodYin:
+        val = _dump(self)
+        for seq, n, msg in (
+            (self.rows, 12, "类神阴神须保留十二天将队列"),
+            (self.lesson_uppers, 4, "类神阴神四课依据需要四个位置"),
+            (self.transmission_branches, 3, "类神阴神三传依据需要三个位置"),
         ):
-            raise ValueError("类神阴神三传依据需要三个位置")
-        if _god_yin_context_available(value):
-            compare_present_branches(value, _rebuild_god_yin(value))
+            if seq is not None:
+                _req(len(seq) == n, msg)
+        if _god_yin_context_available(val):
+            _cmp_br(val, _rebuild_god_yin(val))
         return self
 
 
-def _god_yin_context_available(value: Mapping[str, object]) -> bool:
-    sky = value.get("sky_by_earth")
-    gods = value.get("god_by_sky")
-    yf = value.get("year_fate_uppers")
+def _god_yin_context_available(v: Mapping[str, object]) -> bool:
+    sky, gods, yf = (
+        v.get("sky_by_earth"),
+        v.get("god_by_sky"),
+        v.get("year_fate_uppers"),
+    )
     return (
-        all(key in value and value[key] is not None for key in _GOD_YIN_INPUTS)
+        all(v.get(k) is not None for k in _GOD_YIN_INPUTS)
         and isinstance(sky, Mapping)
         and set(sky) == set(BRANCH_SLUG_TO_ZH)
         and isinstance(gods, Mapping)
@@ -1633,32 +1576,29 @@ def _god_yin_context_available(value: Mapping[str, object]) -> bool:
     )
 
 
-def _rebuild_god_yin(value: Mapping[str, object]) -> dict[str, object]:
-    sky = _get_dict(value, "sky_by_earth")
-    gods = _get_dict(value, "god_by_sky")
-    yf = _get_dict(value, "year_fate_uppers")
-    lessons = value["lesson_uppers"]
-    trans = value["transmission_branches"]
+def _rebuild_god_yin(v: Mapping[str, object]) -> dict[str, object]:
+    lessons, trans = v["lesson_uppers"], v["transmission_branches"]
     assert isinstance(lessons, list) and isinstance(trans, list)
-    raw_profile = value["guiren_profile"]
-    guiren_profile: Literal["liuren_common_v1", "tanyuan_xieji_v1"]
-    if raw_profile == "liuren_common_v1":
-        guiren_profile = "liuren_common_v1"
-    elif raw_profile == "tanyuan_xieji_v1":
-        guiren_profile = "tanyuan_xieji_v1"
+    prof = v["guiren_profile"]
+    gp: Literal["liuren_common_v1", "tanyuan_xieji_v1"]
+    if prof == "liuren_common_v1":
+        gp = "liuren_common_v1"
+    elif prof == "tanyuan_xieji_v1":
+        gp = "tanyuan_xieji_v1"
     else:
         raise ValueError("六壬贵人表配置未知")
     return god_yin_spirits(
-        day_ganzhi=str(value["day_ganzhi"]),
-        month_branch=str(value["month_branch"]),
-        is_diurnal=bool(value["is_diurnal"]),
-        guiren_profile=guiren_profile,
-        sky_by_earth={BRANCH_SLUG_TO_ZH[str(k)]: str(v) for k, v in sky.items()},
-        god_by_sky={BRANCH_SLUG_TO_ZH[str(k)]: str(v) for k, v in gods.items()},
+        day_ganzhi=str(v["day_ganzhi"]),
+        month_branch=str(v["month_branch"]),
+        is_diurnal=bool(v["is_diurnal"]),
+        guiren_profile=gp,
+        sky_by_earth=_slug_to_zh(_get_dict(v, "sky_by_earth")),
+        god_by_sky=_slug_to_zh(_get_dict(v, "god_by_sky")),
         lesson_uppers=[str(x) for x in lessons],
         transmission_branches=[str(x) for x in trans],
         year_fate_uppers={
-            str(k): (str(v) if v is not None else None) for k, v in yf.items()
+            str(k): (str(x) if x is not None else None)
+            for k, x in _get_dict(v, "year_fate_uppers").items()
         },
     )
 
@@ -1666,105 +1606,69 @@ def _rebuild_god_yin(value: Mapping[str, object]) -> dict[str, object]:
 def align_god_yin(
     board: object, pillars: object = None, runyear: object = None
 ) -> None:
-    value = _get(board, "god_yin")
-    if value is None:
+    val = _get(board, "god_yin")
+    if val is None:
         return
     if pillars is not None:
-        stem, branch = _get(_get(pillars, "day"), "stem"), _get(
-            _get(pillars, "day"), "branch"
+        _eq(_get(val, "day_ganzhi"), _pillar_day(pillars), "类神阴神与同次日干支不一致")
+        _eq(
+            _get(val, "month_branch"),
+            _get(pillars, "month", "branch"),
+            "类神阴神季节条件与同次月建不一致",
         )
-        if (
-            isinstance(stem, str)
-            and isinstance(branch, str)
-            and _get(value, "day_ganzhi") not in (None, stem + branch)
-        ):
-            raise ValueError("类神阴神与同次日干支不一致")
-        month = _get(_get(pillars, "month"), "branch")
-        if month and _get(value, "month_branch") not in (None, month):
-            raise ValueError("类神阴神季节条件与同次月建不一致")
     meta = _get(board, "meta")
-    for own, other in (
-        ("guiren_profile", "guiren_profile"),
-        ("is_diurnal", "is_diurnal"),
-    ):
-        actual, expected = _get(value, own), _get(meta, other)
-        if actual is not None and expected is not None and actual != expected:
-            raise ValueError("类神阴神与所选贵人配置或昼夜不一致")
-    sky, gods = _get_dict(value, "sky_by_earth"), _get_dict(value, "god_by_sky")
-    twelve = _get(board, "twelve_board")
-    if isinstance(twelve, list):
-        for row in twelve:
-            earth, upper, god = (
-                _get(row, "earth_branch"),
-                _get(row, "sky_branch"),
-                _get(row, "god"),
-            )
-            earth_slug = (
-                BRANCH_ZH_TO_SLUG.get(earth) if isinstance(earth, str) else None
-            )
-            upper_slug = (
-                BRANCH_ZH_TO_SLUG.get(upper) if isinstance(upper, str) else None
-            )
-            if (
-                sky
-                and earth_slug is not None
-                and earth_slug in sky
-                and upper is not None
-                and sky[earth_slug] != upper
-            ):
-                raise ValueError("类神阴神与本课天地盘不一致")
-            if (
-                gods
-                and upper_slug is not None
-                and upper_slug in gods
-                and god is not None
-                and gods[upper_slug] != god
-            ):
-                raise ValueError("类神阴神与本课天将盘不一致")
-    lessons = _get(value, "lesson_uppers")
-    four = _get(board, "four_lessons")
+    for k in ("guiren_profile", "is_diurnal"):
+        _eq(_get(val, k), _get(meta, k), "类神阴神与所选贵人配置或昼夜不一致")
+    _align_sky_gods(
+        board,
+        _get_dict(val, "sky_by_earth"),
+        sky_msg="类神阴神与本课天地盘不一致",
+        gods=_get_dict(val, "god_by_sky"),
+        god_msg="类神阴神与本课天将盘不一致",
+    )
+    lessons, four = _get(val, "lesson_uppers"), _get(board, "four_lessons")
     if isinstance(lessons, list) and isinstance(four, list):
         for row in four:
-            index, upper = _get(row, "index"), _get(row, "upper_branch")
-            if (
-                isinstance(index, int)
-                and upper is not None
-                and lessons[index - 1] != upper
-            ):
-                raise ValueError("类神阴神与本课四课不一致")
-    transmissions = _get(value, "transmission_branches")
-    if isinstance(transmissions, list):
-        for i, p in enumerate(("initial", "middle", "final")):
-            upper = _get(_get(_get(board, "three_transmissions"), p), "branch")
-            if upper is not None and upper != transmissions[i]:
-                raise ValueError("类神阴神与本课三传不一致")
-    if runyear is not None and _get(value, "year_fate_uppers") is not None:
-        roles = _get_dict(value, "year_fate_uppers")
+            idx, upper = _get(row, "index"), _get(row, "upper_branch")
+            if isinstance(idx, int):
+                _eq(upper, lessons[idx - 1], "类神阴神与本课四课不一致")
+    trans = _get(val, "transmission_branches")
+    if isinstance(trans, list):
+        for i, p in enumerate(_TRANS_POS):
+            _eq(
+                _get(board, "three_transmissions", p, "branch"),
+                trans[i],
+                "类神阴神与本课三传不一致",
+            )
+    if runyear is not None and _get(val, "year_fate_uppers") is not None:
+        roles = _get_dict(val, "year_fate_uppers")
         for role in ("natal", "annual"):
-            if role not in roles:
+            item = _get(runyear, "year_fate", role)
+            if role not in roles or item is None:
                 continue
-            item = _get(_get(runyear, "year_fate"), role)
-            if item is None:
-                continue
-            expected = _get(item, "sky_branch")
             present = (
                 "sky_branch" in item
                 if isinstance(item, Mapping)
                 else "sky_branch" in getattr(item, "model_fields_set", set())
             )
-            if not present:
-                continue
-            if roles.get(role) != expected:
-                raise ValueError("类神阴神与同次年命上神不一致")
+            if present:
+                _req(
+                    roles.get(role) == _get(item, "sky_branch"),
+                    "类神阴神与同次年命上神不一致",
+                )
 
 
 def require_complete_god_yin(board: Mapping[str, object]) -> None:
-    value = board.get("god_yin")
-    if not isinstance(value, Mapping) or not _god_yin_context_available(value):
-        raise ValueError("完整六壬须保留类神阴神原始依据")
-    expected = _rebuild_god_yin(value)
-    if dict(value) != expected:
-        raise ValueError("完整六壬类神阴神须保留全部可空条件及十二天将")
+    val = board.get("god_yin")
+    _req(
+        isinstance(val, Mapping) and _god_yin_context_available(val),
+        "完整六壬须保留类神阴神原始依据",
+    )
+    assert isinstance(val, Mapping)
+    _req(
+        dict(val) == _rebuild_god_yin(val),
+        "完整六壬类神阴神须保留全部可空条件及十二天将",
+    )
     align_god_yin(board)
 
 
@@ -1778,10 +1682,9 @@ class LiurenLifePlacement(PartialOutput):
     matched: bool | None = None
 
 
-class LiurenLifeStages(PartialOutput):
+class LiurenLifeStages(_SourceScoped):
     ruleset_id: Literal["tanyuan_ten_stem_life_stages_v1"] | None = None
     source_title: str | None = None
-    source_url: str | None = None
     original_pdf_pages: list[int] | None = None
     day_stem: str | None = None
     direction: Literal["顺", "逆"] | None = None
@@ -1791,7 +1694,6 @@ class LiurenLifeStages(PartialOutput):
     tai_branch: str | None = None
     stage_by_branch: dict[BranchSlug, LiurenLifeStage] | None = None
     placements: list[LiurenLifePlacement] | None = None
-    scope: str | None = None
 
 
 class OrderedPatternEvaluation(PartialOutput):
@@ -1803,54 +1705,41 @@ class OrderedPatternEvaluation(PartialOutput):
     matched: StrictBool | None = None
 
 
-class LiurenOrderedPatterns(PartialOutput):
+class LiurenOrderedPatterns(_StrictEvidence):
     ruleset_id: Literal["tanyuan_ordered_transmission_patterns_v1"] | None = None
-    source_title: str | None = None
-    source_url: str | None = None
-    original_pdf_pages: list[StrictInt] | None = None
     branches: list[Branch] | None = Field(default=None, min_length=3, max_length=3)
     evaluations: list[OrderedPatternEvaluation] | None = Field(
         default=None, min_length=3, max_length=3
     )
     matched_ids: list[Literal["zhuolun", "zhuyin", "xuangai"]] | None = None
-    complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
-    def literal_ledger_and_order_agree(self) -> "LiurenOrderedPatterns":
-        actual = self.model_dump(exclude_unset=True)
-        expected = ordered_transmission_patterns(list(self.branches or ["子"] * 3))
+    def literal_ledger_and_order_agree(self) -> LiurenOrderedPatterns:
+        exp = ordered_transmission_patterns(list(self.branches or ["子"] * 3))
         if self.branches is None:
-            expected.pop("branches", None)
-            expected.pop("matched_ids", None)
-            evals = expected.get("evaluations")
-            if isinstance(evals, list):
-                for row in evals:
-                    if isinstance(row, dict):
-                        row.pop("matched", None)
-        compare_present_branches(actual, expected)
+            exp.pop("branches", None)
+            exp.pop("matched_ids", None)
+            ev = exp.get("evaluations")
+            for row in ev if isinstance(ev, list) else ():
+                if isinstance(row, dict):
+                    row.pop("matched", None)
+        _cmp_br(_dump(self), exp)
         return self
 
 
 def require_complete_ordered_patterns(board: Mapping[str, object]) -> None:
-    transmissions = _get_dict(board, "three_transmissions")
-    branches: list[str] = []
-    for p in ("initial", "middle", "final"):
-        b = _get_str(transmissions.get(p), "branch")
-        if b is None:
-            raise ValueError("完整传序课体依据缺项或与本课初中末传不一致")
-        branches.append(b)
-    expected = ordered_transmission_patterns(branches)
-    value = _get_dict(board, "transmission_relations").get("named_structures")
-    if value != expected:
-        raise ValueError("完整传序课体依据缺项或与本课初中末传不一致")
+    trans = _get_dict(board, "three_transmissions")
+    brs = [_get_str(trans.get(p), "branch") for p in _TRANS_POS]
+    _req(all(b is not None for b in brs), "完整传序课体依据缺项或与本课初中末传不一致")
+    exp = ordered_transmission_patterns([str(b) for b in brs])
+    _req(
+        _get_dict(board, "transmission_relations").get("named_structures") == exp,
+        "完整传序课体依据缺项或与本课初中末传不一致",
+    )
 
 
-class LiurenProgression(PartialOutput):
+class LiurenProgression(_StrictJudged):
     ruleset_id: Literal["tanyuan_transmission_progression_v1"] | None = None
-    source_title: str | None = None
-    source_url: str | None = None
-    original_pdf_pages: list[StrictInt] | None = None
     day_ganzhi: str | None = None
     branches: list[Branch] | None = None
     steps: list[StrictInt] | None = None
@@ -1875,78 +1764,69 @@ class LiurenProgression(PartialOutput):
     raw_branch_empty_conditional_direction: Literal["进", "退"] | None = None
     empty_assumption: str | None = None
     effective_direction: None = None
-    comprehensive_judgement: None = None
-    complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
-    def consistent_progression(self) -> "LiurenProgression":
+    def consistent_progression(self) -> LiurenProgression:
         for name, size in (
             ("branches", 3),
             ("steps", 2),
             ("empty_branches", 2),
             ("branch_xun_kong", 3),
         ):
-            value = getattr(self, name)
-            if value is not None and len(value) != size:
-                raise ValueError("三传进退依据队列长度不符")
+            if (val := getattr(self, name)) is not None:
+                _req(len(val) == size, "三传进退依据队列长度不符")
         if self.day_ganzhi is not None and self.branches is not None:
-            compare_present_branches(
-                self.model_dump(exclude_unset=True),
+            _cmp_br(
+                _dump(self),
                 transmission_progression(self.day_ganzhi, list(self.branches)),
             )
         return self
 
 
 def align_progression(board: object, pillars: object = None) -> None:
-    evidence = _get(board, "transmission_progression")
-    if evidence is None:
+    ev = _get(board, "transmission_progression")
+    if ev is None:
         return
-    day = _get(evidence, "day_ganzhi")
+    day = _get(ev, "day_ganzhi")
     if pillars is not None:
-        a, b = _get(_get(pillars, "day"), "stem"), _get(_get(pillars, "day"), "branch")
-        if (
-            isinstance(a, str)
-            and isinstance(b, str)
-            and day is not None
-            and day != a + b
-        ):
-            raise ValueError("三传进退与同次四柱日干支不符")
+        _eq(day, _pillar_day(pillars), "三传进退与同次四柱日干支不符")
     for name in (
         "calendar_policy",
         "emptiness_evidence",
         "branch_relations",
         "transmission_relations",
     ):
-        own = _get(
-            _get(board, name),
-            "effective_day_ganzhi" if name == "calendar_policy" else "day_ganzhi",
+        _eq(
+            day,
+            _get(
+                board,
+                name,
+                "effective_day_ganzhi" if name == "calendar_policy" else "day_ganzhi",
+            ),
+            "三传进退日干支与本课其他依据不符",
         )
-        if day is not None and own is not None and day != own:
-            raise ValueError("三传进退日干支与本课其他依据不符")
-    branches = _get(evidence, "branches")
-    flags = _get(evidence, "branch_xun_kong")
-    trans = _get(board, "three_transmissions")
-    for i, name in enumerate(("initial", "middle", "final")):
-        item = _get(trans, name)
-        branch, empty = _get(item, "branch"), _get(item, "xun_kong")
-        if isinstance(branches, list) and branch is not None and branches[i] != branch:
-            raise ValueError("三传进退支序与本课三传不符")
-        if isinstance(flags, list) and empty is not None and flags[i] != empty:
-            raise ValueError("三传进退本空与本课三传不符")
+    brs, flags = _get(ev, "branches"), _get(ev, "branch_xun_kong")
+    for i, name in enumerate(_TRANS_POS):
+        item = _get(board, "three_transmissions", name)
+        if isinstance(brs, list):
+            _eq(_get(item, "branch"), brs[i], "三传进退支序与本课三传不符")
+        if isinstance(flags, list):
+            _eq(_get(item, "xun_kong"), flags[i], "三传进退本空与本课三传不符")
 
 
 def require_complete_progression(board: Mapping[str, object]) -> None:
-    value = board.get("transmission_progression")
-    if not isinstance(value, Mapping):
-        raise ValueError("完整六壬输出缺少三传进退依据")
-    day_ganzhi = _get_str(value, "day_ganzhi")
-    branches = value.get("branches")
-    if day_ganzhi is None or not isinstance(branches, list):
-        raise ValueError("完整六壬输出缺少三传进退依据")
-    expected = transmission_progression(day_ganzhi, [str(b) for b in branches])
-    if dict(value) != expected:
-        raise ValueError("完整三传进退依据缺项或与同次计算不符")
+    val = board.get("transmission_progression")
+    day = _get_str(val, "day_ganzhi") if isinstance(val, Mapping) else None
+    brs = val.get("branches") if isinstance(val, Mapping) else None
+    _req(
+        isinstance(val, Mapping) and day is not None and isinstance(brs, list),
+        "完整六壬输出缺少三传进退依据",
+    )
+    assert isinstance(val, Mapping) and day is not None and isinstance(brs, list)
+    _req(
+        dict(val) == transmission_progression(day, [str(b) for b in brs]),
+        "完整三传进退依据缺项或与同次计算不符",
+    )
     align_progression(board)
 
 
@@ -1960,50 +1840,56 @@ def expected_selection(
         ("transmission_relations", "day_ganzhi"),
         ("emptiness_evidence", "day_ganzhi"),
     ):
-        value = board.get(name)
-        if isinstance(value, Mapping):
-            item = value.get(key)
-            if isinstance(item, str):
-                days.append(item)
-            elif item is not None:
-                raise ValueError("九宗门计算日干支依据不一致")
+        val = board.get(name)
+        item = val.get(key) if isinstance(val, Mapping) else None
+        if isinstance(item, str):
+            days.append(item)
+        else:
+            _req(item is None, "九宗门计算日干支依据不一致")
     if not days:
         return None
-    if any(d not in SEXAGENARY_INDEX for d in days) or len(set(days)) != 1:
-        raise ValueError("九宗门计算日干支依据不一致")
+    _req(
+        all(d in SEXAGENARY_INDEX for d in days) and len(set(days)) == 1,
+        "九宗门计算日干支依据不一致",
+    )
     rows = board.get("twelve_board")
     if not isinstance(rows, list) or len(rows) != 12:
         return None
-    if any(not isinstance(r, Mapping) for r in rows):
-        raise ValueError("九宗门天地盘行必须是对象")
+    _req(all(isinstance(r, Mapping) for r in rows), "九宗门天地盘行必须是对象")
     if any(r.get("earth_branch") is None or r.get("sky_branch") is None for r in rows):
         return None
-    if any(
-        not isinstance(r[k], str) for r in rows for k in ("earth_branch", "sky_branch")
-    ):
-        raise ValueError("九宗门天地盘须使用十二地支")
+    _req(
+        all(
+            isinstance(r[k], str) for r in rows for k in ("earth_branch", "sky_branch")
+        ),
+        "九宗门天地盘须使用十二地支",
+    )
     sky = {str(r["earth_branch"]): str(r["sky_branch"]) for r in rows}
-    if set(sky) != set(BRANCHES) or set(sky.values()) != set(BRANCHES):
-        raise ValueError("九宗门需要完整且无重复的天地盘")
-    offsets = {(BRANCHES.index(v) - BRANCHES.index(k)) % 12 for k, v in sky.items()}
-    if len(offsets) != 1:
-        raise ValueError("九宗门天地盘须为同一次顺布旋转盘")
-
+    _req(
+        set(sky) == set(BRANCHES) and set(sky.values()) == set(BRANCHES),
+        "九宗门需要完整且无重复的天地盘",
+    )
+    _req(
+        len({(BRANCHES.index(v) - BRANCHES.index(k)) % 12 for k, v in sky.items()})
+        == 1,
+        "九宗门天地盘须为同一次顺布旋转盘",
+    )
     raw_meta = board.get("meta")
-    meta = raw_meta if isinstance(raw_meta, Mapping) else {}
-    shehai = meta.get("shehai_method", "depth_first")
-    shehai_method: Literal["depth_first", "meng_zhong_first"] = (
-        "meng_zhong_first" if shehai == "meng_zhong_first" else "depth_first"
+    meta: Mapping[str, object] = raw_meta if isinstance(raw_meta, Mapping) else {}
+    shehai: Literal["depth_first", "meng_zhong_first"] = (
+        "meng_zhong_first"
+        if meta.get("shehai_method") == "meng_zhong_first"
+        else "depth_first"
     )
     return derive_selection(
         days[0],
         sky,
-        shehai_method=shehai_method,
+        shehai_method=shehai,
         harm_include_terminal=bool(meta.get("harm_include_terminal", False)),
     )
 
 
-def require_shape(actual: object, expected: object) -> None:
+def _req_shape(actual: object, expected: object) -> None:
     compare_trees(
         actual,
         expected,
@@ -2018,53 +1904,47 @@ def require_shape(actual: object, expected: object) -> None:
 def validate_selection(
     board: Mapping[str, object], day: str | None = None, *, complete: bool = False
 ) -> None:
-    selection = expected_selection(board, day)
-    if selection is None:
-        if complete:
-            raise ValueError("完整九宗门输出缺少日干支或天地盘依据")
+    sel = expected_selection(board, day)
+    if sel is None:
+        _req(not complete, "完整九宗门输出缺少日干支或天地盘依据")
         return
     for key in ("four_lessons", "board_style", "board_style_detail", "classification"):
         if complete:
-            if key not in board:
-                raise ValueError("完整九宗门输出缺少取传字段")
-            require_shape(board[key], selection[key])
+            _req(key in board, "完整九宗门输出缺少取传字段")
+            _req_shape(board[key], sel[key])
         if key in board:
-            compare_selection(board[key], selection[key])
+            compare_selection(board[key], sel[key])
     meta = board.get("meta")
-    keys = ("selected_lesson_index", "selected_lesson_relation")
-    wanted_meta = {key: selection[key] for key in keys}
-    if complete:
-        require_shape(meta, wanted_meta)
-    if isinstance(meta, Mapping):
-        compare_selection({key: meta[key] for key in keys if key in meta}, wanted_meta)
-    transmissions = board.get("three_transmissions")
-    labels = ("initial", "middle", "final")
-    branches = selection["branches"]
-    assert isinstance(branches, list)
-    wanted_transmissions = {
-        "method": selection["transmission_method"],
-        **{label: {"branch": branch} for label, branch in zip(labels, branches)},
+    wanted_meta = {
+        k: sel[k] for k in ("selected_lesson_index", "selected_lesson_relation")
     }
     if complete:
-        require_shape(transmissions, wanted_transmissions)
-    if isinstance(transmissions, Mapping):
-        present: dict[str, object] = {
-            k: transmissions[k] for k in ("method",) if k in transmissions
-        }
-        for label in labels:
-            if label in transmissions:
-                row = transmissions[label]
-                present[label] = (
+        _req_shape(meta, wanted_meta)
+    if isinstance(meta, Mapping):
+        compare_selection({k: meta[k] for k in wanted_meta if k in meta}, wanted_meta)
+    trans, brs = board.get("three_transmissions"), sel["branches"]
+    assert isinstance(brs, list)
+    wanted_trans = {
+        "method": sel["transmission_method"],
+        **{lb: {"branch": b} for lb, b in zip(_TRANS_POS, brs)},
+    }
+    if complete:
+        _req_shape(trans, wanted_trans)
+    if isinstance(trans, Mapping):
+        present: dict[str, object] = {k: trans[k] for k in ("method",) if k in trans}
+        for lb in _TRANS_POS:
+            if lb in trans:
+                row = trans[lb]
+                present[lb] = (
                     {"branch": row["branch"]}
                     if isinstance(row, Mapping) and "branch" in row
                     else ({} if isinstance(row, Mapping) else row)
                 )
-        compare_selection(present, wanted_transmissions)
+        compare_selection(present, wanted_trans)
 
 
-class LiurenNominalTrineSeasonal(PartialOutput):
+class LiurenNominalTrineSeasonal(_SourceScoped):
     method_id: str | None = None
-    source_url: str | None = None
     original_pdf_pages: list[int] | None = None
     corroborating_source_url: str | None = None
     corroborating_pdf_pages: list[int] | None = None
@@ -2076,72 +1956,72 @@ class LiurenNominalTrineSeasonal(PartialOutput):
     course_component: Literal["得势", "失时", "将来", "既往"] | None = None
     full_named_course_adjudicated: bool | None = None
     transformation_confirmed: None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
-    def keep_selected_nominal_facts(self) -> "LiurenNominalTrineSeasonal":
-        present = self.model_dump(exclude_unset=True)
-        for key, expected in nominal_seasonal_metadata().items():
-            if key in present and present[key] != expected:
-                raise ValueError("名义局体季态的来源或适用范围不符")
+    def keep_selected_nominal_facts(self) -> LiurenNominalTrineSeasonal:
+        present = _dump(self)
+        _req(
+            all(
+                present[k] == v
+                for k, v in nominal_seasonal_metadata().items()
+                if k in present
+            ),
+            "名义局体季态的来源或适用范围不符",
+        )
         season = (
             MONTH_PARTITION[self.month_branch]
             if self.month_branch
             else self.season_partition
         )
-        if self.season_partition is not None and season != self.season_partition:
-            raise ValueError("名义局体季态与所选月建季节不符")
+        _eq(self.season_partition, season, "名义局体季态与所选月建季节不符")
         if season is not None and self.nominal_element is not None:
-            expected_power = POWERS[season][self.nominal_element]
-            if self.nominal_power is not None and self.nominal_power != expected_power:
-                raise ValueError("名义局体五态与该局体五行和季节不符")
-            if (
-                self.course_component is not None
-                and self.course_component != _TRINE_COMPONENTS[expected_power]
-            ):
-                raise ValueError("名义局体课体组件与所选五态不符")
-        if (
-            self.nominal_power is not None
-            and self.course_component is not None
-            and self.course_component != _TRINE_COMPONENTS[self.nominal_power]
-        ):
-            raise ValueError("名义局体课体组件与同时返回五态不符")
+            ep = POWERS[season][self.nominal_element]
+            _eq(self.nominal_power, ep, "名义局体五态与该局体五行和季节不符")
+            _eq(
+                self.course_component,
+                _TRINE_COMPONENTS[ep],
+                "名义局体课体组件与所选五态不符",
+            )
+        if self.nominal_power is not None:
+            _eq(
+                self.course_component,
+                _TRINE_COMPONENTS[self.nominal_power],
+                "名义局体课体组件与同时返回五态不符",
+            )
         return self
 
 
 def require_complete_nominal_seasonal(board: object) -> None:
-    if not isinstance(board, Mapping):
-        raise ValueError("完整名义局体季态需要本课对象")
-    seasonal = _get_dict(board, "seasonal_evidence")
-    month = seasonal.get("month_branch")
-    transmissions = _get_dict(board, "three_transmissions")
-    branches = [
-        _get(transmissions.get(p), "branch") for p in ("initial", "middle", "final")
-    ]
+    _req(isinstance(board, Mapping), "完整名义局体季态需要本课对象")
+    month = _get_dict(board, "seasonal_evidence").get("month_branch")
+    trans = _get_dict(board, "three_transmissions")
+    brs = [_get(trans.get(p), "branch") for p in _TRANS_POS]
     trines = _get_dict(board, "transmission_relations").get("trines")
-    if (
-        not isinstance(month, str)
-        or not all(isinstance(b, str) for b in branches)
-        or not isinstance(trines, list)
-        or len(trines) != 4
-    ):
-        raise ValueError("完整名义局体季态需要同次月建和三传及四局清单")
-    branch_set = {str(b) for b in branches}
+    _req(
+        isinstance(month, str)
+        and all(isinstance(b, str) for b in brs)
+        and isinstance(trines, list)
+        and len(trines) == 4,
+        "完整名义局体季态需要同次月建和三传及四局清单",
+    )
+    assert isinstance(month, str) and isinstance(trines, list)
+    bset = {str(b) for b in brs}
     for trine in trines:
-        if not isinstance(trine, Mapping):
-            raise ValueError("完整三合局体须保留同次月建及三传的名义季态与可空事实")
-        t_branches = trine.get("branches")
-        t_elem = trine.get("nominal_element")
-        expected: dict[str, object] = (
-            nominal_seasonal_evidence(month, str(t_elem))
-            if isinstance(t_branches, list) and set(t_branches) == branch_set
+        _req(
+            isinstance(trine, Mapping),
+            "完整三合局体须保留同次月建及三传的名义季态与可空事实",
+        )
+        tb, te = trine.get("branches"), trine.get("nominal_element")
+        exp = (
+            nominal_seasonal_evidence(month, str(te))
+            if isinstance(tb, list) and set(tb) == bset
             else {}
         )
-        if (
-            "nominal_seasonal_evidence" not in trine
-            or trine["nominal_seasonal_evidence"] != expected
-        ):
-            raise ValueError("完整三合局体须保留同次月建及三传的名义季态与可空事实")
+        _req(
+            "nominal_seasonal_evidence" in trine
+            and trine["nominal_seasonal_evidence"] == exp,
+            "完整三合局体须保留同次月建及三传的名义季态与可空事实",
+        )
 
 
 class TransmissionRelationRow(PartialOutput):
@@ -2160,30 +2040,23 @@ class TransmissionRelationRow(PartialOutput):
     xun_kong: StrictBool | None = None
 
     @model_validator(mode="after")
-    def phase_facts_agree(self) -> "TransmissionRelationRow":
-        for branch, element in (
+    def phase_facts_agree(self) -> TransmissionRelationRow:
+        for br, el in (
             (self.branch, self.element),
             (self.earth_branch, self.earth_element),
         ):
-            if (
-                branch is not None
-                and element is not None
-                and branch_element_text(branch) != element
-            ):
-                raise ValueError("三传支神或承座五行与本支不一致")
-        if (
-            self.god is not None
-            and self.god_element is not None
-            and GOD_ELEMENTS.get(self.god) != self.god_element
-        ):
-            raise ValueError("三传天将固有五行不一致")
+            if br is not None:
+                _eq(el, branch_element_text(br), "三传支神或承座五行与本支不一致")
+        if self.god is not None:
+            _eq(self.god_element, GOD_ELEMENTS.get(self.god), "三传天将固有五行不一致")
         if self.god_element is not None and self.element is not None:
-            expected = phase_relation(self.god_element, self.element)
-            if self.god_to_spirit is not None and self.god_to_spirit != expected:
-                raise ValueError("三传神将生克方向不一致")
-            war = {"克": "外战", "受克": "内战"}.get(expected)
-            if "war" in self.model_fields_set and self.war != war:
-                raise ValueError("三传内外战与神将五行方向不一致")
+            exp = phase_relation(self.god_element, self.element)
+            _eq(self.god_to_spirit, exp, "三传神将生克方向不一致")
+            if "war" in self.model_fields_set:
+                _req(
+                    self.war == {"克": "外战", "受克": "内战"}.get(exp),
+                    "三传内外战与神将五行方向不一致",
+                )
         return self
 
 
@@ -2204,23 +2077,23 @@ class TransmissionTrine(PartialOutput):
     nominal_seasonal_evidence: LiurenNominalTrineSeasonal | None = None
 
     @model_validator(mode="after")
-    def nominal_seasonal_subject(self) -> "TransmissionTrine":
-        evidence = self.nominal_seasonal_evidence
-        if evidence is not None and evidence.model_fields_set:
-            if self.branches_complete is False:
-                raise ValueError("三合支未齐不能给出已成名义局体的季态")
-            if (
-                self.nominal_element is not None
-                and evidence.nominal_element is not None
-                and self.nominal_element != evidence.nominal_element
-            ):
-                raise ValueError("三合名义季态不能替换本局体五行")
+    def nominal_seasonal_subject(self) -> TransmissionTrine:
+        ev = self.nominal_seasonal_evidence
+        if ev is not None and ev.model_fields_set:
+            _req(
+                self.branches_complete is not False,
+                "三合支未齐不能给出已成名义局体的季态",
+            )
+            _eq(
+                self.nominal_element,
+                ev.nominal_element,
+                "三合名义季态不能替换本局体五行",
+            )
         return self
 
 
-class LiurenTransmissionRelations(PartialOutput):
+class LiurenTransmissionRelations(_SourceScoped):
     ruleset_id: Literal["liuren_tanyuan_transmission_relations_v1"] | None = None
-    source_url: str | None = None
     original_pdf_pages: list[int] | None = None
     day_ganzhi: str | None = None
     day_element: Phase | None = None
@@ -2245,98 +2118,85 @@ class LiurenTransmissionRelations(PartialOutput):
     equivalent_three_empty_adjudicated: None = None
     comprehensive_judgement: None = None
     complete_classical_conformance: StrictBool | None = None
-    scope: str | None = None
 
     @model_validator(mode="after")
-    def fixed_ledger_agrees(self) -> "LiurenTransmissionRelations":
+    def fixed_ledger_agrees(self) -> LiurenTransmissionRelations:
         if self.day_ganzhi is not None:
-            if self.day_ganzhi not in SEXAGENARY_INDEX:
-                raise ValueError("三传关系需要有效日干支")
-            day = stem_element_text(self.day_ganzhi[0])
-            if self.day_element is not None and self.day_element != day:
-                raise ValueError("三传关系日干五行不一致")
-            stages = life_stage_cycle(self.day_ganzhi[0])
+            _req(self.day_ganzhi in SEXAGENARY_INDEX, "三传关系需要有效日干支")
+            day, stages, kw = (
+                stem_element_text(self.day_ganzhi[0]),
+                life_stage_cycle(self.day_ganzhi[0]),
+                kongwang_for_ganzhi(self.day_ganzhi)[:2],
+            )
+            _eq(self.day_element, day, "三传关系日干五行不一致")
             for row in self.rows or []:
-                if row.branch is None:
-                    continue
-                if (
-                    row.day_stem_life_stage is not None
-                    and row.day_stem_life_stage != stages.get(row.branch)
-                ):
-                    raise ValueError("三传生墓与本次日干十二运不一致")
-                if row.xun_kong is not None and row.xun_kong != (
-                    row.branch in kongwang_for_ganzhi(self.day_ganzhi)[:2]
-                ):
-                    raise ValueError("三传本空与占日旬空不一致")
-                if (
-                    row.element is not None
-                    and row.day_relation is not None
-                    and row.day_relation != liuqin_against_day(day, row.element)
-                ):
-                    raise ValueError("三传六亲没有采用支神本五行")
+                if row.branch is not None:
+                    _eq(
+                        row.day_stem_life_stage,
+                        stages.get(row.branch),
+                        "三传生墓与本次日干十二运不一致",
+                    )
+                    _eq(row.xun_kong, row.branch in kw, "三传本空与占日旬空不一致")
+                    if row.element is not None:
+                        _eq(
+                            row.day_relation,
+                            liuqin_against_day(day, row.element),
+                            "三传六亲没有采用支神本五行",
+                        )
+        if self.rows is not None and all(r.position is not None for r in self.rows):
+            _req(
+                [r.position for r in self.rows] == list(_TRANS_POS),
+                "三传关系必须保留初中末三位",
+            )
         if (
             self.rows is not None
-            and all(r.position is not None for r in self.rows)
-            and [r.position for r in self.rows] != ["initial", "middle", "final"]
+            and self.named_structures is not None
+            and all(r.branch is not None for r in self.rows)
         ):
-            raise ValueError("三传关系必须保留初中末三位")
-        if self.rows is not None and self.named_structures is not None:
-            if all(r.branch is not None for r in self.rows):
-                compare_present_relations(
-                    self.named_structures.model_dump(exclude_unset=True),
-                    ordered_transmission_patterns(
-                        [r.branch for r in self.rows if r.branch is not None]
-                    ),
-                )
+            _cmp_rel(
+                _dump(self.named_structures),
+                ordered_transmission_patterns([str(r.branch) for r in self.rows]),
+            )
         if (
             self.course_conditions is not None
             and self.day_ganzhi is not None
             and self.rows is not None
+            and all(None not in (r.branch, r.god, r.earth_branch) for r in self.rows)
         ):
-            if all(
-                r.branch is not None
-                and r.god is not None
-                and r.earth_branch is not None
-                for r in self.rows
-            ):
-                compare_present_relations(
-                    self.course_conditions.model_dump(exclude_unset=True),
-                    course_conditions(
-                        self.day_ganzhi,
-                        {
-                            str(r.position): dict(
-                                branch=r.branch, god=r.god, earth_branch=r.earth_branch
-                            )
-                            for r in self.rows
-                        },
-                    ),
-                )
+            _cmp_rel(
+                _dump(self.course_conditions),
+                course_conditions(
+                    self.day_ganzhi,
+                    {
+                        str(r.position): {
+                            "branch": r.branch,
+                            "god": r.god,
+                            "earth_branch": r.earth_branch,
+                        }
+                        for r in self.rows
+                    },
+                ),
+            )
         if self.rules is not None and all(r.id is not None for r in self.rules):
-            if [r.id for r in self.rules] != [i for i, _ in RULE_NAMES]:
-                raise ValueError("三传九条结构账本不能遗漏、重复或调序")
+            _req(
+                [r.id for r in self.rules] == [i for i, _ in RULE_NAMES],
+                "三传九条结构账本不能遗漏、重复或调序",
+            )
             if self.matched_rule_ids is not None and all(
                 r.matched is not None for r in self.rules
             ):
-                if self.matched_rule_ids != [r.id for r in self.rules if r.matched]:
-                    raise ValueError("三传结构命中摘要与逐条账本不一致")
+                _req(
+                    self.matched_rule_ids == [r.id for r in self.rules if r.matched],
+                    "三传结构命中摘要与逐条账本不一致",
+                )
         return self
 
 
-class LiurenYearFatePlacement(PartialOutput):
-    status: Literal["calculated", "not_calculated"] | None = None
+class LiurenYearFatePlacement(_YearFateFields):
     subject_ganzhi: str | None = None
-    earth_branch: str | None = None
-    sky_branch: str | None = None
-    god: str | None = None
-    upper_dun_stem: str | None = None
-    upper_ganzhi: str | None = None
-    upper_relation: str | None = None
-    upper_xun_kong: bool | None = None
-    earth_xun_kong: bool | None = None
-    reason: str | None = None
 
 
-class LiurenYearFate(PartialOutput):
+class LiurenYearFate(_Scoped):
     ruleset_id: Literal["tanyuan_year_fate_v1"] | None = None
     source_title: str | None = None
     source_url: str | None = None
@@ -2347,7 +2207,6 @@ class LiurenYearFate(PartialOutput):
     guiren_profile: str | None = None
     natal: LiurenYearFatePlacement | None = None
     annual: LiurenYearFatePlacement | None = None
-    scope: str | None = None
 
 
 class LiurenLesson(PartialOutput):
@@ -2440,18 +2299,15 @@ class RenRuleset(AuditOutput):
     unresolved: list[str] | None = None
 
 
-class LiurenSourceNote(PartialOutput):
+class LiurenSourceNote(_SourceScoped):
     annotation: str | None = None
     original_pdf_page: int | None = None
-    source_url: str | None = None
     kind: str | None = None
     explanation: str | None = None
-    scope: str | None = None
 
 
-class LiurenClassification(PartialOutput):
+class LiurenClassification(_SourceScoped):
     ruleset_id: str | None = None
-    source_url: str | None = None
     source_section: str | None = None
     labels: list[str] | None = None
     named_patterns: list[str] | None = None
@@ -2463,7 +2319,6 @@ class LiurenClassification(PartialOutput):
     closing_punishment: bool | None = None
     selected_lesson: int | None = None
     basis: str | None = None
-    scope: str | None = None
     source_note: LiurenSourceNote | None = None
 
 
@@ -2484,12 +2339,12 @@ class RenTermDependency(PartialOutput):
     leap_table_expires_at: str | None = None
 
     @model_validator(mode="after")
-    def published_date_matches_dependency(self) -> "RenTermDependency":
+    def published_date_matches_dependency(self) -> RenTermDependency:
         align_published_date(self)
         return self
 
 
-class RenSolarLongitudeDefinition(PartialOutput):
+class RenSolarLongitudeDefinition(_SourceScoped):
     origin: Literal["geocentric"] | None = None
     position: Literal["apparent"] | None = None
     plane: Literal["ecliptic_of_date"] | None = None
@@ -2502,9 +2357,7 @@ class RenSolarLongitudeDefinition(PartialOutput):
         ]
         | None
     ) = None
-    source_url: str | None = None
     source_section: str | None = None
-    scope: str | None = None
 
 
 class RenCalendarPolicy(AuditOutput):
@@ -2562,124 +2415,96 @@ class Liuren(PartialOutput):
     birth_year_derivation: dict[str, OpenJsonValue] | None = None
 
     @model_validator(mode="after")
-    def yin_matches_its_board(self) -> "Liuren":
+    def _validate_board(self, info: ValidationInfo) -> Liuren:
         align_god_yin(self)
-        return self
-
-    @model_validator(mode="after")
-    def selection_follows_present_board(self, info: ValidationInfo) -> "Liuren":
         if not (info.context and info.context.get("full_result")):
-            validate_selection(self.model_dump(exclude_unset=True))
-        return self
-
-    @model_validator(mode="after")
-    def branch_relations_match_present_board(self) -> "Liuren":
-        align_seasonal(self)
-        align_branch_relations(self)
-        align_day_placements(self)
-        align_cross_harmony(self)
-        align_progression(self)
-        return self
-
-    @model_validator(mode="after")
-    def empty_evidence_matches_present_board(self) -> "Liuren":
-        evidence = self.emptiness_evidence
-        if evidence is None or evidence.rows is None:
-            return self
-        by_earth = {r.earth_branch: r for r in evidence.rows}
-        by_sky = {r.sky_branch: r for r in evidence.rows}
-        for row in self.twelve_board or []:
-            if row.earth_branch is not None and row.sky_branch is not None:
-                if (
-                    row.earth_branch not in by_earth
-                    or by_earth[row.earth_branch].sky_branch != row.sky_branch
-                ):
-                    raise ValueError("六壬空亡依据与同时返回的天地盘不一致")
-        if self.three_transmissions is not None:
-            for position in ("initial", "middle", "final"):
-                item = getattr(self.three_transmissions, position)
-                if item is None or item.branch is None:
-                    continue
-                if item.branch not in by_sky:
-                    raise ValueError("六壬空亡依据中的三传支位无效")
-                empty_row = by_sky[item.branch]
-                for name, expected in (
-                    ("earth_branch", empty_row.earth_branch),
-                    ("xun_kong", empty_row.sky_xun_kong),
-                    ("seated_kong", empty_row.earth_xun_kong),
-                ):
-                    actual = getattr(item, name)
-                    if actual is not None and actual != expected:
-                        raise ValueError("六壬空亡依据与同时返回的三传不一致")
-        return self
-
-    @model_validator(mode="after")
-    def transmission_relationships_match_same_board(self) -> "Liuren":
-        if self.transmission_relations and self.seasonal_evidence:
+            validate_selection(_dump(self))
+        for fn in (
+            align_seasonal,
+            align_branch_relations,
+            align_day_placements,
+            align_cross_harmony,
+            align_progression,
+        ):
+            fn(self)
+        ev = self.emptiness_evidence
+        if ev is not None and ev.rows is not None:
+            by_e = {r.earth_branch: r for r in ev.rows}
+            by_s = {r.sky_branch: r for r in ev.rows}
+            for row in self.twelve_board or []:
+                if row.earth_branch is not None and row.sky_branch is not None:
+                    _req(
+                        row.earth_branch in by_e
+                        and by_e[row.earth_branch].sky_branch == row.sky_branch,
+                        "六壬空亡依据与同时返回的天地盘不一致",
+                    )
+            if self.three_transmissions is not None:
+                for p in _TRANS_POS:
+                    item = getattr(self.three_transmissions, p)
+                    if item is None or item.branch is None:
+                        continue
+                    _req(item.branch in by_s, "六壬空亡依据中的三传支位无效")
+                    er = by_s[item.branch]
+                    for k, exp in (
+                        ("earth_branch", er.earth_branch),
+                        ("xun_kong", er.sky_xun_kong),
+                        ("seated_kong", er.earth_xun_kong),
+                    ):
+                        _eq(getattr(item, k), exp, "六壬空亡依据与同时返回的三传不一致")
+        if (
+            self.transmission_relations is not None
+            and self.seasonal_evidence is not None
+        ):
             month = self.seasonal_evidence.month_branch
-            for trine in self.transmission_relations.trines or []:
+            for tr in self.transmission_relations.trines or []:
                 if (
                     month
-                    and trine.nominal_element
-                    and trine.nominal_seasonal_evidence
-                    and trine.nominal_seasonal_evidence.model_fields_set
+                    and tr.nominal_element
+                    and tr.nominal_seasonal_evidence
+                    and tr.nominal_seasonal_evidence.model_fields_set
                 ):
-                    compare_present_relations(
-                        trine.nominal_seasonal_evidence.model_dump(exclude_unset=True),
-                        nominal_seasonal_evidence(month, trine.nominal_element),
+                    _cmp_rel(
+                        _dump(tr.nominal_seasonal_evidence),
+                        nominal_seasonal_evidence(month, tr.nominal_element),
                     )
         if (
-            self.transmission_relations is None
-            or self.four_lessons is None
-            or self.three_transmissions is None
+            self.transmission_relations is not None
+            and self.four_lessons is not None
+            and self.three_transmissions is not None
         ):
-            return self
-        day = self.transmission_relations.day_ganzhi
-        if day is None or any(
-            lesson.index is None or lesson.upper_branch is None
-            for lesson in self.four_lessons
-        ):
-            return self
-        transmissions = self.three_transmissions.model_dump(exclude_unset=True)
-        if any(
-            not isinstance(transmissions.get(p), dict)
-            or any(k not in transmissions[p] for k in ("branch", "god", "earth_branch"))
-            for p in ("initial", "middle", "final")
-        ):
-            return self
-
-        expected = transmission_relations(
-            day_ganzhi=day,
-            lessons=[
-                lesson.model_dump(exclude_unset=True) for lesson in self.four_lessons
-            ],
-            transmissions=transmissions,
-            month_branch=(
-                self.seasonal_evidence.month_branch if self.seasonal_evidence else None
-            ),
-        )
-        compare_present_relations(
-            self.transmission_relations.model_dump(exclude_unset=True), expected
-        )
+            day = self.transmission_relations.day_ganzhi
+            if day is not None and all(
+                ls.index is not None and ls.upper_branch is not None
+                for ls in self.four_lessons
+            ):
+                td = _dump(self.three_transmissions)
+                if all(
+                    isinstance((tp := td.get(p)), dict)
+                    and all(k in tp for k in ("branch", "god", "earth_branch"))
+                    for p in _TRANS_POS
+                ):
+                    _cmp_rel(
+                        _dump(self.transmission_relations),
+                        transmission_relations(
+                            day_ganzhi=day,
+                            lessons=[_dump(ls) for ls in self.four_lessons],
+                            transmissions=td,
+                            month_branch=(
+                                self.seasonal_evidence.month_branch
+                                if self.seasonal_evidence
+                                else None
+                            ),
+                        ),
+                    )
         return self
 
 
-class LiurenRunyearTimelineEntry(PartialOutput):
+class LiurenRunyearTimelineEntry(_YearFateFields):
     lunar_year: int | None = None
     age: int | None = None
     start_date: str | None = None
     end_date: str | None = None
-    status: Literal["calculated", "not_calculated"] | None = None
     ganzhi: str | None = None
-    earth_branch: str | None = None
-    sky_branch: str | None = None
-    god: str | None = None
-    upper_dun_stem: str | None = None
-    upper_ganzhi: str | None = None
-    upper_relation: str | None = None
-    upper_xun_kong: bool | None = None
-    earth_xun_kong: bool | None = None
-    reason: str | None = None
 
 
 class LiurenRunyearCandidate(PartialOutput):

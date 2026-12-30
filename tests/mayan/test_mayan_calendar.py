@@ -8,6 +8,7 @@ from datetime import date, timedelta
 import pytest
 from pydantic import ValidationError
 
+from fatebridge.application.catalog.mayan import SPECS
 from fatebridge.application.execution import run_tool
 from fatebridge.core.contracts.mayan import MayanCalendarOutput
 from fatebridge.core.mayan.calendar import (
@@ -20,7 +21,6 @@ from fatebridge.core.mayan.calendar import (
     dreamspell_signature_from_kin,
 )
 from fatebridge.core.requests.mayan import MayanCalendarRequest
-from fatebridge.services.catalog.mayan import SPECS
 from fatebridge.services.mayan import calculate_mayan_calendar
 
 _SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9_]*$")

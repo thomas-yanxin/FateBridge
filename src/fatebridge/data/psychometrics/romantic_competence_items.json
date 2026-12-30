@@ -1,0 +1,212 @@
+[
+  {
+    "item_id": 1,
+    "dimension": "attachment_security",
+    "keying": 1,
+    "text": "I feel confident that a close partner values our bond even during brief distance.",
+    "gloss_zh": "即使短暂保持距离，我也相信伴侣依然重视这段关系。"
+  },
+  {
+    "item_id": 2,
+    "dimension": "intimacy_openness",
+    "keying": 1,
+    "text": "I feel comfortable sharing my deeper feelings and vulnerabilities with a partner.",
+    "gloss_zh": "我能够自在地向伴侣分享内心深处的感受与脆弱。"
+  },
+  {
+    "item_id": 3,
+    "dimension": "communication_repair",
+    "keying": 1,
+    "text": "After a disagreement, I take constructive steps to reconnect and clarify misunderstandings.",
+    "gloss_zh": "发生分歧后，我会主动采取建设性方式重新连接并澄清误会。"
+  },
+  {
+    "item_id": 4,
+    "dimension": "empathy_attunement",
+    "keying": 1,
+    "text": "I notice subtle shifts in a partner's mood and respond with genuine care.",
+    "gloss_zh": "我能察觉伴侣情绪的细微变化，并给予真诚的回应与关切。"
+  },
+  {
+    "item_id": 5,
+    "dimension": "boundary_autonomy",
+    "keying": 1,
+    "text": "I maintain my own interests and personal standards while being in a committed relationship.",
+    "gloss_zh": "在亲密关系中，我仍能保持自己的兴趣爱好与个人原则。"
+  },
+  {
+    "item_id": 6,
+    "dimension": "attachment_security",
+    "keying": -1,
+    "text": "I frequently worry that a partner will lose interest or leave me unexpectedly.",
+    "gloss_zh": "我常担心伴侣会突然失去兴趣或离开我。"
+  },
+  {
+    "item_id": 7,
+    "dimension": "intimacy_openness",
+    "keying": -1,
+    "text": "I prefer to keep emotional distance so I do not become overly dependent.",
+    "gloss_zh": "我倾向保持情感距离，以免对伴侣产生过度依赖。"
+  },
+  {
+    "item_id": 8,
+    "dimension": "communication_repair",
+    "keying": -1,
+    "text": "During conflict, I tend to shut down or bring up unrelated past grievances.",
+    "gloss_zh": "在冲突中，我容易冷处理或翻出不相关的旧账。"
+  },
+  {
+    "item_id": 9,
+    "dimension": "empathy_attunement",
+    "keying": -1,
+    "text": "When a partner is upset, I find it hard to understand why they feel that way.",
+    "gloss_zh": "当伴侣情绪低落时，我很难理解对方为什么会有那样的感受。"
+  },
+  {
+    "item_id": 10,
+    "dimension": "boundary_autonomy",
+    "keying": -1,
+    "text": "I often agree to things I do not want just to keep my partner happy.",
+    "gloss_zh": "为了迎合伴侣开心，我经常勉强答应自己并不愿意的事。"
+  },
+  {
+    "item_id": 11,
+    "dimension": "attachment_security",
+    "keying": 1,
+    "text": "When a partner needs solo time, I feel calm rather than threatened.",
+    "gloss_zh": "当伴侣需要独处时间时，我能保持平静而不会感到受威胁。"
+  },
+  {
+    "item_id": 12,
+    "dimension": "intimacy_openness",
+    "keying": 1,
+    "text": "I welcome emotional closeness and mutual reliance in romantic relationships.",
+    "gloss_zh": "我在恋爱关系中乐于接纳情感亲近与彼此依靠。"
+  },
+  {
+    "item_id": 13,
+    "dimension": "communication_repair",
+    "keying": 1,
+    "text": "I can express dissatisfaction using calm, specific statements rather than blame.",
+    "gloss_zh": "我能用平静、具体的表达说明不满，而不是一味指责。"
+  },
+  {
+    "item_id": 14,
+    "dimension": "empathy_attunement",
+    "keying": 1,
+    "text": "I listen carefully to understand my partner's perspective before defending my own.",
+    "gloss_zh": "在替自己辩解之前，我会先认真倾听并理解伴侣的视角。"
+  },
+  {
+    "item_id": 15,
+    "dimension": "boundary_autonomy",
+    "keying": 1,
+    "text": "I can say no kindly and clearly when a partner's request crosses my limits.",
+    "gloss_zh": "当伴侣的要求超出我的底线时，我能温和而清晰地说不。"
+  },
+  {
+    "item_id": 16,
+    "dimension": "attachment_security",
+    "keying": -1,
+    "text": "Delayed replies from a partner easily trigger anxious worst-case thoughts for me.",
+    "gloss_zh": "伴侣回复消息稍慢，就容易让我产生焦虑和最坏的猜测。"
+  },
+  {
+    "item_id": 17,
+    "dimension": "intimacy_openness",
+    "keying": -1,
+    "text": "I feel uneasy when a relationship starts becoming deeply intimate or serious.",
+    "gloss_zh": "当一段关系变得非常亲密或认真时，我会感到不自在。"
+  },
+  {
+    "item_id": 18,
+    "dimension": "communication_repair",
+    "keying": -1,
+    "text": "Unresolved arguments often linger between us because neither of us addresses them directly.",
+    "gloss_zh": "未解决的争执常常持续搁置，因为我习惯回避直接沟通。"
+  },
+  {
+    "item_id": 19,
+    "dimension": "empathy_attunement",
+    "keying": -1,
+    "text": "I often dismiss a partner's distress as an overreaction instead of validating it.",
+    "gloss_zh": "我常把伴侣的困扰看作小题大做，而忽略去共情和确认其感受。"
+  },
+  {
+    "item_id": 20,
+    "dimension": "boundary_autonomy",
+    "keying": -1,
+    "text": "My daily mood and sense of self-worth depend almost entirely on my partner's approval.",
+    "gloss_zh": "我每天的心情和自我价值感几乎完全取决于伴侣的认可。"
+  },
+  {
+    "item_id": 21,
+    "dimension": "attachment_security",
+    "keying": 1,
+    "text": "I trust that small misunderstandings do not mean a relationship is falling apart.",
+    "gloss_zh": "我相信小的误会并不意味着整段关系正在破裂。"
+  },
+  {
+    "item_id": 22,
+    "dimension": "intimacy_openness",
+    "keying": 1,
+    "text": "I openly ask for affection, support, or reassurance when I genuinely need it.",
+    "gloss_zh": "当我真正需要关爱、支持或安抚时，我能坦诚地向伴侣提出。"
+  },
+  {
+    "item_id": 23,
+    "dimension": "communication_repair",
+    "keying": 1,
+    "text": "I am willing to apologize sincerely when my actions hurt my partner.",
+    "gloss_zh": "当我的行为伤害到伴侣时，我愿意真诚道歉并承担责任。"
+  },
+  {
+    "item_id": 24,
+    "dimension": "empathy_attunement",
+    "keying": 1,
+    "text": "I adapt my communication tone thoughtfully to match what my partner can receive.",
+    "gloss_zh": "我会体贴地调整沟通语气，使之符合伴侣当下的承受与接受状态。"
+  },
+  {
+    "item_id": 25,
+    "dimension": "boundary_autonomy",
+    "keying": 1,
+    "text": "I respect my partner's independent friendships and personal space without resentment.",
+    "gloss_zh": "我能尊重伴侣独立的社交圈和个人空间，而不会心生怨怼。"
+  },
+  {
+    "item_id": 26,
+    "dimension": "attachment_security",
+    "keying": -1,
+    "text": "I feel a constant need to test or seek repeated proof of my partner's commitment.",
+    "gloss_zh": "我总觉得需要不断试探或反复确认伴侣的承诺。"
+  },
+  {
+    "item_id": 27,
+    "dimension": "intimacy_openness",
+    "keying": -1,
+    "text": "I rarely talk about personal struggles with a partner, preferring to handle everything alone.",
+    "gloss_zh": "我极少向伴侣倾诉个人困扰，更习惯独自扛下所有事情。"
+  },
+  {
+    "item_id": 28,
+    "dimension": "communication_repair",
+    "keying": -1,
+    "text": "Once upset in an argument, I say harsh things I later regret.",
+    "gloss_zh": "在争吵情绪上来时，我会说出事后让自己后悔的伤人话。"
+  },
+  {
+    "item_id": 29,
+    "dimension": "empathy_attunement",
+    "keying": -1,
+    "text": "I tend to focus strictly on my own goals during shared decisions, overlooking my partner's feelings.",
+    "gloss_zh": "在做共同决定时，我往往只盯着自己的目标而忽略伴侣感受。"
+  },
+  {
+    "item_id": 30,
+    "dimension": "boundary_autonomy",
+    "keying": -1,
+    "text": "I feel responsible for fixing every negative emotion my partner experiences.",
+    "gloss_zh": "我觉得自己有责任去平复或解决伴侣经历的每一种负面情绪。"
+  }
+]

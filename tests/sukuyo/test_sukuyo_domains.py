@@ -291,8 +291,8 @@ def test_sukuyo_canonical_inputs_and_batch_birth_fields() -> None:
     from pydantic import ValidationError
 
     from fatebridge.application.batch import BatchRequest, execute_batch
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.requests.divination import SuZhanRequest
-    from fatebridge.services.tool_catalog import all_catalog
 
     req = SuZhanRequest(
         analysis_year=2024,
@@ -356,8 +356,8 @@ def test_sukuyo_canonical_inputs_and_batch_birth_fields() -> None:
 def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> None:
     import fatebridge
     from fatebridge.application.batch import BatchRequest, execute_batch
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.requests.divination import SuZhanRequest
-    from fatebridge.services.tool_catalog import all_catalog
 
     req = SuZhanRequest(
         analysis_year=2024,

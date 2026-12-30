@@ -3,6 +3,10 @@
 Egyptian bounds retain the horosa data/dignities.js provenance and values.
 """
 
+from typing import cast
+
+from fatebridge.utils.data import load_package_json
+
 SIGNS = [
     "aries",
     "taurus",
@@ -119,89 +123,10 @@ RULER_BY_SIGN = {
 }
 
 
-EGYPTIAN_BOUNDS_BY_SIGN = {
-    "aries": [
-        ("jupiter", 0.0, 6.0),
-        ("venus", 6.0, 12.0),
-        ("mercury", 12.0, 20.0),
-        ("mars", 20.0, 25.0),
-        ("saturn", 25.0, 30.0),
-    ],
-    "taurus": [
-        ("venus", 0.0, 8.0),
-        ("mercury", 8.0, 14.0),
-        ("jupiter", 14.0, 22.0),
-        ("saturn", 22.0, 27.0),
-        ("mars", 27.0, 30.0),
-    ],
-    "gemini": [
-        ("mercury", 0.0, 6.0),
-        ("jupiter", 6.0, 12.0),
-        ("venus", 12.0, 17.0),
-        ("mars", 17.0, 24.0),
-        ("saturn", 24.0, 30.0),
-    ],
-    "cancer": [
-        ("mars", 0.0, 7.0),
-        ("venus", 7.0, 13.0),
-        ("mercury", 13.0, 19.0),
-        ("jupiter", 19.0, 26.0),
-        ("saturn", 26.0, 30.0),
-    ],
-    "leo": [
-        ("jupiter", 0.0, 6.0),
-        ("venus", 6.0, 11.0),
-        ("saturn", 11.0, 18.0),
-        ("mercury", 18.0, 24.0),
-        ("mars", 24.0, 30.0),
-    ],
-    "virgo": [
-        ("mercury", 0.0, 7.0),
-        ("venus", 7.0, 17.0),
-        ("jupiter", 17.0, 21.0),
-        ("mars", 21.0, 28.0),
-        ("saturn", 28.0, 30.0),
-    ],
-    "libra": [
-        ("saturn", 0.0, 6.0),
-        ("mercury", 6.0, 14.0),
-        ("jupiter", 14.0, 21.0),
-        ("venus", 21.0, 28.0),
-        ("mars", 28.0, 30.0),
-    ],
-    "scorpio": [
-        ("mars", 0.0, 7.0),
-        ("venus", 7.0, 11.0),
-        ("mercury", 11.0, 19.0),
-        ("jupiter", 19.0, 24.0),
-        ("saturn", 24.0, 30.0),
-    ],
-    "sagittarius": [
-        ("jupiter", 0.0, 12.0),
-        ("venus", 12.0, 17.0),
-        ("mercury", 17.0, 21.0),
-        ("saturn", 21.0, 26.0),
-        ("mars", 26.0, 30.0),
-    ],
-    "capricorn": [
-        ("mercury", 0.0, 7.0),
-        ("jupiter", 7.0, 14.0),
-        ("venus", 14.0, 22.0),
-        ("saturn", 22.0, 26.0),
-        ("mars", 26.0, 30.0),
-    ],
-    "aquarius": [
-        ("mercury", 0.0, 7.0),
-        ("venus", 7.0, 13.0),
-        ("jupiter", 13.0, 20.0),
-        ("mars", 20.0, 25.0),
-        ("saturn", 25.0, 30.0),
-    ],
-    "pisces": [
-        ("venus", 0.0, 12.0),
-        ("jupiter", 12.0, 16.0),
-        ("mercury", 16.0, 19.0),
-        ("mars", 19.0, 28.0),
-        ("saturn", 28.0, 30.0),
-    ],
+EGYPTIAN_BOUNDS_BY_SIGN: dict[str, tuple[tuple[str, int, int], ...]] = {
+    sign: tuple((str(lord), int(lo), int(hi)) for lord, lo, hi in rows)
+    for sign, rows in cast(
+        dict[str, list[tuple[str, int, int]]],
+        load_package_json("reference", "astro_egyptian_bounds.json"),
+    ).items()
 }

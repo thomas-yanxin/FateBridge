@@ -7,14 +7,13 @@ from collections.abc import Mapping
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.generic import render_generic_value
 from fatebridge.application.rendering.primitives import (
-    render_epistemic_banner,
-    render_markdown_table,
-    render_omitted_footer,
+    finish_tool_render,
+    render_table_section,
+    render_tool_header,
 )
 from fatebridge.application.rendering.vocab import (
     HD_AUTHORITY_ZH,
     HD_TYPE_ZH,
-    tr_tool,
 )
 
 
@@ -25,11 +24,14 @@ def render_human_design(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('human_design')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
+    lines = render_tool_header(
+        "human_design",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+    )
 
     bg = ctx.take(payload, "bodygraph")
     if isinstance(bg, Mapping):
@@ -82,16 +84,7 @@ def render_human_design(
     if isinstance(vars_obj, Mapping) and vars_obj.get("code"):
         lines.append(f"- 变量代码: {vars_obj['code']}")
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_cross_tradition_timeline(
@@ -101,11 +94,14 @@ def render_cross_tradition_timeline(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('cross_tradition_timeline')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
+    lines = render_tool_header(
+        "cross_tradition_timeline",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+    )
     events = ctx.take(payload, "events")
     if isinstance(events, list) and events:
         rows: list[list[str]] = []
@@ -126,24 +122,14 @@ def render_cross_tradition_timeline(
                     str(ev.get("title_fact") or ev.get("event_kind") or "-"),
                 ]
             )
-        lines.append("")
         lines.extend(
-            render_markdown_table(
+            render_table_section(
                 ["时间窗", "体系", "事件"],
                 rows,
                 max_rows=ctx.max_table_rows,
             )
         )
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_sky_calendar(
@@ -153,9 +139,13 @@ def render_sky_calendar(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('sky_calendar')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
+    lines = render_tool_header(
+        "sky_calendar",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+    )
     ac = ctx.take(payload, "analysis_context")
     if isinstance(ac, Mapping):
         span = f"{ac.get('start_date','')} ~ {ac.get('end_date','')}"
@@ -180,7 +170,6 @@ def render_sky_calendar(
             ]
             etype = str(ev.get("event_type") or "-")
             body = str(ev.get("body") or ev.get("source") or "-")
-            detail = ""
             if ev.get("to_sign") or ev.get("sign_zh"):
                 detail = (
                     f"{ev.get('from_sign','')}→{ev.get('sign_zh') or ev.get('to_sign')}"
@@ -192,25 +181,15 @@ def render_sky_calendar(
             else:
                 detail = str(ev.get("description") or ev.get("state") or "-")
             rows.append([ts, etype, body, detail])
-        lines.append("")
         lines.extend(
-            render_markdown_table(
+            render_table_section(
                 ["时刻", "类型", "星体", "详情"],
                 rows,
                 max_rows=ctx.max_table_rows,
             )
         )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_solar_term_timeline(
@@ -220,13 +199,15 @@ def render_solar_term_timeline(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('solar_term_timeline')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if ctx.in_batch and "person_info" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "person_info")
-    if ctx.in_batch and "analysis_context" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "analysis_context")
+    lines = render_tool_header(
+        "solar_term_timeline",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+        consume_hoisted=("person_info", "analysis_context"),
+    )
     jq_list = ctx.take(payload, "jieqi_timeline")
     if isinstance(jq_list, list) and jq_list:
         rows: list[list[str]] = []
@@ -244,24 +225,14 @@ def render_solar_term_timeline(
             pillar = str(ly.get("pillar") or "-") if isinstance(ly, Mapping) else "-"
             dgz = str(jq.get("day_ganzhi") or "-") if isinstance(jq, Mapping) else "-"
             rows.append([str(item.get("order") or "-"), name, dt, pillar, dgz])
-        lines.append("")
         lines.extend(
-            render_markdown_table(
+            render_table_section(
                 ["序", "节气", "交节时刻", "流月柱", "日干支"],
                 rows,
                 max_rows=ctx.max_table_rows,
             )
         )
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render(

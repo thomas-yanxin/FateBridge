@@ -18,13 +18,13 @@ from pydantic import JsonValue, ValidationError
 import fatebridge.api as api
 import fatebridge.mcp_server as mcp
 from fatebridge.application.projection import project_fields
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.application.tool_spec import ServiceResult
 from fatebridge.cli import run
 from fatebridge.core import de440_solar
 from fatebridge.core.ephemeris_runtime import has_swiss_data_files
 from fatebridge.core.fengshui.models import Coverage
 from fatebridge.core.schema_cache import model_schema
-from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.fengshui import PAYLOADS, payload
 from tests.support.transports import (
     cached_output_validator,

@@ -16,6 +16,7 @@ from fatebridge.application.description import describe_brief_spec
 from fatebridge.application.discovery import discover_specs
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.astro.ephemeris import _swisseph_planet_state
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.astro.western_points import ASPECT_DEGREES, TRANSIT_POINT_NAMES
@@ -30,7 +31,6 @@ from fatebridge.core.requests.western_timing import (
     WesternTimingRequest,
     WesternTransitRequest,
 )
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.services.western_timing import calculate_timing_tool
 from fatebridge.utils.civil_time import utc_calendar
 

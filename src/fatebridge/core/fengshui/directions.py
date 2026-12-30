@@ -6,12 +6,12 @@ from bisect import bisect_right
 from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, overload
+from typing import Literal, cast, overload
 
 from pydantic import TypeAdapter
 from typing_extensions import TypedDict
 
-from fatebridge.utils.data import get_nayin
+from fatebridge.utils.data import get_nayin, load_package_json
 
 _Direction = Literal[
     "north",
@@ -225,175 +225,11 @@ _FENJIN_STEM_META: dict[
     "癸": ("guxu", "xu", False),
 }
 
-MOUNTAINS_24: tuple[MountainEntry, ...] = (
-    {
-        "name": "子",
-        "center_degrees": 0,
-        "direction": "north",
-        "yuan": "heaven",
-        "polarity": "yin",
-    },
-    {
-        "name": "癸",
-        "center_degrees": 15,
-        "direction": "north",
-        "yuan": "human",
-        "polarity": "yin",
-    },
-    {
-        "name": "丑",
-        "center_degrees": 30,
-        "direction": "northeast",
-        "yuan": "earth",
-        "polarity": "yin",
-    },
-    {
-        "name": "艮",
-        "center_degrees": 45,
-        "direction": "northeast",
-        "yuan": "heaven",
-        "polarity": "yang",
-    },
-    {
-        "name": "寅",
-        "center_degrees": 60,
-        "direction": "northeast",
-        "yuan": "human",
-        "polarity": "yang",
-    },
-    {
-        "name": "甲",
-        "center_degrees": 75,
-        "direction": "east",
-        "yuan": "earth",
-        "polarity": "yang",
-    },
-    {
-        "name": "卯",
-        "center_degrees": 90,
-        "direction": "east",
-        "yuan": "heaven",
-        "polarity": "yin",
-    },
-    {
-        "name": "乙",
-        "center_degrees": 105,
-        "direction": "east",
-        "yuan": "human",
-        "polarity": "yin",
-    },
-    {
-        "name": "辰",
-        "center_degrees": 120,
-        "direction": "southeast",
-        "yuan": "earth",
-        "polarity": "yin",
-    },
-    {
-        "name": "巽",
-        "center_degrees": 135,
-        "direction": "southeast",
-        "yuan": "heaven",
-        "polarity": "yang",
-    },
-    {
-        "name": "巳",
-        "center_degrees": 150,
-        "direction": "southeast",
-        "yuan": "human",
-        "polarity": "yang",
-    },
-    {
-        "name": "丙",
-        "center_degrees": 165,
-        "direction": "south",
-        "yuan": "earth",
-        "polarity": "yang",
-    },
-    {
-        "name": "午",
-        "center_degrees": 180,
-        "direction": "south",
-        "yuan": "heaven",
-        "polarity": "yin",
-    },
-    {
-        "name": "丁",
-        "center_degrees": 195,
-        "direction": "south",
-        "yuan": "human",
-        "polarity": "yin",
-    },
-    {
-        "name": "未",
-        "center_degrees": 210,
-        "direction": "southwest",
-        "yuan": "earth",
-        "polarity": "yin",
-    },
-    {
-        "name": "坤",
-        "center_degrees": 225,
-        "direction": "southwest",
-        "yuan": "heaven",
-        "polarity": "yang",
-    },
-    {
-        "name": "申",
-        "center_degrees": 240,
-        "direction": "southwest",
-        "yuan": "human",
-        "polarity": "yang",
-    },
-    {
-        "name": "庚",
-        "center_degrees": 255,
-        "direction": "west",
-        "yuan": "earth",
-        "polarity": "yang",
-    },
-    {
-        "name": "酉",
-        "center_degrees": 270,
-        "direction": "west",
-        "yuan": "heaven",
-        "polarity": "yin",
-    },
-    {
-        "name": "辛",
-        "center_degrees": 285,
-        "direction": "west",
-        "yuan": "human",
-        "polarity": "yin",
-    },
-    {
-        "name": "戌",
-        "center_degrees": 300,
-        "direction": "northwest",
-        "yuan": "earth",
-        "polarity": "yin",
-    },
-    {
-        "name": "乾",
-        "center_degrees": 315,
-        "direction": "northwest",
-        "yuan": "heaven",
-        "polarity": "yang",
-    },
-    {
-        "name": "亥",
-        "center_degrees": 330,
-        "direction": "northwest",
-        "yuan": "human",
-        "polarity": "yang",
-    },
-    {
-        "name": "壬",
-        "center_degrees": 345,
-        "direction": "north",
-        "yuan": "earth",
-        "polarity": "yang",
-    },
+MOUNTAINS_24: tuple[MountainEntry, ...] = tuple(
+    cast(
+        list[MountainEntry],
+        load_package_json("reference", "fengshui_mountains_24.json"),
+    )
 )
 MOUNTAIN_BY_NAME: dict[str, MountainEntry] = {m["name"]: m for m in MOUNTAINS_24}
 

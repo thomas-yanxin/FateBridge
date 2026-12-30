@@ -6,7 +6,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from fractions import Fraction
-from typing import Any, DefaultDict, Literal, Mapping
+from typing import Any, DefaultDict, Literal, Mapping, cast
 
 from fatebridge.core.bazi.calendar import (
     LU_SEATS,
@@ -34,6 +34,7 @@ from fatebridge.utils.data import (
     Element,
     get_shishen,
     get_ten_god,
+    load_package_json,
 )
 
 Pillars = Mapping[str, tuple[str, str]]
@@ -41,146 +42,14 @@ ORDER = ("year", "month", "day", "hour")
 
 
 DIAOHOU_TABLE: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
-    "甲": {
-        "寅": ("丙", ("癸",)),
-        "卯": ("庚", ("丙", "丁", "戊", "己")),
-        "辰": ("庚", ("丁", "壬")),
-        "巳": ("癸", ("丁", "庚")),
-        "午": ("癸", ("丁", "庚")),
-        "未": ("癸", ("丁", "庚")),
-        "申": ("庚", ("丁", "壬")),
-        "酉": ("庚", ("丁", "丙")),
-        "戌": ("庚", ("甲", "丁", "壬", "癸")),
-        "亥": ("庚", ("丁", "丙", "戊")),
-        "子": ("丁", ("庚", "丙")),
-        "丑": ("丁", ("庚", "丙")),
-    },
-    "乙": {
-        "寅": ("丙", ("癸",)),
-        "卯": ("丙", ("癸",)),
-        "辰": ("癸", ("丙", "戊")),
-        "巳": ("癸", ()),
-        "午": ("癸", ("丙",)),
-        "未": ("癸", ("丙",)),
-        "申": ("丙", ("癸", "己")),
-        "酉": ("癸", ("丙", "丁")),
-        "戌": ("癸", ("辛",)),
-        "亥": ("丙", ("戊",)),
-        "子": ("丙", ()),
-        "丑": ("丙", ()),
-    },
-    "丙": {
-        "寅": ("壬", ("庚",)),
-        "卯": ("壬", ("己",)),
-        "辰": ("壬", ("甲",)),
-        "巳": ("壬", ("庚", "癸")),
-        "午": ("壬", ("庚",)),
-        "未": ("壬", ("庚",)),
-        "申": ("壬", ("戊",)),
-        "酉": ("壬", ("癸",)),
-        "戌": ("甲", ("壬",)),
-        "亥": ("甲", ("戊", "庚", "壬")),
-        "子": ("壬", ("戊", "己")),
-        "丑": ("壬", ("甲",)),
-    },
-    "丁": {
-        "寅": ("甲", ("庚",)),
-        "卯": ("甲", ("庚",)),
-        "辰": ("甲", ("庚",)),
-        "巳": ("甲", ("庚",)),
-        "午": ("壬", ("庚", "癸")),
-        "未": ("甲", ("壬", "庚")),
-        "申": ("甲", ("庚", "丙", "戊")),
-        "酉": ("甲", ("庚", "丙", "戊")),
-        "戌": ("甲", ("庚", "戊")),
-        "亥": ("甲", ("庚",)),
-        "子": ("甲", ("庚",)),
-        "丑": ("甲", ("庚",)),
-    },
-    "戊": {
-        "寅": ("丙", ("甲", "癸")),
-        "卯": ("丙", ("甲", "癸")),
-        "辰": ("甲", ("丙", "癸")),
-        "巳": ("甲", ("丙", "癸")),
-        "午": ("壬", ("甲", "丙")),
-        "未": ("癸", ("甲", "丙")),
-        "申": ("丙", ("甲", "癸")),
-        "酉": ("丙", ("癸",)),
-        "戌": ("甲", ("丙", "癸")),
-        "亥": ("甲", ("丙",)),
-        "子": ("丙", ("甲",)),
-        "丑": ("丙", ("甲",)),
-    },
-    "己": {
-        "寅": ("丙", ("甲", "癸")),
-        "卯": ("甲", ("丙", "癸")),
-        "辰": ("丙", ("甲", "癸")),
-        "巳": ("癸", ("丙",)),
-        "午": ("癸", ("丙",)),
-        "未": ("癸", ("丙",)),
-        "申": ("丙", ("癸",)),
-        "酉": ("丙", ("癸",)),
-        "戌": ("甲", ("丙", "癸")),
-        "亥": ("丙", ("甲", "戊")),
-        "子": ("丙", ("甲", "戊")),
-        "丑": ("丙", ("甲",)),
-    },
-    "庚": {
-        "寅": ("丙", ("甲", "丁")),
-        "卯": ("丁", ("甲", "庚", "丙")),
-        "辰": ("甲", ("丁", "壬", "癸")),
-        "巳": ("壬", ("戊", "丙", "丁")),
-        "午": ("壬", ("癸",)),
-        "未": ("丁", ("甲",)),
-        "申": ("丁", ("甲",)),
-        "酉": ("丁", ("甲", "丙")),
-        "戌": ("甲", ("壬",)),
-        "亥": ("丁", ("丙",)),
-        "子": ("丁", ("丙", "甲")),
-        "丑": ("丙", ("丁", "甲")),
-    },
-    "辛": {
-        "寅": ("己", ("壬", "庚")),
-        "卯": ("壬", ("甲",)),
-        "辰": ("壬", ("甲",)),
-        "巳": ("壬", ("甲", "癸")),
-        "午": ("壬", ("己", "癸")),
-        "未": ("壬", ("庚", "甲")),
-        "申": ("壬", ("甲", "戊")),
-        "酉": ("壬", ("甲",)),
-        "戌": ("壬", ("甲",)),
-        "亥": ("壬", ("丙",)),
-        "子": ("丙", ("壬", "戊", "甲")),
-        "丑": ("丙", ("壬", "戊", "甲")),
-    },
-    "壬": {
-        "寅": ("庚", ("丙", "戊")),
-        "卯": ("戊", ("辛", "庚")),
-        "辰": ("甲", ("庚",)),
-        "巳": ("壬", ("辛", "庚", "癸")),
-        "午": ("癸", ("庚", "辛")),
-        "未": ("辛", ("甲",)),
-        "申": ("戊", ("丁",)),
-        "酉": ("甲", ()),
-        "戌": ("甲", ("丙",)),
-        "亥": ("戊", ("丙", "庚")),
-        "子": ("戊", ("丙",)),
-        "丑": ("丙", ("甲",)),
-    },
-    "癸": {
-        "寅": ("辛", ("丙",)),
-        "卯": ("庚", ("辛",)),
-        "辰": ("丙", ("辛", "甲")),
-        "巳": ("辛", ()),
-        "午": ("庚", ("壬", "癸")),
-        "未": ("庚", ("壬", "癸")),
-        "申": ("丁", ()),
-        "酉": ("辛", ("丙",)),
-        "戌": ("辛", ("甲", "壬", "癸")),
-        "亥": ("庚", ("辛", "丙", "戊")),
-        "子": ("丙", ("辛",)),
-        "丑": ("丙", ("辛",)),
-    },
+    stem: {
+        br: (str(pair[0]), tuple(str(x) for x in pair[1]))
+        for br, pair in branches.items()
+    }
+    for stem, branches in cast(
+        dict[str, dict[str, tuple[str, list[str]]]],
+        load_package_json("reference", "bazi_diaohou.json"),
+    ).items()
 }
 
 
@@ -483,6 +352,121 @@ def _element_by_role(day_elem: Element) -> dict[str, Element]:
     }
 
 
+def _detect_hua_qi_structure(
+    pillars: Pillars,
+    day_stem: str,
+    day_elem: Element,
+    month_elem: Element,
+    active_order: tuple[str, ...],
+    shares: dict[str, float],
+) -> dict[str, Any] | None:
+    for adj in ("month", "hour"):
+        if adj not in pillars:
+            continue
+        other = pillars[adj][0]
+        for a, b, target_elem_val in STEM_COMBINATIONS:
+            if {day_stem, other} != {a, b}:
+                continue
+            target_elem = Element(target_elem_val)
+            target_elem_en = ELEMENT_TO_EN[target_elem]
+            month_supports = (
+                month_elem == target_elem or GENERATION_CYCLE[month_elem] == target_elem
+            )
+            jealous = (
+                sum(
+                    1
+                    for p in ("year", "month", "hour")
+                    if p in pillars and pillars[p][0] == other
+                )
+                > 1
+                or sum(1 for p in active_order if pillars[p][0] == day_stem) > 1
+            )
+            day_roots = [
+                p
+                for p in active_order
+                if any(
+                    STEM_ELEMENTS[h][0] == day_elem
+                    for h in BRANCH_HIDDEN_STEMS[pillars[p][1]]
+                )
+            ]
+            if (
+                month_supports
+                and not jealous
+                and len(day_roots) <= 1
+                and shares[target_elem_en] >= 0.38
+            ):
+                return {
+                    "key": f"hua_qi_{target_elem_en}",
+                    "label": f"化气格({day_stem}{other}化{target_elem_val})",
+                    "category": "hua_qi",
+                    "formation_status": "formed",
+                    "useful_elements": [
+                        target_elem_en,
+                        next(
+                            ELEMENT_TO_EN[e]
+                            for e, c in GENERATION_CYCLE.items()
+                            if c == target_elem
+                        ),
+                    ],
+                    "avoid_elements": [
+                        next(
+                            ELEMENT_TO_EN[e]
+                            for e, t in DESTRUCTION_CYCLE.items()
+                            if t == target_elem
+                        )
+                    ],
+                }
+    return None
+
+
+def _detect_cong_ge_structure(
+    roles: dict[str, Element],
+    shares: dict[str, float],
+) -> dict[str, Any]:
+    outer_scores = {
+        "output": shares[ELEMENT_TO_EN[roles["output"]]],
+        "wealth": shares[ELEMENT_TO_EN[roles["wealth"]]],
+        "officer": shares[ELEMENT_TO_EN[roles["officer"]]],
+    }
+    top_role = max(outer_scores, key=lambda r: outer_scores[r])
+    if outer_scores[top_role] >= 0.42:
+        specs = {
+            "wealth": ("cong_cai", "从财格", ("wealth", "output"), ("peer", "seal")),
+            "officer": (
+                "cong_sha",
+                "从杀格",
+                ("officer", "wealth"),
+                ("peer", "output"),
+            ),
+            "output": ("cong_er", "从儿格", ("output", "wealth"), ("seal", "officer")),
+        }
+        key, label, useful_roles, avoid_roles = specs[top_role]
+        return {
+            "key": key,
+            "label": label,
+            "category": "cong_ge",
+            "formation_status": "formed",
+            "useful_elements": [ELEMENT_TO_EN[roles[r]] for r in useful_roles],
+            "avoid_elements": [ELEMENT_TO_EN[roles[r]] for r in avoid_roles],
+        }
+    return {
+        "key": "cong_shi",
+        "label": "从势格",
+        "category": "cong_ge",
+        "formation_status": "formed",
+        "useful_elements": [
+            ELEMENT_TO_EN[roles[r]]
+            for r, _ in sorted(
+                outer_scores.items(), key=lambda item: item[1], reverse=True
+            )[:2]
+        ],
+        "avoid_elements": [
+            ELEMENT_TO_EN[roles["peer"]],
+            ELEMENT_TO_EN[roles["seal"]],
+        ],
+    }
+
+
 def _adjudicate_special_structure(
     pillars: Pillars,
     strength_eval: dict[str, Any],
@@ -497,66 +481,14 @@ def _adjudicate_special_structure(
     support_share = strength_eval.get(
         "support_share_unrounded", strength_eval["support_share"]
     )
-    month_branch = pillars["month"][1]
-    month_elem = BRANCH_ELEMENTS[month_branch][0]
-
+    month_elem = BRANCH_ELEMENTS[pillars["month"][1]][0]
     active_order = tuple(p for p in ORDER if p in pillars)
-    for adj in ("month", "hour"):
-        if adj not in pillars:
-            continue
-        other = pillars[adj][0]
-        for a, b, target_elem_val in STEM_COMBINATIONS:
-            if {day_stem, other} == {a, b}:
-                target_elem = Element(target_elem_val)
-                target_elem_en = ELEMENT_TO_EN[target_elem]
-                month_supports = (
-                    month_elem == target_elem
-                    or GENERATION_CYCLE[month_elem] == target_elem
-                )
-                jealous = (
-                    sum(
-                        1
-                        for p in ("year", "month", "hour")
-                        if p in pillars and pillars[p][0] == other
-                    )
-                    > 1
-                    or sum(1 for p in active_order if pillars[p][0] == day_stem) > 1
-                )
-                day_roots = [
-                    p
-                    for p in active_order
-                    if any(
-                        STEM_ELEMENTS[h][0] == day_elem
-                        for h in BRANCH_HIDDEN_STEMS[pillars[p][1]]
-                    )
-                ]
-                if (
-                    month_supports
-                    and not jealous
-                    and len(day_roots) <= 1
-                    and shares[target_elem_en] >= 0.38
-                ):
-                    return {
-                        "key": f"hua_qi_{target_elem_en}",
-                        "label": f"化气格({day_stem}{other}化{target_elem_val})",
-                        "category": "hua_qi",
-                        "formation_status": "formed",
-                        "useful_elements": [
-                            target_elem_en,
-                            next(
-                                ELEMENT_TO_EN[e]
-                                for e, c in GENERATION_CYCLE.items()
-                                if c == target_elem
-                            ),
-                        ],
-                        "avoid_elements": [
-                            next(
-                                ELEMENT_TO_EN[e]
-                                for e, t in DESTRUCTION_CYCLE.items()
-                                if t == target_elem
-                            )
-                        ],
-                    }
+
+    hua_qi = _detect_hua_qi_structure(
+        pillars, day_stem, day_elem, month_elem, active_order, shares
+    )
+    if hua_qi is not None:
+        return hua_qi
 
     peer_elem = roles["peer"]
     if (
@@ -589,73 +521,7 @@ def _adjudicate_special_structure(
         and not strength_eval["vigorous_roots"]
         and not has_same_stem_root
     ):
-        outer_scores = {
-            "output": shares[ELEMENT_TO_EN[roles["output"]]],
-            "wealth": shares[ELEMENT_TO_EN[roles["wealth"]]],
-            "officer": shares[ELEMENT_TO_EN[roles["officer"]]],
-        }
-        top_role = max(outer_scores, key=lambda r: outer_scores[r])
-        if outer_scores[top_role] >= 0.42:
-            if top_role == "wealth":
-                return {
-                    "key": "cong_cai",
-                    "label": "从财格",
-                    "category": "cong_ge",
-                    "formation_status": "formed",
-                    "useful_elements": [
-                        ELEMENT_TO_EN[roles["wealth"]],
-                        ELEMENT_TO_EN[roles["output"]],
-                    ],
-                    "avoid_elements": [
-                        ELEMENT_TO_EN[roles["peer"]],
-                        ELEMENT_TO_EN[roles["seal"]],
-                    ],
-                }
-            if top_role == "officer":
-                return {
-                    "key": "cong_sha",
-                    "label": "从杀格",
-                    "category": "cong_ge",
-                    "formation_status": "formed",
-                    "useful_elements": [
-                        ELEMENT_TO_EN[roles["officer"]],
-                        ELEMENT_TO_EN[roles["wealth"]],
-                    ],
-                    "avoid_elements": [
-                        ELEMENT_TO_EN[roles["peer"]],
-                        ELEMENT_TO_EN[roles["output"]],
-                    ],
-                }
-            return {
-                "key": "cong_er",
-                "label": "从儿格",
-                "category": "cong_ge",
-                "formation_status": "formed",
-                "useful_elements": [
-                    ELEMENT_TO_EN[roles["output"]],
-                    ELEMENT_TO_EN[roles["wealth"]],
-                ],
-                "avoid_elements": [
-                    ELEMENT_TO_EN[roles["seal"]],
-                    ELEMENT_TO_EN[roles["officer"]],
-                ],
-            }
-        return {
-            "key": "cong_shi",
-            "label": "从势格",
-            "category": "cong_ge",
-            "formation_status": "formed",
-            "useful_elements": [
-                ELEMENT_TO_EN[roles[r]]
-                for r, _ in sorted(
-                    outer_scores.items(), key=lambda item: item[1], reverse=True
-                )[:2]
-            ],
-            "avoid_elements": [
-                ELEMENT_TO_EN[roles["peer"]],
-                ELEMENT_TO_EN[roles["seal"]],
-            ],
-        }
+        return _detect_cong_ge_structure(roles, shares)
 
     sorted_elems = sorted(shares.items(), key=lambda x: x[1], reverse=True)
     if sorted_elems[0][1] + sorted_elems[1][1] >= 0.85 and sorted_elems[1][1] >= 0.30:
@@ -676,6 +542,138 @@ def _adjudicate_special_structure(
     return None
 
 
+def _evaluate_pattern_outcome(
+    label: str,
+    roles: dict[str, Element],
+    visible_gods: set[str],
+    all_gods: set[str],
+    strength_level: str,
+    month_clashed: bool,
+) -> tuple[list[str], list[str], list[str], list[str]]:
+    obstructions: list[str] = []
+    rescues: list[str] = []
+    useful: list[str] = []
+    avoid: list[str] = []
+
+    if label == "正官格":
+        if "伤官" in visible_gods:
+            obstructions.append("伤官见官")
+            if "正印" in visible_gods or "偏印" in visible_gods:
+                rescues.append("印星制伤护官")
+            if "正财" in visible_gods or "偏财" in visible_gods:
+                rescues.append("财星化伤生官")
+        if "七杀" in visible_gods:
+            obstructions.append("官杀混杂")
+        useful = (
+            [ELEMENT_TO_EN[roles["seal"]], ELEMENT_TO_EN[roles["peer"]]]
+            if strength_level == "weak"
+            else [
+                ELEMENT_TO_EN[roles["wealth"]],
+                ELEMENT_TO_EN[roles["seal"]],
+                ELEMENT_TO_EN[roles["officer"]],
+            ]
+        )
+        avoid = [ELEMENT_TO_EN[roles["output"]]]
+    elif label == "七杀格":
+        if "食神" in all_gods:
+            rescues.append("食神制杀")
+            useful.append(ELEMENT_TO_EN[roles["output"]])
+        if "正印" in all_gods or "偏印" in all_gods:
+            rescues.append("杀印相生")
+            useful.append(ELEMENT_TO_EN[roles["seal"]])
+        if not rescues:
+            obstructions.append("七杀无制化")
+            useful = [ELEMENT_TO_EN[roles["output"]], ELEMENT_TO_EN[roles["seal"]]]
+        avoid = [ELEMENT_TO_EN[roles["wealth"]]] if "七杀无制化" in obstructions else []
+    elif label in {"正财格", "偏财格"}:
+        if "比肩" in visible_gods or "劫财" in visible_gods:
+            obstructions.append("比劫争财")
+            if "正官" in visible_gods or "七杀" in visible_gods:
+                rescues.append("官杀制劫护财")
+            if "食神" in visible_gods or "伤官" in visible_gods:
+                rescues.append("食伤化劫生财")
+        useful = (
+            [ELEMENT_TO_EN[roles["output"]], ELEMENT_TO_EN[roles["wealth"]]]
+            if strength_level == "strong"
+            else [ELEMENT_TO_EN[roles["peer"]], ELEMENT_TO_EN[roles["seal"]]]
+        )
+        avoid = (
+            [ELEMENT_TO_EN[roles["peer"]], ELEMENT_TO_EN[roles["seal"]]]
+            if strength_level == "strong"
+            else [ELEMENT_TO_EN[roles["officer"]], ELEMENT_TO_EN[roles["output"]]]
+        )
+    elif label in {"正印格", "偏印格"}:
+        if "正财" in visible_gods or "偏财" in visible_gods:
+            obstructions.append("贪财坏印")
+            if "比肩" in visible_gods or "劫财" in visible_gods:
+                rescues.append("比劫分财护印")
+            if "正官" in visible_gods or "七杀" in visible_gods:
+                rescues.append("官杀通关生印")
+        useful = (
+            [ELEMENT_TO_EN[roles["officer"]], ELEMENT_TO_EN[roles["seal"]]]
+            if strength_level != "strong"
+            else [ELEMENT_TO_EN[roles["wealth"]], ELEMENT_TO_EN[roles["output"]]]
+        )
+        avoid = [ELEMENT_TO_EN[roles["wealth"]]] if strength_level == "weak" else []
+    elif label == "食神格":
+        if "偏印" in visible_gods:
+            obstructions.append("枭神夺食")
+            if "偏财" in visible_gods or "正财" in visible_gods:
+                rescues.append("财星制枭护食")
+        useful = (
+            [ELEMENT_TO_EN[roles["wealth"]], ELEMENT_TO_EN[roles["output"]]]
+            if strength_level == "strong"
+            else [ELEMENT_TO_EN[roles["peer"]], ELEMENT_TO_EN[roles["seal"]]]
+        )
+        avoid = [ELEMENT_TO_EN[roles["seal"]]] if "枭神夺食" in obstructions else []
+    elif label == "伤官格":
+        if "正印" in all_gods or "偏印" in all_gods:
+            rescues.append(_RESCUE_SHANG_GUAN_PEI_YIN)
+            useful = [ELEMENT_TO_EN[roles["seal"]], ELEMENT_TO_EN[roles["peer"]]]
+        elif ("正财" in all_gods or "偏财" in all_gods) and strength_level != "weak":
+            rescues.append("伤官生财")
+            useful = [ELEMENT_TO_EN[roles["wealth"]], ELEMENT_TO_EN[roles["output"]]]
+        else:
+            useful = (
+                [ELEMENT_TO_EN[roles["wealth"]], ELEMENT_TO_EN[roles["seal"]]]
+                if strength_level == "strong"
+                else [ELEMENT_TO_EN[roles["seal"]], ELEMENT_TO_EN[roles["peer"]]]
+            )
+        avoid = [ELEMENT_TO_EN[roles["officer"]]]
+    elif label in {"建禄格", "月刃格"}:
+        if label == "月刃格" and "七杀" in all_gods:
+            rescues.append("羊刃驾杀")
+            useful = [ELEMENT_TO_EN[roles["officer"]], ELEMENT_TO_EN[roles["wealth"]]]
+        elif "正官" in visible_gods:
+            rescues.append("禄刃用官")
+            useful = [ELEMENT_TO_EN[roles["officer"]], ELEMENT_TO_EN[roles["wealth"]]]
+        else:
+            useful = [
+                ELEMENT_TO_EN[roles["output"]],
+                ELEMENT_TO_EN[roles["wealth"]],
+                ELEMENT_TO_EN[roles["officer"]],
+            ]
+        avoid = [ELEMENT_TO_EN[roles["peer"]], ELEMENT_TO_EN[roles["seal"]]]
+
+    if month_clashed:
+        obstructions.append("月令受冲")
+    return obstructions, rescues, useful, avoid
+
+
+_PATTERN_KEY_MAP = {
+    "正官格": "zheng_guan",
+    "七杀格": "qi_sha",
+    "正财格": "zheng_cai",
+    "偏财格": "pian_cai",
+    "正印格": "zheng_yin",
+    "偏印格": "pian_yin",
+    "食神格": "shi_shen",
+    "伤官格": "shang_guan",
+    "建禄格": "jian_lu",
+    "月刃格": "yue_ren",
+}
+
+
 def _adjudicate_month_pattern(
     pillars: Pillars,
     strength_eval: dict[str, Any],
@@ -692,13 +690,9 @@ def _adjudicate_month_pattern(
     transparent_all = [s for s in hidden if s in visible_stems]
 
     if month_branch == LU_SEATS[day_stem]:
-        pattern_god = "比肩"
-        pattern_stem = hidden[0]
-        rule = "jian_lu"
+        pattern_god, pattern_stem, rule = "比肩", hidden[0], "jian_lu"
     elif month_branch == YANG_BLADE_SEATS.get(day_stem):
-        pattern_god = "劫财"
-        pattern_stem = hidden[0]
-        rule = "yue_ren"
+        pattern_god, pattern_stem, rule = "劫财", hidden[0], "yue_ren"
     else:
         transparent = [
             s
@@ -728,153 +722,31 @@ def _adjudicate_month_pattern(
                     break
 
     label = TEN_GOD_TO_STRUCTURE.get(pattern_god, f"{pattern_god}格")
-    key_map = {
-        "正官格": "zheng_guan",
-        "七杀格": "qi_sha",
-        "正财格": "zheng_cai",
-        "偏财格": "pian_cai",
-        "正印格": "zheng_yin",
-        "偏印格": "pian_yin",
-        "食神格": "shi_shen",
-        "伤官格": "shang_guan",
-        "建禄格": "jian_lu",
-        "月刃格": "yue_ren",
-    }
-    key = key_map.get(label, "month_pattern")
-
-    all_gods = {get_ten_god(day_stem, pillars[p][0]).value for p in non_day_order} | {
+    key = _PATTERN_KEY_MAP.get(label, "month_pattern")
+    visible_gods = {get_ten_god(day_stem, pillars[p][0]).value for p in non_day_order}
+    all_gods = visible_gods | {
         get_ten_god(day_stem, h).value
         for p in active_order
         for h in BRANCH_HIDDEN_STEMS[pillars[p][1]]
     }
-    visible_gods = {get_ten_god(day_stem, pillars[p][0]).value for p in non_day_order}
     month_clashed = any(
         BRANCH_CONFLICTS[month_branch] == pillars[p][1]
         for p in ("year", "day", "hour")
         if p in pillars
     )
-
-    obstructions: list[str] = []
-    rescues: list[str] = []
-    useful: list[str] = []
-    avoid: list[str] = []
-
-    if label == "正官格":
-        if "伤官" in visible_gods:
-            obstructions.append("伤官见官")
-            if "正印" in visible_gods or "偏印" in visible_gods:
-                rescues.append("印星制伤护官")
-            if "正财" in visible_gods or "偏财" in visible_gods:
-                rescues.append("财星化伤生官")
-        if "七杀" in visible_gods:
-            obstructions.append("官杀混杂")
-        useful = (
-            [ELEMENT_TO_EN[roles["seal"]], ELEMENT_TO_EN[roles["peer"]]]
-            if strength_eval["strength_level"] == "weak"
-            else [
-                ELEMENT_TO_EN[roles["wealth"]],
-                ELEMENT_TO_EN[roles["seal"]],
-                ELEMENT_TO_EN[roles["officer"]],
-            ]
-        )
-        avoid = [ELEMENT_TO_EN[roles["output"]]]
-    elif label == "七杀格":
-        if "食神" in all_gods:
-            rescues.append("食神制杀")
-            useful.append(ELEMENT_TO_EN[roles["output"]])
-        if "正印" in all_gods or "偏印" in all_gods:
-            rescues.append("杀印相生")
-            useful.append(ELEMENT_TO_EN[roles["seal"]])
-        if not rescues:
-            obstructions.append("七杀无制化")
-            useful = [ELEMENT_TO_EN[roles["output"]], ELEMENT_TO_EN[roles["seal"]]]
-        avoid = [ELEMENT_TO_EN[roles["wealth"]]] if "七杀无制化" in obstructions else []
-    elif label in {"正财格", "偏财格"}:
-        if "比肩" in visible_gods or "劫财" in visible_gods:
-            obstructions.append("比劫争财")
-            if "正官" in visible_gods or "七杀" in visible_gods:
-                rescues.append("官杀制劫护财")
-            if "食神" in visible_gods or "伤官" in visible_gods:
-                rescues.append("食伤化劫生财")
-        useful = (
-            [ELEMENT_TO_EN[roles["output"]], ELEMENT_TO_EN[roles["wealth"]]]
-            if strength_eval["strength_level"] == "strong"
-            else [ELEMENT_TO_EN[roles["peer"]], ELEMENT_TO_EN[roles["seal"]]]
-        )
-        avoid = (
-            [ELEMENT_TO_EN[roles["peer"]], ELEMENT_TO_EN[roles["seal"]]]
-            if strength_eval["strength_level"] == "strong"
-            else [ELEMENT_TO_EN[roles["officer"]], ELEMENT_TO_EN[roles["output"]]]
-        )
-    elif label in {"正印格", "偏印格"}:
-        if "正财" in visible_gods or "偏财" in visible_gods:
-            obstructions.append("贪财坏印")
-            if "比肩" in visible_gods or "劫财" in visible_gods:
-                rescues.append("比劫分财护印")
-            if "正官" in visible_gods or "七杀" in visible_gods:
-                rescues.append("官杀通关生印")
-        useful = (
-            [ELEMENT_TO_EN[roles["officer"]], ELEMENT_TO_EN[roles["seal"]]]
-            if strength_eval["strength_level"] != "strong"
-            else [ELEMENT_TO_EN[roles["wealth"]], ELEMENT_TO_EN[roles["output"]]]
-        )
-        avoid = (
-            [ELEMENT_TO_EN[roles["wealth"]]]
-            if strength_eval["strength_level"] == "weak"
-            else []
-        )
-    elif label == "食神格":
-        if "偏印" in visible_gods:
-            obstructions.append("枭神夺食")
-            if "偏财" in visible_gods or "正财" in visible_gods:
-                rescues.append("财星制枭护食")
-        useful = (
-            [ELEMENT_TO_EN[roles["wealth"]], ELEMENT_TO_EN[roles["output"]]]
-            if strength_eval["strength_level"] == "strong"
-            else [ELEMENT_TO_EN[roles["peer"]], ELEMENT_TO_EN[roles["seal"]]]
-        )
-        avoid = [ELEMENT_TO_EN[roles["seal"]]] if "枭神夺食" in obstructions else []
-    elif label == "伤官格":
-        if "正印" in all_gods or "偏印" in all_gods:
-            rescues.append(_RESCUE_SHANG_GUAN_PEI_YIN)
-            useful = [ELEMENT_TO_EN[roles["seal"]], ELEMENT_TO_EN[roles["peer"]]]
-        elif ("正财" in all_gods or "偏财" in all_gods) and strength_eval[
-            "strength_level"
-        ] != "weak":
-            rescues.append("伤官生财")
-            useful = [ELEMENT_TO_EN[roles["wealth"]], ELEMENT_TO_EN[roles["output"]]]
-        else:
-            useful = (
-                [ELEMENT_TO_EN[roles["wealth"]], ELEMENT_TO_EN[roles["seal"]]]
-                if strength_eval["strength_level"] == "strong"
-                else [ELEMENT_TO_EN[roles["seal"]], ELEMENT_TO_EN[roles["peer"]]]
-            )
-        avoid = [ELEMENT_TO_EN[roles["officer"]]]
-    elif label in {"建禄格", "月刃格"}:
-        if label == "月刃格" and "七杀" in all_gods:
-            rescues.append("羊刃驾杀")
-            useful = [ELEMENT_TO_EN[roles["officer"]], ELEMENT_TO_EN[roles["wealth"]]]
-        elif "正官" in visible_gods:
-            rescues.append("禄刃用官")
-            useful = [ELEMENT_TO_EN[roles["officer"]], ELEMENT_TO_EN[roles["wealth"]]]
-        else:
-            useful = [
-                ELEMENT_TO_EN[roles["output"]],
-                ELEMENT_TO_EN[roles["wealth"]],
-                ELEMENT_TO_EN[roles["officer"]],
-            ]
-        avoid = [ELEMENT_TO_EN[roles["peer"]], ELEMENT_TO_EN[roles["seal"]]]
-
-    if month_clashed:
-        obstructions.append("月令受冲")
-
-    if not obstructions:
-        formation_status = "formed"
-    elif rescues:
-        formation_status = "broken_with_rescue"
-    else:
-        formation_status = "broken"
-
+    obstructions, rescues, useful, avoid = _evaluate_pattern_outcome(
+        label,
+        roles,
+        visible_gods,
+        all_gods,
+        strength_eval["strength_level"],
+        month_clashed,
+    )
+    formation_status = (
+        "formed"
+        if not obstructions
+        else ("broken_with_rescue" if rescues else "broken")
+    )
     return {
         "key": key,
         "label": label,
@@ -950,47 +822,15 @@ def _tongguan_elements(
     return list(dict.fromkeys(result))
 
 
-def analyze_elements_and_structure(
-    pillars: Pillars,
+def _resolve_useful_and_avoid_elements(
     *,
-    changsheng_school: ChangshengSchool = "fire_earth_same_palace",
-) -> dict[str, Any]:
-    """Unified, single-pass BaZi element distribution, strength, 格局, 调候, and 喜用神."""
-    day_stem = pillars["day"][0]
-    day_elem, day_polarity = STEM_ELEMENTS[day_stem]
-    month_branch = pillars["month"][1]
-
-    raw_counts = count_elements(pillars)
-    percentages = convert_to_percentage(raw_counts)
-    phases = seasonal_phases(month_branch)
-    strength_eval = evaluate_strength_policy(
-        pillars, phases, DEFAULT_POLICY, changsheng_school=changsheng_school
-    )
-
-    special = _adjudicate_special_structure(pillars, strength_eval)
-    month_pattern = _adjudicate_month_pattern(pillars, strength_eval)
-    dominant = special if special is not None else month_pattern
-    ordinary_applicable = special is None
-
-    if special is not None:
-        if special["category"] == "zhuan_wang":
-            body_strength: Literal["strong", "balanced", "weak"] = "strong"
-        elif special["category"] == "cong_ge":
-            body_strength = "weak"
-        else:
-            body_strength = strength_eval["strength_level"]
-    else:
-        body_strength = strength_eval["strength_level"]
-
-    fuyi_useful, fuyi_avoid = _fuyi_elements(day_elem, body_strength)
-    climate = seasonal_climate_god(day_stem, month_branch, pillars)
-    tiaohou_elements = list(climate["elements"]) if climate["available"] else []
-    tongguan_elements = _tongguan_elements(
-        strength_eval["effective_elements_unrounded"],
-        roles=_element_by_role(day_elem),
-        obstructions=dominant.get("obstructions", []),
-    )
-
+    special: dict[str, Any] | None,
+    dominant: dict[str, Any],
+    fuyi_useful: list[str],
+    fuyi_avoid: list[str],
+    climate: Mapping[str, Any],
+    body_strength: Literal["strong", "balanced", "weak"],
+) -> tuple[list[str], list[str], list[str]]:
     established_pattern = special is not None or dominant["formation_status"] in {
         "formed",
         "broken_with_rescue",
@@ -1037,7 +877,12 @@ def analyze_elements_and_structure(
         for e in Element
         if ELEMENT_TO_EN[e] not in useful and ELEMENT_TO_EN[e] not in avoid
     ]
+    return useful, avoid, neutral
 
+
+def _build_ten_gods_ledger(
+    pillars: Pillars, day_stem: str
+) -> dict[str, list[dict[str, str]]]:
     ten_gods: dict[str, list[dict[str, str]]] = {}
     for pos, (p_stem, p_branch) in pillars.items():
         rows: list[dict[str, str]] = []
@@ -1058,7 +903,56 @@ def analyze_elements_and_structure(
                 }
             )
         ten_gods[pos] = rows
+    return ten_gods
 
+
+def analyze_elements_and_structure(
+    pillars: Pillars,
+    *,
+    changsheng_school: ChangshengSchool = "fire_earth_same_palace",
+) -> dict[str, Any]:
+    """Unified, single-pass BaZi element distribution, strength, 格局, 调候, and 喜用神."""
+    day_stem = pillars["day"][0]
+    day_elem, day_polarity = STEM_ELEMENTS[day_stem]
+    month_branch = pillars["month"][1]
+
+    raw_counts = count_elements(pillars)
+    percentages = convert_to_percentage(raw_counts)
+    phases = seasonal_phases(month_branch)
+    strength_eval = evaluate_strength_policy(
+        pillars, phases, DEFAULT_POLICY, changsheng_school=changsheng_school
+    )
+
+    special = _adjudicate_special_structure(pillars, strength_eval)
+    month_pattern = _adjudicate_month_pattern(pillars, strength_eval)
+    dominant = special if special is not None else month_pattern
+    ordinary_applicable = special is None
+
+    body_strength: Literal["strong", "balanced", "weak"]
+    if special is not None and special["category"] == "zhuan_wang":
+        body_strength = "strong"
+    elif special is not None and special["category"] == "cong_ge":
+        body_strength = "weak"
+    else:
+        body_strength = strength_eval["strength_level"]
+
+    fuyi_useful, fuyi_avoid = _fuyi_elements(day_elem, body_strength)
+    climate = seasonal_climate_god(day_stem, month_branch, pillars)
+    tiaohou_elements = list(climate["elements"]) if climate["available"] else []
+    tongguan_elements = _tongguan_elements(
+        strength_eval["effective_elements_unrounded"],
+        roles=_element_by_role(day_elem),
+        obstructions=dominant.get("obstructions", []),
+    )
+    useful, avoid, neutral = _resolve_useful_and_avoid_elements(
+        special=special,
+        dominant=dominant,
+        fuyi_useful=fuyi_useful,
+        fuyi_avoid=fuyi_avoid,
+        climate=climate,
+        body_strength=body_strength,
+    )
+    ten_gods = _build_ten_gods_ledger(pillars, day_stem)
     useful_ten_gods = list(
         dict.fromkeys(
             get_ten_god(day_stem, s).value
@@ -1066,98 +960,46 @@ def analyze_elements_and_structure(
             if ELEMENT_TO_EN[STEM_ELEMENTS[s][0]] in useful
         )
     )
-
     harmony_patterns = check_harmony_patterns(pillars)
     clash_patterns = check_clash_patterns(pillars)
-
-    recognized: list[dict[str, Any]] = []
-    for label, key in (
-        ("羊刃驾杀", "yang_ren_jia_sha"),
-        ("杀印相生", "sha_yin_xiang_sheng"),
-        ("食神制杀", "shi_shen_zhi_sha"),
-        (_RESCUE_SHANG_GUAN_PEI_YIN, "shang_guan_pei_yin"),
-    ):
-        if label in month_pattern.get("rescues", []):
-            recognized.append(
-                {"key": key, "label": label, "formation_status": "formed"}
-            )
-
+    recognized = [
+        {"key": key, "label": label, "formation_status": "formed"}
+        for label, key in (
+            ("羊刃驾杀", "yang_ren_jia_sha"),
+            ("杀印相生", "sha_yin_xiang_sheng"),
+            ("食神制杀", "shi_shen_zhi_sha"),
+            (_RESCUE_SHANG_GUAN_PEI_YIN, "shang_guan_pei_yin"),
+        )
+        if label in month_pattern.get("rescues", [])
+    ]
     month_pattern_factual = {
         k: v
         for k, v in month_pattern.items()
         if k not in {"useful_elements", "avoid_elements"}
     }
-
     life_stages = {
         pos: twelve_life_stage(day_stem, pillars[pos][1], school=changsheng_school)
         for pos in ORDER
         if pos in pillars
     }
-
-    day_master = {
-        "stem": day_stem,
-        "element": ELEMENT_TO_EN[day_elem],
-        "polarity": day_polarity.name.lower(),
-        "month_phase": strength_eval["month_phase"],
-        "in_season": strength_eval["in_season"],
-        "vigorous_roots": strength_eval["vigorous_roots"],
-        "strength": body_strength,
-        "support_share": strength_eval["support_share"],
-        "life_stages": life_stages,
-        "changsheng_school": changsheng_school,
-        "engineering_index": {
-            "strength_level": strength_eval["strength_level"],
-            "numerical_strength_level": strength_eval["numerical_label"],
-            "support_share": strength_eval["support_share"],
-        },
-    }
-
-    structure_profile = {
-        "assessment_status": "adjudicated",
-        "month_pattern": month_pattern_factual,
-        "dominant_structure": dominant,
-        "recognized_structures": recognized,
-        "useful_elements": useful,
-        "avoid_elements": avoid,
-        "neutral_elements": neutral,
-        "fuyi_elements": fuyi_useful,
-        "tiaohou_elements": tiaohou_elements,
-        "tongguan_elements": tongguan_elements,
-        "useful_ten_gods": useful_ten_gods,
-        "seasonal_climate": climate,
-        "harmony_patterns": harmony_patterns,
-        "clash_patterns": clash_patterns,
-    }
-
-    strength_model = {
-        "model": "bazi_engineering_strength_v1",
-        "method_id": "bazi_engineering_strength_v1",
-        "basis": "engineering_weights_not_unique_classical_rule",
-        "status": "adjudicated",
-        "policy": asdict(DEFAULT_POLICY),
-        "ordinary_fuyi_applicable": ordinary_applicable,
-        "strength_level": body_strength,
-        "numerical_strength_level": strength_eval["numerical_label"],
-        "decision_rule": strength_eval["decision_rule"],
-        "support_share": strength_eval["support_share"],
-        "support_strength": strength_eval["support_strength"],
-        "weaken_strength": strength_eval["weaken_strength"],
-        "effective_elements": strength_eval["effective_elements"],
-        "special_structure": special,
-        "dominant_structure": dominant,
-        "fuyi_elements": fuyi_useful,
-        "fuyi_avoid_elements": fuyi_avoid,
-        "tongguan_elements": tongguan_elements,
-        "tiaohou_elements": tiaohou_elements,
-        "useful_elements": useful,
-        "avoid_elements": avoid,
-        "neutral_elements": neutral,
-        "favorable_elements": useful,
-        "favorable_elements_status": "adjudicated",
-    }
-
     return {
-        "day_master": day_master,
+        "day_master": {
+            "stem": day_stem,
+            "element": ELEMENT_TO_EN[day_elem],
+            "polarity": day_polarity.name.lower(),
+            "month_phase": strength_eval["month_phase"],
+            "in_season": strength_eval["in_season"],
+            "vigorous_roots": strength_eval["vigorous_roots"],
+            "strength": body_strength,
+            "support_share": strength_eval["support_share"],
+            "life_stages": life_stages,
+            "changsheng_school": changsheng_school,
+            "engineering_index": {
+                "strength_level": strength_eval["strength_level"],
+                "numerical_strength_level": strength_eval["numerical_label"],
+                "support_share": strength_eval["support_share"],
+            },
+        },
         "ten_gods": ten_gods,
         "element_distribution": percentages,
         "element_distribution_raw": {e.value: raw_counts.get(e, 0.0) for e in Element},
@@ -1165,8 +1007,48 @@ def analyze_elements_and_structure(
         "favorable_elements": useful,
         "favorable_elements_status": "adjudicated",
         "avoid_elements": avoid,
-        "structure_profile": structure_profile,
-        "strength_model": strength_model,
+        "structure_profile": {
+            "assessment_status": "adjudicated",
+            "month_pattern": month_pattern_factual,
+            "dominant_structure": dominant,
+            "recognized_structures": recognized,
+            "useful_elements": useful,
+            "avoid_elements": avoid,
+            "neutral_elements": neutral,
+            "fuyi_elements": fuyi_useful,
+            "tiaohou_elements": tiaohou_elements,
+            "tongguan_elements": tongguan_elements,
+            "useful_ten_gods": useful_ten_gods,
+            "seasonal_climate": climate,
+            "harmony_patterns": harmony_patterns,
+            "clash_patterns": clash_patterns,
+        },
+        "strength_model": {
+            "model": "bazi_engineering_strength_v1",
+            "method_id": "bazi_engineering_strength_v1",
+            "basis": "engineering_weights_not_unique_classical_rule",
+            "status": "adjudicated",
+            "policy": asdict(DEFAULT_POLICY),
+            "ordinary_fuyi_applicable": ordinary_applicable,
+            "strength_level": body_strength,
+            "numerical_strength_level": strength_eval["numerical_label"],
+            "decision_rule": strength_eval["decision_rule"],
+            "support_share": strength_eval["support_share"],
+            "support_strength": strength_eval["support_strength"],
+            "weaken_strength": strength_eval["weaken_strength"],
+            "effective_elements": strength_eval["effective_elements"],
+            "special_structure": special,
+            "dominant_structure": dominant,
+            "fuyi_elements": fuyi_useful,
+            "fuyi_avoid_elements": fuyi_avoid,
+            "tongguan_elements": tongguan_elements,
+            "tiaohou_elements": tiaohou_elements,
+            "useful_elements": useful,
+            "avoid_elements": avoid,
+            "neutral_elements": neutral,
+            "favorable_elements": useful,
+            "favorable_elements_status": "adjudicated",
+        },
         "strength_eval": strength_eval,
         "harmony_patterns": harmony_patterns,
         "clash_patterns": clash_patterns,

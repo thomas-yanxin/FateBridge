@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import Field, StrictInt, field_validator, model_validator
-from pydantic_core import PydanticCustomError
-
-from fatebridge.core.psychometrics.compare import (
-    SCALE_TOTAL_ITEMS,
-    PsychometricScale,
+from pydantic import (
+    Field,
+    GetJsonSchemaHandler,
+    StrictInt,
+    field_validator,
+    model_validator,
 )
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import CoreSchema, PydanticCustomError
+
+from fatebridge.core.psychometrics.compare import SCALE_TOTAL_ITEMS, PsychometricScale
 from fatebridge.core.psychometrics.enneagram import TOTAL_ITEMS as ENNEAGRAM_TOTAL_ITEMS
 from fatebridge.core.psychometrics.enneagram import EnneagramTypeKey
 from fatebridge.core.psychometrics.ipip_big_five import TOTAL_ITEMS as IPIP_TOTAL_ITEMS
@@ -33,34 +37,55 @@ TOTAL_ITEMS = IPIP_TOTAL_ITEMS
 LikertScore = Annotated[StrictInt, Field(ge=1, le=5)]
 
 
+def _err(code: str, msg: str, path: str, **ctx: object) -> PydanticCustomError:
+    return PydanticCustomError(code, msg, {"path": path, **ctx})
+
+
 class LikertScaleRequestBase(FateBridgeBaseRequest):
     """Shared request contract base for deterministic 1..5 Likert scales."""
 
     scale_total_items: ClassVar[int] = IPIP_TOTAL_ITEMS
     filter_field_name: ClassVar[str] = "dimension"
+    action_description: ClassVar[str] = (
+        "操作模式：list_items 列出量表标准题项与计分方向；score 对1-5分整数作答进行确定性计分。"
+    )
+    cli_hint: ClassVar[bool] = False
 
     action: Literal["score", "list_items"] = Field(
-        default="score",
-        description=(
-            "操作模式：list_items 列出量表标准题项与计分方向；"
-            "score 对1-5分整数作答进行确定性计分。"
-        ),
+        default="score", description=action_description
     )
     responses: dict[str, LikertScore | None] | None = Field(
         default=None,
-        description=(
-            "按题号（'1'..'N'）映射的1-5分整数作答（JSON对象，CLI支持 --responses '{\"1\":5,...}'）；"
-            "缺题可省略或设为 null，不可与 ratings 同时提供。"
-        ),
+        description="按题号（'1'..'N'）映射的1-5分整数作答（JSON对象）；缺题可省略或设为 null，不可与 ratings 同时提供。",
     )
     ratings: list[LikertScore | None] | None = Field(
         default=None,
         min_length=1,
-        description=(
-            "按第1..N题顺序提交的1-5分整数列表（CLI支持 --ratings 5 1 4 ...）；"
-            "缺题可设为 null，不可与 responses 同时提供。"
-        ),
+        description="按第1..N题顺序提交的1-5分整数列表；缺题可设为 null，不可与 responses 同时提供。",
     )
+
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        schema = super().__get_pydantic_json_schema__(core_schema, handler)
+        if cls is LikertScaleRequestBase:
+            return schema
+        props = handler.resolve_ref_schema(schema).get("properties", {})
+        n = cls.scale_total_items
+        if "action" in props:
+            props["action"]["description"] = cls.action_description
+        if "responses" in props:
+            hint = "，CLI支持 --responses '{\"1\":5,...}'" if cls.cli_hint else ""
+            props["responses"][
+                "description"
+            ] = f"按题号（'1'..'{n}'）映射的1-5分整数作答（JSON对象{hint}）；缺题可省略或设为 null，不可与 ratings 同时提供。"
+        if "ratings" in props:
+            hint = "（CLI支持 --ratings 5 1 4 ...）" if cls.cli_hint else ""
+            props["ratings"][
+                "description"
+            ] = f"按第1..{n}题顺序提交的1-5分整数列表{hint}；缺题可设为 null，不可与 responses 同时提供。"
+        return schema
 
     @field_validator("responses", mode="before")
     @classmethod
@@ -74,53 +99,45 @@ class LikertScaleRequestBase(FateBridgeBaseRequest):
 
     @model_validator(mode="after")
     def _validate_mode_inputs(self) -> "LikertScaleRequestBase":
+        resp_path = "responses" if self.responses is not None else "ratings"
         if self.action == "list_items":
             if self.responses is not None or self.ratings is not None:
-                raise PydanticCustomError(
+                raise _err(
                     "invalid_mode_parameters",
                     "action=list_items 时不应提供 responses 或 ratings",
-                    {"path": "responses" if self.responses is not None else "ratings"},
+                    resp_path,
                 )
             return self
-
         filter_field = type(self).filter_field_name
         if getattr(self, filter_field, None) is not None:
-            raise PydanticCustomError(
+            raise _err(
                 "invalid_mode_parameters",
                 f"action=score 时不支持 {filter_field} 筛选参数",
-                {"path": filter_field},
+                filter_field,
             )
         if self.responses is not None and self.ratings is not None:
-            raise PydanticCustomError(
+            raise _err(
                 "conflicting_inputs",
                 "responses 与 ratings 不能同时提供，请二选一",
-                {"path": "ratings"},
+                "ratings",
             )
         if self.responses is None and self.ratings is None:
-            raise PydanticCustomError(
+            raise _err(
                 "missing_responses",
                 "action=score 时必须提供 responses 或 ratings",
-                {"path": "responses"},
+                "responses",
             )
         if not self._answered_map():
-            raise PydanticCustomError(
-                "empty_responses",
-                "至少需要提供 1 道有效（1-5 整数）作答",
-                {"path": "responses" if self.responses is not None else "ratings"},
+            raise _err(
+                "empty_responses", "至少需要提供 1 道有效（1-5 整数）作答", resp_path
             )
         return self
 
     def service_inputs(self) -> dict[str, str | dict[int, int] | None]:
         filter_field = type(self).filter_field_name
         if self.action == "list_items":
-            return {
-                "action": "list_items",
-                filter_field: getattr(self, filter_field),
-            }
-        return {
-            "action": "score",
-            "answers": self._answered_map(),
-        }
+            return {"action": "list_items", filter_field: getattr(self, filter_field)}
+        return {"action": "score", "answers": self._answered_map()}
 
 
 class IpipBigFiveRequest(LikertScaleRequestBase):
@@ -128,39 +145,19 @@ class IpipBigFiveRequest(LikertScaleRequestBase):
 
     scale_total_items: ClassVar[int] = IPIP_TOTAL_ITEMS
     filter_field_name: ClassVar[str] = "domain"
+    cli_hint: ClassVar[bool] = True
+    action_description: ClassVar[str] = (
+        "操作模式：list_items 列出50道标准IPIP题项与计分方向；score 对1-5分整数作答进行确定性正反向计分。"
+    )
     input_constraints: ClassVar[tuple[str, ...]] = (
         "action='score' requires responses XOR ratings and forbids domain; action='list_items' forbids responses and ratings",
     )
-
-    action: Literal["score", "list_items"] = Field(
-        default="score",
-        description=(
-            "操作模式：list_items 列出50道标准IPIP题项与计分方向；"
-            "score 对1-5分整数作答进行确定性正反向计分。"
-        ),
-    )
-    responses: dict[str, LikertScore | None] | None = Field(
-        default=None,
-        description=(
-            "按题号（'1'..'50'）映射的1-5分整数作答（JSON对象，CLI支持 --responses '{\"1\":5,...}'）；"
-            "缺题可省略或设为 null，不可与 ratings 同时提供。"
-        ),
-    )
     ratings: list[LikertScore | None] | None = Field(
-        default=None,
-        min_length=1,
-        max_length=IPIP_TOTAL_ITEMS,
-        description=(
-            "按第1..50题顺序提交的1-5分整数列表（CLI支持 --ratings 5 1 4 ...）；"
-            "缺题可设为 null，不可与 responses 同时提供。"
-        ),
+        default=None, min_length=1, max_length=IPIP_TOTAL_ITEMS
     )
     domain: BigFiveDomain | None = Field(
         default=None,
-        description=(
-            "仅在 action=list_items 时可选筛选单个维度："
-            "extraversion / agreeableness / conscientiousness / emotional_stability / intellect。"
-        ),
+        description="仅在 action=list_items 时可选筛选单个维度：extraversion / agreeableness / conscientiousness / emotional_stability / intellect。",
     )
 
 
@@ -169,32 +166,14 @@ class JungianTypeRequest(LikertScaleRequestBase):
 
     scale_total_items: ClassVar[int] = JUNGIAN_TOTAL_ITEMS
     filter_field_name: ClassVar[str] = "axis"
+    action_description: ClassVar[str] = (
+        "操作模式：list_items 列出32道荣格心理类型（I/E与16型四维）双极题项；score 对1-5分整数作答计算四维倾向、四字母类型、气质型与Grant八维认知功能栈。"
+    )
     input_constraints: ClassVar[tuple[str, ...]] = (
         "action='score' requires responses XOR ratings and forbids axis; action='list_items' forbids responses and ratings",
     )
-
-    action: Literal["score", "list_items"] = Field(
-        default="score",
-        description=(
-            "操作模式：list_items 列出32道荣格心理类型（I/E与16型四维）双极题项；"
-            "score 对1-5分整数作答计算四维倾向、四字母类型、气质型与Grant八维认知功能栈。"
-        ),
-    )
-    responses: dict[str, LikertScore | None] | None = Field(
-        default=None,
-        description=(
-            "按题号（'1'..'32'）映射的1-5分整数作答（JSON对象）；"
-            "缺题可省略或设为 null，不可与 ratings 同时提供。"
-        ),
-    )
     ratings: list[LikertScore | None] | None = Field(
-        default=None,
-        min_length=1,
-        max_length=JUNGIAN_TOTAL_ITEMS,
-        description=(
-            "按第1..32题顺序提交的1-5分整数列表；"
-            "缺题可设为 null，不可与 responses 同时提供。"
-        ),
+        default=None, min_length=1, max_length=JUNGIAN_TOTAL_ITEMS
     )
     axis: JungianAxis | None = Field(
         default=None,
@@ -207,39 +186,18 @@ class RomanticCompetenceRequest(LikertScaleRequestBase):
 
     scale_total_items: ClassVar[int] = ROMANTIC_TOTAL_ITEMS
     filter_field_name: ClassVar[str] = "dimension"
+    action_description: ClassVar[str] = (
+        "操作模式：list_items 列出30道恋爱能力五维题项；score 对1-5分整数作答计算五维能力分、二维依恋象限与综合指数。"
+    )
     input_constraints: ClassVar[tuple[str, ...]] = (
         "action='score' requires responses XOR ratings and forbids dimension; action='list_items' forbids responses and ratings",
     )
-
-    action: Literal["score", "list_items"] = Field(
-        default="score",
-        description=(
-            "操作模式：list_items 列出30道恋爱能力五维题项；"
-            "score 对1-5分整数作答计算五维能力分、二维依恋象限与综合指数。"
-        ),
-    )
-    responses: dict[str, LikertScore | None] | None = Field(
-        default=None,
-        description=(
-            "按题号（'1'..'30'）映射的1-5分整数作答（JSON对象）；"
-            "缺题可省略或设为 null，不可与 ratings 同时提供。"
-        ),
-    )
     ratings: list[LikertScore | None] | None = Field(
-        default=None,
-        min_length=1,
-        max_length=ROMANTIC_TOTAL_ITEMS,
-        description=(
-            "按第1..30题顺序提交的1-5分整数列表；"
-            "缺题可设为 null，不可与 responses 同时提供。"
-        ),
+        default=None, min_length=1, max_length=ROMANTIC_TOTAL_ITEMS
     )
     dimension: RomanticDimension | None = Field(
         default=None,
-        description=(
-            "仅在 action=list_items 时可选筛选单个维度："
-            "attachment_security / intimacy_openness / communication_repair / empathy_attunement / boundary_autonomy。"
-        ),
+        description="仅在 action=list_items 时可选筛选单个维度：attachment_security / intimacy_openness / communication_repair / empathy_attunement / boundary_autonomy。",
     )
 
 
@@ -248,32 +206,14 @@ class EnneagramRequest(LikertScaleRequestBase):
 
     scale_total_items: ClassVar[int] = ENNEAGRAM_TOTAL_ITEMS
     filter_field_name: ClassVar[str] = "type_key"
+    action_description: ClassVar[str] = (
+        "操作模式：list_items 列出45道九型人格题项；score 对1-5分整数作答计算九型均值、自模份额、z分数、侧翼、三元组(Tritype)与动态箭头。"
+    )
     input_constraints: ClassVar[tuple[str, ...]] = (
         "action='score' requires responses XOR ratings and forbids type_key; action='list_items' forbids responses and ratings",
     )
-
-    action: Literal["score", "list_items"] = Field(
-        default="score",
-        description=(
-            "操作模式：list_items 列出45道九型人格题项；"
-            "score 对1-5分整数作答计算九型均值、自模份额、z分数、侧翼、三元组(Tritype)与动态箭头。"
-        ),
-    )
-    responses: dict[str, LikertScore | None] | None = Field(
-        default=None,
-        description=(
-            "按题号（'1'..'45'）映射的1-5分整数作答（JSON对象）；"
-            "缺题可省略或设为 null，不可与 ratings 同时提供。"
-        ),
-    )
     ratings: list[LikertScore | None] | None = Field(
-        default=None,
-        min_length=1,
-        max_length=ENNEAGRAM_TOTAL_ITEMS,
-        description=(
-            "按第1..45题顺序提交的1-5分整数列表；"
-            "缺题可设为 null，不可与 responses 同时提供。"
-        ),
+        default=None, min_length=1, max_length=ENNEAGRAM_TOTAL_ITEMS
     )
     type_key: EnneagramTypeKey | None = Field(
         default=None,
@@ -285,13 +225,13 @@ class PsychometricsCompareRequest(FateBridgeBaseRequest):
     """Request contract for comparing two individuals on a single psychometric scale."""
 
     scale: PsychometricScale = Field(
-        description="待比较的心理测量量表：ipip_big_five / jungian_type / romantic_competence / enneagram。",
+        description="待比较的心理测量量表：ipip_big_five / jungian_type / romantic_competence / enneagram。"
     )
     person1_answers: dict[int, LikertScore] = Field(
-        description="第一人按题号（1..N）映射的1-5分整数作答。",
+        description="第一人按题号（1..N）映射的1-5分整数作答。"
     )
     person2_answers: dict[int, LikertScore] = Field(
-        description="第二人按题号（1..N）映射的1-5分整数作答。",
+        description="第二人按题号（1..N）映射的1-5分整数作答。"
     )
 
     @field_validator("person1_answers", "person2_answers", mode="before")
@@ -305,20 +245,18 @@ class PsychometricsCompareRequest(FateBridgeBaseRequest):
         for field_name in ("person1_answers", "person2_answers"):
             answers = getattr(self, field_name)
             if not answers:
-                raise PydanticCustomError(
+                raise _err(
                     "empty_responses",
                     f"{field_name} 至少需要提供 1 道有效（1-5 整数）作答",
-                    {"path": field_name},
+                    field_name,
                 )
             invalid_ids = sorted(k for k in answers if not (1 <= k <= max_items))
             if invalid_ids:
-                raise PydanticCustomError(
+                raise _err(
                     "invalid_item_id",
                     f"{field_name} 包含超出 {self.scale} 题号范围（1..{max_items}）的题号：{invalid_ids[0]}",
-                    {
-                        "path": field_name,
-                        "item_id": invalid_ids[0],
-                        "max_items": max_items,
-                    },
+                    field_name,
+                    item_id=invalid_ids[0],
+                    max_items=max_items,
                 )
         return self

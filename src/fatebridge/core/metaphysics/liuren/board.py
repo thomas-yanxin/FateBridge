@@ -163,6 +163,49 @@ def _liuren_upper_lower_relation(upper_branch: str, lower_branch: str) -> str:
     return "下生上"
 
 
+def _build_four_lessons(
+    day_stem: str,
+    day_branch: str,
+    day_element: str,
+    sky_to_earth: dict[str, str],
+    day_stages: dict[str, str],
+) -> list[dict[str, Any]]:
+    house = DAY_STEM_HOUSE[day_stem]
+    l1_up = sky_to_earth[house]
+    l3_up = sky_to_earth[day_branch]
+    specs = (
+        (house, l1_up, house),
+        (l1_up, sky_to_earth[l1_up], house),
+        (day_branch, l3_up, day_branch),
+        (l3_up, sky_to_earth[l3_up], day_branch),
+    )
+    lessons: list[dict[str, Any]] = []
+    for index, (lower_branch, upper_branch, anchor_branch) in enumerate(specs, start=1):
+        relation = liuqin_against_day(day_element, branch_element_text(upper_branch))
+        style_hint, style_basis = _liuren_judge_lesson(
+            upper_branch=upper_branch, lower_branch=lower_branch, relation=relation
+        )
+        lower_label = day_stem if index == 1 else lower_branch
+        lessons.append(
+            {
+                "index": index,
+                "upper_branch": upper_branch,
+                "upper_day_stem_life_stage": day_stages[upper_branch],
+                "lower_branch": lower_branch,
+                "anchor_branch": anchor_branch,
+                "text": f"{upper_branch}加{lower_label}",
+                "relation": relation,
+                "upper_lower_relation": _liuren_upper_lower_relation(
+                    upper_branch, lower_label
+                ),
+                "style_hint": style_hint,
+                "style_basis": style_basis,
+                "use_candidate": False,
+            }
+        )
+    return lessons
+
+
 def derive_selection(
     day_ganzhi: str,
     sky_to_earth: dict[str, str],
@@ -177,49 +220,9 @@ def derive_selection(
         BRANCH_SLUG_TO_ZH[k]: v
         for k, v in build_life_stages(day_stem, sky_to_earth)["stage_by_branch"].items()
     }
-    day_stem_house = DAY_STEM_HOUSE[day_stem]
-    lesson_1_lower = day_stem_house
-    lesson_1_upper = sky_to_earth[lesson_1_lower]
-    lesson_2_lower = lesson_1_upper
-    lesson_2_upper = sky_to_earth[lesson_2_lower]
-    lesson_3_lower = day_branch
-    lesson_3_upper = sky_to_earth[lesson_3_lower]
-    lesson_4_lower = lesson_3_upper
-    lesson_4_upper = sky_to_earth[lesson_4_lower]
-    lesson_specs = [
-        (lesson_1_lower, lesson_1_upper, day_stem_house),
-        (lesson_2_lower, lesson_2_upper, day_stem_house),
-        (lesson_3_lower, lesson_3_upper, day_branch),
-        (lesson_4_lower, lesson_4_upper, day_branch),
-    ]
-    four_lessons: list[dict[str, Any]] = []
-    for lesson_index, (lower_branch, upper_branch, anchor_branch) in enumerate(
-        lesson_specs, start=1
-    ):
-        relation = liuqin_against_day(day_element, branch_element_text(upper_branch))
-        style_hint, style_basis = _liuren_judge_lesson(
-            upper_branch=upper_branch,
-            lower_branch=lower_branch,
-            relation=relation,
-        )
-        four_lessons.append(
-            {
-                "index": lesson_index,
-                "upper_branch": upper_branch,
-                "upper_day_stem_life_stage": day_stages[upper_branch],
-                "lower_branch": lower_branch,
-                "anchor_branch": anchor_branch,
-                "text": f"{upper_branch}加{day_stem if lesson_index == 1 else lower_branch}",
-                "relation": relation,
-                "upper_lower_relation": _liuren_upper_lower_relation(
-                    upper_branch,
-                    day_stem if lesson_index == 1 else lower_branch,
-                ),
-                "style_hint": style_hint,
-                "style_basis": style_basis,
-                "use_candidate": False,
-            }
-        )
+    four_lessons = _build_four_lessons(
+        day_stem, day_branch, day_element, sky_to_earth, day_stages
+    )
 
     (
         style,
@@ -295,6 +298,77 @@ def _liuren_board_cache_key(
     )
 
 
+def _build_transmission_payload(
+    method: str,
+    branches: list[str],
+    day_ganzhi: str,
+    day_element: str,
+    sky_to_earth: dict[str, str],
+    guiren_map: dict[str, str],
+    day_stages: dict[str, str],
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {"method": method}
+    dun = xun_dun_stems(day_ganzhi)
+    earth_by_sky = {sky: earth for earth, sky in sky_to_earth.items()}
+    for label, branch in zip(("initial", "middle", "final"), branches):
+        earth = earth_by_sky[branch]
+        payload[label] = {
+            "branch": branch,
+            "relation": liuqin_against_day(day_element, branch_element_text(branch)),
+            "god": guiren_map[branch],
+            "ganzhi": f"{dun[branch]}{branch}" if branch in dun else None,
+            "dun_stem": dun.get(branch),
+            "xun_kong": branch not in dun,
+            "earth_branch": earth,
+            "seated_kong": earth not in dun,
+            "day_stem_life_stage": day_stages[branch],
+            "seated_day_stem_life_stage": day_stages[earth],
+        }
+    return payload
+
+
+def _build_board_patterns(
+    guiren_reverse: bool,
+    guiren_start: str,
+    style: str,
+    style_detail: str,
+    method: str,
+    branches: list[str],
+    classification: dict[str, Any],
+) -> list[dict[str, str]]:
+    order_char = "逆" if guiren_reverse else "顺"
+    patterns = [
+        {
+            "name": f"贵人{order_char}行格",
+            "basis": f"贵人起{guiren_start}，{order_char}布神将。",
+        },
+        {"name": f"{style}课", "basis": f"依九宗门取{style}，发用为{branches[0]}。"},
+    ]
+    if style_detail != style:
+        patterns.append(
+            {
+                "name": f"{style_detail}课",
+                "basis": f"细课体{style_detail}，取传法为{method}。",
+            }
+        )
+    joined = "".join(branches)
+    patterns.extend(
+        {"name": p, "basis": f"三传{joined}结构命中{p}"}
+        for p in classification.get("named_patterns", [])
+    )
+    return patterns
+
+
+def _liuren_diurnal_basis(
+    diurnal: dict[str, Any], is_diurnal_override: bool | None
+) -> str:
+    if is_diurnal_override is not None:
+        return "explicit_override"
+    if diurnal["astronomical_boundary_computed"]:
+        return "sunrise_sunset_ephemeris"
+    return "卯至申昼、酉至寅夜的时支约定"
+
+
 @batch_cached(
     "liuren.build_liuren_board",
     _liuren_board_cache_key,
@@ -321,15 +395,13 @@ def build_liuren_board(
     hour_branch = seed.pillars["hour"][1]
     day_element = stem_element_text(day_stem)
     day_ganzhi = ganzhi_text(seed.pillars["day"])
-    xun_head = xun_head_for_ganzhi(day_ganzhi)
-    kongwang = kongwang_for_ganzhi(day_ganzhi)
+    year_branch = seed.pillars["year"][1]
 
-    instant_for_astro = localize_datetime(seed.input_datetime, seed.timezone)
     diurnal = resolve_diurnal(
         hour_branch,
         is_diurnal_override,
         diurnal_mode=diurnal_mode,
-        instant=instant_for_astro,
+        instant=localize_datetime(seed.input_datetime, seed.timezone),
         latitude=latitude,
         longitude=seed.longitude if longitude is None else longitude,
     )
@@ -339,8 +411,7 @@ def build_liuren_board(
         month_general_mode=month_general_mode,
         month_general_override=month_general_override,
     )
-    yuejiang_branch = general_info["branch"]
-    yuejiang_name = general_info["name"]
+    yuejiang_branch, yuejiang_name = general_info["branch"], general_info["name"]
 
     layout = twelve_god_layout(
         hour_branch=hour_branch,
@@ -375,105 +446,24 @@ def build_liuren_board(
     initial_lesson = next(
         (row for row in four_lessons if row["index"] == selected_lesson_index), None
     )
-    style_basis = f"依九宗门取{style}，发用为{transmission_branches[0]}。"
-    style_detail_basis = f"细课体{style_detail}，取传法为{transmission_method}。"
-
-    transmission_labels = ["initial", "middle", "final"]
-    transmission_payload: dict[str, Any] = {"method": transmission_method}
-    dun_stems = xun_dun_stems(day_ganzhi)
-    earth_by_sky = {sky: earth for earth, sky in sky_to_earth.items()}
-    for offset, label in enumerate(transmission_labels):
-        branch = transmission_branches[offset]
-        relation = liuqin_against_day(day_element, branch_element_text(branch))
-        transmission_payload[label] = {
-            "branch": branch,
-            "relation": relation,
-            "god": guiren_map[branch],
-            "ganzhi": f"{dun_stems[branch]}{branch}" if branch in dun_stems else None,
-            "dun_stem": dun_stems.get(branch),
-            "xun_kong": branch not in dun_stems,
-            "earth_branch": earth_by_sky[branch],
-            "seated_kong": earth_by_sky[branch] not in dun_stems,
-            "day_stem_life_stage": day_stages[branch],
-            "seated_day_stem_life_stage": day_stages[earth_by_sky[branch]],
-        }
-
-    auxiliary_stars = build_auxiliary_stars(
-        day_ganzhi=day_ganzhi,
-        month_branch=month_branch,
-        sky_by_earth=sky_to_earth,
-        god_by_sky=guiren_map,
-        lessons=four_lessons,
-        transmissions=transmission_branches,
+    transmission_payload = _build_transmission_payload(
+        transmission_method,
+        transmission_branches,
+        day_ganzhi,
+        day_element,
+        sky_to_earth,
+        guiren_map,
+        day_stages,
     )
-    transmission_relationships = transmission_relations(
-        day_ganzhi=day_ganzhi,
-        lessons=four_lessons,
-        transmissions=transmission_payload,
-        month_branch=month_branch,
+    patterns = _build_board_patterns(
+        guiren_reverse,
+        guiren_start,
+        style,
+        style_detail,
+        transmission_method,
+        transmission_branches,
+        classification,
     )
-    empty_evidence = emptiness_evidence(
-        day_ganzhi=day_ganzhi,
-        year_branch=seed.pillars["year"][1],
-        month_branch=month_branch,
-        month_general_branch=yuejiang_branch,
-        hour_branch=hour_branch,
-        sky_by_earth=sky_to_earth,
-    )
-    branch_evidence = branch_relations(
-        day_ganzhi=day_ganzhi,
-        year_branch=seed.pillars["year"][1],
-        month_branch=month_branch,
-        hour_branch=hour_branch,
-        month_general_branch=yuejiang_branch,
-        sky_by_earth=sky_to_earth,
-        lessons=four_lessons,
-        transmissions=transmission_branches,
-    )
-    progression = transmission_progression(day_ganzhi, transmission_branches)
-    day_placements = day_placement_patterns(day_ganzhi, sky_to_earth)
-    crossed_harmony = cross_harmony(day_ganzhi, sky_to_earth)
-    seasonal = seasonal_evidence(
-        day_ganzhi=day_ganzhi,
-        month_branch=month_branch,
-        sky_by_earth=sky_to_earth,
-        god_by_sky=guiren_map,
-    )
-    god_yin = god_yin_spirits(
-        day_ganzhi=day_ganzhi,
-        month_branch=month_branch,
-        is_diurnal=is_day,
-        guiren_profile=guiren_profile,
-        sky_by_earth=sky_to_earth,
-        god_by_sky=guiren_map,
-        lesson_uppers=[row["upper_branch"] for row in four_lessons],
-        transmission_branches=transmission_branches,
-    )
-
-    patterns = [
-        {
-            "name": f"贵人{'逆' if guiren_reverse else '顺'}行格",
-            "basis": f"贵人起{guiren_start}，{'逆' if guiren_reverse else '顺'}布神将。",
-        },
-        {
-            "name": f"{style}课",
-            "basis": style_basis,
-        },
-    ]
-    if style_detail != style:
-        patterns.append(
-            {
-                "name": f"{style_detail}课",
-                "basis": style_detail_basis,
-            }
-        )
-    for pname in classification.get("named_patterns", []):
-        patterns.append(
-            {
-                "name": pname,
-                "basis": f"三传{''.join(transmission_branches)}结构命中{pname}",
-            }
-        )
 
     raw_policy = seed.calendar_context.get("ren_calendar_policy")
     board_policy = (
@@ -483,10 +473,7 @@ def build_liuren_board(
         board_policy["month_general_boundary"] = general_info["basis"]
 
     return {
-        "month_general": {
-            "branch": yuejiang_branch,
-            "name": yuejiang_name,
-        },
+        "month_general": {"branch": yuejiang_branch, "name": yuejiang_name},
         "calendar_policy": board_policy,
         "board_style": style,
         "board_style_detail": style_detail,
@@ -496,11 +483,18 @@ def build_liuren_board(
         "guiren_start_branch": guiren_start,
         "guiren_earth_branch": guiren_earth,
         "ruleset": ruleset_metadata("liuren"),
-        "kongwang": kongwang,
-        "xun_head": xun_head,
+        "kongwang": kongwang_for_ganzhi(day_ganzhi),
+        "xun_head": xun_head_for_ganzhi(day_ganzhi),
         "month_building_element": branch_element_text(month_branch),
         "life_stages": life_stages,
-        "auxiliary_stars": auxiliary_stars,
+        "auxiliary_stars": build_auxiliary_stars(
+            day_ganzhi=day_ganzhi,
+            month_branch=month_branch,
+            sky_by_earth=sky_to_earth,
+            god_by_sky=guiren_map,
+            lessons=four_lessons,
+            transmissions=transmission_branches,
+        ),
         "guiren_system": (
             "探原·协纪辨方昼夜贵人"
             if guiren_profile == "tanyuan_xieji_v1"
@@ -508,14 +502,51 @@ def build_liuren_board(
         ),
         "four_lessons": four_lessons,
         "three_transmissions": transmission_payload,
-        "transmission_relations": transmission_relationships,
-        "transmission_progression": progression,
-        "seasonal_evidence": seasonal,
-        "god_yin": god_yin,
-        "emptiness_evidence": empty_evidence,
-        "branch_relations": branch_evidence,
-        "day_placement_patterns": day_placements,
-        "cross_harmony": crossed_harmony,
+        "transmission_relations": transmission_relations(
+            day_ganzhi=day_ganzhi,
+            lessons=four_lessons,
+            transmissions=transmission_payload,
+            month_branch=month_branch,
+        ),
+        "transmission_progression": transmission_progression(
+            day_ganzhi, transmission_branches
+        ),
+        "seasonal_evidence": seasonal_evidence(
+            day_ganzhi=day_ganzhi,
+            month_branch=month_branch,
+            sky_by_earth=sky_to_earth,
+            god_by_sky=guiren_map,
+        ),
+        "god_yin": god_yin_spirits(
+            day_ganzhi=day_ganzhi,
+            month_branch=month_branch,
+            is_diurnal=is_day,
+            guiren_profile=guiren_profile,
+            sky_by_earth=sky_to_earth,
+            god_by_sky=guiren_map,
+            lesson_uppers=[row["upper_branch"] for row in four_lessons],
+            transmission_branches=transmission_branches,
+        ),
+        "emptiness_evidence": emptiness_evidence(
+            day_ganzhi=day_ganzhi,
+            year_branch=year_branch,
+            month_branch=month_branch,
+            month_general_branch=yuejiang_branch,
+            hour_branch=hour_branch,
+            sky_by_earth=sky_to_earth,
+        ),
+        "branch_relations": branch_relations(
+            day_ganzhi=day_ganzhi,
+            year_branch=year_branch,
+            month_branch=month_branch,
+            hour_branch=hour_branch,
+            month_general_branch=yuejiang_branch,
+            sky_by_earth=sky_to_earth,
+            lessons=four_lessons,
+            transmissions=transmission_branches,
+        ),
+        "day_placement_patterns": day_placement_patterns(day_ganzhi, sky_to_earth),
+        "cross_harmony": cross_harmony(day_ganzhi, sky_to_earth),
         "patterns": patterns,
         "twelve_board": [
             {
@@ -545,15 +576,7 @@ def build_liuren_board(
             ),
             "guiren_earth_branch": guiren_earth,
             "guiren_start_branch": guiren_start,
-            "diurnal_basis": (
-                "explicit_override"
-                if is_diurnal_override is not None
-                else (
-                    "sunrise_sunset_ephemeris"
-                    if diurnal["astronomical_boundary_computed"]
-                    else "卯至申昼、酉至寅夜的时支约定"
-                )
-            ),
+            "diurnal_basis": _liuren_diurnal_basis(diurnal, is_diurnal_override),
         },
     }
 

@@ -14,8 +14,8 @@ from fatebridge.application.examples import (
     evidence_views,
     example_input,
 )
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
 

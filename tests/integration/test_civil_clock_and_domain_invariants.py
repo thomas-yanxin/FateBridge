@@ -7,9 +7,9 @@ import json
 import pytest
 
 import fatebridge
+from fatebridge.application.tool_catalog import get_spec
 from fatebridge.core.fengshui.directions import classify_facing_band
 from fatebridge.core.public_output import AUDIT_VIEW_NAME
-from fatebridge.services.tool_catalog import get_spec
 from fatebridge.utils.places import lookup_place
 from tests.support.budget import compact_json_bytes
 

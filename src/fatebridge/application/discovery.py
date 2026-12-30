@@ -283,14 +283,39 @@ def _parse_csv_facet(
     return values
 
 
+def _ascii_word_pattern(term: str, *, ignore_case: bool = False) -> re.Pattern[str]:
+    flags = re.IGNORECASE if ignore_case else 0
+    return re.compile(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", flags)
+
+
+def _text_has_token(text_cf: str, tok: str) -> bool:
+    if tok.isascii():
+        return bool(_ascii_word_pattern(tok).search(text_cf))
+    return tok in text_cf
+
+
 def _term_matches_token(term: str, tok: str) -> bool:
     if tok == term:
         return True
     if len(tok) < 2 or len(term) < 2:
         return False
-    if term.isascii():
-        return bool(re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", tok))
-    return term in tok
+    return _text_has_token(tok, term)
+
+
+def _strip_matching_phrases(
+    cleaned: str, phrases: Sequence[str], *, ignore_case: bool = False
+) -> tuple[str, list[str]]:
+    matched: list[str] = []
+    for phrase in phrases:
+        if phrase.isascii():
+            pattern = _ascii_word_pattern(phrase, ignore_case=ignore_case)
+            if pattern.search(cleaned):
+                matched.append(phrase)
+                cleaned = pattern.sub(" ", cleaned)
+        elif phrase in cleaned:
+            matched.append(phrase)
+            cleaned = cleaned.replace(phrase, " ")
+    return cleaned, matched
 
 
 def _matched_topic_expansions(
@@ -324,33 +349,17 @@ def _parse_query(
     if _UNKNOWN_BIRTH_TIME_RE.search(cleaned):
         required_modes.add("birth_date_only")
         cleaned = _UNKNOWN_BIRTH_TIME_RE.sub(" ", cleaned)
-    for phrase in _BIRTH_DATE_ONLY_PHRASES:
-        if phrase.isascii():
-            pattern = re.compile(
-                rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", re.IGNORECASE
-            )
-            if pattern.search(cleaned):
-                required_modes.add("birth_date_only")
-                cleaned = pattern.sub(" ", cleaned)
-        elif phrase in cleaned:
-            required_modes.add("birth_date_only")
-            cleaned = cleaned.replace(phrase, " ")
-    if "三柱" in cleaned:
+    cleaned, birth_only_hits = _strip_matching_phrases(
+        cleaned, _BIRTH_DATE_ONLY_PHRASES, ignore_case=True
+    )
+    if birth_only_hits or "三柱" in cleaned:
         required_modes.add("birth_date_only")
 
-    extracted_phrases: list[str] = []
-    for phrase in _MULTIWORD_PHRASES:
-        pattern = re.compile(
-            rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", re.IGNORECASE
-        )
-        if pattern.search(cleaned):
-            extracted_phrases.append(phrase)
-            cleaned = pattern.sub(" ", cleaned)
-
-    for cjk_term in cjk_phrases:
-        if cjk_term in cleaned:
-            extracted_phrases.append(cjk_term)
-            cleaned = cleaned.replace(cjk_term, " ")
+    cleaned, multi_hits = _strip_matching_phrases(
+        cleaned, _MULTIWORD_PHRASES, ignore_case=True
+    )
+    cleaned, cjk_hits = _strip_matching_phrases(cleaned, cjk_phrases)
+    extracted_phrases = [*multi_hits, *cjk_hits]
 
     tokens = tuple(
         dict.fromkeys(
@@ -375,22 +384,14 @@ def _parse_query(
 def _matches_tier_c(tok: str, view_names_cf: str, view_purposes_cf: str) -> bool:
     """Match omit_views names/purposes without mid-word CJK substring false positives."""
     if tok.isascii():
-        pattern = rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])"
-        return bool(
-            re.search(pattern, view_names_cf) or re.search(pattern, view_purposes_cf)
-        )
+        pattern = _ascii_word_pattern(tok)
+        return bool(pattern.search(view_names_cf) or pattern.search(view_purposes_cf))
     if not view_purposes_cf:
         return False
     cjk_edge = (
         rf"(?<![\u4e00-\u9fff]){re.escape(tok)}|{re.escape(tok)}(?![\u4e00-\u9fff])"
     )
     return bool(re.search(cjk_edge, view_purposes_cf))
-
-
-def _text_has_token(text_cf: str, tok: str) -> bool:
-    if tok.isascii():
-        return bool(re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", text_cf))
-    return tok in text_cf
 
 
 def _score_spec_for_tokens(
@@ -459,15 +460,11 @@ def _score_spec_for_tokens(
                     if synonym.input_modes or synonym.traditions:
                         matched_tool_expansions.add(exp_idx)
         if 3 <= len(tok) <= 8 and not _NATURAL_SENTENCE_RE.search(tok):
-            reverse_hits = 0
-            for kw in normalized_keywords:
-                if len(kw) < 2:
-                    continue
-                if kw.isascii():
-                    if re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", tok):
-                        reverse_hits += 1
-                elif kw in tok:
-                    reverse_hits += 1
+            reverse_hits = sum(
+                1
+                for kw in normalized_keywords
+                if len(kw) >= 2 and _text_has_token(tok, kw)
+            )
             tok_score += 5 * reverse_hits
         if tok_score > 0:
             score += tok_score
@@ -667,6 +664,23 @@ def _factor_shared_output_shapes(
     return _factor_shared_output_shapes_uncached(records)
 
 
+def _replace_block_everywhere(
+    working_shapes: list[dict[str, str] | None],
+    shared_shapes: dict[str, str],
+    target: str,
+    token: str,
+) -> None:
+    for shape in working_shapes:
+        if shape is None:
+            continue
+        for k, v in list(shape.items()):
+            if isinstance(v, str) and target in v:
+                shape[k] = _replace_exact_brace_block(v, target, token)
+    for tok2, val2 in list(shared_shapes.items()):
+        if tok2 != token and target in val2:
+            shared_shapes[tok2] = _replace_exact_brace_block(val2, target, token)
+
+
 def _factor_shared_output_shapes_uncached(
     records: list[ServiceResult],
 ) -> tuple[list[ServiceResult], dict[str, str]]:
@@ -737,22 +751,12 @@ def _factor_shared_output_shapes_uncached(
         reused = False
         for existing_tok, existing_val in list(shared_shapes.items()):
             if existing_val.startswith("{") and block_counts.get(existing_val, 0) >= 1:
-                val_bytes = len(existing_val.encode("utf-8"))
-                tok_bytes = len(existing_tok.encode("utf-8"))
-                if val_bytes > tok_bytes:
-                    for shape in working_shapes:
-                        if shape is None:
-                            continue
-                        for k, v in list(shape.items()):
-                            if isinstance(v, str) and existing_val in v:
-                                shape[k] = _replace_exact_brace_block(
-                                    v, existing_val, existing_tok
-                                )
-                    for tok2, val2 in list(shared_shapes.items()):
-                        if tok2 != existing_tok and existing_val in val2:
-                            shared_shapes[tok2] = _replace_exact_brace_block(
-                                val2, existing_val, existing_tok
-                            )
+                if len(existing_val.encode("utf-8")) > len(
+                    existing_tok.encode("utf-8")
+                ):
+                    _replace_block_everywhere(
+                        working_shapes, shared_shapes, existing_val, existing_tok
+                    )
                     reused = True
         if reused:
             continue
@@ -777,17 +781,7 @@ def _factor_shared_output_shapes_uncached(
 
         shared_shapes[next_tok] = best_block
         seq_m += 1
-        for shape in working_shapes:
-            if shape is None:
-                continue
-            for k, v in list(shape.items()):
-                if isinstance(v, str) and best_block in v:
-                    shape[k] = _replace_exact_brace_block(v, best_block, next_tok)
-        for tok2, val2 in list(shared_shapes.items()):
-            if tok2 != next_tok and best_block in val2:
-                shared_shapes[tok2] = _replace_exact_brace_block(
-                    val2, best_block, next_tok
-                )
+        _replace_block_everywhere(working_shapes, shared_shapes, best_block, next_tok)
 
     if not shared_shapes:
         return records, {}
@@ -1112,6 +1106,24 @@ def _resolve_requested_tools(
     return env
 
 
+def _raise_full_budget_exceeded(actual_bytes: int, matched_count: int) -> None:
+    raise ParameterError(
+        f"detail='full' 批量返回体积 {actual_bytes} 字节超过 {MAX_FULL_DISCOVERY_BYTES} 字节上限，请改用 detail='brief'、按单工具查询 tool='...' 或省略 include_output_schema=True",
+        [
+            {
+                "path": "detail",
+                "code": "full_discovery_budget_exceeded",
+                "constraints": {
+                    "actual_bytes": actual_bytes,
+                    "max_bytes": MAX_FULL_DISCOVERY_BYTES,
+                    "matched_count": matched_count,
+                    "recommended_detail": "brief",
+                },
+            }
+        ],
+    )
+
+
 def _enforce_full_discovery_budget(
     envelope: ServiceResult,
     *,
@@ -1124,37 +1136,21 @@ def _enforce_full_discovery_budget(
         json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     )
     if serialized_bytes > MAX_FULL_DISCOVERY_BYTES:
-        raise ParameterError(
-            f"detail='full' 批量返回体积 {serialized_bytes} 字节超过 {MAX_FULL_DISCOVERY_BYTES} 字节上限，请改用 detail='brief'、按单工具查询 tool='...' 或省略 include_output_schema=True",
-            [
-                {
-                    "path": "detail",
-                    "code": "full_discovery_budget_exceeded",
-                    "constraints": {
-                        "actual_bytes": serialized_bytes,
-                        "max_bytes": MAX_FULL_DISCOVERY_BYTES,
-                        "matched_count": count,
-                        "recommended_detail": "brief",
-                    },
-                }
-            ],
-        )
+        _raise_full_budget_exceeded(serialized_bytes, count)
 
 
-def discover_specs(
-    specs: list[ToolSpec],
+def _validate_discovery_request(
     *,
-    family: str | None = None,
-    intent: str | None = None,
-    tradition: str | None = None,
-    input_mode: str | None = None,
-    q: str | None = None,
-    tool: str | None = None,
-    tools: list[str] | str | None = None,
-    detail: str | None = None,
-    include_output_schema: bool = False,
-    allowed_names: set[str] | None = None,
-) -> ServiceResult:
+    family: str | None,
+    intent: str | None,
+    tradition: str | None,
+    input_mode: str | None,
+    q: str | None,
+    tool: str | None,
+    tools: list[str] | str | None,
+    detail: str | None,
+    include_output_schema: bool,
+) -> tuple[DiscoveryQuery, DiscoveryDetail, bool]:
     try:
         query = DiscoveryQuery.model_validate(
             dict(
@@ -1235,7 +1231,60 @@ def discover_specs(
                 }
             ],
         )
+    return query, effective_detail, has_filter
 
+
+def _collect_discovery_records(
+    selected: list[ToolSpec],
+    *,
+    effective_detail: DiscoveryDetail,
+    describe: Callable[[ToolSpec], ServiceResult],
+) -> list[ServiceResult]:
+    if effective_detail != "full" or len(selected) <= 1:
+        return [describe(spec) for spec in selected]
+    records: list[ServiceResult] = []
+    accumulated_bytes = 256
+    for spec in selected:
+        rec = describe(spec)
+        records.append(rec)
+        accumulated_bytes += (
+            len(
+                json.dumps(rec, ensure_ascii=False, separators=(",", ":")).encode(
+                    "utf-8"
+                )
+            )
+            + 1
+        )
+        if accumulated_bytes > MAX_FULL_DISCOVERY_BYTES:
+            _raise_full_budget_exceeded(accumulated_bytes, len(selected))
+    return records
+
+
+def discover_specs(
+    specs: list[ToolSpec],
+    *,
+    family: str | None = None,
+    intent: str | None = None,
+    tradition: str | None = None,
+    input_mode: str | None = None,
+    q: str | None = None,
+    tool: str | None = None,
+    tools: list[str] | str | None = None,
+    detail: str | None = None,
+    include_output_schema: bool = False,
+    allowed_names: set[str] | None = None,
+) -> ServiceResult:
+    query, effective_detail, has_filter = _validate_discovery_request(
+        family=family,
+        intent=intent,
+        tradition=tradition,
+        input_mode=input_mode,
+        q=q,
+        tool=tool,
+        tools=tools,
+        detail=detail,
+        include_output_schema=include_output_schema,
+    )
     pool = (
         [spec for spec in specs if spec.name in allowed_names]
         if allowed_names is not None
@@ -1268,12 +1317,7 @@ def discover_specs(
         ),
         allowed_names=allowed_names,
     )
-    if (
-        effective_detail == "full"
-        and query.tool is None
-        and query.tools is None
-        and len(selected) > 12
-    ):
+    if effective_detail == "full" and len(selected) > 12:
         raise ParameterError(
             f"detail='full' 匹配到 {len(selected)} 个工具（超过 12 个上限），请改用 detail='brief' 或用 tool/tools 精确指定以防撑爆上下文",
             [
@@ -1311,38 +1355,9 @@ def discover_specs(
             "by_intent": _build_by_intent_index(selected),
         }
 
-    if effective_detail == "full" and len(selected) > 1:
-        records = []
-        accumulated_bytes = 256
-        for spec in selected:
-            rec = describe(spec)
-            records.append(rec)
-            accumulated_bytes += (
-                len(
-                    json.dumps(rec, ensure_ascii=False, separators=(",", ":")).encode(
-                        "utf-8"
-                    )
-                )
-                + 1
-            )
-            if accumulated_bytes > MAX_FULL_DISCOVERY_BYTES:
-                raise ParameterError(
-                    f"detail='full' 批量返回体积超过 {MAX_FULL_DISCOVERY_BYTES} 字节上限，请改用 detail='brief'、按单工具查询 tool='...' 或省略 include_output_schema=True",
-                    [
-                        {
-                            "path": "detail",
-                            "code": "full_discovery_budget_exceeded",
-                            "constraints": {
-                                "actual_bytes": accumulated_bytes,
-                                "max_bytes": MAX_FULL_DISCOVERY_BYTES,
-                                "matched_count": len(selected),
-                                "recommended_detail": "brief",
-                            },
-                        }
-                    ],
-                )
-    else:
-        records = [describe(spec) for spec in selected]
+    records = _collect_discovery_records(
+        selected, effective_detail=effective_detail, describe=describe
+    )
     env = _build_tool_list_envelope(
         records,
         effective_detail=effective_detail,
@@ -1384,6 +1399,8 @@ def describe_batch_interface(
             "python": "fatebridge.batch",
         },
         "limits": {"max_calls": MAX_BATCH_CALLS},
+        "example_input": example_input,
+        "cli_example": "fatebridge batch --request-file batch.json",
     }
     if detail == "brief":
         input_sig, input_models, output_shape = describe_models_brief(
@@ -1395,16 +1412,9 @@ def describe_batch_interface(
             "input": input_sig,
             **({"input_models": input_models} if input_models else {}),
             "output_shape": output_shape,
-            "example_input": example_input,
-            "cli_example": "fatebridge batch --request-file batch.json",
         }
     if detail == "summary":
-        return {
-            **base,
-            "detail": "summary",
-            "example_input": example_input,
-            "cli_example": "fatebridge batch --request-file batch.json",
-        }
+        return {**base, "detail": "summary"}
     return {
         **base,
         **({"detail": detail} if detail is not None else {}),
@@ -1414,6 +1424,4 @@ def describe_batch_interface(
             if include_output_schema
             else {}
         ),
-        "example_input": example_input,
-        "cli_example": "fatebridge batch --request-file batch.json",
     }

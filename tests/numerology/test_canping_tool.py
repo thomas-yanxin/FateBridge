@@ -224,9 +224,9 @@ def test_canping_window_filter_empty_selected_and_legacy_rejection() -> None:
     from pydantic import ValidationError
 
     from fatebridge.application.execution import run_tool
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.contracts.canping import CanpingOutput
     from fatebridge.core.requests.divination import CanpingRequest
-    from fatebridge.services.tool_catalog import all_catalog
 
     spec = next(s for s in all_catalog() if s.name == "canping")
     base_args = {

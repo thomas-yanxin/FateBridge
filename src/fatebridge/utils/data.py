@@ -1,10 +1,22 @@
 """Provide shared stem, branch, element and Ten God rules."""
 
+import json
 from collections.abc import Iterable, Mapping, Sequence
 from enum import Enum
+from functools import lru_cache
+from pathlib import Path
 from typing import TypeVar
 
 from pydantic_core import PydanticCustomError
+
+_PACKAGE_DATA_ROOT = Path(__file__).resolve().parents[1] / "data"
+
+
+@lru_cache(maxsize=None)
+def load_package_json(*parts: str) -> object:
+    """Load and cache a JSON resource packaged under `fatebridge/data`."""
+    return json.loads(_PACKAGE_DATA_ROOT.joinpath(*parts).read_text(encoding="utf-8"))
+
 
 HEAVENLY_STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 

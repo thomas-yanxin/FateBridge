@@ -13,9 +13,9 @@ from fatebridge.api import app as rest_app
 from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.discovery import discover_specs
 from fatebridge.application.subject_models import AnalysisContext, SubjectProfile
+from fatebridge.application.tool_catalog import all_catalog, get_spec
 from fatebridge.core.fengshui.models import JinsuoLayer
 from fatebridge.mcp_server import create_mcp_http_app
-from fatebridge.services.tool_catalog import all_catalog, get_spec
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.typing_utils import UNION_ORIGINS, unwrap_optional
 

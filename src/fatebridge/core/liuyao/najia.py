@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from fatebridge.core.hexagram_relations import (
     BAGONG_BASES,
@@ -17,6 +17,7 @@ from fatebridge.utils.data import (
     TRIGRAM_LOWER_BRANCHES,
     TRIGRAM_UPPER_BRANCHES,
     branch_element_text,
+    load_package_json,
 )
 
 TRIGRAM_STEMS = {
@@ -133,109 +134,12 @@ SHI_SHEN_POSITION_BY_BRANCH = {
     "亥": 6,
 }
 
-_TRIAD_SHENSHA_SPECS: tuple[tuple[str, dict[str, str]], ...] = (
-    (
-        "驿马",
-        {
-            "申": "寅",
-            "子": "寅",
-            "辰": "寅",
-            "寅": "申",
-            "午": "申",
-            "戌": "申",
-            "亥": "巳",
-            "卯": "巳",
-            "未": "巳",
-            "巳": "亥",
-            "酉": "亥",
-            "丑": "亥",
-        },
-    ),
-    (
-        "桃花",
-        {
-            "申": "酉",
-            "子": "酉",
-            "辰": "酉",
-            "寅": "卯",
-            "午": "卯",
-            "戌": "卯",
-            "亥": "子",
-            "卯": "子",
-            "未": "子",
-            "巳": "午",
-            "酉": "午",
-            "丑": "午",
-        },
-    ),
-    (
-        "将星",
-        {
-            "申": "子",
-            "子": "子",
-            "辰": "子",
-            "寅": "午",
-            "午": "午",
-            "戌": "午",
-            "亥": "卯",
-            "卯": "卯",
-            "未": "卯",
-            "巳": "酉",
-            "酉": "酉",
-            "丑": "酉",
-        },
-    ),
-    (
-        "劫煞",
-        {
-            "申": "巳",
-            "子": "巳",
-            "辰": "巳",
-            "寅": "亥",
-            "午": "亥",
-            "戌": "亥",
-            "亥": "申",
-            "卯": "申",
-            "未": "申",
-            "巳": "寅",
-            "酉": "寅",
-            "丑": "寅",
-        },
-    ),
-    (
-        "谋星",
-        {
-            "申": "戌",
-            "子": "戌",
-            "辰": "戌",
-            "寅": "辰",
-            "午": "辰",
-            "戌": "辰",
-            "亥": "丑",
-            "卯": "丑",
-            "未": "丑",
-            "巳": "未",
-            "酉": "未",
-            "丑": "未",
-        },
-    ),
-    (
-        "华盖",
-        {
-            "申": "辰",
-            "子": "辰",
-            "辰": "辰",
-            "寅": "戌",
-            "午": "戌",
-            "戌": "戌",
-            "亥": "未",
-            "卯": "未",
-            "未": "未",
-            "巳": "丑",
-            "酉": "丑",
-            "丑": "丑",
-        },
-    ),
+_TRIAD_SHENSHA_SPECS: tuple[tuple[str, dict[str, str]], ...] = tuple(
+    (str(name), dict(mapping))
+    for name, mapping in cast(
+        list[tuple[str, dict[str, str]]],
+        load_package_json("reference", "liuyao_triad_shensha.json"),
+    )
 )
 
 

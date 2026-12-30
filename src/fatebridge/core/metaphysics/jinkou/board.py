@@ -209,8 +209,9 @@ def build_stem_relations(
     relation = "两干比和"
     motion_analogue: str | None = None
     for rule_id, name, source, target, phase_rel, analogue in STEM_RELATIONS:
-        a, b = nodes[source]["dun_element"], nodes[target]["dun_element"]
-        matched = (ELEMENT_GENERATES if phase_rel == "生" else ELEMENT_CONTROLS)[a] == b
+        matched = _phase_matches(
+            nodes[source]["dun_element"], nodes[target]["dun_element"], phase_rel
+        )
         evaluations.append({"id": rule_id, "relation": name, "matched": matched})
         if matched:
             relation, motion_analogue = name, analogue
@@ -275,16 +276,7 @@ def _motion_evidence(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     result = []
     for name, source, target, relation, section in definitions:
         left, right = by_label[source], by_label[target]
-        matched = (
-            ELEMENT_CONTROLS[left["element"]] == right["element"]
-            if relation == "克"
-            else (
-                ELEMENT_GENERATES[left["element"]] == right["element"]
-                if relation == "生"
-                else left["element"] == right["element"]
-            )
-        )
-        if matched:
+        if _phase_matches(left["element"], right["element"], relation):
             result.append(
                 {
                     "name": name,
@@ -345,6 +337,80 @@ def _resolve_month_general(
     raise ValueError("无法从输入解析月将")
 
 
+def _phase_matches(left: str, right: str, relation: str) -> bool:
+    if relation == "比和":
+        return left == right
+    return (ELEMENT_GENERATES if relation == "生" else ELEMENT_CONTROLS)[left] == right
+
+
+def _build_jinkou_rows(
+    day_stem: str,
+    month_branch: str,
+    renyuan_stem: str,
+    guishen_branch: str,
+    guishen_name: str,
+    jiangshen_branch: str,
+    jiangshen_name: str,
+    di_fen_branch: str,
+    intrinsic_ganzhi: str,
+    empty: str,
+    empty_element: str | None,
+) -> list[dict[str, Any]]:
+    row_defs = (
+        ("人元", renyuan_stem, stem_element_text(renyuan_stem), "—"),
+        ("贵神", guishen_branch, branch_element_text(guishen_branch), guishen_name),
+        (
+            "将神",
+            jiangshen_branch,
+            branch_element_text(jiangshen_branch),
+            jiangshen_name,
+        ),
+        ("地分", di_fen_branch, branch_element_text(di_fen_branch), "—"),
+    )
+    month_break = BRANCH_CONFLICTS[month_branch]
+    empty_branches = empty[:2]
+    return [
+        {
+            "label": label,
+            "content": content,
+            "shenjiang": shenjiang,
+            "element": element,
+            "seasonal_power": seasonal_power(month_branch, element),
+            "polarity": (
+                "阳"
+                if (
+                    HEAVENLY_STEMS.index(content)
+                    if label == "人元"
+                    else EARTHLY_BRANCHES.index(content)
+                )
+                % 2
+                == 0
+                else "阴"
+            ),
+            "dun_stem": (
+                wuzidun_stem(day_stem, content) if label in ("贵神", "将神") else None
+            ),
+            "intrinsic_ganzhi": intrinsic_ganzhi if label == "贵神" else None,
+            "xun_kong": False if label == "人元" else content in empty_branches,
+            "si_da_kong": element == empty_element,
+            "month_break": False if label == "人元" else content == month_break,
+        }
+        for label, content, element, shenjiang in row_defs
+    ]
+
+
+def _jinkou_diurnal_basis(
+    diurnal: dict[str, Any], is_diurnal_override: bool | None
+) -> str:
+    if is_diurnal_override is not None:
+        return "explicit_override"
+    return (
+        "sunrise_sunset_ephemeris"
+        if diurnal["astronomical_boundary_computed"]
+        else "卯至申昼、酉至寅夜的时支约定"
+    )
+
+
 def build_jinkou_board(
     seed: MetaphysicsSeed,
     liuren_or_month_general: dict[str, Any] | str | None = None,
@@ -362,17 +428,17 @@ def build_jinkou_board(
     longitude: float | None = None,
     _is_child_course: bool = False,
 ) -> dict[str, Any]:
-    day_stem = seed.pillars["day"][0]
+    day_stem, day_branch = seed.pillars["day"][0], seed.pillars["day"][1]
     hour_branch = seed.pillars["hour"][1]
+    year_branch, month_branch = seed.pillars["year"][1], seed.pillars["month"][1]
     if di_fen is not None and di_fen not in EARTHLY_BRANCHES:
         raise ValueError("di_fen 必须是一个十二地支")
     di_fen_branch = hour_branch if di_fen is None else di_fen
-    instant_for_astro = localize_datetime(seed.input_datetime, seed.timezone)
     diurnal = resolve_diurnal(
         hour_branch,
         is_diurnal_override,
         diurnal_mode=diurnal_mode,
-        instant=instant_for_astro,
+        instant=localize_datetime(seed.input_datetime, seed.timezone),
         latitude=latitude,
         longitude=seed.longitude if longitude is None else longitude,
     )
@@ -404,95 +470,26 @@ def build_jinkou_board(
     empty_element = {"甲子": "水", "甲午": "水", "甲寅": "金", "甲申": "金"}.get(
         xun_head
     )
-    month_branch = seed.pillars["month"][1]
-    row_defs = [
-        ("人元", renyuan_stem, stem_element_text(renyuan_stem), "—"),
-        ("贵神", guishen_branch, branch_element_text(guishen_branch), guishen_name),
-        (
-            "将神",
-            jiangshen_branch,
-            branch_element_text(jiangshen_branch),
-            jiangshen_name,
-        ),
-        ("地分", di_fen_branch, branch_element_text(di_fen_branch), "—"),
-    ]
-    rows = []
-    for label, content, element, shenjiang in row_defs:
-        index = (
-            HEAVENLY_STEMS.index(content)
-            if label == "人元"
-            else EARTHLY_BRANCHES.index(content)
-        )
-        rows.append(
-            {
-                "label": label,
-                "content": content,
-                "shenjiang": shenjiang,
-                "element": element,
-                "seasonal_power": seasonal_power(month_branch, element),
-                "polarity": "阳" if index % 2 == 0 else "阴",
-                "dun_stem": (
-                    wuzidun_stem(day_stem, content)
-                    if label in ("贵神", "将神")
-                    else None
-                ),
-                "intrinsic_ganzhi": intrinsic_ganzhi if label == "贵神" else None,
-                "xun_kong": content in empty[:2] if label != "人元" else False,
-                "si_da_kong": element == empty_element,
-                "month_break": (
-                    content == BRANCH_CONFLICTS[month_branch]
-                    if label != "人元"
-                    else False
-                ),
-            }
-        )
-    strength = internal_strength(rows)
-    qi_evidence = build_jinkou_qi(
-        rows, month_branch=month_branch, day_branch=seed.pillars["day"][1]
+    rows = _build_jinkou_rows(
+        day_stem,
+        month_branch,
+        renyuan_stem,
+        guishen_branch,
+        guishen_name,
+        jiangshen_branch,
+        jiangshen_name,
+        di_fen_branch,
+        intrinsic_ganzhi,
+        empty,
+        empty_element,
     )
-    interactions = position_interactions(rows)
-    stem_relations = build_stem_relations(day_stem=day_stem, rows=rows)
+    strength = internal_strength(rows)
     use_position, use_basis, pattern = _jinkou_pick_use_position(rows)
     for row in rows:
         row["is_use"] = row["label"] == use_position
         row["internal_power"] = strength["powers"][
             JINKOU_POSITION_TO_KEY[str(row["label"])]
         ]
-    patterns = structural_patterns(
-        rows,
-        day_ganzhi=day_ganzhi,
-        hour_branch=hour_branch,
-        is_diurnal=diurnal["is_diurnal"],
-    )
-    definitions = definition_evidence(
-        day_stem=day_stem,
-        hour_branch=hour_branch,
-        is_diurnal=diurnal["is_diurnal"],
-        rows=rows,
-    )
-    use_conditions = use_evidence(rows, strength, polarity_position=use_position)
-    breaks = branch_breaks(guishen_branch, jiangshen_branch, di_fen_branch)
-    relations = structural_relations(
-        rows,
-        year_branch=seed.pillars["year"][1],
-        day_branch=seed.pillars["day"][1],
-        hour_branch=hour_branch,
-        natal_branch=natal_branch,
-        natal_branch_source=natal_branch_source,
-    )
-    combinations = trine_evidence(
-        rows, day_branch=seed.pillars["day"][1], month_branch=month_branch
-    )
-    stars = branch_stars(
-        year_branch=seed.pillars["year"][1],
-        month_branch=month_branch,
-        day_ganzhi=day_ganzhi,
-        input_branches={
-            "god": guishen_branch,
-            "general": jiangshen_branch,
-            "ground": di_fen_branch,
-        },
-    )
     overview: dict[str, Any] = {
         "di_fen": di_fen_branch,
         "di_fen_source": (
@@ -525,42 +522,63 @@ def build_jinkou_board(
         "gender": canonical_gender(gender),
         "power_basis": seasonal_power_basis(month_branch),
         "diurnal_mode": diurnal_mode,
-        "diurnal_basis": (
-            "explicit_override"
-            if is_diurnal_override is not None
-            else (
-                "sunrise_sunset_ephemeris"
-                if diurnal["astronomical_boundary_computed"]
-                else "卯至申昼、酉至寅夜的时支约定"
-            )
-        ),
+        "diurnal_basis": _jinkou_diurnal_basis(diurnal, is_diurnal_override),
         "is_diurnal": diurnal["is_diurnal"],
         "diurnal_evidence": diurnal,
     }
     if runyear:
         overview["runyear"] = runyear
-
-    raw_policy = seed.calendar_context.get("ren_calendar_policy")
-    calendar_policy = compact_calendar_policy(raw_policy)
-    if _is_child_course and "solar_term_dependencies" in calendar_policy:
+    calendar_policy = compact_calendar_policy(
+        seed.calendar_context.get("ren_calendar_policy")
+    )
+    if _is_child_course:
         calendar_policy.pop("solar_term_dependencies", None)
-
     return {
         "overview": overview,
         "calendar_policy": calendar_policy,
         "rows": rows,
         "motions": _motion_evidence(rows),
         "internal_strength": strength,
-        "qi_evidence": qi_evidence,
-        "position_interactions": interactions,
-        "stem_relations": stem_relations,
-        "patterns": patterns,
-        "definition_evidence": definitions,
-        "use_evidence": use_conditions,
-        "relations": relations,
-        "combinations": combinations,
-        "branch_stars": stars,
-        "branch_breaks": breaks,
+        "qi_evidence": build_jinkou_qi(
+            rows, month_branch=month_branch, day_branch=day_branch
+        ),
+        "position_interactions": position_interactions(rows),
+        "stem_relations": build_stem_relations(day_stem=day_stem, rows=rows),
+        "patterns": structural_patterns(
+            rows,
+            day_ganzhi=day_ganzhi,
+            hour_branch=hour_branch,
+            is_diurnal=diurnal["is_diurnal"],
+        ),
+        "definition_evidence": definition_evidence(
+            day_stem=day_stem,
+            hour_branch=hour_branch,
+            is_diurnal=diurnal["is_diurnal"],
+            rows=rows,
+        ),
+        "use_evidence": use_evidence(rows, strength, polarity_position=use_position),
+        "relations": structural_relations(
+            rows,
+            year_branch=year_branch,
+            day_branch=day_branch,
+            hour_branch=hour_branch,
+            natal_branch=natal_branch,
+            natal_branch_source=natal_branch_source,
+        ),
+        "combinations": trine_evidence(
+            rows, day_branch=day_branch, month_branch=month_branch
+        ),
+        "branch_stars": branch_stars(
+            year_branch=year_branch,
+            month_branch=month_branch,
+            day_ganzhi=day_ganzhi,
+            input_branches={
+                "god": guishen_branch,
+                "general": jiangshen_branch,
+                "ground": di_fen_branch,
+            },
+        ),
+        "branch_breaks": branch_breaks(guishen_branch, jiangshen_branch, di_fen_branch),
         "ruleset": ruleset_metadata("jinkou"),
         "shensha": [
             {"label": "旬空", "value": empty},

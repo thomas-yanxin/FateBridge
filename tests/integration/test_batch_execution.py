@@ -21,7 +21,7 @@ from fatebridge.application.batch import (
     execute_batch,
     resolve_call_arguments,
 )
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import cached_mcp_app
 

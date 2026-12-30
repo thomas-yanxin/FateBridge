@@ -58,8 +58,8 @@ from fatebridge.application.execution import (  # noqa: E402
     execute_with_receipt,
     run_tool,
 )
+from fatebridge.application.tool_catalog import all_catalog  # noqa: E402
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec  # noqa: E402
-from fatebridge.services.tool_catalog import all_catalog  # noqa: E402
 from fatebridge.transports.http_runtime import (  # noqa: E402
     API_KEY_EXEMPT_PATHS,
     READINESS_METRICS_MEDIA_TYPE,

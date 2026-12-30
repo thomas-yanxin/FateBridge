@@ -644,6 +644,74 @@ def get_day_ganzhi(
     return f"{GAN[index % 10]}{ZHI[index % 12]}"
 
 
+def _find_solar_crossing_bracket(
+    wrapped_diff: Any, anchor_jd: float
+) -> tuple[float, float] | None:
+    previous_jd = anchor_jd
+    previous_diff = wrapped_diff(previous_jd)
+    step = -1.0 if previous_diff >= 0.0 else 1.0
+    for offset in range(1, 31):
+        jd = anchor_jd + offset * step
+        current_diff = wrapped_diff(jd)
+        if step < 0.0:
+            low, high = jd, previous_jd
+            left, right = current_diff, previous_diff
+        else:
+            low, high = previous_jd, jd
+            left, right = previous_diff, current_diff
+        if step < 0.0 and current_diff == 0.0:
+            return (jd - 1.0, jd)
+        if left < 0.0 <= right and right - left < 90.0:
+            return (low, high)
+        previous_jd, previous_diff = jd, current_diff
+    return None
+
+
+def _populate_swe_provenance(
+    provenance: SolarTermProvenance,
+    *,
+    models: set[str],
+    retflags: set[int],
+    resolved_jd: float,
+    point: TTInstant,
+    civil_point: CivilPoint,
+) -> None:
+    provenance.update(
+        {
+            "ephemeris_model": next(iter(models)),
+            "ephemeris_retflags": tuple(sorted(retflags)),
+            "ephemeris_library_version": str(getattr(swe, "version", "unknown")),
+            "resolved_jd_tt": resolved_jd,
+            "resolved_tt_instant": point,
+            "resolved_civil_point": civil_point,
+        }
+    )
+    if len(models) == 1 and next(iter(models)) not in {
+        "swieph",
+        "jpl",
+        "moshier",
+        analytic_solar.MODEL_ID,
+    }:
+        from fatebridge.core import de441_solar
+
+        if models == {de441_solar.MODEL_ID}:
+            provenance.update(
+                {
+                    "resolution_provider": de441_solar.PROVIDER,
+                    "ephemeris_library_version": None,
+                    "ephemeris_retflags": (),
+                }
+            )
+    elif models == {analytic_solar.MODEL_ID}:
+        provenance.update(
+            {
+                "resolution_provider": "fatebridge_analytic",
+                "ephemeris_library_version": "fatebridge.analytic_solar/1.0.0",
+                "ephemeris_retflags": (),
+            }
+        )
+
+
 def _solar_term_utc_via_swe(
     year: int,
     target_longitude: float,
@@ -748,27 +816,7 @@ def _solar_term_utc_via_swe(
             anchor_jd = time_scales.ephemeris_time(anchor_utc).jd_tt
         if anchor_jd is None:
             raise solar_term_clock.SolarTermClockError("solar_root_clock_unavailable")
-        previous_jd = anchor_jd
-        previous_diff = wrapped_diff(previous_jd)
-        step = -1.0 if previous_diff >= 0.0 else 1.0
-        crossing: tuple[float, float] | None = None
-        for offset in range(1, 31):
-            jd = anchor_jd + offset * step
-            current_diff = wrapped_diff(jd)
-            if step < 0.0:
-                low, high = jd, previous_jd
-                left, right = current_diff, previous_diff
-            else:
-                low, high = previous_jd, jd
-                left, right = previous_diff, current_diff
-            if step < 0.0 and current_diff == 0.0:
-                crossing = (jd - 1.0, jd)
-                break
-            if left < 0.0 <= right and right - left < 90.0:
-                crossing = (low, high)
-                break
-            previous_jd, previous_diff = jd, current_diff
-
+        crossing = _find_solar_crossing_bracket(wrapped_diff, anchor_jd)
         if crossing is None:
             return None
 
@@ -808,42 +856,14 @@ def _solar_term_utc_via_swe(
         civil_point = solar_term_clock.native_solar_root_point(point)
         moment = civil_point.as_calendar()
         if provenance is not None:
-            provenance.update(
-                {
-                    "ephemeris_model": next(iter(models)),
-                    "ephemeris_retflags": tuple(sorted(retflags)),
-                    "ephemeris_library_version": str(
-                        getattr(swe, "version", "unknown")
-                    ),
-                    "resolved_jd_tt": resolved_jd,
-                    "resolved_tt_instant": point,
-                    "resolved_civil_point": civil_point,
-                }
+            _populate_swe_provenance(
+                provenance,
+                models=models,
+                retflags=retflags,
+                resolved_jd=resolved_jd,
+                point=point,
+                civil_point=civil_point,
             )
-            if len(models) == 1 and next(iter(models)) not in {
-                "swieph",
-                "jpl",
-                "moshier",
-                analytic_solar.MODEL_ID,
-            }:
-                from fatebridge.core import de441_solar
-
-                if models == {de441_solar.MODEL_ID}:
-                    provenance.update(
-                        {
-                            "resolution_provider": de441_solar.PROVIDER,
-                            "ephemeris_library_version": None,
-                            "ephemeris_retflags": (),
-                        }
-                    )
-            elif models == {analytic_solar.MODEL_ID}:
-                provenance.update(
-                    {
-                        "resolution_provider": "fatebridge_analytic",
-                        "ephemeris_library_version": "fatebridge.analytic_solar/1.0.0",
-                        "ephemeris_retflags": (),
-                    }
-                )
         return moment
     except EphemerisSourceError:
         raise
@@ -1471,6 +1491,23 @@ def _safe_lunar_date_from_solar(solar_date: date) -> _LunarDateValue | None:
     return lunar
 
 
+def _normalize_calendar_input(
+    moment: datetime | NominalClockLabel,
+    timezone_name: str,
+    civil_datetime: datetime | None,
+) -> tuple[NominalClockLabel, datetime]:
+    if isinstance(moment, datetime):
+        return (
+            NominalClockLabel.from_local_datetime(
+                localize_datetime(moment, timezone_name)
+            ),
+            civil_datetime if civil_datetime is not None else moment,
+        )
+    if civil_datetime is None:
+        raise ValueError("名义钟表标签须另附真实民用时刻，不能反推交节瞬间")
+    return moment, civil_datetime
+
+
 def get_lunar_context(
     moment: datetime | NominalClockLabel,
     *,
@@ -1481,16 +1518,9 @@ def get_lunar_context(
     civil_datetime: datetime | None = None,
     hour_unknown: bool = False,
 ) -> dict[str, object] | None:
-    if isinstance(moment, datetime):
-        label = NominalClockLabel.from_local_datetime(
-            localize_datetime(moment, timezone_name)
-        )
-        civil_input = civil_datetime if civil_datetime is not None else moment
-    else:
-        label = moment
-        if civil_datetime is None:
-            raise ValueError("名义钟表标签须另附真实民用时刻，不能反推交节瞬间")
-        civil_input = civil_datetime
+    label, civil_input = _normalize_calendar_input(
+        moment, timezone_name, civil_datetime
+    )
     if not (
         LUNAR_SUPPORTED_SOLAR_START.toordinal()
         <= label.ordinal
@@ -1560,16 +1590,9 @@ def build_calendar_context(
     hour_unknown: bool = False,
 ) -> dict[str, Any]:
     """Keep lunar/day clocks while resolving seasonal boundaries at the civil instant."""
-    if isinstance(moment, datetime):
-        label = NominalClockLabel.from_local_datetime(
-            localize_datetime(moment, timezone_name)
-        )
-        civil_input = civil_datetime if civil_datetime is not None else moment
-    else:
-        label = moment
-        if civil_datetime is None:
-            raise ValueError("名义钟表标签须另附真实民用时刻，不能反推交节瞬间")
-        civil_input = civil_datetime
+    label, civil_input = _normalize_calendar_input(
+        moment, timezone_name, civil_datetime
+    )
     seasonal_moment = localize_datetime(civil_input, timezone_name)
     shared_window = _adjacent_term_window(seasonal_moment, timezone_name)
     token = _ADJACENT_TERM_WINDOW_CTX.set(

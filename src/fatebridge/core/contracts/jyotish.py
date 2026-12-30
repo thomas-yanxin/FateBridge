@@ -6,7 +6,15 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from fatebridge.core.contracts.astro import ChartPerson
+from fatebridge.core.contracts.astro import (
+    ChartPerson,
+    _BodyMotion,
+    _LonId,
+    _ProfileEphemerisBase,
+    _SignPair,
+    _SolarEventModelMeta,
+    _WindowRange,
+)
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
     FULL_FACT,
@@ -15,14 +23,70 @@ from fatebridge.core.contracts.base import (
 )
 from fatebridge.core.contracts.common import AnalysisContext
 from fatebridge.core.contracts.midpoints import (
-    ApparentPositionPolicy,
-    EarthRotationPolicy,
     NativeCoordinateContext,
     NativeExecutionContext,
-    SolarEphemerisReference,
     SolarPositionBody,
+    _JulianDayPair,
+    _MethodScope,
+    _StatusScope,
 )
 from fatebridge.core.receipt_models import Object, RunMetadata
+
+
+class _AscendantContext(PartialOutput):
+    ascendant_status: str | None = None
+    ascendant_resolved: bool | None = None
+    angle_definition: Object | None = None
+
+
+class _ShadbalaBase(_AscendantContext):
+    status: str | None = None
+
+
+class _PanchangaEndInfo(PartialOutput):
+    end_utc: str | None = None
+    end_method: PanchangaEndMethod | None = None
+    end_source: str | None = None
+
+
+class _PanchangaTimed(_PanchangaEndInfo):
+    name: str | None = None
+    label_zh: str | None = None
+    fraction_elapsed: float | None = None
+
+
+class _TrikonaSteps(PartialOutput):
+    status: str | None = None
+    trikona: list[int] | None = None
+    trikona_steps: list[Object] | None = None
+    coowned_steps: list[Object] | None = None
+
+
+class _AshtakavargaSource(PartialOutput):
+    method_id: str | None = None
+    source_id: str | None = None
+    source_section: str | None = None
+    rule_ids: list[str] | None = None
+
+
+class _AshtakavargaGrid(PartialOutput):
+    input_sign_indices: dict[str, int] | None = None
+    prastara: dict[str, dict[str, list[int]]] | None = None
+    bhinna: dict[str, list[int]] | None = None
+    samudaya: list[int] | None = None
+    bhinna_totals: dict[str, int] | None = None
+    samudaya_total: int | None = None
+    chart_method: str | None = None
+    chart_rule_ids: list[str] | None = None
+    input_claims: list[Object] | None = None
+
+
+class _BavOrderBase(PartialOutput):
+    contributor_order: list[str] | None = None
+    target_order: list[str] | None = None
+    samudaya_targets: list[str] | None = None
+    notation: Object | None = None
+    reductions_applied: bool | None = None
 
 
 class JyotishDignity(PartialOutput):
@@ -32,13 +96,9 @@ class JyotishDignity(PartialOutput):
     scope: str | None = None
 
 
-class JyotishPoint(PartialOutput):
-    id: str | None = None
+class JyotishPoint(_LonId, _SignPair, _BodyMotion):
     label_zh: str | None = None
-    longitude: float | None = None
     longitude_range: dict[str, float] | None = None
-    sign: str | None = None
-    sign_zh: str | None = None
     rashi_invariant: bool | None = None
     rashi_candidates: list[str] | None = None
     nakshatra_invariant: bool | None = None
@@ -47,8 +107,6 @@ class JyotishPoint(PartialOutput):
     house: int | None = None
     status: str | None = None
     ascendant_resolved: bool | None = None
-    retrograde: bool | None = None
-    longitude_speed: float | None = None
     dignity: JyotishDignity | None = None
     physical_state: Object | None = None
     native_position_interpretation: SolarPositionBody | None = None
@@ -73,13 +131,10 @@ class GrahaAspect(PartialOutput):
     rule_id: str | None = None
 
 
-class VargaChart(PartialOutput):
+class VargaChart(_AscendantContext):
     division: int | None = None
     method: str | None = None
     coordinate_scope: str | None = None
-    ascendant_status: str | None = None
-    ascendant_resolved: bool | None = None
-    angle_definition: Object | None = None
     ascendant: JyotishPoint | None = None
     planets: list[JyotishPoint] | None = None
     houses: list[JyotishHouse] | None = None
@@ -119,18 +174,12 @@ class Nakshatra(PartialOutput):
 PanchangaEndMethod = Literal["ephemeris_root", "linear_rate_estimate", "unavailable"]
 
 
-class PanchangaTithi(PartialOutput):
+class PanchangaTithi(_PanchangaTimed):
     number: int | None = None
     paksha: str | None = None
     paksha_zh: str | None = None
-    name: str | None = None
-    label_zh: str | None = None
     lord: str | None = None
     elongation_degrees: float | None = None
-    fraction_elapsed: float | None = None
-    end_utc: str | None = None
-    end_method: PanchangaEndMethod | None = None
-    end_source: str | None = None
 
 
 class PanchangaVara(PartialOutput):
@@ -148,32 +197,18 @@ class PanchangaVara(PartialOutput):
     basis: str | None = None
 
 
-class PanchangaNakshatra(Nakshatra):
-    end_utc: str | None = None
-    end_method: PanchangaEndMethod | None = None
-    end_source: str | None = None
+class PanchangaNakshatra(Nakshatra, _PanchangaEndInfo):
+    pass
 
 
-class PanchangaYoga(PartialOutput):
+class PanchangaYoga(_PanchangaTimed):
     number: int | None = None
-    name: str | None = None
-    label_zh: str | None = None
     lunisolar_sum_degrees: float | None = None
-    fraction_elapsed: float | None = None
-    end_utc: str | None = None
-    end_method: PanchangaEndMethod | None = None
-    end_source: str | None = None
 
 
-class PanchangaKarana(PartialOutput):
+class PanchangaKarana(_PanchangaTimed):
     half_tithi_index: int | None = None
-    name: str | None = None
-    label_zh: str | None = None
     kind: str | None = None
-    fraction_elapsed: float | None = None
-    end_utc: str | None = None
-    end_method: PanchangaEndMethod | None = None
-    end_source: str | None = None
 
 
 class Panchanga(PartialOutput):
@@ -185,39 +220,26 @@ class Panchanga(PartialOutput):
     karana: PanchangaKarana | None = None
 
 
-class JyotishProfile(PartialOutput):
+class JyotishProfile(_ProfileEphemerisBase, _JulianDayPair, _AscendantContext):
     engine: str | None = None
     native_execution_context: NativeExecutionContext | None = None
     native_coordinate_contexts: dict[str, NativeCoordinateContext] | None = None
-    apparent_position_policy: ApparentPositionPolicy | None = None
-    earth_rotation: EarthRotationPolicy | None = None
     local_apparent_sidereal_meridian_degrees: float | None = Field(
         default=None,
         ge=0,
         lt=360,
         description="Local apparent sidereal meridian in right-ascension degrees, not the ecliptic MC longitude.",
     )
-    ephemeris_model: str | None = None
-    zodiac: str | None = None
     ayanamsa: str | None = None
     ayanamsa_id: str | None = None
     position_method: str | None = None
-    house_system: str | None = None
-    node_mode: str | None = None
-    ascendant_status: str | None = None
-    ascendant_resolved: bool | None = None
-    angle_definition: Object | None = None
     swisseph_version: str | None = None
     ephemeris_models: list[str] | None = None
-    ephemeris_model_scope: str | None = None
     physical_backend_policy: str | None = None
     ephemeris_by_body: dict[str, str] | None = None
     physical_ephemeris_source: str | None = None
-    nonphysical_factor_models: dict[str, str] | None = None
     native_node_return_flags: dict[str, int] | None = None
     ephemeris_quality: Object | None = None
-    julian_day_ut1: float | None = None
-    julian_day_tt: float | None = None
     julian_day_utc: float | None = None
     time_scale_context: Object | None = None
     time_conversion: str | None = None
@@ -239,8 +261,7 @@ class SthanaValues(PartialOutput):
     total_rupa: float | None = None
 
 
-class SthanaBala(PartialOutput):
-    status: str | None = None
+class SthanaBala(_ShadbalaBase):
     profile: Object | None = None
     unit: str | None = None
     components: list[str] | None = None
@@ -253,14 +274,10 @@ class SthanaBala(PartialOutput):
     excluded_points: list[str] | None = None
     remaining_shadbala: list[str] | None = None
     shadbala_status: str | None = None
-    ascendant_status: str | None = None
-    ascendant_resolved: bool | None = None
-    angle_definition: Object | None = None
     rule_ids: list[str] | None = None
 
 
-class BalaComponent(PartialOutput):
-    status: str | None = None
+class BalaComponent(_ShadbalaBase):
     method: str | None = None
     unit: str | None = None
     source_id: str | None = None
@@ -268,9 +285,6 @@ class BalaComponent(PartialOutput):
     summary: dict[str, float | None] | None = None
     evidence: dict[str, Object] | None = None
     basis: Object | None = None
-    ascendant_status: str | None = None
-    ascendant_resolved: bool | None = None
-    angle_definition: Object | None = None
     rule_ids: list[str] | None = None
 
 
@@ -288,10 +302,8 @@ class ConditionalDrik(BalaComponent):
     alternative_source_witnesses: dict[str, Object] | None = None
 
 
-class SupportingSolarEvent(PartialOutput):
+class SupportingSolarEvent(_JulianDayPair):
     kind: str | None = None
-    julian_day_ut1: float | None = None
-    julian_day_tt: float | None = None
     ephemeris_model: str | None = None
 
 
@@ -306,19 +318,14 @@ class SolarEventEnumeration(PartialOutput):
     scope: str | None = None
 
 
-class SupportingSolarEvents(PartialOutput):
+class SupportingSolarEvents(_SolarEventModelMeta):
     events: list[SupportingSolarEvent] | None = None
     ephemeris_policy: str | None = None
-    ephemeris_models: list[str] | None = None
-    ephemeris_sources: dict[str, SolarEphemerisReference] | None = None
-    ephemeris_source_policy: str | None = None
     no_event_searches: list[SolarNoEventSearch] | None = None
     search_start_jd_ut1: float | None = None
     search_end_jd_ut1: float | None = None
     enumeration: SolarEventEnumeration | None = None
     definition: str | None = None
-    event_model: str | None = None
-    equatorial_frame: str | None = None
     search_window_hours: float | None = None
     scope: str | None = None
 
@@ -339,8 +346,7 @@ class TemporalBala(BalaComponent):
     source_disagreements: list[str] | None = None
 
 
-class ShadbalaAssessment(PartialOutput):
-    status: str | None = None
+class ShadbalaAssessment(_ShadbalaBase, _StatusScope):
     computed: list[str] | None = None
     conditional: list[str] | None = None
     partial: list[str] | None = None
@@ -350,13 +356,9 @@ class ShadbalaAssessment(PartialOutput):
     required_rupa: dict[str, float] | None = None
     is_strong: dict[str, bool | None] | None = None
     ishta_kashta: dict[str, Object] | None = None
-    ascendant_status: str | None = None
-    ascendant_resolved: bool | None = None
-    angle_definition: Object | None = None
-    scope: str | None = None
 
 
-class JyotishStrengths(PartialOutput):
+class JyotishStrengths(_AscendantContext):
     sthana_bala: SthanaBala | None = None
     dig_bala: BalaComponent | None = None
     naisargika_bala: BalaComponent | None = None
@@ -365,17 +367,10 @@ class JyotishStrengths(PartialOutput):
     cheshta_bala: TemporalBala | None = None
     shadbala_assessment: ShadbalaAssessment | None = None
     bhava_bala: list[Object] | None = None
-    ascendant_status: str | None = None
-    ascendant_resolved: bool | None = None
-    angle_definition: Object | None = None
 
 
-class PindaRow(PartialOutput):
-    status: str | None = None
-    trikona: list[int] | None = None
+class PindaRow(_TrikonaSteps):
     sodhita: list[int | None] | None = None
-    trikona_steps: list[Object] | None = None
-    coowned_steps: list[Object] | None = None
     source_ambiguities: list[Object] | None = None
     rasi_multipliers: list[int] | None = None
     rasi_terms: list[int | None] | None = None
@@ -385,36 +380,22 @@ class PindaRow(PartialOutput):
     sodhya_pinda: int | None = None
 
 
-class AiyarReductionRow(PartialOutput):
-    method_id: str | None = None
+class AiyarReductionRow(_TrikonaSteps, _MethodScope, _StatusScope):
     source_id: str | None = None
-    status: str | None = None
     occupied_sign_indices: list[int] | None = None
-    trikona: list[int] | None = None
     sodhita: list[int] | None = None
     reduced_sum: int | None = None
-    trikona_steps: list[Object] | None = None
-    coowned_steps: list[Object] | None = None
-    scope: str | None = None
 
 
-class AiyarReductionComparison(PartialOutput):
-    method_id: str | None = None
-    source_id: str | None = None
-    source_section: str | None = None
-    rule_ids: list[str] | None = None
+class AiyarReductionComparison(_AshtakavargaSource):
     input_sign_indices: dict[str, int] | None = None
     targets: dict[str, AiyarReductionRow] | None = None
     rao_default_replaced: bool | None = None
     input_scope: str | None = None
 
 
-class PindaAnalysis(PartialOutput):
+class PindaAnalysis(_AshtakavargaSource):
     status: str | None = None
-    method_id: str | None = None
-    source_id: str | None = None
-    source_section: str | None = None
-    rule_ids: list[str] | None = None
     occupancy_planets: list[str] | None = None
     input_sign_indices: dict[str, int] | None = None
     input_bhinna_totals: dict[str, int] | None = None
@@ -434,65 +415,25 @@ class BavSourceDifference(PartialOutput):
     scope: str | None = None
 
 
-class AiyarBavProfile(PartialOutput):
+class AiyarBavProfile(_AshtakavargaSource, _AshtakavargaGrid, _BavOrderBase):
     status: str | None = None
-    method_id: str | None = None
-    source_id: str | None = None
-    source_section: str | None = None
-    rule_ids: list[str] | None = None
-    input_sign_indices: dict[str, int] | None = None
-    contributor_order: list[str] | None = None
-    target_order: list[str] | None = None
-    samudaya_targets: list[str] | None = None
-    prastara: dict[str, dict[str, list[int]]] | None = None
-    bhinna: dict[str, list[int]] | None = None
-    samudaya: list[int] | None = None
-    bhinna_totals: dict[str, int] | None = None
-    samudaya_total: int | None = None
-    notation: Object | None = None
-    reductions_applied: bool | None = None
     reduction_analysis: AiyarReductionComparison | None = None
     comparison_to_default: BavSourceDifference | None = None
-    chart_method: str | None = None
-    chart_rule_ids: list[str] | None = None
-    input_claims: list[Object] | None = None
 
 
-class AshtakavargaChart(PartialOutput):
+class AshtakavargaChart(_AshtakavargaGrid):
     profile: str | None = None
-    input_sign_indices: dict[str, int] | None = None
-    prastara: dict[str, dict[str, list[int]]] | None = None
-    bhinna: dict[str, list[int]] | None = None
-    samudaya: list[int] | None = None
-    bhinna_totals: dict[str, int] | None = None
-    samudaya_total: int | None = None
-    chart_method: str | None = None
-    chart_rule_ids: list[str] | None = None
-    input_claims: list[Object] | None = None
     pinda: dict[str, Object] | None = None
     reduction_analysis: PindaAnalysis | None = None
     source_profile_comparison: dict[str, AiyarBavProfile] | None = None
 
 
-class Ashtakavarga(PartialOutput):
-    status: str | None = None
+class Ashtakavarga(_AshtakavargaSource, _ShadbalaBase, _BavOrderBase):
     profile: str | None = None
-    method_id: str | None = None
-    source_id: str | None = None
-    source_section: str | None = None
-    rule_ids: list[str] | None = None
     reference_instant: str | None = None
     sign_order: list[str] | None = None
-    contributor_order: list[str] | None = None
-    target_order: list[str] | None = None
-    samudaya_targets: list[str] | None = None
-    notation: Object | None = None
-    reductions_applied: bool | None = None
     charts: dict[str, AshtakavargaChart] | None = None
     not_computed: list[str] | None = None
-    ascendant_status: str | None = None
-    ascendant_resolved: bool | None = None
-    angle_definition: Object | None = None
 
 
 class JyotishIndia(PartialOutput):
@@ -573,8 +514,7 @@ class DashaEpochContext(PartialOutput):
     source_id: str | None = None
 
 
-class DashaSubdivisions(PartialOutput):
-    method_id: str | None = None
+class DashaSubdivisions(_MethodScope):
     depth: int | None = None
     source_id: str | None = None
     rule_ids: list[str] | None = AUDIT_FACT
@@ -583,7 +523,6 @@ class DashaSubdivisions(PartialOutput):
     year_basis: str | None = None
     rounding_policy: str | None = None
     epoch_context: DashaEpochContext | None = None
-    scope: str | None = None
 
 
 class DashaSeed(Nakshatra):
@@ -600,7 +539,7 @@ class DashaBirthBalance(PartialOutput):
     major_end: str | None = None
 
 
-class Vimshottari(PartialOutput):
+class Vimshottari(_WindowRange):
     method_id: str | None = None
     ephemeris_model: str | None = AUDIT_FACT
     year_basis: str | None = None
@@ -613,8 +552,6 @@ class Vimshottari(PartialOutput):
     subdivisions: DashaSubdivisions | None = None
     timeline: list[Mahadasha] | None = None
     timeline_scope: Object | None = None
-    window_start: str | None = None
-    window_end: str | None = None
     birth_time_sensitivity: Object | None = None
     rule_ids: list[str] | None = AUDIT_FACT
     ephemeris_models: list[str] | None = AUDIT_FACT

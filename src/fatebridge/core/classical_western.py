@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from fractions import Fraction
-from typing import Any
+from typing import Any, cast
 
 from mpmath import mp  # type: ignore[import-untyped]
 
@@ -34,6 +34,7 @@ from fatebridge.core.astro.geometry import (
 )
 from fatebridge.core.fixed_stars import build_layer
 from fatebridge.utils.astro_vocab import canonical_body_id
+from fatebridge.utils.data import load_package_json
 
 CHALDEAN_FACES: dict[str, list[str]] = {
     "aries": ["mars", "sun", "venus"],
@@ -844,6 +845,207 @@ def ptolemy_latitude_condition(
     }
 
 
+def _find_aversions_and_overcoming(
+    ids: list[str], by_id: dict[str, dict[str, Any]]
+) -> tuple[list[list[str]], list[dict[str, str]]]:
+    aversions: list[list[str]] = []
+    overcoming: list[dict[str, str]] = []
+    for i, a in enumerate(ids):
+        for b in ids[i + 1 :]:
+            if whole_sign_aspect(by_id[a]["sign"], by_id[b]["sign"]) is None:
+                aversions.append([a, b])
+        for b in ids:
+            if a != b and overcomes(by_id[a]["sign"], by_id[b]["sign"]):
+                overcoming.append({"overcomer": a, "overcome": b})
+    return aversions, overcoming
+
+
+def _find_besiegement(trad: list[dict[str, Any]]) -> dict[str, str]:
+    ordered = sorted(trad, key=lambda p: p["longitude"])
+    besiegement: dict[str, str] = {}
+    n = len(ordered)
+    for index, planet in enumerate(ordered):
+        prev_p = ordered[(index - 1) % n]
+        next_p = ordered[(index + 1) % n]
+        if (
+            _angular_distance(planet["longitude"], prev_p["longitude"]) > ENCLOSURE_ORB
+            or _angular_distance(planet["longitude"], next_p["longitude"])
+            > ENCLOSURE_ORB
+        ):
+            continue
+        prev_id, next_id = prev_p["id"], next_p["id"]
+        if prev_id in MALEFICS and next_id in MALEFICS:
+            besiegement[planet["id"]] = "besieged_by_malefics"
+        elif prev_id in BENEFICS and next_id in BENEFICS:
+            besiegement[planet["id"]] = "enclosed_by_benefics"
+    return besiegement
+
+
+def _find_bonification(
+    ids: list[str], aspects: list[dict[str, Any]]
+) -> dict[str, dict[str, list[str]]]:
+    bonifying_aspects = frozenset({"conjunction", "sextile", "trine"})
+    maltreating_aspects = frozenset({"conjunction", "square", "opposition"})
+    bonification: dict[str, dict[str, list[str]]] = {
+        pid: {"bonified_by": [], "maltreated_by": []} for pid in ids
+    }
+    for aspect in aspects:
+        a, b = aspect.get("source"), aspect.get("target")
+        aspect_name = aspect.get("aspect")
+        for source, target in ((a, b), (b, a)):
+            if target not in bonification:
+                continue
+            if source in BENEFICS and aspect_name in bonifying_aspects:
+                if source not in bonification[target]["bonified_by"]:
+                    bonification[target]["bonified_by"].append(source)
+            elif source in MALEFICS and aspect_name in maltreating_aspects:
+                if source not in bonification[target]["maltreated_by"]:
+                    bonification[target]["maltreated_by"].append(source)
+    return {
+        k: v for k, v in bonification.items() if v["bonified_by"] or v["maltreated_by"]
+    }
+
+
+def _build_aspect_motion_rows(
+    aspects: list[dict[str, Any]],
+    by_id: dict[str, dict[str, Any]],
+    speeds: dict[str, float],
+    latitudes: dict[str, float],
+) -> tuple[dict[frozenset[str], float], list[dict[str, Any]]]:
+    pair_angle: dict[frozenset[str], float] = {}
+    aspect_motion: list[dict[str, Any]] = []
+    for aspect in aspects:
+        a, b = aspect.get("source"), aspect.get("target")
+        angle = ASPECT_ANGLES.get(str(aspect.get("aspect") or ""))
+        if not (
+            isinstance(a, str)
+            and isinstance(b, str)
+            and a in by_id
+            and b in by_id
+            and angle is not None
+        ):
+            continue
+        pair_angle[frozenset((a, b))] = angle
+        separation = _angular_distance(by_id[a]["longitude"], by_id[b]["longitude"])
+        speed_a, speed_b = speeds.get(a), speeds.get(b)
+        aspect_motion.append(
+            {
+                "source": a,
+                "target": b,
+                "aspect": aspect["aspect"],
+                "exact_angle": angle,
+                "separation": float(separation),
+                "orb": float(abs(separation - Fraction(angle))),
+                "relative_longitude_speed": (
+                    None
+                    if speed_a is None or speed_b is None
+                    else float(Fraction(speed_b) - Fraction(speed_a))
+                ),
+                "phase": _aspect_phase(
+                    by_id[a]["longitude"],
+                    speed_a,
+                    by_id[b]["longitude"],
+                    speed_b,
+                    angle,
+                ),
+                "ptolemy_latitude_condition": ptolemy_latitude_condition(
+                    angle, latitudes.get(a), latitudes.get(b)
+                ),
+            }
+        )
+    return pair_angle, aspect_motion
+
+
+def _find_light_configurations(
+    ids: list[str],
+    by_id: dict[str, dict[str, Any]],
+    speeds: dict[str, float],
+    pair_angle: dict[frozenset[str], float],
+) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
+    def faster(p: str, q: str) -> bool:
+        vp, vq = speeds.get(p), speeds.get(q)
+        return vp is not None and vq is not None and abs(vp) > abs(vq)
+
+    def lighter(p: str, q: str) -> bool:
+        return LIGHT_WEIGHT_ORDER.index(p) > LIGHT_WEIGHT_ORDER.index(q)
+
+    def applying(source: str, target: str) -> bool | None:
+        angle = pair_angle.get(frozenset((source, target)))
+        if angle is None:
+            return None
+        return _aspect_is_applying(
+            by_id[source]["longitude"],
+            speeds.get(source),
+            by_id[target]["longitude"],
+            speeds.get(target),
+            angle,
+        )
+
+    translation: list[dict[str, str]] = []
+    collection: list[dict[str, Any]] = []
+    if not ids:
+        return translation, collection
+    # Lilly p.111 definition candidate: a lighter, faster Z separates from
+    # X and applies to Y. The separate p.126 reception conditions remain unverified.
+    for translator in ids:
+        for source in ids:
+            for sink in ids:
+                if len({translator, source, sink}) < 3:
+                    continue
+                if (
+                    frozenset((translator, source)) not in pair_angle
+                    or frozenset((translator, sink)) not in pair_angle
+                ):
+                    continue
+                if not (
+                    lighter(translator, source)
+                    and lighter(translator, sink)
+                    and faster(translator, source)
+                    and faster(translator, sink)
+                ):
+                    continue
+                if applying(translator, source) is False and applying(translator, sink):
+                    translation.append(
+                        {"translator": translator, "from": source, "to": sink}
+                    )
+    for collector in ids:
+        contributors = [
+            other
+            for other in ids
+            if other != collector
+            and frozenset((collector, other)) in pair_angle
+            and faster(other, collector)
+            and lighter(other, collector)
+            and applying(other, collector)
+        ]
+        for i, first in enumerate(contributors):
+            for second in contributors[i + 1 :]:
+                if frozenset((first, second)) in pair_angle:
+                    continue
+                collection.append(
+                    {"collector": collector, "from": sorted((first, second))}
+                )
+    return translation, collection
+
+
+def _find_nodal_bending(
+    trad: list[dict[str, Any]], node_longitude: float | None
+) -> list[dict[str, Any]]:
+    if node_longitude is None:
+        return []
+    bending_points = {
+        "north": (angle_fraction(node_longitude) + 90) % 360,
+        "south": (angle_fraction(node_longitude) - 90) % 360,
+    }
+    return [
+        {"planet": planet["id"], "bending": side, "orb": float(separation)}
+        for planet in trad
+        for side, point in bending_points.items()
+        if (separation := _angular_distance(planet["longitude"], point))
+        <= NODE_BENDING_ORB
+    ]
+
+
 def build_classical_patterns(
     planet_positions: list[dict[str, Any]],
     aspects: list[dict[str, Any]],
@@ -865,188 +1067,20 @@ def build_classical_patterns(
     """
     trad = [p for p in planet_positions if p["id"] in TRADITIONAL_PLANETS]
     by_id = {p["id"]: p for p in trad}
-    speeds = speeds or {}
-    latitudes = latitudes or {}
-
-    aversions: list[list[str]] = []
-    overcoming: list[dict[str, str]] = []
     ids = [p["id"] for p in trad]
-    for i, a in enumerate(ids):
-        for b in ids[i + 1 :]:
-            if whole_sign_aspect(by_id[a]["sign"], by_id[b]["sign"]) is None:
-                aversions.append([a, b])
-        for b in ids:
-            if a != b and overcomes(by_id[a]["sign"], by_id[b]["sign"]):
-                overcoming.append({"overcomer": a, "overcome": b})
-
-    ordered = sorted(trad, key=lambda p: p["longitude"])
-    besiegement: dict[str, str] = {}
-    n = len(ordered)
-    for index, planet in enumerate(ordered):
-        prev_p = ordered[(index - 1) % n]
-        next_p = ordered[(index + 1) % n]
-        within_orb = (
-            _angular_distance(planet["longitude"], prev_p["longitude"]) <= ENCLOSURE_ORB
-            and _angular_distance(planet["longitude"], next_p["longitude"])
-            <= ENCLOSURE_ORB
-        )
-        if not within_orb:
-            continue
-        prev_id, next_id = prev_p["id"], next_p["id"]
-        if prev_id in MALEFICS and next_id in MALEFICS:
-            besiegement[planet["id"]] = "besieged_by_malefics"
-        elif prev_id in BENEFICS and next_id in BENEFICS:
-            besiegement[planet["id"]] = "enclosed_by_benefics"
-
-    bonifying_aspects = frozenset({"conjunction", "sextile", "trine"})
-    maltreating_aspects = frozenset({"conjunction", "square", "opposition"})
-    bonification: dict[str, dict[str, list[str]]] = {
-        pid: {"bonified_by": [], "maltreated_by": []} for pid in ids
-    }
-    for aspect in aspects:
-        a, b = aspect.get("source"), aspect.get("target")
-        aspect_name = aspect.get("aspect")
-        for source, target in ((a, b), (b, a)):
-            if target not in bonification:
-                continue
-            if source in BENEFICS and aspect_name in bonifying_aspects:
-                if source not in bonification[target]["bonified_by"]:
-                    bonification[target]["bonified_by"].append(source)
-            elif source in MALEFICS and aspect_name in maltreating_aspects:
-                if source not in bonification[target]["maltreated_by"]:
-                    bonification[target]["maltreated_by"].append(source)
-
-    pair_angle: dict[frozenset, float] = {}
-    aspect_motion: list[dict[str, Any]] = []
-    for aspect in aspects:
-        a, b = aspect.get("source"), aspect.get("target")
-        angle = ASPECT_ANGLES.get(str(aspect.get("aspect") or ""))
-        if (
-            isinstance(a, str)
-            and isinstance(b, str)
-            and a in by_id
-            and b in by_id
-            and angle is not None
-        ):
-            pair_angle[frozenset((a, b))] = angle
-            separation = _angular_distance(by_id[a]["longitude"], by_id[b]["longitude"])
-            speed_a, speed_b = speeds.get(a), speeds.get(b)
-            aspect_motion.append(
-                {
-                    "source": a,
-                    "target": b,
-                    "aspect": aspect["aspect"],
-                    "exact_angle": angle,
-                    "separation": float(separation),
-                    "orb": float(abs(separation - Fraction(angle))),
-                    "relative_longitude_speed": (
-                        None
-                        if speed_a is None or speed_b is None
-                        else float(Fraction(speed_b) - Fraction(speed_a))
-                    ),
-                    "phase": _aspect_phase(
-                        by_id[a]["longitude"],
-                        speed_a,
-                        by_id[b]["longitude"],
-                        speed_b,
-                        angle,
-                    ),
-                    "ptolemy_latitude_condition": ptolemy_latitude_condition(
-                        angle, latitudes.get(a), latitudes.get(b)
-                    ),
-                }
-            )
-
-    def faster(p: str, q: str) -> bool:
-        """p outpaces q in longitude (by absolute speed)."""
-        vp, vq = speeds.get(p), speeds.get(q)
-        return vp is not None and vq is not None and abs(vp) > abs(vq)
-
-    def lighter(p: str, q: str) -> bool:
-        return LIGHT_WEIGHT_ORDER.index(p) > LIGHT_WEIGHT_ORDER.index(q)
-
-    def applying(source: str, target: str) -> bool | None:
-        angle = pair_angle.get(frozenset((source, target)))
-        if angle is None:
-            return None
-        return _aspect_is_applying(
-            by_id[source]["longitude"],
-            speeds.get(source),
-            by_id[target]["longitude"],
-            speeds.get(target),
-            angle,
-        )
-
-    translation: list[dict[str, str]] = []
-    collection: list[dict[str, Any]] = []
-    if ids:
-        # Lilly p.111 definition candidate: a lighter, faster Z separates from
-        # X and applies to Y. His example has aspected endpoints. The separate
-        # p.126 judgement/reception conditions remain explicitly unverified.
-        for translator in ids:
-            for source in ids:
-                for sink in ids:
-                    if len({translator, source, sink}) < 3:
-                        continue
-                    if frozenset((translator, source)) not in pair_angle:
-                        continue
-                    if frozenset((translator, sink)) not in pair_angle:
-                        continue
-                    if not (
-                        lighter(translator, source)
-                        and lighter(translator, sink)
-                        and faster(translator, source)
-                        and faster(translator, sink)
-                    ):
-                        continue
-                    if applying(translator, source) is False and applying(
-                        translator, sink
-                    ):
-                        translation.append(
-                            {"translator": translator, "from": source, "to": sink}
-                        )
-        for collector in ids:
-            contributors = [
-                other
-                for other in ids
-                if other != collector
-                and frozenset((collector, other)) in pair_angle
-                and faster(other, collector)
-                and lighter(other, collector)
-                and applying(other, collector)
-            ]
-            for i, first in enumerate(contributors):
-                for second in contributors[i + 1 :]:
-                    if frozenset((first, second)) in pair_angle:
-                        continue
-                    collection.append(
-                        {"collector": collector, "from": sorted((first, second))}
-                    )
-
-    nodal_bending: list[dict[str, Any]] = []
-    if node_longitude is not None:
-        bending_points = {
-            "north": (angle_fraction(node_longitude) + 90) % 360,
-            "south": (angle_fraction(node_longitude) - 90) % 360,
-        }
-        for planet in trad:
-            for side, point in bending_points.items():
-                separation = _angular_distance(planet["longitude"], point)
-                if separation <= NODE_BENDING_ORB:
-                    nodal_bending.append(
-                        {
-                            "planet": planet["id"],
-                            "bending": side,
-                            "orb": float(separation),
-                        }
-                    )
-
+    aversions, overcoming = _find_aversions_and_overcoming(ids, by_id)
+    pair_angle, aspect_motion = _build_aspect_motion_rows(
+        aspects, by_id, speeds or {}, latitudes or {}
+    )
+    translation, collection = _find_light_configurations(
+        ids, by_id, speeds or {}, pair_angle
+    )
     return {
         "sect_benefic": SECT_BENEFIC.get(chart_sect or ""),
         "sect_malefic": SECT_MALEFIC.get(chart_sect or ""),
         "aversions": aversions,
         "overcoming": overcoming,
-        "besiegement": besiegement,
+        "besiegement": _find_besiegement(trad),
         "translation_of_light": translation,
         "collection_of_light": collection,
         "light_configuration_policy": {
@@ -1063,7 +1097,7 @@ def build_classical_patterns(
                 "historical_orbs_and_full_judgement",
             ],
         },
-        "nodal_bending": nodal_bending,
+        "nodal_bending": _find_nodal_bending(trad, node_longitude),
         "aspect_motion": aspect_motion,
         "application_policy": {
             "rule_id": "instantaneous_longitude_phase_v1",
@@ -1071,96 +1105,14 @@ def build_classical_patterns(
             "speed_unit": "degrees_per_day",
             "scope": "instantaneous_longitude_only",
         },
-        "bonification": {
-            k: v
-            for k, v in bonification.items()
-            if v["bonified_by"] or v["maltreated_by"]
-        },
+        "bonification": _find_bonification(ids, aspects),
     }
 
 
-FIXED_STARS: dict[str, dict[str, Any]] = {
-    "Algol": {
-        "nature": ["Saturn", "Jupiter"],
-        "cn": "大陵五",
-    },
-    "Alcyone": {
-        "nature": ["Moon", "Jupiter"],
-        "cn": "昴宿六",
-    },
-    "Aldebaran": {
-        "nature": ["Mars"],
-        "cn": "毕宿五",
-    },
-    "Rigel": {
-        "nature": ["Jupiter", "Saturn"],
-        "cn": "参宿七",
-    },
-    "Capella": {
-        "nature": ["Mars", "Mercury"],
-        "cn": "五车二",
-    },
-    "Betelgeuse": {
-        "nature": ["Mars", "Mercury"],
-        "cn": "参宿四",
-    },
-    "Sirius": {
-        "nature": ["Jupiter", "Mars"],
-        "cn": "天狼",
-    },
-    "Pollux": {
-        "nature": ["Mars"],
-        "cn": "北河三",
-    },
-    "Procyon": {
-        "nature": ["Mercury", "Mars"],
-        "cn": "南河三",
-    },
-    "Regulus": {
-        "nature": ["Mars", "Jupiter"],
-        "cn": "轩辕十四",
-    },
-    "Denebola": {
-        "nature": ["Saturn", "Venus"],
-        "cn": "五帝座一",
-    },
-    "Algorab": {
-        "nature": ["Mars", "Saturn"],
-        "cn": "轸宿三",
-    },
-    "Spica": {
-        "nature": ["Venus", "Mars"],
-        "cn": "角宿一",
-    },
-    "Arcturus": {
-        "nature": ["Jupiter", "Mars"],
-        "cn": "大角",
-    },
-    "Alphecca": {
-        "nature": ["Venus", "Mercury"],
-        "cn": "贯索四",
-    },
-    "Antares": {
-        "nature": ["Mars", "Jupiter"],
-        "cn": "心宿二",
-    },
-    "Vega": {
-        "nature": ["Venus", "Mercury"],
-        "cn": "织女一",
-    },
-    "Deneb Algedi": {
-        "nature": ["Saturn", "Jupiter"],
-        "cn": "垒壁阵四",
-    },
-    "Fomalhaut": {
-        "nature": ["Venus", "Mercury"],
-        "cn": "北落师门",
-    },
-    "Markab": {
-        "nature": ["Mars", "Mercury"],
-        "cn": "室宿一",
-    },
-}
+FIXED_STARS: dict[str, dict[str, Any]] = cast(
+    dict[str, dict[str, Any]],
+    load_package_json("reference", "classical_fixed_stars.json"),
+)
 
 FIXED_STAR_ORB = 1.0
 

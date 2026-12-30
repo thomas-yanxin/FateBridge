@@ -1,0 +1,290 @@
+[
+  {
+    "item_id": 1,
+    "dimension": "ie",
+    "keying": 1,
+    "low_anchor": "Recharge in solitude",
+    "high_anchor": "Recharge in social interaction",
+    "low_anchor_zh": "独处时恢复精力",
+    "high_anchor_zh": "社交交流时恢复精力"
+  },
+  {
+    "item_id": 2,
+    "dimension": "sn",
+    "keying": 1,
+    "low_anchor": "Trust concrete facts",
+    "high_anchor": "Trust abstract patterns",
+    "low_anchor_zh": "信赖具体事实",
+    "high_anchor_zh": "信赖抽象规律"
+  },
+  {
+    "item_id": 3,
+    "dimension": "tf",
+    "keying": 1,
+    "low_anchor": "Decide by objective logic",
+    "high_anchor": "Decide by personal values",
+    "low_anchor_zh": "依据客观逻辑做决定",
+    "high_anchor_zh": "依据个人价值与情感做决定"
+  },
+  {
+    "item_id": 4,
+    "dimension": "jp",
+    "keying": 1,
+    "low_anchor": "Prefer settled plans",
+    "high_anchor": "Prefer open-ended spontaneity",
+    "low_anchor_zh": "偏好确定周密的计划",
+    "high_anchor_zh": "偏好灵活随性的开放状态"
+  },
+  {
+    "item_id": 5,
+    "dimension": "ie",
+    "keying": -1,
+    "low_anchor": "Think out loud with others",
+    "high_anchor": "Reflect quietly before speaking",
+    "low_anchor_zh": "习惯边说边想、与人讨论",
+    "high_anchor_zh": "习惯先安静思考再表达"
+  },
+  {
+    "item_id": 6,
+    "dimension": "sn",
+    "keying": -1,
+    "low_anchor": "Focus on future possibilities",
+    "high_anchor": "Focus on present realities",
+    "low_anchor_zh": "关注未来可能性",
+    "high_anchor_zh": "关注当下现实"
+  },
+  {
+    "item_id": 7,
+    "dimension": "tf",
+    "keying": -1,
+    "low_anchor": "Prioritize interpersonal harmony",
+    "high_anchor": "Prioritize analytical consistency",
+    "low_anchor_zh": "优先维护人际和谐",
+    "high_anchor_zh": "优先保证分析一致性"
+  },
+  {
+    "item_id": 8,
+    "dimension": "jp",
+    "keying": -1,
+    "low_anchor": "Adapt as events unfold",
+    "high_anchor": "Follow structured schedules",
+    "low_anchor_zh": "随事态发展灵活调整",
+    "high_anchor_zh": "严格遵循既定日程"
+  },
+  {
+    "item_id": 9,
+    "dimension": "ie",
+    "keying": 1,
+    "low_anchor": "Prefer a few close confidants",
+    "high_anchor": "Prefer a wide social circle",
+    "low_anchor_zh": "偏好少数深交知己",
+    "high_anchor_zh": "偏好广泛的社交圈"
+  },
+  {
+    "item_id": 10,
+    "dimension": "sn",
+    "keying": 1,
+    "low_anchor": "Value practical utility",
+    "high_anchor": "Value conceptual novelty",
+    "low_anchor_zh": "看重实用价值",
+    "high_anchor_zh": "看重概念新意"
+  },
+  {
+    "item_id": 11,
+    "dimension": "tf",
+    "keying": 1,
+    "low_anchor": "Critique ideas impersonally",
+    "high_anchor": "Consider emotional impact first",
+    "low_anchor_zh": "对事不对人地评估观点",
+    "high_anchor_zh": "优先体察对他人的情绪影响"
+  },
+  {
+    "item_id": 12,
+    "dimension": "jp",
+    "keying": 1,
+    "low_anchor": "Seek early closure on tasks",
+    "high_anchor": "Keep options open longer",
+    "low_anchor_zh": "倾向尽早敲定事项",
+    "high_anchor_zh": "倾向保留更多选择余地"
+  },
+  {
+    "item_id": 13,
+    "dimension": "ie",
+    "keying": -1,
+    "low_anchor": "Energized by bustling gatherings",
+    "high_anchor": "Drained by bustling gatherings",
+    "low_anchor_zh": "在热闹聚会中越聊越精神",
+    "high_anchor_zh": "在热闹聚会中容易消耗精力"
+  },
+  {
+    "item_id": 14,
+    "dimension": "sn",
+    "keying": -1,
+    "low_anchor": "Speak in metaphors and symbols",
+    "high_anchor": "Speak in literal detail",
+    "low_anchor_zh": "习惯用隐喻和象征表达",
+    "high_anchor_zh": "习惯用直白具体的细节表达"
+  },
+  {
+    "item_id": 15,
+    "dimension": "tf",
+    "keying": -1,
+    "low_anchor": "Guided by empathy and compassion",
+    "high_anchor": "Guided by detached fairness",
+    "low_anchor_zh": "受共情与同理心引导",
+    "high_anchor_zh": "受超然公正原则引导"
+  },
+  {
+    "item_id": 16,
+    "dimension": "jp",
+    "keying": -1,
+    "low_anchor": "Work in spontaneous bursts",
+    "high_anchor": "Work at a steady planned pace",
+    "low_anchor_zh": "习惯灵感突击式推进工作",
+    "high_anchor_zh": "习惯按稳定计划节奏推进"
+  },
+  {
+    "item_id": 17,
+    "dimension": "ie",
+    "keying": 1,
+    "low_anchor": "Keep feelings private",
+    "high_anchor": "Share thoughts readily",
+    "low_anchor_zh": "倾向把感受留在心里",
+    "high_anchor_zh": "乐于即时分享想法"
+  },
+  {
+    "item_id": 18,
+    "dimension": "sn",
+    "keying": 1,
+    "low_anchor": "Rely on direct observation",
+    "high_anchor": "Rely on intuitive hunches",
+    "low_anchor_zh": "依赖直接观察与经验",
+    "high_anchor_zh": "依赖直觉联想与预感"
+  },
+  {
+    "item_id": 19,
+    "dimension": "tf",
+    "keying": 1,
+    "low_anchor": "Convinced by solid evidence",
+    "high_anchor": "Convinced by heartfelt conviction",
+    "low_anchor_zh": "被严密证据说服",
+    "high_anchor_zh": "被真诚信念打动"
+  },
+  {
+    "item_id": 20,
+    "dimension": "jp",
+    "keying": 1,
+    "low_anchor": "Organize workspace systematically",
+    "high_anchor": "Leave workspace flexible and loose",
+    "low_anchor_zh": "将环境整理得井然有序",
+    "high_anchor_zh": "保持环境松弛随性"
+  },
+  {
+    "item_id": 21,
+    "dimension": "ie",
+    "keying": -1,
+    "low_anchor": "Initiate conversation with strangers",
+    "high_anchor": "Wait for others to approach",
+    "low_anchor_zh": "主动与陌生人搭话",
+    "high_anchor_zh": "倾向等待他人先开口"
+  },
+  {
+    "item_id": 22,
+    "dimension": "sn",
+    "keying": -1,
+    "low_anchor": "Brainstorm radical alternatives",
+    "high_anchor": "Refine proven procedures",
+    "low_anchor_zh": "热衷构想颠覆性方案",
+    "high_anchor_zh": "擅长打磨成熟可靠流程"
+  },
+  {
+    "item_id": 23,
+    "dimension": "tf",
+    "keying": -1,
+    "low_anchor": "Offer emotional support first",
+    "high_anchor": "Offer problem-solving fixes first",
+    "low_anchor_zh": "先给予情绪安抚与支持",
+    "high_anchor_zh": "先给出解决问题的方案"
+  },
+  {
+    "item_id": 24,
+    "dimension": "jp",
+    "keying": -1,
+    "low_anchor": "Thrive under last-minute flexibility",
+    "high_anchor": "Finish well ahead of deadlines",
+    "low_anchor_zh": "在临近截止时仍能灵活应变",
+    "high_anchor_zh": "习惯远早于截止期完成任务"
+  },
+  {
+    "item_id": 25,
+    "dimension": "ie",
+    "keying": 1,
+    "low_anchor": "Enjoy uninterrupted solo projects",
+    "high_anchor": "Enjoy collaborative group activity",
+    "low_anchor_zh": "享受不受打扰的独立作业",
+    "high_anchor_zh": "享受多人协作的互动氛围"
+  },
+  {
+    "item_id": 26,
+    "dimension": "sn",
+    "keying": 1,
+    "low_anchor": "Notice exact sensory specifics",
+    "high_anchor": "Notice overarching themes",
+    "low_anchor_zh": "敏锐捕捉具体感官细节",
+    "high_anchor_zh": "敏锐把握宏观主题脉络"
+  },
+  {
+    "item_id": 27,
+    "dimension": "tf",
+    "keying": 1,
+    "low_anchor": "Value truth over tact",
+    "high_anchor": "Value tact over blunt truth",
+    "low_anchor_zh": "看重直言真相胜过委婉",
+    "high_anchor_zh": "看重体谅委婉胜过直言"
+  },
+  {
+    "item_id": 28,
+    "dimension": "jp",
+    "keying": 1,
+    "low_anchor": "Check items off a to-do list",
+    "high_anchor": "Explore side tangents freely",
+    "low_anchor_zh": "喜欢逐项勾选待办清单",
+    "high_anchor_zh": "喜欢顺着兴趣自由探索支线"
+  },
+  {
+    "item_id": 29,
+    "dimension": "ie",
+    "keying": -1,
+    "low_anchor": "Seek external stimulation often",
+    "high_anchor": "Seek calm low-stimulation spaces",
+    "low_anchor_zh": "经常寻求外部热闹与刺激",
+    "high_anchor_zh": "偏好安静低刺激的环境"
+  },
+  {
+    "item_id": 30,
+    "dimension": "sn",
+    "keying": -1,
+    "low_anchor": "Prefer theoretical exploration",
+    "high_anchor": "Prefer hands-on application",
+    "low_anchor_zh": "偏好理论推演与构思",
+    "high_anchor_zh": "偏好动手实操与落地"
+  },
+  {
+    "item_id": 31,
+    "dimension": "tf",
+    "keying": -1,
+    "low_anchor": "Make exceptions for people's needs",
+    "high_anchor": "Apply rules uniformly to everyone",
+    "low_anchor_zh": "会因个人处境酌情通融",
+    "high_anchor_zh": "对所有人一视同仁执行规则"
+  },
+  {
+    "item_id": 32,
+    "dimension": "jp",
+    "keying": -1,
+    "low_anchor": "Treat rules as loose guidelines",
+    "high_anchor": "Treat commitments as fixed",
+    "low_anchor_zh": "把规则视为弹性参考",
+    "high_anchor_zh": "把约定视为固定承诺"
+  }
+]

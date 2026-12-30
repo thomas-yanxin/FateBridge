@@ -7,13 +7,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 import fatebridge.api as api
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.earth_attitude import analytic_earth_attitude, earth_attitude
 from fatebridge.core.astro.local_chart import (
     build_local_astro_birth_info as _build_birth_info,
 )
 from fatebridge.core.astro.time_scales import fallback_julian_day_tt
-from fatebridge.services.tool_catalog import all_catalog
 
 SPEC = next(spec for spec in all_catalog() if spec.name == "astrology_dice")
 

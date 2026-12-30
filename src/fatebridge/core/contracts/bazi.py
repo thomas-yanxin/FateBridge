@@ -41,9 +41,20 @@ GroupKind = Literal[
     "arch_meeting",
     "three_punishment",
 ]
+_JsonDict = dict[str, OpenJsonValue]
+_CandList = list[_JsonDict]
 
 
-class RelationEvidence(PartialOutput):
+class _RelationBase(PartialOutput):
+    group: str | None = None
+    detail: str | None = None
+    complete: bool | None = None
+    traditional_label: str | None = None
+    tombs: list[str] | None = None
+    tomb_branch: str | None = None
+
+
+class RelationEvidence(_RelationBase):
     kind: str | None = None
     level: Literal["stem", "branch", "pillar"] | None = None
     positions: list[str] | None = None
@@ -51,28 +62,6 @@ class RelationEvidence(PartialOutput):
     distance: int | None = Field(default=None, ge=1, le=3)
     effect_status: Literal["relation_only"] | None = None
     candidate_element: str | None = None
-    detail: str | None = None
-    group: str | None = None
-    complete: bool | None = None
-    traditional_label: str | None = None
-    tombs: list[str] | None = None
-    tomb_branch: str | None = None
-
-
-class DominantStructure(PartialOutput):
-    key: str | None = None
-    label: str | None = None
-    category: str | None = None
-    selection_rule: str | None = None
-    month_stem: str | None = None
-    month_ten_god: str | None = None
-    transparent_stems: list[str] | None = None
-    formation_status: str | None = None
-    obstructions: list[str] | None = None
-    rescues: list[str] | None = None
-    useful_elements: list[str] | None = None
-    avoid_elements: list[str] | None = None
-    scope: str | None = None
 
 
 class MonthPattern(PartialOutput):
@@ -89,16 +78,32 @@ class MonthPattern(PartialOutput):
     scope: str | None = None
 
 
+class DominantStructure(MonthPattern):
+    useful_elements: list[str] | None = None
+    avoid_elements: list[str] | None = None
+
+
 class SeasonalClimateInfo(PartialOutput):
     available: bool | None = None
     primary: str | None = None
     secondary: list[str] | None = None
     elements: list[str] | None = None
     primary_present: bool | None = None
-    observations: list[dict[str, OpenJsonValue]] | None = None
+    observations: _CandList | None = None
 
 
-class EvidenceStructureProfile(PartialOutput):
+class _ElementProfileBase(PartialOutput):
+    dominant_structure: DominantStructure | None = None
+    useful_elements: list[str] | None = None
+    avoid_elements: list[str] | None = None
+    neutral_elements: list[str] | None = None
+    fuyi_elements: list[str] | None = None
+    tiaohou_elements: list[str] | None = None
+    tongguan_elements: list[str] | None = None
+    candidates: _CandList | None = None
+
+
+class EvidenceStructureProfile(_ElementProfileBase):
     assessment_status: (
         Literal[
             "adjudicated",
@@ -111,27 +116,19 @@ class EvidenceStructureProfile(PartialOutput):
         | None
     ) = None
     month_pattern: MonthPattern | None = None
-    dominant_structure: DominantStructure | None = None
-    recognized_structures: list[dict[str, OpenJsonValue]] | None = None
-    useful_elements: list[str] | None = None
-    avoid_elements: list[str] | None = None
-    neutral_elements: list[str] | None = None
-    fuyi_elements: list[str] | None = None
-    tiaohou_elements: list[str] | None = None
-    tongguan_elements: list[str] | None = None
+    recognized_structures: _CandList | None = None
     useful_ten_gods: list[str] | None = None
     seasonal_climate: SeasonalClimateInfo | None = None
-    harmony_patterns: dict[str, OpenJsonValue] | None = None
-    clash_patterns: dict[str, OpenJsonValue] | None = None
-    candidates: list[dict[str, OpenJsonValue]] | None = None
+    harmony_patterns: _JsonDict | None = None
+    clash_patterns: _JsonDict | None = None
 
 
-class StrengthModelOutput(PartialOutput):
+class StrengthModelOutput(_ElementProfileBase):
     model: str | None = None
     method_id: str | None = None
     basis: str | None = None
     status: str | None = None
-    policy: dict[str, OpenJsonValue] | None = None
+    policy: _JsonDict | None = None
     ordinary_fuyi_applicable: bool | None = None
     strength_level: Grade | None = None
     numerical_strength_level: Grade | None = None
@@ -141,17 +138,9 @@ class StrengthModelOutput(PartialOutput):
     weaken_strength: float | None = None
     effective_elements: dict[str, float] | None = None
     special_structure: DominantStructure | None = None
-    dominant_structure: DominantStructure | None = None
-    fuyi_elements: list[str] | None = None
     fuyi_avoid_elements: list[str] | None = None
-    tongguan_elements: list[str] | None = None
-    tiaohou_elements: list[str] | None = None
-    useful_elements: list[str] | None = None
-    avoid_elements: list[str] | None = None
-    neutral_elements: list[str] | None = None
     favorable_elements: list[str] | None = None
     favorable_elements_status: str | None = None
-    candidates: list[dict[str, OpenJsonValue]] | None = None
 
 
 class DayMaster(PartialOutput):
@@ -165,23 +154,12 @@ class DayMaster(PartialOutput):
     support_share: float | None = None
     life_stages: dict[str, str] | None = None
     changsheng_school: str | None = None
-    engineering_index: dict[str, OpenJsonValue] | None = None
-    candidates: list[dict[str, OpenJsonValue]] | None = None
+    engineering_index: _JsonDict | None = None
+    candidates: _CandList | None = None
 
 
-class PairDayMaster(PartialOutput):
-    stem: str | None = None
-    element: str | None = None
-    polarity: str | None = None
-    month_phase: str | None = None
-    in_season: bool | None = None
-    vigorous_roots: list[str] | None = None
-    strength: str | None = None
-    support_share: float | None = None
-    life_stages: dict[str, str] | None = None
-    changsheng_school: str | None = None
-    engineering_index: dict[str, OpenJsonValue] | None = None
-    candidates: list[dict[str, OpenJsonValue]] | None = None
+class PairDayMaster(DayMaster):
+    pass
 
 
 class PairPreference(PartialOutput):
@@ -222,9 +200,9 @@ class CrossChartRelations(PartialOutput):
     groups: list[CrossChartGroup] | None = None
     directional_punishments: list[CrossChartPunishment] | None = None
     status: str | None = None
-    person1_candidates: list[dict[str, OpenJsonValue]] | None = None
-    person2_candidates: list[dict[str, OpenJsonValue]] | None = None
-    candidates: list[dict[str, OpenJsonValue]] | None = None
+    person1_candidates: _CandList | None = None
+    person2_candidates: _CandList | None = None
+    candidates: _CandList | None = None
 
 
 class CrossChartStar(PartialOutput):
@@ -240,7 +218,7 @@ class DirectionalTenGods(PartialOutput):
     target_day_stem: str | None = None
     stars: list[CrossChartStar] | None = None
     status: str | None = None
-    candidates: list[dict[str, OpenJsonValue]] | None = None
+    candidates: _CandList | None = None
 
 
 class SourceAnnotationComparison(PartialOutput):
@@ -254,8 +232,8 @@ class SourceAnnotationComparison(PartialOutput):
     agreeing_known_count: int | None = None
     differing_known_count: int | None = None
     retained_expected_strengths: list[Grade] | None = None
-    records: list[dict[str, OpenJsonValue]] | None = None
-    reference_index: dict[str, OpenJsonValue] | None = None
+    records: _CandList | None = None
+    reference_index: _JsonDict | None = None
     calculation_overridden: Literal[False] | None = None
 
 
@@ -263,9 +241,9 @@ class SourceCurrentCalculation(PartialOutput):
     strength_level: Grade | None = None
     strength_model_basis: str | None = None
     strength_model: StrengthModelOutput | None = None
-    day_master: dict[str, OpenJsonValue] | None = None
+    day_master: _JsonDict | None = None
     favorable_elements: list[str] | None = None
-    dominant_structure: dict[str, OpenJsonValue] | None = None
+    dominant_structure: _JsonDict | None = None
 
 
 class LiteralPillarConsistency(PartialOutput):
@@ -320,25 +298,19 @@ class TimingNode(PartialOutput):
     pillar: str | None = None
 
 
-class TimingRelation(PartialOutput):
+class TimingRelation(_RelationBase):
     id: str | None = None
     rule_id: str | None = None
     participants: list[str] | None = None
     scope: str | None = None
     source: str | None = None
     target: str | None = None
-    group: str | None = None
     bureau: str | None = None
-    detail: str | None = None
-    complete: bool | None = None
-    traditional_label: str | None = None
-    tombs: list[str] | None = None
-    tomb_branch: str | None = None
 
 
 class TimingInteractions(PartialOutput):
     nodes: list[TimingNode] | None = None
-    ten_god_context: list[dict[str, OpenJsonValue]] | None = None
+    ten_god_context: _CandList | None = None
     relations: list[TimingRelation] | None = None
 
 
@@ -385,11 +357,7 @@ class BirthTimeEvent(PartialOutput):
         if self.bracket_basis != "nominal_gregorian_microsecond_enclosure_v1":
             return self
         if info.context and info.context.get("full_result"):
-            if (
-                self.civil_point is None
-                or self.lower_utc is None
-                or self.upper_utc is None
-            ):
+            if None in (self.civil_point, self.lower_utc, self.upper_utc):
                 raise ValueError("完整名义事件括区间须保留主点及两端标签")
             if (
                 self.kind == "dayun_nominal_month_carry"
@@ -399,25 +367,20 @@ class BirthTimeEvent(PartialOutput):
         day = self.civil_point.known_day() if self.civil_point is not None else None
         if day is None:
             return self
-        expected_lower, expected_upper = nominal_calendar_bracket(day)
-        if self.lower_utc is not None:
-            lower = ZonedCalendar.from_isoformat(self.lower_utc).utc
-            if lower != expected_lower:
-                raise ValueError("名义事件下端须为保留坐标的微秒格点下包")
-        if self.upper_utc is not None:
-            upper = ZonedCalendar.from_isoformat(self.upper_utc).utc
-            if upper != expected_upper:
-                raise ValueError("名义事件上端须为保留坐标的微秒格点上包")
-        if self.at_utc is not None:
-            if ZonedCalendar.from_isoformat(self.at_utc).utc != expected_upper:
-                raise ValueError("名义事件代表标签须为括区间上端，不冒充未舍入主点")
-        if self.bracket_width_seconds is not None:
-            width = float(
-                (expected_upper.julian_day_exact() - expected_lower.julian_day_exact())
-                * 86400
-            )
-            if self.bracket_width_seconds != width:
-                raise ValueError("名义事件括区间宽度须与所声明坐标外包一致")
+        exp_lo, exp_hi = nominal_calendar_bracket(day)
+        for ts, expected, msg in (
+            (self.lower_utc, exp_lo, "名义事件下端须为保留坐标的微秒格点下包"),
+            (self.upper_utc, exp_hi, "名义事件上端须为保留坐标的微秒格点上包"),
+            (self.at_utc, exp_hi, "名义事件代表标签须为括区间上端，不冒充未舍入主点"),
+        ):
+            if ts is not None and ZonedCalendar.from_isoformat(ts).utc != expected:
+                raise ValueError(msg)
+        width = float((exp_hi.julian_day_exact() - exp_lo.julian_day_exact()) * 86400)
+        if (
+            self.bracket_width_seconds is not None
+            and self.bracket_width_seconds != width
+        ):
+            raise ValueError("名义事件括区间宽度须与所声明坐标外包一致")
         return self
 
 
@@ -438,32 +401,27 @@ class BirthTimeSensitivity(PartialOutput):
     birth_at_range: dict[str, str] | None = None
     sampling_policy: str | None = None
     boundary_range_scope: str | None = None
-    event_analysis: dict[str, OpenJsonValue] | None = None
-    dayun_event_analysis: dict[str, OpenJsonValue] | None = None
+    event_analysis: _JsonDict | None = None
+    dayun_event_analysis: _JsonDict | None = None
     pillars_candidates: list[PillarsCandidate] | None = None
-    current_dayun_candidates: list[dict[str, OpenJsonValue]] | None = None
-    dayun_boundary_ranges: list[dict[str, OpenJsonValue]] | None = None
+    current_dayun_candidates: _CandList | None = None
+    dayun_boundary_ranges: _CandList | None = None
     affected_fields: list[str] | None = None
     interpretation_scope: str | None = None
-
-
-def _object(value: object) -> Mapping[str, object]:
-    if not isinstance(value, Mapping):
-        raise ValueError("完整八字结果缺少计算依据对象")
-    return value
 
 
 def _keys(
     value: object, names: str, *, nullable: set[str] | None = None
 ) -> Mapping[str, object]:
-    obj = _object(value)
+    if not isinstance(value, Mapping):
+        raise ValueError("完整八字结果缺少计算依据对象")
+    allowed = nullable or set()
     for key in names.split():
-        if key not in obj or (obj[key] is None and key not in (nullable or set())):
+        if key not in value or (value[key] is None and key not in allowed):
             raise ValueError("完整八字结果缺少计算依据字段：" + key)
-        entry = obj[key]
-        if isinstance(entry, str) and not entry.strip():
+        if isinstance(value[key], str) and not value[key].strip():
             raise ValueError("完整八字计算依据不能为空字符串：" + key)
-    return obj
+    return value
 
 
 def _calendar(value: object) -> None:
@@ -492,11 +450,13 @@ def _calendar(value: object) -> None:
         month["start_term"],
         month["next_term"],
     ):
-        evidence = _keys(term, "name timezone resolution_provider ephemeris_model")
-        if evidence.get("datetime_utc") is not None:
-            _keys(evidence, "datetime_utc civil_point comparison_policy")
-        else:
-            _keys(evidence, "datetime_with_offset utc_offset_seconds fold")
+        ev = _keys(term, "name timezone resolution_provider ephemeris_model")
+        req = (
+            "datetime_utc civil_point comparison_policy"
+            if ev.get("datetime_utc") is not None
+            else "datetime_with_offset utc_offset_seconds fold"
+        )
+        _keys(ev, req)
     _keys(c["solar_term_delta"], "days_since_current days_until_next description")
 
 
@@ -504,22 +464,19 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
     """Validate required anchors on full successful BaZi results."""
     if key not in BAZI_ANCHOR_TOOLS:
         return
-    coverage = result.get("coverage") if isinstance(result, Mapping) else None
-    cov_mode = coverage.get("mode") if isinstance(coverage, Mapping) else None
-    shichen_count = (
-        coverage.get("shichen_count") if isinstance(coverage, Mapping) else None
-    )
-    three_pillar = cov_mode == "three_pillars_hour_unknown" or (
-        cov_mode == "birth_time_window"
+    cov = result.get("coverage") if isinstance(result, Mapping) else None
+    cov_map = cov if isinstance(cov, Mapping) else {}
+    three_pillar = cov_map.get("mode") == "three_pillars_hour_unknown" or (
+        cov_map.get("mode") == "birth_time_window"
         and result.get("status") == "partial"
-        and shichen_count != 1
+        and cov_map.get("shichen_count") != 1
     )
-    sensitive: set[str] = set()
-    if isinstance(coverage, Mapping):
-        raw_sens = coverage.get("boundary_sensitive_pillars")
-        if isinstance(raw_sens, (list, tuple, set)):
-            sensitive = {str(p) for p in raw_sens}
-
+    raw_sens = cov_map.get("boundary_sensitive_pillars")
+    sensitive = (
+        {str(p) for p in raw_sens}
+        if isinstance(raw_sens, (list, tuple, set))
+        else set()
+    )
     r = _keys(
         result,
         "person_info four_pillars day_master element_distribution favorable_elements favorable_elements_status ten_gods patterns calendar_context structure_profile intra_month_duty strength_model",
@@ -533,17 +490,14 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
             else None
         ),
     )
-    _keys(
-        r["person_info"],
-        "name gender birth_datetime birth_timezone zi_hour_policy",
-    )
-    expected_positions = ("year", "month", "day") if three_pillar else POSITIONS
+    _keys(r["person_info"], "name gender birth_datetime birth_timezone zi_hour_policy")
+    expected_pos = ("year", "month", "day") if three_pillar else POSITIONS
     pillars = _keys(
         r["four_pillars"],
         "year month day hour",
         nullable=({"hour"} | sensitive) if three_pillar else None,
     )
-    for name in expected_positions:
+    for name in expected_pos:
         if three_pillar and name in sensitive:
             if pillars.get(name) is not None:
                 raise ValueError(f"边界敏感日未知时辰不得将 {name} 柱输出为确定单柱")
@@ -554,38 +508,24 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
     if three_pillar and sensitive and r.get("element_distribution") is not None:
         raise ValueError("边界敏感日未知时辰不得将单一午正锚点五行分布输出为确定事实")
 
+    dm_core = "stem element polarity month_phase in_season vigorous_roots"
     if three_pillar:
-        dm_nullable = (
-            {
-                "stem",
-                "element",
-                "polarity",
-                "month_phase",
-                "in_season",
-                "vigorous_roots",
-            }
-            if sensitive
-            else None
-        )
         dm = _keys(
             r["day_master"],
-            "stem element polarity month_phase in_season vigorous_roots",
-            nullable=dm_nullable,
+            dm_core,
+            nullable=set(dm_core.split()) if sensitive else None,
         )
         if dm.get("strength") is not None or dm.get("support_share") is not None:
             raise ValueError("时辰未知三柱模式不得将工程强弱裁定为确定事实")
     else:
-        dm = _keys(
-            r["day_master"],
-            "stem element polarity month_phase in_season vigorous_roots strength",
-        )
+        dm = _keys(r["day_master"], f"{dm_core} strength")
     if "classical_adjudication" in dm:
         raise ValueError("禁止在 day_master 中保留 classical_adjudication 误导性标签")
 
     _keys(
         r["ten_gods"],
-        " ".join(expected_positions),
-        nullable=set(expected_positions) if three_pillar and sensitive else None,
+        " ".join(expected_pos),
+        nullable=set(expected_pos) if three_pillar and sensitive else None,
     )
     if three_pillar:
         profile = _keys(
@@ -602,11 +542,14 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
             "boundary_ambiguous",
         }:
             raise ValueError("时辰未知三柱模式 assessment_status 须如实标注未定状态")
-        if (
-            r["favorable_elements"] is not None
-            or profile.get("useful_elements") is not None
-            or profile.get("avoid_elements") is not None
-            or profile.get("dominant_structure") is not None
+        if any(
+            v is not None
+            for v in (
+                r["favorable_elements"],
+                profile.get("useful_elements"),
+                profile.get("avoid_elements"),
+                profile.get("dominant_structure"),
+            )
         ):
             raise ValueError("时辰未知三柱模式不得输出已定喜用神或全局主格裁定")
     else:
@@ -641,11 +584,30 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
     _calendar(r["calendar_context"])
 
 
-class CompareBaziSourcesOutput(ProjectedOutput):
+class _BaziEnvelope(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    analysis_type: str | None = None
+
+
+class _BaziTimingShell(_BaziEnvelope):
+    status: str | None = None
+    birth_time_window: Object | None = None
+    birth_time_window_candidates: _CandList | None = None
+    coverage: Object | None = None
+    unavailable_fields: list[str] | None = None
+    analysis_context: AnalysisReference | None = None
+    calendar_context: CalendarContext | None = None
+    element_distribution: Object | None = None
+    person_info: PersonInfo | None = None
+
+
+class _BaziScopedTimingBase(_BaziTimingShell):
+    element_effects: Object | None = None
+
+
+class CompareBaziSourcesOutput(_BaziEnvelope):
     status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
     analysis_context: Annotated[LiteralSourceInputContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
     current_calculation: Annotated[SourceCurrentCalculation | None, FULL_FACT] = None
     four_pillars: Annotated[FourPillars | None, FULL_FACT] = None
     source_comparison: Annotated[SourceAnnotationComparison | None, FULL_FACT] = None
@@ -653,9 +615,7 @@ class CompareBaziSourcesOutput(ProjectedOutput):
     conflicts: list[EpistemicConflict] | None = None
 
 
-class _BaziUnifiedNatalBase(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_type: str | None = None
+class _BaziUnifiedNatalBase(_BaziEnvelope):
     avoid_elements: list[str] | None = None
     calendar_context: CalendarContext | None = None
     coverage: Object | None = None
@@ -678,17 +638,17 @@ class BaziBirthChartOutput(_BaziUnifiedNatalBase):
     engine: str | None = None
     time_algorithm: str | None = None
     analysis_date: str | None = None
-    birth_time_window: dict[str, OpenJsonValue] | None = None
-    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
+    birth_time_window: _JsonDict | None = None
+    birth_time_window_candidates: _CandList | None = None
     unavailable_fields: list[str] | None = None
-    three_origins: Annotated[dict[str, OpenJsonValue] | None, FULL_FACT] = None
-    taixi: dict[str, OpenJsonValue] | None = None
-    kongwang: dict[str, OpenJsonValue] | None = None
-    shensha: list[dict[str, OpenJsonValue]] | None = None
-    shensha_triggered: list[dict[str, OpenJsonValue]] | None = None
-    three_origins_shensha: list[dict[str, OpenJsonValue]] | None = None
+    three_origins: Annotated[_JsonDict | None, FULL_FACT] = None
+    taixi: _JsonDict | None = None
+    kongwang: _JsonDict | None = None
+    shensha: _CandList | None = None
+    shensha_triggered: _CandList | None = None
+    three_origins_shensha: _CandList | None = None
     analysis_calendar: CalendarContext | None = None
-    timing_overview: Annotated[dict[str, OpenJsonValue] | None, FULL_FACT] = None
+    timing_overview: Annotated[_JsonDict | None, FULL_FACT] = None
 
 
 class BaziCompatibilityOutput(ProjectedOutput):
@@ -704,10 +664,10 @@ class BaziCompatibilityOutput(ProjectedOutput):
     person_info: dict[Role, PersonInfo] | None = None
     natal_contexts: Annotated[dict[Role, PairNatalContext] | None, FULL_FACT] = None
     element_relationship: Object | None = None
-    nayin_comparison: dict[str, OpenJsonValue] | None = None
-    day_pillar_synergy: dict[str, OpenJsonValue] | None = None
-    element_complementarity: dict[str, OpenJsonValue] | None = None
-    cross_shensha: dict[str, OpenJsonValue] | None = None
+    nayin_comparison: _JsonDict | None = None
+    day_pillar_synergy: _JsonDict | None = None
+    element_complementarity: _JsonDict | None = None
+    cross_shensha: _JsonDict | None = None
     cross_chart_relations: Annotated[CrossChartRelations | None, FULL_FACT] = None
     directional_ten_gods: Annotated[
         dict[Literal["person1_to_person2", "person2_to_person1"], DirectionalTenGods]
@@ -716,28 +676,17 @@ class BaziCompatibilityOutput(ProjectedOutput):
     ] = None
 
 
-class BaziTimingOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    status: str | None = None
-    birth_time_window: Object | None = None
-    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
-    unavailable_fields: list[str] | None = None
+class BaziTimingOutput(_BaziTimingShell):
     analysis_calendar: Object | None = None
-    analysis_context: AnalysisReference | None = None
-    analysis_type: str | None = None
     birth_time_sensitivity: BirthTimeSensitivity | None = None
-    calendar_context: CalendarContext | None = None
     combined_effects: Object | None = None
-    coverage: Object | None = None
     dayun: Annotated[Object | list[JsonValue] | None, FULL_FACT] = None
-    element_distribution: Object | None = None
     four_pillars: Annotated[FourPillars | None, FULL_FACT] = None
     interaction_analysis: Annotated[TimingInteractions | None, FULL_FACT] = None
     liunian: Annotated[Object | None, FULL_FACT] = None
     liuri: Object | None = None
     liushi: Object | None = None
     liuyue: Object | None = None
-    person_info: PersonInfo | None = None
 
 
 class DayunAgeRange(PartialOutput):
@@ -745,34 +694,30 @@ class DayunAgeRange(PartialOutput):
     end: float | None = None
 
 
-class DayunTimelineItem(PartialOutput):
-    period: int | None = None
+class _TimelineCoreBase(PartialOutput):
+    start: str | None = None
+    end: str | None = None
     pillar: str | None = None
     stem: str | None = None
     branch: str | None = None
     stem_ten_god: str | None = None
     nayin: str | None = None
+
+
+class DayunTimelineItem(_TimelineCoreBase):
+    period: int | None = None
     age_range: DayunAgeRange | None = None
-    start: str | None = None
-    end: str | None = None
 
 
-class BaziTimelineItemBase(PartialOutput):
+class BaziTimelineItemBase(_TimelineCoreBase):
     """Canonical core envelope shared across yearly, monthly, daily, and hourly BaZi timelines."""
 
     order: int | None = None
-    start: str | None = None
-    end: str | None = None
-    pillar: str | None = None
-    stem: str | None = None
-    branch: str | None = None
     element: str | None = None
-    nayin: str | None = None
-    stem_ten_god: str | None = None
     overall_effect: str | None = None
-    element_effects: dict[str, OpenJsonValue] | None = None
-    natal_relations: list[dict[str, OpenJsonValue]] | None = None
-    shensha: list[dict[str, OpenJsonValue]] | None = None
+    element_effects: _JsonDict | None = None
+    natal_relations: _CandList | None = None
+    shensha: _CandList | None = None
 
 
 class BaziYearlyTimelineItem(BaziTimelineItemBase):
@@ -780,7 +725,7 @@ class BaziYearlyTimelineItem(BaziTimelineItemBase):
     year_boundary_policy: str | None = None
     year_boundary_basis: str | None = None
     solar_year_window: dict[str, str] | None = None
-    hidden_stems: list[dict[str, OpenJsonValue]] | None = None
+    hidden_stems: _CandList | None = None
 
 
 class BaziMonthlyTimelineItem(BaziTimelineItemBase):
@@ -788,9 +733,9 @@ class BaziMonthlyTimelineItem(BaziTimelineItemBase):
     liunian_pillar: str | None = None
     start_term: str | None = None
     end_term: str | None = None
-    solar_term_window: dict[str, OpenJsonValue] | None = None
-    interactions: dict[str, OpenJsonValue] | None = None
-    intra_month_transitions: list[dict[str, OpenJsonValue]] | None = None
+    solar_term_window: _JsonDict | None = None
+    interactions: _JsonDict | None = None
+    intra_month_transitions: _CandList | None = None
 
 
 class BaziDailyTimelineItem(BaziTimelineItemBase):
@@ -803,124 +748,54 @@ class BaziHourlyTimelineItem(BaziTimelineItemBase):
     analysis_datetime: str | None = None
     hour: int | None = None
     shichen: str | None = None
-    hidden_stems: list[dict[str, OpenJsonValue]] | None = None
+    hidden_stems: _CandList | None = None
 
 
-class BaziLuckCyclesOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    status: str | None = None
-    birth_time_window: Object | None = None
-    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
-    coverage: Object | None = None
-    unavailable_fields: list[str] | None = None
+class BaziLuckCyclesOutput(_BaziScopedTimingBase):
     dayun_boundary_ranges: list[Object] | None = None
-    analysis_context: AnalysisReference | None = None
-    analysis_type: str | None = None
     birth_time_sensitivity: BirthTimeSensitivity | None = None
-    calendar_context: CalendarContext | None = None
     dayun: Annotated[Object | list[JsonValue] | None, FULL_FACT] = None
     dayun_timeline: list[DayunTimelineItem] | None = None
-    element_distribution: Object | None = None
-    element_effects: Object | None = None
-    person_info: PersonInfo | None = None
     timing_context: Object | None = None
 
 
-class BaziYearlyTimingOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    status: str | None = None
-    birth_time_window: Object | None = None
-    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
-    coverage: Object | None = None
-    unavailable_fields: list[str] | None = None
-    analysis_context: AnalysisReference | None = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
-    element_distribution: Object | None = None
-    element_effects: Object | None = None
+class BaziYearlyTimingOutput(_BaziScopedTimingBase):
     liunian: Annotated[Object | None, FULL_FACT] = None
-    person_info: PersonInfo | None = None
     yearly_timeline: list[BaziYearlyTimelineItem] | None = None
 
 
-class BaziMonthlyTimingOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    status: str | None = None
-    birth_time_window: Object | None = None
-    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
-    unavailable_fields: list[str] | None = None
+class BaziMonthlyTimingOutput(_BaziScopedTimingBase):
     analysis_calendar: Object | None = None
-    analysis_context: AnalysisReference | None = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
     combined_effects: Object | None = None
-    coverage: Object | None = None
-    element_distribution: Object | None = None
-    element_effects: Object | None = None
     liunian: Object | None = None
     liuyue: Annotated[Object | None, FULL_FACT] = None
     monthly_timeline: list[BaziMonthlyTimelineItem] | None = None
-    person_info: PersonInfo | None = None
     timeline_sampling: Object | None = None
 
 
-class BaziDailyTimingOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    status: str | None = None
-    birth_time_window: Object | None = None
-    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
-    coverage: Object | None = None
-    unavailable_fields: list[str] | None = None
+class BaziDailyTimingOutput(_BaziScopedTimingBase):
     analysis_calendar: Object | None = None
-    analysis_context: AnalysisReference | None = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
     daily_timeline: list[BaziDailyTimelineItem] | None = None
-    element_distribution: Object | None = None
-    element_effects: Object | None = None
     liuri: Annotated[Object | None, FULL_FACT] = None
-    person_info: PersonInfo | None = None
 
 
-class BaziHourlyTimingOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    status: str | None = None
-    birth_time_window: Object | None = None
-    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
-    coverage: Object | None = None
-    unavailable_fields: list[str] | None = None
+class BaziHourlyTimingOutput(_BaziScopedTimingBase):
     analysis_calendar: Object | None = None
-    analysis_context: AnalysisReference | None = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
-    element_distribution: Object | None = None
-    element_effects: Object | None = None
     hourly_timeline: list[BaziHourlyTimelineItem] | None = None
     liushi: Annotated[Object | None, FULL_FACT] = None
-    person_info: PersonInfo | None = None
 
 
-class BaziTimingUnifiedOutput(ProjectedOutput):
+class BaziTimingUnifiedOutput(_BaziScopedTimingBase):
     """Superset envelope across all bazi_timing scopes."""
 
-    run_metadata: RunMetadata | None = None
-    status: str | None = None
-    birth_time_window: Object | None = None
-    birth_time_window_candidates: list[dict[str, OpenJsonValue]] | None = None
     dayun_boundary_ranges: list[Object] | None = None
     analysis_calendar: Object | None = None
     analysis_context: Annotated[AnalysisReference | None, FULL_FACT] = None
-    analysis_type: str | None = None
     birth_time_sensitivity: BirthTimeSensitivity | None = None
-    calendar_context: CalendarContext | None = None
     combined_effects: Object | None = None
-    coverage: Object | None = None
-    unavailable_fields: list[str] | None = None
     dayun: Object | list[JsonValue] | None = None
     dayun_timeline: list[DayunTimelineItem] | None = None
     timing_context: Object | None = None
-    element_distribution: Object | None = None
-    element_effects: Object | None = None
     four_pillars: FourPillars | None = None
     interaction_analysis: TimingInteractions | None = None
     liunian: Object | None = None
@@ -932,7 +807,6 @@ class BaziTimingUnifiedOutput(ProjectedOutput):
     daily_timeline: list[BaziDailyTimelineItem] | None = None
     liushi: Object | None = None
     hourly_timeline: list[BaziHourlyTimelineItem] | None = None
-    person_info: PersonInfo | None = None
 
 
 BAZI_TIMING_SCOPE_OUTPUT_MODELS: dict[str, type[ProjectedOutput]] = {
@@ -945,36 +819,34 @@ BAZI_TIMING_SCOPE_OUTPUT_MODELS: dict[str, type[ProjectedOutput]] = {
 }
 
 
-class SolarTermTimelineOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
+class SolarTermTimelineOutput(_BaziEnvelope):
     analysis_context: AnalysisReference | None = None
-    analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     jieqi_timeline: Annotated[list[JsonValue] | None, FULL_FACT] = None
     person_info: PersonInfo | None = None
     solar_terms: list[SolarTerm] | None = None
 
 
-class SolarTermsAnalysisContext(PartialOutput):
+class _GeoYearContext(PartialOutput):
     analysis_year: int | None = None
-    year: int | str | None = None
     timezone: str | None = None
     latitude: float | None = None
     longitude: float | None = None
+
+
+class SolarTermsAnalysisContext(_GeoYearContext):
+    year: int | str | None = None
     requested_jieqis: list[str] | None = None
 
 
-class SolarTermsForYearOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
+class SolarTermsForYearOutput(_BaziEnvelope):
     analysis_context: Annotated[SolarTermsAnalysisContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
     solar_terms: list[SolarTerm] | None = None
     year: int | str | None = None
     warnings: list[str] | None = None
 
 
-class LunarCalendarAnalysisContext(PartialOutput):
-    analysis_year: int | None = None
+class LunarCalendarAnalysisContext(_GeoYearContext):
     analysis_month: int | None = None
     analysis_day: int | None = None
     analysis_hour: int | None = None
@@ -983,18 +855,13 @@ class LunarCalendarAnalysisContext(PartialOutput):
     time: str | None = None
     input_datetime: str | None = None
     corrected_datetime: str | None = None
-    timezone: str | None = None
-    latitude: float | None = None
-    longitude: float | None = None
     use_true_solar_time: bool | None = None
     time_algorithm: str | None = None
     total_correction_minutes: float | None = None
 
 
-class LunarCalendarTimeOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
+class LunarCalendarTimeOutput(_BaziEnvelope):
     analysis_context: LunarCalendarAnalysisContext | None = None
-    analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     day: str | None = None
     day_ganzhi: str | None = None
@@ -1112,9 +979,7 @@ class ZodiacCoverage(PartialOutput):
     person2_lichun_boundary_time_sensitive: bool | None = None
 
 
-class ChineseZodiacOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_type: str | None = None
+class ChineseZodiacOutput(_BaziEnvelope):
     status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
     birth_date: str | None = None
     birth_timezone: str | None = None

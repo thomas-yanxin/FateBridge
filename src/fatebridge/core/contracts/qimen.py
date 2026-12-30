@@ -20,6 +20,14 @@ from fatebridge.core.contracts.common import (
 from fatebridge.core.receipt_models import Object, RunMetadata
 
 
+class _QimenSlot(PartialOutput):
+    content_palace: str | None = None
+    content_trigram: str | None = None
+    trigram: str | None = None
+    door: str | None = None
+    star: str | None = None
+
+
 class QimenCalendarPolicy(AuditOutput):
     timezone: str | None = None
     timezone_rules: Object | None = None
@@ -63,7 +71,7 @@ class QimenHexagram(PartialOutput):
     name: str | None = None
 
 
-class QimenPalace(PartialOutput):
+class QimenPalace(_QimenSlot):
     god_sequence_index: int | None = None
     index: Annotated[int | None, FULL_FACT] = None
     direction: str | None = None
@@ -74,10 +82,6 @@ class QimenPalace(PartialOutput):
     hidden_stem: str | None = None
     hosted_stars: list[str] | None = None
     name: str | None = None
-    content_palace: str | None = None
-    content_trigram: str | None = None
-    trigram: str | None = None
-    door: str | None = None
     door_hexagram: QimenHexagram | None = None
     door_palace_relation: str | None = None
     door_pressure: bool | None = None
@@ -94,17 +98,11 @@ class QimenPalace(PartialOutput):
     earth_stem: str | None = None
     heaven_stem: str | None = None
     god: str | None = None
-    star: str | None = None
 
 
-class QimenLeader(PartialOutput):
+class QimenLeader(_QimenSlot):
     code: str | None = None
-    content_palace: str | None = None
-    content_trigram: str | None = None
     palace: str | None = None
-    trigram: str | None = None
-    star: str | None = None
-    door: str | None = None
 
 
 class Qimen(PartialOutput):

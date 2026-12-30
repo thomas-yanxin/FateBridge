@@ -1,0 +1,293 @@
+{
+  "row_specs": [
+    [
+      "e01",
+      "essential",
+      5,
+      "own_domicile_or_mutual_domicile_reception"
+    ],
+    [
+      "e02",
+      "essential",
+      4,
+      "own_exaltation_or_mutual_exaltation_reception"
+    ],
+    [
+      "e03",
+      "essential",
+      3,
+      "own_triplicity"
+    ],
+    [
+      "e04",
+      "essential",
+      2,
+      "own_term"
+    ],
+    [
+      "e05",
+      "essential",
+      1,
+      "own_face"
+    ],
+    [
+      "e06",
+      "essential",
+      -5,
+      "detriment"
+    ],
+    [
+      "e07",
+      "essential",
+      -4,
+      "fall"
+    ],
+    [
+      "e08",
+      "essential",
+      -5,
+      "peregrine"
+    ],
+    [
+      "f01",
+      "accidental",
+      5,
+      "house_1_or_10"
+    ],
+    [
+      "f02",
+      "accidental",
+      4,
+      "house_7_4_or_11"
+    ],
+    [
+      "f03",
+      "accidental",
+      3,
+      "house_2_or_5"
+    ],
+    [
+      "f04",
+      "accidental",
+      2,
+      "house_9"
+    ],
+    [
+      "f05",
+      "accidental",
+      1,
+      "house_3"
+    ],
+    [
+      "f06",
+      "accidental",
+      4,
+      "direct_except_sun_and_moon"
+    ],
+    [
+      "f07",
+      "accidental",
+      2,
+      "swift_daily_motion"
+    ],
+    [
+      "f08",
+      "accidental",
+      2,
+      "superiors_oriental"
+    ],
+    [
+      "f09",
+      "accidental",
+      2,
+      "mercury_venus_occidental"
+    ],
+    [
+      "f10",
+      "accidental",
+      2,
+      "moon_increasing_or_occidental"
+    ],
+    [
+      "f11",
+      "accidental",
+      5,
+      "free_from_combustion_and_beams"
+    ],
+    [
+      "f12",
+      "accidental",
+      5,
+      "cazimi"
+    ],
+    [
+      "f13",
+      "accidental",
+      5,
+      "partile_conjunction_jupiter_or_venus"
+    ],
+    [
+      "f14",
+      "accidental",
+      4,
+      "partile_conjunction_north_node"
+    ],
+    [
+      "f15",
+      "accidental",
+      4,
+      "partile_trine_jupiter_or_venus"
+    ],
+    [
+      "f16",
+      "accidental",
+      3,
+      "partile_sextile_jupiter_or_venus"
+    ],
+    [
+      "f17",
+      "accidental",
+      6,
+      "regulus_within_six_degrees"
+    ],
+    [
+      "f18",
+      "accidental",
+      5,
+      "spica_within_five_degrees"
+    ],
+    [
+      "d01",
+      "accidental",
+      -5,
+      "house_12"
+    ],
+    [
+      "d02",
+      "accidental",
+      -2,
+      "house_8_or_6"
+    ],
+    [
+      "d03",
+      "accidental",
+      -5,
+      "retrograde"
+    ],
+    [
+      "d04",
+      "accidental",
+      -2,
+      "slow_daily_motion"
+    ],
+    [
+      "d05",
+      "accidental",
+      -2,
+      "superiors_occidental"
+    ],
+    [
+      "d06",
+      "accidental",
+      -2,
+      "mercury_venus_oriental"
+    ],
+    [
+      "d07",
+      "accidental",
+      -2,
+      "moon_decreasing"
+    ],
+    [
+      "d08",
+      "accidental",
+      -5,
+      "combust"
+    ],
+    [
+      "d09",
+      "accidental",
+      -4,
+      "under_beams"
+    ],
+    [
+      "d10",
+      "accidental",
+      -5,
+      "partile_conjunction_saturn_or_mars"
+    ],
+    [
+      "d11",
+      "accidental",
+      -4,
+      "partile_conjunction_south_node"
+    ],
+    [
+      "d12",
+      "accidental",
+      -5,
+      "bodily_besieged_saturn_mars"
+    ],
+    [
+      "d13",
+      "accidental",
+      -4,
+      "partile_opposition_saturn_or_mars"
+    ],
+    [
+      "d14",
+      "accidental",
+      -3,
+      "partile_square_saturn_or_mars"
+    ],
+    [
+      "d15",
+      "accidental",
+      -5,
+      "algol_within_five_degrees"
+    ]
+  ],
+  "row_labels_zh": {
+    "e01": "本垣或本垣互纳",
+    "e02": "擢升或擢升互纳",
+    "e03": "本三分",
+    "e04": "本界",
+    "e05": "本十度面",
+    "e06": "失势（本垣对宫）",
+    "e07": "落陷",
+    "e08": "游离（无本质尊贵）",
+    "f01": "计分归第一或第十宫",
+    "f02": "计分归第七、第四或第十一宫",
+    "f03": "计分归第二或第五宫",
+    "f04": "计分归第九宫",
+    "f05": "计分归第三宫",
+    "f06": "顺行（日月不计此项）",
+    "f07": "24小时位移快于原书中运动",
+    "f08": "土木火对日东方黄经阶段",
+    "f09": "金水对日西方黄经阶段",
+    "f10": "月亮处于日月黄经朔至望段",
+    "f11": "脱离日灼与日光束",
+    "f12": "日心（Cazimi）",
+    "f13": "与木或金黄经精确合相",
+    "f14": "与北交点黄经精确合相",
+    "f15": "与木或金黄经精确三分相",
+    "f16": "与木或金黄经精确六分相",
+    "f17": "与轩辕十四黄经相距六度内",
+    "f18": "与角宿一黄经相距五度内",
+    "d01": "计分归第十二宫",
+    "d02": "计分归第八或第六宫",
+    "d03": "逆行",
+    "d04": "24小时位移慢于原书中运动",
+    "d05": "土木火对日西方黄经阶段",
+    "d06": "金水对日东方黄经阶段",
+    "d07": "月亮处于日月黄经望至朔段",
+    "d08": "日灼",
+    "d09": "日光束下",
+    "d10": "与土或火黄经精确合相",
+    "d11": "与南交点黄经精确合相",
+    "d12": "位于土火两体黄经短弧之间",
+    "d13": "与土或火黄经精确对分相",
+    "d14": "与土或火黄经精确四分相",
+    "d15": "与大陵五黄经相距五度内"
+  }
+}

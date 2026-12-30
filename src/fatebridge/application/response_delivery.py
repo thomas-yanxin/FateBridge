@@ -1,6 +1,5 @@
 """Prepare shared output before transport-specific JSON serialization."""
 
-import difflib
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import cast
 
@@ -10,6 +9,7 @@ from fatebridge.application.examples import evidence_views
 from fatebridge.application.projection import (
     _apply_projection,
     _merge_selection_nodes,
+    _unknown_path_constraints,
     apply_selection,
     build_selection_tree,
     expand_field_views,
@@ -230,6 +230,141 @@ def _slim_run_metadata(
     return {**payload, "run_metadata": cleaned}
 
 
+def _receipt_flags(
+    include_audit: bool,
+    unomit_patterns: Sequence[str],
+    expanded_fields: Sequence[str] = (),
+) -> tuple[bool, tuple[str, ...]]:
+    include_receipt = (
+        include_audit
+        or ("run_metadata" in unomit_patterns)
+        or ("run_metadata.*" in unomit_patterns)
+    )
+    extra_receipt_keys = tuple(
+        dict.fromkeys(
+            [
+                *(
+                    path.removeprefix("run_metadata.")
+                    for path in unomit_patterns
+                    if path.startswith("run_metadata.")
+                ),
+                *(
+                    field.removeprefix("run_metadata.")
+                    for field in expanded_fields
+                    if field.startswith("run_metadata.")
+                ),
+            ]
+        )
+    )
+    return include_receipt, extra_receipt_keys
+
+
+def _deliver_projected_response(
+    payload: dict[str, JsonValue],
+    field_items: list[str],
+    *,
+    spec: ToolSpec | None,
+    views: Mapping[str, Mapping[str, object]] | None,
+    omit_patterns: tuple[str, ...],
+    output_model: type[BaseModel] | None,
+    unomit_patterns: list[str],
+    include_audit: bool,
+    wants_audit_projection: bool,
+    suppress_default_metadata_keys: Collection[str],
+    extra_next_tools: list[str] | None,
+) -> dict[str, JsonValue]:
+    issues = projection_issues(
+        payload,
+        field_items,
+        views=views,
+        default_omit=omit_patterns,
+        output_model=output_model,
+    )
+    if issues:
+        raise ParameterError("输出字段投影无效", issues)
+    expanded_fields = expand_field_views(field_items, payload=payload, views=views)
+    domain_payload = {k: v for k, v in payload.items() if k != "run_metadata"}
+    audit_schema = (
+        schema_audit_paths(output_model)
+        if wants_audit_projection or not include_audit
+        else ()
+    )
+    projected = _apply_projection(
+        domain_payload,
+        expanded_fields,
+        audit_schema=audit_schema if wants_audit_projection else None,
+    )
+    if not include_audit:
+        projected, _ = prune_audit_fields(
+            projected,
+            schema_paths=audit_schema,
+            include_paths=[*unomit_patterns, *expanded_fields],
+        )
+
+    tree = build_selection_tree(expanded_fields)
+    explicit_meta_node = tree.get("run_metadata")
+    wildcard_node = tree.get("*")
+    wildcard_sub_node = wildcard_node if isinstance(wildcard_node, dict) else None
+    meta_selection = (
+        _merge_selection_nodes(explicit_meta_node, wildcard_sub_node)
+        if explicit_meta_node is not None or wildcard_sub_node is not None
+        else None
+    )
+    include_receipt, extra_receipt_keys = _receipt_flags(
+        include_audit, unomit_patterns, expanded_fields
+    )
+    raw_meta = payload.get("run_metadata")
+    if isinstance(raw_meta, dict):
+        baseline_meta, _ = _build_slim_run_metadata(
+            raw_meta,
+            include_receipt=include_receipt,
+            extra_receipt_keys=extra_receipt_keys,
+            suppress_default_metadata_keys=(
+                *suppress_default_metadata_keys,
+                "epistemic_class",
+            ),
+        )
+        selected_meta: dict[str, JsonValue] = {}
+        if meta_selection is True or (
+            isinstance(meta_selection, dict) and meta_selection.get("*") is True
+        ):
+            selected_meta, _ = _build_slim_run_metadata(raw_meta, include_receipt=True)
+        elif meta_selection is not None:
+            picked = apply_selection(raw_meta, meta_selection)
+            if isinstance(picked, dict):
+                selected_meta = picked
+        meta_out: dict[str, JsonValue] = {**baseline_meta, **selected_meta}
+    else:
+        meta_out = {}
+
+    raw_status = payload.get("status")
+    if (
+        isinstance(raw_status, str)
+        and raw_status in NON_COMPLETE_RESULT_STATUSES
+        and "status" not in projected
+    ):
+        meta_out["result_status"] = raw_status
+    raw_conflicts = payload.get("conflicts")
+    if (
+        isinstance(raw_conflicts, list)
+        and raw_conflicts
+        and "conflicts" not in projected
+    ):
+        meta_out["has_conflicts"] = True
+    raw_unavailable = payload.get("unavailable_fields")
+    if (
+        isinstance(raw_unavailable, list)
+        and raw_unavailable
+        and "unavailable_fields" not in projected
+    ):
+        meta_out["unavailable_fields"] = cast(JsonValue, list(raw_unavailable))
+    if extra_next_tools:
+        meta_out["next_tools"] = cast(JsonValue, extra_next_tools)
+    if meta_out:
+        projected = {**projected, "run_metadata": meta_out}
+    return projected
+
+
 def deliver_response(
     payload: dict[str, JsonValue],
     *,
@@ -241,9 +376,9 @@ def deliver_response(
     suppress_default_metadata_keys: Collection[str] = (),
 ) -> dict[str, JsonValue]:
     """Deliver isomorphic canonical output with default_omit/audit pruning, composable include, and fields projection."""
+    include_items = list(dict.fromkeys(include)) if include else []
+    field_items = list(dict.fromkeys(fields)) if fields else []
     if failed:
-        include_items = list(dict.fromkeys(include)) if include else []
-        field_items = list(dict.fromkeys(fields)) if fields else []
         include_audit_requested = (
             "*" in include_items
             or AUDIT_VIEW_NAME in include_items
@@ -262,9 +397,6 @@ def deliver_response(
         else None
     )
     omit_patterns = spec.effective_omit_paths(request) if spec is not None else ()
-    include_items = list(dict.fromkeys(include)) if include else []
-    field_items = list(dict.fromkeys(fields)) if fields else []
-
     include_audit = ("*" in include_items) or (AUDIT_VIEW_NAME in include_items)
     unomit_patterns: list[str] = []
     if spec is not None and spec.omit_views:
@@ -306,131 +438,31 @@ def deliver_response(
 
     extra_next_tools = _partial_unknown_time_next_tools(spec, payload, request)
     if requested_audit_only:
-        audit_schema = schema_audit_paths(output_model)
-        projected = extract_audit_fields(payload, schema_paths=audit_schema)
+        projected = extract_audit_fields(
+            payload, schema_paths=schema_audit_paths(output_model)
+        )
         raw_meta = payload.get("run_metadata")
         if isinstance(raw_meta, dict):
             projected["run_metadata"] = raw_meta
             projected = _slim_run_metadata(
-                projected,
-                include_receipt=True,
-                include_audit=True,
+                projected, include_receipt=True, include_audit=True
             )
         return projected
 
     if field_items:
-        issues = projection_issues(
+        return _deliver_projected_response(
             payload,
             field_items,
+            spec=spec,
             views=views,
-            default_omit=omit_patterns,
+            omit_patterns=omit_patterns,
             output_model=output_model,
+            unomit_patterns=unomit_patterns,
+            include_audit=include_audit,
+            wants_audit_projection=wants_audit_projection,
+            suppress_default_metadata_keys=suppress_default_metadata_keys,
+            extra_next_tools=extra_next_tools,
         )
-        if issues:
-            raise ParameterError("输出字段投影无效", issues)
-        expanded_fields = expand_field_views(field_items, payload=payload, views=views)
-        domain_payload = {k: v for k, v in payload.items() if k != "run_metadata"}
-        audit_schema = (
-            schema_audit_paths(output_model)
-            if wants_audit_projection or not include_audit
-            else ()
-        )
-        projected = _apply_projection(
-            domain_payload,
-            expanded_fields,
-            audit_schema=audit_schema if wants_audit_projection else None,
-        )
-
-        if not include_audit:
-            projected, _ = prune_audit_fields(
-                projected,
-                schema_paths=audit_schema,
-                include_paths=[*unomit_patterns, *expanded_fields],
-            )
-
-        tree = build_selection_tree(expanded_fields)
-        explicit_meta_node = tree.get("run_metadata")
-        wildcard_node = tree.get("*")
-        wildcard_sub_node = wildcard_node if isinstance(wildcard_node, dict) else None
-        meta_selection = (
-            _merge_selection_nodes(explicit_meta_node, wildcard_sub_node)
-            if explicit_meta_node is not None or wildcard_sub_node is not None
-            else None
-        )
-
-        include_receipt = (
-            include_audit
-            or ("run_metadata" in unomit_patterns)
-            or ("run_metadata.*" in unomit_patterns)
-        )
-        extra_receipt_keys = tuple(
-            dict.fromkeys(
-                [
-                    *(
-                        path.removeprefix("run_metadata.")
-                        for path in unomit_patterns
-                        if path.startswith("run_metadata.")
-                    ),
-                    *(
-                        field.removeprefix("run_metadata.")
-                        for field in expanded_fields
-                        if field.startswith("run_metadata.")
-                    ),
-                ]
-            )
-        )
-        raw_meta = payload.get("run_metadata")
-        if isinstance(raw_meta, dict):
-            baseline_meta, _ = _build_slim_run_metadata(
-                raw_meta,
-                include_receipt=include_receipt,
-                extra_receipt_keys=extra_receipt_keys,
-                suppress_default_metadata_keys=(
-                    *suppress_default_metadata_keys,
-                    "epistemic_class",
-                ),
-            )
-            selected_meta: dict[str, JsonValue] = {}
-            if meta_selection is True or (
-                isinstance(meta_selection, dict) and meta_selection.get("*") is True
-            ):
-                selected_meta, _ = _build_slim_run_metadata(
-                    raw_meta,
-                    include_receipt=True,
-                )
-            elif meta_selection is not None:
-                picked = apply_selection(raw_meta, meta_selection)
-                if isinstance(picked, dict):
-                    selected_meta = picked
-            meta_out: dict[str, JsonValue] = {**baseline_meta, **selected_meta}
-        else:
-            meta_out = {}
-        raw_status = payload.get("status")
-        if (
-            isinstance(raw_status, str)
-            and raw_status in NON_COMPLETE_RESULT_STATUSES
-            and "status" not in projected
-        ):
-            meta_out["result_status"] = raw_status
-        raw_conflicts = payload.get("conflicts")
-        if (
-            isinstance(raw_conflicts, list)
-            and raw_conflicts
-            and "conflicts" not in projected
-        ):
-            meta_out["has_conflicts"] = True
-        raw_unavailable = payload.get("unavailable_fields")
-        if (
-            isinstance(raw_unavailable, list)
-            and raw_unavailable
-            and "unavailable_fields" not in projected
-        ):
-            meta_out["unavailable_fields"] = cast(JsonValue, list(raw_unavailable))
-        if extra_next_tools:
-            meta_out["next_tools"] = cast(JsonValue, extra_next_tools)
-        if meta_out:
-            projected = {**projected, "run_metadata": meta_out}
-        return projected
 
     if include_items and "*" in include_items:
         return _slim_run_metadata(
@@ -440,33 +472,22 @@ def deliver_response(
             extra_next_tools=extra_next_tools,
         )
 
-    if omit_patterns:
-        pruned, omitted_domain = prune_omitted_paths(
-            payload, omit_patterns, unomit_patterns
-        )
-    else:
-        pruned, omitted_domain = payload, []
-
+    pruned, omitted_domain = (
+        prune_omitted_paths(payload, omit_patterns, unomit_patterns)
+        if omit_patterns
+        else (payload, [])
+    )
     audit_fields_pruned = False
     if not include_audit:
-        audit_schema = schema_audit_paths(output_model)
         pruned, audit_fields_pruned = prune_audit_fields(
-            pruned, schema_paths=audit_schema, include_paths=tuple(unomit_patterns)
+            pruned,
+            schema_paths=schema_audit_paths(output_model),
+            include_paths=tuple(unomit_patterns),
         )
-
     omitted_views, omitted_fields = _summarize_omitted(
         spec, omitted_domain, unomit_patterns, payload=payload
     )
-    include_receipt = (
-        include_audit
-        or ("run_metadata" in unomit_patterns)
-        or ("run_metadata.*" in unomit_patterns)
-    )
-    extra_receipt_keys = tuple(
-        path.removeprefix("run_metadata.")
-        for path in unomit_patterns
-        if path.startswith("run_metadata.")
-    )
+    include_receipt, extra_receipt_keys = _receipt_flags(include_audit, unomit_patterns)
     return _slim_run_metadata(
         pruned,
         omitted_views=omitted_views,
@@ -531,6 +552,26 @@ def _path_exists_in_payload(root: Mapping[str, object], path: str) -> bool:
     return True
 
 
+def _omitted_issue(
+    path: str,
+    message: str,
+    *,
+    view: str | None = None,
+    field: str | None = None,
+) -> dict[str, object]:
+    constraints: dict[str, object] = (
+        {"omitted_view": view, "required_include": [view]}
+        if view is not None
+        else {"omitted_field": field, "required_include": [field]}
+    )
+    return {
+        "path": path,
+        "code": "omitted_in_saved_payload",
+        "message": message,
+        "constraints": constraints,
+    }
+
+
 def _omitted_saved_field_issue(
     payload: Mapping[str, object],
     path: str,
@@ -559,34 +600,22 @@ def _omitted_saved_field_issue(
         return None
     if path == AUDIT_VIEW_NAME:
         if AUDIT_VIEW_NAME in omit_view_names and AUDIT_VIEW_NAME not in payload:
-            return {
-                "path": path,
-                "code": "omitted_in_saved_payload",
-                "message": (
-                    "请求的视图 'audit' 在保存该结果时已被省略；请重新计算并添加 include=['audit']"
-                ),
-                "constraints": {
-                    "omitted_view": AUDIT_VIEW_NAME,
-                    "required_include": [AUDIT_VIEW_NAME],
-                },
-            }
+            return _omitted_issue(
+                path,
+                "请求的视图 'audit' 在保存该结果时已被省略；请重新计算并添加 include=['audit']",
+                view=AUDIT_VIEW_NAME,
+            )
         return None
     if path in omit_view_names and path not in payload:
         view_obj = spec.omit_views.get(path) if spec is not None else None
         if view_obj is None or not any(
             _path_exists_in_payload(payload, vp) for vp in view_obj.paths
         ):
-            return {
-                "path": path,
-                "code": "omitted_in_saved_payload",
-                "message": (
-                    f"请求的视图 {path!r} 在保存该结果时已被省略；请重新计算并添加 include=[{path!r}]"
-                ),
-                "constraints": {
-                    "omitted_view": path,
-                    "required_include": [path],
-                },
-            }
+            return _omitted_issue(
+                path,
+                f"请求的视图 {path!r} 在保存该结果时已被省略；请重新计算并添加 include=[{path!r}]",
+                view=path,
+            )
     if _path_exists_in_payload(payload, path):
         return None
     if spec is not None:
@@ -595,30 +624,18 @@ def _omitted_saved_field_issue(
             if view_obj is not None and any(
                 _path_matches_omit_pattern(path, vp) for vp in view_obj.paths
             ):
-                return {
-                    "path": path,
-                    "code": "omitted_in_saved_payload",
-                    "message": (
-                        f"请求字段 {path!r} 属于默认省略视图 {view_name!r}，在保存结果中不存在；请重新计算并添加 include=[{view_name!r}]"
-                    ),
-                    "constraints": {
-                        "omitted_view": view_name,
-                        "required_include": [view_name],
-                    },
-                }
+                return _omitted_issue(
+                    path,
+                    f"请求字段 {path!r} 属于默认省略视图 {view_name!r}，在保存结果中不存在；请重新计算并添加 include=[{view_name!r}]",
+                    view=view_name,
+                )
     for pat in omit_field_pats:
         if _path_matches_omit_pattern(path, pat):
-            return {
-                "path": path,
-                "code": "omitted_in_saved_payload",
-                "message": (
-                    f"请求字段 {path!r} 在保存该结果时已被省略（omitted_fields: {pat!r}）；请重新计算并显式包含该字段"
-                ),
-                "constraints": {
-                    "omitted_field": pat,
-                    "required_include": [pat],
-                },
-            }
+            return _omitted_issue(
+                path,
+                f"请求字段 {path!r} 在保存该结果时已被省略（omitted_fields: {pat!r}）；请重新计算并显式包含该字段",
+                field=pat,
+            )
     return None
 
 
@@ -665,14 +682,17 @@ def _raise_unknown_projection_path(
     path: str,
     available_pool: Iterable[str],
 ) -> None:
-    candidates = sorted(set(available_pool))[:60]
-    constraints: dict[str, object] = {"available": candidates}
-    suggestions = difflib.get_close_matches(path, candidates, n=5, cutoff=0.6)
-    if suggestions:
-        constraints["suggestions"] = suggestions
     raise ParameterError(
         "输出字段投影无效",
-        [{"path": path, "code": "unknown_projection_path", "constraints": constraints}],
+        [
+            {
+                "path": path,
+                "code": "unknown_projection_path",
+                "constraints": _unknown_path_constraints(
+                    path, available_pool, limit=60
+                ),
+            }
+        ],
     )
 
 
@@ -686,6 +706,127 @@ def _resolve_entry_spec(
     if spec is None and spec_resolver is not None:
         return spec_resolver(entry)
     return spec
+
+
+def _match_saved_token_entries(
+    pool_entries: Mapping[str, dict[str, JsonValue]],
+    field_path: str,
+    *,
+    error_path: str,
+    ok_entries: Mapping[str, dict[str, JsonValue]],
+    specs_by_key: Mapping[str, ToolSpec | None] | None,
+    spec_resolver: Callable[[Mapping[str, object]], ToolSpec | None] | None,
+    fail_fast_omitted: bool,
+) -> tuple[list[str], list[dict[str, object]], list[str]]:
+    matched: list[str] = []
+    omitted_issues: list[dict[str, object]] = []
+    unknown_available: list[str] = []
+    for cid, hydrated in pool_entries.items():
+        is_ok = cid in ok_entries
+        spec = (
+            _resolve_entry_spec(cid, hydrated, specs_by_key, spec_resolver)
+            if is_ok
+            else None
+        )
+        if is_ok:
+            om_iss = _omitted_saved_field_issue(hydrated, field_path, spec)
+            if om_iss is not None:
+                if fail_fast_omitted:
+                    raise ParameterError(
+                        "请求字段在保存结果中已被省略", [{**om_iss, "path": error_path}]
+                    )
+                omitted_issues.append(om_iss)
+                continue
+        issues = _validate_saved_entry_field(hydrated, field_path, spec)
+        if not issues:
+            matched.append(cid)
+            continue
+        issue = issues[0]
+        if issue.get("code") != "unknown_projection_path":
+            raise ParameterError(
+                "输出字段投影无效",
+                [{**issue, "path": error_path}] if error_path != field_path else issues,
+            )
+        constraints = issue.get("constraints")
+        if isinstance(constraints, dict):
+            avail = constraints.get("available")
+            if isinstance(avail, list):
+                unknown_available.extend(str(item) for item in avail)
+    return matched, omitted_issues, unknown_available
+
+
+def _resolve_dotted_call_token(
+    token: str,
+    head: str,
+    subpath: str,
+    *,
+    hydrated_entries: Mapping[str, dict[str, JsonValue]],
+    hydrated_failed: Mapping[str, dict[str, JsonValue]],
+    failed_set: set[str],
+    specs_by_key: Mapping[str, ToolSpec | None] | None,
+    spec_resolver: Callable[[Mapping[str, object]], ToolSpec | None] | None,
+) -> tuple[list[tuple[str, str]], bool]:
+    prefixed_entry = (
+        hydrated_failed.get(head) if head in failed_set else hydrated_entries.get(head)
+    )
+    prefixed_spec = (
+        _resolve_entry_spec(head, prefixed_entry, specs_by_key, spec_resolver)
+        if prefixed_entry is not None and head not in failed_set
+        else None
+    )
+    prefixed_omitted = (
+        _omitted_saved_field_issue(prefixed_entry, subpath, prefixed_spec)
+        if prefixed_entry is not None and head not in failed_set
+        else None
+    )
+    prefixed_issues = (
+        _validate_saved_entry_field(prefixed_entry, subpath, prefixed_spec)
+        if prefixed_entry is not None and prefixed_omitted is None
+        else []
+    )
+    prefixed_valid = (
+        prefixed_entry is not None and prefixed_omitted is None and not prefixed_issues
+    )
+    inner_matches = [
+        cid
+        for cid, hydrated in hydrated_entries.items()
+        if not _validate_saved_entry_field(
+            hydrated,
+            token,
+            _resolve_entry_spec(cid, hydrated, specs_by_key, spec_resolver),
+        )
+    ]
+
+    if prefixed_valid and inner_matches:
+        raise ParameterError(
+            f"字段路径 {token!r} 存在歧义：既可解释为调用 {head!r} 的字段 {subpath!r}，也可解释为跨调用内部字段 {token!r}。",
+            [
+                {
+                    "path": token,
+                    "code": "ambiguous_projection_path",
+                    "constraints": {
+                        "call_id": head,
+                        "hint": f"请使用位置参数 `fatebridge read <file> {head} --fields {subpath}` 或 `--fields '*.{token}'` 消除歧义。",
+                    },
+                }
+            ],
+        )
+    if prefixed_omitted is not None and not inner_matches:
+        raise ParameterError(
+            "请求字段在保存结果中已被省略", [{**prefixed_omitted, "path": token}]
+        )
+    if prefixed_valid:
+        return [(head, subpath)], False
+    if inner_matches:
+        return [(cid, token) for cid in inner_matches], True
+    if prefixed_entry is not None:
+        first_issue = (
+            prefixed_issues[0]
+            if prefixed_issues
+            else {"code": "unknown_projection_path"}
+        )
+        raise ParameterError("输出字段投影无效", [{**first_issue, "path": token}])
+    return [], False
 
 
 def deliver_saved_multi_call(
@@ -731,9 +872,7 @@ def deliver_saved_multi_call(
     for token in dict.fromkeys(fields):
         if token == "*":
             has_unprefixed = True
-            for cid in hydrated_entries:
-                per_call_fields.setdefault(cid, []).append("*")
-            for cid in hydrated_failed:
+            for cid in (*hydrated_entries, *hydrated_failed):
                 per_call_fields.setdefault(cid, []).append("*")
             continue
         if token.startswith("*."):
@@ -743,30 +882,19 @@ def deliver_saved_multi_call(
                     "输出字段投影无效",
                     [{"path": token, "code": "invalid_projection_path"}],
                 )
-            matched_any = False
-            unknown_available: list[str] = []
-            for cid, hydrated in hydrated_entries.items():
-                spec = _resolve_entry_spec(cid, hydrated, specs_by_key, spec_resolver)
-                om_iss = _omitted_saved_field_issue(hydrated, subpath, spec)
-                if om_iss is not None:
-                    raise ParameterError(
-                        "请求字段在保存结果中已被省略", [{**om_iss, "path": token}]
-                    )
-                issues = _validate_saved_entry_field(hydrated, subpath, spec)
-                if not issues:
-                    per_call_fields.setdefault(cid, []).append(subpath)
-                    matched_any = True
-                    continue
-                issue = issues[0]
-                if issue.get("code") != "unknown_projection_path":
-                    raise ParameterError("输出字段投影无效", [{**issue, "path": token}])
-                constraints = issue.get("constraints")
-                if isinstance(constraints, dict):
-                    avail = constraints.get("available")
-                    if isinstance(avail, list):
-                        unknown_available.extend(str(item) for item in avail)
-            if not matched_any:
+            matched, _, unknown_available = _match_saved_token_entries(
+                hydrated_entries,
+                subpath,
+                error_path=token,
+                ok_entries=hydrated_entries,
+                specs_by_key=specs_by_key,
+                spec_resolver=spec_resolver,
+                fail_fast_omitted=True,
+            )
+            if not matched:
                 _raise_unknown_projection_path(token, unknown_available)
+            for cid in matched:
+                per_call_fields.setdefault(cid, []).append(subpath)
             continue
 
         if "." in token:
@@ -777,131 +905,38 @@ def deliver_saved_multi_call(
                     [{"path": token, "code": "invalid_projection_path"}],
                 )
             if head in target:
-                prefixed_valid = False
-                prefixed_omitted: dict[str, object] | None = None
-                if head in failed_set:
-                    raw_f = hydrated_failed.get(head)
-                    if raw_f is not None:
-                        prefixed_valid = not _validate_saved_entry_field(
-                            raw_f, subpath, None
-                        )
-                elif head in hydrated_entries:
-                    h_entry = hydrated_entries[head]
-                    h_spec = _resolve_entry_spec(
-                        head, h_entry, specs_by_key, spec_resolver
-                    )
-                    prefixed_omitted = _omitted_saved_field_issue(
-                        h_entry, subpath, h_spec
-                    )
-                    prefixed_valid = prefixed_omitted is None and not (
-                        _validate_saved_entry_field(h_entry, subpath, h_spec)
-                    )
-
-                inner_matches: list[str] = []
-                for cid, hydrated in hydrated_entries.items():
-                    spec = _resolve_entry_spec(
-                        cid, hydrated, specs_by_key, spec_resolver
-                    )
-                    if not _validate_saved_entry_field(hydrated, token, spec):
-                        inner_matches.append(cid)
-
-                if prefixed_valid and inner_matches:
-                    raise ParameterError(
-                        f"字段路径 {token!r} 存在歧义：既可解释为调用 {head!r} 的字段 {subpath!r}，也可解释为跨调用内部字段 {token!r}。",
-                        [
-                            {
-                                "path": token,
-                                "code": "ambiguous_projection_path",
-                                "constraints": {
-                                    "call_id": head,
-                                    "hint": f"请使用位置参数 `fatebridge read <file> {head} --fields {subpath}` 或 `--fields '*.{token}'` 消除歧义。",
-                                },
-                            }
-                        ],
-                    )
-                if prefixed_omitted is not None and not inner_matches:
-                    raise ParameterError(
-                        "请求字段在保存结果中已被省略",
-                        [{**prefixed_omitted, "path": token}],
-                    )
-                if prefixed_valid:
-                    per_call_fields.setdefault(head, []).append(subpath)
+                assignments, used_unprefixed = _resolve_dotted_call_token(
+                    token,
+                    head,
+                    subpath,
+                    hydrated_entries=hydrated_entries,
+                    hydrated_failed=hydrated_failed,
+                    failed_set=failed_set,
+                    specs_by_key=specs_by_key,
+                    spec_resolver=spec_resolver,
+                )
+                has_unprefixed = has_unprefixed or used_unprefixed
+                for cid, routed in assignments:
+                    per_call_fields.setdefault(cid, []).append(routed)
+                if assignments:
                     continue
-                if inner_matches:
-                    has_unprefixed = True
-                    for cid in inner_matches:
-                        per_call_fields.setdefault(cid, []).append(token)
-                    continue
-                if head in hydrated_entries:
-                    h_entry = hydrated_entries[head]
-                    h_spec = _resolve_entry_spec(
-                        head, h_entry, specs_by_key, spec_resolver
-                    )
-                    issues = _validate_saved_entry_field(h_entry, subpath, h_spec)
-                    raise ParameterError(
-                        "输出字段投影无效",
-                        [
-                            {
-                                **(
-                                    issues[0]
-                                    if issues
-                                    else {"code": "unknown_projection_path"}
-                                ),
-                                "path": token,
-                            }
-                        ],
-                    )
-                if head in hydrated_failed:
-                    issues = _validate_saved_entry_field(
-                        hydrated_failed[head], subpath, None
-                    )
-                    raise ParameterError(
-                        "输出字段投影无效",
-                        [
-                            {
-                                **(
-                                    issues[0]
-                                    if issues
-                                    else {"code": "unknown_projection_path"}
-                                ),
-                                "path": token,
-                            }
-                        ],
-                    )
 
         has_unprefixed = True
-        matched_any = False
-        omitted_issues: list[dict[str, object]] = []
-        unknown_available = []
-        pool_entries = hydrated_entries if hydrated_entries else hydrated_failed
-        for cid, hydrated in pool_entries.items():
-            spec = (
-                _resolve_entry_spec(cid, hydrated, specs_by_key, spec_resolver)
-                if cid in hydrated_entries
-                else None
-            )
-            if cid in hydrated_entries:
-                om_iss = _omitted_saved_field_issue(hydrated, token, spec)
-                if om_iss is not None:
-                    omitted_issues.append(om_iss)
-                    continue
-            issues = _validate_saved_entry_field(hydrated, token, spec)
-            if not issues:
-                per_call_fields.setdefault(cid, []).append(token)
-                matched_any = True
-                continue
-            issue = issues[0]
-            if issue.get("code") != "unknown_projection_path":
-                raise ParameterError("输出字段投影无效", issues)
-            constraints = issue.get("constraints")
-            if isinstance(constraints, dict):
-                avail = constraints.get("available")
-                if isinstance(avail, list):
-                    unknown_available.extend(str(item) for item in avail)
-        if not matched_any:
+        matched, omitted_issues, unknown_available = _match_saved_token_entries(
+            hydrated_entries if hydrated_entries else hydrated_failed,
+            token,
+            error_path=token,
+            ok_entries=hydrated_entries,
+            specs_by_key=specs_by_key,
+            spec_resolver=spec_resolver,
+            fail_fast_omitted=False,
+        )
+        if not matched:
             if omitted_issues:
                 raise ParameterError("请求字段在保存结果中已被省略", omitted_issues)
             _raise_unknown_projection_path(token, unknown_available)
+        for cid in matched:
+            per_call_fields.setdefault(cid, []).append(token)
 
     projected: dict[str, object] = {}
     for cid, raw_entry in target.items():

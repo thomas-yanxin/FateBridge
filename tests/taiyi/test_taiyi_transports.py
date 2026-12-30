@@ -13,6 +13,7 @@ from fatebridge.application.examples import (
     example_input,
 )
 from fatebridge.application.execution import run_tool
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run
 from fatebridge.core.metaphysics.seed import build_analysis_seed
 from fatebridge.core.metaphysics.taiyi import (
@@ -23,7 +24,6 @@ from fatebridge.core.metaphysics.taiyi import (
     yearly_core,
 )
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import SPECS, call_calculation
 
 

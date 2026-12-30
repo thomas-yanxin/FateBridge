@@ -6,7 +6,15 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from fatebridge.core.contracts.astro import ChartHouse
+from fatebridge.core.contracts.astro import (
+    ChartHouse,
+    _AspectOrb,
+    _AspectPair,
+    _HouseLabel,
+    _NamedId,
+    _SignPair,
+    _StatusUnavailable,
+)
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
     FULL_FACT,
@@ -15,20 +23,97 @@ from fatebridge.core.contracts.base import (
     PartialOutput,
     ProjectedOutput,
 )
+from fatebridge.core.contracts.midpoints import _EquatorialCoords
 from fatebridge.core.contracts.western import (
     AspectHit,
     NatalReference,
     ProgressionCalculationOptions,
-    SolarArcEvent,
     WesternCalculationBasis,
     WesternPoint,
     WesternTimingAnalysisContext,
+    _AspectEventFields,
+    _HouseSystemFields,
+    _PlanetLabel,
+    _SystemLabel,
+    _WesternAnglesAspects,
+    _WesternOutputEnvelope,
+    _WindowedHouseSystem,
 )
 from fatebridge.core.contracts.western_events import (
     PlanetReturn,
     WesternEventAnalysisContext,
 )
 from fatebridge.core.receipt_models import RunMetadata
+
+
+class _TimingOutputEnvelope(_WesternOutputEnvelope):
+    analysis_context: WesternTimingAnalysisContext | None = None
+
+
+class _TimingCalcOutputEnvelope(_TimingOutputEnvelope):
+    calculation_basis: WesternCalculationBasis | None = None
+
+
+class _TimingFullContextEnvelope(_WesternOutputEnvelope):
+    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
+
+
+class _ProfectionCoreFields(PartialOutput):
+    age_years: int | None = None
+    year_start: str | None = None
+    year_end: str | None = None
+    activated_house: int | None = None
+    activated_sign: str | None = None
+    activated_sign_label: str | None = None
+    lord: str | None = None
+    lord_label: str | None = None
+
+
+class _ProfectionExtendedFields(_ProfectionCoreFields):
+    monthly_house: int | None = None
+    monthly_sign: str | None = None
+    monthly_sign_label: str | None = None
+    profections: list[AnnualProfectionEntry] | None = None
+
+
+class _ReturnCoreFields(_WesternAnglesAspects, _HouseSystemFields):
+    return_datetime: str | None = None
+    return_datetime_utc: str | None = None
+    planets: dict[str, WesternPoint] | None = None
+    houses: list[ChartHouse] | None = None
+    ascendant_natal_house: int | None = None
+    ascendant_natal_house_label: str | None = None
+    aspects_truncated: bool | None = None
+    solver: ReturnSolver | None = None
+
+
+class _SolarReturnExtra(PartialOutput):
+    muntha: ReturnMuntha | None = None
+    lord_of_year: str | None = None
+    lord_of_year_label: str | None = None
+
+
+class _FirdariaCore(PartialOutput):
+    sect: str | None = None
+    sect_label: str | None = None
+    current_major: FirdariaMajor | None = None
+    current_sub: FirdariaPeriod | None = None
+
+
+class _DecennialsCore(PartialOutput):
+    base_order: list[str] | None = None
+    resolved_start_planet: str | None = None
+    resolved_start_planet_label: str | None = None
+    current_level_1: DecennialPeriod | None = None
+    current_level_2: DecennialPeriod | None = None
+    current_level_3: DecennialPeriod | None = None
+
+
+class _ReleasingCore(_StatusUnavailable):
+    ascendant_resolved: bool | None = None
+    spirit: ReleasingTrack | None = None
+    fortune: ReleasingTrack | None = None
+    eros: ReleasingTrack | None = None
 
 
 class ReturnSolver(AuditOutput):
@@ -63,7 +148,24 @@ class CoordinateContext(PartialOutput):
     current_orb_degrees: float | None = None
 
 
-class PrimaryDirectionHit(PartialOutput):
+class _DirectionModeFields(PartialOutput):
+    direction_mode: str | None = None
+    direction_mode_label: str | None = None
+    pd_direction_mode: str | None = None
+    coordinate_system: str | None = None
+    coordinate_label: str | None = None
+
+
+class _ProgressionYearFields(PartialOutput):
+    analysis_datetime: str | None = None
+    location: Location | None = None
+    annual_profection: ProfectionChart | None = None
+    monthly_profections: list[MonthlyProfection] | None = None
+    year_start: str | None = None
+    year_end: str | None = None
+
+
+class PrimaryDirectionHit(_DirectionModeFields):
     promissor: str | None = None
     promissor_label: str | None = None
     significator: str | None = None
@@ -76,11 +178,6 @@ class PrimaryDirectionHit(PartialOutput):
     arc_applied_degrees: float | None = None
     event_age_years: float | None = None
     event_datetime: str | None = None
-    direction_mode: str | None = None
-    direction_mode_label: str | None = None
-    pd_direction_mode: str | None = None
-    coordinate_system: str | None = None
-    coordinate_label: str | None = None
     relative_years_from_current: float | None = None
     relative_arc_from_current: float | None = None
     distance_from_current_years: float | None = None
@@ -96,28 +193,22 @@ class BoundsEntry(WesternPoint):
     segment_end_degree: float | None = None
 
 
-class BoundsOverlay(PartialOutput):
-    system: str | None = None
-    system_label: str | None = None
+class BoundsOverlay(_SystemLabel):
     enabled: bool | None = None
     points: dict[str, BoundsEntry] | None = None
     lots: dict[str, BoundsEntry] | None = None
 
 
-class SignChange(PartialOutput):
-    id: str | None = None
-    label_zh: str | None = None
+class SignChange(_NamedId):
     from_sign: str | None = None
     from_sign_label: str | None = None
     to_sign: str | None = None
     to_sign_label: str | None = None
 
 
-class CoordinateDiagnostic(PartialOutput):
+class CoordinateDiagnostic(_EquatorialCoords):
     projection: str | None = None
     projection_label: str | None = None
-    right_ascension: float | None = None
-    declination: float | None = None
     hour_angle_degrees: float | None = None
     semiarc_degrees: float | None = None
     nocturnal_semiarc_degrees: float | None = None
@@ -127,7 +218,7 @@ class CoordinateDiagnostic(PartialOutput):
     circumpolar: bool | None = None
 
 
-class PrimaryDirections(PartialOutput):
+class PrimaryDirections(_DirectionModeFields, _WindowedHouseSystem):
     significators: list[str] | None = None
     method: str | None = None
     canonical_method: str | None = None
@@ -136,11 +227,6 @@ class PrimaryDirections(PartialOutput):
     time_key_label: str | None = None
     time_key_rate: float | None = None
     pd_type: Literal["direct", "converse"] | None = None
-    direction_mode: str | None = None
-    direction_mode_label: str | None = None
-    pd_direction_mode: str | None = None
-    coordinate_system: str | None = None
-    coordinate_label: str | None = None
     coordinate_backend: str | None = None
     coordinate_precision: str | None = None
     coordinate_diagnostics: dict[str, CoordinateDiagnostic] | None = None
@@ -186,13 +272,6 @@ class PrimaryDirections(PartialOutput):
     sign_changes: list[SignChange] | None = None
     skipped_circumpolar_count: int | None = None
     asc_sign: str | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
 
 
 class ProfectionCalculationOptions(PartialOutput):
@@ -202,56 +281,24 @@ class ProfectionCalculationOptions(PartialOutput):
     timezone: str | None = None
 
 
-class AnnualProfectionEntry(PartialOutput):
-    age_years: int | None = None
-    year_start: str | None = None
-    year_end: str | None = None
-    activated_house: int | None = None
-    activated_sign: str | None = None
-    activated_sign_label: str | None = None
-    lord: str | None = None
-    lord_label: str | None = None
+class AnnualProfectionEntry(_ProfectionCoreFields):
+    pass
 
 
-class ProfectionChart(PartialOutput):
-    age_years: int | None = None
-    year_start: str | None = None
-    year_end: str | None = None
+class ProfectionChart(_ProfectionExtendedFields, _WindowedHouseSystem):
     calculation_options: ProfectionCalculationOptions | None = None
-    activated_house: int | None = None
-    activated_sign: str | None = None
-    activated_sign_label: str | None = None
-    lord: str | None = None
-    lord_label: str | None = None
-    monthly_house: int | None = None
-    monthly_sign: str | None = None
-    monthly_sign_label: str | None = None
-    profections: list[AnnualProfectionEntry] | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
 
 
-class MonthlyProfection(PartialOutput):
+class MonthlyProfection(_SignPair, _HouseLabel):
     month_index: int | None = None
     start: str | None = None
     end: str | None = None
     active: bool | None = None
-    house: int | None = None
-    house_label: str | None = None
-    sign: str | None = None
-    sign_zh: str | None = None
     lord: str | None = None
     lord_label: str | None = None
 
 
-class HouseEmphasis(PartialOutput):
-    house: int | None = None
-    house_label: str | None = None
+class HouseEmphasis(_HouseLabel):
     count: int | None = None
 
 
@@ -272,11 +319,7 @@ class TransitIngress(PartialOutput):
     retrograde: bool | None = None
 
 
-class TransitAspectEvent(PartialOutput):
-    source: str | None = None
-    target: str | None = None
-    aspect: str | None = None
-    orb: float | None = None
+class TransitAspectEvent(_AspectPair, _AspectOrb):
     is_exact: bool | None = None
     retrograde: bool | None = None
     applying: bool | None = None
@@ -291,9 +334,7 @@ class TransitAspectEvent(PartialOutput):
     exit_at_latest: str | None = None
 
 
-class ReturnMuntha(PartialOutput):
-    sign: str | None = None
-    sign_zh: str | None = None
+class ReturnMuntha(_SignPair):
     profected_age: int | None = None
     natal_house: int | None = None
     return_house: int | None = None
@@ -301,92 +342,40 @@ class ReturnMuntha(PartialOutput):
     lord_label: str | None = None
 
 
-class ReturnWindowEntry(PartialOutput):
-    return_datetime: str | None = None
-    return_datetime_utc: str | None = None
-    sun: WesternPoint | None = None
-    moon: WesternPoint | None = None
-    ascendant: WesternPoint | None = None
-    midheaven: WesternPoint | None = None
-    planets: dict[str, WesternPoint] | None = None
-    houses: list[ChartHouse] | None = None
-    ascendant_natal_house: int | None = None
-    ascendant_natal_house_label: str | None = None
-    aspects: list[AspectHit] | None = None
-    aspects_total_count: int | None = None
-    aspects_truncated: bool | None = None
-    solver: ReturnSolver | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
+class ReturnWindowEntry(_ReturnCoreFields):
+    pass
 
 
-class SolarReturnWindowEntry(ReturnWindowEntry):
-    muntha: ReturnMuntha | None = None
-    lord_of_year: str | None = None
-    lord_of_year_label: str | None = None
+class SolarReturnWindowEntry(ReturnWindowEntry, _SolarReturnExtra):
+    pass
 
 
-class _ReturnChartCommon(PartialOutput):
+class _ReturnChartCommon(_ReturnCoreFields, _WindowedHouseSystem):
     calculation_basis: WesternCalculationBasis | None = None
-    solver: ReturnSolver | None = None
-    return_datetime: str | None = None
-    return_datetime_utc: str | None = None
-    ascendant: WesternPoint | None = None
-    midheaven: WesternPoint | None = None
-    sun: WesternPoint | None = None
-    moon: WesternPoint | None = None
-    planets: dict[str, WesternPoint] | None = None
-    houses: list[ChartHouse] | None = None
-    ascendant_natal_house: int | None = None
-    ascendant_natal_house_label: str | None = None
-    aspects: list[AspectHit] | None = None
-    aspects_total_count: int | None = None
-    aspects_truncated: bool | None = None
-    window_start: str | None = None
-    window_end: str | None = None
     returns_total_count: int | None = None
     returns_truncated: bool | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
 
 
 class ReturnChart(_ReturnChartCommon):
     returns_in_window: list[ReturnWindowEntry] | None = None
 
 
-class SolarReturnChart(_ReturnChartCommon):
-    muntha: ReturnMuntha | None = None
-    lord_of_year: str | None = None
-    lord_of_year_label: str | None = None
+class SolarReturnChart(_ReturnChartCommon, _SolarReturnExtra):
     returns_in_window: list[SolarReturnWindowEntry] | None = None
 
 
-class TransitChart(PartialOutput):
+class TransitChart(_WesternAnglesAspects, _WindowedHouseSystem):
     calculation_basis: WesternCalculationBasis | None = None
     analysis_datetime: str | None = None
     location: Location | None = None
     orb_limit: float | None = None
     exact_orb_limit: float | None = None
-    ascendant: WesternPoint | None = None
-    midheaven: WesternPoint | None = None
-    sun: WesternPoint | None = None
-    moon: WesternPoint | None = None
     natal_reference: NatalReference | None = None
     transit_reference: dict[str, WesternPoint] | None = None
     house_emphasis: list[HouseEmphasis] | None = None
-    aspects: list[AspectHit] | None = None
-    aspects_total_count: int | None = None
     aspects_truncated: bool | None = None
     exact_aspects: list[AspectHit] | None = None
     exact_aspects_total_count: int | None = None
-    window_start: str | None = None
-    window_end: str | None = None
     scanned_bodies: list[str] | None = None
     ingresses: list[TransitIngress] | None = None
     ingresses_total_count: int | None = None
@@ -394,78 +383,29 @@ class TransitChart(PartialOutput):
     aspect_events_total_count: int | None = None
     aspect_events_truncated: bool | None = None
     grazing_events: list[TransitAspectEvent] | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
 
 
-class SolarArcChart(PartialOutput):
+class SolarArcChart(_WesternAnglesAspects, _AspectEventFields, _WindowedHouseSystem):
     calculation_basis: WesternCalculationBasis | None = None
     solar_ephemeris_models: list[str] | None = AUDIT_FACT
     calculation_options: SolarArcCalculationOptions | None = None
     arc_degrees: float | None = None
-    ascendant: WesternPoint | None = None
-    midheaven: WesternPoint | None = None
-    sun: WesternPoint | None = None
-    moon: WesternPoint | None = None
-    positions: dict[str, WesternPoint] | None = None
-    aspects: list[AspectHit] | None = None
-    aspects_total_count: int | None = None
-    aspects_truncated: bool | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
-    aspect_events: list[SolarArcEvent] | None = None
-    aspect_events_total_count: int | None = None
-    aspect_events_truncated: bool | None = None
 
 
-class ChartForYear(PartialOutput):
-    analysis_datetime: str | None = None
-    location: Location | None = None
-    ascendant: WesternPoint | None = None
-    midheaven: WesternPoint | None = None
-    sun: WesternPoint | None = None
-    moon: WesternPoint | None = None
-    aspects: list[AspectHit] | None = None
-    aspects_total_count: int | None = None
-    annual_profection: ProfectionChart | None = None
-    monthly_profections: list[MonthlyProfection] | None = None
-    year_start: str | None = None
-    year_end: str | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
+class ChartForYear(_WesternAnglesAspects, _ProgressionYearFields, _WindowedHouseSystem):
+    pass
 
 
-class SecondaryProgressionChart(PartialOutput):
+class SecondaryProgressionChart(_WesternAnglesAspects):
     calculation_basis: WesternCalculationBasis | None = None
     calculation_options: ProgressionCalculationOptions | None = None
     progressed_datetime: str | None = None
-    ascendant: WesternPoint | None = None
-    midheaven: WesternPoint | None = None
-    sun: WesternPoint | None = None
-    moon: WesternPoint | None = None
     positions: dict[str, WesternPoint] | None = None
     houses: list[ChartHouse] | None = None
-    aspects: list[AspectHit] | None = None
-    aspects_total_count: int | None = None
     aspects_truncated: bool | None = None
 
 
-class FirdariaPeriod(PartialOutput):
-    planet: str | None = None
-    planet_label: str | None = None
+class FirdariaPeriod(_PlanetLabel):
     start: str | None = None
     end: str | None = None
     start_display: str | None = None
@@ -486,20 +426,9 @@ class FirdariaCalculationOptions(PartialOutput):
     timezone: str | None = None
 
 
-class Firdaria(PartialOutput):
-    sect: str | None = None
-    sect_label: str | None = None
-    current_major: FirdariaMajor | None = None
-    current_sub: FirdariaPeriod | None = None
+class Firdaria(_FirdariaCore, _WindowedHouseSystem):
     timeline: list[FirdariaMajor] | None = None
     calculation_options: FirdariaCalculationOptions | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
 
 
 class DecennialExactOffset(PartialOutput):
@@ -518,11 +447,9 @@ class DecennialCalculationOptions(PartialOutput):
     timezone: str | None = None
 
 
-class DecennialPeriod(PartialOutput):
+class DecennialPeriod(_PlanetLabel):
     key: str | None = None
     level: int | None = None
-    planet: str | None = None
-    planet_label: str | None = None
     date: str | None = None
     nominal: str | None = None
     start: str | None = None
@@ -535,27 +462,12 @@ class DecennialPeriod(PartialOutput):
     sublevel: list[DecennialPeriod] | None = None
 
 
-class Decennials(PartialOutput):
-    base_order: list[str] | None = None
-    resolved_start_planet: str | None = None
-    resolved_start_planet_label: str | None = None
-    current_level_1: DecennialPeriod | None = None
-    current_level_2: DecennialPeriod | None = None
-    current_level_3: DecennialPeriod | None = None
+class Decennials(_DecennialsCore, _WindowedHouseSystem):
     timeline: list[DecennialPeriod] | None = None
     calculation_options: DecennialCalculationOptions | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
 
 
-class ReleasingPeriod(PartialOutput):
-    sign: str | None = None
-    sign_zh: str | None = None
+class ReleasingPeriod(_SignPair):
     ruler: str | None = None
     ruler_label: str | None = None
     level: int | None = None
@@ -579,15 +491,12 @@ class ReleasingPeriod(PartialOutput):
     is_peak_period: bool | None = None
 
 
-class SignLabel(PartialOutput):
-    sign: str | None = None
-    sign_zh: str | None = None
+class SignLabel(_SignPair):
+    pass
 
 
-class ReleasingTrack(PartialOutput):
-    status: str | None = None
+class ReleasingTrack(_StatusUnavailable):
     ascendant_resolved: bool | None = None
-    unavailable_reason: str | None = None
     base_point: str | None = None
     base_point_label: str | None = None
     release_start_sign: str | None = None
@@ -622,21 +531,8 @@ class ReleasingCalculationBasis(AuditOutput):
     status: str | None = None
 
 
-class ZodiacalReleasing(PartialOutput):
-    status: str | None = None
-    ascendant_resolved: bool | None = None
-    unavailable_reason: str | None = None
+class ZodiacalReleasing(_ReleasingCore, _WindowedHouseSystem):
     calculation_basis: ReleasingCalculationBasis | WesternCalculationBasis | None = None
-    spirit: ReleasingTrack | None = None
-    fortune: ReleasingTrack | None = None
-    eros: ReleasingTrack | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
 
 
 class Returns(PartialOutput):
@@ -677,22 +573,12 @@ class WesternTimingOutput(ProjectedOutput):
     transits: Transits | None = None
 
 
-class SolarReturnOutput(SolarReturnChart, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
+class SolarReturnOutput(SolarReturnChart, _TimingFullContextEnvelope):
     planets: Annotated[dict[str, WesternPoint] | None, FULL_FACT] = None
     return_datetime: Annotated[str | None, FULL_FACT] = None
 
 
-class LunarReturnOutput(ReturnChart, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
+class LunarReturnOutput(ReturnChart, _TimingFullContextEnvelope):
     planets: Annotated[dict[str, WesternPoint] | None, FULL_FACT] = None
     return_datetime: Annotated[str | None, FULL_FACT] = None
 
@@ -709,243 +595,117 @@ class TransitBirthTimeCoverage(PartialOutput):
     omitted: list[str] | None = None
 
 
-class TransitChartOutput(TransitChart, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
+class TransitChartOutput(TransitChart, _TimingFullContextEnvelope):
     status: Literal["complete", "partial"] | None = None
     birth_time_window: dict[str, OpenJsonValue] | None = None
     coverage: TransitBirthTimeCoverage | None = None
     unavailable_fields: list[str] | None = None
-    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
 
 
-class SolarArcOutput(SolarArcChart, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: WesternTimingAnalysisContext | None = None
-    analysis_type: str | None = None
+class SolarArcOutput(SolarArcChart, _TimingOutputEnvelope):
     arc_degrees: Annotated[float | None, FULL_FACT] = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
 
 
-class ChartForYearOutput(ChartForYear, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    calculation_basis: WesternCalculationBasis | None = None
-    analysis_context: WesternTimingAnalysisContext | None = None
-    analysis_type: str | None = None
+class ChartForYearOutput(ChartForYear, _TimingCalcOutputEnvelope):
     annual_profection: Annotated[ProfectionChart | None, FULL_FACT] = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
 
 
-class SecondaryProgressionOutput(SecondaryProgressionChart, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: WesternTimingAnalysisContext | None = None
-    analysis_type: str | None = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
+class SecondaryProgressionOutput(SecondaryProgressionChart, _TimingOutputEnvelope):
+    pass
 
 
 class TertiaryProgressionChart(SecondaryProgressionChart):
     pass
 
 
-class TertiaryProgressionOutput(TertiaryProgressionChart, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: WesternTimingAnalysisContext | None = None
-    analysis_type: str | None = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
+class TertiaryProgressionOutput(TertiaryProgressionChart, _TimingOutputEnvelope):
+    pass
 
 
-class ProfectionOutput(ProfectionChart, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    calculation_basis: WesternCalculationBasis | None = None
+class ProfectionOutput(ProfectionChart, _TimingCalcOutputEnvelope):
     activated_house: Annotated[int | None, FULL_FACT] = None
-    analysis_context: WesternTimingAnalysisContext | None = None
-    analysis_type: str | None = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
 
 
-class PrimaryDirectionsOutput(PrimaryDirections, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    calculation_basis: WesternCalculationBasis | None = None
-    analysis_context: WesternTimingAnalysisContext | None = None
-    analysis_type: str | None = None
+class PrimaryDirectionsOutput(PrimaryDirections, _TimingCalcOutputEnvelope):
     current_arc_degrees: Annotated[float | None, FULL_FACT] = None
     current_window: Annotated[list[PrimaryDirectionHit] | None, FULL_FACT] = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
 
 
-class PrimaryDirectionsChartOutput(PrimaryDirections, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    calculation_basis: WesternCalculationBasis | None = None
-    analysis_context: WesternTimingAnalysisContext | None = None
-    analysis_type: str | None = None
+class PrimaryDirectionsChartOutput(PrimaryDirections, _TimingCalcOutputEnvelope):
     current_arc_degrees: Annotated[float | None, FULL_FACT] = None
     directed_points: Annotated[dict[str, WesternPoint] | None, FULL_FACT] = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
 
 
-class ZodiacalReleasingOutput(ZodiacalReleasing, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
+class ZodiacalReleasingOutput(ZodiacalReleasing, _TimingFullContextEnvelope):
+    pass
 
 
-class FirdariaOutput(Firdaria, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    calculation_basis: WesternCalculationBasis | None = None
-    analysis_context: WesternTimingAnalysisContext | None = None
-    analysis_type: str | None = None
+class FirdariaOutput(Firdaria, _TimingCalcOutputEnvelope):
     current_major: Annotated[FirdariaMajor | None, FULL_FACT] = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
     sect: Annotated[str | None, FULL_FACT] = None
 
 
-class DecennialsOutput(Decennials, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    calculation_basis: WesternCalculationBasis | None = None
-    analysis_context: WesternTimingAnalysisContext | None = None
-    analysis_type: str | None = None
+class DecennialsOutput(Decennials, _TimingCalcOutputEnvelope):
     current_level_1: Annotated[DecennialPeriod | None, FULL_FACT] = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
     resolved_start_planet: Annotated[str | None, FULL_FACT] = None
 
 
-class WesternReturnOutput(_ReturnChartCommon, ProjectedOutput):
+class WesternReturnOutput(
+    _ReturnChartCommon, _SolarReturnExtra, _SystemLabel, _WesternOutputEnvelope
+):
     """Unified output contract for solar, lunar, and planetary returns."""
 
-    run_metadata: RunMetadata | None = None
     analysis_context: Annotated[
         WesternTimingAnalysisContext | WesternEventAnalysisContext | None,
         FULL_FACT,
     ] = None
-    analysis_type: str | None = None
-    engine: str | None = None
     ephemeris_model: str | None = AUDIT_FACT
-    system: str | None = None
-    system_label: str | None = None
-    natal_reference: NatalReference | None = None
     reference_datetime: str | None = None
-    muntha: ReturnMuntha | None = None
-    lord_of_year: str | None = None
-    lord_of_year_label: str | None = None
     returns: list[PlanetReturn] | None = None
     returns_in_window: list[SolarReturnWindowEntry | ReturnWindowEntry] | None = None
 
 
-class HellenisticTimingOutput(ProjectedOutput):
+class HellenisticTimingOutput(
+    _ProfectionExtendedFields,
+    _FirdariaCore,
+    _DecennialsCore,
+    _ReleasingCore,
+    _WindowedHouseSystem,
+    _TimingFullContextEnvelope,
+):
     """Unified output contract for profection, zodiacal_releasing, firdaria, and decennials."""
 
-    run_metadata: RunMetadata | None = None
     calculation_basis: ReleasingCalculationBasis | WesternCalculationBasis | None = None
-    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
-    age_years: int | None = None
-    year_start: str | None = None
-    year_end: str | None = None
     calculation_options: (
         ProfectionCalculationOptions
         | FirdariaCalculationOptions
         | DecennialCalculationOptions
         | None
     ) = None
-    activated_house: int | None = None
-    activated_sign: str | None = None
-    activated_sign_label: str | None = None
-    lord: str | None = None
-    lord_label: str | None = None
-    monthly_house: int | None = None
-    monthly_sign: str | None = None
-    monthly_sign_label: str | None = None
-    profections: list[AnnualProfectionEntry] | None = None
-    status: str | None = None
-    ascendant_resolved: bool | None = None
-    unavailable_reason: str | None = None
-    spirit: ReleasingTrack | None = None
-    fortune: ReleasingTrack | None = None
-    eros: ReleasingTrack | None = None
-    sect: str | None = None
-    sect_label: str | None = None
-    current_major: FirdariaMajor | None = None
-    current_sub: FirdariaPeriod | None = None
     timeline: list[FirdariaMajor | DecennialPeriod] | None = None
-    base_order: list[str] | None = None
-    resolved_start_planet: str | None = None
-    resolved_start_planet_label: str | None = None
-    current_level_1: DecennialPeriod | None = None
-    current_level_2: DecennialPeriod | None = None
-    current_level_3: DecennialPeriod | None = None
 
 
-class PrimaryDirectionsUnifiedOutput(PrimaryDirections, ProjectedOutput):
+class PrimaryDirectionsUnifiedOutput(PrimaryDirections, _TimingCalcOutputEnvelope):
     """Unified output contract for primary directions table and chart modes."""
 
-    run_metadata: RunMetadata | None = None
-    calculation_basis: WesternCalculationBasis | None = None
     analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
     current_arc_degrees: Annotated[float | None, FULL_FACT] = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None
 
 
-class WesternProgressionOutput(ProjectedOutput):
+class WesternProgressionOutput(
+    _WesternAnglesAspects,
+    _AspectEventFields,
+    _ProgressionYearFields,
+    _WindowedHouseSystem,
+    _TimingFullContextEnvelope,
+):
     """Unified output contract for the three progression modes."""
 
-    run_metadata: RunMetadata | None = None
     calculation_basis: WesternCalculationBasis | None = None
     solar_ephemeris_models: list[str] | None = AUDIT_FACT
     calculation_options: (
         SolarArcCalculationOptions | ProgressionCalculationOptions | None
     ) = None
-    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
-    analysis_datetime: str | None = None
     progressed_datetime: str | None = None
-    location: Location | None = None
     arc_degrees: float | None = None
-    ascendant: WesternPoint | None = None
-    midheaven: WesternPoint | None = None
-    sun: WesternPoint | None = None
-    moon: WesternPoint | None = None
-    positions: dict[str, WesternPoint] | None = None
     houses: list[ChartHouse] | None = None
-    aspects: list[AspectHit] | None = None
-    aspects_total_count: int | None = None
-    aspects_truncated: bool | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
-    aspect_events: list[SolarArcEvent] | None = None
-    aspect_events_total_count: int | None = None
-    aspect_events_truncated: bool | None = None
-    annual_profection: ProfectionChart | None = None
-    monthly_profections: list[MonthlyProfection] | None = None
-    year_start: str | None = None
-    year_end: str | None = None
-    engine: str | None = None
-    natal_reference: NatalReference | None = None

@@ -20,6 +20,7 @@ from fatebridge.core.psychometrics.engine import (
     list_scale_items,
     score_likert_scale,
 )
+from fatebridge.utils.data import load_package_json
 
 EnneagramTypeKey = Literal[
     "type_1",
@@ -55,6 +56,9 @@ TYPE_ORDER: tuple[EnneagramTypeKey, ...] = (
     "type_9",
 )
 
+_ENNEAGRAM_DATA = cast(
+    dict[str, object], load_package_json("psychometrics", "enneagram_data.json")
+)
 TYPE_METADATA: dict[
     EnneagramTypeKey,
     tuple[
@@ -67,87 +71,19 @@ TYPE_METADATA: dict[
         ObjectRelationsGroup,
     ],
 ] = {
-    "type_1": (
-        1,
-        "Reformer",
-        "完美型 / 改革者",
-        "gut",
-        "compliant",
-        "competency",
-        "frustration",
-    ),
-    "type_2": (
-        2,
-        "Helper",
-        "助人型 / 给予者",
-        "heart",
-        "compliant",
-        "positive_outlook",
-        "rejection",
-    ),
-    "type_3": (
-        3,
-        "Achiever",
-        "成就型 / 实干者",
-        "heart",
-        "assertive",
-        "competency",
-        "attachment",
-    ),
-    "type_4": (
-        4,
-        "Individualist",
-        "自我型 / 浪漫者",
-        "heart",
-        "withdrawn",
-        "reactive",
-        "frustration",
-    ),
-    "type_5": (
-        5,
-        "Investigator",
-        "理智型 / 观察者",
-        "head",
-        "withdrawn",
-        "competency",
-        "rejection",
-    ),
-    "type_6": (
-        6,
-        "Loyalist",
-        "忠诚型 / 怀疑者",
-        "head",
-        "compliant",
-        "reactive",
-        "attachment",
-    ),
-    "type_7": (
-        7,
-        "Enthusiast",
-        "活跃型 / 享乐者",
-        "head",
-        "assertive",
-        "positive_outlook",
-        "frustration",
-    ),
-    "type_8": (
-        8,
-        "Challenger",
-        "领袖型 / 挑战者",
-        "gut",
-        "assertive",
-        "reactive",
-        "rejection",
-    ),
-    "type_9": (
-        9,
-        "Peacemaker",
-        "和平型 / 调停者",
-        "gut",
-        "withdrawn",
-        "positive_outlook",
-        "attachment",
-    ),
+    cast(EnneagramTypeKey, k): cast(
+        tuple[
+            int,
+            str,
+            str,
+            EnneagramCenter,
+            HornevianGroup,
+            HarmonicGroup,
+            ObjectRelationsGroup,
+        ],
+        tuple(v),
+    )
+    for k, v in cast(dict[str, list[object]], _ENNEAGRAM_DATA["type_metadata"]).items()
 }
 
 CENTER_TYPES: dict[EnneagramCenter, tuple[int, ...]] = {
@@ -212,277 +148,14 @@ def _item(
     )
 
 
-ENNEAGRAM_ITEMS: tuple[ScaleItem, ...] = (
+ENNEAGRAM_ITEMS: tuple[ScaleItem, ...] = tuple(
     _item(
-        1,
-        "type_1",
-        "I hold myself to strict ethical standards and feel uneasy when things are done carelessly.",
-        "我对自己有严格的道德与行为标准，事情做得敷衍时会感到不安。",
-    ),
-    _item(
-        2,
-        "type_2",
-        "I naturally notice what others need and feel fulfilled when I can help them directly.",
-        "我很容易察觉他人的需要，并在直接帮到对方时感到满足。",
-    ),
-    _item(
-        3,
-        "type_3",
-        "I am strongly driven to set measurable goals and demonstrate visible competence.",
-        "我有很强的动力去设定可衡量的目标，并展现清晰可见的成果与能力。",
-    ),
-    _item(
-        4,
-        "type_4",
-        "I am deeply attuned to nuanced inner emotions and value authentic personal uniqueness.",
-        "我对内心细腻的情感变化极为敏锐，非常看重真实与独特性。",
-    ),
-    _item(
-        5,
-        "type_5",
-        "I prefer to observe thoroughly and gather knowledge before stepping into action.",
-        "在投入行动之前，我更喜欢充分观察并积累足够的信息与理解。",
-    ),
-    _item(
-        6,
-        "type_6",
-        "I scan ahead for potential risks and value trustworthy commitments and clear contingency plans.",
-        "我会提前留意潜在风险，看重可靠的承诺与周全的备选方案。",
-    ),
-    _item(
-        7,
-        "type_7",
-        "I feel energized by new ideas, variety, and keeping exciting future options open.",
-        "新点子、新鲜体验以及保留充满可能性的未来选择会让我充满活力。",
-    ),
-    _item(
-        8,
-        "type_8",
-        "I step up decisively in tense situations and dislike feeling controlled by others.",
-        "在紧张局势中我会果断挺身而出，不喜欢受制于人。",
-    ),
-    _item(
-        9,
-        "type_9",
-        "I strive to keep peace around me and can easily see validity in multiple opposing views.",
-        "我习惯维护周围的和谐气氛，很容易理解不同立场各自合理的地方。",
-    ),
-    _item(
-        10,
-        "type_1",
-        "An inner critic quickly points out flaws or errors in my own work.",
-        "我内心常有一个严格的声音，很快指出自己工作中的瑕疵或失误。",
-    ),
-    _item(
-        11,
-        "type_2",
-        "I often put close people's comfort ahead of expressing my own personal requests.",
-        "我常常把亲近之人的舒适放在前面，而忽略表达自己的需求。",
-    ),
-    _item(
-        12,
-        "type_3",
-        "I adapt my presentation smoothly to match what leads to success in a given setting.",
-        "我能敏锐调整自己的表现方式，以契合不同场合下的成功标准。",
-    ),
-    _item(
-        13,
-        "type_4",
-        "I often feel different from ordinary crowds and long for deep emotional resonance.",
-        "我常觉得自己与普通人群不太一样，渴望深刻的情感共鸣。",
-    ),
-    _item(
-        14,
-        "type_5",
-        "I guard my time, energy, and privacy carefully to avoid feeling depleted by demands.",
-        "我会谨慎保护自己的时间、精力与隐私，避免被外界要求消耗殆尽。",
-    ),
-    _item(
-        15,
-        "type_6",
-        "When facing uncertainty, I question hidden motives or test whether a plan will really hold.",
-        "面对不确定性时，我会反复审视背后动机并检验方案是否真的靠得住。",
-    ),
-    _item(
-        16,
-        "type_7",
-        "When boredom or discomfort sets in, I instinctively look for a more stimulating angle.",
-        "当感到无聊或不适时，我会本能地寻找更有趣、更有活力的方向。",
-    ),
-    _item(
-        17,
-        "type_8",
-        "I speak directly without sugarcoating and respect people who stand their ground.",
-        "我说话直截了当、不拐弯抹角，也欣赏立场坚定的人。",
-    ),
-    _item(
-        18,
-        "type_9",
-        "Confrontation drains me, so I often delay difficult disagreements to preserve calm.",
-        "正面冲突让我很疲惫，因此我常把棘手的分歧往后放以维持平静。",
-    ),
-    _item(
-        19,
-        "type_1",
-        "I feel a strong duty to improve imperfect systems and uphold fairness.",
-        "我有很强的责任感去修正不完善的制度或做法，维护公正秩序。",
-    ),
-    _item(
-        20,
-        "type_2",
-        "It hurts when people close to me seem ungrateful for the warmth and effort I gave.",
-        "当亲近的人对我付出的关怀与努力显得习以为常时，我会感到受伤。",
-    ),
-    _item(
-        21,
-        "type_3",
-        "Falling short or looking ineffective feels much more uncomfortable than working overtime.",
-        "相比加班忙碌，表现平庸或显得不够出色更让我感到不自在。",
-    ),
-    _item(
-        22,
-        "type_4",
-        "Melancholy or longing can feel strangely meaningful and creative to me.",
-        "淡淡的忧郁或怀想对我而言往往带有某种意义与创作灵感。",
-    ),
-    _item(
-        23,
-        "type_5",
-        "I feel safest when I am intellectually self-sufficient and do not have to rely on others.",
-        "当我在知识与思考上能够自给自足、不必依赖他人时，我最有安全感。",
-    ),
-    _item(
-        24,
-        "type_6",
-        "Loyalty to my trusted circle matters deeply, even when I still feel cautious inside.",
-        "即使内心仍保持审慎，我对信任圈子的忠诚依然非常重要。",
-    ),
-    _item(
-        25,
-        "type_7",
-        "I juggle multiple interests at once and dislike feeling trapped in rigid routine.",
-        "我喜欢同时推进多项兴趣，不喜欢被死板的日常束缚住。",
-    ),
-    _item(
-        26,
-        "type_8",
-        "I instinctively protect vulnerable people in my circle against unfair treatment.",
-        "当身边弱势者遭遇不公时，我会本能地站出来保护他们。",
-    ),
-    _item(
-        27,
-        "type_9",
-        "When overwhelmed by expectations, I tend to tune out into comfortable routines.",
-        "面对过多期待与压力时，我容易抽离出来，沉浸在熟悉的日常习惯里。",
-    ),
-    _item(
-        28,
-        "type_1",
-        "Suppressing frustration behind polite composure takes considerable effort when rules are broken.",
-        "当原则或规则被破坏时，我需要花很大力气克制不满以保持冷静得体。",
-    ),
-    _item(
-        29,
-        "type_2",
-        "I build closeness quickly by remembering personal details and offering timely encouragement.",
-        "我会记住别人的细节并及时给予鼓励，从而很快拉近彼此距离。",
-    ),
-    _item(
-        30,
-        "type_3",
-        "I stay focused on efficiency and momentum, sometimes postponing slower emotional reflection.",
-        "我高度关注效率与推进节奏，有时会先搁置缓慢的情绪体察。",
-    ),
-    _item(
-        31,
-        "type_4",
-        "I compare myself with others and notice what seems missing in my own life.",
-        "我容易拿自己和他人对比，敏锐察觉自己生命中似乎缺失的部分。",
-    ),
-    _item(
-        32,
-        "type_5",
-        "In emotional moments, I often detach mentally to analyze what is happening objectively.",
-        "在情绪浓烈的时刻，我常抽离到旁观视角去客观分析发生了什么。",
-    ),
-    _item(
-        33,
-        "type_6",
-        "Before making major commitments, I look for reliable guidance or clear verification.",
-        "在做重大决定之前，我会寻找可靠依据或反复核实以求安心。",
-    ),
-    _item(
-        34,
-        "type_7",
-        "I tend to reframe setbacks into silver linings quickly rather than dwelling on pain.",
-        "面对挫折时，我倾向迅速找出积极面，而不是一直停留在痛苦里。",
-    ),
-    _item(
-        35,
-        "type_8",
-        "I would rather confront an issue head-on today than let passive tension linger.",
-        "我宁愿今天正面摊开解决矛盾，也不愿让暗流和僵持拖延下去。",
-    ),
-    _item(
-        36,
-        "type_9",
-        "I sometimes lose track of my own priority while going along with what others want.",
-        "顺应他人意愿的过程中，我有时会忽略自己真正最想要什么。",
-    ),
-    _item(
-        37,
-        "type_1",
-        "Even small details matter to me because doing things the right way reflects integrity.",
-        "哪怕很小的细节我也会在意，因为把事做对体现了原则与品格。",
-    ),
-    _item(
-        38,
-        "type_2",
-        "I feel most valued when people seek me out as a warm, indispensable supporter.",
-        "当别人把我当作温暖且不可或缺的支持者时，我最有价值感。",
-    ),
-    _item(
-        39,
-        "type_3",
-        "Recognition for tangible achievement energizes me to aim for the next milestone.",
-        "实质成就带来的认可会激励我继续瞄准下一个里程碑。",
-    ),
-    _item(
-        40,
-        "type_4",
-        "Superficial small talk feels draining compared with honest, soul-level expression.",
-        "相比泛泛而谈的寒暄，我更渴望坦诚且触及内心的深度表达。",
-    ),
-    _item(
-        41,
-        "type_5",
-        "I enjoy diving deeply into specialized subjects until I grasp their underlying structure.",
-        "我喜欢深入钻研特定领域，直到彻底看清它的底层结构。",
-    ),
-    _item(
-        42,
-        "type_6",
-        "I notice worst-case scenarios automatically so I will not be caught off guard.",
-        "我会自动推演最坏情况，以免到时候措手不及。",
-    ),
-    _item(
-        43,
-        "type_7",
-        "Having a full calendar of appealing plans gives me a sense of freedom and optimism.",
-        "日程里排满令人期待的计划会让我感到自由和乐观。",
-    ),
-    _item(
-        44,
-        "type_8",
-        "Showing vulnerability feels risky unless I deeply trust the other person's strength.",
-        "除非我极度信任对方的力量与可靠度，否则轻易流露脆弱会让我感到冒险。",
-    ),
-    _item(
-        45,
-        "type_9",
-        "A steady, unhurried environment helps me stay grounded and accepting of everyone.",
-        "稳定、不紧迫的环境能让我保持踏实，并对每个人都怀有包容。",
-    ),
+        cast(int, row["item_id"]),
+        cast(EnneagramTypeKey, row["dimension"]),
+        cast(str, row["text"]),
+        cast(str, row["gloss_zh"]),
+    )
+    for row in cast(list[dict[str, object]], _ENNEAGRAM_DATA["items"])
 )
 
 ITEMS_BY_ID: dict[int, ScaleItem] = {item.item_id: item for item in ENNEAGRAM_ITEMS}

@@ -7,26 +7,25 @@ from collections.abc import Mapping
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.generic import render_generic_value
 from fatebridge.application.rendering.primitives import (
+    finish_tool_render,
     format_element_dist,
-    render_epistemic_banner,
     render_four_pillars_table,
-    render_markdown_table,
-    render_omitted_footer,
+    render_kv_bullets,
+    render_person_summary,
+    render_table_section,
+    render_tool_header,
 )
 from fatebridge.application.rendering.vocab import (
     BAZI_LEVEL_ZH,
     BAZI_RELATION_KIND_ZH,
     DIRECTION_ZH,
     ELEM_ZH,
-    GENDER_ZH,
     MONTH_PHASE_ZH,
     PILLAR_ZH,
     POLARITY_ZH,
     STATUS_ZH,
     TIME_ALGO_ZH,
     WEEKDAY_ZH,
-    ZI_HOUR_POLICY_ZH,
-    tr_tool,
 )
 
 
@@ -39,51 +38,6 @@ def _fmt_compat_pos(raw: str) -> str:
     return raw
 
 
-def _render_person_line(pi: Mapping[str, object], ctx: RenderContext) -> str | None:
-    if "person_info" in ctx.hoisted_subject_keys and ctx.in_batch:
-        return None
-    parts: list[str] = []
-    g = GENDER_ZH.get(str(pi.get("gender") or ""), "")
-    if g:
-        parts.append(g)
-    bdt = pi.get("birth_datetime")
-    if bdt:
-        parts.append(f"出生 {bdt}")
-    ndt = pi.get("normalized_birth_datetime")
-    if ndt and ndt != bdt:
-        parts.append(f"真太阳时 {ndt}")
-    place = pi.get("birth_place")
-    if place:
-        parts.append(str(place))
-    ta = pi.get("time_adjustment")
-    if isinstance(ta, Mapping) and ta.get("applied") is True:
-        total = ta.get("total_correction_minutes")
-        if isinstance(total, (int, float)):
-            parts.append(f"修正{total:+.2f}分")
-    pol = pi.get("zi_hour_policy")
-    if isinstance(pol, str) and pol in ZI_HOUR_POLICY_ZH:
-        parts.append(ZI_HOUR_POLICY_ZH[pol])
-    return "- " + " | ".join(parts) if parts else None
-
-
-def _finish(
-    lines: list[str],
-    payload: Mapping[str, object],
-    ctx: RenderContext,
-    heading_level: int,
-) -> list[str]:
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
-
-
 def render_bazi_birth_chart(
     payload: Mapping[str, object],
     ctx: RenderContext,
@@ -91,19 +45,17 @@ def render_bazi_birth_chart(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('bazi_birth_chart')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-
-    # Consume hoisted/redundant metadata cleanly
-    if "status" in payload and payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
-
-    pi = ctx.take(payload, "person_info")
-    if isinstance(pi, Mapping):
-        pline = _render_person_line(pi, ctx)
-        if pline:
-            lines.append(pline)
+    lines = render_tool_header(
+        "bazi_birth_chart",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+    )
+    pline = render_person_summary(payload, ctx, detailed=True)
+    if pline:
+        lines.append(pline)
 
     algo = ctx.take(payload, "time_algorithm")
     adate = ctx.take(payload, "analysis_date")
@@ -137,8 +89,7 @@ def render_bazi_birth_chart(
             )
             form_s = f"({form})" if form else ""
             summary_bits.append(f"格局: {dom['label']}{form_s}")
-    if summary_bits:
-        lines.append("- " + " | ".join(summary_bits))
+    lines.extend(render_kv_bullets(summary_bits))
 
     ed = ctx.take(payload, "element_distribution")
     ed_bits: list[str] = []
@@ -155,8 +106,7 @@ def render_bazi_birth_chart(
         ctx.in_batch and "analysis_context" in ctx.hoisted_subject_keys
     ):
         ed_bits.append(f"分析日期: {adate}")
-    if ed_bits:
-        lines.append("- " + " | ".join(ed_bits))
+    lines.extend(render_kv_bullets(ed_bits))
 
     fp = ctx.take(payload, "four_pillars")
     tg = ctx.take(payload, "ten_gods")
@@ -186,7 +136,7 @@ def render_bazi_birth_chart(
         if sp_extra:
             lines.extend(render_generic_value(sp_extra, ctx, level=heading_level + 1))
 
-    return _finish(lines, payload, ctx, heading_level)
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_bazi_timing(
@@ -196,17 +146,17 @@ def render_bazi_timing(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('bazi_timing')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
-
-    pi = ctx.take(payload, "person_info")
-    if isinstance(pi, Mapping):
-        pline = _render_person_line(pi, ctx)
-        if pline:
-            lines.append(pline)
+    lines = render_tool_header(
+        "bazi_timing",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+    )
+    pline = render_person_summary(payload, ctx, detailed=True)
+    if pline:
+        lines.append(pline)
 
     ac = ctx.take(payload, "analysis_context")
     if isinstance(ac, Mapping) and not (
@@ -231,8 +181,7 @@ def render_bazi_timing(
             ref_parts.append(f"五行同 [{ctx.prior_refs['element_distribution']}]")
         else:
             ref_parts.append("五行: " + format_element_dist(ed))
-    if ref_parts:
-        lines.append("- " + " | ".join(ref_parts))
+    lines.extend(render_kv_bullets(ref_parts))
 
     dy = ctx.take(payload, "dayun")
     ln = ctx.take(payload, "liunian")
@@ -327,13 +276,11 @@ def render_bazi_timing(
                 note,
             ]
         )
-    if rows:
-        lines.append("")
-        lines.extend(
-            render_markdown_table(["层次", "干支", "天干十神", "纳音", "备注"], rows)
-        )
+    lines.extend(
+        render_table_section(["层次", "干支", "天干十神", "纳音", "备注"], rows)
+    )
 
-    return _finish(lines, payload, ctx, heading_level)
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_bazi_compatibility(
@@ -343,9 +290,13 @@ def render_bazi_compatibility(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('bazi_compatibility')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
+    lines = render_tool_header(
+        "bazi_compatibility",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+    )
     rel = ctx.take(payload, "relationship_type")
     er = ctx.take(payload, "element_relationship")
     bits: list[str] = []
@@ -360,12 +311,10 @@ def render_bazi_compatibility(
         )
         rt = str(er.get("relationship_type") or "")
         bits.append(f"日主五行: {p1e} vs {p2e} ({rt})")
-    if bits:
-        lines.append("- " + " | ".join(bits))
+    lines.extend(render_kv_bullets(bits))
 
     nc = ctx.take(payload, "natal_contexts")
     if isinstance(nc, Mapping):
-        lines.append("")
         prows: list[list[str]] = []
         for pk in ("person1", "person2"):
             pdata = nc.get(pk)
@@ -383,16 +332,14 @@ def render_bazi_compatibility(
             ed_s = format_element_dist(ed) if isinstance(ed, Mapping) else "-"
             prows.append([pk, fp_s, ed_s])
         if prows:
-            lines.extend(render_markdown_table(["命主", "四柱", "五行分布"], prows))
+            lines.extend(render_table_section(["命主", "四柱", "五行分布"], prows))
+        else:
+            lines.append("")
 
     ccr = ctx.take(payload, "cross_chart_relations")
     if isinstance(ccr, Mapping):
         pairs = ccr.get("pairs")
         if isinstance(pairs, list) and pairs:
-            lines.append("")
-            lines.append(
-                f"{'#' * min(heading_level + 1, 4)} 跨盘冲合刑害 ({len(pairs)}项)"
-            )
             prows = []
             for item in pairs:
                 if not isinstance(item, Mapping):
@@ -419,8 +366,12 @@ def render_bazi_compatibility(
                     ]
                 )
             lines.extend(
-                render_markdown_table(
-                    ["关系", "层级", "位置", "干支"], prows, max_rows=ctx.max_table_rows
+                render_table_section(
+                    ["关系", "层级", "位置", "干支"],
+                    prows,
+                    title=f"跨盘冲合刑害 ({len(pairs)}项)",
+                    heading_level=heading_level + 1,
+                    max_rows=ctx.max_table_rows,
                 )
             )
         rest_ccr = {
@@ -429,7 +380,7 @@ def render_bazi_compatibility(
         if rest_ccr:
             lines.extend(render_generic_value(rest_ccr, ctx, level=heading_level + 1))
 
-    return _finish(lines, payload, ctx, heading_level)
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render(

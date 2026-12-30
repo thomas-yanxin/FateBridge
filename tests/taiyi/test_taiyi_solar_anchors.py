@@ -12,6 +12,7 @@ from fastmcp import Client
 
 import fatebridge.api as api
 from fatebridge.application.examples import evidence_views
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run
 from fatebridge.core.contracts.taiyi import Taiyi
 from fatebridge.core.ephemeris_runtime import ephemeris_call
@@ -20,7 +21,6 @@ from fatebridge.services.sanshi import (
     calculate_sanshiunited_analysis,
     calculate_taiyi_analysis,
 )
-from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
 PROFILES = [

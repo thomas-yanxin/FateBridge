@@ -26,6 +26,7 @@ from fatebridge.core.human_design.time import (
     resolve_birth_clock,
 )
 from fatebridge.core.requests.human_design import HumanDesignPartner
+from fatebridge.services._window_runner import unique_preserving_order
 from fatebridge.utils.birth_time_window import parse_hhmm_minutes, sample_window_times
 from fatebridge.utils.civil_clock import (
     local_interval_preimages,
@@ -125,20 +126,18 @@ class _HDChartSample(TypedDict):
     activations: dict[str, list[dict[str, object]]]
 
 
-def _calculate_unknown_birth_time_human_design(
+def _collect_hd_window_samples(
     *,
     birth_year: int,
     birth_month: int,
     birth_day: int,
     resolved_timezone: str,
     birth_utc_offset: str | None,
-    name: str | None,
     node_mode: str,
-    ephemeris_policy: Literal["auto", "require_data_files"],
     require_swiss_files: bool,
-    probe_times: Sequence[tuple[int, int, int]] | None = None,
-    birth_time_window: list[str] | None = None,
-) -> dict[str, object]:
+    probe_times: Sequence[tuple[int, int, int]] | None,
+    birth_time_window: list[str] | None,
+) -> list[_HDChartSample]:
     sample_clocks = (
         list(probe_times)
         if probe_times is not None
@@ -173,8 +172,6 @@ def _calculate_unknown_birth_time_human_design(
         sample_clocks,
         explicit_offset=birth_utc_offset,
     )
-    chart_by_utc: dict[datetime, _HDChartSample] = {}
-    ordered_utcs: list[datetime] = []
     seed_utcs: list[datetime] = [
         local_dt.astimezone(timezone.utc) for _, local_dt in probes
     ]
@@ -212,6 +209,9 @@ def _calculate_unknown_birth_time_human_design(
                 last_valid.astimezone(zone_obj).utcoffset() == expected_offset
             ):
                 seed_utcs.append(last_valid)
+
+    chart_by_utc: dict[datetime, _HDChartSample] = {}
+    ordered_utcs: list[datetime] = []
     for utc_dt in sorted(set(seed_utcs)):
         if utc_dt in chart_by_utc:
             continue
@@ -231,9 +231,9 @@ def _calculate_unknown_birth_time_human_design(
         t0, t1, depth = pending.pop()
         if depth >= 4 or (t1 - t0).total_seconds() <= 120.0:
             continue
-        g0 = set(chart_by_utc[t0]["bodygraph"]["activated_gates"])
-        g1 = set(chart_by_utc[t1]["bodygraph"]["activated_gates"])
-        if g0 == g1:
+        if set(chart_by_utc[t0]["bodygraph"]["activated_gates"]) == set(
+            chart_by_utc[t1]["bodygraph"]["activated_gates"]
+        ):
             continue
         mid = t0 + (t1 - t0) / 2
         if (
@@ -248,11 +248,21 @@ def _calculate_unknown_birth_time_human_design(
             )
             pending.append((t0, mid, depth + 1))
             pending.append((mid, t1, depth + 1))
+    return [chart_by_utc[ts] for ts in sorted(chart_by_utc)]
 
-    sample_charts: list[_HDChartSample] = [
-        chart_by_utc[ts] for ts in sorted(chart_by_utc)
-    ]
 
+def _summarize_hd_invariants(
+    sample_charts: list[_HDChartSample],
+) -> tuple[
+    list[int],
+    list[int],
+    list[str],
+    list[dict[str, object]],
+    bool,
+    dict[str, str],
+    list[str],
+    dict[str, dict[str, object]],
+]:
     gate_sets = [set(c["bodygraph"]["activated_gates"]) for c in sample_charts]
     invariant_gates = sorted(set.intersection(*gate_sets))
     all_gates = sorted(set.union(*gate_sets))
@@ -270,12 +280,12 @@ def _calculate_unknown_birth_time_human_design(
     invariant_channel_objs = [
         ch for ch in first_channels if str(ch["id"]) in invariant_channel_ids_set
     ]
+    channels_vary = set.union(*channel_sets) != invariant_channel_ids_set
 
-    center_names = list(sample_charts[0]["bodygraph"]["centers"].keys())
     invariant_centers: dict[str, str] = {}
     time_varying_centers: list[str] = []
     centers_out: dict[str, dict[str, object]] = {}
-    for center_name in center_names:
+    for center_name in sample_charts[0]["bodygraph"]["centers"]:
         statuses = {
             str(c["bodygraph"]["centers"][center_name]["status"]) for c in sample_charts
         }
@@ -300,47 +310,86 @@ def _calculate_unknown_birth_time_human_design(
                 "status": "time_sensitive",
                 "activated_gates": center_gates,
             }
+    return (
+        invariant_gates,
+        all_gates,
+        invariant_channels,
+        invariant_channel_objs,
+        channels_vary,
+        invariant_centers,
+        time_varying_centers,
+        centers_out,
+    )
 
-    type_candidates: list[str] = []
-    authority_candidates: list[str] = []
-    profile_candidates: list[str] = []
-    subtype_candidates: list[str | None] = []
-    definition_candidates: list[str] = []
-    cross_sigs: list[tuple[tuple[int, ...], str | None]] = []
+
+def _summarize_hd_candidates(
+    sample_charts: list[_HDChartSample],
+) -> tuple[
+    list[str],
+    list[str],
+    list[str],
+    list[str | None],
+    list[str],
+    list[tuple[tuple[int, ...], str | None]],
+]:
+    type_candidates = unique_preserving_order(
+        [str(c["bodygraph"]["type"]) for c in sample_charts]
+    )
+    authority_candidates = unique_preserving_order(
+        [str(c["bodygraph"]["authority"]) for c in sample_charts]
+    )
+    subtype_candidates = unique_preserving_order(
+        [
+            (
+                str(c["bodygraph"]["subtype"])
+                if c["bodygraph"].get("subtype") is not None
+                else None
+            )
+            for c in sample_charts
+        ]
+    )
+    definition_candidates = unique_preserving_order(
+        [str(c["bodygraph"]["definition"]["kind"]) for c in sample_charts]
+    )
+    profile_candidates = unique_preserving_order(
+        [str(c["profile"]) for c in sample_charts]
+    )
+    raw_cross_sigs: list[tuple[tuple[int, ...], str | None]] = []
     for c in sample_charts:
-        bg = c["bodygraph"]
-        t = str(bg["type"])
-        if t not in type_candidates:
-            type_candidates.append(t)
-        auth = str(bg["authority"])
-        if auth not in authority_candidates:
-            authority_candidates.append(auth)
-        sub = bg.get("subtype")
-        sub_val = str(sub) if sub is not None else None
-        if sub_val not in subtype_candidates:
-            subtype_candidates.append(sub_val)
-        defn = str(bg["definition"]["kind"])
-        if defn not in definition_candidates:
-            definition_candidates.append(defn)
-        prof = str(c["profile"])
-        if prof not in profile_candidates:
-            profile_candidates.append(prof)
         cross = c["incarnation_cross"]
         raw_gates = cross["gates"]
         assert isinstance(raw_gates, list)
         raw_angle = cross.get("angle")
-        sig = (
-            tuple(int(g) for g in raw_gates),
-            str(raw_angle) if raw_angle is not None else None,
+        raw_cross_sigs.append(
+            (
+                tuple(int(g) for g in raw_gates),
+                str(raw_angle) if raw_angle is not None else None,
+            )
         )
-        if sig not in cross_sigs:
-            cross_sigs.append(sig)
-
-    invariant_profile = profile_candidates[0] if len(profile_candidates) == 1 else None
-    invariant_cross = (
-        sample_charts[0]["incarnation_cross"] if len(cross_sigs) == 1 else None
+    cross_sigs = unique_preserving_order(raw_cross_sigs)
+    return (
+        type_candidates,
+        authority_candidates,
+        profile_candidates,
+        subtype_candidates,
+        definition_candidates,
+        cross_sigs,
     )
-    unavailable_fields = [
+
+
+def _hd_unavailable_fields(
+    *,
+    invariant_profile: str | None,
+    type_candidates: list[str],
+    subtype_candidates: list[str | None],
+    authority_candidates: list[str],
+    invariant_cross: dict[str, object] | None,
+    all_gates: list[int],
+    invariant_gates: list[int],
+    channels_vary: bool,
+    time_varying_centers: list[str],
+) -> list[str]:
+    fields = [
         "birth_utc",
         "design_utc",
         "design_solver",
@@ -350,28 +399,146 @@ def _calculate_unknown_birth_time_human_design(
         "depth_evidence",
     ]
     if invariant_profile is None:
-        unavailable_fields.append("profile")
+        fields.append("profile")
     if len(type_candidates) > 1:
-        unavailable_fields.append("bodygraph.type")
+        fields.append("bodygraph.type")
     if len(subtype_candidates) > 1:
-        unavailable_fields.append("bodygraph.subtype")
+        fields.append("bodygraph.subtype")
     if len(authority_candidates) > 1:
-        unavailable_fields.append("bodygraph.authority")
+        fields.append("bodygraph.authority")
     if invariant_cross is None:
-        unavailable_fields.append("incarnation_cross")
+        fields.append("incarnation_cross")
     if len(all_gates) > len(invariant_gates):
-        unavailable_fields.append("time_varying_gates")
-    if set.union(*channel_sets) != invariant_channel_ids_set:
-        unavailable_fields.append("time_varying_channels")
+        fields.append("time_varying_gates")
+    if channels_vary:
+        fields.append("time_varying_channels")
     if time_varying_centers:
-        unavailable_fields.append("time_varying_centers")
+        fields.append("time_varying_centers")
+    return fields
 
+
+def _hd_unknown_bodygraph(
+    *,
+    type_candidates: list[str],
+    subtype_candidates: list[str | None],
+    authority_candidates: list[str],
+    definition_candidates: list[str],
+    centers_out: dict[str, dict[str, object]],
+    invariant_channel_objs: list[dict[str, object]],
+    invariant_gates: list[int],
+) -> dict[str, object]:
+    return {
+        "type": type_candidates[0] if len(type_candidates) == 1 else None,
+        "subtype": (
+            subtype_candidates[0]
+            if len(subtype_candidates) == 1 and subtype_candidates[0] is not None
+            else None
+        ),
+        "authority": (
+            authority_candidates[0] if len(authority_candidates) == 1 else None
+        ),
+        "definition": {
+            "kind": (
+                definition_candidates[0]
+                if len(definition_candidates) == 1
+                else "time_sensitive"
+            )
+        },
+        "centers": centers_out,
+        "channels": invariant_channel_objs,
+        "activated_gates": invariant_gates,
+    }
+
+
+def _calculate_unknown_birth_time_human_design(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    resolved_timezone: str,
+    birth_utc_offset: str | None,
+    name: str | None,
+    node_mode: str,
+    ephemeris_policy: Literal["auto", "require_data_files"],
+    require_swiss_files: bool,
+    probe_times: Sequence[tuple[int, int, int]] | None = None,
+    birth_time_window: list[str] | None = None,
+) -> dict[str, object]:
+    sample_charts = _collect_hd_window_samples(
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        resolved_timezone=resolved_timezone,
+        birth_utc_offset=birth_utc_offset,
+        node_mode=node_mode,
+        require_swiss_files=require_swiss_files,
+        probe_times=probe_times,
+        birth_time_window=birth_time_window,
+    )
+    (
+        invariant_gates,
+        all_gates,
+        invariant_channels,
+        invariant_channel_objs,
+        channels_vary,
+        invariant_centers,
+        time_varying_centers,
+        centers_out,
+    ) = _summarize_hd_invariants(sample_charts)
+    (
+        type_candidates,
+        authority_candidates,
+        profile_candidates,
+        subtype_candidates,
+        definition_candidates,
+        cross_sigs,
+    ) = _summarize_hd_candidates(sample_charts)
+    invariant_profile = profile_candidates[0] if len(profile_candidates) == 1 else None
+    invariant_cross = (
+        sample_charts[0]["incarnation_cross"] if len(cross_sigs) == 1 else None
+    )
+    unavailable_fields = _hd_unavailable_fields(
+        invariant_profile=invariant_profile,
+        type_candidates=type_candidates,
+        subtype_candidates=subtype_candidates,
+        authority_candidates=authority_candidates,
+        invariant_cross=invariant_cross,
+        all_gates=all_gates,
+        invariant_gates=invariant_gates,
+        channels_vary=channels_vary,
+        time_varying_centers=time_varying_centers,
+    )
     models = sorted(
         {
             str(a["ephemeris_model"])
             for values in sample_charts[0]["activations"].values()
             for a in values
             if a["id"] in BODY_IDS
+        }
+    )
+    tag = (
+        f"{birth_time_window[0]}-{birth_time_window[1]}"
+        if birth_time_window is not None
+        else "birth_time_unknown"
+    )
+    cov_fields: dict[str, object] = (
+        {
+            "birth_time_window": {
+                "window": list(birth_time_window),
+                "sample_count": len(sample_charts),
+            },
+            "coverage": {
+                "mode": "birth_time_window",
+                "window": list(birth_time_window),
+                "sample_count": len(sample_charts),
+            },
+        }
+        if birth_time_window is not None
+        else {
+            "coverage": {
+                "mode": "birth_time_unknown",
+                "sample_count": len(sample_charts),
+            }
         }
     )
     return {
@@ -385,26 +552,7 @@ def _calculate_unknown_birth_time_human_design(
             else "civil_day_30m_adaptive_bisect_plus_235959"
         ),
         "sample_count": len(sample_charts),
-        **(
-            {
-                "birth_time_window": {
-                    "window": list(birth_time_window),
-                    "sample_count": len(sample_charts),
-                },
-                "coverage": {
-                    "mode": "birth_time_window",
-                    "window": list(birth_time_window),
-                    "sample_count": len(sample_charts),
-                },
-            }
-            if birth_time_window is not None
-            else {
-                "coverage": {
-                    "mode": "birth_time_unknown",
-                    "sample_count": len(sample_charts),
-                }
-            }
-        ),
+        **cov_fields,
         "unavailable_fields": unavailable_fields,
         "invariant_gates": invariant_gates,
         "invariant_channels": invariant_channels,
@@ -421,33 +569,18 @@ def _calculate_unknown_birth_time_human_design(
         "profile": invariant_profile,
         "incarnation_cross": invariant_cross,
         "depth_evidence": None,
-        "bodygraph": {
-            "type": type_candidates[0] if len(type_candidates) == 1 else None,
-            "subtype": (
-                subtype_candidates[0]
-                if len(subtype_candidates) == 1 and subtype_candidates[0] is not None
-                else None
-            ),
-            "authority": (
-                authority_candidates[0] if len(authority_candidates) == 1 else None
-            ),
-            "definition": {
-                "kind": (
-                    definition_candidates[0]
-                    if len(definition_candidates) == 1
-                    else "time_sensitive"
-                )
-            },
-            "centers": centers_out,
-            "channels": invariant_channel_objs,
-            "activated_gates": invariant_gates,
-        },
+        "bodygraph": _hd_unknown_bodygraph(
+            type_candidates=type_candidates,
+            subtype_candidates=subtype_candidates,
+            authority_candidates=authority_candidates,
+            definition_candidates=definition_candidates,
+            centers_out=centers_out,
+            invariant_channel_objs=invariant_channel_objs,
+            invariant_gates=invariant_gates,
+        ),
         "calculation_policy": {
             "calendar": "proleptic_gregorian",
-            "birth_local": (
-                f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} "
-                f"({f'{birth_time_window[0]}-{birth_time_window[1]}' if birth_time_window is not None else 'birth_time_unknown'})"
-            ),
+            "birth_local": f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} ({tag})",
             "birth_timezone": resolved_timezone,
             "birth_time_unknown": birth_time_window is None,
             "node_mode": node_mode,
@@ -457,6 +590,197 @@ def _calculate_unknown_birth_time_human_design(
             "gate_41_start_degrees": GATE_41_START_DEGREES,
         },
     }
+
+
+def _validate_hd_unknown_options(
+    *,
+    is_window: bool,
+    birth_time_uncertainty_minutes: int | None,
+    cycle_reference_datetime: str | None,
+    analysis_datetime: str | None,
+    partner: HumanDesignPartner | dict[str, object] | None,
+) -> None:
+    if birth_time_uncertainty_minutes is not None:
+        msg = (
+            "birth_time_window 不能同时指定 birth_time_uncertainty_minutes"
+            if is_window
+            else "birth_time_unknown=True 时不能同时指定 birth_time_uncertainty_minutes"
+        )
+        path = "birth_time_window" if is_window else "birth_time_uncertainty_minutes"
+        code = (
+            "conflicting_birth_time_window"
+            if is_window
+            else "conflicting_uncertainty_with_unknown_birth_time"
+        )
+        raise ParameterError(msg, [{"path": path, "code": code}])
+    if (
+        cycle_reference_datetime is not None
+        or analysis_datetime is not None
+        or partner is not None
+    ):
+        label = "birth_time_window" if is_window else "birth_time_unknown=True"
+        path = "birth_time_window" if is_window else "birth_time_unknown"
+        raise ParameterError(
+            f"{label} 时不支持 cycle_reference_datetime / analysis_datetime / partner",
+            [{"path": path, "code": "unsupported_option_when_unknown"}],
+        )
+
+
+def _attach_hd_transit_and_composite(
+    result: dict[str, Any],
+    chart: dict[str, Any],
+    models: set[str],
+    *,
+    analysis_datetime: str | None,
+    partner: HumanDesignPartner | dict[str, object] | None,
+    node_mode: str,
+    require_swiss_files: bool,
+) -> None:
+    if analysis_datetime is not None:
+        from fatebridge.core.human_design.cycles import reference_epoch
+
+        try:
+            transit_utc_label, t_tt = reference_epoch(
+                analysis_datetime, field_name="analysis_datetime"
+            )
+        except ValueError as exc:
+            raise ParameterError(
+                str(exc),
+                [{"path": "analysis_datetime", "code": "invalid_datetime"}],
+            ) from exc
+        t_pos = positions_at_tt(
+            t_tt, node_mode, require_swiss_files=require_swiss_files
+        )
+        for item in t_pos.values():
+            if item.get("ephemeris_model"):
+                models.add(str(item["ephemeris_model"]))
+        result["calculation_policy"]["ephemeris_model"] = "+".join(sorted(models))
+        result["transit_overlay"] = {
+            "transit_utc": transit_utc_label,
+            **transit_overlay(chart, t_pos),
+        }
+    if partner is not None:
+        partner_data: dict[str, Any] = (
+            partner.model_dump()
+            if isinstance(partner, HumanDesignPartner)
+            else dict(partner)
+        )
+        partner_timezone = _resolve_timezone(
+            partner_data.get("birth_timezone"),
+            partner_data.get("birth_place"),
+            place_field="partner.birth_place",
+            tz_label="partner.birth_timezone",
+        )
+        _, partner_chart = _single_chart(
+            birth_year=partner_data["birth_year"],
+            birth_month=partner_data["birth_month"],
+            birth_day=partner_data["birth_day"],
+            birth_hour=partner_data["birth_hour"],
+            birth_minute=partner_data.get("birth_minute", 0),
+            birth_second=partner_data.get("birth_second", 0),
+            birth_timezone=partner_timezone,
+            birth_utc_offset=partner_data.get("birth_utc_offset"),
+            node_mode=node_mode,
+            require_swiss_files=require_swiss_files,
+        )
+        result["composite"] = composite_bodygraph(chart, partner_chart)
+
+
+def _hd_window_route(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    resolved_timezone: str,
+    birth_utc_offset: str | None,
+    name: str | None,
+    node_mode: str,
+    ephemeris_policy: Literal["auto", "require_data_files"],
+    require_swiss_files: bool,
+    birth_time_window: list[str] | None,
+    birth_time_unknown: bool,
+    birth_time_uncertainty_minutes: int | None,
+    cycle_reference_datetime: str | None,
+    analysis_datetime: str | None,
+    partner: HumanDesignPartner | dict[str, object] | None,
+) -> tuple[
+    dict[str, object] | None, tuple[int, int, int] | None, dict[str, object] | None
+]:
+    if birth_time_window is not None:
+        _validate_hd_unknown_options(
+            is_window=True,
+            birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+            cycle_reference_datetime=cycle_reference_datetime,
+            analysis_datetime=analysis_datetime,
+            partner=partner,
+        )
+        span_min = parse_hhmm_minutes(birth_time_window[1]) - parse_hhmm_minutes(
+            birth_time_window[0]
+        )
+        step_minutes = 30 if span_min > 12 * 60 else 15
+        pts = tuple(
+            (h, m, 0)
+            for h, m in sample_window_times(
+                birth_time_window[0], birth_time_window[1], step_minutes=step_minutes
+            )
+        )
+        if len(pts) > 1:
+            return (
+                _calculate_unknown_birth_time_human_design(
+                    birth_year=birth_year,
+                    birth_month=birth_month,
+                    birth_day=birth_day,
+                    resolved_timezone=resolved_timezone,
+                    birth_utc_offset=birth_utc_offset,
+                    name=name,
+                    node_mode=node_mode,
+                    ephemeris_policy=ephemeris_policy,
+                    require_swiss_files=require_swiss_files,
+                    probe_times=pts,
+                    birth_time_window=birth_time_window,
+                ),
+                None,
+                None,
+            )
+        return (
+            None,
+            pts[0],
+            {
+                "birth_time_window": {
+                    "window": list(birth_time_window),
+                    "sample_count": 1,
+                },
+                "coverage": {
+                    "mode": "birth_time_window",
+                    "window": list(birth_time_window),
+                    "sample_count": 1,
+                },
+            },
+        )
+    if birth_time_unknown:
+        _validate_hd_unknown_options(
+            is_window=False,
+            birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+            cycle_reference_datetime=cycle_reference_datetime,
+            analysis_datetime=analysis_datetime,
+            partner=partner,
+        )
+        return (
+            _calculate_unknown_birth_time_human_design(
+                birth_year=birth_year,
+                birth_month=birth_month,
+                birth_day=birth_day,
+                resolved_timezone=resolved_timezone,
+                birth_utc_offset=birth_utc_offset,
+                name=name,
+                node_mode=node_mode,
+                ephemeris_policy=ephemeris_policy,
+                require_swiss_files=require_swiss_files,
+            ),
+            None,
+            None,
+        )
+    return None, None, None
 
 
 @runtime.preserve_ephemeris_path()
@@ -479,7 +803,7 @@ def calculate_human_design(
     birth_time_uncertainty_minutes: int | None = None,
     cycle_reference_datetime: str | None = None,
     analysis_datetime: str | None = None,
-    partner: HumanDesignPartner | dict[str, Any] | None = None,
+    partner: HumanDesignPartner | dict[str, object] | None = None,
 ) -> dict[str, Any]:
     """Compute a complete deterministic Human Design chart in-process (<10 ms)."""
     if ephemeris_policy not in ("auto", "require_data_files"):
@@ -495,101 +819,27 @@ def calculate_human_design(
         )
     require_swiss_files = ephemeris_policy == "require_data_files"
     resolved_timezone = _resolve_timezone(birth_timezone, birth_place)
-    exact_window_meta: dict[str, Any] | None = None
-    if birth_time_window is not None:
-        if birth_time_uncertainty_minutes is not None:
-            raise ParameterError(
-                "birth_time_window 不能同时指定 birth_time_uncertainty_minutes",
-                [
-                    {
-                        "path": "birth_time_window",
-                        "code": "conflicting_birth_time_window",
-                    }
-                ],
-            )
-        if (
-            cycle_reference_datetime is not None
-            or analysis_datetime is not None
-            or partner is not None
-        ):
-            raise ParameterError(
-                "birth_time_window 时不支持 cycle_reference_datetime / analysis_datetime / partner",
-                [
-                    {
-                        "path": "birth_time_window",
-                        "code": "unsupported_option_when_unknown",
-                    }
-                ],
-            )
-        span_min = parse_hhmm_minutes(birth_time_window[1]) - parse_hhmm_minutes(
-            birth_time_window[0]
-        )
-        step_minutes = 30 if span_min > 12 * 60 else 15
-        pts = tuple(
-            (h, m, 0)
-            for h, m in sample_window_times(
-                birth_time_window[0], birth_time_window[1], step_minutes=step_minutes
-            )
-        )
-        if len(pts) > 1:
-            return _calculate_unknown_birth_time_human_design(
-                birth_year=birth_year,
-                birth_month=birth_month,
-                birth_day=birth_day,
-                resolved_timezone=resolved_timezone,
-                birth_utc_offset=birth_utc_offset,
-                name=name,
-                node_mode=node_mode,
-                ephemeris_policy=ephemeris_policy,
-                require_swiss_files=require_swiss_files,
-                probe_times=pts,
-                birth_time_window=birth_time_window,
-            )
-        birth_hour, birth_minute, birth_second = pts[0]
-        exact_window_meta = {
-            "birth_time_window": {"window": list(birth_time_window), "sample_count": 1},
-            "coverage": {
-                "mode": "birth_time_window",
-                "window": list(birth_time_window),
-                "sample_count": 1,
-            },
-        }
-    if birth_time_unknown:
-        if birth_time_uncertainty_minutes is not None:
-            raise ParameterError(
-                "birth_time_unknown=True 时不能同时指定 birth_time_uncertainty_minutes",
-                [
-                    {
-                        "path": "birth_time_uncertainty_minutes",
-                        "code": "conflicting_uncertainty_with_unknown_birth_time",
-                    }
-                ],
-            )
-        if (
-            cycle_reference_datetime is not None
-            or analysis_datetime is not None
-            or partner is not None
-        ):
-            raise ParameterError(
-                "birth_time_unknown=True 时不支持 cycle_reference_datetime / analysis_datetime / partner",
-                [
-                    {
-                        "path": "birth_time_unknown",
-                        "code": "unsupported_option_when_unknown",
-                    }
-                ],
-            )
-        return _calculate_unknown_birth_time_human_design(
-            birth_year=birth_year,
-            birth_month=birth_month,
-            birth_day=birth_day,
-            resolved_timezone=resolved_timezone,
-            birth_utc_offset=birth_utc_offset,
-            name=name,
-            node_mode=node_mode,
-            ephemeris_policy=ephemeris_policy,
-            require_swiss_files=require_swiss_files,
-        )
+    partial, exact_hms, exact_window_meta = _hd_window_route(
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        resolved_timezone=resolved_timezone,
+        birth_utc_offset=birth_utc_offset,
+        name=name,
+        node_mode=node_mode,
+        ephemeris_policy=ephemeris_policy,
+        require_swiss_files=require_swiss_files,
+        birth_time_window=birth_time_window,
+        birth_time_unknown=birth_time_unknown,
+        birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+        cycle_reference_datetime=cycle_reference_datetime,
+        analysis_datetime=analysis_datetime,
+        partner=partner,
+    )
+    if partial is not None:
+        return partial
+    if exact_hms is not None:
+        birth_hour, birth_minute, birth_second = exact_hms
     if birth_hour is None:
         raise ParameterError(
             "缺少出生时辰 birth_hour；如确实未知请显式设置 birth_time_unknown=True",
@@ -636,7 +886,6 @@ def calculate_human_design(
             if isinstance(row, dict):
                 for m in row.get("observed_ephemeris_models") or ():
                     models.add(m)
-    sorted_models = sorted(models)
     result: dict[str, Any] = {
         "engine": "human_design_swiss_ephemeris",
         "method_id": "human_design_public_mechanics_v2",
@@ -651,60 +900,21 @@ def calculate_human_design(
             "birth_local": clock.local_label,
             "birth_timezone": resolved_timezone,
             "node_mode": node_mode,
-            "ephemeris_model": "+".join(sorted_models),
+            "ephemeris_model": "+".join(sorted(models)),
             "ephemeris_version": runtime.swe.version if runtime.swe else None,
             "ephemeris_policy": ephemeris_policy,
             "gate_41_start_degrees": GATE_41_START_DEGREES,
         },
     }
-    if analysis_datetime is not None:
-        from fatebridge.core.human_design.cycles import reference_epoch
-
-        try:
-            transit_utc_label, t_tt = reference_epoch(
-                analysis_datetime, field_name="analysis_datetime"
-            )
-        except ValueError as exc:
-            raise ParameterError(
-                str(exc),
-                [{"path": "analysis_datetime", "code": "invalid_datetime"}],
-            ) from exc
-        t_pos = positions_at_tt(
-            t_tt, node_mode, require_swiss_files=require_swiss_files
-        )
-        for item in t_pos.values():
-            if item.get("ephemeris_model"):
-                models.add(str(item["ephemeris_model"]))
-        result["calculation_policy"]["ephemeris_model"] = "+".join(sorted(models))
-        result["transit_overlay"] = {
-            "transit_utc": transit_utc_label,
-            **transit_overlay(chart, t_pos),
-        }
-    if partner is not None:
-        partner_data = (
-            partner.model_dump()
-            if isinstance(partner, HumanDesignPartner)
-            else dict(partner)
-        )
-        partner_timezone = _resolve_timezone(
-            partner_data.get("birth_timezone"),
-            partner_data.get("birth_place"),
-            place_field="partner.birth_place",
-            tz_label="partner.birth_timezone",
-        )
-        _, partner_chart = _single_chart(
-            birth_year=partner_data["birth_year"],
-            birth_month=partner_data["birth_month"],
-            birth_day=partner_data["birth_day"],
-            birth_hour=partner_data["birth_hour"],
-            birth_minute=partner_data.get("birth_minute", 0),
-            birth_second=partner_data.get("birth_second", 0),
-            birth_timezone=partner_timezone,
-            birth_utc_offset=partner_data.get("birth_utc_offset"),
-            node_mode=node_mode,
-            require_swiss_files=require_swiss_files,
-        )
-        result["composite"] = composite_bodygraph(chart, partner_chart)
+    _attach_hd_transit_and_composite(
+        result,
+        chart,
+        models,
+        analysis_datetime=analysis_datetime,
+        partner=partner,
+        node_mode=node_mode,
+        require_swiss_files=require_swiss_files,
+    )
     if exact_window_meta is not None:
         result.update(exact_window_meta)
     return result

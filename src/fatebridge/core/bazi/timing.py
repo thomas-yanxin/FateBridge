@@ -899,6 +899,34 @@ class TimingAnalysis:
         )
 
     @staticmethod
+    def _analyze_detailed_pillar(
+        birth_pillars: dict[str, Any],
+        layer_info: dict[str, Any],
+        layer: str,
+        day_stem: str | None = None,
+    ) -> dict[str, Any]:
+        resolved_day_stem = birth_pillars["day"][0] if day_stem is None else day_stem
+        return {
+            "basic_info": layer_info,
+            "shishen_analysis": {
+                "stem_relation": get_shishen(resolved_day_stem, layer_info["stem"]),
+                "hidden_stems": [
+                    {"stem": h, "ten_god": get_shishen(resolved_day_stem, h)}
+                    for h in BRANCH_HIDDEN_STEMS[layer_info["branch"]]
+                ],
+            },
+            "natal_relations": collect_target_branch_relations(
+                layer_info["branch"],
+                birth_pillars,
+                layer,
+                target_stem=layer_info["stem"],
+            ),
+            "shensha": timing_shensha(
+                birth_pillars, layer_info["stem"], layer_info["branch"]
+            ),
+        }
+
+    @staticmethod
     def analyze_liuyue_detailed(
         birth_pillars: dict[str, Any],
         target_year: int,
@@ -917,29 +945,9 @@ class TimingAnalysis:
                 timezone_name=timezone_name,
                 target_date=target_date,
             )
-        if day_stem is None:
-            day_stem = birth_pillars["day"][0]
-        stem_shishen = get_shishen(day_stem, liuyue_info["stem"])
-        natal_relations = collect_target_branch_relations(
-            liuyue_info["branch"],
-            birth_pillars,
-            "liuyue",
-            target_stem=liuyue_info["stem"],
+        return TimingAnalysis._analyze_detailed_pillar(
+            birth_pillars, liuyue_info, "liuyue", day_stem
         )
-        return {
-            "basic_info": liuyue_info,
-            "shishen_analysis": {
-                "stem_relation": stem_shishen,
-                "hidden_stems": [
-                    {"stem": h, "ten_god": get_shishen(day_stem, h)}
-                    for h in BRANCH_HIDDEN_STEMS[liuyue_info["branch"]]
-                ],
-            },
-            "natal_relations": natal_relations,
-            "shensha": timing_shensha(
-                birth_pillars, liuyue_info["stem"], liuyue_info["branch"]
-            ),
-        }
 
     @staticmethod
     def analyze_liuri_detailed(
@@ -954,29 +962,9 @@ class TimingAnalysis:
             liuri_info = TimingAnalysis.calculate_liuri(
                 target_date, timezone_name=timezone_name, zi_hour_policy=zi_hour_policy
             )
-        if day_stem is None:
-            day_stem = birth_pillars["day"][0]
-        stem_shishen = get_shishen(day_stem, liuri_info["stem"])
-        natal_relations = collect_target_branch_relations(
-            liuri_info["branch"],
-            birth_pillars,
-            "liuri",
-            target_stem=liuri_info["stem"],
+        return TimingAnalysis._analyze_detailed_pillar(
+            birth_pillars, liuri_info, "liuri", day_stem
         )
-        return {
-            "basic_info": liuri_info,
-            "shishen_analysis": {
-                "stem_relation": stem_shishen,
-                "hidden_stems": [
-                    {"stem": h, "ten_god": get_shishen(day_stem, h)}
-                    for h in BRANCH_HIDDEN_STEMS[liuri_info["branch"]]
-                ],
-            },
-            "natal_relations": natal_relations,
-            "shensha": timing_shensha(
-                birth_pillars, liuri_info["stem"], liuri_info["branch"]
-            ),
-        }
 
     @staticmethod
     def analyze_liushi_detailed(
@@ -993,29 +981,163 @@ class TimingAnalysis:
                 timezone_name=timezone_name,
                 zi_hour_policy=zi_hour_policy,
             )
-        if day_stem is None:
-            day_stem = birth_pillars["day"][0]
-        stem_shishen = get_shishen(day_stem, liushi_info["stem"])
-        natal_relations = collect_target_branch_relations(
-            liushi_info["branch"],
-            birth_pillars,
-            "liushi",
-            target_stem=liushi_info["stem"],
+        return TimingAnalysis._analyze_detailed_pillar(
+            birth_pillars, liushi_info, "liushi", day_stem
         )
-        return {
-            "basic_info": liushi_info,
-            "shishen_analysis": {
-                "stem_relation": stem_shishen,
-                "hidden_stems": [
-                    {"stem": h, "ten_god": get_shishen(day_stem, h)}
-                    for h in BRANCH_HIDDEN_STEMS[liushi_info["branch"]]
-                ],
-            },
-            "natal_relations": natal_relations,
-            "shensha": timing_shensha(
-                birth_pillars, liushi_info["stem"], liushi_info["branch"]
-            ),
+
+
+def _emit_pair_interactions(
+    left: dict[str, str],
+    right: dict[str, str],
+    emit: Any,
+) -> None:
+    pair = (left, right)
+    stems = frozenset((left["stem"], right["stem"]))
+    branches = frozenset((left["branch"], right["branch"]))
+    if stems in _STEM_COMB_SETS:
+        emit("stem_combination", pair)
+    for source, target in (pair, pair[::-1]):
+        if (
+            DESTRUCTION_CYCLE[STEM_ELEMENTS[source["stem"]][0]]
+            == STEM_ELEMENTS[target["stem"]][0]
+        ):
+            emit("stem_overcoming", pair, source=source["id"], target=target["id"])
+            if (
+                BRANCH_CONFLICTS[left["branch"]] == right["branch"]
+                and STEM_ELEMENTS[source["stem"]][1] == STEM_ELEMENTS[target["stem"]][1]
+            ):
+                emit(
+                    "heaven_overcoming_earth_clash",
+                    pair,
+                    source=source["id"],
+                    target=target["id"],
+                    traditional_label="反吟",
+                )
+                emit(
+                    "fanyin",
+                    pair,
+                    source=source["id"],
+                    target=target["id"],
+                    traditional_label="反吟",
+                )
+    if BRANCH_CONFLICTS[left["branch"]] == right["branch"]:
+        emit("branch_clash", pair)
+        if {left["branch"], right["branch"]} <= _TOMB_BRANCHES:
+            emit(
+                "tomb_clash",
+                pair,
+                tombs=[left["branch"], right["branch"]],
+                traditional_label="墓库相冲",
+            )
+    if BRANCH_COMBINATIONS[left["branch"]] == right["branch"]:
+        emit("branch_combination", pair)
+        if left["branch"] in _TOMB_BRANCHES or right["branch"] in _TOMB_BRANCHES:
+            emit(
+                "tomb_combination",
+                pair,
+                tomb_branch=(
+                    left["branch"]
+                    if left["branch"] in _TOMB_BRANCHES
+                    else right["branch"]
+                ),
+                traditional_label="合墓库",
+            )
+    if BRANCH_HARMS[left["branch"]] == right["branch"]:
+        emit("branch_harm", pair)
+    if BRANCH_BREAKS[left["branch"]] == right["branch"]:
+        emit("branch_break", pair)
+    if left["branch"] != right["branch"] and branches in BRANCH_HIDDEN_COMBINATIONS:
+        emit(
+            "branch_hidden_combination",
+            pair,
+            detail=BRANCH_HIDDEN_COMBINATIONS[branches],
+        )
+    if left["branch"] == right["branch"] and left["branch"] in BRANCH_SELF_PUNISHMENTS:
+        emit("self_punishment", pair)
+    for pgroup in BRANCH_THREE_PUNISHMENTS:
+        if len(branches) == 2 and branches <= set(pgroup):
+            emit(
+                "branch_punishment" if len(pgroup) == 2 else "partial_punishment",
+                pair,
+                group="".join(pgroup),
+                complete=len(pgroup) == 2,
+            )
+    for group, bureau in BRANCH_TRIPLE_COMBINATIONS.items():
+        if (
+            len(branches) == 2
+            and branches <= set(group)
+            and TRIPLE_COMBINATION_PEAK[group] in branches
+        ):
+            emit(
+                "half_combination",
+                pair,
+                group=group,
+                bureau=ZH_ELEMENT_TO_EN.get(bureau[0], bureau),
+            )
+    if left["pillar"] == right["pillar"]:
+        emit("pillar_repeat", pair, traditional_label="伏吟")
+        if {left["id"], right["id"]} == {"timing.dayun", "timing.liunian"}:
+            emit("suiyun_binglin", pair, traditional_label="岁运并临")
+
+
+def _emit_triple_interactions(
+    group_nodes: tuple[dict[str, str], ...],
+    emit: Any,
+) -> None:
+    group_branches = {n["branch"] for n in group_nodes}
+    for kind, groups in (
+        ("triple_combination", BRANCH_TRIPLE_COMBINATIONS),
+        ("seasonal_meeting", BRANCH_SEASONAL_COMBINATIONS),
+    ):
+        for group, bureau in groups.items():
+            if group_branches == set(group):
+                emit(
+                    kind,
+                    group_nodes,
+                    group=group,
+                    bureau=ZH_ELEMENT_TO_EN.get(bureau[0], bureau),
+                )
+    for pgroup in BRANCH_THREE_PUNISHMENTS:
+        if len(pgroup) == 3 and group_branches == set(pgroup):
+            emit(
+                "branch_punishment",
+                group_nodes,
+                group="".join(pgroup),
+                complete=True,
+            )
+
+
+def _build_interaction_nodes(
+    natal: Mapping[str, tuple[str, str]],
+    timing: Mapping[str, Mapping[str, str]],
+    sensitive_set: set[str],
+) -> list[dict[str, str]]:
+    nodes = [
+        {
+            "id": f"natal.{name}",
+            "scope": "natal",
+            "layer": name,
+            "stem": natal[name][0],
+            "branch": natal[name][1],
+            "pillar": natal[name][0] + natal[name][1],
         }
+        for name in _ORDER
+        if name in natal and name not in sensitive_set
+    ]
+    nodes.extend(
+        {
+            "id": f"timing.{layer}",
+            "scope": "timing",
+            "layer": layer,
+            "stem": pillar["stem"],
+            "branch": pillar["branch"],
+            "pillar": pillar["stem"] + pillar["branch"],
+        }
+        for layer, pillar in timing.items()
+    )
+    if any(node["pillar"] not in SEXAGENARY_INDEX for node in nodes):
+        raise ValueError("时运关系需要六十甲子中的完整干支柱")
+    return nodes
 
 
 def analyze_timing_interactions(
@@ -1026,36 +1148,7 @@ def analyze_timing_interactions(
 ) -> dict[str, Any]:
     """Full structural interaction matrix across natal + active timing pillars."""
     sensitive_set = set(boundary_sensitive_pillars or ())
-    nodes: list[dict[str, str]] = []
-    for name in _ORDER:
-        if name not in natal or name in sensitive_set:
-            continue
-        stem, branch = natal[name]
-        nodes.append(
-            {
-                "id": f"natal.{name}",
-                "scope": "natal",
-                "layer": name,
-                "stem": stem,
-                "branch": branch,
-                "pillar": stem + branch,
-            }
-        )
-    for layer, pillar in timing.items():
-        stem, branch = pillar["stem"], pillar["branch"]
-        nodes.append(
-            {
-                "id": f"timing.{layer}",
-                "scope": "timing",
-                "layer": layer,
-                "stem": stem,
-                "branch": branch,
-                "pillar": stem + branch,
-            }
-        )
-    if any(node["pillar"] not in SEXAGENARY_INDEX for node in nodes):
-        raise ValueError("时运关系需要六十甲子中的完整干支柱")
-
+    nodes = _build_interaction_nodes(natal, timing, sensitive_set)
     events: list[dict[str, Any]] = []
 
     def emit(kind: str, members: tuple[dict[str, str], ...], **facts: Any) -> None:
@@ -1077,120 +1170,9 @@ def analyze_timing_interactions(
         )
 
     for left, right in combinations(nodes, 2):
-        pair = (left, right)
-        stems = frozenset((left["stem"], right["stem"]))
-        branches = frozenset((left["branch"], right["branch"]))
-        if stems in _STEM_COMB_SETS:
-            emit("stem_combination", pair)
-        for source, target in (pair, pair[::-1]):
-            if (
-                DESTRUCTION_CYCLE[STEM_ELEMENTS[source["stem"]][0]]
-                == STEM_ELEMENTS[target["stem"]][0]
-            ):
-                emit("stem_overcoming", pair, source=source["id"], target=target["id"])
-                if (
-                    BRANCH_CONFLICTS[left["branch"]] == right["branch"]
-                    and STEM_ELEMENTS[source["stem"]][1]
-                    == STEM_ELEMENTS[target["stem"]][1]
-                ):
-                    emit(
-                        "heaven_overcoming_earth_clash",
-                        pair,
-                        source=source["id"],
-                        target=target["id"],
-                        traditional_label="反吟",
-                    )
-                    emit(
-                        "fanyin",
-                        pair,
-                        source=source["id"],
-                        target=target["id"],
-                        traditional_label="反吟",
-                    )
-        if BRANCH_CONFLICTS[left["branch"]] == right["branch"]:
-            emit("branch_clash", pair)
-            if {left["branch"], right["branch"]} <= _TOMB_BRANCHES:
-                emit(
-                    "tomb_clash",
-                    pair,
-                    tombs=[left["branch"], right["branch"]],
-                    traditional_label="墓库相冲",
-                )
-        if BRANCH_COMBINATIONS[left["branch"]] == right["branch"]:
-            emit("branch_combination", pair)
-            if left["branch"] in _TOMB_BRANCHES or right["branch"] in _TOMB_BRANCHES:
-                emit(
-                    "tomb_combination",
-                    pair,
-                    tomb_branch=(
-                        left["branch"]
-                        if left["branch"] in _TOMB_BRANCHES
-                        else right["branch"]
-                    ),
-                    traditional_label="合墓库",
-                )
-        if BRANCH_HARMS[left["branch"]] == right["branch"]:
-            emit("branch_harm", pair)
-        if BRANCH_BREAKS[left["branch"]] == right["branch"]:
-            emit("branch_break", pair)
-        if left["branch"] != right["branch"] and branches in BRANCH_HIDDEN_COMBINATIONS:
-            emit(
-                "branch_hidden_combination",
-                pair,
-                detail=BRANCH_HIDDEN_COMBINATIONS[branches],
-            )
-        if (
-            left["branch"] == right["branch"]
-            and left["branch"] in BRANCH_SELF_PUNISHMENTS
-        ):
-            emit("self_punishment", pair)
-        for pgroup in BRANCH_THREE_PUNISHMENTS:
-            if len(branches) == 2 and branches <= set(pgroup):
-                emit(
-                    "branch_punishment" if len(pgroup) == 2 else "partial_punishment",
-                    pair,
-                    group="".join(pgroup),
-                    complete=len(pgroup) == 2,
-                )
-        for group, bureau in BRANCH_TRIPLE_COMBINATIONS.items():
-            if (
-                len(branches) == 2
-                and branches <= set(group)
-                and TRIPLE_COMBINATION_PEAK[group] in branches
-            ):
-                emit(
-                    "half_combination",
-                    pair,
-                    group=group,
-                    bureau=ZH_ELEMENT_TO_EN.get(bureau[0], bureau),
-                )
-        if left["pillar"] == right["pillar"]:
-            emit("pillar_repeat", pair, traditional_label="伏吟")
-            if {left["id"], right["id"]} == {"timing.dayun", "timing.liunian"}:
-                emit("suiyun_binglin", pair, traditional_label="岁运并临")
-
+        _emit_pair_interactions(left, right, emit)
     for group_nodes in combinations(nodes, 3):
-        group_branches = {n["branch"] for n in group_nodes}
-        for kind, groups in (
-            ("triple_combination", BRANCH_TRIPLE_COMBINATIONS),
-            ("seasonal_meeting", BRANCH_SEASONAL_COMBINATIONS),
-        ):
-            for group, bureau in groups.items():
-                if group_branches == set(group):
-                    emit(
-                        kind,
-                        group_nodes,
-                        group=group,
-                        bureau=ZH_ELEMENT_TO_EN.get(bureau[0], bureau),
-                    )
-        for pgroup in BRANCH_THREE_PUNISHMENTS:
-            if len(pgroup) == 3 and group_branches == set(pgroup):
-                emit(
-                    "branch_punishment",
-                    group_nodes,
-                    group="".join(pgroup),
-                    complete=True,
-                )
+        _emit_triple_interactions(group_nodes, emit)
 
     day_stem = natal["day"][0]
     day_sensitive = "day" in sensitive_set
@@ -1221,7 +1203,6 @@ def analyze_timing_interactions(
         for node in nodes
         if node["scope"] == "timing"
     ]
-
     return {
         "nodes": nodes,
         "ten_god_context": ten_god_context,

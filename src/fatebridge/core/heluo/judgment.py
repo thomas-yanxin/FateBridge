@@ -1241,73 +1241,15 @@ def jiehou_evidence(solar: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def judge(
-    chart: dict[str, Any],
-    four_pillars: dict[str, str],
-    month_zhi: str,
-    hg_override: dict[str, Any] | None = None,
-    *,
-    month_assignment_method: MonthAssignmentMethod = DEFAULT_MONTH_ASSIGNMENT,
-    birth_datetime: datetime | None = None,
-) -> dict[str, Any]:
-    """Evaluate Najia, Yuanqi, Huagong, month/season, sovereign hexagram, and Nayin relations."""
-    y_gz = four_pillars["year"]
-    t_yuan = GAN_YUAN[y_gz[0]]
-    d_yuan = ZHI_YUAN[y_gz[1]]
-    t_fan = GAN_FAN[y_gz[0]]
-    d_fan = ZHI_FAN[y_gz[1]]
+_BODY_LINE_POSITIONS = {
+    "lower": [1, 2, 3],
+    "lower_nuclear": [2, 3, 4],
+    "upper_nuclear": [3, 4, 5],
+    "upper": [4, 5, 6],
+}
 
-    sc_xian = _san_cai(chart["xian"]["lines"])
-    sc_hou = _san_cai(chart["hou"]["lines"])
-    bodies_xian = [
-        {"phase": "xian", "part": label, "trigram": sc_xian[idx]}
-        for idx, label in enumerate(["下体", "下互", "上互", "上体"])
-    ]
-    bodies_hou = [
-        {"phase": "hou", "part": label, "trigram": sc_hou[idx]}
-        for idx, label in enumerate(["下体", "下互", "上互", "上体"])
-    ]
-    all_bodies = bodies_xian + bodies_hou
 
-    def _find_gua(tri: str) -> list[dict[str, Any]]:
-        return [b for b in all_bodies if b["trigram"] == tri]
-
-    yuan = {
-        "tian": {
-            "gua": t_yuan,
-            "present": len(_find_gua(t_yuan)) > 0,
-            "locations": _find_gua(t_yuan),
-        },
-        "di": {
-            "gua": d_yuan,
-            "present": len(_find_gua(d_yuan)) > 0,
-            "locations": _find_gua(d_yuan),
-        },
-    }
-    fan_yuan = {
-        "tian": {
-            "gua": t_fan,
-            "present": len(_find_gua(t_fan)) > 0,
-            "locations": _find_gua(t_fan),
-        },
-        "di": {
-            "gua": d_fan,
-            "present": len(_find_gua(d_fan)) > 0,
-            "locations": _find_gua(d_fan),
-        },
-    }
-
-    if hg_override:
-        hg_list = list(hg_override.get("hg", []))
-        fh_list = list(hg_override.get("fh", []))
-    else:
-        hg_list, fh_list = [], []
-
-    hg_loc = [b for g in hg_list for b in _find_gua(g)]
-    fh_loc = [b for g in fh_list for b in _find_gua(g)]
-    huagong = {"candidates": hg_list, "present": hg_loc}
-    fanhua = {"candidates": fh_list, "present": fh_loc}
-
+def _evaluate_najia_phases(chart: dict[str, Any], y_gz: str) -> list[dict[str, Any]]:
     najia = []
     for phase in ("xian", "hou"):
         annotated = annotate_najia_positions(
@@ -1332,82 +1274,15 @@ def judge(
                 "present": bool(matches),
             }
         )
-    de_shi = any(item["present"] for item in najia)
-    month_evidence = month_affinity(
-        chart,
-        month_zhi,
-        najia_assessments=najia,
-        assignment_method=month_assignment_method,
-    )
-    de_time = any(row["assigned_month_match"] for row in month_evidence["phases"])
-    de_ti_full = body_evidence(
-        y_gz,
-        {
-            phase: {
-                "gua": chart[phase]["name"],
-                "trigrams": _san_cai(chart[phase]["lines"]),
-            }
-            for phase in ("xian", "hou")
-        },
-        {"tian": t_yuan, "di": d_yuan},
-    )
-    de_ti_bodies = [
-        {
-            "body_id": r["body_id"],
-            "phase": r["body_id"].split(".")[0],
-            "gua": chart[r["body_id"].split(".")[0]]["name"],
-            "kind": r["body_id"].split(".")[1],
-            "line_positions": {
-                "lower": [1, 2, 3],
-                "lower_nuclear": [2, 3, 4],
-                "upper_nuclear": [3, 4, 5],
-                "upper": [4, 5, 6],
-            }[r["body_id"].split(".")[1]],
-            "trigram": r["trigram"],
-        }
-        for r in de_ti_full["bodies"]
-    ]
-    qi_phases = phase_qi_evidence(
-        de_ti_bodies,
-        {"tian": t_yuan, "di": d_yuan},
-        {"tian": t_fan, "di": d_fan},
-        hg_list,
-        fh_list,
-        hg_override,
-        year_ganzhi=y_gz,
-    )
-    de_ti = {k: v for k, v in de_ti_full.items() if k != "bodies"}
-    xie = (
-        yuan["tian"]["present"] or yuan["di"]["present"] or len(huagong["present"]) > 0
-    )
-    er_shu = {
-        "tian": chart["tian"],
-        "di": chart["di"],
-        "tian_state": (
-            "有余" if chart["tian"] > 25 else ("不足" if chart["tian"] < 25 else "正数")
-        ),
-        "di_state": (
-            "有余" if chart["di"] > 30 else ("不足" if chart["di"] < 30 else "正数")
-        ),
-    }
-    y_pos = chart["xian"]["yuan"]
-    y_yang = chart["xian"]["lines"][y_pos - 1] == 1
-    ying_pos = _ying(y_pos)
-    line_evidence = line_conditions(chart)
-    yuan_tang_info = {
-        "pos": y_pos,
-        "yang": y_yang,
-        "position_polarity_match": line_evidence["phases"][0][
-            "position_polarity_match"
-        ],
-        "you_ying": chart["xian"]["lines"][ying_pos - 1]
-        != chart["xian"]["lines"][y_pos - 1],
-        "he_li": (
-            chart["yang_ling"] == y_yang if chart["yang_ling"] is not None else None
-        ),
-    }
-    sovereign = chart.get("sovereign_hexagram")
-    nayin_relation = {
+    return najia
+
+
+def _build_nayin_relation(
+    y_gz: str,
+    de_ti: dict[str, Any],
+    four_pillars: dict[str, str],
+) -> dict[str, Any]:
+    return {
         "natal": {
             "year_ganzhi": y_gz,
             "nayin": de_ti["nayin"],
@@ -1425,6 +1300,105 @@ def judge(
             "year_vs_month": assess_nayin_relation(y_gz, four_pillars["month"]),
         },
     }
+
+
+def _trigram_presence(trigram: str, all_bodies: list[dict[str, Any]]) -> dict[str, Any]:
+    locations = [b for b in all_bodies if b["trigram"] == trigram]
+    return {"gua": trigram, "present": bool(locations), "locations": locations}
+
+
+def judge(
+    chart: dict[str, Any],
+    four_pillars: dict[str, str],
+    month_zhi: str,
+    hg_override: dict[str, Any] | None = None,
+    *,
+    month_assignment_method: MonthAssignmentMethod = DEFAULT_MONTH_ASSIGNMENT,
+    birth_datetime: datetime | None = None,
+) -> dict[str, Any]:
+    """Evaluate Najia, Yuanqi, Huagong, month/season, sovereign hexagram, and Nayin relations."""
+    y_gz = four_pillars["year"]
+    t_yuan, d_yuan = GAN_YUAN[y_gz[0]], ZHI_YUAN[y_gz[1]]
+    t_fan, d_fan = GAN_FAN[y_gz[0]], ZHI_FAN[y_gz[1]]
+
+    parts = ("下体", "下互", "上互", "上体")
+    all_bodies = [
+        {"phase": phase, "part": label, "trigram": sc[idx]}
+        for phase in ("xian", "hou")
+        for sc in (_san_cai(chart[phase]["lines"]),)
+        for idx, label in enumerate(parts)
+    ]
+    yuan = {
+        "tian": _trigram_presence(t_yuan, all_bodies),
+        "di": _trigram_presence(d_yuan, all_bodies),
+    }
+    fan_yuan = {
+        "tian": _trigram_presence(t_fan, all_bodies),
+        "di": _trigram_presence(d_fan, all_bodies),
+    }
+    hg_list = list(hg_override.get("hg", [])) if hg_override else []
+    fh_list = list(hg_override.get("fh", [])) if hg_override else []
+    huagong = {
+        "candidates": hg_list,
+        "present": [b for g in hg_list for b in all_bodies if b["trigram"] == g],
+    }
+    fanhua = {
+        "candidates": fh_list,
+        "present": [b for g in fh_list for b in all_bodies if b["trigram"] == g],
+    }
+
+    najia = _evaluate_najia_phases(chart, y_gz)
+    month_evidence = month_affinity(
+        chart,
+        month_zhi,
+        najia_assessments=najia,
+        assignment_method=month_assignment_method,
+    )
+    de_ti_full = body_evidence(
+        y_gz,
+        {
+            phase: {
+                "gua": chart[phase]["name"],
+                "trigrams": _san_cai(chart[phase]["lines"]),
+            }
+            for phase in ("xian", "hou")
+        },
+        {"tian": t_yuan, "di": d_yuan},
+    )
+    de_ti_bodies = [
+        {
+            "body_id": r["body_id"],
+            "phase": (parts_id := r["body_id"].split("."))[0],
+            "gua": chart[parts_id[0]]["name"],
+            "kind": parts_id[1],
+            "line_positions": _BODY_LINE_POSITIONS[parts_id[1]],
+            "trigram": r["trigram"],
+        }
+        for r in de_ti_full["bodies"]
+    ]
+    qi_phases = phase_qi_evidence(
+        de_ti_bodies,
+        {"tian": t_yuan, "di": d_yuan},
+        {"tian": t_fan, "di": d_fan},
+        hg_list,
+        fh_list,
+        hg_override,
+        year_ganzhi=y_gz,
+    )
+    de_ti = {k: v for k, v in de_ti_full.items() if k != "bodies"}
+    y_pos = chart["xian"]["yuan"]
+    y_yang = chart["xian"]["lines"][y_pos - 1] == 1
+    ying_pos = _ying(y_pos)
+    line_evidence = line_conditions(chart)
+    anchor_dt = (
+        birth_datetime
+        if birth_datetime is not None
+        else (
+            ZonedCalendar.from_isoformat(hg_override["anchor_utc"])
+            if hg_override and hg_override.get("precision") == "birth_instant"
+            else None
+        )
+    )
     return {
         "assessment_status": "partial",
         "najia": najia,
@@ -1433,33 +1407,49 @@ def judge(
         "huagong": huagong,
         "fanhua": fanhua,
         "qi_phases": qi_phases,
-        "de_sheng": de_shi,
-        "de_time": de_time,
+        "de_sheng": any(item["present"] for item in najia),
+        "de_time": any(row["assigned_month_match"] for row in month_evidence["phases"]),
         "month_affinity": month_evidence,
         "de_ti": de_ti,
-        "xie": xie,
-        "er_shu": er_shu,
+        "xie": (
+            yuan["tian"]["present"] or yuan["di"]["present"] or bool(huagong["present"])
+        ),
+        "er_shu": {
+            "tian": chart["tian"],
+            "di": chart["di"],
+            "tian_state": (
+                "有余"
+                if chart["tian"] > 25
+                else ("不足" if chart["tian"] < 25 else "正数")
+            ),
+            "di_state": (
+                "有余" if chart["di"] > 30 else ("不足" if chart["di"] < 30 else "正数")
+            ),
+        },
         "seasonal_numbers": seasonal_number_evidence(
             chart["tian"],
             chart["di"],
-            (
-                birth_datetime
-                if birth_datetime is not None
-                else (
-                    ZonedCalendar.from_isoformat(hg_override["anchor_utc"])
-                    if hg_override and hg_override.get("precision") == "birth_instant"
-                    else None
-                )
-            ),
+            anchor_dt,
             context_timezone=(hg_override or {})
             .get("boundary_context", {})
             .get("context_timezone", "+00:00"),
         ),
-        "yuan_tang": yuan_tang_info,
+        "yuan_tang": {
+            "pos": y_pos,
+            "yang": y_yang,
+            "position_polarity_match": line_evidence["phases"][0][
+                "position_polarity_match"
+            ],
+            "you_ying": chart["xian"]["lines"][ying_pos - 1]
+            != chart["xian"]["lines"][y_pos - 1],
+            "he_li": (
+                chart["yang_ling"] == y_yang if chart["yang_ling"] is not None else None
+            ),
+        },
         "line_conditions": line_evidence,
         "body_structure": body_structure(chart),
-        "sovereign_hexagram": sovereign,
-        "nayin_relation": nayin_relation,
+        "sovereign_hexagram": chart.get("sovereign_hexagram"),
+        "nayin_relation": _build_nayin_relation(y_gz, de_ti, four_pillars),
     }
 
 

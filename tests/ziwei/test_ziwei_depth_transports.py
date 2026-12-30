@@ -14,10 +14,10 @@ from fatebridge.application.examples import (
     evidence_views,
     example_input,
 )
+from fatebridge.application.tool_catalog import all_catalog, get_spec
 from fatebridge.cli import run
 from fatebridge.core.ziwei.tables import FLOWING_STAR_ZH_TO_EN
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import all_catalog, get_spec
 from tests.support.transports import call_calculation
 
 BIRTH = dict(

@@ -29,12 +29,131 @@ from fatebridge.core.contracts.midpoints import (
     SectorProfile,
     SolarEphemerisReference,
     SpecialtyTimeSensitivity,
+    _AuthorRuleset,
+    _EquatorialCoords,
+    _FactorPairIds,
+    _FileModelStatus,
+    _JulianDayPair,
+    _MethodScope,
+    _MethodSource,
+    _ScopeSourceUrl,
+    _SourceFileWindow,
+    _StatusReason,
+    _StatusScope,
 )
 from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.utils.astro_vocab import TransitBodyName
 
 
-class EphemerisReferencePoints(AuditOutput):
+class _SignPair(PartialOutput):
+    sign: str | None = None
+    sign_zh: str | None = None
+
+
+class _AspectPair(PartialOutput):
+    source: str | None = None
+    target: str | None = None
+
+
+class _AspectOrb(PartialOutput):
+    aspect: str | None = None
+    orb: float | None = None
+
+
+class _NamedId(PartialOutput):
+    id: str | None = None
+    label_zh: str | None = None
+
+
+class _LonId(PartialOutput):
+    id: str | None = None
+    longitude: float | None = None
+
+
+class _DegreeLon(PartialOutput):
+    degree_in_sign: float | None = None
+    longitude: float | None = None
+
+
+class _WindowRange(PartialOutput):
+    window_start: str | None = None
+    window_end: str | None = None
+
+
+class _StatusUnavailable(PartialOutput):
+    status: str | None = None
+    unavailable_reason: str | None = None
+
+
+class _HouseSign(PartialOutput):
+    house: int | None = None
+    sign: str | None = None
+
+
+class _HouseLabel(PartialOutput):
+    house: int | None = None
+    house_label: str | None = None
+
+
+class _BodyMotion(PartialOutput):
+    longitude_speed: float | None = None
+    retrograde: bool | None = None
+
+
+class _PtolemyCoords(PartialOutput):
+    longitude: float | None = Field(default=None, ge=0, lt=360)
+    sign: str | None = None
+    degree_in_sign: float | None = Field(default=None, ge=0, lt=30)
+
+
+class _SolarEventModelMeta(PartialOutput):
+    event_model: str | None = None
+    ephemeris_models: list[str] | None = None
+    ephemeris_sources: dict[str, SolarEphemerisReference] | None = None
+    ephemeris_source_policy: str | None = None
+    equatorial_frame: str | None = None
+
+
+class _ApparentSolarClockFields(PartialOutput):
+    equation_of_time_seconds: float | None = None
+    greenwich_apparent_sidereal_degrees: float | None = None
+    solar_reference: str | None = None
+    equatorial_frame: str | None = None
+    julian_day_ut1: float | None = None
+
+
+class _MotionStepSeries(PartialOutput):
+    refinement_budget: PositionMotionRefinementBudget | None = None
+    convergence_line_arcsec_per_day: float | None = None
+    steps_days: list[float] | None = None
+    candidate_steps_days: list[float] | None = None
+    pair_differences_arcsec_per_day: list[float] | None = None
+
+
+class _ProfileEphemerisBase(PartialOutput):
+    apparent_position_policy: ApparentPositionPolicy | None = None
+    earth_rotation: EarthRotationPolicy | None = None
+    ephemeris_model: str | None = None
+    ephemeris_model_scope: str | None = None
+    house_system: str | None = None
+    node_mode: str | None = None
+    nonphysical_factor_models: dict[str, str] | None = None
+    zodiac: str | None = None
+
+
+class _MotionEpochBase(
+    _MethodScope, _MethodSource, _ScopeSourceUrl, _StatusScope, _StatusReason
+):
+    epoch_jd_tt: float | None = None
+    native_version: str | None = None
+    binding_version: str | None = None
+
+
+class _MotionFunctionBase(_MotionEpochBase):
+    source_function: str | None = None
+
+
+class EphemerisReferencePoints(AuditOutput, _ScopeSourceUrl):
     policy_id: str | None = None
     body_centers: list[str] | None = None
     system_barycenters: list[str] | None = None
@@ -43,11 +162,9 @@ class EphemerisReferencePoints(AuditOutput):
     unresolved_points: list[str] | None = None
     derived_points: list[str] | None = None
     center_body_correction_applied: Literal[False] | None = None
-    source_url: str | None = None
     source_section: str | None = None
     additional_source_urls: list[str] | None = None
     note_zh: str | None = None
-    scope: str | None = None
 
 
 class Dignity(PartialOutput):
@@ -56,11 +173,9 @@ class Dignity(PartialOutput):
     scope: str | None = None
 
 
-class ChartPoint(PartialOutput):
+class ChartPoint(_SignPair):
     longitude: Annotated[float | None, FULL_FACT] = Field(default=None, ge=0, lt=360)
     degree_in_sign: float | None = Field(default=None, ge=0, lt=30)
-    sign: str | None = None
-    sign_zh: str | None = None
 
 
 class PlanetLongitudeRange(PartialOutput):
@@ -76,15 +191,13 @@ class OrbRange(PartialOutput):
     max: float | None = Field(default=None, ge=0, le=180)
 
 
-class ChartPlanet(ChartPoint):
+class ChartPlanet(ChartPoint, _BodyMotion):
     id: Annotated[str | None, FULL_FACT] = None
     longitude: float | None = Field(default=None, ge=0, lt=360)
     longitude_range: PlanetLongitudeRange | None = None
     sign_invariant: bool | None = None
     sign_candidates: list[str] | None = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
-    longitude_speed: float | None = None
-    retrograde: bool | None = None
     stationary: bool | None = None
     declination: float | None = Field(default=None, ge=-90, le=90)
     out_of_bounds: bool | None = None
@@ -152,22 +265,16 @@ RequiredPlanetsField = Annotated[
 ]
 
 
-class ChartAngle(PartialOutput):
+class ChartAngle(_SignPair):
     longitude: float | None = Field(default=None, ge=0, lt=360)
-    sign: str | None = None
-    sign_zh: str | None = None
 
 
-class ChartHouse(PartialOutput):
+class ChartHouse(_SignPair):
     cusp_longitude: float | None = Field(default=None, ge=0, lt=360)
     house: int | None = None
-    sign: str | None = None
-    sign_zh: str | None = None
 
 
-class ChartAspect(PartialOutput):
-    source: str | None = None
-    target: str | None = None
+class ChartAspect(_AspectPair):
     aspect: str | None = None
     orb: float | None = Field(default=None, ge=0, le=180)
     orb_range: OrbRange | None = None
@@ -200,12 +307,11 @@ class FixedStar(PartialOutput):
     star_longitude: float | None = None
 
 
-class FixedStarProfile(PartialOutput):
+class FixedStarProfile(_StatusUnavailable):
     nature_ruleset_id: str | None = None
     swisseph_version: str | None = None
     orb_limit: float | None = Field(default=None, ge=0, le=180)
     model_id: str | None = None
-    status: str | None = None
     catalogue_id: str | None = None
     catalogue_size: int | None = None
     catalogue_epoch: str | None = None
@@ -219,11 +325,10 @@ class FixedStarProfile(PartialOutput):
     native_flags: list[int] | None = None
     earth_flags: int | None = None
     earth_ephemeris_model: str | None = None
-    unavailable_reason: str | None = None
     note_zh: str | None = None
 
 
-class PlanetaryHours(PartialOutput):
+class PlanetaryHours(_SolarEventModelMeta):
     weekday_clock_basis: str | None = None
     weekday_opening_sunrise_label: str | None = None
     weekday_policy: str | None = None
@@ -240,11 +345,6 @@ class PlanetaryHours(PartialOutput):
     arc_end_jd_ut1: float | None = None
     rule_id: str | None = None
     sunrise_convention: str | None = None
-    event_model: str | None = None
-    ephemeris_models: list[str] | None = None
-    ephemeris_sources: dict[str, SolarEphemerisReference] | None = None
-    ephemeris_source_policy: str | None = None
-    equatorial_frame: str | None = None
     time_scale: str | None = None
     sequence_source: str | None = None
     sequence_source_url: str | None = None
@@ -301,7 +401,7 @@ class HouseProjectionPrecision(PartialOutput):
     latitude_clamped: bool | None = None
 
 
-class HousePositionProjection(AuditOutput):
+class HousePositionProjection(AuditOutput, _ScopeSourceUrl):
     method: str | None = None
     library_version: str | None = None
     factor_source_versions: dict[str, str] | None = None
@@ -316,17 +416,13 @@ class HousePositionProjection(AuditOutput):
     backend_longitude_origin: float | None = None
     backend_frame: str | None = None
     input_ecliptic_latitude: float | None = None
-    source_url: str | None = None
     source_section: str | None = None
-    scope: str | None = None
     precision: HouseProjectionPrecision | None = None
     note_zh: str | None = None
 
 
-class RelationshipDerivation(AuditOutput):
-    method_id: str | None = None
+class RelationshipDerivation(AuditOutput, _MethodSource):
     variant: str | None = None
-    source_url: str | None = None
     source_kind: str | None = None
     positions_from_single_instant: bool | None = None
     time_policy: str | None = None
@@ -398,8 +494,7 @@ class OrbitalFallback(PartialOutput):
     )
 
 
-class EasternDirectionPrecision(PartialOutput):
-    method_id: str | None = None
+class EasternDirectionPrecision(_MethodSource):
     working_decimal_digits: list[int] | None = None
     convergence_degrees: str | None = None
     geographic_latitude: float | None = None
@@ -446,29 +541,17 @@ class HouseAxisConvention(PartialOutput):
     note_zh: str | None = None
 
 
-class TropicalRotationMotion(PartialOutput):
-    method_id: str | None = None
-    epoch_jd_tt: float | None = None
-    native_version: str | None = None
-    binding_version: str | None = None
-    source_function: str | None = None
-    source_url: str | None = None
+class TropicalRotationMotion(_MotionFunctionBase):
     step_days: float | None = None
-    scope: str | None = None
-    status: str | None = None
-    reason: str | None = None
     nutation_obliquity_rate_degrees_per_day: float | None = None
 
 
-class LunarSpatialAberrationMotion(PartialOutput):
-    method_id: str | None = None
-    status: str | None = None
+class LunarSpatialAberrationMotion(_MethodScope, _StatusScope):
     source_function: str | None = None
     native_backward_step_days: float | None = None
     longitude_speed_correction: float | None = None
     observer_beta_held_fixed: bool | None = None
     positions_unchanged: bool | None = None
-    scope: str | None = None
 
 
 class LunarObserverVelocitySample(PartialOutput):
@@ -477,8 +560,7 @@ class LunarObserverVelocitySample(PartialOutput):
     is_center: bool | None = None
 
 
-class LunarFixedFrameSourceMotion(PartialOutput):
-    method_id: str | None = None
+class LunarFixedFrameSourceMotion(_MethodScope, _StatusScope, _StatusReason):
     epoch_jd_tt: float | None = None
     ephemeris_model: str | None = None
     fixed_frame_id: str | None = None
@@ -487,11 +569,8 @@ class LunarFixedFrameSourceMotion(PartialOutput):
     input_velocity_time_variable: str | None = None
     full_fixed_frame_apparent_position_au: list[float] | None = None
     full_fixed_frame_velocity_au_per_native_argument_day: list[float] | None = None
-    status: str | None = None
-    reason: str | None = None
     source_function: str | None = None
     preaberration_source: str | None = None
-    scope: str | None = None
     acceleration_steps_days: list[float] | None = None
     selected_step_days: float | None = None
     acceleration_agreement_line_au_per_day2: float | None = None
@@ -518,17 +597,8 @@ class LunarFixedFrameSourceMotion(PartialOutput):
     longitude_speed_correction: float | None = None
 
 
-class LunarLightTimeMotion(PartialOutput):
-    method_id: str | None = None
-    native_version: str | None = None
-    binding_version: str | None = None
+class LunarLightTimeMotion(_MotionFunctionBase):
     ephemeris_model: str | None = None
-    epoch_jd_tt: float | None = None
-    source_url: str | None = None
-    source_function: str | None = None
-    scope: str | None = None
-    status: str | None = None
-    reason: str | None = None
     frame_method: str | None = None
     longitude_origin_invariance: str | None = None
     light_time_days: float | None = None
@@ -570,23 +640,20 @@ class PositionMotionAttempt(PartialOutput):
     status: str | None = None
 
 
-class PositionMotionRefinementBudget(PartialOutput):
-    method_id: str | None = None
+class PositionMotionRefinementBudget(_MethodScope):
     epoch_ulp_days: float | None = None
     coordinate_quantization_degrees: float | None = None
     minimum_epoch_ulps: int | None = None
     directional_l1_norm: float | None = None
     estimated_roundoff_floor_days: float | None = None
     minimum_step_days: float | None = None
-    scope: str | None = None
 
 
-class RetardedEpochSampling(PartialOutput):
+class RetardedEpochSampling(_MethodScope):
     symmetric_stabilized_attempt: PositionMotionAttempt | None = None
     acceptance_scope: str | None = None
     refinement_budget: PositionMotionRefinementBudget | None = None
     directional_guard_method_id: str | None = None
-    method_id: str | None = None
     unstabilized_attempt: PositionMotionAttempt | None = None
     candidate_steps_days: list[float] | None = None
     required_consecutive_converged_pairs: int | None = None
@@ -596,7 +663,6 @@ class RetardedEpochSampling(PartialOutput):
     maximum_epoch_remainder_days: float | None = None
     maximum_sampling_shift_arcseconds: float | None = None
     displayed_native_position_changed: bool | None = None
-    scope: str | None = None
 
 
 CenterFileCell = Annotated[
@@ -607,15 +673,11 @@ CenterFileCell = Annotated[
 ]
 
 
-class MotionSourceFileWindow(PartialOutput):
-    slot: int | None = None
-    filename: str | None = None
-    start_jd_tt: float | None = None
-    end_jd_tt: float | None = None
+class MotionSourceFileWindow(_SourceFileWindow):
+    pass
 
 
-class CenterFileReplay(PartialOutput):
-    method_id: str | None = None
+class CenterFileReplay(_MethodScope):
     center_native_state_reproduced_exactly: bool | None = None
     source_context: PhysicalFactorSource | None = None
     center_windows: list[MotionSourceFileWindow] | None = None
@@ -623,13 +685,9 @@ class CenterFileReplay(PartialOutput):
     sample_count: int | None = None
     ineligible_sample_count: int | None = None
     displayed_native_position_changed: bool | None = None
-    scope: str | None = None
 
 
-class SolarBranchGeometry(PartialOutput):
-    method_id: str | None = None
-    source_url: str | None = None
-    status: str | None = None
+class SolarBranchGeometry(_MethodScope, _MethodSource, _ScopeSourceUrl, _StatusScope):
     cell: int | CenterFileCell | None = Field(
         default=None,
         description="Solar mass cell index, or an explicitly named replayed-center-file cell; a file-cell label is not a solar radius fraction.",
@@ -637,7 +695,6 @@ class SolarBranchGeometry(PartialOutput):
     impact_solar_radius_fraction: float | None = None
     cross_product_impact_fraction: float | None = None
     arithmetic_margin_fraction: float | None = None
-    scope: str | None = None
 
 
 class SolarBranchSide(PartialOutput):
@@ -676,81 +733,47 @@ class DecimalApparentReduction(PartialOutput):
     scope: str | None = None
 
 
-class SolarBranchMotion(PartialOutput):
+class SolarBranchMotion(_MethodScope, _StatusScope, _MotionStepSeries):
     decimal_reduction: DecimalApparentReduction | None = None
     center_file_replay: CenterFileReplay | None = None
-    refinement_budget: PositionMotionRefinementBudget | None = None
-    method_id: str | None = None
     source_function: str | None = None
     center: SolarBranchGeometry | None = None
-    status: str | None = None
     levels: list[SolarBranchLevel] | None = None
     required_consecutive_levels: int | None = None
-    convergence_line_arcsec_per_day: float | None = None
-    scope: str | None = None
     selected_step_days: float | None = None
     eligible_directions: list[int] | None = None
     selected_rate: float | None = None
-    steps_days: list[float] | None = None
-    candidate_steps_days: list[float] | None = None
     rates: list[float] | None = None
-    pair_differences_arcsec_per_day: list[float] | None = None
     consecutive_converged_pairs: int | None = None
     probe_count: int | None = None
 
 
-class CompletePositionMotion(PartialOutput):
+class CompletePositionMotion(_MotionEpochBase, _MotionStepSeries):
     decimal_reduction_previous_attempt: SolarBranchMotion | None = None
     source_branch_motion: SolarBranchMotion | None = None
     center_file_replay_attempts: list[SolarBranchMotion] | None = None
-    refinement_budget: PositionMotionRefinementBudget | None = None
     sun_extension_previous_attempt: PositionMotionAttempt | None = None
     directional_guard_method_id: str | None = None
     directional_checks: list[DirectionalMotionCheck] | None = None
-    method_id: str | None = None
-    native_version: str | None = None
-    binding_version: str | None = None
     ephemeris_model: str | None = None
-    epoch_jd_tt: float | None = None
     reference_frame: str | None = None
-    steps_days: list[float] | None = None
-    candidate_steps_days: list[float] | None = None
     selection_policy: str | None = None
     selected_stencil: str | None = None
     primary_attempt: PositionMotionAttempt | None = None
     sampling_stabilization: RetardedEpochSampling | None = None
-    pair_differences_arcsec_per_day: list[float] | None = None
     chosen_step_days: float | None = None
-    convergence_line_arcsec_per_day: float | None = None
-    source_url: str | None = None
     numerical_source_url: str | None = None
-    scope: str | None = None
-    status: str | None = None
-    reason: str | None = None
     step_rates_degrees_per_day: list[float] | None = None
     step_difference_arcsec_per_day: float | None = None
     source_contexts: dict[str, PhysicalFactorSource] | None = None
 
 
-class LunarSourceFileWindow(PartialOutput):
-    slot: int | None = None
-    filename: str | None = None
-    start_jd_tt: float | None = None
-    end_jd_tt: float | None = None
+class LunarSourceFileWindow(_SourceFileWindow):
     de_number: int | None = None
 
 
-class LunarSourceWindow(PartialOutput):
-    method_id: str | None = None
-    epoch_jd_tt: float | None = None
+class LunarSourceWindow(_MotionFunctionBase):
     ephemeris_model: str | None = None
-    native_version: str | None = None
-    binding_version: str | None = None
-    source_url: str | None = None
-    source_function: str | None = None
-    scope: str | None = None
-    status: str | None = None
-    reason: str | None = None
     light_time_days: float | None = None
     retarded_jd_tt: float | None = None
     selected_windows: list[LunarSourceFileWindow] | None = None
@@ -764,19 +787,10 @@ class LunarSourceWindow(PartialOutput):
     source_contexts: dict[str, PhysicalFactorSource] | None = None
 
 
-class SiderealOriginMotion(PartialOutput):
-    method_id: str | None = None
-    epoch_jd_tt: float | None = None
-    native_version: str | None = None
-    binding_version: str | None = None
-    source_url: str | None = None
-    source_function: str | None = None
+class SiderealOriginMotion(_MotionFunctionBase):
     sidereal_mode: str | None = None
     native_divisor_days: float | None = None
     positions_unchanged: bool | None = None
-    scope: str | None = None
-    status: str | None = None
-    reason: str | None = None
     previous_epoch_jd_tt: float | None = None
     actual_binary64_interval_days: float | None = None
     previous_origin_degrees: float | None = None
@@ -791,8 +805,7 @@ class SiderealOriginMotion(PartialOutput):
     center_origin_reproduced_exactly: bool | None = None
 
 
-class LongitudeMotionPolicy(PartialOutput):
-    method_id: str | None = None
+class LongitudeMotionPolicy(_MethodScope):
     tropical_rotation: TropicalRotationMotion | None = None
     lunar_light_time: LunarLightTimeMotion | None = None
     traditional_sidereal_origin_wrap: SiderealOriginMotion | None = None
@@ -801,7 +814,6 @@ class LongitudeMotionPolicy(PartialOutput):
     display_frame: str | None = None
     display_rotation_correction_applied: bool | None = None
     display_longitude_offset_speed_degrees_per_day: float | None = None
-    scope: str | None = None
 
 
 class OpaqueSolarConvention(PartialOutput):
@@ -903,17 +915,16 @@ class OpaqueSolarPositions(PartialOutput):
     speeds_and_derived_chart_assessed: Literal[False] | None = None
 
 
-class ChartProfile(PartialOutput):
-    utc_definition: UTCDefinitionEvidence | None = None
+class _EphemerisContextBase(PartialOutput):
     ephemeris_reference_points: EphemerisReferencePoints | None = None
-    apparent_position_policy: ApparentPositionPolicy | None = None
     longitude_motion: LongitudeMotionPolicy | None = None
-    ephemeris_model_scope: str | None = None
-    nonphysical_factor_models: dict[str, str] | None = None
     physical_ephemeris_source: PhysicalEphemerisSource | None = None
+
+
+class ChartProfile(_ProfileEphemerisBase, _EphemerisContextBase, _JulianDayPair):
+    utc_definition: UTCDefinitionEvidence | None = None
     fixed_stars: FixedStarProfile | None = None
     house_axis_convention: HouseAxisConvention | None = None
-    earth_rotation: EarthRotationPolicy | None = None
     planetary_models: dict[str, str] | None = None
     unavailable_bodies: list[str] | None = None
     orbital_fallback: OrbitalFallback | None = None
@@ -931,8 +942,6 @@ class ChartProfile(PartialOutput):
     midpoint_antipodal_policy: str | None = None
     calendar: str | None = None
     time_scale: str | None = None
-    julian_day_tt: float | None = None
-    julian_day_ut1: float | None = None
     future_leap_seconds_assumed_unchanged: bool | None = None
     horizon_method: str | None = None
     angle_method: str | None = None
@@ -943,31 +952,23 @@ class ChartProfile(PartialOutput):
     sidereal_position_method: str | None = None
     sidereal_house_method: str | None = None
     high_latitude_fallback: str | None = None
-    node_mode: str | None = None
     reference_frame: str | None = None
     unavailable_extra_bodies: dict[str, str] | None = None
     chart_type: Annotated[str | None, FULL_FACT] = None
     engine_backend: Annotated[str | None, FULL_FACT] = None
     engine_precision: str | None = None
-    ephemeris_model: str | None = None
-    house_system: str | None = None
     house_system_code: int | None = None
     house_system_label_zh: str | None = None
     house_system_source: str | None = None
     tradition: bool | None = None
-    zodiac: str | None = None
     zodiac_label_zh: str | None = None
     analysis_focus: str | None = None
 
 
-class ClassicalLot(PartialOutput):
+class ClassicalLot(_SignPair, _DegreeLon):
     almuten: str | None = None
     cn: str | None = None
-    degree_in_sign: float | None = None
     dispositor: str | None = None
-    longitude: float | None = None
-    sign: str | None = None
-    sign_zh: str | None = None
 
 
 class EssentialDignities(PartialOutput):
@@ -1021,10 +1022,7 @@ class PtolemyTerm(PartialOutput):
     chapter_ref: str | None = None
 
 
-class PtolemyPlanet(PartialOutput):
-    longitude: float | None = Field(default=None, ge=0, lt=360)
-    sign: str | None = None
-    degree_in_sign: float | None = Field(default=None, ge=0, lt=30)
+class PtolemyPlanet(_PtolemyCoords):
     domicile_lord: str | None = None
     in_domicile: bool | None = None
     in_exaltation: bool | None = None
@@ -1035,17 +1033,12 @@ class PtolemyPlanet(PartialOutput):
     terms: dict[str, PtolemyTerm] | None = None
 
 
-class PtolemyFortune(PartialOutput):
+class PtolemyFortune(_PtolemyCoords):
     formula: str | None = None
-    longitude: float | None = Field(default=None, ge=0, lt=360)
-    sign: str | None = None
-    degree_in_sign: float | None = Field(default=None, ge=0, lt=30)
     source_url: str | None = None
 
 
-class PtolemySignRelationship(PartialOutput):
-    source: str | None = None
-    target: str | None = None
+class PtolemySignRelationship(_AspectPair):
     sign_a: str | None = None
     sign_b: str | None = None
     separation_signs: int | None = None
@@ -1059,7 +1052,7 @@ class PtolemySignRelationship(PartialOutput):
     chapter_refs: list[str] | None = None
 
 
-class PtolemyLayer(PartialOutput):
+class PtolemyLayer(_AuthorRuleset, _ScopeSourceUrl, _StatusScope):
     orientality_policy: OrientalityPolicy | None = None
     term_policy: str | None = None
     term_source_url: str | None = None
@@ -1067,13 +1060,8 @@ class PtolemyLayer(PartialOutput):
     sign_relationships: list[PtolemySignRelationship] | None = None
     sign_relationship_policy: str | None = None
     lot_of_fortune: PtolemyFortune | None = None
-    ruleset_id: str | None = None
-    author: str | None = None
     edition: str | None = None
-    source_url: str | None = None
     chapters: dict[str, str] | None = None
-    status: str | None = None
-    scope: str | None = None
     planets: dict[str, PtolemyPlanet] | None = None
 
 
@@ -1096,10 +1084,8 @@ class AlmutenMethodSource(PartialOutput):
     scope: str | None = None
 
 
-class AlmutenFigurisMethod(PartialOutput):
-    method_id: str | None = None
+class AlmutenFigurisMethod(_MethodScope):
     source_profile: str | None = None
-    scope: str | None = None
     dignity_weights: (
         dict[Literal["domicile", "exaltation", "triplicity", "term", "face"], int]
         | None
@@ -1146,37 +1132,27 @@ class SyzygySolver(PartialOutput):
     strictly_before_birth: bool | None = None
 
 
-class SyzygySampleSource(PartialOutput):
+class SyzygySampleSource(_FileModelStatus):
     body: str | None = None
     stage: str | None = None
-    model: str | None = None
-    status: str | None = None
-    file_ids: list[str] | None = None
     sample_count: int | None = Field(default=None, ge=1)
     minimum_jd_tt: float | None = None
     maximum_jd_tt: float | None = None
 
 
-class SyzygyEphemerisSource(PartialOutput):
+class SyzygyEphemerisSource(_MethodScope):
     model: str | None = None
-    method_id: str | None = None
     models_by_body: dict[str, list[str]] | None = None
     models_stable: bool | None = None
     sample_contexts: list[SyzygySampleSource] | None = None
     physical_ephemeris_source: PhysicalEphemerisSource | None = None
-    scope: str | None = None
     note_zh: str | None = None
 
 
-class Syzygy(PartialOutput):
-    degree_in_sign: float | None = Field(default=None, ge=0, lt=30)
-    julian_day_ut1: float | None = None
-    julian_day_tt: float | None = None
+class Syzygy(_JulianDayPair, _PtolemyCoords):
     event_datetime_utc: str | None = None
     utc_representation: WesternUTCRepresentation | None = None
-    longitude: float | None = Field(default=None, ge=0, lt=360)
     tropical_longitude: float | None = Field(default=None, ge=0, lt=360)
-    sign: str | None = None
     type: str | None = None
     zodiac: str | None = None
     solver: SyzygySolver | None = None
@@ -1283,26 +1259,20 @@ class PtolemyLatitudeCondition(PartialOutput):
     policy: str | None = None
 
 
-class AspectMotion(PartialOutput):
+class AspectMotion(_AspectPair, _AspectOrb):
     ptolemy_latitude_condition: PtolemyLatitudeCondition | None = None
-    source: str | None = None
-    target: str | None = None
-    aspect: str | None = None
     exact_angle: float | None = None
     separation: float | None = None
-    orb: float | None = None
     relative_longitude_speed: float | None = None
     phase: (
         Literal["applying", "separating", "exact", "stationary", "unavailable"] | None
     ) = None
 
 
-class AspectApplicationPolicy(PartialOutput):
+class AspectApplicationPolicy(_ScopeSourceUrl):
     rule_id: str | None = None
     method: str | None = None
     speed_unit: str | None = None
-    scope: str | None = None
-    source_url: str | None = None
 
 
 class LightConfigurationPolicy(PartialOutput):
@@ -1377,9 +1347,7 @@ class AspectPatterns(PartialOutput):
     stelliums: list[StelliumPattern] | None = None
 
 
-class DeclinationAspect(PartialOutput):
-    source: str | None = None
-    target: str | None = None
+class DeclinationAspect(_AspectPair):
     aspect: Literal["parallel", "contra_parallel"] | None = None
     orb: float | None = None
 
@@ -1409,34 +1377,22 @@ class ThirteenSector(PartialOutput):
     sign: str | None = None
 
 
-class Midpoint(PartialOutput):
+class Midpoint(_FactorPairIds, _SignPair, _DegreeLon):
     opposite_longitude: float | None = None
     antipodal_inputs: bool | None = None
     computed_from_unrounded: bool | None = None
-    degree_in_sign: float | None = None
-    id_a: str | None = None
-    id_b: str | None = None
-    longitude: float | None = None
-    sign: str | None = None
-    sign_zh: str | None = None
 
 
-class MidpointAspect(PartialOutput):
-    aspect: str | None = None
+class MidpointAspect(_AspectOrb):
     midpoint: str | None = None
-    orb: float | None = None
     planet: str | None = None
 
 
-class RelativeMidpointHit(PartialOutput):
-    aspect: str | None = None
-    orb: float | None = None
+class RelativeMidpointHit(_AspectOrb):
     midpoint: Midpoint | None = None
 
 
-class RelativeContact(PartialOutput):
-    aspect: str | None = None
-    orb: float | None = None
+class RelativeContact(_AspectOrb):
     target: str | None = None
 
 
@@ -1445,43 +1401,30 @@ class DirectionalContacts(PartialOutput):
     objects: list[RelativeContact] | None = None
 
 
-class RelativeAntiscia(PartialOutput):
-    source: str | None = None
-    target: str | None = None
+class RelativeAntiscia(_AspectPair):
     aspect: Literal["antiscia", "contra_antiscia"] | None = None
     orb: float | None = None
 
 
-class SynastryAspect(PartialOutput):
-    aspect: str | None = None
-    source: str | None = None
+class SynastryAspect(_AspectPair, _AspectOrb):
     source_chart: str | None = None
-    orb: float | None = None
-    target: str | None = None
     target_chart: str | None = None
 
 
-class BirthClockConversion(PartialOutput):
-    ruleset_id: str | None = None
-    author: str | None = None
+class BirthClockConversion(_AuthorRuleset, _ApparentSolarClockFields):
     input_clock_basis: str | None = None
     input_wall_datetime: str | None = None
     longitude_east_degrees: float | None = None
     longitude_offset_seconds: float | None = None
-    equation_of_time_seconds: float | None = None
     sun_apparent_right_ascension_degrees: float | None = None
-    greenwich_apparent_sidereal_degrees: float | None = None
     solar_ephemeris_model: str | None = None
     solar_ephemeris_policy: str | None = None
     input_calendar: str | None = None
     solar_ephemeris_models_observed: list[str] | None = None
     solar_model_call_count: int | None = None
-    solar_reference: str | None = None
-    equatorial_frame: str | None = None
     sidereal_time_model: str | None = None
     earth_rotation_policy_id: str | None = None
     target_julian_day_ut1: float | None = None
-    julian_day_ut1: float | None = None
     converted_utc: str | None = None
     time_scale_method: str | None = None
     future_leap_seconds_assumed_unchanged: bool | None = None
@@ -1532,20 +1475,23 @@ class ChartPerson(PersonInfo):
     true_solar: ChartTrueSolar | None = None
 
 
-class Chart(PartialOutput):
-    aspect_evidence: list[ChartAspect] | None = None
+class _ChartBaseFields(PartialOutput):
     angles: dict[str, ChartAngle] | None = None
-    aspects: list[ChartAspect] | None = None
+    aspect_evidence: list[ChartAspect] | None = None
     aspects_truncated: bool | None = None
+    balance_basis: str | None = None
     birth_time_window: dict[str, OpenJsonValue] | None = None
     coverage: dict[str, OpenJsonValue] | None = None
-    minor_aspects: list[ChartAspect] | None = None
-    balance_basis: str | None = None
-    chart_profile: ChartProfile | None = None
     element_balance: dict[str, float] | None = None
     houses: list[ChartHouse] | None = None
+    minor_aspects: list[ChartAspect] | None = None
     modality_balance: dict[str, float] | None = None
     person_info: ChartPerson | None = None
+
+
+class Chart(_ChartBaseFields):
+    aspects: list[ChartAspect] | None = None
+    chart_profile: ChartProfile | None = None
     planets: list[ChartPlanet] | None = None
 
 
@@ -1576,26 +1522,17 @@ class LocalAngles(PartialOutput):
     midheaven: float | None = None
 
 
-class LocalHouse(PartialOutput):
+class LocalHouse(_SignPair):
     house: int | None = None
     cusp_longitude: float | None = None
-    sign: str | None = None
-    sign_zh: str | None = None
 
 
-class LocalObject(PartialOutput):
-    house: int | None = None
+class LocalObject(_LonId, _DegreeLon, _HouseSign, _EquatorialCoords):
     ecliptic_house_position: float | None = None
     ecliptic_house_phase_degrees_ratio: str | None = Field(
         default=None,
         description="原生宫位模型的工作相位（有理数文本，现代度）；保留细微边界供反向分宫，不代表物理精度或唯一性获证",
     )
-    id: str | None = None
-    longitude: float | None = None
-    declination: float | None = None
-    right_ascension: float | None = None
-    sign: str | None = None
-    degree_in_sign: float | None = None
     su28: str | None = None
     su28_boundary_distance: float | None = None
     su28_degree: float | None = None
@@ -1635,9 +1572,7 @@ class SignCondition(PartialOutput):
     note: str | None = AUDIT_FACT
 
 
-class SymbolicHouse(PartialOutput):
-    house: int | None = None
-    sign: str | None = None
+class SymbolicHouse(_HouseSign):
     domicile_ruler: str | None = None
 
 
@@ -1654,8 +1589,7 @@ class TriplicityRulers(PartialOutput):
     co_ruler: str | None = None
 
 
-class TriplicityCondition(PartialOutput):
-    status: str | None = None
+class TriplicityCondition(_StatusScope):
     ruleset_id: str | None = None
     sect: str | None = None
     assigned_rulers: list[str] | None = Field(
@@ -1688,7 +1622,6 @@ class TriplicityCondition(PartialOutput):
         description="Match to the returned primary or explicit co-ruler under each named condition. False does not negate overall triangle assignment or all dignity; null means outside seven-planet scope.",
     )
     match_definition: str | None = None
-    scope: str | None = None
 
 
 class PlanetSectAssignments(PartialOutput):
@@ -1725,104 +1658,51 @@ class PlanetSectCondition(PartialOutput):
     scope: str | None = None
 
 
-class FortuneDefinition(PartialOutput):
+class FortuneDefinition(_ScopeSourceUrl):
     method: Literal["sect_reversing", "ptolemy_iii10"] | None = None
     formula: str | None = None
     sect_applied: Literal["day", "night"] | None = None
     author: str | None = None
     edition: str | None = None
-    source_url: str | None = None
     source_path: str | None = None
     source_kind: Literal["primary_text_translation", "runtime_convention"] | None = None
-    scope: str | None = None
 
 
-class AstrologyChartOutput(ProjectedOutput):
+class _ChartCoreFields(_ChartBaseFields):
+    antiscia_contacts: list[RelativeAntiscia] | None = None
+    aspect_patterns: AspectPatterns | None = None
+    chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
+    classical: Classical | None = None
+    classical_patterns: ClassicalPatterns | None = None
+    declination_aspects: list[DeclinationAspect] | None = None
+    fixed_stars: list[FixedStar] | None = None
+    lunar_phase: LunarPhase | None = None
+    planetary_hours: PlanetaryHours | None = None
+
+
+class _NatalChartOutputBase(_ChartCoreFields, ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    aspects: list[ChartAspect] | None = None
+    planets: RequiredPlanetsField = None
+
+
+class AstrologyChartOutput(_NatalChartOutputBase):
     status: Literal["complete", "partial"] | None = None
     unavailable_fields: list[str] | None = None
     sampling_policy: str | None = None
     evaluated_instants: list[str] | None = None
-    angles: dict[str, ChartAngle] | None = None
-    antiscia_contacts: list[RelativeAntiscia] | None = None
     apparent_model_positions: OpaqueSolarPositions | None = None
-    aspect_evidence: list[ChartAspect] | None = None
-    aspect_patterns: AspectPatterns | None = None
-    aspects: list[ChartAspect] | None = None
     time_sensitive_aspects: list[ChartAspect] | None = None
-    aspects_truncated: bool | None = None
-    birth_time_window: dict[str, OpenJsonValue] | None = None
-    coverage: dict[str, OpenJsonValue] | None = None
-    minor_aspects: list[ChartAspect] | None = None
-    balance_basis: str | None = None
-    chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
-    classical: Classical | None = None
-    classical_patterns: ClassicalPatterns | None = None
-    declination_aspects: list[DeclinationAspect] | None = None
-    element_balance: dict[str, float] | None = None
-    fixed_stars: list[FixedStar] | None = None
-    houses: list[ChartHouse] | None = None
-    lunar_phase: LunarPhase | None = None
-    modality_balance: dict[str, float] | None = None
-    person_info: ChartPerson | None = None
-    planetary_hours: PlanetaryHours | None = None
-    planets: RequiredPlanetsField = None
 
 
-class ThirteenSectorChartOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    angles: dict[str, ChartAngle] | None = None
-    antiscia_contacts: list[RelativeAntiscia] | None = None
-    aspect_evidence: list[ChartAspect] | None = None
-    aspect_patterns: AspectPatterns | None = None
-    aspects: list[ChartAspect] | None = None
-    aspects_truncated: bool | None = None
-    birth_time_window: dict[str, OpenJsonValue] | None = None
-    coverage: dict[str, OpenJsonValue] | None = None
-    minor_aspects: list[ChartAspect] | None = None
-    balance_basis: str | None = None
-    chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
-    classical: Classical | None = None
-    classical_patterns: ClassicalPatterns | None = None
-    declination_aspects: list[DeclinationAspect] | None = None
-    element_balance: dict[str, float] | None = None
-    fixed_stars: list[FixedStar] | None = None
-    houses: list[ChartHouse] | None = None
-    lunar_phase: LunarPhase | None = None
-    modality_balance: dict[str, float] | None = None
-    person_info: ChartPerson | None = None
-    planetary_hours: PlanetaryHours | None = None
-    planets: RequiredPlanetsField = None
+class ThirteenSectorChartOutput(_NatalChartOutputBase):
     thirteen_sectors: Annotated[list[ThirteenSector] | None, FULL_FACT] = None
     sector_profile: SectorProfile | None = AUDIT_FACT
     birth_time_sensitivity: SpecialtyTimeSensitivity | None = None
 
 
-class HellenisticChartOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    angles: dict[str, ChartAngle] | None = None
-    antiscia_contacts: list[RelativeAntiscia] | None = None
-    aspect_evidence: list[ChartAspect] | None = None
-    aspect_patterns: AspectPatterns | None = None
-    aspects: list[ChartAspect] | None = None
-    aspects_truncated: bool | None = None
-    birth_time_window: dict[str, OpenJsonValue] | None = None
-    coverage: dict[str, OpenJsonValue] | None = None
-    minor_aspects: list[ChartAspect] | None = None
-    balance_basis: str | None = None
-    chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
-    classical: Classical | None = None
-    classical_patterns: ClassicalPatterns | None = None
-    declination_aspects: list[DeclinationAspect] | None = None
-    element_balance: dict[str, float] | None = None
-    fixed_stars: list[FixedStar] | None = None
+class HellenisticChartOutput(_NatalChartOutputBase):
     hellenistic: Annotated[Hellenistic | None, FULL_FACT] = None
-    houses: list[ChartHouse] | None = None
-    lunar_phase: LunarPhase | None = None
-    modality_balance: dict[str, float] | None = None
-    person_info: ChartPerson | None = None
-    planetary_hours: PlanetaryHours | None = None
-    planets: RequiredPlanetsField = None
 
 
 class HamburgMidpointChartOutput(ProjectedOutput):

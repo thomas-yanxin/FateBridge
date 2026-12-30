@@ -707,6 +707,54 @@ def _format_angle_point(longitude: float | None) -> dict[str, Any]:
     }
 
 
+def _apply_high_lat_fallback(
+    house_system_info: dict[str, Any], fallback_system: str | None
+) -> dict[str, Any]:
+    if fallback_system == "whole_sign":
+        return {
+            **house_system_info,
+            "key": "whole_sign",
+            "value": 0,
+            "label_zh": RELATIVE_HOUSE_SYSTEM_SPECS[0]["label_zh"],
+            "source": "high_latitude_fallback",
+        }
+    if fallback_system == "porphyry":
+        return {
+            **house_system_info,
+            "key": "porphyry",
+            "value": None,
+            "label_zh": "Porphyry",
+            "source": "high_latitude_fallback",
+        }
+    return house_system_info
+
+
+def _resolve_site_ascendant(
+    site_lat_deg: float,
+    site_lon_deg: float,
+    angle_method: str,
+    times: Any,
+    raw_angle_definition: Any,
+) -> bool:
+    pole_frame = None
+    if (
+        abs(site_lat_deg) == 90.0
+        and angle_method == "swisseph"
+        and active_ut1.get() is not None
+        and runtime.swe is not None
+    ):
+        pole_frame = terrestrial_frame(
+            physical_equator(runtime.swe, times.ut1, julian_day_tt=times.tt),
+            longitude=site_lon_deg,
+            latitude=site_lat_deg,
+        )
+    angle_definition = (
+        geographic_pole_angle_definition(site_lat_deg, frame=pole_frame)
+        or raw_angle_definition
+    )
+    return is_ascendant_resolved(angle_definition) and abs(site_lat_deg) != 90.0
+
+
 def _relocated_angles_only(
     birth_info: AstroBirthInfo,
     site_lat_deg: float,
@@ -741,24 +789,13 @@ def _relocated_angles_only(
         asc = normalize_angle(asc - ayan)
         mc = normalize_angle(mc - ayan)
 
-    pole_frame = None
-    if (
-        abs(site_lat_deg) == 90.0
-        and angle_method == "swisseph"
-        and active_ut1.get() is not None
-        and runtime.swe is not None
-    ):
-        pole_frame = terrestrial_frame(
-            physical_equator(runtime.swe, times.ut1, julian_day_tt=times.tt),
-            longitude=site_lon_deg,
-            latitude=site_lat_deg,
-        )
-    angle_definition = geographic_pole_angle_definition(
-        site_lat_deg, frame=pole_frame
-    ) or angle_state.get("angle_definition")
-    asc_resolved = is_ascendant_resolved(angle_definition)
-    if abs(site_lat_deg) == 90.0:
-        asc_resolved = False
+    asc_resolved = _resolve_site_ascendant(
+        site_lat_deg,
+        site_lon_deg,
+        angle_method,
+        times,
+        angle_state.get("angle_definition"),
+    )
     ref_asc = asc if asc_resolved else None
     dsc = normalize_angle(ref_asc + 180.0) if ref_asc is not None else None
     ic = normalize_angle(mc + 180.0)
@@ -769,6 +806,60 @@ def _relocated_angles_only(
         "imum_coeli": _format_angle_point(ic),
         "angle_method": angle_method,
     }
+
+
+def _build_relocated_planets(
+    planet_names: Sequence[str],
+    planet_states: Mapping[str, dict[str, float]],
+    zodiac_states: Mapping[str, dict[str, float]] | None,
+    projected_coordinates: Mapping[str, Any],
+    *,
+    sidereal: bool,
+    ayanamsha: float,
+    houses_resolved: bool,
+    reference_ascendant: float | None,
+    house_system_key: str,
+    house_cusps: Any,
+) -> list[dict[str, Any]]:
+    relocated_planets: list[dict[str, Any]] = []
+    for planet in planet_names:
+        if planet not in planet_states:
+            continue
+        lon = float(planet_states[planet]["longitude"])
+        effective_lon = (
+            normalize_angle(zodiac_states[planet]["longitude"])
+            if zodiac_states is not None
+            else (
+                normalize_angle(lon - ayanamsha) if sidereal else normalize_angle(lon)
+            )
+        )
+        proj = projected_coordinates.get(planet)
+        if not houses_resolved or (
+            proj is None and reference_ascendant is None and not house_cusps
+        ):
+            house_num: int | None = None
+        elif proj is not None:
+            house_num = int(proj.position)
+        else:
+            house_num = _house_for_longitude(
+                effective_lon,
+                reference_ascendant if reference_ascendant is not None else 0.0,
+                house_system_key,
+                house_cusps=house_cusps,
+            )
+        sign = _sign_name(effective_lon)
+        rec: dict[str, Any] = {
+            "id": planet,
+            "longitude": effective_lon,
+            "sign": sign,
+            "sign_zh": SIGN_LABELS_ZH[sign],
+            "degree_in_sign": _degree_in_sign(effective_lon),
+            "house": house_num,
+        }
+        if proj is not None:
+            rec["ecliptic_house_position"] = float(proj.position)
+        relocated_planets.append(rec)
+    return relocated_planets
 
 
 def _evaluate_relocated_site(
@@ -795,31 +886,14 @@ def _evaluate_relocated_site(
     """Evaluate ACG line orbs, Local Space directions, and full relocated chart at a site."""
     times = birth_info.time_scales
     site_birth_info = replace(birth_info, longitude=site_lon_deg, latitude=site_lat_deg)
-    site_house_info = dict(house_system_info)
     layout = _relative_house_layout(
         site_birth_info,
-        house_system_info=site_house_info,
+        house_system_info=dict(house_system_info),
         zodiacal_info=zodiacal_info,
         high_latitude_fallback=high_latitude_fallback,
     )
     fallback_system = layout.get("fallback_house_system")
-    if fallback_system == "whole_sign":
-        site_house_info = {
-            **site_house_info,
-            "key": "whole_sign",
-            "value": 0,
-            "label_zh": RELATIVE_HOUSE_SYSTEM_SPECS[0]["label_zh"],
-            "source": "high_latitude_fallback",
-        }
-    elif fallback_system == "porphyry":
-        site_house_info = {
-            **site_house_info,
-            "key": "porphyry",
-            "value": None,
-            "label_zh": "Porphyry",
-            "source": "high_latitude_fallback",
-        }
-
+    site_house_info = _apply_high_lat_fallback(dict(house_system_info), fallback_system)
     effective_ascendant = float(layout["ascendant"])
     effective_midheaven = float(layout["midheaven"])
     ayanamsha = float(layout["ayanamsa_degrees"] or 0.0)
@@ -827,25 +901,13 @@ def _evaluate_relocated_site(
     house_cusps = (
         None if site_house_info["key"] == "whole_sign" else layout["house_cusps"]
     )
-
-    pole_frame = None
-    if (
-        abs(site_lat_deg) == 90.0
-        and layout["angle_method"] == "swisseph"
-        and active_ut1.get() is not None
-        and runtime.swe is not None
-    ):
-        pole_frame = terrestrial_frame(
-            physical_equator(runtime.swe, times.ut1, julian_day_tt=times.tt),
-            longitude=site_lon_deg,
-            latitude=site_lat_deg,
-        )
-    angle_definition = geographic_pole_angle_definition(
-        site_lat_deg, frame=pole_frame
-    ) or layout.get("angle_definition")
-    ascendant_resolved = is_ascendant_resolved(angle_definition)
-    if abs(site_lat_deg) == 90.0:
-        ascendant_resolved = False
+    ascendant_resolved = _resolve_site_ascendant(
+        site_lat_deg,
+        site_lon_deg,
+        layout["angle_method"],
+        times,
+        layout.get("angle_definition"),
+    )
     reference_ascendant = effective_ascendant if ascendant_resolved else None
     houses_resolved = ascendant_resolved or site_house_info["key"] == "equal_mc"
 
@@ -881,45 +943,18 @@ def _evaluate_relocated_site(
         if houses_resolved
         else []
     )
-    relocated_planets: list[dict[str, Any]] = []
-    for planet in planet_names:
-        if planet not in planet_states:
-            continue
-        lon = float(planet_states[planet]["longitude"])
-        effective_lon = (
-            normalize_angle(zodiac_states[planet]["longitude"])
-            if zodiac_states is not None
-            else (
-                normalize_angle(lon - ayanamsha) if sidereal else normalize_angle(lon)
-            )
-        )
-        proj = projected_coordinates.get(planet)
-        if not houses_resolved or (
-            proj is None and reference_ascendant is None and not house_cusps
-        ):
-            house_num: int | None = None
-        elif proj is not None:
-            house_num = int(proj.position)
-        else:
-            house_num = _house_for_longitude(
-                effective_lon,
-                reference_ascendant if reference_ascendant is not None else 0.0,
-                site_house_info["key"],
-                house_cusps=house_cusps,
-            )
-        sign = _sign_name(effective_lon)
-        rec: dict[str, Any] = {
-            "id": planet,
-            "longitude": effective_lon,
-            "sign": sign,
-            "sign_zh": SIGN_LABELS_ZH[sign],
-            "degree_in_sign": _degree_in_sign(effective_lon),
-            "house": house_num,
-        }
-        if proj is not None:
-            rec["ecliptic_house_position"] = float(proj.position)
-        relocated_planets.append(rec)
-
+    relocated_planets = _build_relocated_planets(
+        planet_names,
+        planet_states,
+        zodiac_states,
+        projected_coordinates,
+        sidereal=sidereal,
+        ayanamsha=ayanamsha,
+        houses_resolved=houses_resolved,
+        reference_ascendant=reference_ascendant,
+        house_system_key=site_house_info["key"],
+        house_cusps=house_cusps,
+    )
     display_lon_by_body = {
         str(rec["id"]): float(rec["longitude"]) for rec in relocated_planets
     }
@@ -941,17 +976,7 @@ def _evaluate_relocated_site(
         proximities.append(prox)
         local_space.append(ls)
 
-    line_hits = _line_hits_for_proximities(proximities, orb_degrees)
-    active_parans = _active_parans_for_site(site_lat_deg, site_lon_deg, parans)
-    angle_aspect_hits = _angle_aspect_hits(
-        relocated_planets,
-        effective_midheaven=effective_midheaven,
-        reference_ascendant=reference_ascendant,
-        orb_degrees=orb_degrees,
-    )
     min_orb = min(item["min_orb_deg"] for item in proximities) if proximities else 0.0
-    deg_to_km = math.radians(1.0) * EARTH_MEAN_RADIUS_KM
-
     relocated_angles: dict[str, Any] = {
         "ascendant": _format_angle_point(reference_ascendant),
         "descendant": _format_angle_point(
@@ -976,10 +1001,15 @@ def _evaluate_relocated_site(
         "latitude": float(site_lat_deg),
         "longitude": float(site_lon_deg),
         "min_angular_orb_deg": float(min_orb),
-        "min_distance_km": float(min_orb * deg_to_km),
-        "line_hits": line_hits,
-        "active_parans": active_parans,
-        "angle_aspect_hits": angle_aspect_hits,
+        "min_distance_km": float(min_orb * math.radians(1.0) * EARTH_MEAN_RADIUS_KM),
+        "line_hits": _line_hits_for_proximities(proximities, orb_degrees),
+        "active_parans": _active_parans_for_site(site_lat_deg, site_lon_deg, parans),
+        "angle_aspect_hits": _angle_aspect_hits(
+            relocated_planets,
+            effective_midheaven=effective_midheaven,
+            reference_ascendant=reference_ascendant,
+            orb_degrees=orb_degrees,
+        ),
         "body_line_proximities": proximities,
         "local_space": local_space,
         "relocated_angles": relocated_angles,
@@ -1189,27 +1219,26 @@ def build_astrocartography_payload(
         return result
 
 
-def _build_astrocartography_payload(
-    birth_info: AstroBirthInfo,
+def _prepare_acg_states_and_lines(
+    times: Any,
     *,
-    hsys: Any,
-    zodiacal: Any,
     node_mode: str,
-    high_latitude_fallback: str,
-    orb_degrees: float,
-    resolved_places: Sequence[tuple[str, Any]],
-    resolved_coords: Sequence[tuple[str | None, float, float]],
-    country: str | None,
-    continent: str | None,
-    max_cities: int,
     requested_extra: Sequence[str],
-) -> dict[str, Any]:
-    times = birth_info.time_scales
-    house_system_info = _resolve_core_chart_house_system(hsys, chart_variant="chart")
-    zodiacal_info = _resolve_core_chart_zodiacal_mode(zodiacal, chart_variant="chart")
-    sidereal = bool(zodiacal_info["sidereal"])
-
-    physical_trace = PhysicalEphemerisTrace()
+    sidereal: bool,
+    physical_trace: PhysicalEphemerisTrace,
+) -> tuple[
+    Any,
+    dict[str, dict[str, float]],
+    dict[str, str],
+    list[str],
+    list[str],
+    list[str],
+    float,
+    float,
+    float,
+    dict[str, dict[str, float]] | None,
+    list[dict[str, Any]],
+]:
     batch = _build_planet_states(
         "chart",
         times.jd_ut1,
@@ -1242,9 +1271,7 @@ def _build_astrocartography_payload(
         if b not in planet_states
         and not (b == redundant_node_alias and "north_node" in planet_states)
     ]
-
     true_obliquity, gast_deg = _true_obliquity_and_gast(times.ut1, times.tt)
-
     native_planets = [
         name
         for name, model in planetary_models.items()
@@ -1284,7 +1311,6 @@ def _build_astrocartography_payload(
                     float(zodiac_states["north_node"]["longitude"]) + 180.0
                 ),
             }
-
     planetary_lines: list[dict[str, Any]] = []
     for body_id in included_bodies:
         state = planet_states[body_id]
@@ -1292,11 +1318,8 @@ def _build_astrocartography_payload(
         ecl_lat = float(state["latitude"])
         ra_deg, dec_deg = _ecliptic_to_equatorial(ecl_lon, ecl_lat, true_obliquity)
         mc_lon = _wrap_lon_180(ra_deg - gast_deg)
-        ic_lon = _wrap_lon_180(mc_lon + 180.0)
         z_ra_deg, _ = _ecliptic_to_equatorial(ecl_lon, 0.0, true_obliquity)
         z_mc_lon = _wrap_lon_180(z_ra_deg - gast_deg)
-        z_ic_lon = _wrap_lon_180(z_mc_lon + 180.0)
-        in_mundo_mc_shift = _wrap_signed_deg(mc_lon - z_mc_lon)
         asc_curve, dsc_curve = _sample_horizon_curves(ra_deg, dec_deg, gast_deg)
         display_lon = (
             normalize_angle(zodiac_states[body_id]["longitude"])
@@ -1307,7 +1330,6 @@ def _build_astrocartography_payload(
                 else normalize_angle(ecl_lon)
             )
         )
-        sign = _sign_name(display_lon)
         speed_val = state.get("longitude_speed")
         speed_float = (
             float(speed_val)
@@ -1321,135 +1343,51 @@ def _build_astrocartography_payload(
                 "ecliptic_latitude": ecl_lat,
                 "longitude_speed": speed_float,
                 "retrograde": bool(speed_float is not None and speed_float < 0.0),
-                "sign": sign,
+                "sign": _sign_name(display_lon),
                 "degree_in_sign": _degree_in_sign(display_lon),
                 "ra_deg": ra_deg,
                 "dec_deg": dec_deg,
                 "mc_longitude": mc_lon,
-                "ic_longitude": ic_lon,
+                "ic_longitude": _wrap_lon_180(mc_lon + 180.0),
                 "zodiacal_mc_longitude": z_mc_lon,
-                "zodiacal_ic_longitude": z_ic_lon,
-                "in_mundo_mc_shift_deg": in_mundo_mc_shift,
+                "zodiacal_ic_longitude": _wrap_lon_180(z_mc_lon + 180.0),
+                "in_mundo_mc_shift_deg": _wrap_signed_deg(mc_lon - z_mc_lon),
                 "zenith_latitude": dec_deg,
                 "nadir_latitude": float(-dec_deg if dec_deg != 0.0 else 0.0),
                 "horizon_max_latitude": float(max(0.0, 90.0 - abs(dec_deg))),
-                "line_samples": {
-                    "asc_curve": asc_curve,
-                    "dsc_curve": dsc_curve,
-                },
+                "line_samples": {"asc_curve": asc_curve, "dsc_curve": dsc_curve},
             }
         )
-
-    parans = _compute_parans(planetary_lines, gast_deg)
-
-    birth_location = _evaluate_relocated_site(
-        birth_info,
-        site_lat_deg=float(birth_info.latitude),
-        site_lon_deg=float(birth_info.longitude),
-        source="birth_location",
-        label=birth_info.birth_place,
-        query=birth_info.birth_place,
-        canonical_name=birth_info.birth_place,
-        timezone_name=birth_info.timezone,
-        planetary_lines=planetary_lines,
-        parans=parans,
-        planet_names=included_bodies,
-        planet_states=planet_states,
-        zodiac_states=zodiac_states,
-        gast_deg=gast_deg,
-        orb_degrees=orb_degrees,
-        house_system_info=house_system_info,
-        zodiacal_info=zodiacal_info,
-        high_latitude_fallback=high_latitude_fallback,
+    return (
+        batch,
+        planet_states,
+        planetary_models,
+        included_bodies,
+        approximate_planets,
+        unavailable_bodies,
+        true_obliquity,
+        gast_deg,
+        ayanamsha,
+        zodiac_states,
+        planetary_lines,
     )
 
-    target_locations: list[dict[str, Any]] = []
-    for place_query, resolved in resolved_places:
-        assert resolved.latitude is not None and resolved.longitude is not None
-        target_locations.append(
-            _evaluate_relocated_site(
-                birth_info,
-                site_lat_deg=float(resolved.latitude),
-                site_lon_deg=float(resolved.longitude),
-                source="target_place",
-                label=resolved.canonical_name or place_query,
-                query=place_query,
-                canonical_name=resolved.canonical_name,
-                timezone_name=resolved.timezone,
-                planetary_lines=planetary_lines,
-                parans=parans,
-                planet_names=included_bodies,
-                planet_states=planet_states,
-                zodiac_states=zodiac_states,
-                gast_deg=gast_deg,
-                orb_degrees=orb_degrees,
-                house_system_info=house_system_info,
-                zodiacal_info=zodiacal_info,
-                high_latitude_fallback=high_latitude_fallback,
-            )
-        )
-    for label, lat_deg, lon_deg in resolved_coords:
-        target_locations.append(
-            _evaluate_relocated_site(
-                birth_info,
-                site_lat_deg=lat_deg,
-                site_lon_deg=lon_deg,
-                source="target_coordinate",
-                label=label,
-                query=None,
-                canonical_name=label,
-                timezone_name=None,
-                planetary_lines=planetary_lines,
-                parans=parans,
-                planet_names=included_bodies,
-                planet_states=planet_states,
-                zodiac_states=zodiac_states,
-                gast_deg=gast_deg,
-                orb_degrees=orb_degrees,
-                house_system_info=house_system_info,
-                zodiacal_info=zodiacal_info,
-                high_latitude_fallback=high_latitude_fallback,
-            )
-        )
 
-    should_scan_cities = (
-        (not resolved_places and not resolved_coords)
-        or country is not None
-        or continent is not None
-    )
-    if should_scan_cities:
-        matched_cities, total_matched_cities = _scan_major_cities(
-            birth_info,
-            planetary_lines=planetary_lines,
-            parans=parans,
-            gast_deg=gast_deg,
-            orb_degrees=orb_degrees,
-            country=country,
-            continent=continent,
-            max_cities=max_cities,
-            sidereal=sidereal,
-        )
-    else:
-        matched_cities, total_matched_cities = [], 0
-
-    horizon_method = (
-        birth_location["local_space"][0]["horizon_method"]
-        if birth_location["local_space"]
-        else (
-            "swisseph_true_altitude"
-            if runtime.swe is not None
-            else "approximate_geometric_altitude"
-        )
-    )
-    angle_method = birth_location["relocated_angles"]["angle_method"]
-    engine_precision = batch.precision
-    engine_backend = batch.backend
-    if engine_precision == "ephemeris_runtime_model" and (
-        horizon_method != "swisseph_true_altitude" or angle_method != "swisseph"
-    ):
-        engine_precision = "mixed_precision_runtime_model"
-        engine_backend = "swisseph_api_with_approximate_geometry"
-
+def _build_acg_provenance(
+    *,
+    batch: Any,
+    times: Any,
+    engine_precision: str,
+    engine_backend: str,
+    horizon_method: str,
+    angle_method: str,
+    gast_deg: float,
+    true_obliquity: float,
+    planetary_models: dict[str, str],
+    unavailable_bodies: list[str],
+    approximate_planets: list[str],
+    physical_trace: PhysicalEphemerisTrace,
+) -> dict[str, Any]:
     source = physical_trace.finish()
     provenance: dict[str, Any] = {
         "method_id": "fatebridge.astrocartography.spherical_horizon_meridian_paran.v1",
@@ -1491,52 +1429,260 @@ def _build_astrocartography_payload(
             **fallback_prov,
             "approximate_planets": approximate_planets,
         }
+    return provenance
 
+
+def _build_acg_person_info(birth_info: AstroBirthInfo) -> dict[str, Any]:
     return {
-        "person_info": {
-            "name": birth_info.name,
-            "birth_place": birth_info.birth_place,
-            "birth_timezone": birth_info.timezone,
-            "timezone_source": birth_info.timezone_source,
-            "birth_longitude": birth_info.longitude,
-            "birth_latitude": birth_info.latitude,
-            "birth_datetime": format_local_time_or_utc(birth_info.local_datetime),
-            "utc_datetime": birth_info.utc_isoformat,
-            **(
-                {"clock_conversion": dict(birth_info.clock_conversion)}
-                if birth_info.clock_conversion is not None
-                else {}
-            ),
-            "true_solar": {
-                "applied": birth_info.applied_true_solar,
-                "correction_minutes": birth_info.solar_correction_minutes,
-            },
+        "name": birth_info.name,
+        "birth_place": birth_info.birth_place,
+        "birth_timezone": birth_info.timezone,
+        "timezone_source": birth_info.timezone_source,
+        "birth_longitude": birth_info.longitude,
+        "birth_latitude": birth_info.latitude,
+        "birth_datetime": format_local_time_or_utc(birth_info.local_datetime),
+        "utc_datetime": birth_info.utc_isoformat,
+        **(
+            {"clock_conversion": dict(birth_info.clock_conversion)}
+            if birth_info.clock_conversion is not None
+            else {}
+        ),
+        "true_solar": {
+            "applied": birth_info.applied_true_solar,
+            "correction_minutes": birth_info.solar_correction_minutes,
         },
-        "chart_profile": {
-            "chart_type": "astrocartography",
-            "zodiac": zodiacal_info["zodiac"],
-            "zodiac_label_zh": zodiacal_info["label_zh"],
-            "ayanamsa_degrees": ayanamsha,
-            "house_system": birth_location["relocated_angles"]["house_system"],
-            "house_system_label_zh": house_system_info["label_zh"],
-            "node_mode": node_mode,
-            "high_latitude_fallback": high_latitude_fallback,
-            "orb_degrees": float(orb_degrees),
-            "paran_latitude_orb_deg": PARAN_LATITUDE_ORB_DEG,
-            "max_cities": int(max_cities),
-            "country": country.strip().upper() if country else None,
-            "continent": continent.strip().upper() if continent else None,
-            "body_count": len(included_bodies),
-            "included_bodies": included_bodies,
-            "unavailable_bodies": unavailable_bodies,
-            "gast_degrees": gast_deg,
-            "true_obliquity_degrees": true_obliquity,
-            "engine_precision": engine_precision,
-            "engine_backend": engine_backend,
-            "ephemeris_model": batch.physical_model,
-            "julian_day_tt": times.jd_tt,
-            "julian_day_ut1": times.jd_ut1,
-        },
+    }
+
+
+def _build_acg_chart_profile(
+    *,
+    zodiacal_info: dict[str, Any],
+    house_system_info: dict[str, Any],
+    ayanamsha: float,
+    house_system_key: str,
+    node_mode: str,
+    high_latitude_fallback: str,
+    orb_degrees: float,
+    max_cities: int,
+    country: str | None,
+    continent: str | None,
+    included_bodies: list[str],
+    unavailable_bodies: list[str],
+    gast_deg: float,
+    true_obliquity: float,
+    engine_precision: str,
+    engine_backend: str,
+    ephemeris_model: Any,
+    times: Any,
+) -> dict[str, Any]:
+    return {
+        "chart_type": "astrocartography",
+        "zodiac": zodiacal_info["zodiac"],
+        "zodiac_label_zh": zodiacal_info["label_zh"],
+        "ayanamsa_degrees": ayanamsha,
+        "house_system": house_system_key,
+        "house_system_label_zh": house_system_info["label_zh"],
+        "node_mode": node_mode,
+        "high_latitude_fallback": high_latitude_fallback,
+        "orb_degrees": float(orb_degrees),
+        "paran_latitude_orb_deg": PARAN_LATITUDE_ORB_DEG,
+        "max_cities": int(max_cities),
+        "country": country.strip().upper() if country else None,
+        "continent": continent.strip().upper() if continent else None,
+        "body_count": len(included_bodies),
+        "included_bodies": included_bodies,
+        "unavailable_bodies": unavailable_bodies,
+        "gast_degrees": gast_deg,
+        "true_obliquity_degrees": true_obliquity,
+        "engine_precision": engine_precision,
+        "engine_backend": engine_backend,
+        "ephemeris_model": ephemeris_model,
+        "julian_day_tt": times.jd_tt,
+        "julian_day_ut1": times.jd_ut1,
+    }
+
+
+def _build_astrocartography_payload(
+    birth_info: AstroBirthInfo,
+    *,
+    hsys: Any,
+    zodiacal: Any,
+    node_mode: str,
+    high_latitude_fallback: str,
+    orb_degrees: float,
+    resolved_places: Sequence[tuple[str, Any]],
+    resolved_coords: Sequence[tuple[str | None, float, float]],
+    country: str | None,
+    continent: str | None,
+    max_cities: int,
+    requested_extra: Sequence[str],
+) -> dict[str, Any]:
+    times = birth_info.time_scales
+    house_system_info = _resolve_core_chart_house_system(hsys, chart_variant="chart")
+    zodiacal_info = _resolve_core_chart_zodiacal_mode(zodiacal, chart_variant="chart")
+    sidereal = bool(zodiacal_info["sidereal"])
+    physical_trace = PhysicalEphemerisTrace()
+    (
+        batch,
+        planet_states,
+        planetary_models,
+        included_bodies,
+        approximate_planets,
+        unavailable_bodies,
+        true_obliquity,
+        gast_deg,
+        ayanamsha,
+        zodiac_states,
+        planetary_lines,
+    ) = _prepare_acg_states_and_lines(
+        times,
+        node_mode=node_mode,
+        requested_extra=requested_extra,
+        sidereal=sidereal,
+        physical_trace=physical_trace,
+    )
+    parans = _compute_parans(planetary_lines, gast_deg)
+
+    def _eval_site(
+        lat: float,
+        lon: float,
+        *,
+        source: str,
+        label: str | None,
+        query: str | None,
+        canonical_name: str | None,
+        timezone_name: str | None,
+    ) -> dict[str, Any]:
+        return _evaluate_relocated_site(
+            birth_info,
+            site_lat_deg=lat,
+            site_lon_deg=lon,
+            source=source,
+            label=label,
+            query=query,
+            canonical_name=canonical_name,
+            timezone_name=timezone_name,
+            planetary_lines=planetary_lines,
+            parans=parans,
+            planet_names=included_bodies,
+            planet_states=planet_states,
+            zodiac_states=zodiac_states,
+            gast_deg=gast_deg,
+            orb_degrees=orb_degrees,
+            house_system_info=house_system_info,
+            zodiacal_info=zodiacal_info,
+            high_latitude_fallback=high_latitude_fallback,
+        )
+
+    birth_location = _eval_site(
+        float(birth_info.latitude),
+        float(birth_info.longitude),
+        source="birth_location",
+        label=birth_info.birth_place,
+        query=birth_info.birth_place,
+        canonical_name=birth_info.birth_place,
+        timezone_name=birth_info.timezone,
+    )
+    target_locations: list[dict[str, Any]] = []
+    for place_query, resolved in resolved_places:
+        assert resolved.latitude is not None and resolved.longitude is not None
+        target_locations.append(
+            _eval_site(
+                float(resolved.latitude),
+                float(resolved.longitude),
+                source="target_place",
+                label=resolved.canonical_name or place_query,
+                query=place_query,
+                canonical_name=resolved.canonical_name,
+                timezone_name=resolved.timezone,
+            )
+        )
+    for label, lat_deg, lon_deg in resolved_coords:
+        target_locations.append(
+            _eval_site(
+                lat_deg,
+                lon_deg,
+                source="target_coordinate",
+                label=label,
+                query=None,
+                canonical_name=label,
+                timezone_name=None,
+            )
+        )
+
+    should_scan_cities = (
+        (not resolved_places and not resolved_coords)
+        or country is not None
+        or continent is not None
+    )
+    if should_scan_cities:
+        matched_cities, total_matched_cities = _scan_major_cities(
+            birth_info,
+            planetary_lines=planetary_lines,
+            parans=parans,
+            gast_deg=gast_deg,
+            orb_degrees=orb_degrees,
+            country=country,
+            continent=continent,
+            max_cities=max_cities,
+            sidereal=sidereal,
+        )
+    else:
+        matched_cities, total_matched_cities = [], 0
+
+    horizon_method = (
+        birth_location["local_space"][0]["horizon_method"]
+        if birth_location["local_space"]
+        else (
+            "swisseph_true_altitude"
+            if runtime.swe is not None
+            else "approximate_geometric_altitude"
+        )
+    )
+    angle_method = birth_location["relocated_angles"]["angle_method"]
+    engine_precision, engine_backend = batch.precision, batch.backend
+    if engine_precision == "ephemeris_runtime_model" and (
+        horizon_method != "swisseph_true_altitude" or angle_method != "swisseph"
+    ):
+        engine_precision = "mixed_precision_runtime_model"
+        engine_backend = "swisseph_api_with_approximate_geometry"
+
+    provenance = _build_acg_provenance(
+        batch=batch,
+        times=times,
+        engine_precision=engine_precision,
+        engine_backend=engine_backend,
+        horizon_method=horizon_method,
+        angle_method=angle_method,
+        gast_deg=gast_deg,
+        true_obliquity=true_obliquity,
+        planetary_models=planetary_models,
+        unavailable_bodies=unavailable_bodies,
+        approximate_planets=approximate_planets,
+        physical_trace=physical_trace,
+    )
+    return {
+        "person_info": _build_acg_person_info(birth_info),
+        "chart_profile": _build_acg_chart_profile(
+            zodiacal_info=zodiacal_info,
+            house_system_info=house_system_info,
+            ayanamsha=ayanamsha,
+            house_system_key=birth_location["relocated_angles"]["house_system"],
+            node_mode=node_mode,
+            high_latitude_fallback=high_latitude_fallback,
+            orb_degrees=orb_degrees,
+            max_cities=max_cities,
+            country=country,
+            continent=continent,
+            included_bodies=included_bodies,
+            unavailable_bodies=unavailable_bodies,
+            gast_deg=gast_deg,
+            true_obliquity=true_obliquity,
+            engine_precision=engine_precision,
+            engine_backend=engine_backend,
+            ephemeris_model=batch.physical_model,
+            times=times,
+        ),
         "planetary_lines": planetary_lines,
         "parans": parans,
         "birth_location": birth_location,

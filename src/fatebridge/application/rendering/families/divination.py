@@ -7,11 +7,11 @@ from collections.abc import Mapping
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.generic import render_generic_value
 from fatebridge.application.rendering.primitives import (
-    render_epistemic_banner,
-    render_markdown_table,
-    render_omitted_footer,
+    finish_tool_render,
+    render_kv_bullets,
+    render_table_section,
+    render_tool_header,
 )
-from fatebridge.application.rendering.vocab import tr_tool
 
 
 def render_liuyao(
@@ -21,14 +21,17 @@ def render_liuyao(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('liuyao')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
+    lines = render_tool_header(
+        "liuyao", payload, ctx, title=title, heading_level=heading_level
+    )
 
     cast = ctx.take(payload, "cast")
     if isinstance(cast, Mapping):
-        bits = [str(cast.get("method") or ""), str(cast.get("source") or "")]
-        lines.append("- " + " | ".join(b for b in bits if b))
+        lines.extend(
+            render_kv_bullets(
+                [str(cast.get("method") or ""), str(cast.get("source") or "")]
+            )
+        )
 
     hi = ctx.take(payload, "hexagram_info")
     if isinstance(hi, Mapping):
@@ -63,23 +66,13 @@ def render_liuyao(
                     chg,
                 ]
             )
-        lines.append("")
         lines.extend(
-            render_markdown_table(
+            render_table_section(
                 ["爻位", "阴阳", "六神", "六亲", "干支五行", "世应", "动静"], rows
             )
         )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render(

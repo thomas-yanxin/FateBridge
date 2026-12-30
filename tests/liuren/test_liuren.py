@@ -196,11 +196,11 @@ def test_liuren_english_keys_empty_dicts_and_yearly_window_filtering() -> None:
     from fatebridge.application.examples import evidence_views, example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.contracts.liuren import Runyear
     from fatebridge.core.execution_context import ExecutionOptions
     from fatebridge.core.metaphysics.common import BRANCH_ZH_TO_SLUG
     from fatebridge.core.time_window import overlaps_window
-    from fatebridge.services.tool_catalog import all_catalog
 
     slugs = set(BRANCH_ZH_TO_SLUG.values())
     seed = build_analysis_seed(
@@ -278,9 +278,9 @@ def test_liuren_removes_overview_and_promotes_guiren_branches_across_tools() -> 
     from fatebridge.application.examples import example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.application.tool_catalog import get_spec
     from fatebridge.core.contracts.sanshi import require_complete_ren_anchors
     from fatebridge.core.execution_context import ExecutionOptions
-    from fatebridge.services.tool_catalog import get_spec
 
     opts = ExecutionOptions(as_of="2026-10-22T12:00:00+08:00")
 
@@ -335,8 +335,8 @@ def test_liuren_contract_rejects_tampered_facts() -> None:
     from fatebridge.application.examples import example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.application.tool_catalog import get_spec
     from fatebridge.core.execution_context import ExecutionOptions
-    from fatebridge.services.tool_catalog import get_spec
 
     spec = get_spec("liuren")
     assert spec is not None

@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any
 
 from fatebridge.core.astro.astrology_election import (
     TOPIC_MASTER,
     build_election_payload,
 )
 from fatebridge.core.astro.iers_ut1 import use_ut1_source
+from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.core.western_event_clock import build_event_subject
+from fatebridge.services._window_runner import evaluate_candidates
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
@@ -19,6 +20,92 @@ from fatebridge.utils.house_systems import (
     normalize_zodiac_type,
 )
 from fatebridge.utils.timezones import format_utc_offset, parse_timezone_name
+
+
+def _search_election_windows(
+    *,
+    subject: NativeSubject,
+    analysis_local: datetime,
+    analysis_timezone: str | None,
+    analysis_longitude: float,
+    analysis_latitude: float,
+    analysis_clock_basis: str,
+    house_system: str,
+    normalized_zodiac: str,
+    topic_id: str,
+    name: str | None,
+    search_window_hours: int,
+    max_candidate_windows: int | None,
+) -> dict[str, object]:
+    """Evaluate candidate hourly windows across `search_window_hours`."""
+    zone_info = (
+        parse_timezone_name(analysis_timezone)
+        if analysis_clock_basis == "civil" and analysis_timezone is not None
+        else None
+    )
+    anchor_utc = (
+        datetime.fromisoformat(subject.iso_formatted_utc_datetime).astimezone(
+            timezone.utc
+        )
+        if zone_info is not None and subject.iso_formatted_utc_datetime is not None
+        else None
+    )
+    step = max(1, search_window_hours // 24)
+    offsets = range(0, search_window_hours + 1, step)
+
+    def _eval_offset(h_off: int) -> dict[str, object]:
+        if anchor_utc is not None and zone_info is not None:
+            cand_local = (anchor_utc + timedelta(hours=h_off)).astimezone(zone_info)
+            cand_dt = cand_local.replace(tzinfo=None)
+            cand_offset_td = cand_local.utcoffset()
+            cand_offset = (
+                format_utc_offset(cand_offset_td)
+                if cand_offset_td is not None
+                else None
+            )
+            cand_label = cand_local.isoformat()
+        else:
+            cand_dt = analysis_local + timedelta(hours=h_off)
+            cand_offset = None
+            cand_label = cand_dt.isoformat()
+        c_subj, _ = build_event_subject(
+            name=name or "择日候选",
+            local_datetime=cand_dt,
+            longitude=analysis_longitude,
+            latitude=analysis_latitude,
+            timezone_name=analysis_timezone,
+            utc_offset=cand_offset,
+            clock_basis=analysis_clock_basis,
+            house_system=house_system,
+            zodiac_type=normalized_zodiac,
+        )
+        c_eval = build_election_payload(
+            c_subj, topic_id=topic_id, clock_basis=analysis_clock_basis
+        )
+        c_codes = {f["code"] for f in c_eval.get("factors", [])}
+        c_unresolved = {u["code"] for u in c_eval.get("unresolved_factors", [])}
+        return {
+            "datetime": cand_label,
+            "offset_hours": h_off,
+            "moon_void_of_course": c_eval["moon"]["void_of_course"],
+            "planetary_hour_match": c_eval.get("planetary_hour_match"),
+            "factor_codes": sorted(c_codes),
+            "unresolved_factor_codes": sorted(c_unresolved),
+        }
+
+    windows = evaluate_candidates(list(offsets), _eval_offset)
+    selected_windows = (
+        windows[:max_candidate_windows]
+        if max_candidate_windows is not None
+        else windows
+    )
+    meta: dict[str, object] = {
+        "candidate_windows_total_count": len(windows),
+        "candidate_windows": selected_windows,
+    }
+    if len(selected_windows) < len(windows):
+        meta["candidate_windows_truncated"] = True
+    return meta
 
 
 def calculate_election(
@@ -43,7 +130,7 @@ def calculate_election(
     ut1_source: str = "swiss_delta_t",
     search_window_hours: int = 0,
     max_candidate_windows: int | None = None,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """评估某候选时刻对指定用事主题的客观天象条件。"""
     label = "择日"
     with use_ut1_source(ut1_source):
@@ -91,74 +178,22 @@ def calculate_election(
             subject, topic_id=topic_id, clock_basis=analysis_clock_basis
         )
         if search_window_hours > 0:
-            windows: list[dict[str, Any]] = []
-            zone_info = (
-                parse_timezone_name(analysis_timezone)
-                if analysis_clock_basis == "civil" and analysis_timezone is not None
-                else None
-            )
-            anchor_utc = (
-                datetime.fromisoformat(subject.iso_formatted_utc_datetime).astimezone(
-                    timezone.utc
-                )
-                if zone_info is not None
-                and subject.iso_formatted_utc_datetime is not None
-                else None
-            )
-            for h_off in range(
-                0, search_window_hours + 1, max(1, search_window_hours // 24)
-            ):
-                if anchor_utc is not None and zone_info is not None:
-                    cand_local = (anchor_utc + timedelta(hours=h_off)).astimezone(
-                        zone_info
-                    )
-                    cand_dt = cand_local.replace(tzinfo=None)
-                    cand_offset_td = cand_local.utcoffset()
-                    cand_offset = (
-                        format_utc_offset(cand_offset_td)
-                        if cand_offset_td is not None
-                        else None
-                    )
-                    cand_label = cand_local.isoformat()
-                else:
-                    cand_dt = analysis_local + timedelta(hours=h_off)
-                    cand_offset = None
-                    cand_label = cand_dt.isoformat()
-                c_subj, _ = build_event_subject(
-                    name=name or "择日候选",
-                    local_datetime=cand_dt,
-                    longitude=analysis_longitude,
-                    latitude=analysis_latitude,
-                    timezone_name=analysis_timezone,
-                    utc_offset=cand_offset,
-                    clock_basis=analysis_clock_basis,
+            payload.update(
+                _search_election_windows(
+                    subject=subject,
+                    analysis_local=analysis_local,
+                    analysis_timezone=analysis_timezone,
+                    analysis_longitude=analysis_longitude,
+                    analysis_latitude=analysis_latitude,
+                    analysis_clock_basis=analysis_clock_basis,
                     house_system=house_system,
-                    zodiac_type=normalized_zodiac,
+                    normalized_zodiac=normalized_zodiac,
+                    topic_id=topic_id,
+                    name=name,
+                    search_window_hours=search_window_hours,
+                    max_candidate_windows=max_candidate_windows,
                 )
-                c_eval = build_election_payload(
-                    c_subj, topic_id=topic_id, clock_basis=analysis_clock_basis
-                )
-                c_codes = {f["code"] for f in c_eval.get("factors", [])}
-                c_unresolved = {u["code"] for u in c_eval.get("unresolved_factors", [])}
-                windows.append(
-                    {
-                        "datetime": cand_label,
-                        "offset_hours": h_off,
-                        "moon_void_of_course": c_eval["moon"]["void_of_course"],
-                        "planetary_hour_match": c_eval.get("planetary_hour_match"),
-                        "factor_codes": sorted(c_codes),
-                        "unresolved_factor_codes": sorted(c_unresolved),
-                    }
-                )
-            payload["candidate_windows_total_count"] = len(windows)
-            selected_windows = (
-                windows[:max_candidate_windows]
-                if max_candidate_windows is not None
-                else windows
             )
-            payload["candidate_windows"] = selected_windows
-            if len(selected_windows) < len(windows):
-                payload["candidate_windows_truncated"] = True
 
         context = {
             "tool": label,

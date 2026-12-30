@@ -1,0 +1,1091 @@
+{
+  "commentary_xref_sources": [
+    {
+      "key": [
+        "地水師",
+        3
+      ],
+      "value": {
+        "up": "坤",
+        "low": "坎",
+        "before": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          0,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        "target": "地風升",
+        "quote": "如與命相合者變升三爻，有升虛邑之辭。",
+        "condition": "如與命相合者",
+        "target_quote": "升虛邑",
+        "page": 135,
+        "basis": "quotation_inside_Shi3_commentary; not_new_collation_of_Sheng3"
+      }
+    },
+    {
+      "key": [
+        "風天小畜",
+        1
+      ],
+      "value": {
+        "up": "巽",
+        "low": "乾",
+        "before": [
+          1,
+          1,
+          1,
+          0,
+          1,
+          1
+        ],
+        "after": [
+          0,
+          1,
+          1,
+          0,
+          1,
+          1
+        ],
+        "target": "巽為風",
+        "quote": "數凶者變巽初爻，進退志疑",
+        "condition": "數凶者",
+        "target_quote": "進退志疑",
+        "page": 139,
+        "basis": "quotation_inside_XiaoChu1_commentary; not_new_collation_of_Xun1"
+      }
+    },
+    {
+      "key": [
+        "地天泰",
+        2
+      ],
+      "value": {
+        "up": "坤",
+        "low": "乾",
+        "before": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "target": "地火明夷",
+        "quote": "如不入局不得位則變明夷。二爻防長上有損，言語有傷。",
+        "condition": "如不入局不得位",
+        "section": "annual",
+        "label": "歲運逢之",
+        "target_quote": "防長上有損，言語有傷",
+        "page": 144,
+        "pages": [
+          144,
+          145
+        ],
+        "basis": "quotation_inside_Tai2_commentary; adjacent_target_line_text_not_new_collation_of_MingYi2"
+      }
+    },
+    {
+      "key": [
+        "天地否",
+        4
+      ],
+      "value": {
+        "up": "乾",
+        "low": "坤",
+        "before": [
+          0,
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        "after": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "target": "風地觀",
+        "quote": "變為觀則觀光上國，利用賓于王，乃得志行道而無阻也。",
+        "condition": "葉者",
+        "section": "xie",
+        "label": "葉者",
+        "target_quote": "觀光上國，利用賓于王",
+        "page": 147,
+        "basis": "quotation_inside_Pi4_xie_commentary; not_new_collation_of_Guan4"
+      }
+    },
+    {
+      "key": [
+        "天地否",
+        5
+      ],
+      "value": {
+        "up": "乾",
+        "low": "坤",
+        "before": [
+          0,
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        "after": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        "target": "火地晉",
+        "quote": "且變為晉五爻，有憂者喜矣，失者得矣",
+        "condition": "歲運逢之",
+        "section": "annual",
+        "label": "歲運逢之",
+        "target_quote": "有憂者喜矣，失者得矣",
+        "page": 148,
+        "basis": "quotation_inside_Pi5_annual_commentary; not_new_collation_of_Jin5"
+      }
+    },
+    {
+      "key": [
+        "火天大有",
+        3
+      ],
+      "value": {
+        "up": "離",
+        "low": "乾",
+        "before": [
+          1,
+          1,
+          1,
+          1,
+          0,
+          1
+        ],
+        "after": [
+          1,
+          1,
+          0,
+          1,
+          0,
+          1
+        ],
+        "target": "火澤睽",
+        "target_line": null,
+        "quote": "凶則變睽刑傷難免。",
+        "condition": "凶則",
+        "section": "annual",
+        "label": "歲運逢之",
+        "context": "在庶俗必招灾難，晦滯蹇塞，小輩欺凌，凶則變睽刑傷難免。",
+        "target_quote": null,
+        "page": 152,
+        "basis": "hexagram_name_inside_Dayou3_annual_context; target_line_and_target_text_not_printed; not_new_collation_of_Kui"
+      }
+    },
+    {
+      "key": [
+        "地山謙",
+        1
+      ],
+      "value": {
+        "up": "坤",
+        "low": "艮",
+        "before": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "target": "地火明夷",
+        "target_line": null,
+        "quote": "凶者變明夷之傷也。",
+        "condition": "凶者",
+        "section": "annual",
+        "label": "歲運逢之",
+        "context": "歲運逢之，在仕為牧民之職，在士宜懷珍待聘，在庶俗宜遠涉江湖，以作商旅。凶者變明夷之傷也。",
+        "target_quote": null,
+        "page": 154,
+        "basis": "reference_inside_Qian15_1_annual_context; target_line_not_printed; not_new_collation_of_Mingyi"
+      }
+    },
+    {
+      "key": [
+        "地山謙",
+        4
+      ],
+      "value": {
+        "up": "坤",
+        "low": "艮",
+        "before": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          0,
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        "target": "雷山小過",
+        "target_line": null,
+        "quote": "蓋一變小過，往厲必戒勿用",
+        "condition": "但士農工商宜固守退讓",
+        "section": "annual",
+        "label": "歲運逢之",
+        "context": "歲運逢之，無所不通，但士農工商宜固守退讓，蓋一變小過，往厲必戒勿用，此亦當卑約，不然取損害爾。",
+        "target_quote": "往厲必戒勿用",
+        "page": 155,
+        "basis": "quotation_inside_Qian15_4_annual_context; target_line_not_printed; not_new_collation_of_Xiaoguo"
+      }
+    },
+    {
+      "key": [
+        "山風蠱",
+        4
+      ],
+      "value": {
+        "up": "艮",
+        "low": "巽",
+        "before": [
+          0,
+          1,
+          1,
+          0,
+          0,
+          1
+        ],
+        "after": [
+          0,
+          1,
+          1,
+          1,
+          0,
+          1
+        ],
+        "target": "火風鼎",
+        "quote": "一變為鼎九四。",
+        "condition": "歲運逢之",
+        "section": "annual",
+        "label": "歲運逢之",
+        "target_line_printed": true,
+        "target_quote": null,
+        "page": 162,
+        "basis": "hexagram_and_line_inside_Gu18_4_annual_commentary; no_target_text_printed; not_new_collation_of_Ding4"
+      }
+    },
+    {
+      "key": [
+        "地澤臨",
+        4
+      ],
+      "value": {
+        "up": "坤",
+        "low": "兌",
+        "before": [
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          1,
+          1,
+          0,
+          1,
+          0,
+          0
+        ],
+        "target": "雷澤歸妹",
+        "target_line": null,
+        "quote": "但變歸妹，愆期之辭，凡有為者審而後發方可。",
+        "condition": "凡有為者",
+        "section": "annual",
+        "label": "歲運逢之",
+        "context": "歲運逢之，在仕則得僚友之力，在士則得麗澤之美，在庶俗則得人情和合而經營順遂。但變歸妹，愆期之辭，凡有為者審而後發方可。",
+        "target_quote": "愆期",
+        "page": 165,
+        "basis": "reference_inside_Lin19_4_annual_context; target_line_not_printed; not_new_collation_of_target_hexagram"
+      }
+    },
+    {
+      "key": [
+        "地澤臨",
+        5
+      ],
+      "value": {
+        "up": "坤",
+        "low": "兌",
+        "before": [
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          1,
+          1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "target": "水澤節",
+        "target_line": null,
+        "quote": "蓋變節卦，不傷財，不害民也。",
+        "condition": "不叶者",
+        "section": "buxie",
+        "label": "不叶者",
+        "context": "不叶者亦是福人。蓋變節卦，不傷財，不害民也。",
+        "target_quote": null,
+        "page": 165,
+        "basis": "reference_inside_Lin19_5_buxie_context; target_line_not_printed; not_new_collation_of_target_hexagram"
+      }
+    },
+    {
+      "key": [
+        "火雷噬嗑",
+        1
+      ],
+      "value": {
+        "up": "離",
+        "low": "震",
+        "before": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        "after": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        "target": "火地晉",
+        "target_line": null,
+        "quote": "蓋變為晋，獨行正之象也，亦可作貴人。",
+        "condition": "叶者",
+        "section": "xie",
+        "label": "叶者",
+        "context": "叶者能防微杜漸，改行率德，先起卑賤，後至高大。蓋變為晋，獨行正之象也，亦可作貴人。",
+        "target_quote": "獨行正",
+        "page": 168,
+        "basis": "quotation_inside_Shike21_1_xie_context; target_line_not_printed; not_new_collation_of_Jin"
+      }
+    },
+    {
+      "key": [
+        "火雷噬嗑",
+        6
+      ],
+      "value": {
+        "up": "離",
+        "low": "震",
+        "before": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        "after": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "target": "震為雷",
+        "target_line": 6,
+        "target_line_printed": true,
+        "quote": "蓋變震上爻，為索索矍矍之象。",
+        "condition": "叶者",
+        "section": "xie",
+        "label": "叶者",
+        "target_quote": "索索矍矍",
+        "page": 170,
+        "basis": "quotation_inside_Shike21_6_xie_commentary; printed_target_upper_line; unresolved_quotation_glyphs_in_reading_notes; not_new_collation_of_Zhen6"
+      }
+    },
+    {
+      "key": [
+        "山火賁",
+        2
+      ],
+      "value": {
+        "up": "艮",
+        "low": "離",
+        "before": [
+          1,
+          0,
+          1,
+          0,
+          0,
+          1
+        ],
+        "after": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          1
+        ],
+        "target": "山天大畜",
+        "target_line": null,
+        "quote": "但變得大畜輿脫輹之象，",
+        "condition": "歲運逢之",
+        "section": "annual",
+        "label": "歲運逢之",
+        "context": "歲運逢之，在仕則有因人成事之功而陞遷有地。在士則有文章之善，而得上應援。在庶俗得人提舉，而營爲無阻。但變得大畜輿脫輹之象，亦要相時而動，雖有知己，不可恃勢妄作以取摧抑之患。數凶者喪仆而難救，弱不能立也。",
+        "target_quote": "輿脫輹",
+        "page": 171,
+        "basis": "quotation_inside_Ben22_2_annual_commentary; target_line_not_printed; not_new_collation_of_DaChu"
+      }
+    },
+    {
+      "key": [
+        "山地剝",
+        4
+      ],
+      "value": {
+        "up": "艮",
+        "low": "坤",
+        "before": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "after": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        "target": "火地晉",
+        "target_line": 4,
+        "target_line_printed": true,
+        "quote": "且變得晉四爻鼫鼠之厲，貪而畏人。",
+        "condition": "叶者",
+        "section": "xie",
+        "label": "叶者",
+        "context": "叶者以陰剝陽，權重勢盛，雖作貴人，終失大體。且變得晉四爻鼫鼠之厲，貪而畏人。",
+        "target_quote": "鼫鼠之厲",
+        "page": 174,
+        "basis": "quotation_inside_Bo23_4_xie_parent; printed_target_line; applicability_not_assessed; not_new_collation_of_target"
+      }
+    },
+    {
+      "key": [
+        "山地剝",
+        6
+      ],
+      "value": {
+        "up": "艮",
+        "low": "坤",
+        "before": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "after": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "target": "坤為地",
+        "target_line": 6,
+        "target_line_printed": true,
+        "quote": "數凶變坤上爻其血玄黃之象，",
+        "condition": "數凶",
+        "section": "annual",
+        "label": "歲運逢之",
+        "context": "歲運逢之，在仕有權柄，在士得薦舉，逢知己而名就。在庶俗而謹慎奉公守法，斯有庇護而可保無虞。經營者多生意，或修造宮室。數凶變坤上爻其血玄黃之象，防下人侵損，死喪將臨，少年不利，有子不孤。",
+        "target_quote": "其血玄黃",
+        "page": 175,
+        "basis": "quotation_inside_Bo23_6_annual_parent; printed_target_line; applicability_not_assessed; not_new_collation_of_target"
+      }
+    },
+    {
+      "key": [
+        "地雷復",
+        3
+      ],
+      "value": {
+        "up": "坤",
+        "low": "震",
+        "before": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "target": "地火明夷",
+        "target_line": null,
+        "quote": "在士則變明夷，有得其大首之象，而名可成。",
+        "condition": "在士",
+        "section": "annual",
+        "label": "歲運逢之",
+        "context": "歲運逢之，在仕爵難穩，更變無定。在士則變明夷，有得其大首之象，而名可成。在庶俗求速應遲，事多反復，疑惑差錯而無定主。",
+        "target_quote": "得其大首",
+        "page": 176,
+        "basis": "quotation_inside_Fu24_3_annual_parent; target_line_not_printed; source_commentator_words_only; applicability_not_assessed; not_new_collation_of_target"
+      }
+    },
+    {
+      "key": [
+        "地雷復",
+        6
+      ],
+      "value": {
+        "up": "坤",
+        "low": "震",
+        "before": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "target": "山雷頤",
+        "target_line": null,
+        "quote": "蓋變為頤，吉。",
+        "condition": "叶者",
+        "section": "xie",
+        "label": "叶者",
+        "context": "故叶者改過自新，釋回增美，亦可常保其富貴而為吉人。蓋變為頤，吉。",
+        "target_quote": null,
+        "page": 177,
+        "basis": "quotation_inside_Fu24_6_xie_parent; target_line_not_printed; source_commentator_words_only; applicability_not_assessed; not_new_collation_of_target"
+      }
+    },
+    {
+      "key": [
+        "山天大畜",
+        2
+      ],
+      "value": {
+        "up": "艮",
+        "low": "乾",
+        "before": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          1
+        ],
+        "after": [
+          1,
+          0,
+          1,
+          0,
+          0,
+          1
+        ],
+        "target": "山火賁",
+        "target_line": null,
+        "quote": "故叶者變為賁，有與上興之象。",
+        "condition": "叶者",
+        "section": "xie",
+        "label": "叶者",
+        "context": "故叶者變為賁，有與上興之象。必有才德，心性明敏，聞見廣博，守正不移，時上之用。或急流勇退，或掛冠致仕。",
+        "target_quote": null,
+        "page": 180,
+        "basis": "quotation_inside_Daxu26_2_xie_parent; target_position_not_printed; applicability_not_assessed; target_quote_is_source_commentator_wording_not_new_target_collation"
+      }
+    },
+    {
+      "key": [
+        "山天大畜",
+        6
+      ],
+      "value": {
+        "up": "艮",
+        "low": "乾",
+        "before": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          1
+        ],
+        "after": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        "target": "地天泰",
+        "target_line": 6,
+        "quote": "變泰上爻，有城復于隍之象。",
+        "condition": "不叶者",
+        "section": "buxie",
+        "label": "不叶者",
+        "context": "不叶者志大心高，機深禍重，變泰上爻，有城復于隍之象。",
+        "target_quote": "城復于隍",
+        "page": 181,
+        "basis": "quotation_inside_Daxu26_6_buxie_parent; target_position_explicit_upper_line; applicability_not_assessed; target_quote_is_source_commentator_wording_not_new_target_collation",
+        "target_line_printed": true
+      }
+    }
+  ],
+  "poem_layouts": {
+    "乾為天": [
+      [
+        2,
+        [
+          3,
+          3
+        ]
+      ],
+      [
+        3,
+        [
+          3,
+          3,
+          3
+        ]
+      ],
+      [
+        3,
+        [
+          3,
+          3
+        ]
+      ],
+      [
+        3,
+        [
+          3,
+          3
+        ]
+      ],
+      [
+        3,
+        [
+          3,
+          4,
+          4
+        ]
+      ],
+      [
+        4,
+        [
+          4,
+          4,
+          4
+        ]
+      ]
+    ],
+    "坤為地": [
+      [
+        4,
+        [
+          4,
+          4
+        ]
+      ],
+      [
+        4,
+        [
+          5,
+          5
+        ]
+      ],
+      [
+        5,
+        [
+          5,
+          5,
+          5
+        ]
+      ],
+      [
+        5,
+        [
+          5,
+          5,
+          5
+        ]
+      ],
+      [
+        5,
+        [
+          5,
+          5
+        ]
+      ],
+      [
+        5,
+        [
+          6,
+          6,
+          6
+        ]
+      ]
+    ],
+    "水雷屯": [
+      [
+        6,
+        [
+          6,
+          6
+        ]
+      ],
+      [
+        6,
+        [
+          6,
+          6,
+          6
+        ]
+      ],
+      [
+        6,
+        [
+          7,
+          7
+        ]
+      ],
+      [
+        7,
+        [
+          7
+        ]
+      ],
+      [
+        7,
+        [
+          7,
+          7
+        ]
+      ],
+      [
+        7,
+        [
+          7,
+          7
+        ]
+      ]
+    ],
+    "山水蒙": [
+      [
+        8,
+        [
+          8,
+          8,
+          8
+        ]
+      ],
+      [
+        8,
+        [
+          8,
+          8
+        ]
+      ],
+      [
+        8,
+        [
+          8,
+          8
+        ]
+      ],
+      [
+        8,
+        [
+          8,
+          8
+        ]
+      ],
+      [
+        8,
+        [
+          9,
+          9
+        ]
+      ],
+      [
+        9,
+        [
+          9,
+          9
+        ]
+      ]
+    ],
+    "水天需": [
+      [
+        9,
+        [
+          9,
+          9,
+          9
+        ]
+      ],
+      [
+        9,
+        [
+          10,
+          10
+        ]
+      ],
+      [
+        10,
+        [
+          10,
+          10,
+          10
+        ]
+      ],
+      [
+        10,
+        [
+          10,
+          10
+        ]
+      ],
+      [
+        10,
+        [
+          10,
+          10,
+          10
+        ]
+      ],
+      [
+        10,
+        [
+          11,
+          11,
+          11
+        ]
+      ]
+    ],
+    "天水訟": [
+      [
+        11,
+        [
+          11,
+          11
+        ]
+      ],
+      [
+        11,
+        [
+          11,
+          11,
+          11
+        ]
+      ],
+      [
+        12,
+        [
+          12,
+          12,
+          12
+        ]
+      ],
+      [
+        12,
+        [
+          12,
+          12,
+          12
+        ]
+      ],
+      [
+        12,
+        [
+          12,
+          12,
+          12
+        ]
+      ],
+      [
+        12,
+        [
+          12,
+          13
+        ]
+      ]
+    ],
+    "地水師": [
+      [
+        13,
+        [
+          13,
+          13,
+          13
+        ]
+      ],
+      [
+        13,
+        [
+          13,
+          13
+        ]
+      ],
+      [
+        13,
+        [
+          13,
+          14,
+          14
+        ]
+      ],
+      [
+        14,
+        [
+          14,
+          14
+        ]
+      ],
+      [
+        14,
+        [
+          14,
+          14
+        ]
+      ],
+      [
+        14,
+        [
+          14,
+          14
+        ]
+      ]
+    ],
+    "水地比": [
+      [
+        15,
+        [
+          15,
+          15
+        ]
+      ],
+      [
+        15,
+        [
+          15,
+          15,
+          15
+        ]
+      ],
+      [
+        15,
+        [
+          15,
+          15,
+          15
+        ]
+      ],
+      [
+        15,
+        [
+          16,
+          16,
+          16
+        ]
+      ],
+      [
+        16,
+        [
+          16,
+          16
+        ]
+      ],
+      [
+        16,
+        [
+          16,
+          16,
+          16
+        ]
+      ]
+    ]
+  }
+}

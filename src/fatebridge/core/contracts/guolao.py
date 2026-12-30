@@ -10,6 +10,10 @@ from fatebridge.core.contracts.astro import (
     ChartPerson,
     ChartProfile,
     PlanetsField,
+    _ApparentSolarClockFields,
+    _BodyMotion,
+    _LonId,
+    _StatusUnavailable,
 )
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
@@ -18,15 +22,49 @@ from fatebridge.core.contracts.base import (
     PartialOutput,
     ProjectedOutput,
 )
+from fatebridge.core.contracts.midpoints import (
+    _EquatorialCoords,
+    _JulianDayPair,
+    _MethodScope,
+    _MethodSource,
+    _StatusReason,
+)
 from fatebridge.core.receipt_models import RunMetadata
 
 
-class GuolaoMansion(PartialOutput):
-    id: str | None = None
+class _GuolaoPalaceCoords(PartialOutput):
+    longitude: float | None = None
+    degree_in_palace: float | None = None
+    branch: str | None = None
+    palace_lord: str | None = None
+    mansion: GuolaoMansion | None = None
+    degree_lord: str | None = None
+
+
+class _GuolaoEphemerisBase(_JulianDayPair):
+    time_conversion: str | None = None
+    future_leap_seconds_assumed_unchanged: bool | None = None
+    ephemeris_models: list[str] | None = None
+    ephemeris_provenance: GuolaoEphemerisProvenance | None = None
+    longitude_motion: GuolaoLongitudeMotionPolicy | None = None
+
+
+class _GuolaoSourceLocator(PartialOutput):
+    source_id: str | None = None
+    locator: str | None = AUDIT_FACT
+
+
+class _GuolaoLimitBase(_GuolaoSourceLocator):
+    branch: str | None = None
+    natal_functional_palace: str | None = None
+    palace_lord: str | None = None
+    method: str | None = None
+
+
+class GuolaoMansion(_LonId):
     su28: str | None = None
     degree_lord: str | None = None
     right_ascension: float | None = None
-    longitude: float | None = None
     coordinate: float | None = None
     degree_in_mansion: float | None = None
     mansion_width: float | None = None
@@ -36,15 +74,9 @@ class GuolaoMansion(PartialOutput):
     placement_basis: str | None = None
 
 
-class GuolaoBody(PartialOutput):
-    id: str | None = None
+class GuolaoBody(_LonId, _BodyMotion, _EquatorialCoords):
     label_zh: str | None = None
-    longitude: float | None = None
     latitude: float | None = None
-    longitude_speed: float | None = None
-    retrograde: bool | None = None
-    right_ascension: float | None = None
-    declination: float | None = None
     zodiac_longitude: float | None = None
     model: str | None = None
     derived_from: Literal["luo_hou"] | None = None
@@ -61,13 +93,7 @@ class GuolaoBody(PartialOutput):
     role_vs_degree_lord: str | None = None
 
 
-class GuolaoLifePalace(PartialOutput):
-    longitude: float | None = None
-    degree_in_palace: float | None = None
-    branch: str | None = None
-    palace_lord: str | None = None
-    mansion: GuolaoMansion | None = None
-    degree_lord: str | None = None
+class GuolaoLifePalace(_GuolaoPalaceCoords):
     method: str | None = None
     life_degree_method: str | None = None
     sun_palace_branch: str | None = None
@@ -82,13 +108,7 @@ class GuolaoLifePalace(PartialOutput):
     degree_reason: str | None = None
 
 
-class GuolaoBodyPalace(PartialOutput):
-    branch: str | None = None
-    palace_lord: str | None = None
-    longitude: float | None = None
-    degree_in_palace: float | None = None
-    mansion: GuolaoMansion | None = None
-    degree_lord: str | None = None
+class GuolaoBodyPalace(_GuolaoPalaceCoords):
     basis: str | None = None
 
 
@@ -117,8 +137,7 @@ class GuolaoConditions(PartialOutput):
     season_basis: str | None = None
 
 
-class GuolaoReferenceGeometry(PartialOutput):
-    status: str | None = None
+class GuolaoReferenceGeometry(_StatusReason):
     angles_status: str | None = None
     houses_status: str | None = None
     requested_house_system: str | None = None
@@ -126,13 +145,10 @@ class GuolaoReferenceGeometry(PartialOutput):
     coordinate_frame: str | None = None
     angle_method: str | None = None
     house_method: str | None = None
-    reason: str | None = None
     substituted_house_system: bool | None = None
 
 
-class GuolaoApparentSolarClock(PartialOutput):
-    method_id: str | None = None
-    source_url: str | None = None
+class GuolaoApparentSolarClock(_MethodSource, _ApparentSolarClockFields):
     display: str | None = None
     display_status: str | None = None
     display_basis: str | None = None
@@ -141,14 +157,9 @@ class GuolaoApparentSolarClock(PartialOutput):
     apparent_day_fraction_exact: str | None = None
     hour_boundary_distance_seconds_exact: str | None = None
     solar_day_offset_from_civil: int | None = None
-    equation_of_time_seconds: float | None = None
     total_correction_seconds: float | None = None
-    julian_day_ut1: float | None = None
     sun_apparent_right_ascension: float | None = None
-    equatorial_frame: str | None = None
-    greenwich_apparent_sidereal_degrees: float | None = None
     longitude: float | None = None
-    solar_reference: str | None = None
     earth_rotation_basis: str | None = None
     changes_physical_instant: bool | None = None
     classical_clock_mapping_accepted: bool | None = None
@@ -173,34 +184,25 @@ class GuolaoEphemerisProvenance(PartialOutput):
     fixed_star_flag_scope: str | None = None
 
 
-class GuolaoLongitudeMotionPolicy(PartialOutput):
-    method_id: str | None = None
+class GuolaoLongitudeMotionPolicy(_MethodScope):
     reference_frame: str | None = None
     unit: str | None = None
-    scope: str | None = None
     tropical_rotation: dict[str, OpenJsonValue] | None = None
     lunar_light_time: dict[str, OpenJsonValue] | None = None
     complete_position_derivatives: dict[str, dict[str, OpenJsonValue]] | None = None
     physical_ephemeris_source: dict[str, OpenJsonValue] | None = None
 
 
-class GuolaoProfile(PartialOutput):
+class GuolaoProfile(_GuolaoEphemerisBase):
     native_time_axis: dict[str, OpenJsonValue] | None = None
     input_clock: dict[str, OpenJsonValue] | None = None
     ruleset_id: str | None = None
     pattern_model_id: str | None = None
     calendar: str | None = None
     utc_datetime: str | None = None
-    julian_day_tt: float | None = None
-    julian_day_ut1: float | None = None
-    time_conversion: str | None = None
-    future_leap_seconds_assumed_unchanged: bool | None = None
     solar_clock_display: str | None = None
     apparent_solar_clock: GuolaoApparentSolarClock | None = None
     solar_clock_changes_instant: bool | None = None
-    ephemeris_models: list[str] | None = None
-    ephemeris_provenance: GuolaoEphemerisProvenance | None = None
-    longitude_motion: GuolaoLongitudeMotionPolicy | None = None
     mansion_unit: str | None = None
     anchor_order: str | None = None
     astronomical_house_role: str | None = None
@@ -248,7 +250,7 @@ class GuolaoGodAliases(PartialOutput):
     yu_gui: str | None = None
 
 
-class GuolaoGodPositions(PartialOutput):
+class GuolaoGodPositions(_GuolaoSourceLocator):
     native_year_comparison: dict[str, OpenJsonValue] | None = None
     year_stem: str | None = None
     year_branch: str | None = None
@@ -258,34 +260,19 @@ class GuolaoGodPositions(PartialOutput):
     aliases: GuolaoGodAliases | None = None
     selected_noble: str | None = None
     selected_noble_branch: str | None = None
-    source_id: str | None = None
-    locator: str | None = AUDIT_FACT
 
 
-class GuolaoSmallLimit(PartialOutput):
-    branch: str | None = None
-    natal_functional_palace: str | None = None
-    palace_lord: str | None = None
+class GuolaoSmallLimit(_GuolaoLimitBase):
     life_branch: str | None = None
     birth_year_stem: str | None = None
     birth_year_branch: str | None = None
     target_year_stem: str | None = None
     target_year_branch: str | None = None
     year_boundary_basis: str | None = None
-    source_id: str | None = None
-    locator: str | None = AUDIT_FACT
-    method: str | None = None
     placement_classical_acceptance: bool | None = None
 
 
-class GuolaoTargetProfile(PartialOutput):
-    julian_day_tt: float | None = None
-    julian_day_ut1: float | None = None
-    time_conversion: str | None = None
-    future_leap_seconds_assumed_unchanged: bool | None = None
-    ephemeris_models: list[str] | None = None
-    ephemeris_provenance: GuolaoEphemerisProvenance | None = None
-    longitude_motion: GuolaoLongitudeMotionPolicy | None = None
+class GuolaoTargetProfile(_GuolaoEphemerisBase):
     ayanamsa_degrees: float | None = None
     zodiac: str | None = None
     position_basis: str | None = None
@@ -294,7 +281,7 @@ class GuolaoTargetProfile(PartialOutput):
     purple_model: str | None = None
 
 
-class GuolaoMonthContext(PartialOutput):
+class GuolaoMonthContext(_StatusUnavailable):
     calendar_date: str | None = None
     calendar_date_evidence: dict[str, OpenJsonValue] | None = None
     term_search_year: int | None = None
@@ -304,8 +291,6 @@ class GuolaoMonthContext(PartialOutput):
     utc_representation: dict[str, OpenJsonValue] | None = None
     calendar_lookup_basis: str | None = None
     comparison_basis: str | None = None
-    unavailable_reason: str | None = None
-    status: str | None = None
     instant_utc: str | None = None
     month_number: int | None = None
     month_branch: str | None = None
@@ -320,21 +305,16 @@ class GuolaoMonthContext(PartialOutput):
     conversion_source: dict[str, OpenJsonValue] | None = None
 
 
-class GuolaoMonthLimit(PartialOutput):
+class GuolaoMonthLimit(_GuolaoLimitBase):
+    locator: str | None = None
     status: str | None = None
     model_id: str | None = None
-    source_id: str | None = None
     source_title: str | None = None
     source_url: str | None = None
-    locator: str | None = None
     month_basis: str | None = None
-    method: str | None = None
     annual_branch: str | None = None
     birth_month: GuolaoMonthContext | None = None
     target_month: GuolaoMonthContext | None = None
-    branch: str | None = None
-    natal_functional_palace: str | None = None
-    palace_lord: str | None = None
     ordinal_rule_collated: bool | None = None
     calendar_mapping_classical_acceptance: bool | None = None
     clock_basis: str | None = None

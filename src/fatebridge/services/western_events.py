@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any, Literal, cast
 
 from pydantic import JsonValue
@@ -14,6 +14,7 @@ from fatebridge.core.astro.astrology_events import (
     CARDINAL_INGRESSES,
     RETURN_BODIES,
     LongitudeCrossing,
+    ReturnBodySpec,
     _julian_day_tt,
 )
 from fatebridge.core.astro.astrology_events import (
@@ -25,6 +26,7 @@ from fatebridge.core.astro.astrology_events import (
     resolve_planet_returns,
     resolve_planet_returns_in_window,
 )
+from fatebridge.core.astro.birth import AstroBirthInfo, GeocentricBirthInfo
 from fatebridge.core.astro.physical_epoch import (
     PhysicalEpoch,
     local_leap_second_label,
@@ -46,7 +48,7 @@ from fatebridge.core.predictive._common import (
 )
 from fatebridge.core.requests.base import CARDINAL_INGRESS_TO_ZH, CardinalIngress
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
-from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
+from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.errors import (
     EphemerisSourceError,
     ParameterError,
@@ -140,7 +142,7 @@ def calculate_mundane(
 
 def _format_return_crossing(
     event: LongitudeCrossing,
-    local_tz: Any,
+    local_tz: tzinfo,
 ) -> tuple[dict[str, JsonValue], str]:
     moment, utc_label = event.utc_datetime, event.utc_label
     local_label = None
@@ -174,6 +176,254 @@ def _format_return_crossing(
     else:
         display_date = "UTC 钟面无唯一表示"
     return event_record, display_date
+
+
+def _resolve_return_window_bounds(
+    window_start: str | None,
+    window_end: str | None,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
+) -> tuple[datetime | None, datetime | None]:
+    """Parse optional return-search bounds and clamp them to birth UTC."""
+    if window_start is None and window_end is None:
+        return None, None
+    if window_start is not None and window_end is not None:
+        ws_utc = parse_window_bound(window_start, is_end=False)
+        we_utc = parse_window_bound(window_end, is_end=True)
+    elif window_start is not None:
+        ws_utc = parse_window_bound(window_start, is_end=False)
+        we_utc = ws_utc + timedelta(days=3653)
+    else:
+        assert window_end is not None
+        we_utc = parse_window_bound(window_end, is_end=True)
+        ws_utc = we_utc - timedelta(days=3653)
+    birth_utc_dt = birth_info.utc_calendar.as_datetime()
+    if birth_utc_dt is None:
+        birth_utc_dt = birth_info.local_datetime.astimezone(timezone.utc)
+    if we_utc <= birth_utc_dt:
+        return None, None
+    if ws_utc < birth_utc_dt:
+        ws_utc = birth_utc_dt
+    return ws_utc, we_utc
+
+
+def _collect_event_models(
+    event: LongitudeCrossing,
+    observed_models: set[str],
+) -> None:
+    """Record planetary and ephemeris model identifiers reported by `event`."""
+    if not isinstance(event.source_identity, dict):
+        return
+    backend = event.source_identity.get("backend")
+    if not isinstance(backend, dict):
+        return
+    p_models = backend.get("planetary_models")
+    if isinstance(p_models, dict):
+        observed_models.update(m for m in p_models.values() if isinstance(m, str))
+    e_model = backend.get("ephemeris_model")
+    if isinstance(e_model, str):
+        observed_models.add(e_model)
+
+
+def _format_chiron_unavailable(
+    body_name: str,
+    body_err: BaseException,
+    *,
+    is_windowed: bool,
+) -> dict[str, JsonValue]:
+    entry: dict[str, JsonValue] = {
+        "id": body_name,
+        "label_zh": "凯龙星",
+        "status": "unavailable",
+        "unavailable_reason": str(body_err),
+        "natal_position": None,
+        "most_recent_return": None,
+        "next_return": None,
+    }
+    if is_windowed:
+        entry["returns_in_window"] = []
+        entry["returns_total_count"] = 0
+        entry["returns_truncated"] = False
+    return entry
+
+
+def _build_extrareturn_entry(
+    *,
+    body_name: str,
+    spec: ReturnBodySpec,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
+    reference_utc: UTCCalendar,
+    birth_tt: float | None,
+    reference_tt: float | None,
+    sidereal: bool,
+    use_fast_motion: bool,
+    use_fast_resolve: bool,
+    is_windowed: bool,
+    ws_utc: datetime | None,
+    we_utc: datetime | None,
+    window_start: str | None,
+    window_end: str | None,
+    max_returns: int | None,
+    local_tz: tzinfo,
+    observed_models: set[str],
+) -> dict[str, JsonValue]:
+    raw_pid = spec["planet_id"]
+    raw_period = spec["period_days"]
+    assert isinstance(raw_pid, int) and isinstance(raw_period, (int, float))
+    planet_id = int(raw_pid)
+    period_days = float(raw_period)
+    natal_motion = (
+        _events_planet_motion(
+            birth_tt, planet_id, sidereal=sidereal, collect_files=True
+        )
+        if use_fast_motion and birth_tt is not None
+        else planet_motion_at_utc(planet_id, birth_info.utc_calendar, sidereal=sidereal)
+    )
+    natal_longitude = natal_motion[0]
+    if len(natal_motion) >= 3 and isinstance(natal_motion[2], int):
+        observed_models.add(native_factor_model(planet_id, natal_motion[2]))
+    if use_fast_resolve:
+        resolved = resolve_planet_returns(
+            planet_id,
+            natal_longitude,
+            period_days=period_days,
+            reference_utc=reference_utc,
+            past=1,
+            future=1,
+            sidereal=sidereal,
+            natal_motion=natal_motion,
+            not_before_utc=birth_info.utc_calendar,
+            not_before_tt=birth_tt,
+            reference_tt=reference_tt,
+        )
+    else:
+        resolved = resolve_planet_returns(
+            planet_id,
+            natal_longitude,
+            period_days=period_days,
+            reference_utc=reference_utc,
+            past=1,
+            future=1,
+            sidereal=sidereal,
+            natal_motion=natal_motion,
+            not_before_utc=birth_info.utc_calendar,
+        )
+    window_crossings: tuple[LongitudeCrossing, ...] = ()
+    if is_windowed and ws_utc is not None and we_utc is not None:
+        window_crossings = resolve_planet_returns_in_window(
+            planet_id,
+            natal_longitude,
+            period_days=period_days,
+            start_utc=ws_utc,
+            end_utc=we_utc,
+            sidereal=sidereal,
+            natal_motion=natal_motion,
+            not_before_utc=birth_info.utc_calendar,
+            not_before_tt=birth_tt,
+            max_returns=None,
+        )
+    most_recent = resolved.past[-1] if resolved.past else None
+    upcoming = resolved.future[0] if resolved.future else None
+    return_moments: dict[str, JsonValue] = {}
+    for key, event in (
+        ("most_recent_return", most_recent),
+        ("next_return", upcoming),
+    ):
+        if event is None:
+            return_moments[key] = None
+            continue
+        _collect_event_models(event, observed_models)
+        event_record, _ = _format_return_crossing(event, local_tz)
+        return_moments[key] = event_record
+    if is_windowed:
+        window_records: list[JsonValue] = []
+        for w_event in window_crossings:
+            _collect_event_models(w_event, observed_models)
+            w_record, _ = _format_return_crossing(w_event, local_tz)
+            w_utc = w_record.get("datetime_utc")
+            if isinstance(w_utc, str) and not overlaps_window(
+                w_utc, w_utc, window_start, window_end
+            ):
+                continue
+            window_records.append(w_record)
+        total_count = len(window_records)
+        if max_returns is not None:
+            return_moments["returns_in_window"] = window_records[:max_returns]
+            return_moments["returns_total_count"] = total_count
+            return_moments["returns_truncated"] = total_count > max_returns
+        else:
+            return_moments["returns_in_window"] = window_records
+            return_moments["returns_total_count"] = total_count
+            return_moments["returns_truncated"] = False
+    body_label = "凯龙星" if body_name == "chiron" else planet_label(body_name)
+    return {
+        "id": body_name,
+        "label_zh": body_label,
+        "natal_position": longitude_to_point_dict(body_name, natal_longitude),
+        **return_moments,
+    }
+
+
+def _build_extrareturn_envelope(
+    *,
+    label: str,
+    birth_info: AstroBirthInfo | GeocentricBirthInfo,
+    analysis_local: datetime,
+    house_system: str,
+    normalized_zodiac: str,
+    returns: list[JsonValue],
+    observed_models: set[str],
+    window_start: str | None,
+    window_end: str | None,
+) -> dict[str, Any]:
+    ephemeris_model: str | None = None
+    if len(observed_models) == 1:
+        ephemeris_model = next(iter(observed_models))
+    elif len(observed_models) > 1:
+        ephemeris_model = "mixed"
+    house_fields = house_system_fields(house_system)
+    context: dict[str, JsonValue] = {
+        "tool": label,
+        "birth_datetime": birth_info.local_datetime.isoformat(),
+        "timezone": birth_info.timezone,
+        "reference_datetime": analysis_local.isoformat(),
+        "house_system": house_fields["house_system"],
+        "house_system_code": house_fields["house_system_code"],
+        "house_system_label_zh": house_fields["house_system_label_zh"],
+        "zodiac_type": normalized_zodiac,
+        "engine": "fatebridge-offline",
+    }
+    summary_model, sorted_models = summarize_observed_models(observed_models)
+    if summary_model is not None:
+        context["ephemeris_model"] = summary_model
+        ephemeris_model = summary_model
+    calculation_basis: dict[str, JsonValue] = {
+        "engine_backend": "fatebridge-offline",
+        "time_scale": "TT",
+        "zodiac_type": normalized_zodiac,
+    }
+    if summary_model is not None:
+        calculation_basis["ephemeris_model"] = summary_model
+    if sorted_models:
+        calculation_basis["ephemeris_models"] = list(sorted_models)
+    payload: dict[str, JsonValue] = {
+        "system": "extra_returns",
+        "system_label": "多重回归（土/木/火/金/水/月交/凯龙返照）",
+        "calculation_basis": calculation_basis,
+        "reference_datetime": analysis_local.isoformat(),
+        "returns": returns,
+    }
+    if ephemeris_model is not None:
+        payload["ephemeris_model"] = ephemeris_model
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
+    return {
+        "analysis_type": "西占多重回归",
+        "engine": "fatebridge-offline",
+        "analysis_context": context,
+        **payload,
+    }
 
 
 def calculate_extrareturns(
@@ -226,29 +476,8 @@ def calculate_extrareturns(
     )
     reference_utc = utc_calendar(analysis_local)
     local_tz = parse_timezone_name(birth_info.timezone)
-
     is_windowed = window_start is not None or window_end is not None
-    ws_utc = None
-    we_utc = None
-    if is_windowed:
-        if window_start is not None and window_end is not None:
-            ws_utc = parse_window_bound(window_start, is_end=False)
-            we_utc = parse_window_bound(window_end, is_end=True)
-        elif window_start is not None:
-            ws_utc = parse_window_bound(window_start, is_end=False)
-            we_utc = ws_utc + timedelta(days=3653)
-        else:
-            assert window_end is not None
-            we_utc = parse_window_bound(window_end, is_end=True)
-            ws_utc = we_utc - timedelta(days=3653)
-        birth_utc_dt = birth_info.utc_calendar.as_datetime()
-        if birth_utc_dt is None:
-            birth_utc_dt = birth_info.local_datetime.astimezone(timezone.utc)
-        if we_utc <= birth_utc_dt:
-            ws_utc = None
-            we_utc = None
-        elif ws_utc < birth_utc_dt:
-            ws_utc = birth_utc_dt
+    ws_utc, we_utc = _resolve_return_window_bounds(window_start, window_end, birth_info)
 
     returns: list[JsonValue] = []
     observed_models: set[str] = set()
@@ -257,7 +486,6 @@ def calculate_extrareturns(
         ValueError,
         RuntimeError,
     ) + runtime.native_ephemeris_errors()
-
     use_fast_motion = (
         planet_motion_at_utc.__module__ == "fatebridge.core.astro.astrology_events"
         and planet_motion_at_utc.__name__ == "planet_motion_at_utc"
@@ -270,193 +498,49 @@ def calculate_extrareturns(
     reference_tt = _julian_day_tt(reference_utc) if use_fast_resolve else None
     with runtime.preserve_ephemeris_path():
         for body_name, spec in RETURN_BODIES.items():
-            planet_id = int(spec["planet_id"])
             try:
-                natal_motion = (
-                    _events_planet_motion(
-                        birth_tt, planet_id, sidereal=sidereal, collect_files=True
-                    )
-                    if use_fast_motion and birth_tt is not None
-                    else planet_motion_at_utc(
-                        planet_id,
-                        birth_info.utc_calendar,
+                returns.append(
+                    _build_extrareturn_entry(
+                        body_name=body_name,
+                        spec=spec,
+                        birth_info=birth_info,
+                        reference_utc=reference_utc,
+                        birth_tt=birth_tt,
+                        reference_tt=reference_tt,
                         sidereal=sidereal,
+                        use_fast_motion=use_fast_motion,
+                        use_fast_resolve=use_fast_resolve,
+                        is_windowed=is_windowed,
+                        ws_utc=ws_utc,
+                        we_utc=we_utc,
+                        window_start=window_start,
+                        window_end=window_end,
+                        max_returns=max_returns,
+                        local_tz=local_tz,
+                        observed_models=observed_models,
                     )
                 )
-                natal_longitude = natal_motion[0]
-                if len(natal_motion) >= 3 and isinstance(natal_motion[2], int):
-                    observed_models.add(native_factor_model(planet_id, natal_motion[2]))
-                if use_fast_resolve:
-                    resolved = resolve_planet_returns(
-                        planet_id,
-                        natal_longitude,
-                        period_days=float(spec["period_days"]),
-                        reference_utc=reference_utc,
-                        past=1,
-                        future=1,
-                        sidereal=sidereal,
-                        natal_motion=natal_motion,
-                        not_before_utc=birth_info.utc_calendar,
-                        not_before_tt=birth_tt,
-                        reference_tt=reference_tt,
-                    )
-                else:
-                    resolved = resolve_planet_returns(
-                        planet_id,
-                        natal_longitude,
-                        period_days=float(spec["period_days"]),
-                        reference_utc=reference_utc,
-                        past=1,
-                        future=1,
-                        sidereal=sidereal,
-                        natal_motion=natal_motion,
-                        not_before_utc=birth_info.utc_calendar,
-                    )
-                window_crossings: tuple[LongitudeCrossing, ...] = ()
-                if is_windowed and ws_utc is not None and we_utc is not None:
-                    window_crossings = resolve_planet_returns_in_window(
-                        planet_id,
-                        natal_longitude,
-                        period_days=float(spec["period_days"]),
-                        start_utc=ws_utc,
-                        end_utc=we_utc,
-                        sidereal=sidereal,
-                        natal_motion=natal_motion,
-                        not_before_utc=birth_info.utc_calendar,
-                        not_before_tt=birth_tt,
-                        max_returns=None,
-                    )
             except chiron_errors as body_err:
                 if body_name == "chiron":
-                    chiron_entry: dict[str, JsonValue] = {
-                        "id": body_name,
-                        "label_zh": "凯龙星",
-                        "status": "unavailable",
-                        "unavailable_reason": str(body_err),
-                        "natal_position": None,
-                        "most_recent_return": None,
-                        "next_return": None,
-                    }
-                    if is_windowed:
-                        chiron_entry["returns_in_window"] = []
-                        chiron_entry["returns_total_count"] = 0
-                        chiron_entry["returns_truncated"] = False
-                    returns.append(chiron_entry)
+                    returns.append(
+                        _format_chiron_unavailable(
+                            body_name, body_err, is_windowed=is_windowed
+                        )
+                    )
                     continue
                 raise
-            most_recent = resolved.past[-1] if resolved.past else None
-            upcoming = resolved.future[0] if resolved.future else None
-            return_moments: dict[str, JsonValue] = {}
-            for key, event in (
-                ("most_recent_return", most_recent),
-                ("next_return", upcoming),
-            ):
-                if event is None:
-                    return_moments[key] = None
-                    continue
-                if isinstance(event.source_identity, dict):
-                    backend = event.source_identity.get("backend")
-                    if isinstance(backend, dict):
-                        p_models = backend.get("planetary_models")
-                        if isinstance(p_models, dict):
-                            observed_models.update(
-                                m for m in p_models.values() if isinstance(m, str)
-                            )
-                        e_model = backend.get("ephemeris_model")
-                        if isinstance(e_model, str):
-                            observed_models.add(e_model)
-                event_record, _ = _format_return_crossing(event, local_tz)
-                return_moments[key] = event_record
-            if is_windowed:
-                window_records: list[JsonValue] = []
-                for w_event in window_crossings:
-                    if isinstance(w_event.source_identity, dict):
-                        backend = w_event.source_identity.get("backend")
-                        if isinstance(backend, dict):
-                            p_models = backend.get("planetary_models")
-                            if isinstance(p_models, dict):
-                                observed_models.update(
-                                    m for m in p_models.values() if isinstance(m, str)
-                                )
-                            e_model = backend.get("ephemeris_model")
-                            if isinstance(e_model, str):
-                                observed_models.add(e_model)
-                    w_record, _ = _format_return_crossing(w_event, local_tz)
-                    w_utc = w_record.get("datetime_utc")
-                    if isinstance(w_utc, str):
-                        if not overlaps_window(w_utc, w_utc, window_start, window_end):
-                            continue
-                    window_records.append(w_record)
-                total_count = len(window_records)
-                if max_returns is not None:
-                    return_moments["returns_in_window"] = window_records[:max_returns]
-                    return_moments["returns_total_count"] = total_count
-                    return_moments["returns_truncated"] = total_count > max_returns
-                else:
-                    return_moments["returns_in_window"] = window_records
-                    return_moments["returns_total_count"] = total_count
-                    return_moments["returns_truncated"] = False
-            body_label = "凯龙星" if body_name == "chiron" else planet_label(body_name)
-            returns.append(
-                {
-                    "id": body_name,
-                    "label_zh": body_label,
-                    "natal_position": longitude_to_point_dict(
-                        body_name, natal_longitude
-                    ),
-                    **return_moments,
-                }
-            )
 
-    ephemeris_model: str | None = None
-    if len(observed_models) == 1:
-        ephemeris_model = next(iter(observed_models))
-    elif len(observed_models) > 1:
-        ephemeris_model = "mixed"
-    house_fields = house_system_fields(house_system)
-    context: dict[str, JsonValue] = {
-        "tool": label,
-        "birth_datetime": birth_info.local_datetime.isoformat(),
-        "timezone": birth_info.timezone,
-        "reference_datetime": analysis_local.isoformat(),
-        "house_system": house_fields["house_system"],
-        "house_system_code": house_fields["house_system_code"],
-        "house_system_label_zh": house_fields["house_system_label_zh"],
-        "zodiac_type": normalized_zodiac,
-        "engine": "fatebridge-offline",
-    }
-    summary_model, sorted_models = summarize_observed_models(observed_models)
-    if summary_model is not None:
-        context["ephemeris_model"] = summary_model
-        ephemeris_model = summary_model
-    calculation_basis: dict[str, JsonValue] = {
-        "engine_backend": "fatebridge-offline",
-        "time_scale": "TT",
-        "zodiac_type": normalized_zodiac,
-    }
-    if summary_model is not None:
-        calculation_basis["ephemeris_model"] = summary_model
-    if sorted_models:
-        calculation_basis["ephemeris_models"] = list(sorted_models)
-    payload: dict[str, JsonValue] = {
-        "system": "extra_returns",
-        "system_label": "多重回归（土/木/火/金/水/月交/凯龙返照）",
-        "calculation_basis": calculation_basis,
-        "reference_datetime": analysis_local.isoformat(),
-        "returns": returns,
-    }
-    if ephemeris_model is not None:
-        payload["ephemeris_model"] = ephemeris_model
-    if window_start is not None:
-        payload["window_start"] = window_start
-    if window_end is not None:
-        payload["window_end"] = window_end
-    return {
-        "analysis_type": "西占多重回归",
-        "engine": "fatebridge-offline",
-        "analysis_context": context,
-        **payload,
-    }
+    return _build_extrareturn_envelope(
+        label=label,
+        birth_info=birth_info,
+        analysis_local=analysis_local,
+        house_system=house_system,
+        normalized_zodiac=normalized_zodiac,
+        returns=returns,
+        observed_models=observed_models,
+        window_start=window_start,
+        window_end=window_end,
+    )
 
 
 def calculate_western_event_chart(

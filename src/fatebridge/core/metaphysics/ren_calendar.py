@@ -176,6 +176,32 @@ def resolve_runyear_birth_zone(
     }
 
 
+def _civil_clock_payload(
+    civil: datetime,
+    timezone_name: str,
+    *,
+    method: str,
+    input_utc_offset: str | None,
+    include_timezone_rules: bool = False,
+) -> dict[str, Any]:
+    offset = civil.utcoffset()
+    assert offset is not None
+    payload: dict[str, Any] = {
+        "method": method,
+        "timezone": timezone_name,
+        "input_utc_offset": input_utc_offset,
+        "resolved_utc_offset": format_utc_offset(offset),
+        "wall_datetime": civil.replace(tzinfo=None).isoformat(),
+        "was_ambiguous": civil.replace(fold=0).utcoffset()
+        != civil.replace(fold=1).utcoffset(),
+        "fold": civil.fold,
+        "instant_utc": utc_calendar(civil).isoformat(),
+    }
+    if include_timezone_rules:
+        payload["timezone_rules"] = timezone_rules_metadata(timezone_name)
+    return payload
+
+
 def resolve_runyear_birth_clock(
     wall: datetime,
     timezone_name: str,
@@ -192,22 +218,15 @@ def resolve_runyear_birth_clock(
         timezone_field="birth_timezone",
         recorded_offset=recorded_offset,
     )
-    offset = civil.utcoffset()
-    assert offset is not None
-    return civil, {
-        "method": "validated_birth_civil_clock",
-        "timezone": timezone_name,
-        "input_utc_offset": (
+    return civil, _civil_clock_payload(
+        civil,
+        timezone_name,
+        method="validated_birth_civil_clock",
+        input_utc_offset=(
             explicit_offset if explicit_offset is not None else recorded_offset
         ),
-        "resolved_utc_offset": format_utc_offset(offset),
-        "wall_datetime": civil.replace(tzinfo=None).isoformat(),
-        "was_ambiguous": civil.replace(fold=0).utcoffset()
-        != civil.replace(fold=1).utcoffset(),
-        "fold": civil.fold,
-        "instant_utc": utc_calendar(civil).isoformat(),
-        "timezone_rules": timezone_rules_metadata(timezone_name),
-    }
+        include_timezone_rules=True,
+    )
 
 
 @lru_cache(maxsize=2048)
@@ -281,6 +300,24 @@ def require_ren_solar_term(term: SolarTerm) -> None:
             raise EphemerisSourceError("ren_solar_term_point_inconsistent")
 
 
+def _term_dependency_row(role: str, term: SolarTerm) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "role": role,
+        "name": term.name,
+        "civil_moment": (
+            term.calendar.isoformat()
+            if term.has_defined_local_clock
+            else term.calendar.utc.isoformat()
+        ),
+    }
+    if not term.has_defined_local_clock:
+        row["local_clock_status"] = "undefined"
+    row["provider"] = term.resolution_provider
+    row["ephemeris_model"] = term.ephemeris_model
+    row["published_date_reference"] = published_date_reference(term.name, term.calendar)
+    return row
+
+
 def require_ren_calendar(
     seed: MetaphysicsSeed,
     *,
@@ -306,26 +343,6 @@ def require_ren_calendar(
     )
     for _, term in term_dependencies:
         require_ren_solar_term(term)
-    dependencies: list[dict[str, Any]] = [
-        {
-            "role": role,
-            "name": term.name,
-            **(
-                {"civil_moment": term.calendar.isoformat()}
-                if term.has_defined_local_clock
-                else {
-                    "civil_moment": term.calendar.utc.isoformat(),
-                    "local_clock_status": "undefined",
-                }
-            ),
-            "provider": term.resolution_provider,
-            "ephemeris_model": term.ephemeris_model,
-            "published_date_reference": published_date_reference(
-                term.name, term.calendar
-            ),
-        }
-        for role, term in term_dependencies
-    ]
     result: dict[str, Any] = {
         "mode": "civil_instant_checked",
         "civil_datetime": civil.isoformat(),
@@ -352,7 +369,9 @@ def require_ren_calendar(
                 else "中气换将"
             )
         ),
-        "solar_term_dependencies": dependencies,
+        "solar_term_dependencies": [
+            _term_dependency_row(role, term) for role, term in term_dependencies
+        ],
         "precision_status": "TT_solver_civil_instant_checked",
     }
     if analysis_utc_offset is not None:
@@ -361,21 +380,12 @@ def require_ren_calendar(
         )
         if utc_calendar(resolved) != utc_calendar(civil):
             raise ValueError("明确UTC偏移与起课实际民用瞬间不一致")
-        offset = resolved.utcoffset()
-        assert offset is not None
-        result["civil_clock_resolution"] = {
-            "method": "explicit_offset_checked_against_analysis_timezone",
-            "timezone": seed.timezone,
-            "input_utc_offset": analysis_utc_offset,
-            "resolved_utc_offset": format_utc_offset(offset),
-            "wall_datetime": civil.replace(tzinfo=None).isoformat(),
-            "was_ambiguous": (
-                resolved.replace(fold=0).utcoffset()
-                != resolved.replace(fold=1).utcoffset()
-            ),
-            "fold": resolved.fold,
-            "instant_utc": utc_calendar(resolved).isoformat(),
-        }
+        result["civil_clock_resolution"] = _civil_clock_payload(
+            resolved,
+            seed.timezone,
+            method="explicit_offset_checked_against_analysis_timezone",
+            input_utc_offset=analysis_utc_offset,
+        )
     return result
 
 
@@ -493,6 +503,41 @@ def _birth_year_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _require_lunar_year(context: Any, path: str, label: str) -> int:
+    year = context.get("year") if isinstance(context, dict) else None
+    if not isinstance(year, int):
+        raise ParameterError(
+            f"{label}超出农历支持区间（1900-01-01 至 2100-12-31）",
+            [{"path": path, "code": "unsupported_calendar_date"}],
+        )
+    return year
+
+
+def _apply_birth_year_constraints(
+    primary: list[dict[str, Any]],
+    constraints: tuple[tuple[str, str | int | None, str], ...],
+) -> list[dict[str, Any]]:
+    for field, value, label in constraints:
+        if value is None:
+            continue
+        expected = [row[field] for row in primary]
+        if value not in expected:
+            raise ParameterError(
+                f"{field} 与按 birth_date 换算的{label}冲突",
+                [
+                    {
+                        "path": field,
+                        "code": "conflict_with_birth_date",
+                        "constraints": {
+                            "expected": expected[0] if len(expected) == 1 else expected
+                        },
+                    }
+                ],
+            )
+        primary = [row for row in primary if row[field] == value]
+    return primary
+
+
 def derive_birth_year_fate_from_date(
     birth_date: str,
     analysis_date: date,
@@ -534,24 +579,16 @@ def derive_birth_year_fate_from_date(
         offset_field="birth_date",
         timezone_field="analysis_timezone",
     )
-    birth_lunar = get_lunar_context(probes[0][1], timezone_name=timezone_name)
-    analysis_lunar = get_lunar_context(analysis_moment, timezone_name=timezone_name)
-    raw_birth_lunar_year = (
-        birth_lunar.get("year") if isinstance(birth_lunar, dict) else None
+    raw_birth_lunar_year = _require_lunar_year(
+        get_lunar_context(probes[0][1], timezone_name=timezone_name),
+        "birth_date",
+        "birth_date ",
     )
-    if not isinstance(raw_birth_lunar_year, int):
-        raise ParameterError(
-            "birth_date 超出农历支持区间（1900-01-01 至 2100-12-31）",
-            [{"path": "birth_date", "code": "unsupported_calendar_date"}],
-        )
-    raw_analysis_lunar_year = (
-        analysis_lunar.get("year") if isinstance(analysis_lunar, dict) else None
+    raw_analysis_lunar_year = _require_lunar_year(
+        get_lunar_context(analysis_moment, timezone_name=timezone_name),
+        "analysis_year",
+        "起课日期",
     )
-    if not isinstance(raw_analysis_lunar_year, int):
-        raise ParameterError(
-            "起课日期超出农历支持区间（1900-01-01 至 2100-12-31）",
-            [{"path": "analysis_year", "code": "unsupported_calendar_date"}],
-        )
 
     lunar = [
         _birth_year_record(
@@ -568,28 +605,14 @@ def derive_birth_year_fate_from_date(
         if year <= analysis_year
     ]
     primary, alternate = (lichun, lunar) if boundary == "lichun" else (lunar, lichun)
-    for field, value, label in (
-        ("birth_year_ganzhi", birth_year_ganzhi, "出生年干支"),
-        ("natal_branch", natal_branch, "本命年支"),
-        ("year_fate_age", year_fate_age, "行年岁序"),
-    ):
-        if value is None:
-            continue
-        expected = [row[field] for row in primary]
-        if value not in expected:
-            raise ParameterError(
-                f"{field} 与按 birth_date 换算的{label}冲突",
-                [
-                    {
-                        "path": field,
-                        "code": "conflict_with_birth_date",
-                        "constraints": {
-                            "expected": expected[0] if len(expected) == 1 else expected
-                        },
-                    }
-                ],
-            )
-        primary = [row for row in primary if row[field] == value]
+    primary = _apply_birth_year_constraints(
+        primary,
+        (
+            ("birth_year_ganzhi", birth_year_ganzhi, "出生年干支"),
+            ("natal_branch", natal_branch, "本命年支"),
+            ("year_fate_age", year_fate_age, "行年岁序"),
+        ),
+    )
 
     payload = {"birth_date": birth_d.isoformat(), **_birth_year_summary(primary)}
     payload.pop("birth_year", None)

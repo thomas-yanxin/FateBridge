@@ -6,8 +6,8 @@ from fractions import Fraction
 import pytest
 
 import fatebridge.core.bazi.timing as timing
-from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.almanac import SolarTerm, get_solar_terms_for_year
+from fatebridge.core.bazi.timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.utils.civil_time import CivilPoint, ZonedCalendar, utc_calendar
 
 

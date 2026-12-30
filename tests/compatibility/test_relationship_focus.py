@@ -24,7 +24,7 @@ def test_bazi_compatibility_include_dotted_paths_and_wildcard_specialization() -
     from fatebridge.application.examples import example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.services.tool_catalog import all_catalog
+    from fatebridge.application.tool_catalog import all_catalog
 
     spec = next(item for item in all_catalog() if item.name == "bazi_compatibility")
     req = spec.request_model(**(example_input(spec) or {}))
@@ -71,7 +71,7 @@ def test_bazi_compatibility_dense_cross_chart_adversarial_budget_and_isomorphism
 ) -> None:
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.services.tool_catalog import all_catalog
+    from fatebridge.application.tool_catalog import all_catalog
 
     spec = next(item for item in all_catalog() if item.name == "bazi_compatibility")
     req = spec.request_model(

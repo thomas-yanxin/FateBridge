@@ -6,8 +6,8 @@ import pytest
 import fatebridge.core.bazi.strength as bazi_strength
 import fatebridge.services.bazi as bazi_module
 import fatebridge.services.birth_context as birth_context_module
-from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.bazi.timing import TimingAnalysis
+from fatebridge.core.bazi.timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.utils.birth_input import create_person_info
 from tests.fixtures.transports import rest_handler
 

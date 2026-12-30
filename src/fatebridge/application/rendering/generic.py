@@ -6,9 +6,9 @@ from collections.abc import Mapping, Sequence
 
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.primitives import (
-    render_epistemic_banner,
+    finish_tool_render,
     render_markdown_table,
-    render_omitted_footer,
+    render_tool_header,
 )
 from fatebridge.application.rendering.vocab import (
     BILINGUAL_BASE_FOR_ZH,
@@ -16,7 +16,6 @@ from fatebridge.application.rendering.vocab import (
     NOISE_FALSE_KEYS,
     STATUS_ZH,
     tr_body,
-    tr_tool,
 )
 
 
@@ -146,32 +145,30 @@ def _format_scalar(
     return str(value)
 
 
-def _try_render_table(
-    items: Sequence[object],
-    ctx: RenderContext,
-) -> list[str] | None:
-    if not items or not all(isinstance(x, Mapping) for x in items):
-        return None
-    if _is_star_wrapper_list(items):
-        return ["- " + _format_star_wrapper_list(items)]
-    dict_rows = [x for x in items if isinstance(x, Mapping)]
+def _collect_table_cols(rows: Sequence[Mapping[str, object]]) -> list[str]:
     all_keys: list[str] = []
     seen: set[str] = set()
-    for row in dict_rows:
+    for row in rows:
         for k, v in row.items():
-            if _is_empty(v):
-                continue
-            if v is False and k in NOISE_FALSE_KEYS:
+            if _is_empty(v) or (v is False and k in NOISE_FALSE_KEYS):
                 continue
             if k not in seen:
                 seen.add(k)
                 all_keys.append(str(k))
-    if not all_keys:
+    return _dedupe_bilingual_keys(all_keys)
+
+
+def _format_table_from_rows(
+    cols: Sequence[str],
+    rows: Sequence[Mapping[str, object]],
+    ctx: RenderContext,
+    *,
+    row_labels: Sequence[str] | None = None,
+) -> list[str] | None:
+    if not cols:
         return None
-    cols = _dedupe_bilingual_keys(all_keys)
-    # Only render as a flat table if every cell can be formatted inline.
-    formatted_rows: list[list[str]] = []
-    for row in dict_rows:
+    formatted: list[list[str]] = []
+    for row in rows:
         f_row: list[str] = []
         for col in cols:
             raw = row.get(col)
@@ -185,16 +182,32 @@ def _try_render_table(
                     continue
                 return None
             f_row.append(cell)
-        formatted_rows.append(f_row)
-    # Drop columns that ended up entirely "-".
+        formatted.append(f_row)
     kept_idx = [
-        idx for idx in range(len(cols)) if any(r[idx] != "-" for r in formatted_rows)
+        idx for idx in range(len(cols)) if any(r[idx] != "-" for r in formatted)
     ]
     if not kept_idx:
         return None
     kept_cols = [cols[i] for i in kept_idx]
-    kept_rows = [[r[i] for i in kept_idx] for r in formatted_rows]
+    kept_rows = [[r[i] for i in kept_idx] for r in formatted]
+    if row_labels is not None:
+        kept_cols = ["项", *kept_cols]
+        kept_rows = [
+            [lbl, *vals] for lbl, vals in zip(row_labels, kept_rows, strict=False)
+        ]
     return render_markdown_table(kept_cols, kept_rows, max_rows=ctx.max_table_rows)
+
+
+def _try_render_table(
+    items: Sequence[object],
+    ctx: RenderContext,
+) -> list[str] | None:
+    if not items or not all(isinstance(x, Mapping) for x in items):
+        return None
+    if _is_star_wrapper_list(items):
+        return ["- " + _format_star_wrapper_list(items)]
+    dict_rows = [x for x in items if isinstance(x, Mapping)]
+    return _format_table_from_rows(_collect_table_cols(dict_rows), dict_rows, ctx)
 
 
 def _is_metric_scalar(val: object) -> bool:
@@ -249,17 +262,8 @@ def _try_render_mapping_table(
     if len(mapping) < 3 or not all(isinstance(v, Mapping) for v in mapping.values()):
         return None
     dict_items = [(str(k), v) for k, v in mapping.items() if isinstance(v, Mapping)]
-    # Check if values share substantial flat structure
-    all_keys: list[str] = []
-    seen: set[str] = set()
-    for _, row in dict_items:
-        for k, v in row.items():
-            if _is_empty(v) or (v is False and k in NOISE_FALSE_KEYS):
-                continue
-            if k not in seen:
-                seen.add(k)
-                all_keys.append(str(k))
-    cols = _dedupe_bilingual_keys(all_keys)
+    dict_rows = [row for _, row in dict_items]
+    cols = _collect_table_cols(dict_rows)
     # Drop echo columns where every non-empty cell equals its row key
     cols = [
         col
@@ -273,32 +277,8 @@ def _try_render_mapping_table(
     if not cols or len(cols) > 18:
         return None
     all_bodies = all(rkey in BODY_ZH for rkey, _ in dict_items)
-    formatted_rows: list[list[str]] = []
-    for rkey, row in dict_items:
-        f_row = [tr_body(rkey) if all_bodies else rkey]
-        for col in cols:
-            raw = row.get(col)
-            if _is_empty(raw):
-                f_row.append("-")
-                continue
-            cell = _format_scalar(raw, ctx, key=col, in_table=True)
-            if cell is None:
-                if raw is False:
-                    f_row.append("-")
-                    continue
-                return None
-            f_row.append(cell)
-        formatted_rows.append(f_row)
-    kept_idx = [
-        idx
-        for idx in range(len(cols))
-        if any(r[idx + 1] != "-" for r in formatted_rows)
-    ]
-    if not kept_idx:
-        return None
-    kept_cols = ["项", *(cols[i] for i in kept_idx)]
-    kept_rows = [[r[0], *(r[i + 1] for i in kept_idx)] for r in formatted_rows]
-    return render_markdown_table(kept_cols, kept_rows, max_rows=ctx.max_table_rows)
+    labels = [tr_body(rkey) if all_bodies else rkey for rkey, _ in dict_items]
+    return _format_table_from_rows(cols, dict_rows, ctx, row_labels=labels)
 
 
 def _group_metric_siblings(
@@ -424,17 +404,11 @@ def render_generic_tool(
     heading_level: int = 1,
 ) -> list[str]:
     """Render any tool payload via the universal Markdown fallback."""
-    lines: list[str] = []
-    hdr_mark = "#" * min(max(heading_level, 1), 3)
-    label = title or tr_tool(tool_name)
-    lines.append(f"{hdr_mark} {label}")
-    lines.extend(render_epistemic_banner(payload, ctx))
-    remaining = ctx.unconsumed_items(payload)
-    body = render_generic_value(remaining, ctx, level=heading_level + 1)
-    if body:
-        lines.append("")
-        lines.extend(body)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    lines = render_tool_header(
+        tool_name,
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+    )
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)

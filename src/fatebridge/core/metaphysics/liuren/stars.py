@@ -125,6 +125,60 @@ DAY_PLACEMENT_RULES = (
 )
 
 
+_BRANCH_SET = frozenset(EARTHLY_BRANCHES)
+_GOD_SET = frozenset(GUI_REN_SEQUENCE)
+_PAIR_FROZENSETS = {
+    key: tuple(frozenset(p) for p in pairs) for key, pairs in PAIRS.items()
+}
+
+
+def _sky_offsets(sky_by_earth: dict[str, str]) -> set[int]:
+    return {
+        (EARTHLY_BRANCHES.index(sky) - EARTHLY_BRANCHES.index(earth)) % 12
+        for earth, sky in sky_by_earth.items()
+    }
+
+
+def _validate_sky_board(
+    sky_by_earth: Any,
+    msg_complete: str,
+    msg_rotation: str | None = None,
+    *,
+    expected_offset: int | None = None,
+) -> None:
+    if (
+        not isinstance(sky_by_earth, dict)
+        or set(sky_by_earth) != _BRANCH_SET
+        or set(sky_by_earth.values()) != _BRANCH_SET
+    ):
+        raise ValueError(msg_complete)
+    if msg_rotation is not None:
+        offsets = _sky_offsets(sky_by_earth)
+        if expected_offset is not None:
+            if offsets != {expected_offset}:
+                raise ValueError(msg_rotation)
+        elif len(offsets) != 1:
+            raise ValueError(msg_rotation)
+
+
+def _validate_god_map(god_by_sky: Any, msg: str) -> None:
+    if (
+        not isinstance(god_by_sky, dict)
+        or set(god_by_sky) != _BRANCH_SET
+        or set(god_by_sky.values()) != _GOD_SET
+    ):
+        raise ValueError(msg)
+
+
+def _validate_day_ganzhi(day_ganzhi: Any, msg: str) -> None:
+    if not isinstance(day_ganzhi, str) or day_ganzhi not in SEXAGENARY_INDEX:
+        raise ValueError(msg)
+
+
+def _slug_branch_map(mapping: dict[str, str]) -> dict[str, str]:
+    return {BRANCH_ZH_TO_SLUG[k]: v for k, v in mapping.items()}
+
+
 def life_stage_cycle(
     day_stem: str,
     *,
@@ -153,15 +207,9 @@ def build_life_stages(
     school: LifeStageSchool = DEFAULT_LIFE_STAGE_SCHOOL,
 ) -> dict[str, Any]:
     cycle = life_stage_cycle(day_stem, school=school)
-    branches = set(EARTHLY_BRANCHES)
-    if set(sky_by_earth) != branches or set(sky_by_earth.values()) != branches:
-        raise ValueError("十二运需要完整且不重复的天地盘")
-    offsets = {
-        (EARTHLY_BRANCHES.index(sky) - EARTHLY_BRANCHES.index(earth)) % 12
-        for earth, sky in sky_by_earth.items()
-    }
-    if len(offsets) != 1:
-        raise ValueError("天地盘须按同一支序顺布")
+    _validate_sky_board(
+        sky_by_earth, "十二运需要完整且不重复的天地盘", "天地盘须按同一支序顺布"
+    )
     by_stage = {stage: branch for branch, stage in cycle.items()}
     earth_by_sky = {sky: earth for earth, sky in sky_by_earth.items()}
     placements = []
@@ -198,7 +246,7 @@ def build_life_stages(
         "linguan_branch": by_stage["临官"],
         "tomb_branch": by_stage["墓"],
         "tai_branch": by_stage["胎"],
-        "stage_by_branch": {BRANCH_ZH_TO_SLUG[b]: s for b, s in cycle.items()},
+        "stage_by_branch": _slug_branch_map(cycle),
         "placements": placements,
     }
 
@@ -212,29 +260,24 @@ def build_auxiliary_stars(
     lessons: list[dict[str, Any]],
     transmissions: list[str],
 ) -> dict[str, Any]:
-    if len(day_ganzhi) != 2:
-        raise ValueError("德禄马需要有效日干支")
-    if day_ganzhi not in SEXAGENARY_INDEX:
+    if len(day_ganzhi) != 2 or day_ganzhi not in SEXAGENARY_INDEX:
         raise ValueError("德禄马需要有效日干支")
     if month_branch not in MONTH_ORDER or len(month_branch) != 1:
         raise ValueError("德禄马需要有效月建")
-    stages = build_life_stages(day_ganzhi[0], sky_by_earth)
-    branches = set(EARTHLY_BRANCHES)
-    if set(god_by_sky) != branches or set(god_by_sky.values()) != set(GUI_REN_SEQUENCE):
-        raise ValueError("德禄马需要完整且不重复的天将对应")
+    _validate_god_map(god_by_sky, "德禄马需要完整且不重复的天将对应")
     if (
         len(lessons) != 4
         or [lesson.get("index") for lesson in lessons] != [1, 2, 3, 4]
-        or any(lesson.get("upper_branch") not in branches for lesson in lessons)
+        or any(lesson.get("upper_branch") not in _BRANCH_SET for lesson in lessons)
     ):
         raise ValueError("德禄马需要四课上神")
-    if len(transmissions) != 3 or any(t not in branches for t in transmissions):
+    if len(transmissions) != 3 or any(t not in _BRANCH_SET for t in transmissions):
         raise ValueError("德禄马需要完整三传")
+    stages = build_life_stages(day_ganzhi[0], sky_by_earth)
     stem, day_branch = day_ganzhi[0], day_ganzhi[1]
     earth_by_sky = {sky: earth for earth, sky in sky_by_earth.items()}
     dun = xun_dun_stems(day_ganzhi)
-    ding_branch = next((b for b, s in dun.items() if s == "丁"), None)
-
+    tai_branch, month_tai_branch = stages["tai_branch"], MONTH_TAI_SHEN[month_branch]
     star_specs: list[tuple[str, str, str, str]] = [
         ("heaven_de", "天德", "month_building", HEAVEN_DE[month_branch]),
         ("month_de", "月德", "month_building", MONTH_DE[month_branch]),
@@ -243,18 +286,19 @@ def build_auxiliary_stars(
         ("day_lu", "日禄", "day_stem", DAY_LU[stem]),
         ("day_horse", "驿马", "day_branch", DAY_HORSE[day_branch]),
         ("heaven_horse", "天马", "month_building", HEAVEN_HORSE[month_branch]),
-        ("stem_tai", "日干胎神", "day_stem", stages["tai_branch"]),
-        ("month_tai", "月胎神", "month_building", MONTH_TAI_SHEN[month_branch]),
+        ("stem_tai", "日干胎神", "day_stem", tai_branch),
+        ("month_tai", "月胎神", "month_building", month_tai_branch),
         ("taohua", "桃花", "day_branch", TAOHUA_BY_BRANCH[day_branch]),
         ("jiesha", "劫煞", "day_branch", JIESHA_BY_BRANCH[day_branch]),
         ("yangren", "羊刃", "day_stem", YANGREN_BY_STEM[stem]),
         ("huagai", "华盖", "day_branch", HUAGAI_BY_BRANCH[day_branch]),
     ]
+    ding_branch = next((b for b, s in dun.items() if s == "丁"), None)
     if ding_branch is not None:
         star_specs.append(("ding_shen", "旬丁", "day_xun", f"丁{ding_branch}"))
-
     stars = []
     stars_by_branch: dict[str, list[str]] = {b: [] for b in EARTHLY_BRANCHES}
+    tx_labels = ("initial", "middle", "final")
     for star_id, name, category, token in star_specs:
         branch = token[-1]
         earth = earth_by_sky[branch]
@@ -282,33 +326,14 @@ def build_auxiliary_stars(
                 ],
                 "transmission_positions": [
                     label
-                    for label, value in zip(
-                        ("initial", "middle", "final"), transmissions
-                    )
+                    for label, value in zip(tx_labels, transmissions)
                     if value == branch
                 ],
                 "on_day_stem": lessons[0]["upper_branch"] == branch,
                 "on_day_branch": lessons[2]["upper_branch"] == branch,
             }
         )
-
     day_element = stem_element_text(stem)
-    transmission_spirits = []
-    for pos, branch in zip(("initial", "middle", "final"), transmissions):
-        liuqin = liuqin_against_day(day_element, branch_element_text(branch))
-        transmission_spirits.append(
-            {
-                "position": pos,
-                "branch": branch,
-                "liuqin": liuqin,
-                "category_meaning": LIUQIN_CATEGORY.get(liuqin, liuqin),
-                "god": god_by_sky[branch],
-                "dun_stem": dun.get(branch),
-                "xun_kong": branch not in dun,
-                "stars": stars_by_branch[branch],
-            }
-        )
-
     return {
         "ruleset_id": "tanyuan_auxiliary_stars_v2",
         "source_title": "大六壬探原·德禄马及胎神神煞",
@@ -317,14 +342,30 @@ def build_auxiliary_stars(
         "nominal_month": MONTH_ORDER.index(month_branch) + 1,
         "stars": stars,
         "tai_shen": {
-            "day_stem_tai_branch": stages["tai_branch"],
-            "day_stem_tai_earth": earth_by_sky[stages["tai_branch"]],
-            "day_stem_tai_god": god_by_sky[stages["tai_branch"]],
-            "month_tai_branch": MONTH_TAI_SHEN[month_branch],
-            "month_tai_earth": earth_by_sky[MONTH_TAI_SHEN[month_branch]],
-            "month_tai_god": god_by_sky[MONTH_TAI_SHEN[month_branch]],
+            "day_stem_tai_branch": tai_branch,
+            "day_stem_tai_earth": earth_by_sky[tai_branch],
+            "day_stem_tai_god": god_by_sky[tai_branch],
+            "month_tai_branch": month_tai_branch,
+            "month_tai_earth": earth_by_sky[month_tai_branch],
+            "month_tai_god": god_by_sky[month_tai_branch],
         },
-        "transmission_category_spirits": transmission_spirits,
+        "transmission_category_spirits": [
+            {
+                "position": pos,
+                "branch": branch,
+                "liuqin": (
+                    liuqin := liuqin_against_day(
+                        day_element, branch_element_text(branch)
+                    )
+                ),
+                "category_meaning": LIUQIN_CATEGORY.get(liuqin, liuqin),
+                "god": god_by_sky[branch],
+                "dun_stem": dun.get(branch),
+                "xun_kong": branch not in dun,
+                "stars": stars_by_branch[branch],
+            }
+            for pos, branch in zip(tx_labels, transmissions)
+        ],
         "complete_classical_conformance": False,
     }
 
@@ -338,28 +379,22 @@ def emptiness_evidence(
     hour_branch: str,
     sky_by_earth: dict[str, str],
 ) -> dict[str, Any]:
-    if day_ganzhi not in SEXAGENARY_INDEX:
-        raise ValueError("六壬空亡依据需要有效日干支")
-    branches = set(EARTHLY_BRANCHES)
-    if (
-        any(
-            v not in branches
-            for v in (year_branch, month_branch, month_general_branch, hour_branch)
-        )
-        or set(sky_by_earth) != branches
-        or set(sky_by_earth.values()) != branches
+    _validate_day_ganzhi(day_ganzhi, "六壬空亡依据需要有效日干支")
+    if any(
+        v not in _BRANCH_SET
+        for v in (year_branch, month_branch, month_general_branch, hour_branch)
     ):
         raise ValueError("六壬空亡依据需要有效年月时支、月将和完整天地盘")
-    offsets = {
-        (EARTHLY_BRANCHES.index(sky) - EARTHLY_BRANCHES.index(earth)) % 12
-        for earth, sky in sky_by_earth.items()
-    }
     expected_offset = (
         EARTHLY_BRANCHES.index(month_general_branch)
         - EARTHLY_BRANCHES.index(hour_branch)
     ) % 12
-    if offsets != {expected_offset}:
-        raise ValueError("六壬空亡依据的天地盘与月将加时不一致")
+    _validate_sky_board(
+        sky_by_earth,
+        "六壬空亡依据需要有效年月时支、月将和完整天地盘",
+        "六壬空亡依据的天地盘与月将加时不一致",
+        expected_offset=expected_offset,
+    )
     empty = kongwang_for_ganzhi(day_ganzhi)[:2]
     house = STEM_HOUSES[day_ganzhi[0]]
     roles = (
@@ -472,24 +507,22 @@ def god_yin_spirits(
     transmission_branches: list[str],
     year_fate_uppers: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
-    branches = set(EARTHLY_BRANCHES)
-    if day_ganzhi not in SEXAGENARY_INDEX or month_branch not in branches:
+    _validate_day_ganzhi(day_ganzhi, "类神阴神需要有效占日与月建")
+    if month_branch not in _BRANCH_SET:
         raise ValueError("类神阴神需要有效占日与月建")
     if type(is_diurnal) is not bool:
         raise ValueError("类神阴神需要已声明的昼夜策略")
-    if set(sky_by_earth) != branches or set(sky_by_earth.values()) != branches:
-        raise ValueError("类神阴神需要完整的一一对应天地盘")
-    if set(god_by_sky) != branches or set(god_by_sky.values()) != set(GUI_REN_SEQUENCE):
-        raise ValueError("类神阴神需要完整且不重复的十二天将")
+    _validate_sky_board(sky_by_earth, "类神阴神需要完整的一一对应天地盘")
+    _validate_god_map(god_by_sky, "类神阴神需要完整且不重复的十二天将")
     if (
         len(lesson_uppers) != 4
         or len(transmission_branches) != 3
-        or any(v not in branches for v in lesson_uppers + transmission_branches)
+        or any(v not in _BRANCH_SET for v in lesson_uppers + transmission_branches)
     ):
         raise ValueError("类神阴神需要同课四课与三传")
     upper_roles = year_fate_uppers or {"natal": None, "annual": None}
     if set(upper_roles) != {"natal", "annual"} or any(
-        v is not None and v not in branches for v in upper_roles.values()
+        v is not None and v not in _BRANCH_SET for v in upper_roles.values()
     ):
         raise ValueError("年命上神须明确提供，缺项保留未知")
     noble = noble_start(day_ganzhi[0], is_diurnal, guiren_profile)
@@ -543,8 +576,8 @@ def god_yin_spirits(
         month_branch=month_branch,
         is_diurnal=is_diurnal,
         guiren_profile=guiren_profile,
-        sky_by_earth={BRANCH_ZH_TO_SLUG[k]: v for k, v in sky_by_earth.items()},
-        god_by_sky={BRANCH_ZH_TO_SLUG[k]: v for k, v in god_by_sky.items()},
+        sky_by_earth=_slug_branch_map(sky_by_earth),
+        god_by_sky=_slug_branch_map(god_by_sky),
         lesson_uppers=list(lesson_uppers),
         transmission_branches=list(transmission_branches),
         year_fate_uppers=dict(upper_roles),
@@ -611,36 +644,15 @@ def seasonal_evidence(
     sky_by_earth: dict[str, str],
     god_by_sky: dict[str, str],
 ) -> dict[str, Any]:
-    if (
-        not isinstance(day_ganzhi, str)
-        or day_ganzhi not in SEXAGENARY_INDEX
-        or not isinstance(month_branch, str)
-        or month_branch not in MONTH_PARTITION
-    ):
+    _validate_day_ganzhi(day_ganzhi, "六壬季节条件需要有效日干支与月建支")
+    if not isinstance(month_branch, str) or month_branch not in MONTH_PARTITION:
         raise ValueError("六壬季节条件需要有效日干支与月建支")
-    branches = set(EARTHLY_BRANCHES)
-    if (
-        not isinstance(sky_by_earth, dict)
-        or set(sky_by_earth) != branches
-        or set(sky_by_earth.values()) != branches
-    ):
-        raise ValueError("六壬季节条件需要完整天地盘")
-    if (
-        len(
-            {
-                (EARTHLY_BRANCHES.index(s) - EARTHLY_BRANCHES.index(e)) % 12
-                for e, s in sky_by_earth.items()
-            }
-        )
-        != 1
-    ):
-        raise ValueError("六壬季节条件的天地盘须一致转动")
-    if (
-        not isinstance(god_by_sky, dict)
-        or set(god_by_sky) != branches
-        or set(god_by_sky.values()) != set(GOD_ELEMENTS)
-    ):
-        raise ValueError("六壬季节条件需要完整十二天将")
+    _validate_sky_board(
+        sky_by_earth,
+        "六壬季节条件需要完整天地盘",
+        "六壬季节条件的天地盘须一致转动",
+    )
+    _validate_god_map(god_by_sky, "六壬季节条件需要完整十二天将")
     partition = MONTH_PARTITION[month_branch]
     powers = POWERS[partition]
     empty = list(kongwang_for_ganzhi(day_ganzhi)[:2])
@@ -721,8 +733,8 @@ def branch_pair_facts(left: str, right: str) -> dict[str, Any]:
     facts: dict[str, Any] = {}
     if left == right:
         facts["same_branch"] = True
-    for k, pairs in PAIRS.items():
-        if any(pair == frozenset(p) for p in pairs):
+    for k, pairs in _PAIR_FROZENSETS.items():
+        if pair in pairs:
             facts[k] = True
     if XING[left] == right:
         facts["left_xing_right"] = True
@@ -746,28 +758,22 @@ def branch_relations(
     lessons: list[dict[str, Any]],
     transmissions: list[str],
 ) -> dict[str, Any]:
-    if day_ganzhi not in SEXAGENARY_INDEX:
-        raise ValueError("六壬支位关系需要有效日干支")
-    branches = set(EARTHLY_BRANCHES)
+    _validate_day_ganzhi(day_ganzhi, "六壬支位关系需要有效日干支")
     if any(
-        v not in branches
+        v not in _BRANCH_SET
         for v in (year_branch, month_branch, hour_branch, month_general_branch)
     ):
         raise ValueError("六壬支位关系需要有效年月时支与月将")
-    if set(sky_by_earth) != branches or set(sky_by_earth.values()) != branches:
-        raise ValueError("六壬支位关系需要完整天地盘")
-    offsets = {
-        (EARTHLY_BRANCHES.index(s) - EARTHLY_BRANCHES.index(e)) % 12
-        for e, s in sky_by_earth.items()
-    }
-    if offsets != {
-        (
-            EARTHLY_BRANCHES.index(month_general_branch)
-            - EARTHLY_BRANCHES.index(hour_branch)
-        )
-        % 12
-    }:
-        raise ValueError("六壬支位关系天地盘与月将加时不一致")
+    expected_offset = (
+        EARTHLY_BRANCHES.index(month_general_branch)
+        - EARTHLY_BRANCHES.index(hour_branch)
+    ) % 12
+    _validate_sky_board(
+        sky_by_earth,
+        "六壬支位关系需要完整天地盘",
+        "六壬支位关系天地盘与月将加时不一致",
+        expected_offset=expected_offset,
+    )
     house = STEM_HOUSES[day_ganzhi[0]]
     lower = [house, sky_by_earth[house], day_ganzhi[1], sky_by_earth[day_ganzhi[1]]]
     if len(lessons) != 4 or any(
@@ -777,7 +783,7 @@ def branch_relations(
         for i, (lesson, b) in enumerate(zip(lessons, lower), 1)
     ):
         raise ValueError("六壬支位关系四课与日干寄宫及天地盘不一致")
-    if len(transmissions) != 3 or any(v not in branches for v in transmissions):
+    if len(transmissions) != 3 or any(v not in _BRANCH_SET for v in transmissions):
         raise ValueError("六壬支位关系需要完整三传")
     rows = []
 
@@ -840,7 +846,7 @@ def branch_relations(
         day_ganzhi=day_ganzhi,
         calendar_branches=calendar_branches,
         month_general_branch=month_general_branch,
-        sky_by_earth={BRANCH_ZH_TO_SLUG[k]: v for k, v in sky_by_earth.items()},
+        sky_by_earth=_slug_branch_map(sky_by_earth),
         lesson_branches=[
             dict(
                 index=i,
@@ -883,22 +889,10 @@ def placement_metadata() -> dict[str, Any]:
 def day_placement_patterns(
     day_ganzhi: str, sky_by_earth: dict[str, str]
 ) -> dict[str, Any]:
-    if not isinstance(day_ganzhi, str) or day_ganzhi not in SEXAGENARY_INDEX:
-        raise ValueError("干支加临条件需要有效占日干支")
-    branches = set(EARTHLY_BRANCHES)
-    if (
-        not isinstance(sky_by_earth, dict)
-        or set(sky_by_earth) != branches
-        or set(sky_by_earth.values()) != branches
-        or len(
-            {
-                (EARTHLY_BRANCHES.index(s) - EARTHLY_BRANCHES.index(e)) % 12
-                for e, s in sky_by_earth.items()
-            }
-        )
-        != 1
-    ):
-        raise ValueError("干支加临条件需要完整顺布天地盘")
+    _validate_day_ganzhi(day_ganzhi, "干支加临条件需要有效占日干支")
+    _validate_sky_board(
+        sky_by_earth, "干支加临条件需要完整顺布天地盘", "干支加临条件需要完整顺布天地盘"
+    )
     stem, branch = day_ganzhi[0], day_ganzhi[1]
     house = STEM_HOUSES[stem]
     stem_phase, branch_phase = stem_element_text(stem), branch_element_text(branch)
@@ -924,7 +918,7 @@ def day_placement_patterns(
         day_stem_house=house,
         day_stem_element=stem_phase,
         day_branch_element=branch_phase,
-        sky_by_earth={BRANCH_ZH_TO_SLUG[k]: v for k, v in sky_by_earth.items()},
+        sky_by_earth=_slug_branch_map(sky_by_earth),
         placements=placements,
         element_relations=relations,
         matched_ids=[r["id"] for r in result["evaluations"] if r["matched"] is True],
@@ -945,22 +939,10 @@ def cross_harmony_metadata() -> dict[str, Any]:
 
 
 def cross_harmony(day_ganzhi: str, sky_by_earth: dict[str, str]) -> dict[str, Any]:
-    if not isinstance(day_ganzhi, str) or day_ganzhi not in SEXAGENARY_INDEX:
-        raise ValueError("交车合条件需要有效占日干支")
-    branches = set(EARTHLY_BRANCHES)
-    if (
-        not isinstance(sky_by_earth, dict)
-        or set(sky_by_earth) != branches
-        or set(sky_by_earth.values()) != branches
-        or len(
-            {
-                (EARTHLY_BRANCHES.index(s) - EARTHLY_BRANCHES.index(e)) % 12
-                for e, s in sky_by_earth.items()
-            }
-        )
-        != 1
-    ):
-        raise ValueError("交车合条件需要完整顺布天地盘")
+    _validate_day_ganzhi(day_ganzhi, "交车合条件需要有效占日干支")
+    _validate_sky_board(
+        sky_by_earth, "交车合条件需要完整顺布天地盘", "交车合条件需要完整顺布天地盘"
+    )
     house, branch = STEM_HOUSES[day_ganzhi[0]], day_ganzhi[1]
     stem_upper, branch_upper = sky_by_earth[house], sky_by_earth[branch]
     pairs = [
@@ -986,7 +968,7 @@ def cross_harmony(day_ganzhi: str, sky_by_earth: dict[str, str]) -> dict[str, An
         day_branch=branch,
         stem_upper=stem_upper,
         branch_upper=branch_upper,
-        sky_by_earth={BRANCH_ZH_TO_SLUG[k]: v for k, v in sky_by_earth.items()},
+        sky_by_earth=_slug_branch_map(sky_by_earth),
         cross_pairs=pairs,
         distinct_anchors=distinct,
         both_cross_pairs=both,

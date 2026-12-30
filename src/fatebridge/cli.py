@@ -17,6 +17,13 @@ from fatebridge.utils.runtime import load_runtime_env
 load_runtime_env()
 
 from fatebridge.application.execution import result_is_error  # noqa: E402
+from fatebridge.application.tool_catalog import (  # noqa: E402
+    all_catalog,
+    get_spec,
+    known_tool_names,
+    select_specs_for_batch,
+    select_specs_for_discovery,
+)
 from fatebridge.cli_arguments import (  # noqa: E402
     BUILTIN_CLI_COMMANDS,
     build_parser,
@@ -28,13 +35,6 @@ from fatebridge.cli_inputs import (  # noqa: E402
     preload_request,
 )
 from fatebridge.core.ephemeris_runtime import configure_ephemeris_path  # noqa: E402
-from fatebridge.services.tool_catalog import (  # noqa: E402
-    all_catalog,
-    get_spec,
-    known_tool_names,
-    select_specs_for_batch,
-    select_specs_for_discovery,
-)
 from fatebridge.utils.errors import (
     EPHEMERIS_DOWNLOAD_ERROR_CODE,
     ParameterError,

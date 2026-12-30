@@ -731,6 +731,87 @@ def _lunar_light_path(
     }
 
 
+def _icrf_cartesian_base_flags(native: _NativeEphemeris) -> int:
+    return (
+        native.FLG_SWIEPH
+        | native.FLG_SPEED
+        | native.FLG_TRUEPOS
+        | native.FLG_XYZ
+        | native.FLG_EQUATORIAL
+        | native.FLG_J2000
+        | native.FLG_ICRS
+    )
+
+
+def _eval_icrf_light_path_state(
+    native: _NativeEphemeris,
+    states: dict[str, LightPathState],
+    invoke: NativeInvoker,
+    *,
+    base_flags: int,
+    at: float,
+    body: int,
+    barycentric: bool,
+    label: str,
+    require_swiss: bool,
+) -> tuple[tuple[tuple[float, ...], int], _FileWindows | None]:
+    requested = base_flags | (native.FLG_BARYCTR if barycentric else 0)
+    raw_result, observed = _post_call_endpoint_guard(
+        native, "calc", (at, body, requested), {}, invoke
+    )
+    if not isinstance(raw_result, tuple) or len(raw_result) != 2:
+        raise EphemerisSourceError("coordinate_contract_changed")
+    values_seq, returned = raw_result
+    if not isinstance(returned, int) or isinstance(returned, bool):
+        raise EphemerisSourceError("coordinate_contract_changed")
+    values = tuple(float(v) for v in values_seq)
+    required = (
+        (requested & ~native.FLG_SWIEPH)
+        | native.FLG_NONUT
+        | native.FLG_NOABERR
+        | native.FLG_NOGDEFL
+    )
+    forbidden = (
+        native.FLG_SIDEREAL
+        | native.FLG_RADIANS
+        | native.FLG_HELCTR
+        | native.FLG_TOPOCTR
+    )
+    if (
+        returned < 0
+        or returned & required != required
+        or returned & forbidden
+        or bool(returned & native.FLG_BARYCTR) != barycentric
+    ):
+        raise EphemerisSourceError("coordinate_contract_changed")
+    if len(values) != 6 or not all(math.isfinite(v) for v in values):
+        raise EphemerisSourceError("coordinate_values_unavailable")
+    swiss = _is_swiss(native, (values, returned))
+    states[label] = {
+        "epoch_jd_tt": at,
+        "body_id": body,
+        "requested_flags": requested,
+        "returned_flags": returned,
+        "native_state": list(values),
+        "observed_file_windows": (
+            _public_windows(observed)
+            if observed is not None and _valid(observed)
+            else []
+        ),
+    }
+    if not swiss and require_swiss:
+        raise EphemerisSourceError("model_changed")
+    return (values, returned), observed
+
+
+def _require_valid_source_windows(observed: _FileWindows | None) -> _FileWindows:
+    if observed is None or not _valid(observed):
+        raise EphemerisSourceError("dependency_source_window_incoherent")
+    if len({w[3] for w in observed}) != 1:
+        raise EphemerisSourceError("edition_changed")
+    return observed
+
+
 def _solar_light_path(
     native: _NativeEphemeris,
     epoch: float,
@@ -765,70 +846,22 @@ def _solar_light_path(
         policy["status"] = "not_applied"
         policy["reason"] = "unsupported_observer_position_or_three_epoch_speed"
         return policy
-    base = (
-        native.FLG_SWIEPH
-        | native.FLG_SPEED
-        | native.FLG_TRUEPOS
-        | native.FLG_XYZ
-        | native.FLG_EQUATORIAL
-        | native.FLG_J2000
-        | native.FLG_ICRS
-    )
+    base = _icrf_cartesian_base_flags(native)
 
     def state(
         at: float, body: int, barycentric: bool, label: str
     ) -> tuple[tuple[tuple[float, ...], int], _FileWindows | None]:
-        requested = base | (native.FLG_BARYCTR if barycentric else 0)
-        raw_result, observed = _post_call_endpoint_guard(
-            native, "calc", (at, body, requested), {}, invoke
+        return _eval_icrf_light_path_state(
+            native,
+            states,
+            invoke,
+            base_flags=base,
+            at=at,
+            body=body,
+            barycentric=barycentric,
+            label=label,
+            require_swiss=False,
         )
-        if not isinstance(raw_result, tuple) or len(raw_result) != 2:
-            raise EphemerisSourceError("coordinate_contract_changed")
-        values_seq, returned = raw_result
-        if not isinstance(returned, int) or isinstance(returned, bool):
-            raise EphemerisSourceError("coordinate_contract_changed")
-        values = tuple(float(v) for v in values_seq)
-        required = (
-            (requested & ~native.FLG_SWIEPH)
-            | native.FLG_NONUT
-            | native.FLG_NOABERR
-            | native.FLG_NOGDEFL
-        )
-        forbidden = (
-            native.FLG_SIDEREAL
-            | native.FLG_RADIANS
-            | native.FLG_HELCTR
-            | native.FLG_TOPOCTR
-        )
-        if (
-            returned < 0
-            or returned & required != required
-            or returned & forbidden
-            or bool(returned & native.FLG_BARYCTR) != barycentric
-        ):
-            raise EphemerisSourceError("coordinate_contract_changed")
-        if len(values) != 6 or not all(math.isfinite(v) for v in values):
-            raise EphemerisSourceError("coordinate_values_unavailable")
-        states[label] = {
-            "epoch_jd_tt": at,
-            "body_id": body,
-            "requested_flags": requested,
-            "returned_flags": returned,
-            "native_state": list(values),
-            "observed_file_windows": (
-                _public_windows(observed)
-                if observed is not None and _valid(observed)
-                else []
-            ),
-        }
-        return (values, returned), observed
-
-    def selected(observed: _FileWindows | None) -> _FileWindows:
-        if observed is None or not _valid(observed):
-            raise EphemerisSourceError("dependency_source_window_incoherent")
-        if len({w[3] for w in observed}) != 1:
-            raise EphemerisSourceError("edition_changed")
-        return observed
 
     probe, observed = state(epoch, native.SUN, False, "initial_backend_probe")
     if not _is_swiss(native, probe):
@@ -843,7 +876,7 @@ def _solar_light_path(
         native, (sun, sun_flags)
     ):
         raise EphemerisSourceError("model_changed")
-    initial = selected(observed)
+    initial = _require_valid_source_windows(observed)
     policy["initial_windows"] = _public_windows(initial)
 
     def iterations(
@@ -864,7 +897,7 @@ def _solar_light_path(
             at = epoch - delay
             if not math.isfinite(delay) or delay <= 0 or not math.isfinite(at):
                 raise EphemerisSourceError("coordinate_values_unavailable")
-            windows = selected(observed)
+            windows = _require_valid_source_windows(observed)
             if not all(w[1] <= at <= epoch <= w[2] for w in windows):
                 backend, observed = state(
                     at, native.SUN, False, prefix + f"_backend_{index}"
@@ -884,7 +917,7 @@ def _solar_light_path(
         policy["status"] = "restore_before_auxiliary_fallback"
         policy["reason"] = "retarded_auxiliary_backend_not_swiss"
         return policy
-    common = selected(observed)
+    common = _require_valid_source_windows(observed)
     if [w[3] for w in initial] != [w[3] for w in common] or not all(
         w[1] <= min(epochs) <= epoch <= w[2] for w in common
     ):
@@ -901,7 +934,7 @@ def _solar_light_path(
             native, (sun, returned_sun)
         ):
             raise EphemerisSourceError("model_changed")
-        if selected(observed) != common:
+        if _require_valid_source_windows(observed) != common:
             raise EphemerisSourceError("dependency_source_window_incoherent")
         return earth, sun, observed
 
@@ -911,7 +944,7 @@ def _solar_light_path(
         refined, observed = iterations(earth, sun, observed, "refined")
         if (
             refined is None
-            or selected(observed) != common
+            or _require_valid_source_windows(observed) != common
             or not all(w[1] <= min(refined) <= epoch <= w[2] for w in common)
         ):
             raise EphemerisSourceError("dependency_source_window_incoherent")
@@ -961,75 +994,23 @@ def _planet_light_path(
         policy["status"] = "not_applied"
         policy["reason"] = "not_supported_geocentric_apparent"
         return policy
-    base = (
-        native.FLG_SWIEPH
-        | native.FLG_SPEED
-        | native.FLG_TRUEPOS
-        | native.FLG_XYZ
-        | native.FLG_EQUATORIAL
-        | native.FLG_J2000
-        | native.FLG_ICRS
-    )
+    base = _icrf_cartesian_base_flags(native)
 
     def state(
         at: float, target: int, barycentric: bool, label: str, *, probe: bool = False
     ) -> tuple[tuple[float, ...], int]:
-        required_flags = base | (native.FLG_BARYCTR if barycentric else 0)
-        raw_result, _ = _post_call_endpoint_guard(
-            native, "calc", (at, target, required_flags), {}, invoke
+        pair, _ = _eval_icrf_light_path_state(
+            native,
+            states,
+            invoke,
+            base_flags=base,
+            at=at,
+            body=target,
+            barycentric=barycentric,
+            label=label,
+            require_swiss=not probe,
         )
-        if not isinstance(raw_result, tuple) or len(raw_result) != 2:
-            raise EphemerisSourceError("coordinate_contract_changed")
-        values_seq, returned = raw_result
-        if not isinstance(returned, int) or isinstance(returned, bool):
-            raise EphemerisSourceError("coordinate_contract_changed")
-        values = tuple(float(v) for v in values_seq)
-        required = (
-            (required_flags & ~native.FLG_SWIEPH)
-            | native.FLG_NONUT
-            | native.FLG_NOABERR
-            | native.FLG_NOGDEFL
-        )
-        forbidden = (
-            native.FLG_SIDEREAL
-            | native.FLG_RADIANS
-            | native.FLG_HELCTR
-            | native.FLG_TOPOCTR
-        )
-        if (
-            returned < 0
-            or returned & required != required
-            or returned & forbidden
-            or bool(returned & native.FLG_BARYCTR) != barycentric
-        ):
-            raise EphemerisSourceError("coordinate_contract_changed")
-        if len(values) != 6 or not all(math.isfinite(v) for v in values):
-            raise EphemerisSourceError("coordinate_values_unavailable")
-        swiss = _is_swiss(native, (values, returned))
-        observed = _windows(native) if swiss else None
-        states[label] = {
-            "epoch_jd_tt": at,
-            "body_id": target,
-            "requested_flags": required_flags,
-            "returned_flags": returned,
-            "native_state": list(values),
-            "observed_file_windows": (
-                _public_windows(observed)
-                if observed is not None and _valid(observed)
-                else []
-            ),
-        }
-        if not swiss and not probe:
-            raise EphemerisSourceError("model_changed")
-        return values, returned
-
-    def selected() -> _FileWindows:
-        observed = _windows(native)
-        if observed is None or not _valid(observed):
-            raise EphemerisSourceError("dependency_source_window_incoherent")
-        if len({w[3] for w in observed}) != 1:
-            raise EphemerisSourceError("edition_changed")
-        return observed
+        return pair
 
     def delay(target: tuple[float, ...], earth: tuple[float, ...]) -> float:
         rough = target[:3]
@@ -1054,7 +1035,7 @@ def _planet_light_path(
         return policy
     target, _ = state(epoch, body, True, "initial_body")
     earth, _ = state(epoch, native.EARTH, True, "initial_observer")
-    initial = selected()
+    initial = _require_valid_source_windows(_windows(native))
     light_time = delay(target, earth)
     retarded = epoch - light_time
     policy["light_time_days"] = light_time
@@ -1071,7 +1052,7 @@ def _planet_light_path(
         return policy
     state(retarded, native.EARTH, True, "retarded_observer")
     state(retarded, body, True, "retarded_body")
-    common = selected()
+    common = _require_valid_source_windows(_windows(native))
     if not all(w[1] <= retarded <= epoch <= w[2] for w in common) or [
         w[3] for w in initial
     ] != [w[3] for w in common]:
@@ -1079,7 +1060,7 @@ def _planet_light_path(
     earth, _ = state(epoch, native.EARTH, True, "coherent_observer")
     target, _ = state(epoch, body, True, "coherent_body")
     refined = delay(target, earth)
-    if selected() != common or not all(
+    if _require_valid_source_windows(_windows(native)) != common or not all(
         w[1] <= epoch - refined <= epoch <= w[2] for w in common
     ):
         raise EphemerisSourceError("dependency_source_window_incoherent")
@@ -1090,6 +1071,159 @@ def _planet_light_path(
     policy["retarded_jd_tt"] = epoch - refined
     policy["selected_windows"] = _public_windows(common)
     return policy
+
+
+def _verify_observer_sample(
+    native: _NativeEphemeris,
+    operation: str,
+    instant: object,
+    body: object,
+    flags: object,
+    observer_sample: float,
+) -> None:
+    required = (
+        native.FLG_SPEED
+        | native.FLG_XYZ
+        | native.FLG_TRUEPOS
+        | native.FLG_SIDEREAL
+        | native.FLG_BARYCTR
+    )
+    forbidden = (
+        native.FLG_EQUATORIAL
+        | native.FLG_J2000
+        | native.FLG_ICRS
+        | native.FLG_RADIANS
+        | native.FLG_HELCTR
+        | native.FLG_TOPOCTR
+    )
+    if (
+        operation != "calc"
+        or instant != observer_sample
+        or body != native.EARTH
+        or not isinstance(flags, int)
+        or isinstance(flags, bool)
+        or flags & required != required
+        or flags & forbidden
+    ):
+        raise EphemerisSourceError("observer_source_window_incoherent")
+
+
+def _validate_light_path_result(
+    native: _NativeEphemeris,
+    result: object,
+    windows: _FileWindows | None,
+    epoch: float,
+    *,
+    solar: SolarLightPathPolicy | None,
+    lunar: LunarLightPathPolicy | None,
+    planet: PlanetLightPathPolicy | None,
+) -> None:
+    covered = {"already_covered", "reselected_common_window"}
+    if solar is not None and solar["status"] in covered:
+        if not _is_swiss(native, result):
+            raise EphemerisSourceError("model_changed")
+        if (
+            windows is None
+            or not _valid(windows)
+            or _public_windows(windows) != solar.get("selected_windows")
+            or epoch != solar["reception_jd_tt"]
+        ):
+            raise EphemerisSourceError("dependency_source_window_incoherent")
+    if planet is not None:
+        if planet["status"] == "restore_before_native_fallback":
+            if _is_swiss(native, result):
+                raise EphemerisSourceError("dependency_source_window_incoherent")
+            planet["status"] = "not_applied"
+            planet["native_fallback_restarted"] = True
+        elif planet["status"] in covered:
+            if not _is_swiss(native, result):
+                raise EphemerisSourceError("model_changed")
+            if (
+                windows is None
+                or not _valid(windows)
+                or _public_windows(windows) != planet.get("selected_windows")
+                or epoch != planet["reception_jd_tt"]
+            ):
+                raise EphemerisSourceError("dependency_source_window_incoherent")
+    if lunar is not None and lunar["status"] in covered:
+        if (
+            windows is None
+            or not _valid(windows)
+            or _public_windows(windows) != lunar.get("selected_windows")
+            or epoch != lunar["reception_jd_tt"]
+        ):
+            raise EphemerisSourceError("lunar_source_window_incoherent")
+
+
+def _build_coordinate_evidence(
+    native: _NativeEphemeris,
+    *,
+    operation: str,
+    instant: float,
+    epoch: float,
+    body: int,
+    result: tuple[Sequence[float], int],
+    windows: _FileWindows | None,
+    preflight_origin: int,
+    preflight_flags: int,
+    model_probe_flags: int | None,
+    solar: SolarLightPathPolicy | None,
+    lunar: LunarLightPathPolicy | None,
+    planet: PlanetLightPathPolicy | None,
+) -> CoordinateContextEvidence:
+    evidence: CoordinateContextEvidence = {
+        "policy_id": POLICY_ID,
+        "operation": operation,
+        "input_julian_day": instant,
+        "physical_jd_tt": epoch,
+        "body_id": body,
+        "returned_flags": int(result[1]),
+        "selected_native_state": list(result[0]),
+        "original_native_state": None,
+        "native_state_changed": None,
+        "original_target_state_status": "not_evaluated_before_context_reset",
+        "private_native_cache_reset": True,
+        "preflight_reference": "same_reception_epoch_geometric_Sun",
+        "selected_windows": (
+            _public_windows(windows) if windows is not None and _valid(windows) else []
+        ),
+        "physical_instant_shifted": False,
+        "scope": "Requested target and frame after fresh private source preselection. The untrusted target state was not computed before resetting caches; no exact-preservation claim against that unknown state. Physical backend remains the returned model, including any declared fallback.",
+    }
+    if preflight_origin:
+        slots_present = bool(_physical_slots(native, body, result[1]))
+        evidence["preflight_requested_flags"] = preflight_flags
+        evidence["preflight_reference_origin"] = (
+            "barycentric" if preflight_origin & native.FLG_BARYCTR else "heliocentric"
+        )
+        evidence["preflight_establishes_geocentric_observer"] = False
+        evidence["preflight_solar_vector_is_defined_zero"] = (
+            preflight_origin == native.FLG_HELCTR
+        )
+        evidence["coordinate_reference_origin"] = (
+            "barycentric"
+            if result[1] & native.FLG_BARYCTR
+            else (
+                "heliocentric"
+                if result[1] & native.FLG_HELCTR
+                else ("topocentric" if result[1] & native.FLG_TOPOCTR else "geocentric")
+            )
+        )
+        evidence["coordinate_is_defined_zero"] = not slots_present
+        evidence["coordinate_represents_physical_body_vector"] = slots_present
+        if model_probe_flags is not None:
+            evidence["preflight_model_probe"] = {
+                "returned_flags": model_probe_flags,
+                "coordinates_discarded": True,
+                "native_context_reset_after_probe": True,
+            }
+    if solar is not None:
+        evidence["solar_light_path"] = solar
+    if lunar is not None:
+        evidence["lunar_light_path"] = lunar
+    if planet is not None:
+        evidence["planet_light_path"] = planet
+    return evidence
 
 
 def compressed_endpoint_call(
@@ -1125,33 +1259,10 @@ def compressed_endpoint_call(
             getattr(native, "FLG_SWIEPH", 2) | getattr(native, "FLG_SPEED", 256),
         )
     )
-    observer_sample = state.observer_sample
-    if observer_sample is not None:
-        required = (
-            native.FLG_SPEED
-            | native.FLG_XYZ
-            | native.FLG_TRUEPOS
-            | native.FLG_SIDEREAL
-            | native.FLG_BARYCTR
+    if state.observer_sample is not None:
+        _verify_observer_sample(
+            native, operation, instant, body, flags, state.observer_sample
         )
-        forbidden = (
-            native.FLG_EQUATORIAL
-            | native.FLG_J2000
-            | native.FLG_ICRS
-            | native.FLG_RADIANS
-            | native.FLG_HELCTR
-            | native.FLG_TOPOCTR
-        )
-        if (
-            operation != "calc"
-            or instant != observer_sample
-            or body != native.EARTH
-            or not isinstance(flags, int)
-            or isinstance(flags, bool)
-            or flags & required != required
-            or flags & forbidden
-        ):
-            raise EphemerisSourceError("observer_source_window_incoherent")
     eligible = (
         operation in {"calc", "calc_ut"}
         and isinstance(body, int)
@@ -1166,8 +1277,7 @@ def compressed_endpoint_call(
         and str(getattr(native, "version", "unavailable")) == SWISSEPH_C_VERSION
         and _cached_binding_version(native) == PYSWISSEPH_VERSION
     )
-    managed = audit is not None and state.dependency_context is None and eligible
-    if not managed:
+    if not (audit is not None and state.dependency_context is None and eligible):
         dependent = state.dependency_context
         if dependent is not None and operation in {"calc", "calc_ut"}:
             if operation != "calc" or instant != dependent:
@@ -1189,7 +1299,6 @@ def compressed_endpoint_call(
     native.set_ephe_path(configured_path() or "")
     audit.resets += 1
     origin_mask = native.FLG_HELCTR | native.FLG_BARYCTR
-    # Native plaus_iflag() makes topocentric override helio/barycentric.
     preflight_origin = 0 if flags & native.FLG_TOPOCTR else flags & origin_mask
     identity_reference = (
         body == native.EARTH
@@ -1218,51 +1327,35 @@ def compressed_endpoint_call(
         audit.resets += 1
     preflight_flags = native.FLG_SWIEPH | native.FLG_TRUEPOS | preflight_origin
     _post_call_endpoint_guard(
-        native,
-        operation,
-        (instant, native.SUN, preflight_flags),
-        {},
-        invoke,
+        native, operation, (instant, native.SUN, preflight_flags), {}, invoke
+    )
+    reception_tt = float(instant) + (
+        native.deltat_ex(float(instant), native.FLG_SWIEPH)
+        if operation == "calc_ut"
+        else 0.0
     )
     solar: SolarLightPathPolicy | None = None
     lunar: LunarLightPathPolicy | None = None
     planet: PlanetLightPathPolicy | None = None
     if body == native.SUN:
-        reception_tt = float(instant)
-        if operation == "calc_ut":
-            reception_tt += native.deltat_ex(reception_tt, native.FLG_SWIEPH)
         solar = _solar_light_path(native, reception_tt, flags, invoke)
         if solar["status"] == "restore_before_auxiliary_fallback":
             native.set_ephe_path(configured_path() or "")
             audit.resets += 1
             _post_call_endpoint_guard(
-                native,
-                operation,
-                (instant, native.SUN, preflight_flags),
-                {},
-                invoke,
+                native, operation, (instant, native.SUN, preflight_flags), {}, invoke
             )
             solar["status"] = "not_applied"
             solar["native_context_restarted"] = True
     elif body == native.MOON:
-        reception_tt = float(instant)
-        if operation == "calc_ut":
-            reception_tt += native.deltat_ex(reception_tt, native.FLG_SWIEPH)
         lunar = _lunar_light_path(native, reception_tt, flags, invoke)
     elif body in range(2, 10):
-        reception_tt = float(instant)
-        if operation == "calc_ut":
-            reception_tt += native.deltat_ex(reception_tt, native.FLG_SWIEPH)
         planet = _planet_light_path(native, reception_tt, body, flags, invoke)
         if planet["status"] == "restore_before_native_fallback":
             native.set_ephe_path(configured_path() or "")
             audit.resets += 1
             _post_call_endpoint_guard(
-                native,
-                operation,
-                (instant, native.SUN, preflight_flags),
-                {},
-                invoke,
+                native, operation, (instant, native.SUN, preflight_flags), {}, invoke
             )
     result, observed = _post_call_endpoint_guard(
         native, operation, args, kwargs, invoke
@@ -1274,9 +1367,9 @@ def compressed_endpoint_call(
         or isinstance(result[0], (str, bytes))
         or not isinstance(result[1], int)
         or isinstance(result[1], bool)
+        or len(result[0]) != 6
+        or not all(math.isfinite(x) for x in result[0])
     ):
-        raise EphemerisSourceError("coordinate_values_unavailable")
-    if len(result[0]) != 6 or not all(math.isfinite(x) for x in result[0]):
         raise EphemerisSourceError("coordinate_values_unavailable")
     epoch = float(instant)
     if operation == "calc_ut":
@@ -1291,101 +1384,24 @@ def compressed_endpoint_call(
         if _is_swiss(native, result)
         else None
     )
-    if solar is not None and solar["status"] in {
-        "already_covered",
-        "reselected_common_window",
-    }:
-        if not _is_swiss(native, result):
-            raise EphemerisSourceError("model_changed")
-        if (
-            windows is None
-            or not _valid(windows)
-            or _public_windows(windows) != solar.get("selected_windows")
-            or epoch != solar["reception_jd_tt"]
-        ):
-            raise EphemerisSourceError("dependency_source_window_incoherent")
-    if planet is not None:
-        if planet["status"] == "restore_before_native_fallback":
-            if _is_swiss(native, result):
-                raise EphemerisSourceError("dependency_source_window_incoherent")
-            planet["status"] = "not_applied"
-            planet["native_fallback_restarted"] = True
-        elif planet["status"] in {"already_covered", "reselected_common_window"}:
-            if not _is_swiss(native, result):
-                raise EphemerisSourceError("model_changed")
-            if (
-                windows is None
-                or not _valid(windows)
-                or _public_windows(windows) != planet.get("selected_windows")
-                or epoch != planet["reception_jd_tt"]
-            ):
-                raise EphemerisSourceError("dependency_source_window_incoherent")
-    if lunar is not None and lunar["status"] in {
-        "already_covered",
-        "reselected_common_window",
-    }:
-        if (
-            windows is None
-            or not _valid(windows)
-            or _public_windows(windows) != lunar.get("selected_windows")
-            or epoch != lunar["reception_jd_tt"]
-        ):
-            raise EphemerisSourceError("lunar_source_window_incoherent")
-    evidence: CoordinateContextEvidence = {
-        "policy_id": POLICY_ID,
-        "operation": operation,
-        "input_julian_day": float(instant),
-        "physical_jd_tt": epoch,
-        "body_id": body,
-        "returned_flags": int(result[1]),
-        "selected_native_state": list(result[0]),
-        "original_native_state": None,
-        "native_state_changed": None,
-        "original_target_state_status": "not_evaluated_before_context_reset",
-        "private_native_cache_reset": True,
-        "preflight_reference": "same_reception_epoch_geometric_Sun",
-        "selected_windows": (
-            _public_windows(windows) if windows is not None and _valid(windows) else []
-        ),
-        "physical_instant_shifted": False,
-        "scope": "Requested target and frame after fresh private source preselection. The untrusted target state was not computed before resetting caches; no exact-preservation claim against that unknown state. Physical backend remains the returned model, including any declared fallback.",
-    }
-    if preflight_origin:
-        evidence["preflight_requested_flags"] = preflight_flags
-        evidence["preflight_reference_origin"] = (
-            "barycentric" if preflight_origin & native.FLG_BARYCTR else "heliocentric"
-        )
-        evidence["preflight_establishes_geocentric_observer"] = False
-        evidence["preflight_solar_vector_is_defined_zero"] = (
-            preflight_origin == native.FLG_HELCTR
-        )
-        evidence["coordinate_reference_origin"] = (
-            "barycentric"
-            if result[1] & native.FLG_BARYCTR
-            else (
-                "heliocentric"
-                if result[1] & native.FLG_HELCTR
-                else ("topocentric" if result[1] & native.FLG_TOPOCTR else "geocentric")
-            )
-        )
-        evidence["coordinate_is_defined_zero"] = not _physical_slots(
-            native, body, result[1]
-        )
-        evidence["coordinate_represents_physical_body_vector"] = bool(
-            _physical_slots(native, body, result[1])
-        )
-        if model_probe_flags is not None:
-            evidence["preflight_model_probe"] = {
-                "returned_flags": model_probe_flags,
-                "coordinates_discarded": True,
-                "native_context_reset_after_probe": True,
-            }
-    if solar is not None:
-        evidence["solar_light_path"] = solar
-    if lunar is not None:
-        evidence["lunar_light_path"] = lunar
-    if planet is not None:
-        evidence["planet_light_path"] = planet
+    _validate_light_path_result(
+        native, result, windows, epoch, solar=solar, lunar=lunar, planet=planet
+    )
+    evidence = _build_coordinate_evidence(
+        native,
+        operation=operation,
+        instant=float(instant),
+        epoch=epoch,
+        body=body,
+        result=result,
+        windows=windows,
+        preflight_origin=preflight_origin,
+        preflight_flags=preflight_flags,
+        model_probe_flags=model_probe_flags,
+        solar=solar,
+        lunar=lunar,
+        planet=planet,
+    )
     _CONTEXT.set(replace(_CONTEXT.get(), last_coordinate=evidence))
     return result
 

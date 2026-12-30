@@ -85,7 +85,7 @@ def discover(
 ) -> str | ServiceResult:
     """Discover tools, counts, input schemas, and field contracts."""
     from fatebridge.application.discovery import discover_specs
-    from fatebridge.services.tool_catalog import select_specs_for_discovery
+    from fatebridge.application.tool_catalog import select_specs_for_discovery
 
     requested_exact: list[str] = []
     if tool is not None and tools is None:
@@ -134,7 +134,7 @@ def tools(
     """Return tool summary records, optionally filtered by family, intent, tradition, or input_mode."""
     if family is None and intent is None and tradition is None and input_mode is None:
         from fatebridge.application.description import summarize_spec
-        from fatebridge.services.tool_catalog import all_catalog
+        from fatebridge.application.tool_catalog import all_catalog
 
         return [summarize_spec(spec) for spec in all_catalog()]
     manifest = discover(
@@ -204,7 +204,7 @@ def run(
 
     ensure_runtime_env_loaded()
     from fatebridge.application.execution import run_tool
-    from fatebridge.services.tool_catalog import get_spec, known_tool_names
+    from fatebridge.application.tool_catalog import get_spec, known_tool_names
     from fatebridge.utils.errors import ParameterError, unknown_tool_error
 
     def _emit_err(err_payload: ServiceResult) -> str | ServiceResult:
@@ -337,7 +337,7 @@ def batch(
     ensure_runtime_env_loaded()
     from fatebridge.application.batch import BatchRequest, execute_batch
     from fatebridge.application.execution import run_guarded_operation
-    from fatebridge.services.tool_catalog import select_specs_for_batch
+    from fatebridge.application.tool_catalog import select_specs_for_batch
 
     def _run_batch() -> ServiceResult:
         batch_request = BatchRequest.model_validate(

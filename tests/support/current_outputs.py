@@ -13,8 +13,8 @@ def current_raw_business() -> Callable[[str], dict[str, Any]]:
         invoke_validated_service,
         result_is_error,
     )
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.execution_context import call_clock
-    from fatebridge.services.tool_catalog import all_catalog
     from tests.fixtures.surface_payloads import MCP_CASES, REST_POST_CASES
     from tests.support.ephemeris_context import empty_ephemeris_path
 

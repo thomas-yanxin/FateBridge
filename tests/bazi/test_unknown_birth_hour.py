@@ -8,12 +8,12 @@ from pydantic import ValidationError
 from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import get_specs
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.requests.bazi import BaziBirthRequest
 from fatebridge.core.requests.bazi_timing import TimingAnalysisRequest
 from fatebridge.core.requests.compatibility import TwoPersonCompatibilityRequest
 from fatebridge.core.requests.sanshi import LiurenUnifiedRequest
-from fatebridge.services.tool_catalog import get_specs
 from tests.support.budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from fatebridge.application.bindings import bind_kwargs, request_model_ref, service_ref
+from fatebridge.application.catalog._meta import catalog_meta_fields, catalog_omit_views
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
-    OmitView,
     OutputContractError,
     ServiceResult,
     ToolSpec,
@@ -54,53 +54,18 @@ SPECS: list[ToolSpec] = [
         ),
         output_model_loader=_load_mayan_output_model,
         required_output_validator=_validate_mayan_output,
-        summary=(
-            "玛雅历法确定性计算（Dreamspell 13月亮历星系印记 + 古典玛雅长历法/卓尔金/哈布历 GMT 584283）："
-            "输出Kin、调性、图腾、五维力量神谕、波符、城堡、52个GAP门户、流年太阳回归与双人合盘。"
-        ),
-        operation_label_zh="玛雅历",
+        summary=(catalog_meta_fields("mayan_calendar")[0]),
+        operation_label_zh=catalog_meta_fields("mayan_calendar")[1],
         tradition="mayan",
         epistemic_class="symbolic_calendrical",
         intent=("natal", "timing", "compatibility"),
         input_modes=("birth_date_only", "pair_birth"),
-        keywords=(
-            "玛雅历",
-            "玛雅图腾",
-            "卓尔金历",
-            "十三月亮历",
-            "星系印记",
-            "调性",
-            "波符",
-            "城堡",
-            "五维力量",
-            "神谕",
-            "长历法",
-            "哈布历",
-            "太阳回归",
-            "合盘",
-            "无需生时",
-            "未知时辰",
-            "mayan",
-            "dreamspell",
-            "tzolkin",
-            "haab",
-            "long count",
-            "kin",
-            "galactic signature",
-            "13 moon",
-            "wavespell",
-            "oracle",
-        ),
+        keywords=catalog_meta_fields("mayan_calendar")[2],
         rest_path="/api/mayan/calendar",
         batch_policy=BatchInputPolicy(
             subject_mode="birth_fields",
             optional_pair_prefix="person2_",
         ),
-        omit_views={
-            "destiny_cycle": OmitView(
-                paths=("destiny_cycle_52_years",),
-                purpose="展开52年玛雅太阳回归流年表（destiny_cycle_52_years）。",
-            ),
-        },
+        omit_views=catalog_omit_views("mayan_calendar"),
     )
 ]

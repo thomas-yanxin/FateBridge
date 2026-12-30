@@ -1,0 +1,402 @@
+{
+  "type_metadata": {
+    "type_1": [
+      1,
+      "Reformer",
+      "完美型 / 改革者",
+      "gut",
+      "compliant",
+      "competency",
+      "frustration"
+    ],
+    "type_2": [
+      2,
+      "Helper",
+      "助人型 / 给予者",
+      "heart",
+      "compliant",
+      "positive_outlook",
+      "rejection"
+    ],
+    "type_3": [
+      3,
+      "Achiever",
+      "成就型 / 实干者",
+      "heart",
+      "assertive",
+      "competency",
+      "attachment"
+    ],
+    "type_4": [
+      4,
+      "Individualist",
+      "自我型 / 浪漫者",
+      "heart",
+      "withdrawn",
+      "reactive",
+      "frustration"
+    ],
+    "type_5": [
+      5,
+      "Investigator",
+      "理智型 / 观察者",
+      "head",
+      "withdrawn",
+      "competency",
+      "rejection"
+    ],
+    "type_6": [
+      6,
+      "Loyalist",
+      "忠诚型 / 怀疑者",
+      "head",
+      "compliant",
+      "reactive",
+      "attachment"
+    ],
+    "type_7": [
+      7,
+      "Enthusiast",
+      "活跃型 / 享乐者",
+      "head",
+      "assertive",
+      "positive_outlook",
+      "frustration"
+    ],
+    "type_8": [
+      8,
+      "Challenger",
+      "领袖型 / 挑战者",
+      "gut",
+      "assertive",
+      "reactive",
+      "rejection"
+    ],
+    "type_9": [
+      9,
+      "Peacemaker",
+      "和平型 / 调停者",
+      "gut",
+      "withdrawn",
+      "positive_outlook",
+      "attachment"
+    ]
+  },
+  "items": [
+    {
+      "item_id": 1,
+      "dimension": "type_1",
+      "keying": 1,
+      "text": "I hold myself to strict ethical standards and feel uneasy when things are done carelessly.",
+      "gloss_zh": "我对自己有严格的道德与行为标准，事情做得敷衍时会感到不安。"
+    },
+    {
+      "item_id": 2,
+      "dimension": "type_2",
+      "keying": 1,
+      "text": "I naturally notice what others need and feel fulfilled when I can help them directly.",
+      "gloss_zh": "我很容易察觉他人的需要，并在直接帮到对方时感到满足。"
+    },
+    {
+      "item_id": 3,
+      "dimension": "type_3",
+      "keying": 1,
+      "text": "I am strongly driven to set measurable goals and demonstrate visible competence.",
+      "gloss_zh": "我有很强的动力去设定可衡量的目标，并展现清晰可见的成果与能力。"
+    },
+    {
+      "item_id": 4,
+      "dimension": "type_4",
+      "keying": 1,
+      "text": "I am deeply attuned to nuanced inner emotions and value authentic personal uniqueness.",
+      "gloss_zh": "我对内心细腻的情感变化极为敏锐，非常看重真实与独特性。"
+    },
+    {
+      "item_id": 5,
+      "dimension": "type_5",
+      "keying": 1,
+      "text": "I prefer to observe thoroughly and gather knowledge before stepping into action.",
+      "gloss_zh": "在投入行动之前，我更喜欢充分观察并积累足够的信息与理解。"
+    },
+    {
+      "item_id": 6,
+      "dimension": "type_6",
+      "keying": 1,
+      "text": "I scan ahead for potential risks and value trustworthy commitments and clear contingency plans.",
+      "gloss_zh": "我会提前留意潜在风险，看重可靠的承诺与周全的备选方案。"
+    },
+    {
+      "item_id": 7,
+      "dimension": "type_7",
+      "keying": 1,
+      "text": "I feel energized by new ideas, variety, and keeping exciting future options open.",
+      "gloss_zh": "新点子、新鲜体验以及保留充满可能性的未来选择会让我充满活力。"
+    },
+    {
+      "item_id": 8,
+      "dimension": "type_8",
+      "keying": 1,
+      "text": "I step up decisively in tense situations and dislike feeling controlled by others.",
+      "gloss_zh": "在紧张局势中我会果断挺身而出，不喜欢受制于人。"
+    },
+    {
+      "item_id": 9,
+      "dimension": "type_9",
+      "keying": 1,
+      "text": "I strive to keep peace around me and can easily see validity in multiple opposing views.",
+      "gloss_zh": "我习惯维护周围的和谐气氛，很容易理解不同立场各自合理的地方。"
+    },
+    {
+      "item_id": 10,
+      "dimension": "type_1",
+      "keying": 1,
+      "text": "An inner critic quickly points out flaws or errors in my own work.",
+      "gloss_zh": "我内心常有一个严格的声音，很快指出自己工作中的瑕疵或失误。"
+    },
+    {
+      "item_id": 11,
+      "dimension": "type_2",
+      "keying": 1,
+      "text": "I often put close people's comfort ahead of expressing my own personal requests.",
+      "gloss_zh": "我常常把亲近之人的舒适放在前面，而忽略表达自己的需求。"
+    },
+    {
+      "item_id": 12,
+      "dimension": "type_3",
+      "keying": 1,
+      "text": "I adapt my presentation smoothly to match what leads to success in a given setting.",
+      "gloss_zh": "我能敏锐调整自己的表现方式，以契合不同场合下的成功标准。"
+    },
+    {
+      "item_id": 13,
+      "dimension": "type_4",
+      "keying": 1,
+      "text": "I often feel different from ordinary crowds and long for deep emotional resonance.",
+      "gloss_zh": "我常觉得自己与普通人群不太一样，渴望深刻的情感共鸣。"
+    },
+    {
+      "item_id": 14,
+      "dimension": "type_5",
+      "keying": 1,
+      "text": "I guard my time, energy, and privacy carefully to avoid feeling depleted by demands.",
+      "gloss_zh": "我会谨慎保护自己的时间、精力与隐私，避免被外界要求消耗殆尽。"
+    },
+    {
+      "item_id": 15,
+      "dimension": "type_6",
+      "keying": 1,
+      "text": "When facing uncertainty, I question hidden motives or test whether a plan will really hold.",
+      "gloss_zh": "面对不确定性时，我会反复审视背后动机并检验方案是否真的靠得住。"
+    },
+    {
+      "item_id": 16,
+      "dimension": "type_7",
+      "keying": 1,
+      "text": "When boredom or discomfort sets in, I instinctively look for a more stimulating angle.",
+      "gloss_zh": "当感到无聊或不适时，我会本能地寻找更有趣、更有活力的方向。"
+    },
+    {
+      "item_id": 17,
+      "dimension": "type_8",
+      "keying": 1,
+      "text": "I speak directly without sugarcoating and respect people who stand their ground.",
+      "gloss_zh": "我说话直截了当、不拐弯抹角，也欣赏立场坚定的人。"
+    },
+    {
+      "item_id": 18,
+      "dimension": "type_9",
+      "keying": 1,
+      "text": "Confrontation drains me, so I often delay difficult disagreements to preserve calm.",
+      "gloss_zh": "正面冲突让我很疲惫，因此我常把棘手的分歧往后放以维持平静。"
+    },
+    {
+      "item_id": 19,
+      "dimension": "type_1",
+      "keying": 1,
+      "text": "I feel a strong duty to improve imperfect systems and uphold fairness.",
+      "gloss_zh": "我有很强的责任感去修正不完善的制度或做法，维护公正秩序。"
+    },
+    {
+      "item_id": 20,
+      "dimension": "type_2",
+      "keying": 1,
+      "text": "It hurts when people close to me seem ungrateful for the warmth and effort I gave.",
+      "gloss_zh": "当亲近的人对我付出的关怀与努力显得习以为常时，我会感到受伤。"
+    },
+    {
+      "item_id": 21,
+      "dimension": "type_3",
+      "keying": 1,
+      "text": "Falling short or looking ineffective feels much more uncomfortable than working overtime.",
+      "gloss_zh": "相比加班忙碌，表现平庸或显得不够出色更让我感到不自在。"
+    },
+    {
+      "item_id": 22,
+      "dimension": "type_4",
+      "keying": 1,
+      "text": "Melancholy or longing can feel strangely meaningful and creative to me.",
+      "gloss_zh": "淡淡的忧郁或怀想对我而言往往带有某种意义与创作灵感。"
+    },
+    {
+      "item_id": 23,
+      "dimension": "type_5",
+      "keying": 1,
+      "text": "I feel safest when I am intellectually self-sufficient and do not have to rely on others.",
+      "gloss_zh": "当我在知识与思考上能够自给自足、不必依赖他人时，我最有安全感。"
+    },
+    {
+      "item_id": 24,
+      "dimension": "type_6",
+      "keying": 1,
+      "text": "Loyalty to my trusted circle matters deeply, even when I still feel cautious inside.",
+      "gloss_zh": "即使内心仍保持审慎，我对信任圈子的忠诚依然非常重要。"
+    },
+    {
+      "item_id": 25,
+      "dimension": "type_7",
+      "keying": 1,
+      "text": "I juggle multiple interests at once and dislike feeling trapped in rigid routine.",
+      "gloss_zh": "我喜欢同时推进多项兴趣，不喜欢被死板的日常束缚住。"
+    },
+    {
+      "item_id": 26,
+      "dimension": "type_8",
+      "keying": 1,
+      "text": "I instinctively protect vulnerable people in my circle against unfair treatment.",
+      "gloss_zh": "当身边弱势者遭遇不公时，我会本能地站出来保护他们。"
+    },
+    {
+      "item_id": 27,
+      "dimension": "type_9",
+      "keying": 1,
+      "text": "When overwhelmed by expectations, I tend to tune out into comfortable routines.",
+      "gloss_zh": "面对过多期待与压力时，我容易抽离出来，沉浸在熟悉的日常习惯里。"
+    },
+    {
+      "item_id": 28,
+      "dimension": "type_1",
+      "keying": 1,
+      "text": "Suppressing frustration behind polite composure takes considerable effort when rules are broken.",
+      "gloss_zh": "当原则或规则被破坏时，我需要花很大力气克制不满以保持冷静得体。"
+    },
+    {
+      "item_id": 29,
+      "dimension": "type_2",
+      "keying": 1,
+      "text": "I build closeness quickly by remembering personal details and offering timely encouragement.",
+      "gloss_zh": "我会记住别人的细节并及时给予鼓励，从而很快拉近彼此距离。"
+    },
+    {
+      "item_id": 30,
+      "dimension": "type_3",
+      "keying": 1,
+      "text": "I stay focused on efficiency and momentum, sometimes postponing slower emotional reflection.",
+      "gloss_zh": "我高度关注效率与推进节奏，有时会先搁置缓慢的情绪体察。"
+    },
+    {
+      "item_id": 31,
+      "dimension": "type_4",
+      "keying": 1,
+      "text": "I compare myself with others and notice what seems missing in my own life.",
+      "gloss_zh": "我容易拿自己和他人对比，敏锐察觉自己生命中似乎缺失的部分。"
+    },
+    {
+      "item_id": 32,
+      "dimension": "type_5",
+      "keying": 1,
+      "text": "In emotional moments, I often detach mentally to analyze what is happening objectively.",
+      "gloss_zh": "在情绪浓烈的时刻，我常抽离到旁观视角去客观分析发生了什么。"
+    },
+    {
+      "item_id": 33,
+      "dimension": "type_6",
+      "keying": 1,
+      "text": "Before making major commitments, I look for reliable guidance or clear verification.",
+      "gloss_zh": "在做重大决定之前，我会寻找可靠依据或反复核实以求安心。"
+    },
+    {
+      "item_id": 34,
+      "dimension": "type_7",
+      "keying": 1,
+      "text": "I tend to reframe setbacks into silver linings quickly rather than dwelling on pain.",
+      "gloss_zh": "面对挫折时，我倾向迅速找出积极面，而不是一直停留在痛苦里。"
+    },
+    {
+      "item_id": 35,
+      "dimension": "type_8",
+      "keying": 1,
+      "text": "I would rather confront an issue head-on today than let passive tension linger.",
+      "gloss_zh": "我宁愿今天正面摊开解决矛盾，也不愿让暗流和僵持拖延下去。"
+    },
+    {
+      "item_id": 36,
+      "dimension": "type_9",
+      "keying": 1,
+      "text": "I sometimes lose track of my own priority while going along with what others want.",
+      "gloss_zh": "顺应他人意愿的过程中，我有时会忽略自己真正最想要什么。"
+    },
+    {
+      "item_id": 37,
+      "dimension": "type_1",
+      "keying": 1,
+      "text": "Even small details matter to me because doing things the right way reflects integrity.",
+      "gloss_zh": "哪怕很小的细节我也会在意，因为把事做对体现了原则与品格。"
+    },
+    {
+      "item_id": 38,
+      "dimension": "type_2",
+      "keying": 1,
+      "text": "I feel most valued when people seek me out as a warm, indispensable supporter.",
+      "gloss_zh": "当别人把我当作温暖且不可或缺的支持者时，我最有价值感。"
+    },
+    {
+      "item_id": 39,
+      "dimension": "type_3",
+      "keying": 1,
+      "text": "Recognition for tangible achievement energizes me to aim for the next milestone.",
+      "gloss_zh": "实质成就带来的认可会激励我继续瞄准下一个里程碑。"
+    },
+    {
+      "item_id": 40,
+      "dimension": "type_4",
+      "keying": 1,
+      "text": "Superficial small talk feels draining compared with honest, soul-level expression.",
+      "gloss_zh": "相比泛泛而谈的寒暄，我更渴望坦诚且触及内心的深度表达。"
+    },
+    {
+      "item_id": 41,
+      "dimension": "type_5",
+      "keying": 1,
+      "text": "I enjoy diving deeply into specialized subjects until I grasp their underlying structure.",
+      "gloss_zh": "我喜欢深入钻研特定领域，直到彻底看清它的底层结构。"
+    },
+    {
+      "item_id": 42,
+      "dimension": "type_6",
+      "keying": 1,
+      "text": "I notice worst-case scenarios automatically so I will not be caught off guard.",
+      "gloss_zh": "我会自动推演最坏情况，以免到时候措手不及。"
+    },
+    {
+      "item_id": 43,
+      "dimension": "type_7",
+      "keying": 1,
+      "text": "Having a full calendar of appealing plans gives me a sense of freedom and optimism.",
+      "gloss_zh": "日程里排满令人期待的计划会让我感到自由和乐观。"
+    },
+    {
+      "item_id": 44,
+      "dimension": "type_8",
+      "keying": 1,
+      "text": "Showing vulnerability feels risky unless I deeply trust the other person's strength.",
+      "gloss_zh": "除非我极度信任对方的力量与可靠度，否则轻易流露脆弱会让我感到冒险。"
+    },
+    {
+      "item_id": 45,
+      "dimension": "type_9",
+      "keying": 1,
+      "text": "A steady, unhurried environment helps me stay grounded and accepting of everyone.",
+      "gloss_zh": "稳定、不紧迫的环境能让我保持踏实，并对每个人都怀有包容。"
+    }
+  ]
+}

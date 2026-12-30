@@ -75,9 +75,9 @@ def run_installed_smoke(forbid_path: Path | None) -> None:
 
     from fatebridge import __version__
     from fatebridge.api import app
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.astro.iers_ut1 import c04_table
     from fatebridge.core.astro.orbits import ApproximateEphemeris
-    from fatebridge.services.tool_catalog import all_catalog
 
     c04_table()
     pluto = ApproximateEphemeris(2451545.0, 2451545.0).state("pluto")

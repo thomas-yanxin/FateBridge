@@ -11,6 +11,7 @@ from jsonschema import Draft202012Validator
 from pydantic import BaseModel, Field, ValidationError
 
 from fatebridge.application.examples import example_input
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.application.tool_spec import ToolSpec
 from fatebridge.core.fengshui.models import Placement
 from fatebridge.core.requests.astrology import (
@@ -19,7 +20,6 @@ from fatebridge.core.requests.astrology import (
 )
 from fatebridge.core.schema_cache import model_schema
 from fatebridge.mcp_server import _register_mcp_tools
-from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import (
     cached_mcp_app,
     call_calculation,

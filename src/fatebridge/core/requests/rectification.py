@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
-from fatebridge.core.requests.birth import (
-    BirthDateShorthandMixin,
-    BirthTimeWindowMixin,
+from fatebridge.core.requests.birth import BirthDateShorthandMixin, BirthTimeWindowMixin
+from fatebridge.core.requests.mixins import (
+    DESC_BIRTH_DAY,
+    DESC_BIRTH_LAT,
+    DESC_BIRTH_LON,
+    DESC_BIRTH_MONTH,
+    DESC_BIRTH_TIMEZONE,
 )
 from fatebridge.utils.birth_input import (
     MAX_PERSON_BIRTH_YEAR,
@@ -18,9 +22,11 @@ from fatebridge.utils.birth_input import (
     Gender,
 )
 from fatebridge.utils.civil_time import parse_strict_date_text
+from fatebridge.utils.data import dedupe_preserving_order
 from fatebridge.utils.input_guards import StrictNumericBaseModel
 
 RectificationTradition = Literal["bazi", "ziwei", "western", "vedic", "human_design"]
+_Hour = Annotated[int, Field(ge=0, le=23)]
 
 
 def _default_traditions() -> list[RectificationTradition]:
@@ -32,13 +38,9 @@ class RectificationEvent(StrictNumericBaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    date: str = Field(
-        description="Event solar date in YYYY-MM-DD format",
-    )
+    date: str = Field(description="Event solar date in YYYY-MM-DD format")
     label: str | None = Field(
-        default=None,
-        max_length=120,
-        description="Optional short label for the event (returned verbatim as identifier)",
+        default=None, max_length=120, description="Optional short label"
     )
 
     @model_validator(mode="after")
@@ -78,59 +80,34 @@ class BirthTimeRectificationRequest(
         le=MAX_PERSON_BIRTH_YEAR,
         description="Birth solar year",
     )
-    birth_month: int = Field(ge=1, le=12, description="Birth month (1-12)")
-    birth_day: int = Field(ge=1, le=31, description="Birth day (1-31)")
+    birth_month: int = Field(ge=1, le=12, description=DESC_BIRTH_MONTH)
+    birth_day: int = Field(ge=1, le=31, description=DESC_BIRTH_DAY)
     birth_place: str | None = Field(default=None, description="Birth place (optional)")
-    birth_timezone: str | None = Field(
-        default=None,
-        description="Birth timezone (IANA name or UTC offset); resolved from birth_place if omitted",
-    )
+    birth_timezone: str | None = Field(default=None, description=DESC_BIRTH_TIMEZONE)
     birth_utc_offset: str | None = Field(
-        default=None,
-        strict=True,
-        description="Confirmed civil UTC offset (±HH:MM or ±HH:MM:SS) for disambiguating repeated DST clocks",
+        default=None, strict=True, description="Confirmed civil UTC offset"
     )
     birth_longitude: float | None = Field(
-        default=None,
-        ge=-180,
-        le=180,
-        description="Birth longitude (required for western when birth_place is omitted)",
+        default=None, ge=-180, le=180, description=DESC_BIRTH_LON
     )
     birth_latitude: float | None = Field(
-        default=None,
-        ge=-90,
-        le=90,
-        description="Birth latitude (required for western when birth_place is omitted)",
+        default=None, ge=-90, le=90, description=DESC_BIRTH_LAT
     )
     gender: Gender = Field(
-        default="unknown",
-        description="Gender: male / female / unknown (used for BaZi dayun & Ziwei daxian direction)",
+        default="unknown", description="Gender: male / female / unknown"
     )
-    start_hour: int = Field(
-        default=0,
-        ge=0,
-        le=23,
-        description="Inclusive start hour (0-23) for candidate shichen window",
-    )
-    end_hour: int = Field(
-        default=23,
-        ge=0,
-        le=23,
-        description="Inclusive end hour (0-23) for candidate shichen window",
-    )
+    start_hour: _Hour = Field(default=0, description="Inclusive start hour (0-23)")
+    end_hour: _Hour = Field(default=23, description="Inclusive end hour (0-23)")
     traditions: list[RectificationTradition] = Field(
         default_factory=_default_traditions,
         min_length=1,
-        description="Traditions to evaluate per candidate slot",
+        description="Traditions to evaluate",
     )
     life_events: list[RectificationEvent] = Field(
-        default_factory=list,
-        max_length=10,
-        description="Optional list of up to 10 dated life events for deterministic candidate x event hit matrix",
+        default_factory=list, max_length=10, description="Up to 10 dated life events"
     )
     use_true_solar_time: bool = Field(
-        default=True,
-        description="Optional true solar time adjustment for BaZi/Ziwei candidate clocks (default true when longitude is available, matching bazi_birth_chart/ziwei_birth_chart)",
+        default=True, description="True solar time adjustment"
     )
 
     @model_validator(mode="after")
@@ -185,10 +162,8 @@ class BirthTimeRectificationRequest(
                 "traditions 包含 western 或 vedic 时需要 birth_longitude / birth_latitude，或提供支持的 birth_place",
                 {"path": "birth_longitude"},
             )
-        deduped: list[RectificationTradition] = []
-        for item in self.traditions:
-            if item not in deduped:
-                deduped.append(item)
+        deduped = dedupe_preserving_order(self.traditions)
+        assert deduped is not None
         self.traditions = deduped
         return self
 

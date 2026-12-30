@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from itertools import combinations
-from typing import Any
+from typing import Any, cast
 
 from fatebridge.core.metaphysics.common import (
     GUI_REN_SEQUENCE,
@@ -26,6 +26,7 @@ from fatebridge.utils.data import (
     SEXAGENARY_INDEX,
     branch_element_text,
     kongwang_for_ganzhi,
+    load_package_json,
     rotate_sequence,
     stem_element_text,
     xun_head_for_ganzhi,
@@ -77,205 +78,20 @@ GUISHEN_IDENTITIES = dict(
     )
 )
 
-CATALOG = (
-    ("鬼合身课", "阴害卦", 96),
-    ("官禄全身课", "进达卦", 96),
-    ("全身课", "从顺卦", 97),
-    ("奇全课", "利进卦", 97),
-    ("朝元课", "德载卦", 98),
-    ("俱比课", "合元卦", 99),
-    ("正比课", "首正卦", 99),
-    ("近比课", "为己卦", 100),
-    ("次比课", "审认卦", 100),
-    ("远比课", "寄托卦", 101),
-    ("将位伏吟课", "鼠伏卦", 101),
-    ("神将伏吟课", "犹豫卦", 101),
-    ("反吟课", "动摇卦", 102),
-    ("神将反吟课", "乖运卦", 102),
-    ("反鬼入门课", "飞祸卦", 103),
-    ("关课", "堵塞卦", 103),
-    ("隔课", "乖越卦", 103),
-    ("锁课", "构囚卦", 104),
-    ("斩关课", "避罪卦", 104),
-    ("毁隔课", "脱面卦", 105),
-    ("叩键课", "天解卦", 105),
-    ("官合课", "得禄卦", 105),
-    ("正合课", "如兰卦", 106),
-    ("鬼合课", "鬼同卦", 106),
-    ("日时比合课", "结绶卦", 107),
-    ("空亡课", "蒿目卦", 107),
-    ("鬼空课", "稂莠卦", 107),
-    ("四大空亡课", "病败卦", 108),
-    ("分局相生课", "双宜卦", 108),
-    ("分局相克课", "孤别卦", 109),
-    ("合局相生课", "同德卦", 109),
-    ("合局相克课", "内溃卦", 109),
-    ("连茹课", "汇升卦", 110),
-    ("阶升相生课", "云腾卦", 111),
-    ("阶升相克课", "促装卦", 111),
-    ("覆盂相生课", "两降卦", 112),
-    ("覆盂相克课", "寇攘卦", 112),
-    ("阴阳并比课", "兼弱卦", 112),
-    ("阴阳并克课", "犯上卦", 113),
-    ("并来克身课", "沉深卦", 113),
-    ("并来生身课", "众附卦", 114),
-    ("并来克位课", "泉涸卦", 114),
-    ("并来生位课", "慈幼卦", 115),
-    ("归身相克课", "被劾卦", 115),
-    ("归身相生课", "家肥卦", 115),
-    ("进体相克课", "肇共卦", 116),
-    ("进体相生课", "培根卦", 116),
-    ("神将同源克主客课", "内间卦", 117),
-    ("神将同源生主客课", "内和卦", 117),
-    ("主客同源克神将课", "凌迫卦", 117),
-    ("主客同源生神将课", "会神卦", 118),
-    ("自内隔生课", "匪棘卦", 118),
-    ("自外隔生课", "利用卦", 119),
-    ("隔克课", "点构卦", 119),
-    ("天地并来克身课", "死刑卦", 119),
-    ("换神课", "玄机卦", 120),
-    ("向空课", "谷响卦", 120),
-    ("背神课", "违戾卦", 121),
-    ("丁鬼入门课", "传尸卦", 121),
-    ("主来刑客课", "枭鸣卦", 121),
-    ("神来克将课", "内贼卦", 122),
-    ("客来克主课", "间招卦", 122),
-    ("地户入天门课", "天冲卦", 123),
-    ("天门入地户课", "地击卦", 123),
+_JINKOU_PATTERNS_TABLE: dict[str, Any] = cast(
+    dict[str, Any],
+    load_package_json("reference", "jinkou_patterns_table.json"),
+)
+CATALOG: tuple[tuple[str, str, int], ...] = tuple(
+    (row[0], row[1], row[2]) for row in _JINKOU_PATTERNS_TABLE["catalog"]
 )
 
-CONDITIONS = {
-    1: "贵神、将神、地分三合全，合局五行克人元",
-    2: "三合全，贵神克人元",
-    3: "三合全，无官动、鬼动，日支劫煞未入三支，财动",
-    4: "人元、神遁干、将遁干具甲戊庚、乙丙丁或壬癸辛之一组",
-    5: "三支同为人元本家支；戊取辰戌、己取丑未，其余按本家表",
-    6: "四位五行皆比和",
-    7: "本节上下主客（人元、地分）比和",
-    8: "人元、贵神比和",
-    9: "贵神、将神比和",
-    10: "将神、地分比和",
-    11: "将神、地分同支",
-    12: "神将同支，人元克将神，贵神克地分",
-    13: "将神、地分相冲",
-    14: "贵神、将神相冲",
-    15: "神将反吟且卯酉门户相见",
-    16: "酉地分上见木将",
-    17: "卯地分上见土将",
-    18: "卯地分上见金将",
-    19: "关课上见金贵神",
-    20: "隔课上见木贵神",
-    21: "锁课上见火贵神",
-    22: "贵神遁干与人元五合",
-    23: "神将支六合，上下主客无相克",
-    24: "神将支六合，上下主客相克",
-    25: "将神、人元五行比和",
-    26: "贵神、将神、地分三支皆旬空",
-    27: "神将六合、地分旬空、鬼动",
-    28: "四位见当日旬所定四大空亡五行",
-    29: "贵神生人元、将神生地分",
-    30: "贵神克人元、将神克地分",
-    31: "人元生贵神、地分生将神",
-    32: "人元克贵神、地分克将神",
-    33: "地分、将神、贵神顺次或逆次相连",
-    34: "自地分向人元逐位相生",
-    35: "自地分向人元逐位相克",
-    36: "自人元向地分逐位相生",
-    37: "自人元向地分逐位相克",
-    38: "上二位比和、下二位比和，上克下",
-    39: "上二位比和、下二位比和，下克上",
-    40: "下三位同克人元",
-    41: "人元、将神、地分同生贵神",
-    42: "上三位同克地分",
-    43: "上三位同生地分",
-    44: "人元克下三位",
-    45: "人元生下三位",
-    46: "地分克上三位",
-    47: "地分生上三位",
-    48: "神将同源，同克人元、地分",
-    49: "神将同源，同生人元、地分",
-    50: "上下主客同源，同克神将",
-    51: "上下主客同源，同生神将",
-    52: "自下隔一位相生（地分生贵神且将神生人元）",
-    53: "自上隔一位相生（人元生将神且贵神生地分）",
-    54: "贵神克地分、将神克人元、人元克贵神",
-    55: "贵神、地分同克人元",
-    56: "卯酉寅申交替时昼夜贵神异位相交",
-    57: "地分落于异时贵人起点（昼将夜位或夜将昼位）",
-    58: "地分在天乙后（1至3位）且将神在天乙前（1至3位）",
-    59: "酉地分见丁火遁干或人元丁克人元／地分",
-    60: "神将比和、鬼动克人元",
-    61: "贵神克将神",
-    62: "人元克地分",
-    63: "戌天门地分见勾陈辰",
-    64: "辰地户地分上见将神天魁戌",
+CONDITIONS: dict[int, str] = {
+    int(k): v for k, v in _JINKOU_PATTERNS_TABLE["conditions"].items()
 }
 
-EXPRESSIONS: dict[int, list[str]] = {
-    1: ["trine trine_controls:H"],
-    2: ["trine control:G:H"],
-    3: ["trine !control:G:H !control:D:H robbery_absent control:J:G"],
-    4: ["three_wonders"],
-    5: ["same_branches house"],
-    6: ["same:H:G same:G:J same:J:D"],
-    7: ["same:H:D"],
-    8: ["same:H:G"],
-    9: ["same:G:J"],
-    10: ["same:J:D"],
-    11: ["equal_branch:J:D"],
-    12: ["equal_branch:G:J control:H:J control:G:D"],
-    13: ["clash:J:D"],
-    14: ["clash:G:J"],
-    15: ["clash:G:J branch_set:G:J:卯酉"],
-    16: ["branch:D:酉 phase:J:木"],
-    17: ["branch:D:卯 phase:J:土"],
-    18: ["branch:D:卯 phase:J:金"],
-    19: ["branch:D:酉 phase:J:木 phase:G:金"],
-    20: ["branch:D:卯 phase:J:土 phase:G:木"],
-    21: ["branch:D:卯 phase:J:金 phase:G:火"],
-    22: ["stem_combine:H:G"],
-    23: ["combine:G:J !control:H:D !control:D:H"],
-    24: ["combine:G:J control:H:D", "combine:G:J control:D:H"],
-    25: ["same:H:J"],
-    26: ["xun_kong:G xun_kong:J xun_kong:D"],
-    27: ["combine:G:J xun_kong:D control:D:H"],
-    28: ["si_da_kong:H", "si_da_kong:G", "si_da_kong:J", "si_da_kong:D"],
-    29: ["generate:G:H generate:J:D"],
-    30: ["control:G:H control:J:D"],
-    31: ["generate:H:G generate:D:J"],
-    32: ["control:H:G control:D:J"],
-    33: ["step:G:J:1 step:J:D:1", "step:G:J:11 step:J:D:11"],
-    34: ["generate:D:J generate:J:G generate:G:H"],
-    35: ["control:D:J control:J:G control:G:H"],
-    36: ["generate:H:G generate:G:J generate:J:D"],
-    37: ["control:H:G control:G:J control:J:D"],
-    38: ["same:H:G same:J:D control:H:J"],
-    39: ["same:H:G same:J:D control:J:H"],
-    40: ["control:G:H control:J:H control:D:H"],
-    41: ["generate:H:G generate:J:G generate:D:G"],
-    42: ["control:H:D control:G:D control:J:D"],
-    43: ["generate:H:D generate:G:D generate:J:D"],
-    44: ["control:H:G control:H:J control:H:D"],
-    45: ["generate:H:G generate:H:J generate:H:D"],
-    46: ["control:D:H control:D:G control:D:J"],
-    47: ["generate:D:H generate:D:G generate:D:J"],
-    48: ["control:G:H control:G:D control:J:H control:J:D"],
-    49: ["generate:G:H generate:G:D generate:J:H generate:J:D"],
-    50: ["control:H:G control:H:J control:D:G control:D:J"],
-    51: ["generate:H:G generate:H:J generate:D:G generate:D:J"],
-    52: ["generate:D:G generate:J:H"],
-    53: ["generate:H:J generate:G:D"],
-    54: ["control:G:D control:J:H control:H:G"],
-    55: ["control:G:H control:D:H"],
-    56: ["twilight_god_exchange"],
-    57: ["ground_other_noble_start"],
-    58: ["straddles_noble_start"],
-    59: ["branch:D:酉 ding_controls_in_course"],
-    60: ["same:G:J control:D:H"],
-    61: ["control:G:J"],
-    62: ["control:H:D"],
-    63: ["branch:D:戌 branch:G:辰"],
-    64: ["branch:D:辰 branch:J:戌"],
+EXPRESSIONS: dict[int, str] = {
+    int(k): v for k, v in _JINKOU_PATTERNS_TABLE["expressions"].items()
 }
 
 ROLES = dict(zip("HGJD", ("人元", "贵神", "将神", "地分")))
@@ -322,6 +138,139 @@ def pattern_identity(pattern_id: str) -> dict[str, Any]:
     }
 
 
+def _eval_noble_atom(
+    op: str,
+    ground: str,
+    general: str,
+    day_stem: str,
+    hour_branch: str | None,
+    is_diurnal: bool | None,
+) -> bool:
+    if op == "twilight_god_exchange":
+        day_start, day_map = guishen_mapping(day_stem, True)
+        night_start, night_map = guishen_mapping(day_stem, False)
+        twilight = (
+            True if hour_branch is None else hour_branch in ("寅", "卯", "申", "酉")
+        )
+        return (
+            twilight
+            and day_map[ground] != night_map[ground]
+            and day_start != night_start
+        )
+    if op == "ground_other_noble_start":
+        if is_diurnal is None:
+            return ground in (
+                LIUREN_GUIREN_DAY[day_stem],
+                LIUREN_GUIREN_NIGHT[day_stem],
+            )
+        other = (
+            LIUREN_GUIREN_NIGHT[day_stem] if is_diurnal else LIUREN_GUIREN_DAY[day_stem]
+        )
+        return bool(ground == other)
+    diurnal = True if is_diurnal is None else is_diurnal
+    start = (LIUREN_GUIREN_DAY if diurnal else LIUREN_GUIREN_NIGHT)[day_stem]
+    s_idx = EARTHLY_BRANCHES.index(start)
+    behind = (s_idx - EARTHLY_BRANCHES.index(ground)) % 12
+    ahead = (EARTHLY_BRANCHES.index(general) - s_idx) % 12
+    return behind in (1, 2, 3) and ahead in (1, 2, 3)
+
+
+def _eval_atom(
+    token: str,
+    by_role: dict[str, dict[str, Any]],
+    *,
+    day_stem: str,
+    day_branch: str,
+    hour_branch: str | None,
+    is_diurnal: bool | None,
+) -> bool | None:
+    op, *parts = token.split(":")
+    ground, general, human_stem = (
+        by_role["D"]["content"],
+        by_role["J"]["content"],
+        by_role["H"]["content"],
+    )
+    if op in {"control", "generate", "same"}:
+        a, b = by_role[parts[0]]["element"], by_role[parts[1]]["element"]
+        if op == "control":
+            return bool(ELEMENT_CONTROLS[a] == b)
+        return bool(ELEMENT_GENERATES[a] == b) if op == "generate" else bool(a == b)
+    if op in {"equal_branch", "clash", "combine"}:
+        a, b = by_role[parts[0]]["content"], by_role[parts[1]]["content"]
+        if op == "equal_branch":
+            return bool(a == b)
+        return (
+            bool(BRANCH_CONFLICTS[a] == b)
+            if op == "clash"
+            else bool(BRANCH_COMBINES[a] == b)
+        )
+    if op == "stem_combine":
+        b = by_role[parts[1]].get("dun_stem")
+        return None if b is None else STEM_COMBINES[by_role[parts[0]]["content"]] == b
+    if op == "trine":
+        return TRINES.get(frozenset(by_role[v]["content"] for v in "GJD")) is not None
+    if op == "trine_controls":
+        phase = TRINES.get(frozenset(by_role[v]["content"] for v in "GJD"))
+        return bool(phase and ELEMENT_CONTROLS[phase] == by_role[parts[0]]["element"])
+    if op == "three_wonders":
+        stems = [human_stem, by_role["G"].get("dun_stem"), by_role["J"].get("dun_stem")]
+        if None in stems:
+            return None
+        return set(stems) in (
+            {"甲", "戊", "庚"},
+            {"乙", "丙", "丁"},
+            {"壬", "癸", "辛"},
+        )
+    if op == "same_branches":
+        return len({by_role[v]["content"] for v in "GJD"}) == 1
+    if op == "house":
+        return ground in HOUSE_BRANCH[human_stem]
+    if op == "robbery_absent":
+        target = next(
+            v
+            for grp, v in (
+                ("申子辰", "巳"),
+                ("亥卯未", "申"),
+                ("寅午戌", "亥"),
+                ("巳酉丑", "寅"),
+            )
+            if day_branch in grp
+        )
+        return target not in [by_role[v]["content"] for v in "GJD"]
+    if op == "step":
+        return (
+            EARTHLY_BRANCHES.index(by_role[parts[1]]["content"])
+            - EARTHLY_BRANCHES.index(by_role[parts[0]]["content"])
+        ) % 12 == int(parts[2])
+    if op == "branch_set":
+        return {by_role[parts[0]]["content"], by_role[parts[1]]["content"]} == set(
+            parts[2]
+        )
+    if op == "branch":
+        return bool(by_role[parts[0]]["content"] == parts[1])
+    if op == "phase":
+        return bool(by_role[parts[0]]["element"] == parts[1])
+    if op in {"xun_kong", "si_da_kong"}:
+        return by_role[parts[0]].get(op)
+    if op in {
+        "twilight_god_exchange",
+        "ground_other_noble_start",
+        "straddles_noble_start",
+    }:
+        return _eval_noble_atom(op, ground, general, day_stem, hour_branch, is_diurnal)
+    if op == "ding_controls_in_course":
+        ding_stems = {
+            human_stem,
+            by_role["G"].get("dun_stem"),
+            by_role["J"].get("dun_stem"),
+        }
+        return "丁" in ding_stems and ELEMENT_CONTROLS["火"] in (
+            by_role["H"]["element"],
+            by_role["D"]["element"],
+        )
+    raise ValueError(f"未知课钤原子条件: {token}")
+
+
 def _evaluate_patterns(
     rows: list[dict[str, Any]],
     *,
@@ -331,124 +280,6 @@ def _evaluate_patterns(
 ) -> tuple[dict[int, bool | None], dict[str, Any]]:
     by_role = dict(zip("HGJD", rows, strict=True))
     day_stem, day_branch = day_ganzhi[0], day_ganzhi[1]
-    ground = by_role["D"]["content"]
-    general = by_role["J"]["content"]
-    human_stem = by_role["H"]["content"]
-
-    def _eval_atom(token: str) -> bool | None:
-        op, *parts = token.split(":")
-        if op in {"control", "generate", "same"}:
-            a, b = by_role[parts[0]]["element"], by_role[parts[1]]["element"]
-            if op == "control":
-                return bool(ELEMENT_CONTROLS[a] == b)
-            if op == "generate":
-                return bool(ELEMENT_GENERATES[a] == b)
-            return bool(a == b)
-        if op in {"equal_branch", "clash", "combine"}:
-            a, b = by_role[parts[0]]["content"], by_role[parts[1]]["content"]
-            if op == "equal_branch":
-                return bool(a == b)
-            if op == "clash":
-                return bool(BRANCH_CONFLICTS[a] == b)
-            return bool(BRANCH_COMBINES[a] == b)
-        if op == "stem_combine":
-            a = by_role[parts[0]]["content"]
-            b = by_role[parts[1]].get("dun_stem")
-            return None if b is None else STEM_COMBINES[a] == b
-        if op == "trine":
-            return (
-                TRINES.get(frozenset(by_role[v]["content"] for v in "GJD")) is not None
-            )
-        if op == "trine_controls":
-            phase = TRINES.get(frozenset(by_role[v]["content"] for v in "GJD"))
-            return bool(
-                phase and ELEMENT_CONTROLS[phase] == by_role[parts[0]]["element"]
-            )
-        if op == "three_wonders":
-            stems = [
-                by_role["H"]["content"],
-                by_role["G"].get("dun_stem"),
-                by_role["J"].get("dun_stem"),
-            ]
-            if None in stems:
-                return None
-            return set(stems) in (
-                {"甲", "戊", "庚"},
-                {"乙", "丙", "丁"},
-                {"壬", "癸", "辛"},
-            )
-        if op == "same_branches":
-            return len({by_role[v]["content"] for v in "GJD"}) == 1
-        if op == "house":
-            return ground in HOUSE_BRANCH[human_stem]
-        if op == "robbery_absent":
-            target = next(
-                v
-                for grp, v in (
-                    ("申子辰", "巳"),
-                    ("亥卯未", "申"),
-                    ("寅午戌", "亥"),
-                    ("巳酉丑", "寅"),
-                )
-                if day_branch in grp
-            )
-            return target not in [by_role[v]["content"] for v in "GJD"]
-        if op == "step":
-            a = EARTHLY_BRANCHES.index(by_role[parts[0]]["content"])
-            b = EARTHLY_BRANCHES.index(by_role[parts[1]]["content"])
-            return (b - a) % 12 == int(parts[2])
-        if op == "branch_set":
-            return {by_role[parts[0]]["content"], by_role[parts[1]]["content"]} == set(
-                parts[2]
-            )
-        if op == "branch":
-            return bool(by_role[parts[0]]["content"] == parts[1])
-        if op == "phase":
-            return bool(by_role[parts[0]]["element"] == parts[1])
-        if op in {"xun_kong", "si_da_kong"}:
-            return by_role[parts[0]].get(op)
-        if op == "twilight_god_exchange":
-            day_start, day_map = guishen_mapping(day_stem, True)
-            night_start, night_map = guishen_mapping(day_stem, False)
-            twilight_hour = (
-                True if hour_branch is None else hour_branch in ("寅", "卯", "申", "酉")
-            )
-            return (
-                twilight_hour
-                and day_map[ground] != night_map[ground]
-                and day_start != night_start
-            )
-        if op == "ground_other_noble_start":
-            if is_diurnal is None:
-                return ground in (
-                    LIUREN_GUIREN_DAY[day_stem],
-                    LIUREN_GUIREN_NIGHT[day_stem],
-                )
-            other = (
-                LIUREN_GUIREN_NIGHT[day_stem]
-                if is_diurnal
-                else LIUREN_GUIREN_DAY[day_stem]
-            )
-            return bool(ground == other)
-        if op == "straddles_noble_start":
-            diurnal = True if is_diurnal is None else is_diurnal
-            start = (LIUREN_GUIREN_DAY if diurnal else LIUREN_GUIREN_NIGHT)[day_stem]
-            s_idx = EARTHLY_BRANCHES.index(start)
-            behind = (s_idx - EARTHLY_BRANCHES.index(ground)) % 12
-            ahead = (EARTHLY_BRANCHES.index(general) - s_idx) % 12
-            return behind in (1, 2, 3) and ahead in (1, 2, 3)
-        if op == "ding_controls_in_course":
-            ding_stems: set[str | None] = {
-                human_stem,
-                by_role["G"].get("dun_stem"),
-                by_role["J"].get("dun_stem"),
-            }
-            return "丁" in ding_stems and (
-                ELEMENT_CONTROLS["火"] == by_role["H"]["element"]
-                or ELEMENT_CONTROLS["火"] == by_role["D"]["element"]
-            )
-        raise ValueError(f"未知课钤原子条件: {token}")
-
     outcomes: dict[int, bool | None] = {}
     for index, alternatives in EXPRESSIONS.items():
         alt_vals: list[bool | None] = []
@@ -456,7 +287,14 @@ def _evaluate_patterns(
             terms: list[bool | None] = []
             for term in alt.split():
                 expected = not term.startswith("!")
-                val = _eval_atom(term.lstrip("!"))
+                val = _eval_atom(
+                    term.lstrip("!"),
+                    by_role,
+                    day_stem=day_stem,
+                    day_branch=day_branch,
+                    hour_branch=hour_branch,
+                    is_diurnal=is_diurnal,
+                )
                 terms.append(None if val is None else (val is expected))
             alt_vals.append(
                 False if False in terms else None if None in terms else True
@@ -464,12 +302,10 @@ def _evaluate_patterns(
         outcomes[index] = (
             True if True in alt_vals else None if None in alt_vals else False
         )
-
-    extra_ctx = {
+    return outcomes, {
         "day_start": LIUREN_GUIREN_DAY[day_stem],
         "night_start": LIUREN_GUIREN_NIGHT[day_stem],
     }
-    return outcomes, extra_ctx
 
 
 def structural_patterns(
@@ -1013,10 +849,7 @@ MONTH_STAR_TARGETS = {
 }
 TIANSHE_TARGETS = ("戊寅", "甲午", "戊申", "甲子")
 YOUDU_BY_STEM = dict(zip(HEAVENLY_STEMS, "丑子寅巳申丑子寅巳申"))
-LUDU_BY_STEM = {
-    s: BRANCH_CONFLTS_VAL
-    for s, BRANCH_CONFLTS_VAL in zip(HEAVENLY_STEMS, "未午申亥寅未午申亥寅")
-}
+LUDU_BY_STEM = dict(zip(HEAVENLY_STEMS, "未午申亥寅未午申亥寅"))
 ZAISHA_BY_BRANCH = dict(zip(EARTHLY_BRANCHES, "午卯子酉午卯子酉午卯子酉"))
 
 
@@ -1032,61 +865,46 @@ def branch_stars(
     m_idx = MONTHS_ORDER.index(month_branch)
     y_idx = EARTHLY_BRANCHES.index(year_branch)
     day_stem, day_branch = day_ganzhi[0], day_ganzhi[1]
-    targets = {k: v[m_idx] for k, v in MONTH_STAR_TARGETS.items()}
-    targets["tianshe"] = TIANSHE_TARGETS[m_idx // 3]
-    targets["sangmen"] = EARTHLY_BRANCHES[(y_idx + 2) % 12]
-    targets["diaoke"] = EARTHLY_BRANCHES[(y_idx - 2) % 12]
-    targets["youdu"] = YOUDU_BY_STEM[day_stem]
-    targets["ludu"] = LUDU_BY_STEM[day_stem]
-    targets["jiesha"] = JIESHA_BY_BRANCH[day_branch]
-    targets["zaisha"] = ZAISHA_BY_BRANCH[day_branch]
-    targets["tiande"] = HEAVEN_DE[month_branch][-1]
-    targets["yuede"] = MONTH_DE[month_branch][-1]
-    targets["huagai"] = HUAGAI_BY_BRANCH[day_branch]
-    targets["taohua"] = TAOHUA_BY_BRANCH[day_branch]
-    targets["feifu"] = EARTHLY_BRANCHES[(y_idx + 4) % 12]
+    specs = (
+        ("tianxi", "天喜", "month_building", MONTH_STAR_TARGETS["tianxi"][m_idx]),
+        ("tianma", "天马", "month_building", MONTH_STAR_TARGETS["tianma"][m_idx]),
+        ("yima", "驿马", "month_building", MONTH_STAR_TARGETS["yima"][m_idx]),
+        ("sangche", "丧车", "month_building", MONTH_STAR_TARGETS["sangche"][m_idx]),
+        ("sangmen", "丧门", "year_branch", EARTHLY_BRANCHES[(y_idx + 2) % 12]),
+        ("diaoke", "吊客", "year_branch", EARTHLY_BRANCHES[(y_idx - 2) % 12]),
+        ("tianshe", "天赦", "season_and_day", TIANSHE_TARGETS[m_idx // 3]),
+        ("youdu", "游都", "day_stem", YOUDU_BY_STEM[day_stem]),
+        ("ludu", "鲁都", "day_stem", LUDU_BY_STEM[day_stem]),
+        ("jiesha", "劫煞", "day_branch", JIESHA_BY_BRANCH[day_branch]),
+        ("zaisha", "灾煞", "day_branch", ZAISHA_BY_BRANCH[day_branch]),
+        ("tiande", "天德", "month_building", HEAVEN_DE[month_branch][-1]),
+        ("yuede", "月德", "month_building", MONTH_DE[month_branch][-1]),
+        ("huagai", "华盖", "day_branch", HUAGAI_BY_BRANCH[day_branch]),
+        ("taohua", "桃花", "day_branch", TAOHUA_BY_BRANCH[day_branch]),
+        ("wugui", "五鬼", "month_building", MONTH_STAR_TARGETS["wugui"][m_idx]),
+        ("feifu", "飞符", "year_branch", EARTHLY_BRANCHES[(y_idx + 4) % 12]),
+    )
     positions = ("贵神", "将神", "地分")
-    checks = []
-    for star_id, name, category in (
-        ("tianxi", "天喜", "month_building"),
-        ("tianma", "天马", "month_building"),
-        ("yima", "驿马", "month_building"),
-        ("sangche", "丧车", "month_building"),
-        ("sangmen", "丧门", "year_branch"),
-        ("diaoke", "吊客", "year_branch"),
-        ("tianshe", "天赦", "season_and_day"),
-        ("youdu", "游都", "day_stem"),
-        ("ludu", "鲁都", "day_stem"),
-        ("jiesha", "劫煞", "day_branch"),
-        ("zaisha", "灾煞", "day_branch"),
-        ("tiande", "天德", "month_building"),
-        ("yuede", "月德", "month_building"),
-        ("huagai", "华盖", "day_branch"),
-        ("taohua", "桃花", "day_branch"),
-        ("wugui", "五鬼", "month_building"),
-        ("feifu", "飞符", "year_branch"),
-    ):
-        day_target = star_id == "tianshe"
-        target = targets[star_id]
-        checks.append(
-            {
-                "id": star_id,
-                "name": name,
-                "category": category,
-                "target_kind": "day_ganzhi" if day_target else "branch",
-                "target": target,
-                "matched_positions": (
-                    []
-                    if day_target
-                    else [
-                        p
-                        for p in positions
-                        if input_branches[JINKOU_STAR_POSITION_TO_KEY[p]] == target
-                    ]
-                ),
-                "matched_day": day_ganzhi == target if day_target else None,
-            }
-        )
+    checks = [
+        {
+            "id": star_id,
+            "name": name,
+            "category": category,
+            "target_kind": "day_ganzhi" if star_id == "tianshe" else "branch",
+            "target": target,
+            "matched_positions": (
+                []
+                if star_id == "tianshe"
+                else [
+                    p
+                    for p in positions
+                    if input_branches[JINKOU_STAR_POSITION_TO_KEY[p]] == target
+                ]
+            ),
+            "matched_day": day_ganzhi == target if star_id == "tianshe" else None,
+        }
+        for star_id, name, category, target in specs
+    ]
     return {
         "ruleset_id": "jinkou_jingben_branch_stars_v1",
         "year_branch": year_branch,

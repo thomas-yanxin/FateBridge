@@ -1,0 +1,352 @@
+[
+  {
+    "item_id": 1,
+    "domain": "extraversion",
+    "keying": 1,
+    "text": "Am the life of the party.",
+    "gloss_zh": "在聚会中能活跃气氛。"
+  },
+  {
+    "item_id": 2,
+    "domain": "agreeableness",
+    "keying": -1,
+    "text": "Feel little concern for others.",
+    "gloss_zh": "对他人较少关心。"
+  },
+  {
+    "item_id": 3,
+    "domain": "conscientiousness",
+    "keying": 1,
+    "text": "Am always prepared.",
+    "gloss_zh": "总是事先做好准备。"
+  },
+  {
+    "item_id": 4,
+    "domain": "emotional_stability",
+    "keying": -1,
+    "text": "Get stressed out easily.",
+    "gloss_zh": "容易感到压力。"
+  },
+  {
+    "item_id": 5,
+    "domain": "intellect",
+    "keying": 1,
+    "text": "Have a rich vocabulary.",
+    "gloss_zh": "词汇量丰富。"
+  },
+  {
+    "item_id": 6,
+    "domain": "extraversion",
+    "keying": -1,
+    "text": "Don't talk a lot.",
+    "gloss_zh": "话不多。"
+  },
+  {
+    "item_id": 7,
+    "domain": "agreeableness",
+    "keying": 1,
+    "text": "Am interested in people.",
+    "gloss_zh": "对他人感兴趣。"
+  },
+  {
+    "item_id": 8,
+    "domain": "conscientiousness",
+    "keying": -1,
+    "text": "Leave my belongings around.",
+    "gloss_zh": "东西随手乱放。"
+  },
+  {
+    "item_id": 9,
+    "domain": "emotional_stability",
+    "keying": 1,
+    "text": "Am relaxed most of the time.",
+    "gloss_zh": "大多数时候都很放松。"
+  },
+  {
+    "item_id": 10,
+    "domain": "intellect",
+    "keying": -1,
+    "text": "Have difficulty understanding abstract ideas.",
+    "gloss_zh": "理解抽象概念有困难。"
+  },
+  {
+    "item_id": 11,
+    "domain": "extraversion",
+    "keying": 1,
+    "text": "Feel comfortable around people.",
+    "gloss_zh": "在人群中感到自在。"
+  },
+  {
+    "item_id": 12,
+    "domain": "agreeableness",
+    "keying": -1,
+    "text": "Insult people.",
+    "gloss_zh": "会冒犯或侮辱他人。"
+  },
+  {
+    "item_id": 13,
+    "domain": "conscientiousness",
+    "keying": 1,
+    "text": "Pay attention to details.",
+    "gloss_zh": "注重细节。"
+  },
+  {
+    "item_id": 14,
+    "domain": "emotional_stability",
+    "keying": -1,
+    "text": "Worry about things.",
+    "gloss_zh": "常常忧虑事情。"
+  },
+  {
+    "item_id": 15,
+    "domain": "intellect",
+    "keying": 1,
+    "text": "Have a vivid imagination.",
+    "gloss_zh": "想象力丰富生动。"
+  },
+  {
+    "item_id": 16,
+    "domain": "extraversion",
+    "keying": -1,
+    "text": "Keep in the background.",
+    "gloss_zh": "习惯退居幕后。"
+  },
+  {
+    "item_id": 17,
+    "domain": "agreeableness",
+    "keying": 1,
+    "text": "Sympathize with others' feelings.",
+    "gloss_zh": "能体察并同情他人感受。"
+  },
+  {
+    "item_id": 18,
+    "domain": "conscientiousness",
+    "keying": -1,
+    "text": "Make a mess of things.",
+    "gloss_zh": "常把事情弄得一团糟。"
+  },
+  {
+    "item_id": 19,
+    "domain": "emotional_stability",
+    "keying": 1,
+    "text": "Seldom feel blue.",
+    "gloss_zh": "很少感到忧郁。"
+  },
+  {
+    "item_id": 20,
+    "domain": "intellect",
+    "keying": -1,
+    "text": "Am not interested in abstract ideas.",
+    "gloss_zh": "对抽象概念不感兴趣。"
+  },
+  {
+    "item_id": 21,
+    "domain": "extraversion",
+    "keying": 1,
+    "text": "Start conversations.",
+    "gloss_zh": "会主动开启对话。"
+  },
+  {
+    "item_id": 22,
+    "domain": "agreeableness",
+    "keying": -1,
+    "text": "Am not interested in other people's problems.",
+    "gloss_zh": "对他人的困扰不感兴趣。"
+  },
+  {
+    "item_id": 23,
+    "domain": "conscientiousness",
+    "keying": 1,
+    "text": "Get chores done right away.",
+    "gloss_zh": "琐事会立刻动手做完。"
+  },
+  {
+    "item_id": 24,
+    "domain": "emotional_stability",
+    "keying": -1,
+    "text": "Am easily disturbed.",
+    "gloss_zh": "容易心神不宁。"
+  },
+  {
+    "item_id": 25,
+    "domain": "intellect",
+    "keying": 1,
+    "text": "Have excellent ideas.",
+    "gloss_zh": "常有很好的点子。"
+  },
+  {
+    "item_id": 26,
+    "domain": "extraversion",
+    "keying": -1,
+    "text": "Have little to say.",
+    "gloss_zh": "没什么话可说。"
+  },
+  {
+    "item_id": 27,
+    "domain": "agreeableness",
+    "keying": 1,
+    "text": "Have a soft heart.",
+    "gloss_zh": "心肠柔软、富有恻隐之心。"
+  },
+  {
+    "item_id": 28,
+    "domain": "conscientiousness",
+    "keying": -1,
+    "text": "Often forget to put things back in their proper place.",
+    "gloss_zh": "常忘记把东西放回原位。"
+  },
+  {
+    "item_id": 29,
+    "domain": "emotional_stability",
+    "keying": -1,
+    "text": "Get upset easily.",
+    "gloss_zh": "容易心烦或沮丧。"
+  },
+  {
+    "item_id": 30,
+    "domain": "intellect",
+    "keying": -1,
+    "text": "Do not have a good imagination.",
+    "gloss_zh": "缺乏良好的想象力。"
+  },
+  {
+    "item_id": 31,
+    "domain": "extraversion",
+    "keying": 1,
+    "text": "Talk to a lot of different people at parties.",
+    "gloss_zh": "在聚会上会和许多不同的人交谈。"
+  },
+  {
+    "item_id": 32,
+    "domain": "agreeableness",
+    "keying": -1,
+    "text": "Am not really interested in others.",
+    "gloss_zh": "对他人其实不太感兴趣。"
+  },
+  {
+    "item_id": 33,
+    "domain": "conscientiousness",
+    "keying": 1,
+    "text": "Like order.",
+    "gloss_zh": "喜欢有条理、讲求秩序。"
+  },
+  {
+    "item_id": 34,
+    "domain": "emotional_stability",
+    "keying": -1,
+    "text": "Change my mood a lot.",
+    "gloss_zh": "情绪起伏很大。"
+  },
+  {
+    "item_id": 35,
+    "domain": "intellect",
+    "keying": 1,
+    "text": "Am quick to understand things.",
+    "gloss_zh": "理解事物很快。"
+  },
+  {
+    "item_id": 36,
+    "domain": "extraversion",
+    "keying": -1,
+    "text": "Don't like to draw attention to myself.",
+    "gloss_zh": "不喜欢引人注意。"
+  },
+  {
+    "item_id": 37,
+    "domain": "agreeableness",
+    "keying": 1,
+    "text": "Take time out for others.",
+    "gloss_zh": "愿意花时间照顾或帮助他人。"
+  },
+  {
+    "item_id": 38,
+    "domain": "conscientiousness",
+    "keying": -1,
+    "text": "Shirk my duties.",
+    "gloss_zh": "会逃避自己的职责。"
+  },
+  {
+    "item_id": 39,
+    "domain": "emotional_stability",
+    "keying": -1,
+    "text": "Have frequent mood swings.",
+    "gloss_zh": "经常出现情绪波动。"
+  },
+  {
+    "item_id": 40,
+    "domain": "intellect",
+    "keying": 1,
+    "text": "Use difficult words.",
+    "gloss_zh": "会使用较生僻或高深的词汇。"
+  },
+  {
+    "item_id": 41,
+    "domain": "extraversion",
+    "keying": 1,
+    "text": "Don't mind being the center of attention.",
+    "gloss_zh": "不介意成为众人关注的焦点。"
+  },
+  {
+    "item_id": 42,
+    "domain": "agreeableness",
+    "keying": 1,
+    "text": "Feel others' emotions.",
+    "gloss_zh": "能感受到他人的情绪。"
+  },
+  {
+    "item_id": 43,
+    "domain": "conscientiousness",
+    "keying": 1,
+    "text": "Follow a schedule.",
+    "gloss_zh": "按计划表或日程行事。"
+  },
+  {
+    "item_id": 44,
+    "domain": "emotional_stability",
+    "keying": -1,
+    "text": "Get irritated easily.",
+    "gloss_zh": "容易烦躁或生气。"
+  },
+  {
+    "item_id": 45,
+    "domain": "intellect",
+    "keying": 1,
+    "text": "Spend time reflecting on things.",
+    "gloss_zh": "会花时间反思事物。"
+  },
+  {
+    "item_id": 46,
+    "domain": "extraversion",
+    "keying": -1,
+    "text": "Am quiet around strangers.",
+    "gloss_zh": "在陌生人面前比较沉默。"
+  },
+  {
+    "item_id": 47,
+    "domain": "agreeableness",
+    "keying": 1,
+    "text": "Make people feel at ease.",
+    "gloss_zh": "能让人感到轻松自在。"
+  },
+  {
+    "item_id": 48,
+    "domain": "conscientiousness",
+    "keying": 1,
+    "text": "Am exacting in my work.",
+    "gloss_zh": "做事严谨、对自己要求高。"
+  },
+  {
+    "item_id": 49,
+    "domain": "emotional_stability",
+    "keying": -1,
+    "text": "Often feel blue.",
+    "gloss_zh": "经常感到忧郁低落。"
+  },
+  {
+    "item_id": 50,
+    "domain": "intellect",
+    "keying": 1,
+    "text": "Am full of ideas.",
+    "gloss_zh": "点子很多、思维活跃。"
+  }
+]

@@ -9,9 +9,9 @@ from datetime import datetime
 
 import pytest
 
-from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.almanac import (
     build_calendar_context,
     get_lunar_context,
@@ -31,6 +31,7 @@ from fatebridge.core.bazi.relations import (
 )
 from fatebridge.core.bazi.shensha import build_shensha_profile, timing_shensha
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
+from fatebridge.core.bazi.timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.services.bazi import calculate_bazi_birth
 from fatebridge.services.bazi_timing import calculate_comprehensive_timing
@@ -40,7 +41,6 @@ from fatebridge.services.timing_periods import (
     calculate_liushi_analysis,
     calculate_liuyue_analysis,
 )
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.birth_input import PersonInfo
 
 SPECS = {spec.name: spec for spec in all_catalog()}

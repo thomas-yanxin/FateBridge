@@ -453,6 +453,67 @@ def source_date_reference(
     }
 
 
+def _heshen_for(ruler_branch: str) -> str:
+    return BRANCHES[(1 - BRANCHES.index(ruler_branch)) % 12]
+
+
+def _clock_basis(seed: MetaphysicsSeed) -> str:
+    return "local_apparent_solar" if seed.applied_true_solar else "civil_wall_clock"
+
+
+def _make_ruleset(
+    ruleset_id: str,
+    classical_author: str,
+    source_title: str,
+    time_granularity: str,
+) -> dict[str, object]:
+    return {
+        "id": ruleset_id,
+        "version": "2.0.0",
+        "author": "FateBridge contributors",
+        "classical_author": classical_author,
+        "source_title": source_title,
+        "time_granularity": time_granularity,
+        "classical_conformance": "implemented",
+        "classical_acceptance_passed": True,
+    }
+
+
+def _populate_board_meta(
+    board: TaiyiBoard,
+    *,
+    style_label: str,
+    accumulation_label: str,
+    rotation: str,
+    life_method: str,
+    calendar_rules: dict[str, Any],
+    ruleset: dict[str, object],
+    calculation_scope: str,
+    solar_anchors: dict[str, dict[str, object]] | None = None,
+    non_year: bool = False,
+) -> None:
+    board["style_label"] = style_label
+    board["accumulation_label"] = accumulation_label
+    board["rotation"] = rotation
+    board["life_method"] = life_method
+    if solar_anchors is not None:
+        board["solar_anchors"] = solar_anchors
+        board["solar_anchor_scope"] = SOLAR_ANCHOR_SCOPE
+    board["calendar_rules"] = calendar_rules
+    board["ruleset"] = ruleset
+    board["interpretation_scope"] = {
+        "calculation": calculation_scope,
+        "gender_used": False,
+    }
+    if non_year:
+        board["long_cycles"] = {
+            "status": "not_computed_for_selected_mode",
+            "time_granularity": "year",
+        }
+        board["long_cycle_summary"] = {"status": "not_computed_for_selected_mode"}
+        board["extra_palace_marks"] = []
+
+
 def yearly_core(
     year: int,
     *,
@@ -522,25 +583,21 @@ def build_year_board(
         calendar_rules["civil_lunar_calendar"] = civil_lunar_evidence(
             lunar, instant.date()
         )
-    board["style_label"] = "太乙金镜式经·年计"
-    board["accumulation_label"] = f"年计积年数：{core['accumulation']}"
-    board["rotation"] = "顺布"
-    board["life_method"] = "年计"
-    board["calendar_rules"] = calendar_rules
-    board["ruleset"] = {
-        "id": YEAR_RULESET_ID,
-        "version": "2.0.0",
-        "author": "FateBridge contributors",
-        "classical_author": "唐·王希明",
-        "source_title": "太乙金镜式经（四库全书本）",
-        "time_granularity": "year",
-        "classical_conformance": "implemented",
-        "classical_acceptance_passed": True,
-    }
-    board["interpretation_scope"] = {
-        "calculation": "年计太乙、二目、计神、主客算、四将及三门五将",
-        "gender_used": False,
-    }
+    _populate_board_meta(
+        board,
+        style_label="太乙金镜式经·年计",
+        accumulation_label=f"年计积年数：{core['accumulation']}",
+        rotation="顺布",
+        life_method="年计",
+        calendar_rules=calendar_rules,
+        ruleset=_make_ruleset(
+            YEAR_RULESET_ID,
+            "唐·王希明",
+            "太乙金镜式经（四库全书本）",
+            "year",
+        ),
+        calculation_scope="年计太乙、二目、计神、主客算、四将及三门五将",
+    )
     board["calendar_summary"] = calendar_summary(board)
     attach_long_cycles(board, year)
     attach_gate_board(board, "year", year)
@@ -581,56 +638,41 @@ def build_day_board(
     )
     core["ruler_branch"] = ruler
     core["ruler_label"] = "日支"
-    core["heshen"] = BRANCHES[(1 - BRANCHES.index(ruler)) % 12]
+    core["heshen"] = _heshen_for(ruler)
     board = assemble_board(core, calculation_mode="day")
-    clock_basis = (
-        "local_apparent_solar" if seed.applied_true_solar else "civil_wall_clock"
-    )
+    clock_basis = _clock_basis(seed)
     solar_anchors: dict[str, dict[str, object]] = {
         "boundary": anchor.as_dict(),
         "winter_origin": winter.as_dict(),
     }
-    board["style_label"] = style_label
-    board["accumulation_label"] = f"日计积日：{count}"
-    board["rotation"] = "逆布" if yin else "顺布"
-    board["life_method"] = "日计"
-    board["solar_anchors"] = solar_anchors
-    board["solar_anchor_scope"] = SOLAR_ANCHOR_SCOPE
-    board["calendar_rules"] = {
-        "input_calendar": "proleptic_gregorian",
-        "calculation_mode": "day",
-        "day_profile": profile,
-        "day_origin": origin,
-        "civil_datetime": instant.isoformat(),
-        "timezone": seed.timezone,
-        "anchor_name": anchor.name,
-        "anchor_utc": anchor.calendar.utc.isoformat(),
-        "anchor_provider": anchor.resolution_provider,
-        "counter": count,
-        "palace_day_number": (count - 1) % 3 + 1,
-        "clock_basis": clock_basis,
-        "target_clock": target_clock.isoformat(),
-    }
-    board["ruleset"] = {
-        "id": profile,
-        "version": "2.0.0",
-        "author": "FateBridge contributors",
-        "classical_author": classical_author,
-        "source_title": source_title,
-        "time_granularity": "selected_clock_day",
-        "classical_conformance": "implemented",
-        "classical_acceptance_passed": True,
-    }
-    board["interpretation_scope"] = {
-        "calculation": "日计阴阳局、二目、计神、主客算及四将、三门五将",
-        "gender_used": False,
-    }
-    board["long_cycles"] = {
-        "status": "not_computed_for_selected_mode",
-        "time_granularity": "year",
-    }
-    board["long_cycle_summary"] = {"status": "not_computed_for_selected_mode"}
-    board["extra_palace_marks"] = []
+    _populate_board_meta(
+        board,
+        style_label=style_label,
+        accumulation_label=f"日计积日：{count}",
+        rotation="逆布" if yin else "顺布",
+        life_method="日计",
+        solar_anchors=solar_anchors,
+        calendar_rules={
+            "input_calendar": "proleptic_gregorian",
+            "calculation_mode": "day",
+            "day_profile": profile,
+            "day_origin": origin,
+            "civil_datetime": instant.isoformat(),
+            "timezone": seed.timezone,
+            "anchor_name": anchor.name,
+            "anchor_utc": anchor.calendar.utc.isoformat(),
+            "anchor_provider": anchor.resolution_provider,
+            "counter": count,
+            "palace_day_number": (count - 1) % 3 + 1,
+            "clock_basis": clock_basis,
+            "target_clock": target_clock.isoformat(),
+        },
+        ruleset=_make_ruleset(
+            profile, classical_author, source_title, "selected_clock_day"
+        ),
+        calculation_scope="日计阴阳局、二目、计神、主客算及四将、三门五将",
+        non_year=True,
+    )
     board["ten_jing"] = key_ten_jing(count, yin)
     board["winter_origin_selection"] = winter_origin_selection(
         origin, solar_anchors["winter_origin"], clock_basis
@@ -638,6 +680,105 @@ def build_day_board(
     attach_gate_board(board, "day")
     board["calendar_summary"] = calendar_summary(board)
     return board
+
+
+def _period_mode_meta(
+    mode: str, *, is_key_month: bool, is_key_hour: bool
+) -> tuple[str, str, str]:
+    if mode == "month":
+        return (
+            KEY_MONTH_PROFILE if is_key_month else DEFAULT_MONTH_PROFILE,
+            "月计",
+            "solar_month",
+        )
+    if mode == "minute":
+        return ("taiyi_ke_minute_v1", "刻家太乙（分计）", "quarter_hour")
+    return (
+        KEY_HOUR_PROFILE if is_key_hour else DEFAULT_HOUR_PROFILE,
+        "时计",
+        "double_hour",
+    )
+
+
+def _month_period_frame(instant: datetime, month_profile: str | None) -> PeriodFrame:
+    term = previous_solar_term(instant, JIE_ORDER)
+    month_offset = JIE_ORDER.index(term.name)
+    cycle_year = term.calendar.utc.date_parts[0] - int(term.name != "大雪")
+    origin = (
+        key_month_origin(cycle_year, month_offset)
+        if month_profile == KEY_MONTH_PROFILE
+        else jinjing_month_origin(cycle_year, month_offset)
+    )
+    return {
+        "accumulation": origin["accumulation"],
+        "yin": False,
+        "ruler_branch": BRANCHES[month_offset],
+        "anchor": term,
+        "cycle_year": cycle_year,
+        "month_offset": month_offset,
+        "month_origin": origin,
+    }
+
+
+def _solstice_period_frame(
+    seed: MetaphysicsSeed,
+    instant: datetime,
+    mode: str,
+    hour_profile: str | None,
+) -> PeriodFrame:
+    term = previous_solar_term(instant, ("冬至", "夏至"))
+    anchor_clock = nominal_clock_label(term.calendar, seed)
+    target_clock = nominal_clock_label(instant, seed)
+    yin = term.name == "夏至"
+    if mode == "hour" and hour_profile == KEY_HOUR_PROFILE:
+        winter = previous_solar_term(instant, ("冬至",))
+        origin = key_hour_origin(
+            nominal_clock_label(winter.calendar, seed), target_clock
+        )
+        origin.update(
+            winter_anchor_utc=winter.calendar.utc.isoformat(),
+            winter_anchor_provider=winter.resolution_provider,
+        )
+        return {
+            "accumulation": origin["accumulation"],
+            "yin": yin,
+            "ruler_branch": BRANCHES[double_hour_slot(target_clock) % 12],
+            "anchor": term,
+            "anchor_clock": anchor_clock,
+            "target_clock": target_clock,
+            "hour_origin": origin,
+            "winter_anchor": winter,
+        }
+    hour_slot, ke_in_hour = double_hour_ke_slot(target_clock)
+    anchor_slot, anchor_ke_in_hour = double_hour_ke_slot(anchor_clock)
+    hour_accum = hour_slot - anchor_slot + 1
+    if hour_accum < 1:
+        raise ValueError("太乙时/分计的时钟序列早于所选至点")
+    if mode == "hour":
+        return {
+            "accumulation": hour_accum,
+            "yin": yin,
+            "ruler_branch": BRANCHES[hour_slot % 12],
+            "anchor": term,
+            "anchor_clock": anchor_clock,
+            "target_clock": target_clock,
+        }
+    if mode == "minute":
+        minute_accum = (
+            (hour_slot * 8 + ke_in_hour) - (anchor_slot * 8 + anchor_ke_in_hour) + 1
+        )
+        if minute_accum < 1:
+            raise ValueError("太乙分计的时钟序列早于所选至点")
+        return {
+            "accumulation": minute_accum,
+            "yin": yin,
+            "ruler_branch": BRANCHES[hour_slot % 12],
+            "anchor": term,
+            "anchor_clock": anchor_clock,
+            "target_clock": target_clock,
+            "ke_index": ke_in_hour + 1,
+        }
+    raise ValueError("period_frame仅支持month/hour/minute")
 
 
 def period_frame(
@@ -656,85 +797,9 @@ def period_frame(
         raise ValueError("hour_profile仅用于hour，须选择已发布时计配置")
     instant = localize_datetime(seed.input_datetime, seed.timezone)
     validate_seed_civil_clock(seed)
-
     if mode == "month":
-        term = previous_solar_term(instant, JIE_ORDER)
-        month_offset = JIE_ORDER.index(term.name)
-        cycle_year = (
-            term.calendar.utc.date_parts[0]
-            if term.name == "大雪"
-            else term.calendar.utc.date_parts[0] - int(term.name == "小寒")
-        )
-        if term.name not in ("大雪", "小寒"):
-            cycle_year -= 1
-        origin = (
-            key_month_origin(cycle_year, month_offset)
-            if month_profile == KEY_MONTH_PROFILE
-            else jinjing_month_origin(cycle_year, month_offset)
-        )
-        return {
-            "accumulation": origin["accumulation"],
-            "yin": False,
-            "ruler_branch": BRANCHES[month_offset],
-            "anchor": term,
-            "cycle_year": cycle_year,
-            "month_offset": month_offset,
-            "month_origin": origin,
-        }
-
-    term = previous_solar_term(instant, ("冬至", "夏至"))
-    anchor_clock = nominal_clock_label(term.calendar, seed)
-    target_clock = nominal_clock_label(instant, seed)
-    if mode == "hour" and hour_profile == KEY_HOUR_PROFILE:
-        winter = previous_solar_term(instant, ("冬至",))
-        origin = key_hour_origin(
-            nominal_clock_label(winter.calendar, seed), target_clock
-        )
-        origin.update(
-            winter_anchor_utc=winter.calendar.utc.isoformat(),
-            winter_anchor_provider=winter.resolution_provider,
-        )
-        return {
-            "accumulation": origin["accumulation"],
-            "yin": term.name == "夏至",
-            "ruler_branch": BRANCHES[double_hour_slot(target_clock) % 12],
-            "anchor": term,
-            "anchor_clock": anchor_clock,
-            "target_clock": target_clock,
-            "hour_origin": origin,
-            "winter_anchor": winter,
-        }
-
-    hour_slot, ke_in_hour = double_hour_ke_slot(target_clock)
-    anchor_slot, anchor_ke_in_hour = double_hour_ke_slot(anchor_clock)
-    hour_accum = hour_slot - anchor_slot + 1
-    if hour_accum < 1:
-        raise ValueError("太乙时/分计的时钟序列早于所选至点")
-    if mode == "hour":
-        return {
-            "accumulation": hour_accum,
-            "yin": term.name == "夏至",
-            "ruler_branch": BRANCHES[hour_slot % 12],
-            "anchor": term,
-            "anchor_clock": anchor_clock,
-            "target_clock": target_clock,
-        }
-    if mode == "minute":
-        minute_accum = (
-            (hour_slot * 8 + ke_in_hour) - (anchor_slot * 8 + anchor_ke_in_hour) + 1
-        )
-        if minute_accum < 1:
-            raise ValueError("太乙分计的时钟序列早于所选至点")
-        return {
-            "accumulation": minute_accum,
-            "yin": term.name == "夏至",
-            "ruler_branch": BRANCHES[hour_slot % 12],
-            "anchor": term,
-            "anchor_clock": anchor_clock,
-            "target_clock": target_clock,
-            "ke_index": ke_in_hour + 1,
-        }
-    raise ValueError("period_frame仅支持month/hour/minute")
+        return _month_period_frame(instant, month_profile)
+    return _solstice_period_frame(seed, instant, mode, hour_profile)
 
 
 def build_period_board(
@@ -751,9 +816,7 @@ def build_period_board(
     frame = period_frame(seed, mode, hour_profile, month_profile)
     is_key_month = mode == "month" and month_profile == KEY_MONTH_PROFILE
     is_key_hour = mode == "hour" and hour_profile == KEY_HOUR_PROFILE
-    clock_basis = (
-        "local_apparent_solar" if seed.applied_true_solar else "civil_wall_clock"
-    )
+    clock_basis = _clock_basis(seed)
     core = cyclic_core(
         frame["accumulation"],
         yin=frame["yin"],
@@ -765,23 +828,12 @@ def build_period_board(
     core["ruler_label"] = (
         "月建" if mode == "month" else ("时支（刻家）" if mode == "minute" else "时支")
     )
-    core["heshen"] = BRANCHES[(1 - BRANCHES.index(ruler)) % 12]
+    core["heshen"] = _heshen_for(ruler)
     board = assemble_board(core, calculation_mode=mode)
     term = frame["anchor"]
-
-    if mode == "month":
-        profile = KEY_MONTH_PROFILE if is_key_month else DEFAULT_MONTH_PROFILE
-        label = "月计"
-        granularity = "solar_month"
-    elif mode == "minute":
-        profile = "taiyi_ke_minute_v1"
-        label = "刻家太乙（分计）"
-        granularity = "quarter_hour"
-    else:
-        profile = KEY_HOUR_PROFILE if is_key_hour else DEFAULT_HOUR_PROFILE
-        label = "时计"
-        granularity = "double_hour"
-
+    profile, label, granularity = _period_mode_meta(
+        mode, is_key_month=is_key_month, is_key_hour=is_key_hour
+    )
     calendar: dict[str, Any] = {
         "calculation_mode": mode,
         "civil_datetime": instant.isoformat(),
@@ -821,37 +873,24 @@ def build_period_board(
     solar_anchors: dict[str, dict[str, object]] = {"boundary": term.as_dict()}
     if "winter_anchor" in frame:
         solar_anchors["winter_origin"] = frame["winter_anchor"].as_dict()
-    board["style_label"] = f"太乙·{label}"
-    board["accumulation_label"] = f"{label}积数：{frame['accumulation']}"
-    board["rotation"] = "逆布" if frame["yin"] else "顺布"
-    board["life_method"] = label
-    board["solar_anchors"] = solar_anchors
-    board["solar_anchor_scope"] = SOLAR_ANCHOR_SCOPE
-    board["calendar_rules"] = calendar
-    board["ruleset"] = {
-        "id": profile,
-        "version": "2.0.0",
-        "author": "FateBridge contributors",
-        "classical_author": (
-            "太乙金钥匙续集" if (is_key_month or is_key_hour) else "唐·王希明"
+    is_key = is_key_month or is_key_hour
+    _populate_board_meta(
+        board,
+        style_label=f"太乙·{label}",
+        accumulation_label=f"{label}积数：{frame['accumulation']}",
+        rotation="逆布" if frame["yin"] else "顺布",
+        life_method=label,
+        solar_anchors=solar_anchors,
+        calendar_rules=calendar,
+        ruleset=_make_ruleset(
+            profile,
+            "太乙金钥匙续集" if is_key else "唐·王希明",
+            "太乙金钥匙续集" if is_key else "太乙金镜式经",
+            granularity,
         ),
-        "source_title": (
-            "太乙金钥匙续集" if (is_key_month or is_key_hour) else "太乙金镜式经"
-        ),
-        "time_granularity": granularity,
-        "classical_conformance": "implemented",
-        "classical_acceptance_passed": True,
-    }
-    board["interpretation_scope"] = {
-        "calculation": f"{label}太乙阴阳局及三门五将",
-        "gender_used": False,
-    }
-    board["long_cycles"] = {
-        "status": "not_computed_for_selected_mode",
-        "time_granularity": "year",
-    }
-    board["long_cycle_summary"] = {"status": "not_computed_for_selected_mode"}
-    board["extra_palace_marks"] = []
+        calculation_scope=f"{label}太乙阴阳局及三门五将",
+        non_year=True,
+    )
     if is_key_hour:
         board["winter_origin_selection"] = winter_origin_selection(
             frame["hour_origin"], solar_anchors["winter_origin"], clock_basis

@@ -190,63 +190,63 @@ def _ensure_shared_hooks_registered() -> None:
 
 def _import_raw_module_specs(module_name: str) -> Sequence[ToolSpec]:
     if module_name == "astrology":
-        from fatebridge.services.catalog.astrology import SPECS
+        from fatebridge.application.catalog.astrology import SPECS
 
         return SPECS
     if module_name == "bazi":
-        from fatebridge.services.catalog.bazi import SPECS
+        from fatebridge.application.catalog.bazi import SPECS
 
         return SPECS
     if module_name == "compatibility":
-        from fatebridge.services.catalog.compatibility import SPECS
+        from fatebridge.application.catalog.compatibility import SPECS
 
         return SPECS
     if module_name == "divination":
-        from fatebridge.services.catalog.divination import SPECS
+        from fatebridge.application.catalog.divination import SPECS
 
         return SPECS
     if module_name == "fengshui":
-        from fatebridge.services.catalog.fengshui import SPECS
+        from fatebridge.application.catalog.fengshui import SPECS
 
         return SPECS
     if module_name == "life_numerology":
-        from fatebridge.services.catalog.life_numerology import SPECS
+        from fatebridge.application.catalog.life_numerology import SPECS
 
         return SPECS
     if module_name == "mayan":
-        from fatebridge.services.catalog.mayan import SPECS
+        from fatebridge.application.catalog.mayan import SPECS
 
         return SPECS
     if module_name == "psychometrics":
-        from fatebridge.services.catalog.psychometrics import SPECS
+        from fatebridge.application.catalog.psychometrics import SPECS
 
         return SPECS
     if module_name == "reference":
-        from fatebridge.services.catalog.reference import SPECS
+        from fatebridge.application.catalog.reference import SPECS
 
         return SPECS
     if module_name == "sanshi":
-        from fatebridge.services.catalog.sanshi import SPECS
+        from fatebridge.application.catalog.sanshi import SPECS
 
         return SPECS
     if module_name == "timing":
-        from fatebridge.services.catalog.timing import SPECS
+        from fatebridge.application.catalog.timing import SPECS
 
         return SPECS
     if module_name == "western_events":
-        from fatebridge.services.catalog.western_events import SPECS
+        from fatebridge.application.catalog.western_events import SPECS
 
         return SPECS
     if module_name == "western_timing":
-        from fatebridge.services.catalog.western_timing import SPECS
+        from fatebridge.application.catalog.western_timing import SPECS
 
         return SPECS
     if module_name == "xiangxue":
-        from fatebridge.services.catalog.xiangxue import SPECS
+        from fatebridge.application.catalog.xiangxue import SPECS
 
         return SPECS
     if module_name == "ziwei":
-        from fatebridge.services.catalog.ziwei import SPECS
+        from fatebridge.application.catalog.ziwei import SPECS
 
         return SPECS
     raise ValueError(f"Unknown catalog module: {module_name!r}")

@@ -7,15 +7,11 @@ from typing import Any, Literal, cast
 
 from dateutil.tz import resolve_imaginary
 
-from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.almanac import (
-    BAZI_MONTH_START_TERMS,
     build_calendar_context,
     get_jieqi_year_grid,
-    get_solar_terms_for_year,
     localize_datetime,
 )
-from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.policies import (
     ChangshengSchool,
     DutyProfile,
@@ -23,12 +19,8 @@ from fatebridge.core.bazi.policies import (
     ZiHourPolicy,
 )
 from fatebridge.core.bazi.timing import TimingAnalysis
-from fatebridge.core.requests.bazi_timing import (
-    DayunAnalysisRequest,
-    LiunianAnalysisRequest,
-    LiuriAnalysisRequest,
-)
-from fatebridge.core.solar_time import calculate_solar_time_adjustment
+from fatebridge.core.bazi.timing_effects import BaziTimingEffectsAnalysis
+from fatebridge.core.requests.bazi_timing import DayunAnalysisRequest
 from fatebridge.core.time_window import TimeWindow, filter_intervals, overlaps_window
 from fatebridge.services._eastern_window import (
     apply_candidate_clock,
@@ -36,7 +28,10 @@ from fatebridge.services._eastern_window import (
     resolve_eastern_birth_time_window,
     window_counts,
 )
+from fatebridge.services._window_runner import evaluate_candidates
 from fatebridge.services.birth_context import (
+    _collect_birth_day_jie_terms,
+    _compute_solar_or_civil_four_pillars,
     _window_civil_probes,
     apply_civil_utc8_lunar_calendar,
     build_birth_computation_context,
@@ -48,19 +43,11 @@ from fatebridge.services.timing_clock import (
     resolve_analysis_moment,
 )
 from fatebridge.services.timing_periods import (
-    _daily_timeline_entry,
-    _yearly_timeline_entry,
-)
-from fatebridge.services.timing_periods import (
-    calculate_liunian_analysis as _base_liunian_analysis,
-)
-from fatebridge.services.timing_periods import (
-    calculate_liuri_analysis as _base_liuri_analysis,
-)
-from fatebridge.services.timing_periods import (
+    calculate_liunian_analysis,
+    calculate_liuri_analysis,
     calculate_liushi_analysis,
     calculate_liuyue_analysis,
-    day_bounds,
+    format_period_layer_summary,
 )
 from fatebridge.services.timing_state import (
     build_bazi_person_info,
@@ -68,6 +55,7 @@ from fatebridge.services.timing_state import (
     calculate_analysis_age,
     enrich_jieqi_timeline,
     format_dayun_section,
+    redact_dayun_onset_fields,
     resolve_local_window_bounds,
     serialize_element_effects,
     window_dayun_probes,
@@ -75,6 +63,7 @@ from fatebridge.services.timing_state import (
 from fatebridge.services.timing_uncertainty import (
     DayunBoundaryRange,
     analyze_birth_time_range,
+    build_dayun_boundary_ranges,
 )
 from fatebridge.utils.birth_input import PersonInfo, canonical_gender
 from fatebridge.utils.civil_clock import local_interval_preimages
@@ -97,6 +86,69 @@ __all__ = [
     "calculate_liushi_analysis",
     "calculate_liuyue_analysis",
 ]
+
+
+def _validate_age_date_exclusivity(
+    analysis_age: int | None,
+    analysis_year: int | None,
+    analysis_month: int | None,
+    analysis_day: int | None,
+    analysis_hour: int | None,
+    analysis_minute: int | None,
+) -> None:
+    date_parts = (
+        analysis_year,
+        analysis_month,
+        analysis_day,
+        analysis_hour,
+        analysis_minute,
+    )
+    if analysis_age is not None and any(part is not None for part in date_parts):
+        raise ParameterError(
+            "analysis_age年龄参考不能与analysis_*分析日期同时使用",
+            [
+                {
+                    "path": "analysis_age",
+                    "code": "mutually_exclusive",
+                    "constraints": {
+                        "conflicts_with": [
+                            "analysis_year",
+                            "analysis_month",
+                            "analysis_day",
+                            "analysis_hour",
+                            "analysis_minute",
+                        ]
+                    },
+                }
+            ],
+        )
+
+
+def _compute_onset_interval(
+    boundary_ranges: list[DayunBoundaryRange],
+) -> dict[str, str] | None:
+    p1_ranges = [r for r in boundary_ranges if r["period"] == 1]
+    if not p1_ranges:
+        return None
+    return {
+        "earliest_start_at": min(
+            (parse_iso_datetime(r["earliest_start_at"]) for r in p1_ranges),
+            key=utc_ordering_key,
+        ).isoformat(),
+        "latest_start_at": max(
+            (parse_iso_datetime(r["latest_start_at"]) for r in p1_ranges),
+            key=utc_ordering_key,
+        ).isoformat(),
+    }
+
+
+def _null_out_dayun_timeline(items: object) -> None:
+    if isinstance(items, list):
+        for item in items:
+            if isinstance(item, dict):
+                item["start"] = None
+                item["end"] = None
+                item["age_range"] = None
 
 
 def _collect_dayun_boundary_ranges_for_instants(
@@ -122,28 +174,17 @@ def _collect_dayun_boundary_ranges_for_instants(
     ends: dict[tuple[Literal["forward", "backward"], int, str], list[datetime]] = {}
     directions: set[Literal["forward", "backward"]] = set()
     timeline_sigs: set[tuple[str, tuple[tuple[int, str], ...]]] = set()
+    use_tst = bool(person.use_true_solar_time)
 
     for sample_dt in ordered_samples:
-        if bool(person.use_true_solar_time) and longitude is not None:
-            adj = calculate_solar_time_adjustment(
-                sample_dt, timezone_name, longitude, strategy=solar_time_strategy
-            )
-            solar_naive = sample_dt.replace(tzinfo=None) + timedelta(
-                minutes=adj["total_correction_minutes"]
-            )
-            pillars = BaZiCalendar.get_four_pillars(
-                solar_naive,
-                timezone_name=timezone_name,
-                civil_datetime=sample_dt,
-                zi_hour_policy=zi_hour_policy,
-            )
-        else:
-            pillars = BaZiCalendar.get_four_pillars(
-                sample_dt,
-                timezone_name=timezone_name,
-                civil_datetime=sample_dt,
-                zi_hour_policy=zi_hour_policy,
-            )
+        pillars = _compute_solar_or_civil_four_pillars(
+            sample_dt,
+            timezone_name,
+            zi_hour_policy=zi_hour_policy,
+            longitude=longitude,
+            use_true_solar_time=use_tst,
+            solar_time_strategy=solar_time_strategy,
+        )
         res = TimingAnalysis.resolve_dayun_start(
             sample_dt, person.gender, timezone_name
         )
@@ -168,26 +209,7 @@ def _collect_dayun_boundary_ranges_for_instants(
             )
         timeline_sigs.add((direction, tuple(sig_periods)))
 
-    ranges: list[DayunBoundaryRange] = [
-        {
-            "direction": key[0],
-            "period": key[1],
-            "pillar": key[2],
-            "earliest_start_at": localize_datetime(
-                min(values, key=utc_ordering_key), timezone_name
-            ).isoformat(),
-            "latest_start_at": localize_datetime(
-                max(values, key=utc_ordering_key), timezone_name
-            ).isoformat(),
-            "earliest_end_at": localize_datetime(
-                min(ends[key], key=utc_ordering_key), timezone_name
-            ).isoformat(),
-            "latest_end_at": localize_datetime(
-                max(ends[key], key=utc_ordering_key), timezone_name
-            ).isoformat(),
-        }
-        for key, values in starts.items()
-    ]
+    ranges = build_dayun_boundary_ranges(starts, ends, timezone_name)
     return (
         ranges,
         [dt.isoformat() for dt in ordered_samples],
@@ -206,8 +228,8 @@ def _window_shichen_timing_candidates(
     duty_profile: DutyProfile,
 ) -> list[dict[str, object]]:
     gender_known = canonical_gender(person.gender) in {"male", "female"}
-    out: list[dict[str, object]] = []
-    for cand in win_cands:
+
+    def _eval_one(cand: dict[str, object]) -> dict[str, object]:
         cand_person = apply_candidate_clock(
             person, cand, fallback_offset=person.birth_utc_offset
         )
@@ -234,15 +256,196 @@ def _window_shichen_timing_candidates(
             )
             dayun_direction = "forward" if dayun_res.forward_direction else "backward"
             first_dayun = str(dayun_tl["periods"][0]["pillar"])
-        out.append(
-            {
-                **candidate_clock_fields(cand),
-                "hour_pillar": pillars["hour"],
-                "dayun_direction": dayun_direction,
-                "first_dayun": first_dayun,
-            }
+        return {
+            "hour_pillar": pillars["hour"],
+            "dayun_direction": dayun_direction,
+            "first_dayun": first_dayun,
+        }
+
+    return evaluate_candidates(
+        win_cands, _eval_one, attach_clock=candidate_clock_fields
+    )
+
+
+def _handle_single_shichen_window_timing(
+    person: PersonInfo,
+    cand: dict[str, object],
+    start_hm: str,
+    end_hm: str,
+    *,
+    scope: str,
+    analysis_year: int | None,
+    analysis_month: int | None,
+    analysis_age: int | None,
+    analysis_day: int | None,
+    analysis_hour: int | None,
+    analysis_minute: int | None,
+    window_start: str | None,
+    window_end: str | None,
+    birth_time_uncertainty_minutes: int | None,
+    max_age_years: int | None,
+    max_age_explicit: bool,
+    year_boundary_policy: YearBoundaryPolicy,
+    zi_hour_policy: ZiHourPolicy,
+    changsheng_school: ChangshengSchool,
+    duty_profile: DutyProfile,
+) -> dict[str, object]:
+    resolved_person = apply_candidate_clock(
+        person, cand, fallback_offset=person.birth_utc_offset
+    )
+    res = calculate_bazi_timing_unified(
+        resolved_person,
+        scope=scope,
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_age=analysis_age,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        window_start=window_start,
+        window_end=window_end,
+        birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+        max_age_years=max_age_years,
+        max_age_explicit=max_age_explicit,
+        year_boundary_policy=year_boundary_policy,
+        zi_hour_policy=zi_hour_policy,
+        changsheng_school=changsheng_school,
+        duty_profile=duty_profile,
+        _window_bounds=(
+            (start_hm, end_hm) if scope == "monthly" and start_hm != end_hm else None
+        ),
+    )
+    win_info: dict[str, object] = {
+        "window": [start_hm, end_hm],
+        "shichen_count": 1,
+        "resolved_shichen": cand["shichen"],
+        "slot_id": cand["slot_id"],
+        "time_range": cand["time_range"],
+    }
+    if (
+        scope in {"comprehensive", "luck_cycles", "monthly"}
+        and start_hm != end_hm
+        and canonical_gender(person.gender) in {"male", "female"}
+    ):
+        bctx = build_birth_computation_context(
+            resolved_person,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+            window_bounds=(start_hm, end_hm),
         )
-    return out
+        nbt = bctx.normalized_birth_time
+        b_date = nbt.input_datetime.date()
+        ep_dts = window_dayun_probes(bctx) or []
+        boundary_ranges, sampled_instants, sampled_dirs, timeline_varies, _ = (
+            _collect_dayun_boundary_ranges_for_instants(
+                resolved_person,
+                instants=ep_dts,
+                timezone_name=nbt.timezone,
+                zi_hour_policy=zi_hour_policy,
+                longitude=nbt.longitude,
+                solar_time_strategy=nbt.solar_time_strategy or "apparent",
+            )
+        )
+        onset_interval = _compute_onset_interval(boundary_ranges)
+        unavail_win = [
+            "dayun_exact_onset_hour",
+            "dayun.start",
+            "dayun.end",
+            "dayun.child_limit",
+            "dayun.start_age_precise",
+        ]
+        if len(sampled_dirs) > 1:
+            unavail_win.append("dayun.direction")
+
+        if scope in {"comprehensive", "luck_cycles"}:
+            eval_moment: datetime | None = None
+            if analysis_age is None:
+                eval_res = resolve_analysis_moment(
+                    "dayun_analysis" if scope == "luck_cycles" else "timing_analysis",
+                    nbt.timezone,
+                    analysis_year=analysis_year,
+                    analysis_month=analysis_month,
+                    analysis_day=analysis_day,
+                    analysis_hour=analysis_hour,
+                    analysis_minute=analysis_minute,
+                    year_boundary_policy=year_boundary_policy,
+                )
+                eval_moment = eval_res.moment
+                eval_age = calculate_analysis_age(nbt.input_datetime, eval_moment)
+            else:
+                eval_age = analysis_age
+            win_dayun_res = BaziTimingEffectsAnalysis.analyze_dayun_effects(
+                bctx.birth_pillars,
+                nbt.input_datetime,
+                resolved_person.gender,
+                eval_age,
+                timezone_name=nbt.timezone,
+                original_element_counts=bctx.original_element_counts,
+                analysis_moment=eval_moment,
+                boundary_sensitive_pillars=None,
+                candidate_pillars=None,
+                probe_instants=ep_dts,
+                use_true_solar_time=bool(resolved_person.use_true_solar_time),
+                longitude=nbt.longitude,
+                solar_time_strategy=nbt.solar_time_strategy or "apparent",
+                zi_hour_policy=zi_hour_policy,
+            )
+            dayun_d = format_dayun_section(
+                win_dayun_res,
+                include_element_effects=False,
+                include_timing_context=True,
+                include_first_start_at=False,
+            )
+            dayun_d["onset_interval"] = onset_interval
+            if dayun_d.get("status") == "dayun_boundary_uncertain":
+                dayun_d["onset_window"] = onset_interval
+                dayun_d["current_dayun"] = None
+            redact_dayun_onset_fields(dayun_d, redact_first_dayun=True)
+            if len(sampled_dirs) > 1:
+                dayun_d["direction"] = None
+            if dayun_d.get("current_dayun") is None:
+                unavail_win.append("dayun.current_dayun")
+            dayun_d["timing_context"] = {
+                "selection_basis": (win_dayun_res.get("timing_context") or {}).get(
+                    "selection_basis"
+                ),
+                "birth_time_unknown": False,
+                "onset_interval": onset_interval,
+                "sampled_instants": sampled_instants,
+            }
+            res["dayun"] = dayun_d
+            if scope == "luck_cycles":
+                res["dayun_boundary_ranges"] = boundary_ranges
+                if timeline_varies:
+                    res.pop("dayun_timeline", None)
+                    unavail_win.append("dayun_timeline")
+                else:
+                    _null_out_dayun_timeline(res.get("dayun_timeline"))
+        if isinstance(res.get("person_info"), dict):
+            pinfo = dict(cast(dict[str, object], res["person_info"]))
+            pinfo["birth_datetime"] = (
+                f"{b_date.year:04d}年{b_date.month:02d}月{b_date.day:02d}日 ({start_hm}-{end_hm})"
+            )
+            res["person_info"] = pinfo
+        res["status"] = "partial"
+        res["unavailable_fields"] = unavail_win
+        res["coverage"] = {
+            "mode": "birth_time_window",
+            "window": [start_hm, end_hm],
+            "shichen_count": 1,
+            "resolved_shichen": cand["shichen"],
+        }
+    else:
+        if res.get("status") != "partial":
+            res["status"] = "complete"
+        res["coverage"] = {
+            "mode": "birth_time_window",
+            "window": [start_hm, end_hm],
+            "shichen_count": 1,
+        }
+    res["birth_time_window"] = win_info
+    return res
 
 
 def calculate_bazi_timing_unified(
@@ -278,12 +481,11 @@ def calculate_bazi_timing_unified(
         )
         win_cands = win_res.candidates
         if win_res.is_single_invariant:
-            cand = win_cands[0]
-            resolved_person = apply_candidate_clock(
-                person, cand, fallback_offset=person.birth_utc_offset
-            )
-            res = calculate_bazi_timing_unified(
-                resolved_person,
+            return _handle_single_shichen_window_timing(
+                person,
+                win_cands[0],
+                start_hm,
+                end_hm,
                 scope=scope,
                 analysis_year=analysis_year,
                 analysis_month=analysis_month,
@@ -300,185 +502,7 @@ def calculate_bazi_timing_unified(
                 zi_hour_policy=zi_hour_policy,
                 changsheng_school=changsheng_school,
                 duty_profile=duty_profile,
-                _window_bounds=(
-                    (start_hm, end_hm)
-                    if scope == "monthly" and start_hm != end_hm
-                    else None
-                ),
             )
-            win_info: dict[str, object] = {
-                "window": [start_hm, end_hm],
-                "shichen_count": 1,
-                "resolved_shichen": cand["shichen"],
-                "slot_id": cand["slot_id"],
-                "time_range": cand["time_range"],
-            }
-            if (
-                scope in {"comprehensive", "luck_cycles", "monthly"}
-                and start_hm != end_hm
-                and canonical_gender(person.gender) in {"male", "female"}
-            ):
-                bctx = build_birth_computation_context(
-                    resolved_person,
-                    zi_hour_policy=zi_hour_policy,
-                    changsheng_school=changsheng_school,
-                    duty_profile=duty_profile,
-                    window_bounds=(start_hm, end_hm),
-                )
-                nbt = bctx.normalized_birth_time
-                b_date = nbt.input_datetime.date()
-                ep_dts = window_dayun_probes(bctx) or []
-                boundary_ranges, sampled_instants, sampled_dirs, timeline_varies, _ = (
-                    _collect_dayun_boundary_ranges_for_instants(
-                        resolved_person,
-                        instants=ep_dts,
-                        timezone_name=nbt.timezone,
-                        zi_hour_policy=zi_hour_policy,
-                        longitude=nbt.longitude,
-                        solar_time_strategy=nbt.solar_time_strategy or "apparent",
-                    )
-                )
-                p1_ranges = [r for r in boundary_ranges if r["period"] == 1]
-                onset_interval: dict[str, str] | None = None
-                if p1_ranges:
-                    onset_interval = {
-                        "earliest_start_at": min(
-                            (
-                                parse_iso_datetime(r["earliest_start_at"])
-                                for r in p1_ranges
-                            ),
-                            key=utc_ordering_key,
-                        ).isoformat(),
-                        "latest_start_at": max(
-                            (
-                                parse_iso_datetime(r["latest_start_at"])
-                                for r in p1_ranges
-                            ),
-                            key=utc_ordering_key,
-                        ).isoformat(),
-                    }
-                unavail_win = [
-                    "dayun_exact_onset_hour",
-                    "dayun.start",
-                    "dayun.end",
-                    "dayun.child_limit",
-                    "dayun.start_age_precise",
-                ]
-                if len(sampled_dirs) > 1:
-                    unavail_win.append("dayun.direction")
-
-                if scope in {"comprehensive", "luck_cycles"}:
-                    eval_moment: datetime | None = None
-                    eval_age: int
-                    if analysis_age is None:
-                        eval_res = resolve_analysis_moment(
-                            (
-                                "dayun_analysis"
-                                if scope == "luck_cycles"
-                                else "timing_analysis"
-                            ),
-                            nbt.timezone,
-                            analysis_year=analysis_year,
-                            analysis_month=analysis_month,
-                            analysis_day=analysis_day,
-                            analysis_hour=analysis_hour,
-                            analysis_minute=analysis_minute,
-                            year_boundary_policy=year_boundary_policy,
-                        )
-                        eval_moment = eval_res.moment
-                        eval_age = calculate_analysis_age(
-                            nbt.input_datetime, eval_moment
-                        )
-                    else:
-                        eval_age = analysis_age
-                    win_dayun_res = BaziTimingEffectsAnalysis.analyze_dayun_effects(
-                        bctx.birth_pillars,
-                        nbt.input_datetime,
-                        resolved_person.gender,
-                        eval_age,
-                        timezone_name=nbt.timezone,
-                        original_element_counts=bctx.original_element_counts,
-                        analysis_moment=eval_moment,
-                        boundary_sensitive_pillars=None,
-                        candidate_pillars=None,
-                        probe_instants=ep_dts,
-                        use_true_solar_time=bool(resolved_person.use_true_solar_time),
-                        longitude=nbt.longitude,
-                        solar_time_strategy=nbt.solar_time_strategy or "apparent",
-                        zi_hour_policy=zi_hour_policy,
-                    )
-                    dayun_d = format_dayun_section(
-                        win_dayun_res,
-                        include_element_effects=False,
-                        include_timing_context=True,
-                        include_first_start_at=False,
-                    )
-                    dayun_d["onset_interval"] = onset_interval
-                    if dayun_d.get("status") == "dayun_boundary_uncertain":
-                        dayun_d["onset_window"] = onset_interval
-                        dayun_d["current_dayun"] = None
-                    dayun_d["start"] = None
-                    dayun_d["end"] = None
-                    dayun_d["start_age_precise"] = None
-                    dayun_d["start_age_unrounded"] = None
-                    dayun_d["child_limit"] = None
-                    dayun_d["dayun_age"] = None
-                    dayun_d["years_in_period"] = None
-                    dayun_d.pop("first_start_at", None)
-                    if isinstance(dayun_d.get("first_dayun"), dict):
-                        fd = dict(dayun_d["first_dayun"])
-                        fd["start"] = None
-                        fd["end"] = None
-                        fd["age_range"] = None
-                        dayun_d["first_dayun"] = fd
-                    if len(sampled_dirs) > 1:
-                        dayun_d["direction"] = None
-                    if dayun_d.get("current_dayun") is None:
-                        unavail_win.append("dayun.current_dayun")
-                    dayun_d["timing_context"] = {
-                        "selection_basis": (
-                            win_dayun_res.get("timing_context") or {}
-                        ).get("selection_basis"),
-                        "birth_time_unknown": False,
-                        "onset_interval": onset_interval,
-                        "sampled_instants": sampled_instants,
-                    }
-                    res["dayun"] = dayun_d
-                    if scope == "luck_cycles":
-                        res["dayun_boundary_ranges"] = boundary_ranges
-                        if timeline_varies:
-                            res.pop("dayun_timeline", None)
-                            unavail_win.append("dayun_timeline")
-                        elif isinstance(res.get("dayun_timeline"), list):
-                            for item in cast(list[object], res["dayun_timeline"]):
-                                if isinstance(item, dict):
-                                    item["start"] = None
-                                    item["end"] = None
-                                    item["age_range"] = None
-                if isinstance(res.get("person_info"), dict):
-                    pinfo = dict(cast(dict[str, object], res["person_info"]))
-                    pinfo["birth_datetime"] = (
-                        f"{b_date.year:04d}年{b_date.month:02d}月{b_date.day:02d}日 ({start_hm}-{end_hm})"
-                    )
-                    res["person_info"] = pinfo
-                res["status"] = "partial"
-                res["unavailable_fields"] = unavail_win
-                res["coverage"] = {
-                    "mode": "birth_time_window",
-                    "window": [start_hm, end_hm],
-                    "shichen_count": 1,
-                    "resolved_shichen": cand["shichen"],
-                }
-            else:
-                if res.get("status") != "partial":
-                    res["status"] = "complete"
-                res["coverage"] = {
-                    "mode": "birth_time_window",
-                    "window": [start_hm, end_hm],
-                    "shichen_count": 1,
-                }
-            res["birth_time_window"] = win_info
-            return res
 
         unknown_person = person.model_copy(
             update={
@@ -488,7 +512,6 @@ def calculate_bazi_timing_unified(
                 "birth_time_unknown": True,
             }
         )
-        window_bounds_arg = (start_hm, end_hm)
         res = calculate_bazi_timing_unified(
             unknown_person,
             scope=scope,
@@ -507,17 +530,15 @@ def calculate_bazi_timing_unified(
             zi_hour_policy=zi_hour_policy,
             changsheng_school=changsheng_school,
             duty_profile=duty_profile,
-            _window_bounds=window_bounds_arg,
+            _window_bounds=(start_hm, end_hm),
         )
+        counts = window_counts(win_cands)
         res["status"] = "partial"
-        res["birth_time_window"] = {
-            "window": [start_hm, end_hm],
-            **window_counts(win_cands),
-        }
+        res["birth_time_window"] = {"window": [start_hm, end_hm], **counts}
         cov = dict(cast(dict[str, object], res.get("coverage") or {}))
         cov["mode"] = "birth_time_window"
         cov["window"] = [start_hm, end_hm]
-        cov.update(window_counts(win_cands))
+        cov.update(counts)
         res["coverage"] = cov
         res["birth_time_window_candidates"] = _window_shichen_timing_candidates(
             person,
@@ -645,32 +666,14 @@ def calculate_comprehensive_timing(
     window_bounds: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     """综合时运分析：大运（或起运前小运+童限）、流年、流月、流日、流时及完整干支交互。"""
-    date_parts = (
+    _validate_age_date_exclusivity(
+        analysis_age,
         analysis_year,
         analysis_month,
         analysis_day,
         analysis_hour,
         analysis_minute,
     )
-    if analysis_age is not None and any(part is not None for part in date_parts):
-        raise ParameterError(
-            "analysis_age年龄参考不能与analysis_*分析日期同时使用",
-            [
-                {
-                    "path": "analysis_age",
-                    "code": "mutually_exclusive",
-                    "constraints": {
-                        "conflicts_with": [
-                            "analysis_year",
-                            "analysis_month",
-                            "analysis_day",
-                            "analysis_hour",
-                            "analysis_minute",
-                        ]
-                    },
-                }
-            ],
-        )
 
     birth_context = build_birth_computation_context(
         person,
@@ -833,52 +836,20 @@ def calculate_comprehensive_timing(
     }
 
     liuyue_analysis = timing_result["liuyue_analysis"]
-    liuyue_info = liuyue_analysis["liuyue_info"]
-    liuyue_detailed = liuyue_analysis["detailed_analysis"]
-    result["liuyue"] = {
-        "pillar": liuyue_info["pillar"],
-        "stem": liuyue_info["stem"],
-        "branch": liuyue_info["branch"],
-        "element": liuyue_info["element"],
-        "nayin": liuyue_info["nayin"],
-        "stem_ten_god": liuyue_detailed["shishen_analysis"]["stem_relation"],
-        "hidden_stems": liuyue_detailed["shishen_analysis"]["hidden_stems"],
-        "natal_relations": liuyue_detailed["natal_relations"],
-        "shensha": liuyue_detailed["shensha"],
-    }
-
+    result["liuyue"] = format_period_layer_summary(
+        liuyue_analysis["liuyue_info"], liuyue_analysis["detailed_analysis"]
+    )
     liuri_analysis = timing_result["liuri_analysis"]
-    liuri_info = liuri_analysis["liuri_info"]
-    liuri_detailed = liuri_analysis["detailed_analysis"]
-    result["liuri"] = {
-        "pillar": liuri_info["pillar"],
-        "stem": liuri_info["stem"],
-        "branch": liuri_info["branch"],
-        "element": liuri_info["element"],
-        "nayin": liuri_info["nayin"],
-        "weekday": liuri_info["weekday"],
-        "stem_ten_god": liuri_detailed["shishen_analysis"]["stem_relation"],
-        "hidden_stems": liuri_detailed["shishen_analysis"]["hidden_stems"],
-        "natal_relations": liuri_detailed["natal_relations"],
-        "shensha": liuri_detailed["shensha"],
-    }
-
+    result["liuri"] = format_period_layer_summary(
+        liuri_analysis["liuri_info"], liuri_analysis["detailed_analysis"], "weekday"
+    )
     liushi_analysis = timing_result["liushi_analysis"]
-    liushi_info = liushi_analysis["liushi_info"]
-    liushi_detailed = liushi_analysis["detailed_analysis"]
-    result["liushi"] = {
-        "pillar": liushi_info["pillar"],
-        "stem": liushi_info["stem"],
-        "branch": liushi_info["branch"],
-        "element": liushi_info["element"],
-        "nayin": liushi_info["nayin"],
-        "hour": liushi_info["hour"],
-        "shichen": liushi_info["shichen"],
-        "stem_ten_god": liushi_detailed["shishen_analysis"]["stem_relation"],
-        "hidden_stems": liushi_detailed["shishen_analysis"]["hidden_stems"],
-        "natal_relations": liushi_detailed["natal_relations"],
-        "shensha": liushi_detailed["shensha"],
-    }
+    result["liushi"] = format_period_layer_summary(
+        liushi_analysis["liushi_info"],
+        liushi_analysis["detailed_analysis"],
+        "hour",
+        "shichen",
+    )
 
     result["combined_effects"] = (
         serialize_element_effects(timing_result["combined_effects"])
@@ -922,12 +893,7 @@ def _unknown_hour_dayun_boundary_ranges(
     list[str],
 ]:
     """Sample civil-day or window boundaries (and intra-span jie crossings) for Dayun bounds."""
-    all_jie: list[datetime] = []
-    for term in get_solar_terms_for_year(birth_date_obj.year, timezone_name):
-        if not term.has_defined_local_clock:
-            continue
-        if term.moment.date() == birth_date_obj and term.name in BAZI_MONTH_START_TERMS:
-            all_jie.append(term.moment)
+    all_jie, _ = _collect_birth_day_jie_terms(birth_date_obj, timezone_name)
 
     if window_bounds is not None:
         ordered_samples, _, _, _ = _window_civil_probes(
@@ -1033,33 +999,13 @@ def _redact_unknown_hour_dayun_section(
             window_bounds=window_bounds,
         )
     )
-    period1_ranges = [r for r in boundary_ranges if r["period"] == 1]
-    onset_interval: dict[str, str] | None = None
-    if period1_ranges:
-        earliest_start = min(
-            (parse_iso_datetime(r["earliest_start_at"]) for r in period1_ranges),
-            key=utc_ordering_key,
-        )
-        latest_start = max(
-            (parse_iso_datetime(r["latest_start_at"]) for r in period1_ranges),
-            key=utc_ordering_key,
-        )
-        onset_interval = {
-            "earliest_start_at": earliest_start.isoformat(),
-            "latest_start_at": latest_start.isoformat(),
-        }
+    onset_interval = _compute_onset_interval(boundary_ranges)
+    if onset_interval is not None:
         dayun_section["onset_interval"] = onset_interval
         if dayun_section.get("status") == "dayun_boundary_uncertain":
             dayun_section["onset_window"] = onset_interval
 
-    dayun_section["start"] = None
-    dayun_section["end"] = None
-    dayun_section["start_age_precise"] = None
-    dayun_section["start_age_unrounded"] = None
-    dayun_section["child_limit"] = None
-    dayun_section["dayun_age"] = None
-    dayun_section["years_in_period"] = None
-    dayun_section.pop("first_start_at", None)
+    redact_dayun_onset_fields(dayun_section)
     if len(sampled_dirs) > 1:
         dayun_section["direction"] = None
 
@@ -1119,33 +1065,14 @@ def calculate_dayun_analysis(
         window_bounds=window_bounds,
     )
     normalized_birth_time = birth_context.normalized_birth_time
-
-    date_parts = (
+    _validate_age_date_exclusivity(
+        analysis_age,
         analysis_year,
         analysis_month,
         analysis_day,
         analysis_hour,
         analysis_minute,
     )
-    if analysis_age is not None and any(part is not None for part in date_parts):
-        raise ParameterError(
-            "analysis_age年龄参考不能与analysis_*分析日期同时使用",
-            [
-                {
-                    "path": "analysis_age",
-                    "code": "mutually_exclusive",
-                    "constraints": {
-                        "conflicts_with": [
-                            "analysis_year",
-                            "analysis_month",
-                            "analysis_day",
-                            "analysis_hour",
-                            "analysis_minute",
-                        ]
-                    },
-                }
-            ],
-        )
     analysis_moment = None
     analysis_reference: AnalysisClockReference = age_only_reference()
     if analysis_age is None:
@@ -1291,11 +1218,8 @@ def calculate_dayun_analysis(
         if timeline_varies:
             unavailable_fields.append("dayun_timeline")
             result.pop("dayun_timeline", None)
-        elif isinstance(result.get("dayun_timeline"), list):
-            for item in result["dayun_timeline"]:
-                item["start"] = None
-                item["end"] = None
-                item["age_range"] = None
+        else:
+            _null_out_dayun_timeline(result.get("dayun_timeline"))
         if "element_effects" not in result:
             unavailable_fields.append("element_effects")
 
@@ -1342,403 +1266,6 @@ def calculate_dayun_analysis(
             zi_hour_policy=zi_hour_policy,
         )
     result["analysis_context"] = analysis_reference
-    return result
-
-
-def calculate_liunian_analysis(
-    person: PersonInfo,
-    analysis_year: int | None = None,
-    analysis_month: int | None = None,
-    analysis_day: int | None = None,
-    analysis_hour: int | None = None,
-    analysis_minute: int | None = None,
-    *,
-    window_start: str | None = None,
-    window_end: str | None = None,
-    year_boundary_policy: YearBoundaryPolicy = "lichun",
-    zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
-    changsheng_school: ChangshengSchool = "fire_earth_same_palace",
-    duty_profile: DutyProfile = "sanming",
-    window_bounds: tuple[str, str] | None = None,
-) -> dict[str, object]:
-    """流年专项分析：包含年柱干支、十神、纳音、与命局完整刑冲合害破暗合及流年神煞。"""
-    if not bool(getattr(person, "birth_time_unknown", False)):
-        return _base_liunian_analysis(
-            person,
-            analysis_year=analysis_year,
-            analysis_month=analysis_month,
-            analysis_day=analysis_day,
-            analysis_hour=analysis_hour,
-            analysis_minute=analysis_minute,
-            window_start=window_start,
-            window_end=window_end,
-            year_boundary_policy=year_boundary_policy,
-            zi_hour_policy=zi_hour_policy,
-            changsheng_school=changsheng_school,
-            duty_profile=duty_profile,
-        )
-
-    birth_context = build_birth_computation_context(
-        person,
-        zi_hour_policy=zi_hour_policy,
-        changsheng_school=changsheng_school,
-        duty_profile=duty_profile,
-        window_bounds=window_bounds,
-    )
-    normalized_birth_time = birth_context.normalized_birth_time
-    timezone_name = normalized_birth_time.timezone
-    resolution = resolve_analysis_moment(
-        "liunian_analysis",
-        timezone_name,
-        analysis_year=analysis_year,
-        analysis_month=analysis_month,
-        analysis_day=analysis_day,
-        analysis_hour=analysis_hour,
-        analysis_minute=analysis_minute,
-        year_boundary_policy=year_boundary_policy,
-    )
-    analysis_date = resolution.moment
-    target_year = analysis_date.year
-    year_only = resolution.reference["provided_fields"] == ["analysis_year"]
-    sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
-    candidate_pillars = birth_context.candidate_three_pillars or None
-
-    liunian_result = BaziTimingEffectsAnalysis.analyze_liunian_effects(
-        birth_context.birth_pillars,
-        target_year,
-        original_element_counts=birth_context.original_element_counts,
-        moment=None if year_only else analysis_date,
-        timezone_name=timezone_name,
-        year_boundary_policy=year_boundary_policy,
-        boundary_sensitive_pillars=sensitive_pillars,
-        candidate_pillars=candidate_pillars,
-    )
-    liunian_info = liunian_result["liunian_info"]
-    element_effects = liunian_result["element_effects"]
-    unavailable_fields = ["hour_pillar", "hour_pillar_interactions"]
-    if liunian_info.get("stem_ten_god") is None:
-        unavailable_fields.append("liunian.stem_ten_god")
-
-    coverage = dict(
-        birth_context.coverage
-        or build_unknown_hour_coverage(
-            normalized_birth_time.input_datetime.date(),
-            timezone_name,
-            mode="three_pillars_hour_unknown",
-            omitted_components=[
-                "hour_pillar",
-                "hour_pillar_interactions",
-                "dayun_exact_onset_hour",
-            ],
-            zi_hour_policy=zi_hour_policy,
-            longitude=normalized_birth_time.longitude,
-            use_true_solar_time=bool(person.use_true_solar_time),
-            solar_time_strategy=(
-                normalized_birth_time.solar_time_strategy or "apparent"
-            ),
-        )
-    )
-    omitted = list(coverage.get("omitted_components") or [])
-    if "hour_pillar_interactions" not in omitted:
-        omitted.append("hour_pillar_interactions")
-    coverage["omitted_components"] = omitted
-
-    if sensitive_pillars:
-        for pos in sensitive_pillars:
-            if f"{pos}_pillar" not in unavailable_fields:
-                unavailable_fields.append(f"{pos}_pillar")
-        for extra in ("element_distribution", "element_effects"):
-            if extra not in unavailable_fields:
-                unavailable_fields.append(extra)
-
-    result: dict[str, object] = {
-        "status": "partial",
-        "analysis_type": "bazi_yearly_timing",
-        "person_info": build_bazi_person_info(birth_context),
-        "element_distribution": (
-            None
-            if sensitive_pillars
-            else birth_context.element_analysis["element_distribution"]
-        ),
-        "calendar_context": birth_context.birth_calendar_context,
-        "coverage": coverage,
-        "unavailable_fields": unavailable_fields,
-        "liunian": liunian_info,
-        "element_effects": (
-            None if sensitive_pillars else serialize_element_effects(element_effects)
-        ),
-        "analysis_context": resolution.reference,
-    }
-
-    def _year_bounds(
-        yr: int, yr_result: dict[str, object]
-    ) -> tuple[datetime, datetime]:
-        if year_boundary_policy == "gregorian":
-            return (
-                localize_datetime(datetime(yr, 1, 1, 0, 0, 0), timezone_name),
-                localize_datetime(
-                    datetime(yr, 12, 31, 23, 59, 59, 999999), timezone_name
-                ),
-            )
-        liunian_dict = yr_result["liunian_info"]
-        assert isinstance(liunian_dict, dict)
-        syw = liunian_dict["solar_year_window"]
-        assert isinstance(syw, dict)
-        return (
-            parse_iso_datetime(str(syw["start_lichun"])),
-            parse_iso_datetime(str(syw["end_lichun"])) - timedelta(microseconds=1),
-        )
-
-    if window_start is not None or window_end is not None:
-        ws_local, we_local = resolve_local_window_bounds(
-            window_start,
-            window_end,
-            timezone_name,
-            default_span=timedelta(days=3652),
-            policy=LiunianAnalysisRequest.window_policy,
-        )
-        ws_utc = ws_local.astimezone(timezone.utc)
-        we_utc = we_local.astimezone(timezone.utc)
-        yearly_timeline: list[dict[str, object]] = []
-        for yr in range(ws_local.year - 1, we_local.year + 2):
-            yr_result = BaziTimingEffectsAnalysis.analyze_liunian_effects(
-                birth_context.birth_pillars,
-                yr,
-                original_element_counts=birth_context.original_element_counts,
-                timezone_name=timezone_name,
-                year_boundary_policy=year_boundary_policy,
-                boundary_sensitive_pillars=sensitive_pillars,
-                candidate_pillars=candidate_pillars,
-            )
-            win_start, win_end = _year_bounds(yr, yr_result)
-            if overlaps_window(win_start, win_end, ws_utc, we_utc):
-                yearly_timeline.append(
-                    _yearly_timeline_entry(
-                        len(yearly_timeline) + 1,
-                        win_start,
-                        win_end,
-                        yr_result,
-                        sensitive=bool(sensitive_pillars),
-                    )
-                )
-        result["yearly_timeline"] = yearly_timeline
-    return result
-
-
-def _build_unknown_hour_liuri_payload(
-    liuri_result: dict[str, object],
-) -> dict[str, object]:
-    liuri_info = liuri_result["liuri_info"]
-    detailed = liuri_result["detailed_analysis"]
-    assert isinstance(liuri_info, dict) and isinstance(detailed, dict)
-    shishen = detailed["shishen_analysis"]
-    assert isinstance(shishen, dict)
-    payload: dict[str, object] = {
-        "pillar": liuri_info["pillar"],
-        "stem": liuri_info["stem"],
-        "branch": liuri_info["branch"],
-        "element": liuri_info["element"],
-        "nayin": liuri_info["nayin"],
-        "weekday": liuri_info["weekday"],
-        "zi_hour_policy": liuri_info["zi_hour_policy"],
-        "late_zi_rollover_applied": liuri_info["late_zi_rollover_applied"],
-        "stem_ten_god": shishen["stem_relation"],
-        "hidden_stems": shishen["hidden_stems"],
-        "natal_relations": detailed["natal_relations"],
-        "shensha": detailed["shensha"],
-    }
-    for key in ("status", "boundary_sensitive_pillars"):
-        if key in detailed:
-            payload[key] = detailed[key]
-    for key in ("ten_god_status", "ten_god_candidates"):
-        if key in shishen:
-            payload[key] = shishen[key]
-    return payload
-
-
-def calculate_liuri_analysis(
-    person: PersonInfo,
-    analysis_year: int | None = None,
-    analysis_month: int | None = None,
-    analysis_day: int | None = None,
-    analysis_hour: int | None = None,
-    analysis_minute: int | None = None,
-    *,
-    window_start: str | None = None,
-    window_end: str | None = None,
-    zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
-    changsheng_school: ChangshengSchool = "fire_earth_same_palace",
-    duty_profile: DutyProfile = "sanming",
-    window_bounds: tuple[str, str] | None = None,
-) -> dict[str, object]:
-    """流日专项分析：包含流日干支、十神、完整地支交互（含刑害破暗合三合三会）与神煞。"""
-    if not bool(getattr(person, "birth_time_unknown", False)):
-        return _base_liuri_analysis(
-            person,
-            analysis_year=analysis_year,
-            analysis_month=analysis_month,
-            analysis_day=analysis_day,
-            analysis_hour=analysis_hour,
-            analysis_minute=analysis_minute,
-            window_start=window_start,
-            window_end=window_end,
-            zi_hour_policy=zi_hour_policy,
-            changsheng_school=changsheng_school,
-            duty_profile=duty_profile,
-        )
-
-    birth_context = build_birth_computation_context(
-        person,
-        zi_hour_policy=zi_hour_policy,
-        changsheng_school=changsheng_school,
-        duty_profile=duty_profile,
-        window_bounds=window_bounds,
-    )
-    normalized_birth_time = birth_context.normalized_birth_time
-    timezone_name = normalized_birth_time.timezone
-
-    resolution = resolve_analysis_moment(
-        "liuri_analysis",
-        timezone_name,
-        analysis_year=analysis_year,
-        analysis_month=analysis_month,
-        analysis_day=analysis_day,
-        analysis_hour=analysis_hour,
-        analysis_minute=analysis_minute,
-    )
-    analysis_date = resolution.moment
-    analysis_calendar_context = build_calendar_context(
-        analysis_date,
-        timezone_name=timezone_name,
-    )
-    apply_civil_utc8_lunar_calendar(
-        analysis_calendar_context,
-        civil_datetime=analysis_date,
-        timezone_name=timezone_name,
-    )
-    sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
-    candidate_pillars = birth_context.candidate_three_pillars or None
-    liuri_result = BaziTimingEffectsAnalysis.analyze_liuri_effects(
-        birth_context.birth_pillars,
-        analysis_date,
-        timezone_name=timezone_name,
-        original_element_counts=birth_context.original_element_counts,
-        zi_hour_policy=zi_hour_policy,
-        boundary_sensitive_pillars=sensitive_pillars,
-        candidate_pillars=candidate_pillars,
-    )
-    liuri_payload = _build_unknown_hour_liuri_payload(liuri_result)
-    unavailable_fields = ["hour_pillar", "hour_pillar_interactions"]
-    if liuri_payload.get("stem_ten_god") is None:
-        unavailable_fields.append("liuri.stem_ten_god")
-
-    coverage = dict(
-        birth_context.coverage
-        or build_unknown_hour_coverage(
-            normalized_birth_time.input_datetime.date(),
-            timezone_name,
-            mode="three_pillars_hour_unknown",
-            omitted_components=[
-                "hour_pillar",
-                "hour_pillar_interactions",
-                "dayun_exact_onset_hour",
-            ],
-            zi_hour_policy=zi_hour_policy,
-            longitude=normalized_birth_time.longitude,
-            use_true_solar_time=bool(person.use_true_solar_time),
-            solar_time_strategy=(
-                normalized_birth_time.solar_time_strategy or "apparent"
-            ),
-        )
-    )
-    omitted = list(coverage.get("omitted_components") or [])
-    if "hour_pillar_interactions" not in omitted:
-        omitted.append("hour_pillar_interactions")
-    coverage["omitted_components"] = omitted
-
-    if sensitive_pillars:
-        for pos in sensitive_pillars:
-            if f"{pos}_pillar" not in unavailable_fields:
-                unavailable_fields.append(f"{pos}_pillar")
-        for extra in ("element_distribution", "element_effects"):
-            if extra not in unavailable_fields:
-                unavailable_fields.append(extra)
-
-    result: dict[str, object] = {
-        "status": "partial",
-        "analysis_type": "bazi_daily_timing",
-        "person_info": build_bazi_person_info(birth_context),
-        "element_distribution": (
-            None
-            if sensitive_pillars
-            else birth_context.element_analysis["element_distribution"]
-        ),
-        "calendar_context": birth_context.birth_calendar_context,
-        "analysis_calendar": {"analysis_date_context": analysis_calendar_context},
-        "coverage": coverage,
-        "unavailable_fields": unavailable_fields,
-        "liuri": liuri_payload,
-        "element_effects": (
-            None
-            if sensitive_pillars
-            else serialize_element_effects(liuri_result["element_effects"])
-        ),
-        "analysis_context": resolution.reference,
-    }
-
-    if window_start is not None or window_end is not None:
-        ws_local, we_local = resolve_local_window_bounds(
-            window_start,
-            window_end,
-            timezone_name,
-            default_span=timedelta(days=6),
-            policy=LiuriAnalysisRequest.window_policy,
-        )
-        end_day = (
-            we_local.date() + timedelta(days=1)
-            if zi_hour_policy == "day_rollover_at_23"
-            else we_local.date()
-        )
-        day_count = (end_day - ws_local.date()).days + 1
-        ws_utc = ws_local.astimezone(timezone.utc)
-        we_utc = we_local.astimezone(timezone.utc)
-        daily_timeline: list[dict[str, object]] = []
-        base_day = ws_local.date()
-        for offset in range(day_count):
-            cur_day: date = base_day + timedelta(days=offset)
-            day_start, day_end = day_bounds(cur_day, timezone_name, zi_hour_policy)
-            if not overlaps_window(day_start, day_end, ws_utc, we_utc):
-                continue
-            step_dt = resolve_imaginary(
-                localize_datetime(
-                    datetime(cur_day.year, cur_day.month, cur_day.day, 12, 0, 0),
-                    timezone_name,
-                )
-            )
-            assert isinstance(step_dt, datetime)
-            step_res = BaziTimingEffectsAnalysis.analyze_liuri_effects(
-                birth_context.birth_pillars,
-                step_dt,
-                timezone_name=timezone_name,
-                original_element_counts=birth_context.original_element_counts,
-                zi_hour_policy=zi_hour_policy,
-                boundary_sensitive_pillars=sensitive_pillars,
-                candidate_pillars=candidate_pillars,
-            )
-            entry = _daily_timeline_entry(
-                len(daily_timeline) + 1,
-                day_start,
-                day_end,
-                step_dt,
-                step_res,
-                sensitive=bool(sensitive_pillars),
-            )
-            if "ten_god_status" in step_res["detailed_analysis"]["shishen_analysis"]:
-                entry["ten_god_status"] = step_res["detailed_analysis"][
-                    "shishen_analysis"
-                ]["ten_god_status"]
-            daily_timeline.append(entry)
-        result["daily_timeline"] = daily_timeline
     return result
 
 

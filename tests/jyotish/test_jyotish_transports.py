@@ -15,12 +15,12 @@ import fatebridge
 import fatebridge.api as api
 from fatebridge.application.description import describe_spec
 from fatebridge.application.execution import execute_with_receipt
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.jyotish.dasha import YEAR_DAYS
 from fatebridge.core.jyotish.vargas import SHODASHAVARGA_DIVISIONS
 from fatebridge.core.requests.jyotish import VedicChartRequest, VimshottariDashaRequest
-from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import astro_payload
 from tests.support.transports import cached_mcp_app, call_calculation
 

@@ -3,7 +3,7 @@
 from fastmcp import Client
 
 import fatebridge.mcp_server as mcp
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.application.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
 SPECS = {

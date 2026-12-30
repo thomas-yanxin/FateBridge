@@ -11,14 +11,20 @@ from fatebridge.core.contracts.astro import (
     HouseAxisConvention,
     HousePositionProjection,
     LongitudeMotionPolicy,
+    _AspectOrb,
+    _AspectPair,
+    _HouseLabel,
+    _WindowRange,
 )
 from fatebridge.core.contracts.base import (
     AuditOutput,
     OpenJsonValue,
     PartialOutput,
+    ProjectedOutput,
 )
 from fatebridge.core.contracts.common import (
     AnalysisContext,
+    AstroPointBase,
     UTCDefinitionEvidence,
     WesternUTCRepresentation,
 )
@@ -26,18 +32,55 @@ from fatebridge.core.contracts.midpoints import (
     ApparentPositionPolicy,
     EarthRotationPolicy,
     PhysicalEphemerisSource,
+    _JulianDayPair,
 )
+from fatebridge.core.receipt_models import RunMetadata
 
 
-class WesternPoint(PartialOutput):
-    id: str | None = None
-    label_zh: str | None = None
-    degree_in_sign: float | None = Field(default=None, ge=0, lt=30)
-    longitude: float | None = Field(default=None, ge=0, lt=360)
-    sign: str | None = None
-    sign_zh: str | None = None
-    house: int | None = None
-    house_label: str | None = None
+class _HouseZodiac(PartialOutput):
+    house_system: str | None = None
+    zodiac_type: str | None = None
+
+
+class _HouseSystemFields(PartialOutput):
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    requested_house_system: str | None = None
+    high_latitude_fallback_applied: bool | None = None
+
+
+class _WindowedHouseSystem(_WindowRange, _HouseSystemFields):
+    pass
+
+
+class _WesternEventEnvelope(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_type: str | None = None
+    engine: str | None = None
+
+
+class _ContextBase(_HouseZodiac):
+    tool: str | None = None
+    engine: str | None = None
+    analysis_datetime: str | None = None
+    birth_datetime: str | None = None
+    timezone: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+
+
+class _SystemLabel(PartialOutput):
+    system: str | None = None
+    system_label: str | None = None
+
+
+class _PlanetLabel(PartialOutput):
+    planet: str | None = None
+    planet_label: str | None = None
+
+
+class WesternPoint(AstroPointBase, _HouseLabel):
     retrograde: bool | None = None
     natal_absolute_degree: float | None = None
     lot: str | None = None
@@ -46,7 +89,7 @@ class WesternPoint(PartialOutput):
     angularity_label: str | None = None
 
 
-class WesternCalculationBasis(AuditOutput):
+class WesternCalculationBasis(AuditOutput, _JulianDayPair):
     utc_definition: UTCDefinitionEvidence | None = None
     angle_definition: dict[str, OpenJsonValue] | None = None
     utc_representation: WesternUTCRepresentation | None = None
@@ -63,8 +106,6 @@ class WesternCalculationBasis(AuditOutput):
     ephemeris_models: list[str] | None = None
     calendar: str | None = None
     time_scale: str | None = None
-    julian_day_tt: float | None = None
-    julian_day_ut1: float | None = None
     future_leap_seconds_assumed_unchanged: bool | None = None
     horizon_method: str | None = None
     ayanamsa_model: str | None = None
@@ -75,53 +116,30 @@ class WesternCalculationBasis(AuditOutput):
     high_latitude_fallback_applied: bool | None = None
 
 
-class WesternTimingAnalysisContext(AnalysisContext):
+class WesternTimingAnalysisContext(AnalysisContext, _HouseSystemFields):
     name: str | None = None
     birth_datetime: str | None = None
     birth_place: str | None = None
     analysis_location: str | dict[str, OpenJsonValue] | None = None
     age_years: float | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
     natal_house_system: str | None = None
-    requested_house_system: str | None = None
-    high_latitude_fallback_applied: bool | None = None
     zodiac_type: str | None = None
     orb_profile: str | None = None
 
 
-class WesternLifespanAnalysisContext(PartialOutput):
-    tool: str | None = None
-    engine: str | None = None
-    birth_datetime: str | None = None
-    analysis_datetime: str | None = None
+class WesternLifespanAnalysisContext(_ContextBase):
     age_years: float | None = None
-    timezone: str | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    zodiac_type: str | None = None
     sect: str | None = None
     sect_label: str | None = None
     max_age_years: float | None = None
     ayanamsa: str | None = None
 
 
-class WesternEventAnalysisContext(PartialOutput):
-    tool: str | None = None
-    engine: str | None = None
+class WesternEventAnalysisContext(_ContextBase):
     analysis_year: int | None = None
-    analysis_datetime: str | None = None
-    birth_datetime: str | None = None
     reference_datetime: str | None = None
-    timezone: str | None = None
     chart_timezone: str | None = None
     location: str | dict[str, OpenJsonValue] | None = None
-    house_system: str | None = None
-    house_system_code: str | int | None = None
-    house_system_label_zh: str | None = None
-    zodiac_type: str | None = None
     orb_profile: str | None = None
     input_calendar: str | None = None
     input_clock_basis: str | None = None
@@ -159,21 +177,18 @@ class NatalReference(PartialOutput):
     lots: dict[str, WesternPoint] | None = None
 
 
-class AspectHit(PartialOutput):
-    source: str | None = None
+class _AspectEndpointLabels(_AspectPair, _AspectOrb):
     source_label: str | None = None
-    target: str | None = None
     target_label: str | None = None
-    aspect: str | None = None
     aspect_label: str | None = None
-    orb: float | None = None
+
+
+class AspectHit(_AspectEndpointLabels):
     applying: bool | None = None
 
 
-class SystemOutput(PartialOutput):
+class SystemOutput(_SystemLabel):
     calculation_basis: WesternCalculationBasis | None = None
-    system: str | None = None
-    system_label: str | None = None
 
 
 class ProgressionClockOptions(PartialOutput):
@@ -192,13 +207,27 @@ class ProgressionCalculationOptions(ProgressionClockOptions):
     house_method: str | None = None
 
 
-class SolarArcEvent(PartialOutput):
-    source: str | None = None
-    source_label: str | None = None
-    target: str | None = None
-    target_label: str | None = None
-    aspect: str | None = None
-    aspect_label: str | None = None
-    orb: float | None = None
+class SolarArcEvent(_AspectEndpointLabels):
     arc_degrees: float | None = None
     peak_at: str | None = None
+
+
+class _WesternOutputEnvelope(_WesternEventEnvelope):
+    natal_reference: NatalReference | None = None
+
+
+class _AspectEventFields(PartialOutput):
+    positions: dict[str, WesternPoint] | None = None
+    aspects_truncated: bool | None = None
+    aspect_events: list[SolarArcEvent] | None = None
+    aspect_events_total_count: int | None = None
+    aspect_events_truncated: bool | None = None
+
+
+class _WesternAnglesAspects(PartialOutput):
+    ascendant: WesternPoint | None = None
+    midheaven: WesternPoint | None = None
+    sun: WesternPoint | None = None
+    moon: WesternPoint | None = None
+    aspects: list[AspectHit] | None = None
+    aspects_total_count: int | None = None

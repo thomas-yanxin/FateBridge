@@ -11,7 +11,7 @@ from fatebridge.application.description import (
     _precomputed_brief_catalog,
     describe_brief_spec,
 )
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.application.tool_catalog import all_catalog
 
 
 def test_brief_catalog_matches_live_computation() -> None:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -158,29 +158,39 @@ def governing_return_tt(
     )
 
 
-def _build_return_entry(
-    *,
-    key: str,
-    planet: str,
-    solved: float,
-    target: float,
-    analysis_tt: float,
-    epoch: PhysicalEpoch,
-    chart: NativeSubject,
-    natal_subject: NativeSubject,
-    natal_longitudes: dict[str, float],
-    natal_house_locator: Callable[[float], int] | None,
-    orb_limit: float,
-    max_hits: int | None,
-    include_basis: bool,
-) -> dict[str, Any]:
-    actual = float(getattr(chart, planet).abs_pos)
-    chart_asc_resolved = is_ascendant_resolved(chart)
-    chart_houses_resolved = chart_asc_resolved or (
-        chart.houses_system_identifier in ASC_INDEPENDENT_HOUSES
-    )
-    return_house_locator = build_natal_house_locator(chart)
+def _record_chart_models(observed_models: set[str], basis: Mapping[str, Any]) -> None:
+    model = basis.get("ephemeris_model")
+    if isinstance(model, str) and model:
+        observed_models.add(model)
+    models = basis.get("ephemeris_models")
+    if isinstance(models, (list, tuple, set)):
+        observed_models.update(m for m in models if isinstance(m, str) and m)
 
+
+def _resolve_return_window_bounds(
+    window_start: str | None,
+    window_end: str | None,
+    default_days: int,
+) -> tuple[datetime, datetime]:
+    if window_start is not None and window_end is not None:
+        return (
+            parse_window_bound(window_start, is_end=False),
+            parse_window_bound(window_end, is_end=True),
+        )
+    if window_start is not None:
+        ws_utc = parse_window_bound(window_start, is_end=False)
+        return ws_utc, ws_utc + timedelta(days=default_days) - timedelta(microseconds=1)
+    assert window_end is not None
+    we_utc = parse_window_bound(window_end, is_end=True)
+    return we_utc - timedelta(days=default_days) + timedelta(microseconds=1), we_utc
+
+
+def _extract_return_planets(
+    chart: NativeSubject,
+    *,
+    chart_houses_resolved: bool,
+    return_house_locator: Callable[[float], int] | None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, float], dict[str, float]]:
     planets: dict[str, dict[str, Any]] = {}
     source_longitudes: dict[str, float] = {}
     source_speeds: dict[str, float] = {}
@@ -208,7 +218,67 @@ def _build_return_entry(
     planets["south_node"] = sn_dict
     source_longitudes["south_node"] = sn_lon
     source_speeds["south_node"] = float(nn_obj.speed)
+    return planets, source_longitudes, source_speeds
 
+
+def _build_solar_return_muntha(
+    natal_subject: NativeSubject,
+    solved: float,
+    return_house_locator: Callable[[float], int] | None,
+) -> tuple[dict[str, Any] | None, str | None, str | None]:
+    if not is_ascendant_resolved(natal_subject):
+        return None, None, None
+    profected_age = max(
+        0,
+        int(round((solved - natal_subject.tt.as_float()) / _RETURN_TROPICAL_YEAR_DAYS)),
+    )
+    natal_asc_sign = normalize_sign_name(natal_subject.ascendant.sign)
+    muntha_sign = SIGNS[(SIGNS.index(natal_asc_sign) + profected_age) % 12]
+    lord = RULER_BY_SIGN[muntha_sign]
+    muntha_return_house = (
+        return_house_locator(float(SIGNS.index(muntha_sign) * 30.0 + 15.0))
+        if return_house_locator is not None
+        else None
+    )
+    muntha = {
+        "sign": muntha_sign,
+        "sign_zh": sign_label(muntha_sign),
+        "profected_age": profected_age,
+        "natal_house": (profected_age % 12) + 1,
+        "return_house": muntha_return_house,
+        "lord": lord,
+        "lord_label": planet_label(lord),
+    }
+    return muntha, lord, planet_label(lord)
+
+
+def _build_return_entry(
+    *,
+    key: str,
+    planet: str,
+    solved: float,
+    target: float,
+    analysis_tt: float,
+    epoch: PhysicalEpoch,
+    chart: NativeSubject,
+    natal_subject: NativeSubject,
+    natal_longitudes: dict[str, float],
+    natal_house_locator: Callable[[float], int] | None,
+    orb_limit: float,
+    max_hits: int | None,
+    include_basis: bool,
+) -> dict[str, Any]:
+    actual = float(getattr(chart, planet).abs_pos)
+    chart_asc_resolved = is_ascendant_resolved(chart)
+    chart_houses_resolved = chart_asc_resolved or (
+        chart.houses_system_identifier in ASC_INDEPENDENT_HOUSES
+    )
+    return_house_locator = build_natal_house_locator(chart)
+    planets, source_longitudes, source_speeds = _extract_return_planets(
+        chart,
+        chart_houses_resolved=chart_houses_resolved,
+        return_house_locator=return_house_locator,
+    )
     houses: list[dict[str, Any]] = []
     if chart_houses_resolved:
         for idx, attr in enumerate(HOUSE_ATTRIBUTES):
@@ -222,7 +292,6 @@ def _build_return_entry(
                     "sign_zh": sign_label(cusp_sign),
                 }
             )
-
     if chart_asc_resolved:
         source_longitudes["ascendant"] = float(chart.ascendant.abs_pos)
     source_longitudes["midheaven"] = float(chart.medium_coeli.abs_pos)
@@ -272,42 +341,13 @@ def _build_return_entry(
     }
     if len(selected_hits) < len(hits):
         entry["aspects_truncated"] = True
-
     if key == "solar_return":
-        if is_ascendant_resolved(natal_subject):
-            profected_age = max(
-                0,
-                int(
-                    round(
-                        (solved - natal_subject.tt.as_float())
-                        / _RETURN_TROPICAL_YEAR_DAYS
-                    )
-                ),
-            )
-            natal_asc_sign = normalize_sign_name(natal_subject.ascendant.sign)
-            muntha_sign = SIGNS[(SIGNS.index(natal_asc_sign) + profected_age) % 12]
-            lord = RULER_BY_SIGN[muntha_sign]
-            muntha_return_house: int | None = None
-            if return_house_locator is not None:
-                muntha_return_house = return_house_locator(
-                    float(SIGNS.index(muntha_sign) * 30.0 + 15.0)
-                )
-            entry["muntha"] = {
-                "sign": muntha_sign,
-                "sign_zh": sign_label(muntha_sign),
-                "profected_age": profected_age,
-                "natal_house": (profected_age % 12) + 1,
-                "return_house": muntha_return_house,
-                "lord": lord,
-                "lord_label": planet_label(lord),
-            }
-            entry["lord_of_year"] = lord
-            entry["lord_of_year_label"] = planet_label(lord)
-        else:
-            entry["muntha"] = None
-            entry["lord_of_year"] = None
-            entry["lord_of_year_label"] = None
-
+        muntha, lord, lord_label = _build_solar_return_muntha(
+            natal_subject, solved, return_house_locator
+        )
+        entry["muntha"] = muntha
+        entry["lord_of_year"] = lord
+        entry["lord_of_year_label"] = lord_label
     if include_basis:
         entry["calculation_basis"] = chart.calculation_basis
     hs_id = getattr(chart, "houses_system_identifier", None)
@@ -322,6 +362,102 @@ def _build_return_entry(
         )
         entry["high_latitude_fallback_applied"] = True
     return entry
+
+
+def _scan_returns_in_window(
+    *,
+    key: str,
+    planet: str,
+    body_id: int,
+    target: float,
+    sidereal: bool,
+    natal_subject: NativeSubject,
+    natal_utc: Any,
+    natal_times: Any,
+    natal_longitudes: dict[str, float],
+    natal_house_locator: Callable[[float], int] | None,
+    analysis_tt: float,
+    analysis_longitude: float,
+    analysis_latitude: float,
+    analysis_timezone: str,
+    house_system_name: str,
+    orb_limit: float,
+    max_hits: int | None,
+    max_returns: int | None,
+    window_start: str | None,
+    window_end: str | None,
+    high_latitude_fallback: str,
+    observed_models: set[str],
+) -> tuple[list[dict[str, Any]], int]:
+    default_days = 366 if body_id == swe.SUN else 60
+    ws_utc, we_utc = _resolve_return_window_bounds(
+        window_start, window_end, default_days
+    )
+    natal_tt = natal_times.jd_tt
+    assert natal_tt is not None
+    ws_tt = ephemeris_time(utc_calendar(ws_utc)).jd_tt
+    we_tt = ephemeris_time(utc_calendar(we_utc)).jd_tt
+    assert ws_tt is not None and we_tt is not None
+    ws_cal = utc_calendar(ws_utc)
+    if ws_tt < natal_tt:
+        ws_tt = natal_tt
+    returns_in_window: list[dict[str, Any]] = []
+    cursor_tt = we_tt
+    for _ in range(_MAX_WINDOW_RETURN_GUARD):
+        r_tt = governing_return_tt(
+            body_id,
+            target,
+            cursor_tt,
+            sidereal=sidereal,
+            observed_models=observed_models,
+        )
+        if abs(r_tt - natal_tt) <= 1e-10:
+            if ws_cal > natal_utc:
+                break
+            r_epoch = PhysicalEpoch(
+                natal_times, natal_utc.isoformat(), natal_utc.as_datetime(), False
+            )
+        else:
+            if r_tt < ws_tt:
+                break
+            r_epoch = PhysicalEpoch.from_tt(r_tt)
+        r_chart = build_subject(
+            name=f"{natal_subject.name}-{key}-win",
+            physical_epoch=r_epoch,
+            longitude=analysis_longitude,
+            latitude=analysis_latitude,
+            timezone_name=analysis_timezone,
+            house_system=house_system_name,
+            zodiac_type=natal_subject.zodiac_type,
+            high_latitude_fallback=high_latitude_fallback,
+        )
+        _record_chart_models(observed_models, r_chart.calculation_basis)
+        returns_in_window.append(
+            _build_return_entry(
+                key=key,
+                planet=planet,
+                solved=r_tt,
+                target=target,
+                analysis_tt=analysis_tt,
+                epoch=r_epoch,
+                chart=r_chart,
+                natal_subject=natal_subject,
+                natal_longitudes=natal_longitudes,
+                natal_house_locator=natal_house_locator,
+                orb_limit=orb_limit,
+                max_hits=max_hits,
+                include_basis=False,
+            )
+        )
+        cursor_tt = r_tt - 1.0
+    returns_in_window.reverse()
+    total_returns = len(returns_in_window)
+    selected_returns = (
+        returns_in_window[:max_returns]
+        if max_returns is not None
+        else returns_in_window
+    )
+    return selected_returns, total_returns
 
 
 @preserve_ephemeris_path()
@@ -442,90 +578,29 @@ def build_return_payload(
             include_basis=True,
         )
         if is_windowed:
-            default_days = 366 if body_id == swe.SUN else 60
-            if window_start is not None and window_end is not None:
-                ws_utc = parse_window_bound(window_start, is_end=False)
-                we_utc = parse_window_bound(window_end, is_end=True)
-            elif window_start is not None:
-                ws_utc = parse_window_bound(window_start, is_end=False)
-                we_utc = (
-                    ws_utc + timedelta(days=default_days) - timedelta(microseconds=1)
-                )
-            else:
-                assert window_end is not None
-                we_utc = parse_window_bound(window_end, is_end=True)
-                ws_utc = (
-                    we_utc - timedelta(days=default_days) + timedelta(microseconds=1)
-                )
-            natal_times = ephemeris_time(natal_utc)
-            natal_tt = natal_times.jd_tt
-            assert natal_tt is not None
-            ws_tt = ephemeris_time(utc_calendar(ws_utc)).jd_tt
-            we_tt = ephemeris_time(utc_calendar(we_utc)).jd_tt
-            assert ws_tt is not None and we_tt is not None
-            ws_cal = utc_calendar(ws_utc)
-            if ws_tt < natal_tt:
-                ws_tt = natal_tt
-            returns_in_window: list[dict[str, Any]] = []
-            cursor_tt = we_tt
-            for _ in range(_MAX_WINDOW_RETURN_GUARD):
-                r_tt = governing_return_tt(
-                    body_id,
-                    target,
-                    cursor_tt,
-                    sidereal=sidereal,
-                    observed_models=observed_models,
-                )
-                if abs(r_tt - natal_tt) <= 1e-10:
-                    if ws_cal > natal_utc:
-                        break
-                    r_epoch = PhysicalEpoch(
-                        natal_times,
-                        natal_utc.isoformat(),
-                        natal_utc.as_datetime(),
-                        False,
-                    )
-                else:
-                    if r_tt < ws_tt:
-                        break
-                    r_epoch = PhysicalEpoch.from_tt(r_tt)
-                r_chart = build_subject(
-                    name=f"{natal_subject.name}-{key}-win",
-                    physical_epoch=r_epoch,
-                    longitude=analysis_longitude,
-                    latitude=analysis_latitude,
-                    timezone_name=analysis_timezone,
-                    house_system=house_system_name,
-                    zodiac_type=natal_subject.zodiac_type,
-                    high_latitude_fallback=high_latitude_fallback,
-                )
-                r_model = r_chart.calculation_basis.get("ephemeris_model")
-                if isinstance(r_model, str) and r_model:
-                    observed_models.add(r_model)
-                returns_in_window.append(
-                    _build_return_entry(
-                        key=key,
-                        planet=planet,
-                        solved=r_tt,
-                        target=target,
-                        analysis_tt=times.jd_tt,
-                        epoch=r_epoch,
-                        chart=r_chart,
-                        natal_subject=natal_subject,
-                        natal_longitudes=natal_longitudes,
-                        natal_house_locator=natal_house_locator,
-                        orb_limit=orb_limit,
-                        max_hits=max_hits,
-                        include_basis=False,
-                    )
-                )
-                cursor_tt = r_tt - 1.0
-            returns_in_window.reverse()
-            total_returns = len(returns_in_window)
-            selected_returns = (
-                returns_in_window[:max_returns]
-                if max_returns is not None
-                else returns_in_window
+            selected_returns, total_returns = _scan_returns_in_window(
+                key=key,
+                planet=planet,
+                body_id=body_id,
+                target=target,
+                sidereal=sidereal,
+                natal_subject=natal_subject,
+                natal_utc=natal_utc,
+                natal_times=ephemeris_time(natal_utc),
+                natal_longitudes=natal_longitudes,
+                natal_house_locator=natal_house_locator,
+                analysis_tt=times.jd_tt,
+                analysis_longitude=analysis_longitude,
+                analysis_latitude=analysis_latitude,
+                analysis_timezone=analysis_timezone,
+                house_system_name=house_system_name,
+                orb_limit=orb_limit,
+                max_hits=max_hits,
+                max_returns=max_returns,
+                window_start=window_start,
+                window_end=window_end,
+                high_latitude_fallback=high_latitude_fallback,
+                observed_models=observed_models,
             )
             entry["returns_in_window"] = selected_returns
             entry["returns_total_count"] = total_returns
@@ -535,12 +610,7 @@ def build_return_payload(
                 entry["window_start"] = window_start
             if window_end is not None:
                 entry["window_end"] = window_end
-        chart_model = chart.calculation_basis.get("ephemeris_model")
-        if isinstance(chart_model, str) and chart_model:
-            observed_models.add(chart_model)
-        chart_models = chart.calculation_basis.get("ephemeris_models")
-        if isinstance(chart_models, (list, tuple, set)):
-            observed_models.update(m for m in chart_models if isinstance(m, str) and m)
+        _record_chart_models(observed_models, chart.calculation_basis)
         summary_model, sorted_models = summarize_observed_models(observed_models)
         basis = dict(entry.get("calculation_basis") or {})
         if summary_model is not None:

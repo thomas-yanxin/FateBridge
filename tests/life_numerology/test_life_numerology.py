@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from fatebridge import run
 from fatebridge.application import execution
+from fatebridge.application.catalog.life_numerology import SPECS
 from fatebridge.core.contracts.life_numerology import NumerologyOutput
 from fatebridge.core.life_numerology import (
     CHALDEAN_LETTER_VALUES,
@@ -19,7 +20,6 @@ from fatebridge.core.life_numerology import (
     reduce_number,
 )
 from fatebridge.core.requests.life_numerology import NumerologyRequest
-from fatebridge.services.catalog.life_numerology import SPECS
 from fatebridge.services.life_numerology import calculate_numerology
 from fatebridge.utils.errors import ParameterError
 

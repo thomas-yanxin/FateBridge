@@ -8,6 +8,7 @@ from pydantic import Field
 
 from fatebridge.core.requests.astrology import _AstroChartFields
 from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.core.requests.mixins import DESC_BIRTH_HOUR, HighLatFallbackMixin
 from fatebridge.utils.astro_vocab import ExtraBodyName
 
 
@@ -15,8 +16,7 @@ class GeoCoordinateInput(FateBridgeBaseRequest):
     """Explicit geographic coordinate point for astrocartography relocation."""
 
     label: str | None = Field(
-        default=None,
-        description="Optional human-readable label for the evaluated coordinate point.",
+        default=None, description="Optional label for the evaluated coordinate point."
     )
     latitude: float = Field(
         ge=-90.0,
@@ -32,11 +32,10 @@ class GeoCoordinateInput(FateBridgeBaseRequest):
     )
 
 
-class AstrocartographyRequest(_AstroChartFields):
+class AstrocartographyRequest(HighLatFallbackMixin, _AstroChartFields):
     """Request model for deterministic Astrocartography, Local Space, and Parans."""
 
-    birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
-
+    birth_hour: int = Field(ge=0, le=23, description=DESC_BIRTH_HOUR)
     use_true_solar_time: bool = Field(
         default=False,
         description=(
@@ -44,22 +43,17 @@ class AstrocartographyRequest(_AstroChartFields):
             "preserving the recorded civil physical instant. Default OFF."
         ),
     )
-
     node_mode: Literal["mean", "true"] = Field(
         default="mean",
         description="Lunar node mode: 'mean' (default) or 'true' (osculating true node).",
     )
-    high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
-        default="error",
-        description="Fallback when the requested quadrant houses cannot be computed: error (default), porphyry, or whole_sign.",
-    )
     target_places: list[str] = Field(
         default_factory=list,
-        description="Optional list of place names to resolve and evaluate with full relocated charts.",
+        description="Optional place names to resolve and evaluate with full relocated charts.",
     )
     target_coordinates: list[GeoCoordinateInput] = Field(
         default_factory=list,
-        description="Optional list of explicit geographic coordinates to evaluate with full relocated charts.",
+        description="Optional explicit geographic coordinates to evaluate with full relocated charts.",
     )
     orb_degrees: float = Field(
         default=2.0,
@@ -80,7 +74,7 @@ class AstrocartographyRequest(_AstroChartFields):
         default=25,
         ge=1,
         le=100,
-        description="Maximum number of matched major cities returned, sorted by tightest angular orb.",
+        description="Maximum matched major cities returned, sorted by tightest angular orb.",
     )
     extra_bodies: list[ExtraBodyName] = Field(
         default_factory=list,

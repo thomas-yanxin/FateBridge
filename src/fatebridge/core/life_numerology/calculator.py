@@ -601,23 +601,34 @@ def _letter_map_for_system(system: NumerologySystem) -> dict[str, int]:
     )
 
 
-def _compute_name_profile(
-    *,
-    full_name: str,
-    system: NumerologySystem,
-    life_path: NumberReduction,
-    path: str = "full_name",
-) -> tuple[dict[str, JsonValue], list[str]]:
-    words, ignored_chars = _normalize_numerology_name_detailed(full_name, path=path)
-    letter_map = _letter_map_for_system(system)
-    max_digit = 9 if system == "pythagorean" else 8
+def _reduce_name_sum(total: int, *, use_karmic: bool) -> NumberReduction:
+    return reduce_number(
+        total,
+        preserve_master=True,
+        include_karmic_debt=use_karmic,
+    )
 
+
+def _score_name_words(
+    words: list[str],
+    letter_map: dict[str, int],
+    max_digit: int,
+    *,
+    use_karmic: bool,
+) -> tuple[
+    list[dict[str, JsonValue]],
+    list[int],
+    list[int],
+    list[int],
+    dict[int, int],
+    dict[str, JsonValue] | None,
+    list[JsonValue],
+]:
     letter_breakdown: list[dict[str, JsonValue]] = []
     all_values: list[int] = []
     vowel_values: list[int] = []
     consonant_values: list[int] = []
     digit_counts: dict[int, int] = {d: 0 for d in range(1, max_digit + 1)}
-
     first_vowel: dict[str, JsonValue] | None = None
     word_numbers: list[JsonValue] = []
     global_idx = 0
@@ -653,75 +664,69 @@ def _compute_name_profile(
             {
                 "word_index": word_idx,
                 "word": word,
-                "expression": reduce_number(
-                    sum(word_all),
-                    preserve_master=True,
-                    include_karmic_debt=(system != "chaldean"),
+                "expression": _reduce_name_sum(
+                    sum(word_all), use_karmic=use_karmic
                 ).to_dict(),
-                "soul_urge": reduce_number(
-                    sum(word_vowels),
-                    preserve_master=True,
-                    include_karmic_debt=(system != "chaldean"),
+                "soul_urge": _reduce_name_sum(
+                    sum(word_vowels), use_karmic=use_karmic
                 ).to_dict(),
-                "personality": reduce_number(
-                    sum(word_consonants),
-                    preserve_master=True,
-                    include_karmic_debt=(system != "chaldean"),
+                "personality": _reduce_name_sum(
+                    sum(word_consonants), use_karmic=use_karmic
                 ).to_dict(),
             }
         )
-
     if first_vowel is None:
-        for entry in letter_breakdown:
-            if entry["is_vowel"] is True:
-                first_vowel = {
-                    "letter": entry["letter"],
-                    "value": entry["value"],
-                }
-                break
+        first_vowel = next(
+            (
+                {"letter": entry["letter"], "value": entry["value"]}
+                for entry in letter_breakdown
+                if entry["is_vowel"] is True
+            ),
+            None,
+        )
+    return (
+        letter_breakdown,
+        all_values,
+        vowel_values,
+        consonant_values,
+        digit_counts,
+        first_vowel,
+        word_numbers,
+    )
 
+
+def _compute_name_profile(
+    *,
+    full_name: str,
+    system: NumerologySystem,
+    life_path: NumberReduction,
+    path: str = "full_name",
+) -> tuple[dict[str, JsonValue], list[str]]:
+    words, ignored_chars = _normalize_numerology_name_detailed(full_name, path=path)
+    letter_map = _letter_map_for_system(system)
+    max_digit = 9 if system == "pythagorean" else 8
     use_karmic = system != "chaldean"
-    expression_number = reduce_number(
-        sum(all_values), preserve_master=True, include_karmic_debt=use_karmic
-    )
-    soul_urge_number = reduce_number(
-        sum(vowel_values), preserve_master=True, include_karmic_debt=use_karmic
-    )
-    personality_number = reduce_number(
-        sum(consonant_values), preserve_master=True, include_karmic_debt=use_karmic
-    )
-    maturity_number = reduce_number(
-        life_path.value + expression_number.value,
-        preserve_master=True,
-        include_karmic_debt=use_karmic,
-    )
-    balance_sum = sum(letter_map[word[0]] for word in words)
-    balance_number = reduce_number(
-        balance_sum, preserve_master=True, include_karmic_debt=use_karmic
-    )
+    (
+        letter_breakdown,
+        all_values,
+        vowel_values,
+        consonant_values,
+        digit_counts,
+        first_vowel,
+        word_numbers,
+    ) = _score_name_words(words, letter_map, max_digit, use_karmic=use_karmic)
 
+    expression_number = _reduce_name_sum(sum(all_values), use_karmic=use_karmic)
+    soul_urge_number = _reduce_name_sum(sum(vowel_values), use_karmic=use_karmic)
+    personality_number = _reduce_name_sum(sum(consonant_values), use_karmic=use_karmic)
+    maturity_number = _reduce_name_sum(
+        life_path.value + expression_number.value, use_karmic=use_karmic
+    )
+    balance_number = _reduce_name_sum(
+        sum(letter_map[word[0]] for word in words), use_karmic=use_karmic
+    )
     max_count = max(digit_counts.values())
-    hidden_passion_json: list[JsonValue] = [
-        d for d in range(1, max_digit + 1) if digit_counts[d] == max_count
-    ]
-    karmic_lesson_json: list[JsonValue] = [
-        d for d in range(1, max_digit + 1) if digit_counts[d] == 0
-    ]
-    subconscious_self_number = sum(
-        1 for d in range(1, max_digit + 1) if digit_counts[d] > 0
-    )
-
     first_word = words[0]
-    cornerstone: dict[str, JsonValue] = {
-        "letter": first_word[0],
-        "value": letter_map[first_word[0]],
-    }
-    capstone: dict[str, JsonValue] = {
-        "letter": first_word[-1],
-        "value": letter_map[first_word[-1]],
-    }
-    breakdown_json: list[JsonValue] = list(letter_breakdown)
-
     profile: dict[str, JsonValue] = {
         "normalized_name": " ".join(words),
         "word_count": len(words),
@@ -731,17 +736,23 @@ def _compute_name_profile(
         "personality_number": personality_number.to_dict(),
         "maturity_number": maturity_number.to_dict(),
         "balance_number": balance_number.to_dict(),
-        "hidden_passion_numbers": hidden_passion_json,
-        "karmic_lesson_numbers": karmic_lesson_json,
-        "subconscious_self_number": subconscious_self_number,
-        "cornerstone": cornerstone,
-        "capstone": capstone,
+        "hidden_passion_numbers": [
+            d for d in range(1, max_digit + 1) if digit_counts[d] == max_count
+        ],
+        "karmic_lesson_numbers": [
+            d for d in range(1, max_digit + 1) if digit_counts[d] == 0
+        ],
+        "subconscious_self_number": sum(
+            1 for d in range(1, max_digit + 1) if digit_counts[d] > 0
+        ),
+        "cornerstone": {"letter": first_word[0], "value": letter_map[first_word[0]]},
+        "capstone": {"letter": first_word[-1], "value": letter_map[first_word[-1]]},
         "first_vowel": first_vowel,
         "digit_counts": {
             f"digit_{d}": digit_counts[d] for d in range(1, max_digit + 1)
         },
         "word_numbers": word_numbers,
-        "letter_breakdown": breakdown_json,
+        "letter_breakdown": list(letter_breakdown),
     }
     if ignored_chars:
         profile["ignored_characters"] = list(ignored_chars)

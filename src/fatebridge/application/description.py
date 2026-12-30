@@ -303,18 +303,26 @@ def summarize_spec(spec: ToolSpec) -> ServiceResult:
     }
 
 
-def _collect_bounds_from_metadata(
-    items: Iterable[object],
-) -> tuple[
+_NumericBounds = tuple[
     int | float | None,
     int | float | None,
     int | float | None,
     int | float | None,
-]:
-    ge: int | float | None = None
-    le: int | float | None = None
-    gt: int | float | None = None
-    lt: int | float | None = None
+]
+_BOUND_ATTRS: tuple[str, ...] = ("ge", "le", "gt", "lt")
+
+
+def _merge_bounds(base: _NumericBounds, override: _NumericBounds) -> _NumericBounds:
+    return (
+        override[0] if override[0] is not None else base[0],
+        override[1] if override[1] is not None else base[1],
+        override[2] if override[2] is not None else base[2],
+        override[3] if override[3] is not None else base[3],
+    )
+
+
+def _collect_bounds_from_metadata(items: Iterable[object]) -> _NumericBounds:
+    found: list[int | float | None] = [None, None, None, None]
     for meta in items:
         candidates = getattr(meta, "metadata", None)
         sub_items = (
@@ -324,54 +332,25 @@ def _collect_bounds_from_metadata(
             else (meta,)
         )
         for item in sub_items:
-            for attr, slot in (("ge", "ge"), ("le", "le"), ("gt", "gt"), ("lt", "lt")):
+            for idx, attr in enumerate(_BOUND_ATTRS):
                 val = getattr(item, attr, None)
                 if isinstance(val, (int, float)) and not isinstance(val, bool):
-                    if slot == "ge":
-                        ge = val
-                    elif slot == "le":
-                        le = val
-                    elif slot == "gt":
-                        gt = val
-                    else:
-                        lt = val
-    return ge, le, gt, lt
+                    found[idx] = val
+    return (found[0], found[1], found[2], found[3])
 
 
 def _extract_numeric_bounds(
     annotation: object,
     field_metadata: Iterable[object] = (),
-) -> tuple[
-    int | float | None,
-    int | float | None,
-    int | float | None,
-    int | float | None,
-]:
+) -> _NumericBounds:
     """Extract numeric bounds from Annotated metadata and FieldInfo.metadata."""
-    ge: int | float | None = None
-    le: int | float | None = None
-    gt: int | float | None = None
-    lt: int | float | None = None
+    bounds: _NumericBounds = (None, None, None, None)
     current = annotation
     while get_origin(current) is Annotated:
         args = get_args(current)
-        a_ge, a_le, a_gt, a_lt = _collect_bounds_from_metadata(args[1:])
-        if a_ge is not None:
-            ge = a_ge
-        if a_le is not None:
-            le = a_le
-        if a_gt is not None:
-            gt = a_gt
-        if a_lt is not None:
-            lt = a_lt
+        bounds = _merge_bounds(bounds, _collect_bounds_from_metadata(args[1:]))
         current = args[0]
-    f_ge, f_le, f_gt, f_lt = _collect_bounds_from_metadata(field_metadata)
-    return (
-        f_ge if f_ge is not None else ge,
-        f_le if f_le is not None else le,
-        f_gt if f_gt is not None else gt,
-        f_lt if f_lt is not None else lt,
-    )
+    return _merge_bounds(bounds, _collect_bounds_from_metadata(field_metadata))
 
 
 def _apply_bounds_suffix(
@@ -493,6 +472,15 @@ def _extract_field_default(field_info: FieldInfo) -> object:
     return None if val is PydanticUndefined else val
 
 
+def _format_inline_enum(
+    name: str, args: tuple[object, ...], *, is_list: bool = False
+) -> str:
+    if len(args) <= _INLINE_ENUM_MAX_ITEMS:
+        enum_text = "|".join(str(a) for a in args)
+        return f"{name}:list({enum_text})" if is_list else f"{name}({enum_text})"
+    return f"{name}:list[enum({len(args)})]" if is_list else f"{name}:enum({len(args)})"
+
+
 def _field_signature(
     name: str,
     field_info: FieldInfo,
@@ -502,27 +490,13 @@ def _field_signature(
     annotation = field_info.annotation
     literal_args = _extract_literal_args(annotation)
     if literal_args is not None:
-        if len(literal_args) <= _INLINE_ENUM_MAX_ITEMS:
-            enum_text = "|".join(str(a) for a in literal_args)
-            sig = f"{name}({enum_text})"
-        else:
-            sig = f"{name}:enum({len(literal_args)})"
+        sig = _format_inline_enum(name, literal_args)
     else:
         base = unwrap_optional(annotation)
-        if get_origin(base) is list:
-            args = get_args(base)
-            if args:
-                inner_args = _extract_literal_args(args[0])
-                if inner_args is not None:
-                    if len(inner_args) <= _INLINE_ENUM_MAX_ITEMS:
-                        enum_text = "|".join(str(a) for a in inner_args)
-                        sig = f"{name}:list({enum_text})"
-                    else:
-                        sig = f"{name}:list[enum({len(inner_args)})]"
-                else:
-                    sig = f"{name}:{_brief_field_type_label(field_info)}"
-            else:
-                sig = f"{name}:{_brief_field_type_label(field_info)}"
+        args = get_args(base) if get_origin(base) is list else ()
+        inner_args = _extract_literal_args(args[0]) if args else None
+        if inner_args is not None:
+            sig = _format_inline_enum(name, inner_args, is_list=True)
         else:
             sig = f"{name}:{_brief_field_type_label(field_info)}"
 
@@ -885,6 +859,8 @@ def _visible_model_fields(
     model: type[BaseModel],
     omit_tree: dict[str, object] | None,
 ) -> list[tuple[str, object]]:
+    if not model.__pydantic_fields_complete__:
+        model.model_rebuild()
     visible: list[tuple[str, object]] = []
     for fname, field_info in model.model_fields.items():
         if fname == "run_metadata":
@@ -929,6 +905,21 @@ def _model_body_skeleton(
     return "{" + ", ".join(parts) + "}"
 
 
+def _non_audit_model_branches(annotation: object) -> list[type[BaseModel]]:
+    branches: list[type[BaseModel]] = []
+    for member in get_args(annotation):
+        if member is type(None):
+            continue
+        base = unwrap_annotated(member)
+        if (
+            isinstance(base, type)
+            and issubclass(base, BaseModel)
+            and not is_audit_model(base)
+        ):
+            branches.append(base)
+    return branches
+
+
 def _nested_child_skeleton(
     fname: str,
     annotation: object,
@@ -941,23 +932,16 @@ def _nested_child_skeleton(
     unwrapped = unwrap_optional(annotation)
     origin = get_origin(unwrapped)
     if origin in UNION_ORIGINS:
-        non_none = [a for a in get_args(unwrapped) if a is not type(None)]
-        model_branches: list[str] = []
-        for branch in non_none:
-            base = unwrap_annotated(branch)
-            if isinstance(base, type) and issubclass(base, BaseModel):
-                if not is_audit_model(base):
-                    model_branches.append(
-                        _model_body_skeleton(
-                            base, sub_omit, seen, depth=depth, max_depth=max_depth
-                        )
-                    )
-        if model_branches:
-            deduped = list(dict.fromkeys(model_branches))
-            if len(deduped) == 1:
-                return f"{fname}: {deduped[0]}"
-            if len(deduped) <= 3:
-                return f"{fname}: {'|'.join(deduped)}"
+        deduped = list(
+            dict.fromkeys(
+                _model_body_skeleton(
+                    base, sub_omit, seen, depth=depth, max_depth=max_depth
+                )
+                for base in _non_audit_model_branches(unwrapped)
+            )
+        )
+        if deduped and len(deduped) <= 3:
+            return f"{fname}: {'|'.join(deduped)}"
         return fname
     if origin is list:
         args = get_args(unwrapped)
@@ -1035,20 +1019,14 @@ def _root_type_skeleton(
                 star_omit = _child_omit_tree(sub_omit, "*")
                 return "[" + _model_body_skeleton(inner, star_omit, seen) + "]"
             if get_origin(inner) in UNION_ORIGINS:
-                model_branches = [
-                    unwrap_annotated(a)
-                    for a in get_args(inner)
-                    if isinstance(unwrap_annotated(a), type)
-                    and issubclass(unwrap_annotated(a), BaseModel)  # type: ignore[arg-type]
-                    and not is_audit_model(unwrap_annotated(a))  # type: ignore[arg-type]
-                ]
+                model_branches = _non_audit_model_branches(inner)
                 if model_branches:
                     if shallow:
                         return "list[dict]"
                     star_omit = _child_omit_tree(sub_omit, "*")
                     rendered = list(
                         dict.fromkeys(
-                            _model_body_skeleton(branch, star_omit, seen)  # type: ignore[arg-type]
+                            _model_body_skeleton(branch, star_omit, seen)
                             for branch in model_branches
                         )
                     )
@@ -1086,36 +1064,30 @@ def _compact_output_shape_for_model(
     default_omit: tuple[str, ...] = (),
 ) -> dict[str, str]:
     omit_tree = _build_omit_tree(default_omit)
+    if output_model is None:
+        return {fname: ("any" if sub else "omit") for fname, sub in omit_tree.items()}
+    if not output_model.__pydantic_fields_complete__:
+        output_model.model_rebuild()
     star_root = _child_omit_tree(omit_tree, "*")
     shape: dict[str, str] = {}
-    if output_model is not None:
-        for fname, field_info in output_model.model_fields.items():
-            if fname == "run_metadata":
-                continue
-            if is_audit_schema_field(fname, field_info, depth=0):
-                continue
-            if fname in omit_tree and not omit_tree[fname]:
-                skeleton = _root_type_skeleton(
-                    fname, field_info.annotation, None, shallow=True
-                )
-                shape[f"{fname}*"] = skeleton or "omit"
-                continue
-            sub_omit = _merge_omit_trees(_child_omit_tree(omit_tree, fname), star_root)
-            skeleton = _root_type_skeleton(fname, field_info.annotation, sub_omit)
-            if skeleton is None:
-                if sub_omit is not None:
-                    full_skeleton = _root_type_skeleton(
-                        fname, field_info.annotation, None, shallow=True
-                    )
-                    shape[f"{fname}*"] = full_skeleton or "omit"
-            else:
-                shape[fname] = skeleton
-    else:
-        for fname in omit_tree:
-            if fname in omit_tree and not omit_tree[fname]:
-                shape[f"{fname}*"] = "omit"
-            else:
-                shape[fname] = "any"
+    for fname, field_info in output_model.model_fields.items():
+        if fname == "run_metadata" or is_audit_schema_field(fname, field_info, depth=0):
+            continue
+        if fname in omit_tree and not omit_tree[fname]:
+            shape[f"{fname}*"] = (
+                _root_type_skeleton(fname, field_info.annotation, None, shallow=True)
+                or "omit"
+            )
+            continue
+        sub_omit = _merge_omit_trees(_child_omit_tree(omit_tree, fname), star_root)
+        skeleton = _root_type_skeleton(fname, field_info.annotation, sub_omit)
+        if skeleton is not None:
+            shape[fname] = skeleton
+        elif sub_omit is not None:
+            shape[f"{fname}*"] = (
+                _root_type_skeleton(fname, field_info.annotation, None, shallow=True)
+                or "omit"
+            )
     return shape
 
 

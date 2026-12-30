@@ -1,7 +1,9 @@
 """Supplement the elapsed-minute uncertainty grid with natal event probes."""
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from fractions import Fraction
 from typing import Literal, Mapping, TypedDict
 
 from typing_extensions import NotRequired
@@ -88,6 +90,172 @@ class NatalEventAssessment:
     probes: tuple[NatalEventProbe, ...]
 
 
+def evaluate_event_probe_records(
+    ordered_instants: Iterable[datetime],
+    clock_at: Callable[[datetime], NormalizedBirthTime],
+    timezone_name: str,
+    zi_hour_policy: ZiHourPolicy,
+) -> tuple[list[NatalEventProbe], list[BirthEventProbeRecord]]:
+    """Compute natal pillars and serialized probe records for ordered UTC instants."""
+    probes: list[NatalEventProbe] = []
+    records: list[BirthEventProbeRecord] = []
+    for instant in ordered_instants:
+        normalized = clock_at(instant)
+        pillars = BaZiCalendar.get_four_pillars(
+            normalized.corrected_datetime,
+            timezone_name=timezone_name,
+            civil_datetime=normalized.input_datetime,
+            zi_hour_policy=zi_hour_policy,
+        )
+        probes.append(NatalEventProbe(normalized=normalized, pillars=pillars))
+        records.append(
+            {
+                "instant_utc": instant.isoformat(),
+                "civil_datetime": normalized.input_datetime.isoformat(),
+                "corrected_clock_datetime": normalized.corrected_datetime.isoformat(),
+                "pillars": {key: "".join(value) for key, value in pillars.items()},
+            }
+        )
+    return probes, records
+
+
+def _collect_jie_events(
+    low: datetime,
+    high: datetime,
+    low_day: Fraction,
+    high_day: Fraction,
+    timezone_name: str,
+    add_event: Callable[..., None],
+) -> None:
+    previous_term, following = get_adjacent_solar_terms(low, timezone_name)
+    terms = [previous_term] if previous_term.point.day == low_day else []
+    for _ in range(64):
+        point = following.point
+        if point.day > high_day:
+            break
+        terms.append(following)
+        _, upper = point.nominal_calendar_bracket()
+        cursor = ZonedCalendar(upper, timezone.utc).require_datetime()
+        _, next_term = get_adjacent_solar_terms(cursor, timezone_name)
+        if next_term.point.day <= point.day:
+            raise ValueError("节令事件迭代没有前进，不能给出完整候选")
+        following = next_term
+    else:
+        raise ValueError("出生范围内节令事件超出核对预算，不能静默裁剪")
+    for term in terms:
+        if term.name in BAZI_MONTH_START_TERMS:
+            require_calculated_solar_term(term)
+            if not low_day <= term.point.day <= high_day:
+                continue
+            lower, upper = term.point.nominal_calendar_bracket()
+            add_event(
+                "jie",
+                term.name,
+                ZonedCalendar(lower, timezone.utc).require_datetime(),
+                ZonedCalendar(upper, timezone.utc).require_datetime(),
+                {
+                    "provider": term.resolution_provider,
+                    "model": term.ephemeris_model,
+                    "precision_scope": "computed_point_not_physical_error_bound",
+                },
+                civil_point=term.point.to_record(),
+            )
+
+
+def _collect_solar_clock_events(
+    template: NormalizedBirthTime,
+    low: datetime,
+    high: datetime,
+    clock_at: Callable[[datetime], NormalizedBirthTime],
+    add_event: Callable[..., None],
+    unresolved: list[UnresolvedBirthEvent],
+) -> bool:
+    monotonic_anchors = True
+    anchors = [low]
+    at = low + timedelta(minutes=1)
+    while at < high:
+        anchors.append(at)
+        at += timedelta(minutes=1)
+    anchors.append(high)
+    for a, b in zip(anchors, anchors[1:]):
+        first = clock_at(a).corrected_datetime.replace(tzinfo=None)
+        last = clock_at(b).corrected_datetime.replace(tzinfo=None)
+        if last <= first:
+            monotonic_anchors = False
+            unresolved.append(
+                {
+                    "event_indices": [],
+                    "lower_utc": a.isoformat(),
+                    "upper_utc": b.isoformat(),
+                    "reason": "corrected_clock_not_increasing_at_minute_anchors",
+                }
+            )
+            continue
+        target = first.replace(minute=0, second=0, microsecond=0)
+        if target < first:
+            target += timedelta(hours=1)
+        targets = 0
+        while target <= last:
+            if target.hour == 0 or target.hour % 2 == 1:
+                targets += 1
+                if targets > 32:
+                    raise ValueError("校正钟面跨度异常，不能静默裁剪事件")
+                left, right = a, b
+                if first == target:
+                    right = left
+                elif last == target:
+                    left = right
+                else:
+                    for _ in range(64):
+                        if right - left <= SOLAR_BRACKET:
+                            break
+                        middle = left + (right - left) / 2
+                        if middle in (left, right):
+                            break
+                        value = clock_at(middle).corrected_datetime.replace(tzinfo=None)
+                        if value < target:
+                            left = middle
+                        else:
+                            right = middle
+                    else:
+                        raise ValueError("太阳钟事件括区间未收敛，不能给出已解边界")
+                add_event(
+                    "solar_clock",
+                    target.isoformat(),
+                    left,
+                    right,
+                    {
+                        "policy": template.solar_time_strategy or "unknown",
+                        "method": template.equation_of_time_method or "unknown",
+                        "precision_scope": "conditional_computational_bracket",
+                    },
+                )
+            target += timedelta(hours=1)
+    return monotonic_anchors
+
+
+def _find_solar_jie_overlaps(
+    events: list[BirthEventRecord], unresolved: list[UnresolvedBirthEvent]
+) -> None:
+    for index, event in enumerate(events):
+        if event["kind"] != "solar_clock" or event["lower_utc"] == event["upper_utc"]:
+            continue
+        for other_index, other in enumerate(events):
+            if (
+                other["kind"] == "jie"
+                and event["lower_utc"] <= other["upper_utc"]
+                and other["lower_utc"] <= event["upper_utc"]
+            ):
+                unresolved.append(
+                    {
+                        "event_indices": [index, other_index],
+                        "lower_utc": event["lower_utc"],
+                        "upper_utc": event["upper_utc"],
+                        "reason": "apparent_clock_bracket_overlaps_calculated_jie",
+                    }
+                )
+
+
 def collect_natal_event_probes(
     template: NormalizedBirthTime,
     start: datetime,
@@ -158,157 +326,32 @@ def collect_natal_event_probes(
             {"policy": clock_policy, "timezone": template.timezone},
         )
 
-    previous_term, following = get_adjacent_solar_terms(low, template.timezone)
-    terms = [previous_term] if previous_term.point.day == low_day else []
-    for _ in range(64):
-        point = following.point
-        if point.day > high_day:
-            break
-        terms.append(following)
-        _, upper = point.nominal_calendar_bracket()
-        cursor = ZonedCalendar(upper, timezone.utc).require_datetime()
-        _, next_term = get_adjacent_solar_terms(cursor, template.timezone)
-        if next_term.point.day <= point.day:
-            raise ValueError("节令事件迭代没有前进，不能给出完整候选")
-        following = next_term
-    else:
-        raise ValueError("出生范围内节令事件超出核对预算，不能静默裁剪")
-    for term in terms:
-        if term.name in BAZI_MONTH_START_TERMS:
-            require_calculated_solar_term(term)
-            if not low_day <= term.point.day <= high_day:
-                continue
-            lower, upper = term.point.nominal_calendar_bracket()
-            add_event(
-                "jie",
-                term.name,
-                ZonedCalendar(lower, timezone.utc).require_datetime(),
-                ZonedCalendar(upper, timezone.utc).require_datetime(),
-                {
-                    "provider": term.resolution_provider,
-                    "model": term.ephemeris_model,
-                    "precision_scope": "computed_point_not_physical_error_bound",
-                },
-                civil_point=term.point.to_record(),
-            )
+    _collect_jie_events(low, high, low_day, high_day, template.timezone, add_event)
 
     monotonic_anchors: bool | None = None
     if template.applied and high > low:
-        monotonic_anchors = True
-        anchors = [low]
-        at = low + timedelta(minutes=1)
-        while at < high:
-            anchors.append(at)
-            at += timedelta(minutes=1)
-        anchors.append(high)
-        for a, b in zip(anchors, anchors[1:]):
-            first = clock_at(a).corrected_datetime.replace(tzinfo=None)
-            last = clock_at(b).corrected_datetime.replace(tzinfo=None)
-            if last <= first:
-                monotonic_anchors = False
-                unresolved.append(
-                    {
-                        "event_indices": [],
-                        "lower_utc": a.isoformat(),
-                        "upper_utc": b.isoformat(),
-                        "reason": "corrected_clock_not_increasing_at_minute_anchors",
-                    }
-                )
-                continue
-            target = first.replace(minute=0, second=0, microsecond=0)
-            if target < first:
-                target += timedelta(hours=1)
-            targets = 0
-            while target <= last:
-                if target.hour == 0 or target.hour % 2 == 1:
-                    targets += 1
-                    if targets > 32:
-                        raise ValueError("校正钟面跨度异常，不能静默裁剪事件")
-                    left, right = a, b
-                    if first == target:
-                        right = left
-                    elif last == target:
-                        left = right
-                    else:
-                        for _ in range(64):
-                            if right - left <= SOLAR_BRACKET:
-                                break
-                            middle = left + (right - left) / 2
-                            if middle in (left, right):
-                                break
-                            value = clock_at(middle).corrected_datetime.replace(
-                                tzinfo=None
-                            )
-                            if value < target:
-                                left = middle
-                            else:
-                                right = middle
-                        else:
-                            raise ValueError("太阳钟事件括区间未收敛，不能给出已解边界")
-                    add_event(
-                        "solar_clock",
-                        target.isoformat(),
-                        left,
-                        right,
-                        {
-                            "policy": template.solar_time_strategy or "unknown",
-                            "method": template.equation_of_time_method or "unknown",
-                            "precision_scope": "conditional_computational_bracket",
-                        },
-                    )
-                target += timedelta(hours=1)
+        monotonic_anchors = _collect_solar_clock_events(
+            template, low, high, clock_at, add_event, unresolved
+        )
 
     events.sort(
         key=lambda event: (event["lower_utc"], event["upper_utc"], event["kind"])
     )
-    for index, event in enumerate(events):
-        if event["kind"] != "solar_clock" or event["lower_utc"] == event["upper_utc"]:
-            continue
-        for other_index, other in enumerate(events):
-            if (
-                other["kind"] == "jie"
-                and event["lower_utc"] <= other["upper_utc"]
-                and other["lower_utc"] <= event["upper_utc"]
-            ):
-                unresolved.append(
-                    {
-                        "event_indices": [index, other_index],
-                        "lower_utc": event["lower_utc"],
-                        "upper_utc": event["upper_utc"],
-                        "reason": "apparent_clock_bracket_overlaps_calculated_jie",
-                    }
-                )
+    _find_solar_jie_overlaps(events, unresolved)
 
     instants = set(cuts)
     for cut in cuts:
         for neighbor in (cut - MICROSECOND, cut + MICROSECOND):
             if low <= neighbor <= high:
                 instants.add(neighbor)
-    intervals = list(zip(sorted(cuts), sorted(cuts)[1:]))
-    if not intervals:
-        intervals = [(low, high)]
+    ordered_cuts = sorted(cuts)
+    intervals = list(zip(ordered_cuts, ordered_cuts[1:])) or [(low, high)]
     midpoints = [left + (right - left) / 2 for left, right in intervals]
     instants.update(midpoints)
     ordered_instants = sorted(instants)
-    probes: list[NatalEventProbe] = []
-    records: list[BirthEventProbeRecord] = []
-    for instant in ordered_instants:
-        normalized = clock_at(instant)
-        pillars = BaZiCalendar.get_four_pillars(
-            normalized.corrected_datetime,
-            timezone_name=template.timezone,
-            civil_datetime=normalized.input_datetime,
-            zi_hour_policy=zi_hour_policy,
-        )
-        probes.append(NatalEventProbe(normalized=normalized, pillars=pillars))
-        records.append(
-            {
-                "instant_utc": instant.isoformat(),
-                "civil_datetime": normalized.input_datetime.isoformat(),
-                "corrected_clock_datetime": normalized.corrected_datetime.isoformat(),
-                "pillars": {key: "".join(value) for key, value in pillars.items()},
-            }
-        )
+    probes, records = evaluate_event_probe_records(
+        ordered_instants, clock_at, template.timezone, zi_hour_policy
+    )
     positions = {instant: index for index, instant in enumerate(ordered_instants)}
     regions: list[NatalEventRegion] = [
         {

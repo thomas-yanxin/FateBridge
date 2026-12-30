@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections.abc import Callable
 from fractions import Fraction
 from functools import lru_cache
 from typing import Any, Protocol
@@ -153,263 +154,188 @@ def _root(
     raise ValueError("Event root did not reach adjacent Julian-day doubles")
 
 
-def solve_planetary_events(
-    start_tt: float,
-    sampler: PlanetMotionSampler,
+_CONTACT_RAY_SECTORS = frozenset({0, 2, 3, 4, 6, 8, 9, 10})
+_INGRESS_RAYS = tuple(range(0, 360, 30))
+_CONTACT_RAYS = tuple(RAYS)
+_SYSTEM_BARYCENTERS = frozenset(
+    {"mars", "jupiter", "saturn", "uranus", "neptune", "pluto"}
+)
+
+
+def _might_turn(va: float, vb: float) -> bool:
+    min_v = min(abs(va), abs(vb))
+    return not (va * vb > 0.0 and abs(vb - va) < 0.45 * min_v and min_v > 0.01)
+
+
+def _has_ray_hit(
+    vx: float, vy: float, rays: tuple[int, ...], pad: float = 1e-6
+) -> bool:
+    step_f = math.remainder(vy - vx, 360.0)
+    if abs(step_f) >= 45.0 or vx == vy:
+        return True
+    low_f, high_f = (vx, vx + step_f) if step_f >= 0.0 else (vx + step_f, vx)
+    k_start = math.ceil((low_f - pad) / 30.0)
+    k_end = math.floor((high_f + pad) / 30.0)
+    if k_start > k_end:
+        return False
+    if rays is _INGRESS_RAYS:
+        return True
+    return any((k % 12) in _CONTACT_RAY_SECTORS for k in range(k_start, k_end + 1))
+
+
+def _extrema(a: float, b: float, rate: PlanetarySpeedAtTt) -> list[TtRootBracket]:
+    va, vb = rate(a), rate(b)
+    if not _might_turn(va, vb):
+        return []
+    mid = (a + b) / 2
+    roots: list[TtRootBracket] = []
+    for x, y in ((a, mid), (mid, b)):
+        vx, vy = rate(x), rate(y)
+        if vx == vy == 0:
+            continue
+        if vx * vy < 0 or vy == 0:
+            bracket = _root(x, y, rate)
+            if not roots or roots[-1][1] < bracket[0]:
+                roots.append(bracket)
+    return roots
+
+
+def _solve_interval_crossings(
+    a: float,
+    b: float,
+    longitude: PlanetaryLongitudeAtTt,
+    rate: PlanetarySpeedAtTt,
+    rays: tuple[int, ...],
+    kind: str,
+    actors: tuple[str, ...],
     *,
-    past_days: float = 30,
-    future_days: float = 30,
-    step_days: float = 0.25,
-    bodies: tuple[str, ...] = BODIES,
-    moon_contacts_only: bool = False,
-) -> dict[str, Any]:
-    if (
-        not all(math.isfinite(x) for x in (start_tt, past_days, future_days, step_days))
-        or min(past_days, future_days) < 0
-        or not 0 < step_days <= 0.5
-        or not 0 < past_days + future_days <= 120
-        or len(set(bodies)) != len(bodies)
-        or len(bodies) < 2
-    ):
-        raise ValueError("Invalid finite planetary-event search window")
-    left, end = start_tt - past_days, start_tt + future_days
-    beginning = left
-    if left == end or left >= start_tt and past_days > 0:
-        raise ValueError("Unrepresentable event window")
-
-    sample_cache: dict[tuple[str, float], SampledPlanetMotion] = {}
-
-    def sample(planet: str, at: float) -> SampledPlanetMotion:
-        key = (planet, at)
-        cached = sample_cache.get(key)
-        if cached is not None:
-            return cached
-        value = sampler(planet, at)
-        if not all(math.isfinite(value[k]) for k in ("longitude", "speed")):
-            raise ValueError("Event sampler must supply finite longitude and speed")
-        if abs(value["speed"]) > 30:
-            raise ValueError("Event sampler exceeds declared daily-motion guard")
-        out = {**value, "longitude": normalize_angle(value["longitude"])}
-        sample_cache[key] = out
-        return out
-
-    events: list[dict[str, Any]] = []
-    unresolved: list[dict[str, Any]] = []
-
-    def add(
-        kind: str, actors: tuple[str, ...], bracket: TtRootBracket, **facts: Any
-    ) -> None:
-        at = sum(bracket) / 2
-        for previous in reversed(events):
-            if previous["kind"] != kind or previous["bodies"] != list(actors):
-                continue
-            if previous.get("ray_degrees") != facts.get("ray_degrees"):
-                continue
-            old = previous["root_bracket_tt"]
-            if old[0] <= bracket[1] and bracket[0] <= old[1]:
-                return
-        events.append(
-            {
-                "kind": kind,
-                "bodies": list(actors),
-                "julian_day_tt": at,
-                "root_bracket_tt": list(bracket),
-                "epoch_relation": (
-                    "past"
-                    if bracket[1] < start_tt
-                    else "future" if bracket[0] > start_tt else "question_boundary"
-                ),
-                "states": {p: sample(p, at) for p in actors},
-                "state_brackets": {
-                    p: [sample(p, bracket[0]), sample(p, bracket[1])] for p in actors
-                },
-                **facts,
-            }
-        )
-
-    def extrema(a: float, b: float, rate: PlanetarySpeedAtTt) -> list[TtRootBracket]:
-        va, vb = rate(a), rate(b)
-        min_v = min(abs(va), abs(vb))
-        if va * vb > 0.0 and abs(vb - va) < 0.45 * min_v and min_v > 0.01:
-            return []
-        mid = (a + b) / 2
-        roots: list[TtRootBracket] = []
-        for x, y in ((a, mid), (mid, b)):
-            vx, vy = rate(x), rate(y)
-            if vx == vy == 0:
-                continue
-            if vx * vy < 0 or vy == 0:
-                bracket = _root(x, y, rate)
-                if not roots or roots[-1][1] < bracket[0]:
-                    roots.append(bracket)
-        return roots
-
-    def crossings(
-        a: float,
-        b: float,
-        longitude: PlanetaryLongitudeAtTt,
-        rate: PlanetarySpeedAtTt,
-        rays: tuple[int, ...],
-        kind: str,
-        actors: tuple[str, ...],
-        longitude_float: PlanetaryLongitudeFloatAtTt | None = None,
-        precomputed_turns: list[TtRootBracket] | None = None,
-    ) -> None:
-        turns = extrema(a, b, rate) if precomputed_turns is None else precomputed_turns
-        fast_lon = longitude_float or longitude
-        if not turns:
-            vx_a = float(fast_lon(a))
-            vy_b = float(fast_lon(b))
-            step_ab = math.remainder(vy_b - vx_a, 360.0)
-            if vx_a != vy_b and abs(step_ab) < 45.0:
-                knots_pairs: list[
-                    tuple[float, float, float | None, float | None, float | None]
-                ] = [(a, b, vx_a, vy_b, step_ab)]
-            else:
-                knots = [a, (a + b) / 2, b]
-                knots_pairs = [
-                    (x, y, None, None, None) for x, y in zip(knots, knots[1:])
-                ]
+    add_event: Any,
+    unresolved: list[dict[str, Any]],
+    longitude_float: PlanetaryLongitudeFloatAtTt | None = None,
+    precomputed_turns: list[TtRootBracket] | None = None,
+) -> None:
+    turns = _extrema(a, b, rate) if precomputed_turns is None else precomputed_turns
+    fast_lon = longitude_float or longitude
+    if not turns:
+        vx_a = float(fast_lon(a))
+        vy_b = float(fast_lon(b))
+        step_ab = math.remainder(vy_b - vx_a, 360.0)
+        if vx_a != vy_b and abs(step_ab) < 45.0:
+            knots_pairs: list[
+                tuple[float, float, float | None, float | None, float | None]
+            ] = [(a, b, vx_a, vy_b, step_ab)]
         else:
-            knots = sorted({a, (a + b) / 2, b, *(sum(r) / 2 for r in turns)})
+            knots = [a, (a + b) / 2, b]
             knots_pairs = [(x, y, None, None, None) for x, y in zip(knots, knots[1:])]
-        for x, y, vx_pre, vy_pre, step_pre in knots_pairs:
-            vx_f = vx_pre if vx_pre is not None else float(fast_lon(x))
-            vy_f = vy_pre if vy_pre is not None else float(fast_lon(y))
-            step_f = (
-                step_pre if step_pre is not None else math.remainder(vy_f - vx_f, 360.0)
-            )
-            if abs(step_f) >= 90.0:
-                value = longitude(x)
-                first = Fraction(value)
-                last = first + _step(value, longitude(y))
-                if abs(last - first) >= 90:
-                    raise ValueError("Unwrapped event increment exceeds scan guard")
-            if vx_f == vy_f:
-                value = longitude(x)
-                first = Fraction(value)
-                last = first + _step(value, longitude(y))
-                if first == last:
-                    if first % 360 in rays and rate(x) == rate(y) == 0:
-                        unresolved.append(
-                            {
-                                "kind": "continuous_exact_contact",
-                                "bodies": list(actors),
-                                "interval_tt": [x, y],
-                            }
-                        )
-                    continue
-            low_f, high_f = (
-                (vx_f, vx_f + step_f) if step_f >= 0.0 else (vx_f + step_f, vx_f)
-            )
-            t_min = int(math.floor(low_f / 360.0)) - 1
-            t_max = int(math.floor(high_f / 360.0)) + 1
-            candidate_targets: list[tuple[int, int]] = []
-            for turn in range(t_min, t_max + 1):
-                base = turn * 360
-                for ray in rays:
-                    tgt_f = base + ray
-                    if low_f - 1e-6 <= tgt_f <= high_f + 1e-6:
-                        candidate_targets.append((turn, ray))
-            if not candidate_targets:
-                continue
-            exact_val: float | Fraction | None = None
-            exact_first: Fraction | None = None
-            exact_last: Fraction | None = None
-            for turn, ray in candidate_targets:
-                target_int = turn * 360 + ray
-                target_f = float(target_int)
-                if not (low_f + 1e-6 < target_f < high_f - 1e-6):
-                    if exact_val is None:
-                        exact_val = longitude(x)
-                        exact_first = Fraction(exact_val)
-                        exact_last = exact_first + _step(exact_val, longitude(y))
-                    assert exact_first is not None and exact_last is not None
-                    target = Fraction(target_int)
-                    if not (
-                        exact_first < target <= exact_last
-                        or exact_last <= target < exact_first
-                    ):
-                        continue
-                else:
-                    target = Fraction(target_int)
-
-                def residual(at: float) -> Fraction:
-                    nonlocal exact_val, exact_first
-                    if exact_val is None:
-                        exact_val = longitude(x)
-                        exact_first = Fraction(exact_val)
-                    assert exact_first is not None
-                    return exact_first + _step(exact_val, longitude(at)) - target
-
-                def residual_f(at: float) -> float:
-                    return (
-                        vx_f
-                        + math.remainder(float(fast_lon(at)) - vx_f, 360.0)
-                        - target_f
+    else:
+        knots = sorted({a, (a + b) / 2, b, *(sum(r) / 2 for r in turns)})
+        knots_pairs = [(x, y, None, None, None) for x, y in zip(knots, knots[1:])]
+    for x, y, vx_pre, vy_pre, step_pre in knots_pairs:
+        vx_f = vx_pre if vx_pre is not None else float(fast_lon(x))
+        vy_f = vy_pre if vy_pre is not None else float(fast_lon(y))
+        step_f = (
+            step_pre if step_pre is not None else math.remainder(vy_f - vx_f, 360.0)
+        )
+        if abs(step_f) >= 90.0:
+            value = longitude(x)
+            first = Fraction(value)
+            last = first + _step(value, longitude(y))
+            if abs(last - first) >= 90:
+                raise ValueError("Unwrapped event increment exceeds scan guard")
+        if vx_f == vy_f:
+            value = longitude(x)
+            first = Fraction(value)
+            last = first + _step(value, longitude(y))
+            if first == last:
+                if first % 360 in rays and rate(x) == rate(y) == 0:
+                    unresolved.append(
+                        {
+                            "kind": "continuous_exact_contact",
+                            "bodies": list(actors),
+                            "interval_tt": [x, y],
+                        }
                     )
+                continue
+        low_f, high_f = (
+            (vx_f, vx_f + step_f) if step_f >= 0.0 else (vx_f + step_f, vx_f)
+        )
+        t_min = int(math.floor(low_f / 360.0)) - 1
+        t_max = int(math.floor(high_f / 360.0)) + 1
+        candidate_targets = [
+            (turn, ray)
+            for turn in range(t_min, t_max + 1)
+            for ray in rays
+            if low_f - 1e-6 <= turn * 360 + ray <= high_f + 1e-6
+        ]
+        if not candidate_targets:
+            continue
+        exact_val: float | Fraction | None = None
+        exact_first: Fraction | None = None
+        exact_last: Fraction | None = None
+        for turn, ray in candidate_targets:
+            target_int = turn * 360 + ray
+            target_f = float(target_int)
+            if not (low_f + 1e-6 < target_f < high_f - 1e-6):
+                if exact_val is None:
+                    exact_val = longitude(x)
+                    exact_first = Fraction(exact_val)
+                    exact_last = exact_first + _step(exact_val, longitude(y))
+                assert exact_first is not None and exact_last is not None
+                target = Fraction(target_int)
+                if not (
+                    exact_first < target <= exact_last
+                    or exact_last <= target < exact_first
+                ):
+                    continue
+            else:
+                target = Fraction(target_int)
 
-                fa0 = (vx_f - target_f) if vx_pre is not None else None
-                fb0 = (vx_f + step_f - target_f) if vy_pre is not None else None
-                bracket = _root(x, y, residual, residual_f, fa_init=fa0, fb_init=fb0)
-                topology = "crossing"
-                if any(r[0] <= bracket[1] and bracket[0] <= r[1] for r in turns):
-                    topology = "relative_station_contact_unresolved"
-                add(
-                    kind,
-                    actors,
-                    bracket,
-                    ray_degrees=ray,
-                    direction=(
-                        1
-                        if step_f > 0.0
-                        or (
-                            exact_last is not None
-                            and exact_first is not None
-                            and exact_last > exact_first
-                        )
-                        else -1
-                    ),
-                    topology=topology,
-                    **({"aspect": RAYS[ray][0]} if kind == "contact" else {}),
+            def residual(at: float) -> Fraction:
+                nonlocal exact_val, exact_first
+                if exact_val is None:
+                    exact_val = longitude(x)
+                    exact_first = Fraction(exact_val)
+                assert exact_first is not None
+                return exact_first + _step(exact_val, longitude(at)) - target
+
+            def residual_f(at: float) -> float:
+                return (
+                    vx_f + math.remainder(float(fast_lon(at)) - vx_f, 360.0) - target_f
                 )
 
-    lon_fast_fn = getattr(sampler, "_longitude_only", None)
-    if lon_fast_fn is None:
+            fa0 = (vx_f - target_f) if vx_pre is not None else None
+            fb0 = (vx_f + step_f - target_f) if vy_pre is not None else None
+            bracket = _root(x, y, residual, residual_f, fa_init=fa0, fb_init=fb0)
+            topology = "crossing"
+            if any(r[0] <= bracket[1] and bracket[0] <= r[1] for r in turns):
+                topology = "relative_station_contact_unresolved"
+            add_event(
+                kind,
+                actors,
+                bracket,
+                ray_degrees=ray,
+                direction=(
+                    1
+                    if step_f > 0.0
+                    or (
+                        exact_last is not None
+                        and exact_first is not None
+                        and exact_last > exact_first
+                    )
+                    else -1
+                ),
+                topology=topology,
+                **({"aspect": RAYS[ray][0]} if kind == "contact" else {}),
+            )
 
-        def fast_lon_lookup(planet: str, at: float) -> float:
-            return sample(planet, at)["longitude"]
 
-    else:
-        lon_cache: dict[tuple[str, float], float] = {}
-
-        def fast_lon_lookup(planet: str, at: float) -> float:
-            key = (planet, at)
-            cached = lon_cache.get(key)
-            if cached is not None:
-                return cached
-            val = float(lon_fast_fn(planet, at))
-            if not math.isfinite(val):
-                raise ValueError("Event sampler must supply finite longitude and speed")
-            val = normalize_angle(val)
-            lon_cache[key] = val
-            return val
-
-    slow_stride = max(1, int(round(3.0 / step_days))) if step_days <= 0.5 else 1
-    ingress_rays = tuple(range(0, 360, 30))
-    contact_rays = tuple(RAYS)
-
-    step_times: list[float] = []
-    cur_t = left
-    while cur_t < end:
-        step_times.append(cur_t)
-        nxt_t = min(end, cur_t + step_days)
-        if nxt_t == cur_t:
-            raise ValueError("Unrepresentable event scan step")
-        cur_t = nxt_t
-    step_times.append(end)
+def _build_coarse_motion_grid(
+    bodies: tuple[str, ...],
+    step_times: list[float],
+    sample: Any,
+    slow_stride: int,
+) -> tuple[dict[str, list[float]], dict[str, list[float]]]:
     n_steps = len(step_times) - 1
-
     grid_lon: dict[str, list[float]] = {p: [0.0] * (n_steps + 1) for p in bodies}
     grid_spd: dict[str, list[float]] = {p: [0.0] * (n_steps + 1) for p in bodies}
     for p in bodies:
@@ -437,72 +363,103 @@ def solve_planetary_events(
                     frac = sub / span
                     p_lons[k + sub] = (l0 + dl * frac) % 360.0
                     p_spds[k + sub] = s0 + (s1 - s0) * frac
+    return grid_lon, grid_spd
 
-    _CONTACT_RAY_SECTORS = frozenset({0, 2, 3, 4, 6, 8, 9, 10})
 
-    def _has_ray_hit(
-        vx: float, vy: float, rays: tuple[int, ...], pad: float = 1e-6
-    ) -> bool:
-        step_f = math.remainder(vy - vx, 360.0)
-        if abs(step_f) >= 45.0 or vx == vy:
-            return True
-        low_f, high_f = (vx, vx + step_f) if step_f >= 0.0 else (vx + step_f, vx)
-        k_start = math.ceil((low_f - pad) / 30.0)
-        k_end = math.floor((high_f + pad) / 30.0)
-        if k_start > k_end:
-            return False
-        if rays is ingress_rays:
-            return True
-        return any((k % 12) in _CONTACT_RAY_SECTORS for k in range(k_start, k_end + 1))
+def _build_ephemeris_reference_points(models: dict[str, str]) -> dict[str, list[str]]:
+    return {
+        "system_barycenters": sorted(b for b in models if b in _SYSTEM_BARYCENTERS),
+        "body_centers": sorted(
+            b for b in models if b not in _SYSTEM_BARYCENTERS and b != "north_node"
+        ),
+        "theoretical_points": ["north_node"] if "north_node" in models else [],
+    }
 
-    def _might_turn(va: float, vb: float) -> bool:
-        min_v = min(abs(va), abs(vb))
-        return not (va * vb > 0.0 and abs(vb - va) < 0.45 * min_v and min_v > 0.01)
 
-    if not moon_contacts_only:
-        for planet in bodies:
-            stride = 1 if planet == "moon" else slow_stride
-            lons_p = grid_lon[planet]
-            spds_p = grid_spd[planet]
+def _build_step_times(left: float, end: float, step_days: float) -> list[float]:
+    step_times: list[float] = []
+    cur_t = left
+    while cur_t < end:
+        step_times.append(cur_t)
+        nxt_t = min(end, cur_t + step_days)
+        if nxt_t == cur_t:
+            raise ValueError("Unrepresentable event scan step")
+        cur_t = nxt_t
+    step_times.append(end)
+    return step_times
 
-            def rate(t: float, p: str = planet) -> float:
-                return sample(p, t)["speed"]
 
-            def longitude(t: float, p: str = planet) -> float:
-                return fast_lon_lookup(p, t)
+def _scan_stations_and_ingresses(
+    bodies: tuple[str, ...],
+    step_times: list[float],
+    grid_lon: dict[str, list[float]],
+    grid_spd: dict[str, list[float]],
+    *,
+    beginning: float,
+    end: float,
+    step_days: float,
+    slow_stride: int,
+    sample: Callable[[str, float], SampledPlanetMotion],
+    fast_lon_lookup: Callable[[str, float], float],
+    add_event: Any,
+    unresolved: list[dict[str, Any]],
+) -> None:
+    n_steps = len(step_times) - 1
+    for planet in bodies:
+        stride = 1 if planet == "moon" else slow_stride
+        lons_p, spds_p = grid_lon[planet], grid_spd[planet]
 
-            for idx in range(0, n_steps, stride):
-                idx_end = min(n_steps, idx + stride)
-                va_s, vb_s = spds_p[idx], spds_p[idx_end]
-                need_turn = _might_turn(va_s, vb_s)
-                if not need_turn and not _has_ray_hit(
-                    lons_p[idx], lons_p[idx_end], ingress_rays
-                ):
-                    continue
-                a_t, b_t = step_times[idx], step_times[idx_end]
+        def rate(t: float, p: str = planet) -> float:
+            return sample(p, t)["speed"]
 
-                turns = extrema(a_t, b_t, rate) if need_turn else []
-                for bracket in turns:
-                    before = rate(max(beginning, bracket[0] - step_days / 16))
-                    after = rate(min(end, bracket[1] + step_days / 16))
-                    if before * after < 0:
-                        add(
-                            "station",
-                            (planet,),
-                            bracket,
-                            direction=1 if after > 0 else -1,
-                        )
-                crossings(
-                    a_t,
-                    b_t,
-                    longitude,
-                    rate,
-                    ingress_rays,
-                    "ingress",
-                    (planet,),
-                    longitude_float=longitude,
-                    precomputed_turns=turns,
-                )
+        def longitude(t: float, p: str = planet) -> float:
+            return fast_lon_lookup(p, t)
+
+        for idx in range(0, n_steps, stride):
+            idx_end = min(n_steps, idx + stride)
+            need_turn = _might_turn(spds_p[idx], spds_p[idx_end])
+            if not need_turn and not _has_ray_hit(
+                lons_p[idx], lons_p[idx_end], _INGRESS_RAYS
+            ):
+                continue
+            a_t, b_t = step_times[idx], step_times[idx_end]
+            turns = _extrema(a_t, b_t, rate) if need_turn else []
+            for bracket in turns:
+                before = rate(max(beginning, bracket[0] - step_days / 16))
+                after = rate(min(end, bracket[1] + step_days / 16))
+                if before * after < 0:
+                    add_event(
+                        "station", (planet,), bracket, direction=1 if after > 0 else -1
+                    )
+            _solve_interval_crossings(
+                a_t,
+                b_t,
+                longitude,
+                rate,
+                _INGRESS_RAYS,
+                "ingress",
+                (planet,),
+                add_event=add_event,
+                unresolved=unresolved,
+                longitude_float=longitude,
+                precomputed_turns=turns,
+            )
+
+
+def _scan_pairwise_contacts(
+    bodies: tuple[str, ...],
+    step_times: list[float],
+    grid_lon: dict[str, list[float]],
+    grid_spd: dict[str, list[float]],
+    *,
+    slow_stride: int,
+    moon_contacts_only: bool,
+    sample: Callable[[str, float], SampledPlanetMotion],
+    fast_lon_lookup: Callable[[str, float], float],
+    add_event: Any,
+    unresolved: list[dict[str, Any]],
+) -> None:
+    n_steps = len(step_times) - 1
     for first, second in itertools.combinations(bodies, 2):
         has_moon = "moon" in (first, second)
         if moon_contacts_only and not has_moon:
@@ -525,26 +482,151 @@ def solve_planetary_events(
 
         for idx in range(0, n_steps, stride):
             idx_end = min(n_steps, idx + stride)
-            va_r = spds_p[idx] - spds_q[idx]
-            vb_r = spds_p[idx_end] - spds_q[idx_end]
-            need_turn = _might_turn(va_r, vb_r)
+            need_turn = _might_turn(
+                spds_p[idx] - spds_q[idx], spds_p[idx_end] - spds_q[idx_end]
+            )
             vx_r = (lons_p[idx] - lons_q[idx]) % 360.0
             vy_r = (lons_p[idx_end] - lons_q[idx_end]) % 360.0
-            if not need_turn and not _has_ray_hit(vx_r, vy_r, contact_rays, pad=pad_c):
+            if not need_turn and not _has_ray_hit(vx_r, vy_r, _CONTACT_RAYS, pad=pad_c):
                 continue
-            a_t, b_t = step_times[idx], step_times[idx_end]
-
-            crossings(
-                a_t,
-                b_t,
+            _solve_interval_crossings(
+                step_times[idx],
+                step_times[idx_end],
                 relative_longitude,
                 relative_rate,
-                contact_rays,
+                _CONTACT_RAYS,
                 "contact",
                 (first, second),
+                add_event=add_event,
+                unresolved=unresolved,
                 longitude_float=relative_longitude_f,
                 precomputed_turns=None if need_turn else [],
             )
+
+
+def solve_planetary_events(
+    start_tt: float,
+    sampler: PlanetMotionSampler,
+    *,
+    past_days: float = 30,
+    future_days: float = 30,
+    step_days: float = 0.25,
+    bodies: tuple[str, ...] = BODIES,
+    moon_contacts_only: bool = False,
+) -> dict[str, Any]:
+    if (
+        not all(math.isfinite(x) for x in (start_tt, past_days, future_days, step_days))
+        or min(past_days, future_days) < 0
+        or not 0 < step_days <= 0.5
+        or not 0 < past_days + future_days <= 120
+        or len(set(bodies)) != len(bodies)
+        or len(bodies) < 2
+    ):
+        raise ValueError("Invalid finite planetary-event search window")
+    left, end = start_tt - past_days, start_tt + future_days
+    if left == end or left >= start_tt and past_days > 0:
+        raise ValueError("Unrepresentable event window")
+
+    sample_cache: dict[tuple[str, float], SampledPlanetMotion] = {}
+
+    def sample(planet: str, at: float) -> SampledPlanetMotion:
+        key = (planet, at)
+        cached = sample_cache.get(key)
+        if cached is not None:
+            return cached
+        value = sampler(planet, at)
+        if not all(math.isfinite(value[k]) for k in ("longitude", "speed")):
+            raise ValueError("Event sampler must supply finite longitude and speed")
+        if abs(value["speed"]) > 30:
+            raise ValueError("Event sampler exceeds declared daily-motion guard")
+        out = {**value, "longitude": normalize_angle(value["longitude"])}
+        sample_cache[key] = out
+        return out
+
+    events: list[dict[str, Any]] = []
+    unresolved: list[dict[str, Any]] = []
+
+    def add(
+        kind: str, actors: tuple[str, ...], bracket: TtRootBracket, **facts: Any
+    ) -> None:
+        at = sum(bracket) / 2
+        for previous in reversed(events):
+            if (
+                previous["kind"] == kind
+                and previous["bodies"] == list(actors)
+                and previous.get("ray_degrees") == facts.get("ray_degrees")
+                and previous["root_bracket_tt"][0] <= bracket[1]
+                and bracket[0] <= previous["root_bracket_tt"][1]
+            ):
+                return
+        events.append(
+            {
+                "kind": kind,
+                "bodies": list(actors),
+                "julian_day_tt": at,
+                "root_bracket_tt": list(bracket),
+                "epoch_relation": (
+                    "past"
+                    if bracket[1] < start_tt
+                    else "future" if bracket[0] > start_tt else "question_boundary"
+                ),
+                "states": {p: sample(p, at) for p in actors},
+                "state_brackets": {
+                    p: [sample(p, bracket[0]), sample(p, bracket[1])] for p in actors
+                },
+                **facts,
+            }
+        )
+
+    lon_fast_fn = getattr(sampler, "_longitude_only", None)
+    lon_cache: dict[tuple[str, float], float] = {}
+
+    def fast_lon_lookup(planet: str, at: float) -> float:
+        if lon_fast_fn is None:
+            return sample(planet, at)["longitude"]
+        key = (planet, at)
+        cached = lon_cache.get(key)
+        if cached is not None:
+            return cached
+        val = float(lon_fast_fn(planet, at))
+        if not math.isfinite(val):
+            raise ValueError("Event sampler must supply finite longitude and speed")
+        val = normalize_angle(val)
+        lon_cache[key] = val
+        return val
+
+    slow_stride = max(1, int(round(3.0 / step_days))) if step_days <= 0.5 else 1
+    step_times = _build_step_times(left, end, step_days)
+    grid_lon, grid_spd = _build_coarse_motion_grid(
+        bodies, step_times, sample, slow_stride
+    )
+    if not moon_contacts_only:
+        _scan_stations_and_ingresses(
+            bodies,
+            step_times,
+            grid_lon,
+            grid_spd,
+            beginning=left,
+            end=end,
+            step_days=step_days,
+            slow_stride=slow_stride,
+            sample=sample,
+            fast_lon_lookup=fast_lon_lookup,
+            add_event=add,
+            unresolved=unresolved,
+        )
+    _scan_pairwise_contacts(
+        bodies,
+        step_times,
+        grid_lon,
+        grid_spd,
+        slow_stride=slow_stride,
+        moon_contacts_only=moon_contacts_only,
+        sample=sample,
+        fast_lon_lookup=fast_lon_lookup,
+        add_event=add,
+        unresolved=unresolved,
+    )
     events.sort(key=lambda e: (e["julian_day_tt"], e["kind"], e["bodies"]))
     return {
         "status": "computed",
@@ -552,7 +634,7 @@ def solve_planetary_events(
         "constant_velocity_projection": False,
         "time_scale": "TT",
         "question_julian_day_tt": start_tt,
-        "window_tt": [start_tt - past_days, end],
+        "window_tt": [left, end],
         "scan_step_days": step_days,
         "bodies": list(bodies),
         "question_states": {p: sample(p, start_tt) for p in bodies},
@@ -562,31 +644,15 @@ def solve_planetary_events(
     }
 
 
-@runtime.preserve_ephemeris_path()
-def native_planetary_events(
-    subject: Any,
+def _make_native_event_sampler(
     *,
-    past_days: float = 30,
-    future_days: float = 30,
-    step_days: float = 0.5,
-    moon_contacts_only: bool = False,
-) -> dict[str, Any]:
-    selected = configured_ephemeris_path()
-    trace = PhysicalEphemerisTrace()
-    models: dict[str, str] = {}
-    question_tt = getattr(subject, "julian_day_tt", None)
-    question_states: dict[str, SampledPlanetMotion] = {}
-    raw_zodiac = getattr(subject, "zodiac_type", None)
-    normalized_zodiac = (
-        normalize_zodiac_type(raw_zodiac) if isinstance(raw_zodiac, str) else None
-    )
-    sidereal = normalized_zodiac == "sidereal"
-    use_fast = (
-        runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
-        and configured_jpl_file() is None
-        and runtime.swe is not None
-    )
-
+    selected: Any,
+    trace: PhysicalEphemerisTrace,
+    models: dict[str, str],
+    question_tt: float | None,
+    sidereal: bool,
+    use_fast: bool,
+) -> Any:
     @lru_cache(maxsize=None)
     def offset(at: float) -> float:
         return native_lahiri_ayanamsha(julian_day_tt=at) if sidereal else 0.0
@@ -596,6 +662,13 @@ def native_planetary_events(
     fast_lon_flags = swe_mod.FLG_SWIEPH if swe_mod is not None else 0
     flag_models: dict[int, str] = {}
     sample_cache: dict[tuple[str, float], SampledPlanetMotion] = {}
+    seen_longitudes: dict[tuple[str, float], float] = {}
+    lon_cache: dict[tuple[str, float], float] = {}
+
+    def _record_model(planet: str, model: str) -> None:
+        if planet in models and models[planet] != model:
+            raise EphemerisSourceError("model_changed")
+        models[planet] = model
 
     def _model_for_flag(flag: int) -> str:
         cached_m = flag_models.get(flag)
@@ -609,15 +682,11 @@ def native_planetary_events(
         cached_s = sample_cache.get(key)
         if cached_s is not None:
             return cached_s
-        if use_fast and at != question_tt:
-            body_id = PLANET_SWISSEPH_IDS[planet]
-            coords, flag = swe_mod.calc(at, body_id, fast_flags)
+        if use_fast and at != question_tt and swe_mod is not None:
+            coords, flag = swe_mod.calc(at, PLANET_SWISSEPH_IDS[planet], fast_flags)
             if flag < 0:
                 raise ValueError("Physical planetary-event ephemeris unavailable")
-            model = _model_for_flag(flag)
-            if planet in models and models[planet] != model:
-                raise EphemerisSourceError("model_changed")
-            models[planet] = model
+            _record_model(planet, _model_for_flag(flag))
             raw_lon = float(coords[0]) % 360.0
             lon = (raw_lon - offset(at)) % 360.0 if sidereal else raw_lon
             spd_corr = (offset(at + 0.5) - offset(at - 0.5)) if sidereal else 0.0
@@ -639,9 +708,7 @@ def native_planetary_events(
         if result is None:
             raise ValueError("Physical planetary-event ephemeris unavailable")
         state, model = result
-        if planet in models and models[planet] != model:
-            raise EphemerisSourceError("model_changed")
-        models[planet] = model
+        _record_model(planet, model)
         speed_offset = offset(at + 0.5) - offset(at - 0.5) if sidereal else 0.0
         values = {
             "longitude": normalize_angle(state["longitude"] - offset(at)),
@@ -649,12 +716,8 @@ def native_planetary_events(
             "speed": state["longitude_speed"] - speed_offset,
             "speed_display_offset_correction": -speed_offset,
         }
-        seen_longitudes[(planet, at)] = values["longitude"]
+        seen_longitudes[key] = values["longitude"]
         return values
-
-    seen_longitudes: dict[tuple[str, float], float] = {}
-
-    lon_cache: dict[tuple[str, float], float] = {}
 
     def sample_longitude(planet: str, at: float) -> float:
         key = (planet, at)
@@ -666,15 +729,11 @@ def native_planetary_events(
             lon = cached_sample["longitude"]
             lon_cache[key] = lon
             return lon
-        if use_fast:
-            body_id = PLANET_SWISSEPH_IDS[planet]
-            coords, flag = swe_mod.calc(at, body_id, fast_lon_flags)
+        if use_fast and swe_mod is not None:
+            coords, flag = swe_mod.calc(at, PLANET_SWISSEPH_IDS[planet], fast_lon_flags)
             if flag < 0:
                 raise ValueError("Physical planetary-event ephemeris unavailable")
-            model = _model_for_flag(flag)
-            if planet in models and models[planet] != model:
-                raise EphemerisSourceError("model_changed")
-            models[planet] = model
+            _record_model(planet, _model_for_flag(flag))
             raw_lon = float(coords[0]) % 360.0
             lon = (raw_lon - offset(at)) % 360.0 if sidereal else raw_lon
             lon_cache[key] = lon
@@ -693,29 +752,59 @@ def native_planetary_events(
         if result is None:
             raise ValueError("Physical planetary-event ephemeris unavailable")
         state, model = result
-        if planet in models and models[planet] != model:
-            raise EphemerisSourceError("model_changed")
-        models[planet] = model
+        _record_model(planet, model)
         return normalize_angle(state["longitude"] - offset(at))
 
     setattr(sample, "_longitude_only", sample_longitude)
+    return sample
 
+
+@runtime.preserve_ephemeris_path()
+def native_planetary_events(
+    subject: Any,
+    *,
+    past_days: float = 30,
+    future_days: float = 30,
+    step_days: float = 0.5,
+    moon_contacts_only: bool = False,
+) -> dict[str, Any]:
+    selected = configured_ephemeris_path()
+    trace = PhysicalEphemerisTrace()
+    models: dict[str, str] = {}
+    question_tt = getattr(subject, "julian_day_tt", None)
+    raw_zodiac = getattr(subject, "zodiac_type", None)
+    normalized_zodiac = (
+        normalize_zodiac_type(raw_zodiac) if isinstance(raw_zodiac, str) else None
+    )
+    sidereal = normalized_zodiac == "sidereal"
+    use_fast = (
+        runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
+        and configured_jpl_file() is None
+        and runtime.swe is not None
+    )
+    sample = _make_native_event_sampler(
+        selected=selected,
+        trace=trace,
+        models=models,
+        question_tt=question_tt,
+        sidereal=sidereal,
+        use_fast=use_fast,
+    )
     try:
         if normalized_zodiac not in {"tropical", "sidereal"}:
             raise ValueError(
                 "Native question zodiac frame is unavailable or unsupported"
             )
-        at = question_tt
-        if at is None:
+        if question_tt is None:
             raise ValueError("Native question TT is unavailable")
         for planet in BODIES:
-            question_states[planet] = sample(planet, at)
+            sample(planet, question_tt)
         if use_fast:
             with EPHEMERIS_LOCK:
                 _ensure_thread_ephemeris_path()
                 assert_physical_configuration(selected)
                 result = solve_planetary_events(
-                    at,
+                    question_tt,
                     sample,
                     past_days=past_days,
                     future_days=future_days,
@@ -724,7 +813,7 @@ def native_planetary_events(
                 )
         else:
             result = solve_planetary_events(
-                at,
+                question_tt,
                 sample,
                 past_days=past_days,
                 future_days=future_days,
@@ -733,28 +822,7 @@ def native_planetary_events(
             )
         result.update(unavailable_reason=None, unavailable_code=None)
         result["physical_ephemeris_source"] = trace.finish()
-        result["ephemeris_reference_points"] = {
-            "system_barycenters": sorted(
-                b
-                for b in models
-                if b in {"mars", "jupiter", "saturn", "uranus", "neptune", "pluto"}
-            ),
-            "body_centers": sorted(
-                b
-                for b in models
-                if b
-                not in {
-                    "mars",
-                    "jupiter",
-                    "saturn",
-                    "uranus",
-                    "neptune",
-                    "pluto",
-                    "north_node",
-                }
-            ),
-            "theoretical_points": ["north_node"] if "north_node" in models else [],
-        }
+        result["ephemeris_reference_points"] = _build_ephemeris_reference_points(models)
         result["longitude_frame"] = (
             "sidereal_lahiri" if sidereal else "tropical_true_ecliptic_of_date"
         )

@@ -9,6 +9,7 @@ import fatebridge
 from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.public_output import (
     AUDIT_EXACT_KEYS,
@@ -16,7 +17,6 @@ from fatebridge.core.public_output import (
     is_audit_entry,
 )
 from fatebridge.core.receipt_models import RECEIPT_TELEMETRY_KEYS, RunMetadata
-from fatebridge.services.tool_catalog import all_catalog
 
 PINNED_AS_OF = "2026-10-12T12:00:00+08:00"
 FULL_RECEIPT_KEYS = frozenset(

@@ -91,6 +91,108 @@ def calculate_tertiary_progression_clock(
     return progressed_utc, tertiary_progression_clock_options(month_basis)
 
 
+def _apply_naibod_houses(
+    birth_info: AstroBirthInfo,
+    natal_subject: NativeSubject,
+    progressed_subject: NativeSubject,
+    positions: dict[str, dict[str, Any]],
+    *,
+    analysis_datetime: datetime,
+    key_fraction: Fraction,
+    house_system: str,
+) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    pd_ctx = build_primary_direction_equatorial_context(birth_info)
+    elapsed_us = _elapsed_microseconds(birth_info.utc_calendar, analysis_datetime)
+    progressed_units = float(Fraction(elapsed_us) / (key_fraction * 86_400_000_000))
+    prog_armc = (
+        pd_ctx.armc + progressed_units * PRIMARY_DIRECTION_TIME_KEY_RATES["naibod"]
+    ) % 360.0
+    offset = float(
+        progressed_subject.calculation_basis.get(
+            "ayanamsa_degrees",
+            progressed_subject.calculation_basis.get("ayanamsha_degrees", 0.0),
+        )
+        or 0.0
+    )
+    if is_ascendant_resolved(natal_subject):
+        asc_lon, mc_lon, cusps = primary_direction_houses_armc(
+            armc=prog_armc,
+            latitude=birth_info.latitude,
+            obliquity=pd_ctx.obliquity,
+            house_code=natal_subject.houses_system_identifier.encode("ascii"),
+            longitude_origin=pd_ctx.longitude_origin,
+            zodiac_offset=offset,
+        )
+        asc_dict = {
+            **longitude_to_point_dict("ascendant", asc_lon),
+            "house": 1,
+            "house_label": "第1宫",
+        }
+        if is_prograde_house_partition(cusps):
+            progressed_houses = _build_houses(
+                asc_lon, house_system, house_cusps=cusps, midheaven=mc_lon
+            )
+            for pt_name, pt in positions.items():
+                if pt_name in {"ascendant", "midheaven"}:
+                    continue
+                lon_val = pt.get("longitude")
+                if lon_val is not None:
+                    h_num = _house_for_longitude(
+                        float(lon_val), asc_lon, house_system, house_cusps=cusps
+                    )
+                    pt["house"] = h_num
+                    pt["house_label"] = f"第{h_num}宫"
+        else:
+            progressed_houses = []
+        mc_house: int | None = (
+            _house_for_longitude(mc_lon, asc_lon, house_system, house_cusps=cusps)
+            if progressed_houses
+            else 10
+        )
+    else:
+        mc_lon = directed_midheaven_longitude(
+            armc=prog_armc,
+            obliquity=pd_ctx.obliquity,
+            longitude_origin=pd_ctx.longitude_origin,
+            zodiac_offset=offset,
+        )
+        asc_dict = positions["ascendant"]
+        progressed_houses = []
+        mc_house = None
+    mc_dict = {
+        **longitude_to_point_dict("midheaven", mc_lon),
+        "house": mc_house,
+        "house_label": f"第{mc_house}宫" if mc_house is not None else None,
+    }
+    positions["ascendant"] = asc_dict
+    positions["midheaven"] = mc_dict
+    return asc_dict, mc_dict, progressed_houses
+
+
+def _resolve_quotidian_houses(
+    progressed_subject: NativeSubject,
+    asc_dict: dict[str, Any],
+    mc_dict: dict[str, Any],
+    house_system: str,
+) -> list[dict[str, Any]]:
+    if not is_ascendant_resolved(progressed_subject):
+        return []
+    cusps = [
+        float(getattr(progressed_subject, attr).abs_pos) for attr in HOUSE_ATTRIBUTES
+    ]
+    asc_lon_raw = asc_dict.get("longitude")
+    mc_lon_raw = mc_dict.get("longitude")
+    if (
+        asc_lon_raw is None
+        or mc_lon_raw is None
+        or not is_prograde_house_partition(cusps)
+    ):
+        return []
+    return _build_houses(
+        float(asc_lon_raw), house_system, house_cusps=cusps, midheaven=float(mc_lon_raw)
+    )
+
+
 def _build_progressed_chart_payload(
     birth_info: AstroBirthInfo,
     natal_subject: NativeSubject,
@@ -122,111 +224,29 @@ def _build_progressed_chart_payload(
     )
     positions = extract_named_points(progressed_subject, TRANSIT_POINT_NAMES)
     progressed_houses: list[dict[str, Any]] | None = None
-
     use_naibod = (
         preferred_house_method == "naibod_in_ra"
         and swe is not None
         and birth_info.time_scales.tt is not None
     )
     if use_naibod:
-        pd_ctx = build_primary_direction_equatorial_context(birth_info)
-        elapsed_us = _elapsed_microseconds(birth_info.utc_calendar, analysis_datetime)
-        progressed_units = float(Fraction(elapsed_us) / (key_fraction * 86_400_000_000))
-        prog_armc = (
-            pd_ctx.armc + progressed_units * PRIMARY_DIRECTION_TIME_KEY_RATES["naibod"]
-        ) % 360.0
-        offset = float(
-            progressed_subject.calculation_basis.get(
-                "ayanamsa_degrees",
-                progressed_subject.calculation_basis.get("ayanamsha_degrees", 0.0),
-            )
-            or 0.0
+        asc_dict, mc_dict, progressed_houses = _apply_naibod_houses(
+            birth_info,
+            natal_subject,
+            progressed_subject,
+            positions,
+            analysis_datetime=analysis_datetime,
+            key_fraction=key_fraction,
+            house_system=house_system,
         )
-        if is_ascendant_resolved(natal_subject):
-            asc_lon, mc_lon, cusps = primary_direction_houses_armc(
-                armc=prog_armc,
-                latitude=birth_info.latitude,
-                obliquity=pd_ctx.obliquity,
-                house_code=natal_subject.houses_system_identifier.encode("ascii"),
-                longitude_origin=pd_ctx.longitude_origin,
-                zodiac_offset=offset,
-            )
-            asc_dict = {
-                **longitude_to_point_dict("ascendant", asc_lon),
-                "house": 1,
-                "house_label": "第1宫",
-            }
-            if is_prograde_house_partition(cusps):
-                progressed_houses = _build_houses(
-                    asc_lon,
-                    house_system,
-                    house_cusps=cusps,
-                    midheaven=mc_lon,
-                )
-                for pt_name, pt in positions.items():
-                    if pt_name in {"ascendant", "midheaven"}:
-                        continue
-                    lon_val = pt.get("longitude")
-                    if lon_val is not None:
-                        h_num = _house_for_longitude(
-                            float(lon_val),
-                            asc_lon,
-                            house_system,
-                            house_cusps=cusps,
-                        )
-                        pt["house"] = h_num
-                        pt["house_label"] = f"第{h_num}宫"
-            else:
-                progressed_houses = []
-            mc_house = (
-                _house_for_longitude(mc_lon, asc_lon, house_system, house_cusps=cusps)
-                if progressed_houses
-                else 10
-            )
-        else:
-            mc_lon = directed_midheaven_longitude(
-                armc=prog_armc,
-                obliquity=pd_ctx.obliquity,
-                longitude_origin=pd_ctx.longitude_origin,
-                zodiac_offset=offset,
-            )
-            asc_dict = positions["ascendant"]
-            progressed_houses = []
-            mc_house = None
-        mc_dict = {
-            **longitude_to_point_dict("midheaven", mc_lon),
-            "house": mc_house,
-            "house_label": f"第{mc_house}宫" if mc_house is not None else None,
-        }
-        positions["ascendant"] = asc_dict
-        positions["midheaven"] = mc_dict
         house_method = "naibod_in_ra"
     else:
         asc_dict = positions["ascendant"]
         mc_dict = positions["midheaven"]
         if preferred_house_method == "quotidian_at_progressed_utc":
-            if is_ascendant_resolved(progressed_subject):
-                cusps = [
-                    float(getattr(progressed_subject, attr).abs_pos)
-                    for attr in HOUSE_ATTRIBUTES
-                ]
-                asc_lon_raw = asc_dict.get("longitude")
-                mc_lon_raw = mc_dict.get("longitude")
-                if (
-                    asc_lon_raw is not None
-                    and mc_lon_raw is not None
-                    and is_prograde_house_partition(cusps)
-                ):
-                    progressed_houses = _build_houses(
-                        float(asc_lon_raw),
-                        house_system,
-                        house_cusps=cusps,
-                        midheaven=float(mc_lon_raw),
-                    )
-                else:
-                    progressed_houses = []
-            else:
-                progressed_houses = []
+            progressed_houses = _resolve_quotidian_houses(
+                progressed_subject, asc_dict, mc_dict, house_system
+            )
             house_method = "quotidian_at_progressed_utc"
         else:
             house_method = "quotidian_at_progressed_UTC"

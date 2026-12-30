@@ -62,6 +62,20 @@ class RenderContext:
             mins = 0
         return f"{deg}°{mins:02d}'"
 
+    def child(
+        self,
+        *,
+        hoisted_subject_keys: frozenset[str] = frozenset(),
+        prior_refs: dict[str, str] | None = None,
+    ) -> RenderContext:
+        return RenderContext(
+            in_batch=True,
+            hoisted_subject_keys=hoisted_subject_keys,
+            prior_refs=prior_refs if prior_refs is not None else {},
+            max_table_rows=self.max_table_rows,
+            show_raw_precision=self.show_raw_precision,
+        )
+
     def fmt_timestamp(self, value: str) -> str:
         if self.show_raw_precision:
             return value

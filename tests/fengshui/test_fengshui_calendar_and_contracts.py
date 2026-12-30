@@ -310,8 +310,8 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
 def test_removed_switches_and_constant_ruleset_ids() -> None:
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.execution_context import ExecutionOptions
-    from fatebridge.services.tool_catalog import all_catalog
 
     for cls, bad_kwargs in (
         (models.DirectionsRequest, {"ruleset_id": "houtian_directions_v1"}),

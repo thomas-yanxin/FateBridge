@@ -9,8 +9,8 @@ from typing import Literal
 from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field
 
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.schema_cache import clear_contract_caches, model_schema
-from fatebridge.services.tool_catalog import all_catalog
 
 
 class _SampleEnum(str, Enum):

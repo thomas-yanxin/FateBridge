@@ -39,6 +39,39 @@ def _validate_civil(year: int, month: int, day: int, *, path: str) -> None:
         ) from exc
 
 
+def _validate_date_triplet(
+    year: int | None,
+    month: int | None,
+    day: int | None,
+    *,
+    prefix: str,
+    code: str,
+) -> bool:
+    parts = (
+        (f"{prefix}_year", year),
+        (f"{prefix}_month", month),
+        (f"{prefix}_day", day),
+    )
+    present = [name for name, val in parts if val is not None]
+    if 0 < len(present) < 3:
+        missing = [name for name, val in parts if val is None]
+        raise ParameterError(
+            f"{prefix}_year、{prefix}_month、{prefix}_day 必须同时提供或同时省略",
+            [
+                {
+                    "path": missing[0],
+                    "code": code,
+                    "constraints": {"missing_fields": missing},
+                }
+            ],
+        )
+    if len(present) == 3:
+        assert year is not None and month is not None and day is not None
+        _validate_civil(year, month, day, path=f"{prefix}_date")
+        return True
+    return False
+
+
 def calculate_mayan_calendar(
     *,
     birth_year: int,
@@ -54,35 +87,16 @@ def calculate_mayan_calendar(
 ) -> dict[str, JsonValue]:
     """Compute Dreamspell 13-Moon Galactic Signature and Classic Maya GMT 584283 calendar."""
     _validate_civil(birth_year, birth_month, birth_day, path="birth_date")
-
-    analysis_parts = (
-        ("analysis_year", analysis_year),
-        ("analysis_month", analysis_month),
-        ("analysis_day", analysis_day),
+    has_analysis = _validate_date_triplet(
+        analysis_year,
+        analysis_month,
+        analysis_day,
+        prefix="analysis",
+        code="incomplete_analysis_date",
     )
-    analysis_present = [name for name, val in analysis_parts if val is not None]
-    if 0 < len(analysis_present) < 3:
-        missing = [name for name, val in analysis_parts if val is None]
-        raise ParameterError(
-            "analysis_year、analysis_month、analysis_day 必须同时提供或同时省略",
-            [
-                {
-                    "path": missing[0],
-                    "code": "incomplete_analysis_date",
-                    "constraints": {"missing_fields": missing},
-                }
-            ],
-        )
-
     if analysis_datetime is not None:
         dt_date = _parse_iso_analysis_datetime(analysis_datetime)
-        if len(analysis_present) == 3:
-            assert analysis_year is not None
-            assert analysis_month is not None
-            assert analysis_day is not None
-            _validate_civil(
-                analysis_year, analysis_month, analysis_day, path="analysis_date"
-            )
+        if has_analysis:
             if (dt_date.year, dt_date.month, dt_date.day) != (
                 analysis_year,
                 analysis_month,
@@ -98,45 +112,19 @@ def calculate_mayan_calendar(
                     ],
                 )
         else:
-            analysis_year = dt_date.year
-            analysis_month = dt_date.month
-            analysis_day = dt_date.day
-    elif len(analysis_present) == 3:
-        assert analysis_year is not None
-        assert analysis_month is not None
-        assert analysis_day is not None
-        _validate_civil(
-            analysis_year, analysis_month, analysis_day, path="analysis_date"
-        )
+            analysis_year, analysis_month, analysis_day = (
+                dt_date.year,
+                dt_date.month,
+                dt_date.day,
+            )
 
-    p2_parts = (
-        ("person2_birth_year", person2_birth_year),
-        ("person2_birth_month", person2_birth_month),
-        ("person2_birth_day", person2_birth_day),
+    _validate_date_triplet(
+        person2_birth_year,
+        person2_birth_month,
+        person2_birth_day,
+        prefix="person2_birth",
+        code="incomplete_person2_birth_date",
     )
-    p2_present = [name for name, val in p2_parts if val is not None]
-    if 0 < len(p2_present) < 3:
-        missing = [name for name, val in p2_parts if val is None]
-        raise ParameterError(
-            "person2_birth_year、person2_birth_month、person2_birth_day 必须同时提供或同时省略",
-            [
-                {
-                    "path": missing[0],
-                    "code": "incomplete_person2_birth_date",
-                    "constraints": {"missing_fields": missing},
-                }
-            ],
-        )
-    if len(p2_present) == 3:
-        assert person2_birth_year is not None
-        assert person2_birth_month is not None
-        assert person2_birth_day is not None
-        _validate_civil(
-            person2_birth_year,
-            person2_birth_month,
-            person2_birth_day,
-            path="person2_birth_date",
-        )
 
     return build_mayan_calendar_result(
         birth_year=birth_year,

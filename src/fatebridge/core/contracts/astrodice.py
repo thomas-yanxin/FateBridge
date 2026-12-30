@@ -24,6 +24,15 @@ from fatebridge.core.contracts.astro import (
 from fatebridge.core.contracts.base import FULL_FACT, PartialOutput, ProjectedOutput
 from fatebridge.core.receipt_models import RunMetadata
 
+_CorrectionStatus = Literal["applied", "partial", "native_only", "approximate_model"]
+_MotionDir = Literal["direct", "retrograde", "zero_instantaneous_rate", "not_computed"]
+
+
+class _MotionMetaBase(PartialOutput):
+    reference_frame: str | None = None
+    unit: Literal["degree_per_day"] | None = None
+    source_url: str | None = None
+
 
 class DiceDetails(PartialOutput):
     house_number: int | None = None
@@ -44,14 +53,11 @@ class DiceValidation(PartialOutput):
     classical: str | None = None
 
 
-class DiceMotionPolicy(PartialOutput):
+class DiceMotionPolicy(_MotionMetaBase):
     policy_id: str | None = None
     status: Literal["computed", "partial"] | None = None
     uncomputed_points: list[str] | None = None
-    reference_frame: str | None = None
-    unit: Literal["degree_per_day"] | None = None
     sign_policy: str | None = None
-    source_url: str | None = None
     source_sections: str | None = None
     scope: str | None = None
 
@@ -69,12 +75,11 @@ class DiceSkyParams(PartialOutput):
     motion_policy: DiceMotionPolicy | None = None
 
 
-class DiceLongitudeMotion(PartialOutput):
+class DiceLongitudeMotion(_MotionMetaBase):
     longitude_speed: float | None = None
     native_longitude_speed: float | None = None
     model_longitude_speed: float | None = None
     sidereal_origin_correction: float | None = None
-    source_url: str | None = None
     light_time_correction: float | None = None
     spatial_aberration_correction: float | None = None
     lunar_source_remainder_correction: float | None = None
@@ -82,15 +87,8 @@ class DiceLongitudeMotion(PartialOutput):
     rotation_correction: float | None = None
     position_derivative_correction: float | None = None
     method_id: str | None = None
-    correction_status: (
-        Literal["applied", "partial", "native_only", "approximate_model"] | None
-    ) = None
-    unit: Literal["degree_per_day"] | None = None
-    direction: (
-        Literal["direct", "retrograde", "zero_instantaneous_rate", "not_computed"]
-        | None
-    ) = None
-    reference_frame: str | None = None
+    correction_status: _CorrectionStatus | None = None
+    direction: _MotionDir | None = None
     basis: str | None = None
     source_model: str | None = None
 

@@ -140,8 +140,8 @@ def test_jinkou_full_contract_with_natal_and_year_fate_and_sunrise_mode() -> Non
 def test_jinkou_birth_date_mode_stays_within_10kb_and_keeps_diurnal_evidence() -> None:
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.execution_context import ExecutionOptions
-    from fatebridge.services.tool_catalog import all_catalog
 
     jinkou_spec = next(entry for entry in all_catalog() if entry.name == "jinkou")
     jinkou_req = jinkou_spec.request_model.model_validate(
@@ -176,9 +176,9 @@ def test_jinkou_english_keys_empty_collections_and_branch_slug_requests() -> Non
     from pydantic import ValidationError
 
     from fatebridge.application.examples import evidence_views
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.requests.sanshi import JinkouAnalysisRequest
     from fatebridge.services.sanshi import calculate_jinkou_analysis
-    from fatebridge.services.tool_catalog import all_catalog
 
     with pytest.raises(ValidationError):
         JinkouAnalysisRequest(

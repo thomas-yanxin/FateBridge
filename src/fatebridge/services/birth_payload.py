@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
 
@@ -13,47 +14,44 @@ from fatebridge.core.bazi.relations import (
     check_stem_patterns,
 )
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
+from fatebridge.services._window_runner import fold_invariant_values
 from fatebridge.services.birth_context import (
     BirthComputationContext,
     build_unknown_hour_coverage,
 )
-from fatebridge.utils.birth_input import canonical_gender
-from fatebridge.utils.formatting import (
-    create_pillar_dict,
-    format_birth_datetime_display,
-)
+from fatebridge.services.timing_state import build_bazi_person_info
+from fatebridge.utils.formatting import create_pillar_dict
 
 
 def _pillars_str_map(pillars: dict[str, tuple[str, str]]) -> dict[str, str]:
     return {k: f"{v[0]}{v[1]}" for k, v in pillars.items()}
 
 
-def _invariant_field(items: list[dict[str, Any]], key: str) -> Any:
-    first = items[0].get(key)
-    return first if all(item.get(key) == first for item in items[1:]) else None
+def _invariant_field(items: list[Mapping[str, object]], key: str) -> object:
+    is_same, value = fold_invariant_values([item.get(key) for item in items])
+    return value if is_same else None
 
 
-def _build_unknown_hour_sections(
-    context: BirthComputationContext,
-    ea: dict[str, Any],
-    coverage: dict[str, Any],
-) -> dict[str, Any]:
-    sensitive = set(coverage.get("boundary_sensitive_pillars", []))
-    honest_status = "boundary_ambiguous" if sensitive else "incomplete_missing_hour"
-    candidates = context.candidate_three_pillars or (context.birth_pillars,)
-    cand_pairs = [
-        (
-            cand,
-            analyze_elements_and_structure(
-                cand, changsheng_school=context.changsheng_school
-            ),
-        )
-        for cand in candidates
-    ]
-    dm_list = [analysis["day_master"] for _, analysis in cand_pairs]
-    sp_list = [analysis["structure_profile"] for _, analysis in cand_pairs]
+def _build_patterns_payload(
+    pillars: dict[str, tuple[str, str]],
+    analysis: Mapping[str, object],
+) -> dict[str, object]:
+    return {
+        "harmony": analysis["harmony_patterns"],
+        "clash": analysis["clash_patterns"],
+        "stems": check_stem_patterns(pillars),
+        "hidden": check_hidden_patterns(pillars),
+        "pillar_relationships": check_pillar_patterns(pillars),
+        "pillar_pair_relationships": check_pillar_pair_patterns(pillars),
+    }
 
-    day_master: dict[str, Any] = {
+
+def _build_unknown_hour_day_master(
+    cand_pairs: list[tuple[dict[str, tuple[str, str]], dict[str, Any]]],
+    dm_list: list[Mapping[str, object]],
+    changsheng_school: str,
+) -> dict[str, object]:
+    day_master: dict[str, object] = {
         "stem": _invariant_field(dm_list, "stem"),
         "element": _invariant_field(dm_list, "element"),
         "polarity": _invariant_field(dm_list, "polarity"),
@@ -63,7 +61,7 @@ def _build_unknown_hour_sections(
         "strength": None,
         "support_share": None,
         "life_stages": _invariant_field(dm_list, "life_stages"),
-        "changsheng_school": context.changsheng_school,
+        "changsheng_school": changsheng_school,
         "engineering_index": None,
     }
     if len(cand_pairs) > 1:
@@ -81,28 +79,31 @@ def _build_unknown_hour_sections(
             for cand, analysis in cand_pairs
             for dm in (analysis["day_master"],)
         ]
+    return day_master
 
-    day_and_month_invariant = not (sensitive & {"month", "day"})
-    all_three_invariant = not (sensitive & {"year", "month", "day"})
+
+def _build_unknown_hour_structure_profile(
+    cand_pairs: list[tuple[dict[str, tuple[str, str]], dict[str, Any]]],
+    sp_list: list[dict[str, Any]],
+    honest_status: str,
+    day_and_month_invariant: bool,
+    all_three_invariant: bool,
+) -> dict[str, object]:
     first_recognized = sp_list[0]["recognized_structures"]
     invariant_recognized = [
         item
         for item in first_recognized
         if all(item in sp["recognized_structures"] for sp in sp_list[1:])
     ]
+    same_month_pattern = len(cand_pairs) == 1 or all(
+        sp["month_pattern"] == sp_list[0]["month_pattern"] for sp in sp_list[1:]
+    )
     base_month_pattern = (
         {**sp_list[0]["month_pattern"], "scope": "three_pillars_only"}
-        if day_and_month_invariant and len(cand_pairs) == 1
-        else (
-            {**sp_list[0]["month_pattern"], "scope": "three_pillars_only"}
-            if all(
-                sp["month_pattern"] == sp_list[0]["month_pattern"] for sp in sp_list[1:]
-            )
-            and day_and_month_invariant
-            else None
-        )
+        if day_and_month_invariant and same_month_pattern
+        else None
     )
-    structure_profile: dict[str, Any] = {
+    structure_profile: dict[str, object] = {
         "assessment_status": honest_status,
         "month_pattern": base_month_pattern,
         "dominant_structure": None,
@@ -147,13 +148,22 @@ def _build_unknown_hour_sections(
             }
             for cand, analysis in cand_pairs
         ]
+    return structure_profile
 
-    strength_model: dict[str, Any] = {
-        "model": ea["strength_model"]["model"],
-        "method_id": ea["strength_model"]["method_id"],
-        "basis": ea["strength_model"]["basis"],
+
+def _build_unknown_hour_strength_model(
+    ea: Mapping[str, object],
+    cand_pairs: list[tuple[dict[str, tuple[str, str]], dict[str, Any]]],
+    honest_status: str,
+) -> dict[str, object]:
+    sm_base = ea["strength_model"]
+    assert isinstance(sm_base, Mapping)
+    return {
+        "model": sm_base["model"],
+        "method_id": sm_base["method_id"],
+        "basis": sm_base["basis"],
         "status": honest_status,
-        "policy": ea["strength_model"]["policy"],
+        "policy": sm_base["policy"],
         "strength_level": None,
         "numerical_strength_level": None,
         "decision_rule": None,
@@ -188,16 +198,100 @@ def _build_unknown_hour_sections(
         ],
     }
 
+
+def _guard_unknown_hour_duty(
+    context: BirthComputationContext,
+    candidates: tuple[dict[str, tuple[str, str]], ...],
+    sensitive: set[str],
+) -> dict[str, object] | None:
+    duty = deepcopy(context.intra_month_duty)
+    if not (isinstance(duty, dict) and (sensitive & {"month", "day"})):
+        return duty
+    if "month" in sensitive:
+        return {
+            "status": "boundary_ambiguous",
+            "month_branch": None,
+            "selected_stem": None,
+            "ten_god": None,
+            "candidates": [
+                {
+                    "pillars": _pillars_str_map(cand),
+                    "month_branch": cand["month"][1],
+                    "day_stem": cand["day"][0],
+                }
+                for cand in candidates
+            ],
+        }
+    duty["status"] = "boundary_ambiguous"
+    duty["ten_god"] = None
+    if isinstance(duty.get("schedule"), list):
+        duty["schedule"] = [
+            {k: v for k, v in row.items() if k != "ten_god"} for row in duty["schedule"]
+        ]
+    days_since_start = context.birth_calendar_context["bazi_month_boundary"].get(
+        "days_since_start"
+    )
+    duty["selected_ten_god_candidates"] = [
+        {
+            "day_pillar": f"{cand['day'][0]}{cand['day'][1]}",
+            "ten_god": resolve_month_duty(
+                cand["month"][1],
+                days_since_start,
+                day_stem=cand["day"][0],
+                profile=context.duty_profile,
+            ).get("ten_god"),
+        }
+        for cand in candidates
+    ]
+    return duty
+
+
+def _build_unknown_hour_sections(
+    context: BirthComputationContext,
+    ea: dict[str, Any],
+    coverage: dict[str, Any],
+) -> dict[str, Any]:
+    sensitive = set(coverage.get("boundary_sensitive_pillars", []))
+    honest_status = "boundary_ambiguous" if sensitive else "incomplete_missing_hour"
+    candidates = context.candidate_three_pillars or (context.birth_pillars,)
+    cand_pairs = [
+        (
+            cand,
+            analyze_elements_and_structure(
+                cand, changsheng_school=context.changsheng_school
+            ),
+        )
+        for cand in candidates
+    ]
+    dm_list = [analysis["day_master"] for _, analysis in cand_pairs]
+    sp_list = [analysis["structure_profile"] for _, analysis in cand_pairs]
+    day_and_month_invariant = not (sensitive & {"month", "day"})
+    all_three_invariant = not (sensitive & {"year", "month", "day"})
+
+    day_master = _build_unknown_hour_day_master(
+        cand_pairs, dm_list, context.changsheng_school
+    )
+    structure_profile = _build_unknown_hour_structure_profile(
+        cand_pairs,
+        sp_list,
+        honest_status,
+        day_and_month_invariant,
+        all_three_invariant,
+    )
+    strength_model = _build_unknown_hour_strength_model(ea, cand_pairs, honest_status)
+
     if not sensitive:
         ten_gods: dict[str, Any] = ea["ten_gods"]
     else:
         day_stem_invariant = _invariant_field(dm_list, "stem") is not None
-        ten_gods = {}
-        for pos in ("year", "month", "day"):
-            if day_stem_invariant and pos not in sensitive:
-                ten_gods[pos] = ea["ten_gods"][pos]
-            else:
-                ten_gods[pos] = None
+        ten_gods = {
+            pos: (
+                ea["ten_gods"][pos]
+                if day_stem_invariant and pos not in sensitive
+                else None
+            )
+            for pos in ("year", "month", "day")
+        }
         ten_gods["status"] = "boundary_ambiguous"
         ten_gods["candidates"] = [
             {
@@ -213,75 +307,23 @@ def _build_unknown_hour_sections(
             for cand, analysis in cand_pairs
         ]
 
-    duty = deepcopy(context.intra_month_duty)
-    if isinstance(duty, dict) and (sensitive & {"month", "day"}):
-        if "month" in sensitive:
-            duty = {
-                "status": "boundary_ambiguous",
-                "month_branch": None,
-                "selected_stem": None,
-                "ten_god": None,
-                "candidates": [
-                    {
-                        "pillars": _pillars_str_map(cand),
-                        "month_branch": cand["month"][1],
-                        "day_stem": cand["day"][0],
-                    }
-                    for cand in candidates
-                ],
-            }
-        else:
-            duty["status"] = "boundary_ambiguous"
-            duty["ten_god"] = None
-            if isinstance(duty.get("schedule"), list):
-                duty["schedule"] = [
-                    {k: v for k, v in row.items() if k != "ten_god"}
-                    for row in duty["schedule"]
-                ]
-            duty["selected_ten_god_candidates"] = [
-                {
-                    "day_pillar": f"{cand['day'][0]}{cand['day'][1]}",
-                    "ten_god": resolve_month_duty(
-                        cand["month"][1],
-                        context.birth_calendar_context["bazi_month_boundary"].get(
-                            "days_since_start"
-                        ),
-                        day_stem=cand["day"][0],
-                        profile=context.duty_profile,
-                    ).get("ten_god"),
-                }
-                for cand in candidates
-            ]
-
-    if all_three_invariant:
-        patterns: dict[str, Any] = {
-            "harmony": ea["harmony_patterns"],
-            "clash": ea["clash_patterns"],
-            "stems": check_stem_patterns(context.birth_pillars),
-            "hidden": check_hidden_patterns(context.birth_pillars),
-            "pillar_relationships": check_pillar_patterns(context.birth_pillars),
-            "pillar_pair_relationships": check_pillar_pair_patterns(
-                context.birth_pillars
-            ),
-        }
-    else:
-        patterns = {
+    duty = _guard_unknown_hour_duty(context, candidates, sensitive)
+    patterns: dict[str, object] = (
+        _build_patterns_payload(context.birth_pillars, ea)
+        if all_three_invariant
+        else {
             "status": "boundary_ambiguous",
             "candidates": [
                 {
                     "pillars": _pillars_str_map(cand),
-                    "harmony": analysis["harmony_patterns"],
-                    "clash": analysis["clash_patterns"],
-                    "stems": check_stem_patterns(cand),
-                    "hidden": check_hidden_patterns(cand),
-                    "pillar_relationships": check_pillar_patterns(cand),
-                    "pillar_pair_relationships": check_pillar_pair_patterns(cand),
+                    **_build_patterns_payload(cand, analysis),
                 }
                 for cand, analysis in cand_pairs
             ],
         }
+    )
 
-    result: dict[str, Any] = {
+    result: dict[str, object] = {
         "day_master": day_master,
         "favorable_elements": None,
         "favorable_elements_status": honest_status,
@@ -311,47 +353,12 @@ def build_destiny_payload(
     """Render the clean, structured destiny-analysis payload from a shared birth context."""
     person = context.person
     normalized = context.normalized_birth_time
-    birth_datetime = normalized.input_datetime
-    corrected = normalized.corrected_datetime
-    include_minutes = (
-        person.birth_minute != 0 or normalized.applied or corrected.minute != 0
-    )
-
     ea = context.element_analysis
-    structure_profile = ea["structure_profile"]
     unknown_hour = bool(getattr(person, "birth_time_unknown", False))
-    birth_display = (
-        f"{birth_datetime.year:04d}年{birth_datetime.month:02d}月{birth_datetime.day:02d}日 (时辰未知)"
-        if unknown_hour
-        else format_birth_datetime_display(
-            birth_datetime,
-            include_minutes=include_minutes,
-            include_seconds=person.birth_second is not None,
-        )
-    )
-    normalized_display = (
-        None
-        if unknown_hour
-        else format_birth_datetime_display(
-            corrected,
-            include_minutes=True,
-            include_seconds=person.birth_second is not None,
-        )
-    )
 
     payload: dict[str, Any] = {
         "analysis_type": analysis_type,
-        "person_info": {
-            "name": person.name or "未提供",
-            "birth_datetime": birth_display,
-            "normalized_birth_datetime": normalized_display,
-            "gender": canonical_gender(person.gender),
-            "birth_place": person.birth_place or "未提供",
-            "birth_timezone": normalized.timezone,
-            "birth_longitude": normalized.longitude,
-            "zi_hour_policy": context.zi_hour_policy,
-            "time_adjustment": normalized.as_dict(),
-        },
+        "person_info": build_bazi_person_info(context),
         "four_pillars": create_pillar_dict(context.birth_pillars),
         "day_master": ea["day_master"],
         "element_distribution": ea["element_distribution"],
@@ -360,24 +367,15 @@ def build_destiny_payload(
         "favorable_elements_status": ea["favorable_elements_status"],
         "avoid_elements": ea["avoid_elements"],
         "ten_gods": ea["ten_gods"],
-        "structure_profile": structure_profile,
+        "structure_profile": ea["structure_profile"],
         "strength_model": ea["strength_model"],
         "intra_month_duty": context.intra_month_duty,
-        "patterns": {
-            "harmony": ea["harmony_patterns"],
-            "clash": ea["clash_patterns"],
-            "stems": check_stem_patterns(context.birth_pillars),
-            "hidden": check_hidden_patterns(context.birth_pillars),
-            "pillar_relationships": check_pillar_patterns(context.birth_pillars),
-            "pillar_pair_relationships": check_pillar_pair_patterns(
-                context.birth_pillars
-            ),
-        },
+        "patterns": _build_patterns_payload(context.birth_pillars, ea),
         "calendar_context": context.birth_calendar_context,
     }
     if unknown_hour:
         coverage = context.coverage or build_unknown_hour_coverage(
-            birth_datetime.date(),
+            normalized.input_datetime.date(),
             normalized.timezone,
             mode="three_pillars_hour_unknown",
             omitted_components=[

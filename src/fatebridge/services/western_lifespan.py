@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import datetime
 from typing import Any
@@ -83,32 +83,31 @@ def _prepare_chart(
     *,
     house_system: str,
     zodiac_type: str,
-    **birth_kwargs: Any,
+    **birth_kwargs: object,
 ) -> tuple[AstroBirthInfo, NativeSubject, dict[str, Any], str]:
     """Build birth info, natal subject, natal reference, and sect from kwargs."""
+    bk: dict[str, Any] = birth_kwargs
     house_system = canonical_house_system_name(house_system)
     birth_info = build_astro_birth_info(
         require_resolved_timezone=True,
-        birth_year=birth_kwargs["birth_year"],
-        birth_month=birth_kwargs["birth_month"],
-        birth_day=birth_kwargs["birth_day"],
-        birth_hour=birth_kwargs["birth_hour"],
-        birth_minute=birth_kwargs.get("birth_minute", 0),
-        birth_second=birth_kwargs.get("birth_second", 0),
-        birth_timezone=birth_kwargs.get("birth_timezone"),
-        birth_utc_offset=birth_kwargs.get("birth_utc_offset"),
-        birth_longitude=birth_kwargs.get("birth_longitude"),
-        birth_latitude=birth_kwargs.get("birth_latitude"),
-        name=birth_kwargs.get("name"),
-        birth_place=birth_kwargs.get("birth_place"),
+        birth_year=bk["birth_year"],
+        birth_month=bk["birth_month"],
+        birth_day=bk["birth_day"],
+        birth_hour=bk["birth_hour"],
+        birth_minute=bk.get("birth_minute", 0),
+        birth_second=bk.get("birth_second", 0),
+        birth_timezone=bk.get("birth_timezone"),
+        birth_utc_offset=bk.get("birth_utc_offset"),
+        birth_longitude=bk.get("birth_longitude"),
+        birth_latitude=bk.get("birth_latitude"),
+        name=bk.get("name"),
+        birth_place=bk.get("birth_place"),
     )
     subject = build_natal_subject(
         birth_info,
         house_system=house_system,
         zodiac_type=zodiac_type,
-        high_latitude_fallback=str(
-            birth_kwargs.get("high_latitude_fallback") or "error"
-        ),
+        high_latitude_fallback=str(bk.get("high_latitude_fallback") or "error"),
     )
     natal_reference: dict[str, Any] = dict(extract_reference_points(subject))
     sect = determine_sect(subject)
@@ -141,11 +140,11 @@ def _envelope(
     *,
     analysis_type: str,
     context: dict[str, object],
-    natal_reference: dict[str, Any],
-    payload: dict[str, object],
-    calculation_basis: Mapping[str, Any] | None = None,
-) -> dict[str, Any]:
-    out: dict[str, Any] = {
+    natal_reference: dict[str, object],
+    payload: Mapping[str, object],
+    calculation_basis: Mapping[str, object] | None = None,
+) -> dict[str, object]:
+    out: dict[str, object] = {
         "analysis_type": analysis_type,
         "engine": "fatebridge-offline",
         "analysis_context": context,
@@ -163,8 +162,8 @@ def calculate_harmonic_chart(
     orb_limit: float = 2.0,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成调波盘（本命黄经 × 调波数）与同频合相。"""
     label = "调波盘"
     birth_info, _subject, natal_reference, sect = _prepare_chart(
@@ -197,8 +196,8 @@ def calculate_planetary_ages(
     analysis_day: int | None = None,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成托勒密七年龄段；给定参照日期则标注当前所处年龄段。"""
     label = "行星年龄"
     birth_info, _subject, natal_reference, sect = _prepare_chart(
@@ -245,8 +244,8 @@ def calculate_triplicity_rulers(
     division: str = "thirds",
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成区间光体三分主星划分的人生阶段。"""
     label = "三分主星推运"
     birth_info, _subject, natal_reference, sect = _prepare_chart(
@@ -278,8 +277,8 @@ def calculate_lunation_phase(
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成次限月相推运八相时间轴。"""
     label = "月相推运"
     birth_info, subject, natal_reference, sect = _prepare_chart(
@@ -317,8 +316,8 @@ def calculate_distributions(
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成界推运（上升历经埃及界限）的分配主星时间轴。"""
     label = "界推运"
     birth_info, subject, natal_reference, sect = _prepare_chart(
@@ -369,8 +368,8 @@ def calculate_balbillus(
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成 Balbillus 129 年系统主限与子限时间轴。"""
     label = "Balbillus 129年系统"
     birth_info, _subject, natal_reference, sect = _prepare_chart(
@@ -410,8 +409,8 @@ def calculate_keypoints(
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成数字相位推运（120 年关键点）激活时间轴。"""
     label = "数字相位推运"
     birth_info, _subject, natal_reference, sect = _prepare_chart(
@@ -450,8 +449,8 @@ def calculate_yearsystem129(
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成 129 年系统（七星小年轮值）时间轴。"""
     label = "129年系统"
     birth_info, _subject, natal_reference, sect = _prepare_chart(
@@ -494,8 +493,8 @@ def calculate_planetary_arc(
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成行星弧方向盘（以 arc_source 的次限弧推动全盘）。"""
     label = "行星弧方向"
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
@@ -575,8 +574,8 @@ def calculate_persian_directed(
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成波斯向运盘（符号 1°/年，向运星触及本命的应期表）。"""
     label = "波斯向运"
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
@@ -630,8 +629,8 @@ def calculate_age_point(
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成年龄推进点盘（Huber Age Point，固定使用 Koch 宫，6 年/宫，72 年回归上升）。"""
     label = "年龄推进点"
     house_system = "koch"
@@ -682,8 +681,8 @@ def calculate_vedicprog(
     house_system: str = "placidus",
     window_start: str | None = None,
     window_end: str | None = None,
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """原生Lahiri恒星黄道次限，推运点与同一黄道本命点比较（固定使用 sidereal）。"""
     label = "恒星推运"
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
@@ -786,8 +785,8 @@ def calculate_jaynesprog(
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
-    **birth_kwargs: Any,
-) -> dict[str, Any]:
+    **birth_kwargs: object,
+) -> dict[str, object]:
     """生成赤纬推运盘（二次推运后看赤纬平行/反平行）。"""
     label = "赤纬推运"
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
@@ -906,133 +905,104 @@ def calculate_western_lifespan_technique(
 ) -> dict[str, object]:
     """Dispatch a unified western_lifespan_technique call to the matching domain implementation."""
     explicit_max_age = max_age_explicit or (max_age_years is not None)
-    if technique == "planetary_ages":
-        return calculate_planetary_ages(
-            analysis_year=analysis_year,
-            analysis_month=analysis_month,
-            analysis_day=analysis_day,
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            **birth_kwargs,
-        )
-    if technique == "triplicity_ruler_periods":
-        return calculate_triplicity_rulers(
-            max_age_years=75.0 if max_age_years is None else float(max_age_years),
-            division=division,
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            **birth_kwargs,
-        )
-    if technique == "lunar_phase_progressions":
-        return calculate_lunation_phase(
-            max_age_years=90.0 if max_age_years is None else float(max_age_years),
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            window_start=window_start,
-            window_end=window_end,
-            **birth_kwargs,
-        )
-    if technique == "bounds_directions":
-        return calculate_distributions(
-            time_key=time_key,
-            max_age_years=90.0 if max_age_years is None else float(max_age_years),
-            max_age_explicit=explicit_max_age,
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            window_start=window_start,
-            window_end=window_end,
-            **birth_kwargs,
-        )
-    if technique == "balbillus_periods":
-        return calculate_balbillus(
-            start_planet=start_planet,
-            mode=mode,
-            max_age_years=120.0 if max_age_years is None else float(max_age_years),
-            max_age_explicit=explicit_max_age,
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            window_start=window_start,
-            window_end=window_end,
-            **birth_kwargs,
-        )
-    if technique == "numeric_aspect_periods":
-        return calculate_keypoints(
-            release_mode=release_mode,
-            max_age_years=120 if max_age_years is None else int(max_age_years),
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            window_start=window_start,
-            window_end=window_end,
-            **birth_kwargs,
-        )
-    if technique == "planetary_periods_129_years":
-        return calculate_yearsystem129(
-            start_planet=start_planet,
-            max_age_years=129.0 if max_age_years is None else float(max_age_years),
-            max_age_explicit=explicit_max_age,
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            window_start=window_start,
-            window_end=window_end,
-            **birth_kwargs,
-        )
-    if technique == "planetary_arc_directions":
-        return calculate_planetary_arc(
-            arc_source=arc_source,
-            orb_limit=1.0 if orb_limit is None else float(orb_limit),
-            max_hits=max_hits,
-            analysis_year=analysis_year,
-            analysis_month=analysis_month,
-            analysis_day=analysis_day,
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            window_start=window_start,
-            window_end=window_end,
-            **birth_kwargs,
-        )
-    if technique == "persian_directions":
-        return calculate_persian_directed(
-            max_age_years=90.0 if max_age_years is None else float(max_age_years),
-            max_age_explicit=explicit_max_age,
-            max_hits=max_hits,
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            window_start=window_start,
-            window_end=window_end,
-            **birth_kwargs,
-        )
-    if technique == "age_point":
-        return calculate_age_point(
-            max_age_years=72.0 if max_age_years is None else float(max_age_years),
-            max_age_explicit=explicit_max_age,
-            zodiac_type=zodiac_type,
-            window_start=window_start,
-            window_end=window_end,
-            **birth_kwargs,
-        )
-    if technique == "sidereal_progressions":
-        return calculate_vedicprog(
-            analysis_year=analysis_year,
-            analysis_month=analysis_month,
-            analysis_day=analysis_day,
-            orb_limit=1.5 if orb_limit is None else float(orb_limit),
-            max_hits=max_hits,
-            house_system=house_system,
-            window_start=window_start,
-            window_end=window_end,
-            **birth_kwargs,
-        )
-    if technique == "declination_progressions":
-        return calculate_jaynesprog(
-            analysis_year=analysis_year,
-            analysis_month=analysis_month,
-            analysis_day=analysis_day,
-            orb_limit=1.0 if orb_limit is None else float(orb_limit),
-            max_hits=max_hits,
-            house_system=house_system,
-            zodiac_type=zodiac_type,
-            window_start=window_start,
-            window_end=window_end,
-            **birth_kwargs,
-        )
-    raise ValueError(f"Unsupported western lifespan technique: {technique!r}")
+    analysis_dates = {
+        "analysis_year": analysis_year,
+        "analysis_month": analysis_month,
+        "analysis_day": analysis_day,
+    }
+    win = {"window_start": window_start, "window_end": window_end}
+    frame = {"house_system": house_system, "zodiac_type": zodiac_type}
+    dispatch: dict[str, dict[str, object]] = {
+        "planetary_ages": {**analysis_dates, **frame},
+        "triplicity_ruler_periods": {
+            "max_age_years": 75.0 if max_age_years is None else float(max_age_years),
+            "division": division,
+            **frame,
+        },
+        "lunar_phase_progressions": {
+            "max_age_years": 90.0 if max_age_years is None else float(max_age_years),
+            **frame,
+            **win,
+        },
+        "bounds_directions": {
+            "time_key": time_key,
+            "max_age_years": 90.0 if max_age_years is None else float(max_age_years),
+            "max_age_explicit": explicit_max_age,
+            **frame,
+            **win,
+        },
+        "balbillus_periods": {
+            "start_planet": start_planet,
+            "mode": mode,
+            "max_age_years": 120.0 if max_age_years is None else float(max_age_years),
+            "max_age_explicit": explicit_max_age,
+            **frame,
+            **win,
+        },
+        "numeric_aspect_periods": {
+            "release_mode": release_mode,
+            "max_age_years": 120 if max_age_years is None else int(max_age_years),
+            **frame,
+            **win,
+        },
+        "planetary_periods_129_years": {
+            "start_planet": start_planet,
+            "max_age_years": 129.0 if max_age_years is None else float(max_age_years),
+            "max_age_explicit": explicit_max_age,
+            **frame,
+            **win,
+        },
+        "planetary_arc_directions": {
+            "arc_source": arc_source,
+            "orb_limit": 1.0 if orb_limit is None else float(orb_limit),
+            "max_hits": max_hits,
+            **analysis_dates,
+            **frame,
+            **win,
+        },
+        "persian_directions": {
+            "max_age_years": 90.0 if max_age_years is None else float(max_age_years),
+            "max_age_explicit": explicit_max_age,
+            "max_hits": max_hits,
+            **frame,
+            **win,
+        },
+        "age_point": {
+            "max_age_years": 72.0 if max_age_years is None else float(max_age_years),
+            "max_age_explicit": explicit_max_age,
+            "zodiac_type": zodiac_type,
+            **win,
+        },
+        "sidereal_progressions": {
+            **analysis_dates,
+            "orb_limit": 1.5 if orb_limit is None else float(orb_limit),
+            "max_hits": max_hits,
+            "house_system": house_system,
+            **win,
+        },
+        "declination_progressions": {
+            **analysis_dates,
+            "orb_limit": 1.0 if orb_limit is None else float(orb_limit),
+            "max_hits": max_hits,
+            **frame,
+            **win,
+        },
+    }
+    handlers: dict[str, Callable[..., dict[str, object]]] = {
+        "planetary_ages": calculate_planetary_ages,
+        "triplicity_ruler_periods": calculate_triplicity_rulers,
+        "lunar_phase_progressions": calculate_lunation_phase,
+        "bounds_directions": calculate_distributions,
+        "balbillus_periods": calculate_balbillus,
+        "numeric_aspect_periods": calculate_keypoints,
+        "planetary_periods_129_years": calculate_yearsystem129,
+        "planetary_arc_directions": calculate_planetary_arc,
+        "persian_directions": calculate_persian_directed,
+        "age_point": calculate_age_point,
+        "sidereal_progressions": calculate_vedicprog,
+        "declination_progressions": calculate_jaynesprog,
+    }
+    handler = handlers.get(technique)
+    if handler is None:
+        raise ValueError(f"Unsupported western lifespan technique: {technique!r}")
+    return handler(**dispatch[technique], **birth_kwargs)

@@ -12,11 +12,15 @@ from fatebridge.core.astro.leap_seconds import ConfirmedLeapSecond
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     OfflineHouseValidatorMixin,
-    apply_place_location,
 )
 from fatebridge.core.requests.birth import (
     BirthTimeShorthandMixin,
     CanonicalBirthPersonMixin,
+)
+from fatebridge.core.requests.mixins import (
+    BirthClockFieldsMixin,
+    BirthLocationFieldsMixin,
+    PlaceResolutionMixin,
 )
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.astro_vocab import ZodiacType
@@ -27,6 +31,9 @@ from fatebridge.utils.input_guards import IsoDatetime
 
 
 class GuolaoChartRequest(
+    PlaceResolutionMixin,
+    BirthLocationFieldsMixin,
+    BirthClockFieldsMixin,
     BirthTimeShorthandMixin,
     TimeWindowMixin,
     OfflineHouseValidatorMixin,
@@ -36,34 +43,20 @@ class GuolaoChartRequest(
     input_constraints: ClassVar[tuple[str, ...]] = (
         "requires birth_place OR (birth_longitude and birth_latitude)",
     )
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=120,
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(max_span_years=120)
+    _place_specs: ClassVar[
+        tuple[tuple[str, str | None, str | None, str | None], ...]
+    ] = (
+        ("birth_place", "birth_longitude", "birth_latitude", "birth_timezone"),
     )
+
     name: str | None = Field(default=None, description="姓名或备注标签，不参与计算")
     birth_year: int = Field(ge=1800, le=2399, description="公历出生年")
-    birth_month: int = Field(ge=1, le=12, description="公历出生月")
-    birth_day: int = Field(ge=1, le=31, description="公历出生日")
-    birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
-    birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
     birth_second: int = Field(
         default=0,
         ge=0,
         le=60,
         description="出生秒（0-60；60 仅用于冻结 IERS 已公布 UTC 正闰秒）",
-    )
-    birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
-    birth_utc_offset: str | None = Field(
-        default=None,
-        description="已确认的出生民用 UTC 偏移，格式 ±HH:MM 或 ±HH:MM:SS，用于消歧重复钟时。",
-    )
-    birth_place: str | None = Field(
-        default=None, description="出生地名称（支持离线地名库自动补全经纬度与时区）"
-    )
-    birth_longitude: float | None = Field(
-        default=None, ge=-180, le=180, description="出生地经度"
-    )
-    birth_latitude: float | None = Field(
-        default=None, ge=-90, le=90, description="出生地纬度"
     )
     use_true_solar_time: bool = Field(default=True, description="是否标记使用真太阳时")
     house_system: OfflineHouseSystem | None = Field(
@@ -94,14 +87,7 @@ class GuolaoChartRequest(
     )
 
     @model_validator(mode="after")
-    def _resolve_birth_location(self) -> GuolaoChartRequest:
-        apply_place_location(
-            self,
-            place_field="birth_place",
-            lon_field="birth_longitude",
-            lat_field="birth_latitude",
-            tz_field="birth_timezone",
-        )
+    def _validate_location_and_leap_second(self) -> GuolaoChartRequest:
         if self.birth_longitude is None or self.birth_latitude is None:
             place_text = (self.birth_place or "").strip()
             if not place_text or place_text == "未提供":
@@ -143,8 +129,6 @@ class GuolaoChartRequest(
                 raise
             except (LocalClockError, ValueError) as exc:
                 raise PydanticCustomError(
-                    "invalid_leap_second",
-                    str(exc),
-                    {"path": "birth_second"},
+                    "invalid_leap_second", str(exc), {"path": "birth_second"}
                 ) from exc
         return self

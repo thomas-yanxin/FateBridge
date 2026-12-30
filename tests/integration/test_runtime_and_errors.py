@@ -529,8 +529,8 @@ def test_request_service_drift_is_not_silently_ignored() -> None:
 def test_missing_required_timing_layer_fails_on_every_transport(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.bazi.timing import TimingAnalysis
-    from fatebridge.services.tool_catalog import all_catalog
 
     def unavailable(*args, **kwargs):
         raise EphemerisSourceError("solar_de440_invalid")

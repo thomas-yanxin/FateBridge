@@ -9,9 +9,9 @@ from fastmcp import Client
 
 import fatebridge.api as api
 from fatebridge.application.description import resolve_spec
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run
 from fatebridge.mcp_server import app as mcp_app
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.places import resolve_coordinates as _resolve_coordinates
 from tests.support.output_facts import canonical_json

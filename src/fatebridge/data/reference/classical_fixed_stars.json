@@ -1,0 +1,140 @@
+{
+  "Algol": {
+    "nature": [
+      "Saturn",
+      "Jupiter"
+    ],
+    "cn": "大陵五"
+  },
+  "Alcyone": {
+    "nature": [
+      "Moon",
+      "Jupiter"
+    ],
+    "cn": "昴宿六"
+  },
+  "Aldebaran": {
+    "nature": [
+      "Mars"
+    ],
+    "cn": "毕宿五"
+  },
+  "Rigel": {
+    "nature": [
+      "Jupiter",
+      "Saturn"
+    ],
+    "cn": "参宿七"
+  },
+  "Capella": {
+    "nature": [
+      "Mars",
+      "Mercury"
+    ],
+    "cn": "五车二"
+  },
+  "Betelgeuse": {
+    "nature": [
+      "Mars",
+      "Mercury"
+    ],
+    "cn": "参宿四"
+  },
+  "Sirius": {
+    "nature": [
+      "Jupiter",
+      "Mars"
+    ],
+    "cn": "天狼"
+  },
+  "Pollux": {
+    "nature": [
+      "Mars"
+    ],
+    "cn": "北河三"
+  },
+  "Procyon": {
+    "nature": [
+      "Mercury",
+      "Mars"
+    ],
+    "cn": "南河三"
+  },
+  "Regulus": {
+    "nature": [
+      "Mars",
+      "Jupiter"
+    ],
+    "cn": "轩辕十四"
+  },
+  "Denebola": {
+    "nature": [
+      "Saturn",
+      "Venus"
+    ],
+    "cn": "五帝座一"
+  },
+  "Algorab": {
+    "nature": [
+      "Mars",
+      "Saturn"
+    ],
+    "cn": "轸宿三"
+  },
+  "Spica": {
+    "nature": [
+      "Venus",
+      "Mars"
+    ],
+    "cn": "角宿一"
+  },
+  "Arcturus": {
+    "nature": [
+      "Jupiter",
+      "Mars"
+    ],
+    "cn": "大角"
+  },
+  "Alphecca": {
+    "nature": [
+      "Venus",
+      "Mercury"
+    ],
+    "cn": "贯索四"
+  },
+  "Antares": {
+    "nature": [
+      "Mars",
+      "Jupiter"
+    ],
+    "cn": "心宿二"
+  },
+  "Vega": {
+    "nature": [
+      "Venus",
+      "Mercury"
+    ],
+    "cn": "织女一"
+  },
+  "Deneb Algedi": {
+    "nature": [
+      "Saturn",
+      "Jupiter"
+    ],
+    "cn": "垒壁阵四"
+  },
+  "Fomalhaut": {
+    "nature": [
+      "Venus",
+      "Mercury"
+    ],
+    "cn": "北落师门"
+  },
+  "Markab": {
+    "nature": [
+      "Mars",
+      "Mercury"
+    ],
+    "cn": "室宿一"
+  }
+}

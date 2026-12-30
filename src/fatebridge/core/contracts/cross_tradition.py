@@ -19,6 +19,8 @@ from fatebridge.core.contracts.epistemic import (
 )
 from fatebridge.core.receipt_models import RunMetadata
 
+_BridgeStatus = Literal["complete", "partial", "unavailable"]
+
 
 class CrossTraditionBridgeProvenance(AuditOutput):
     """Tier-2 audit metadata for cross-tradition profile and compatibility bridges."""
@@ -33,9 +35,7 @@ class CrossTraditionCoverage(PartialOutput):
     """Unified epistemic coverage envelope for cross-tradition bridge operators."""
 
     mode: str | None = None
-    requested_analysis_status: Literal["complete", "partial", "unavailable"] | None = (
-        None
-    )
+    requested_analysis_status: _BridgeStatus | None = None
     requested_traditions: list[str] | None = None
     included_traditions: list[str] | None = None
     unavailable_count: int | None = None
@@ -45,37 +45,28 @@ class CrossTraditionCoverage(PartialOutput):
     missing_inputs: list[str] | None = None
 
 
-class CrossTraditionProfileOutput(ProjectedOutput):
+class _CrossTraditionBridgeOutput(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    status: Annotated[_BridgeStatus | None, FULL_FACT] = None
+    traditions: dict[str, dict[str, JsonValue]] | None = None
+    coverage: CrossTraditionCoverage | None = None
+    unavailable_fields: list[str] | None = None
+    unavailable_traditions: list[UnavailableTraditionEntry] | None = None
+    conflicts: list[EpistemicConflict] | None = None
+    provenance: CrossTraditionBridgeProvenance | None = AUDIT_FACT
+
+
+class CrossTraditionProfileOutput(_CrossTraditionBridgeOutput):
     """Output contract for cross_tradition_profile (Subject Profile axis)."""
 
-    run_metadata: RunMetadata | None = None
-    status: Annotated[
-        Literal["complete", "partial", "unavailable"] | None, FULL_FACT
-    ] = None
     subject_profile: dict[str, JsonValue] | None = None
-    traditions: dict[str, dict[str, JsonValue]] | None = None
     structural_index: dict[str, JsonValue] | None = None
     life_events: list[dict[str, JsonValue]] | None = None
-    coverage: CrossTraditionCoverage | None = None
-    unavailable_fields: list[str] | None = None
-    unavailable_traditions: list[UnavailableTraditionEntry] | None = None
-    conflicts: list[EpistemicConflict] | None = None
-    provenance: CrossTraditionBridgeProvenance | None = AUDIT_FACT
 
 
-class CrossTraditionCompatibilityOutput(ProjectedOutput):
+class CrossTraditionCompatibilityOutput(_CrossTraditionBridgeOutput):
     """Output contract for cross_tradition_compatibility (Relationship axis)."""
 
-    run_metadata: RunMetadata | None = None
-    status: Annotated[
-        Literal["complete", "partial", "unavailable"] | None, FULL_FACT
-    ] = None
     relationship_type: str | None = None
     pair_profile: dict[str, JsonValue] | None = None
-    traditions: dict[str, dict[str, JsonValue]] | None = None
     relationship_index: dict[str, JsonValue] | None = None
-    coverage: CrossTraditionCoverage | None = None
-    unavailable_fields: list[str] | None = None
-    unavailable_traditions: list[UnavailableTraditionEntry] | None = None
-    conflicts: list[EpistemicConflict] | None = None
-    provenance: CrossTraditionBridgeProvenance | None = AUDIT_FACT

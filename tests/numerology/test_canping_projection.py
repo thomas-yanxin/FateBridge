@@ -243,7 +243,7 @@ def test_canping_latency_and_audit_payload_budget() -> None:
 def test_canping_classical_texts_gating_on_dayun_verses() -> None:
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.services.tool_catalog import get_spec
+    from fatebridge.application.tool_catalog import get_spec
 
     spec = get_spec("canping")
     assert spec is not None

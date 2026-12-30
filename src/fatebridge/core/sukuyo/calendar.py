@@ -226,6 +226,113 @@ def lunar_mansion(month: int, day: int) -> str:
     return fullmoon_calculation(month, day, SU27_ORDER)["direct_mansion"]
 
 
+def _evaluate_hinoo_day_one(
+    host: FullmoonCalculation,
+    base: str,
+    leap: bool,
+    order: Sequence[str],
+    day_part: str | None,
+    previous_lunar: dict[str, Any] | None,
+) -> tuple[list[str], str, dict[str, Any], bool, bool, bool]:
+    if previous_lunar is None:
+        missing = day_part != "second_half"
+        return [base], base, {}, missing, False, missing
+
+    omitted = (
+        fullmoon_calculation(previous_lunar["lunar_month"], 30, order)
+        if previous_lunar["lunar_day"] == 29
+        else None
+    )
+    adjacent_first = omitted["direct_mansion"] if omitted else base
+    first_choices = [adjacent_first]
+    precedence: dict[str, Any] = {}
+    previous_context_unavailable = False
+    if leap:
+        before_regular = previous_lunar.get("before_regular_month")
+        if before_regular is None:
+            previous_context_unavailable = day_part != "second_half"
+        else:
+            repeated_omitted = (
+                fullmoon_calculation(before_regular["lunar_month"], 30, order)
+                if before_regular["lunar_day"] == 29
+                else None
+            )
+            repeated_first = (
+                repeated_omitted["direct_mansion"] if repeated_omitted else base
+            )
+            first_choices = list(dict.fromkeys([adjacent_first, repeated_first]))
+            precedence = {
+                "kind": "modern_reconstruction_variants_not_two_explicit_source_algorithms",
+                "adjacent_month_first_half": adjacent_first,
+                "repeat_true_month_first_half": repeated_first,
+                "second_half_both_variants": base,
+                "source_rule_priority_established": False,
+                "reconstruction_calculations": [
+                    {
+                        "id": "adjacent_month_short_day_assignment",
+                        "previous_lunar": deepcopy(previous_lunar),
+                        "first_half_calculation": deepcopy(omitted or host),
+                        "second_half_calculation": deepcopy(host),
+                    },
+                    {
+                        "id": "repeat_regular_month_first_day_assignment",
+                        "previous_lunar": deepcopy(before_regular),
+                        "first_half_calculation": deepcopy(repeated_omitted or host),
+                        "second_half_calculation": deepcopy(host),
+                    },
+                ],
+            }
+    slots = [
+        {
+            "day_part": "first_half",
+            "mansion": first_choices[0] if len(first_choices) == 1 else None,
+            "candidate_mansions": first_choices,
+            "origin": (
+                "adjacent_month_or_repeated_true_month_assignment"
+                if leap
+                else (
+                    "preceding_month_omitted_day_30"
+                    if omitted
+                    else "current_month_regular_day_1"
+                )
+            ),
+        },
+        {
+            "day_part": "second_half",
+            "mansion": base,
+            "candidate_mansions": [base],
+            "origin": "current_month_regular_day_1",
+        },
+    ]
+    choices = (
+        list(dict.fromkeys([*first_choices, base]))
+        if day_part is None
+        else first_choices if day_part == "first_half" else [base]
+    )
+    missing_part = day_part is None and len(choices) > 1
+    precedence_unresolved = day_part == "first_half" and len(first_choices) > 1
+    selected = choices[0] if len(choices) == 1 else base
+    assignment: dict[str, Any] = (
+        {
+            "previous_lunar": previous_lunar,
+            "omitted_day_calculation": omitted if omitted is not None else {},
+            "slots": slots,
+            "selected_day_part": day_part,
+            "leap_short_month_precedence": precedence,
+        }
+        if omitted or leap
+        else {}
+    )
+    return (
+        choices,
+        selected,
+        assignment,
+        missing_part,
+        precedence_unresolved,
+        previous_context_unavailable,
+    )
+
+
 def _select_profile(
     month: int,
     day: int,
@@ -246,109 +353,21 @@ def _select_profile(
     if leap_policy not in {"unresolved", "repeat_month"}:
         raise ValueError("闰月政策无效")
     bundle = load_source(PROFILES_SOURCE)
-
-    def _calc(m: int, d: int) -> FullmoonCalculation:
-        return fullmoon_calculation(m, d, order)
-
-    host = _calc(month, day)
+    host = fullmoon_calculation(month, day, order)
     base = host["direct_mansion"]
-    assignment: dict[str, Any] = {}
-    missing_part = False
-    precedence_unresolved = False
-    previous_context_unavailable = False
-    choices = [base]
-    selected = base
     if profile == HINOO_PROFILE and day == 1:
-        if previous_lunar is None:
-            missing_part = day_part != "second_half"
-            previous_context_unavailable = missing_part
-        else:
-            omitted = (
-                _calc(previous_lunar["lunar_month"], 30)
-                if previous_lunar["lunar_day"] == 29
-                else None
-            )
-            adjacent_first = omitted["direct_mansion"] if omitted else base
-            first_choices = [adjacent_first]
-            precedence: dict[str, Any] = {}
-            if leap:
-                before_regular = previous_lunar.get("before_regular_month")
-                if before_regular is None:
-                    previous_context_unavailable = day_part != "second_half"
-                else:
-                    repeated_omitted = (
-                        _calc(before_regular["lunar_month"], 30)
-                        if before_regular["lunar_day"] == 29
-                        else None
-                    )
-                    repeated_first = (
-                        repeated_omitted["direct_mansion"] if repeated_omitted else base
-                    )
-                    first_choices = list(
-                        dict.fromkeys([adjacent_first, repeated_first])
-                    )
-                    precedence = {
-                        "kind": "modern_reconstruction_variants_not_two_explicit_source_algorithms",
-                        "adjacent_month_first_half": adjacent_first,
-                        "repeat_true_month_first_half": repeated_first,
-                        "second_half_both_variants": base,
-                        "source_rule_priority_established": False,
-                        "reconstruction_calculations": [
-                            {
-                                "id": "adjacent_month_short_day_assignment",
-                                "previous_lunar": deepcopy(previous_lunar),
-                                "first_half_calculation": deepcopy(omitted or host),
-                                "second_half_calculation": deepcopy(host),
-                            },
-                            {
-                                "id": "repeat_regular_month_first_day_assignment",
-                                "previous_lunar": deepcopy(before_regular),
-                                "first_half_calculation": deepcopy(
-                                    repeated_omitted or host
-                                ),
-                                "second_half_calculation": deepcopy(host),
-                            },
-                        ],
-                    }
-            slots = [
-                {
-                    "day_part": "first_half",
-                    "mansion": first_choices[0] if len(first_choices) == 1 else None,
-                    "candidate_mansions": first_choices,
-                    "origin": (
-                        "adjacent_month_or_repeated_true_month_assignment"
-                        if leap
-                        else (
-                            "preceding_month_omitted_day_30"
-                            if omitted
-                            else "current_month_regular_day_1"
-                        )
-                    ),
-                },
-                {
-                    "day_part": "second_half",
-                    "mansion": base,
-                    "candidate_mansions": [base],
-                    "origin": "current_month_regular_day_1",
-                },
-            ]
-            choices = (
-                list(dict.fromkeys([*first_choices, base]))
-                if day_part is None
-                else first_choices if day_part == "first_half" else [base]
-            )
-            missing_part = day_part is None and len(choices) > 1
-            precedence_unresolved = day_part == "first_half" and len(first_choices) > 1
-            if len(choices) == 1:
-                selected = choices[0]
-            if omitted or leap:
-                assignment = {
-                    "previous_lunar": previous_lunar,
-                    "omitted_day_calculation": omitted if omitted is not None else {},
-                    "slots": slots,
-                    "selected_day_part": day_part,
-                    "leap_short_month_precedence": precedence,
-                }
+        (
+            choices,
+            selected,
+            assignment,
+            missing_part,
+            precedence_unresolved,
+            previous_context_unavailable,
+        ) = _evaluate_hinoo_day_one(host, base, leap, order, day_part, previous_lunar)
+    else:
+        choices, selected, assignment = [base], base, {}
+        missing_part = precedence_unresolved = previous_context_unavailable = False
+
     effective_leap_policy = "repeat_month" if profile == HINOO_PROFILE else leap_policy
     leap_unresolved = leap and effective_leap_policy == "unresolved"
     resolved = (
@@ -826,30 +845,46 @@ def _date_uncertain_calendar(
     return result
 
 
-def calendar_mansion(
-    date_text: str,
-    time_text: str | None = None,
-    zone: str | None = None,
-    *,
-    utc_offset: str | None = None,
-    time_window: Sequence[str] | None = None,
-    offset_field: str = "analysis_utc_offset",
-    timezone_field: str = "analysis_timezone",
-    leap_month_policy: str = "unresolved",
-    calendar_profile: str = DEFAULT_PROFILE,
-    calendar_day_part: str | None = None,
-    calendar_basis: str = DEFAULT_CALENDAR_BASIS,
+def _previous_lunar_context(
+    calendar_date: date,
+    first_date: date,
+    leap: bool,
+    calendar_basis: str,
 ) -> dict[str, Any]:
-    """Resolve civil date/time -> host lunar date -> T1299 27-mansion."""
-    offset, first_date, last_date, calendar_label = _basis_parameters(calendar_basis)
-    calendar_system, calendar_backend = _basis_identifiers(calendar_basis)
-    timezone_label = f"UTC+{offset:02}:00"
-    if leap_month_policy not in {"unresolved", "repeat_month"}:
-        raise ValueError("leap_month_policy仅支持unresolved或repeat_month")
-    civil_date = date.fromisoformat(date_text.replace("/", "-"))
-    selected_zone = zone or "+08:00"
-    input_moment = None
-    date_support = None
+    previous_date = calendar_date - timedelta(days=1)
+    py, pm, pd, pl = _lunar_fields(previous_date, calendar_basis)
+    previous: dict[str, Any] = {
+        "calendar_date": previous_date.isoformat(),
+        "lunar_year": py,
+        "lunar_month": pm,
+        "lunar_day": pd,
+        "is_leap_month": pl,
+    }
+    if leap:
+        before_regular_date = calendar_date - timedelta(days=pd + 1)
+        if before_regular_date >= first_date:
+            ry, rm, rd, rl = _lunar_fields(before_regular_date, calendar_basis)
+            previous["before_regular_month"] = {
+                "calendar_date": before_regular_date.isoformat(),
+                "lunar_year": ry,
+                "lunar_month": rm,
+                "lunar_day": rd,
+                "is_leap_month": rl,
+            }
+    return previous
+
+
+def _resolve_calendar_date_and_support(
+    civil_date: date,
+    time_text: str | None,
+    selected_zone: str,
+    *,
+    offset: int,
+    utc_offset: str | None,
+    time_window: Sequence[str] | None,
+    offset_field: str,
+    timezone_field: str,
+) -> tuple[date | None, str | None, dict[str, Any] | None]:
     if time_text:
         naive, _ = parse_microsecond_iso_datetime(
             f"{civil_date.isoformat()}T{time_text}"
@@ -867,7 +902,6 @@ def calendar_mansion(
             if utc_offset is not None
             else localize_datetime(naive, selected_zone)
         )
-        input_moment = moment.isoformat()
         try:
             if utc_offset is None:
                 validate_local_clock(moment, offset_field=offset_field)
@@ -878,40 +912,78 @@ def calendar_mansion(
             raise ValueError(
                 "所给钟时的日界换算超出可表示的民用日期范围；未替换时区或回退其他历法。"
             ) from error
+        return calendar_date, moment.isoformat(), None
+
+    date_support: dict[str, Any] | None = None
+    if time_window is not None or utc_offset is not None:
+        date_support = _local_clock_support(
+            civil_date,
+            selected_zone,
+            time_window,
+            calendar_offset_hours=offset,
+            utc_offset=utc_offset,
+            offset_field=offset_field,
+            timezone_field=timezone_field,
+        )
     else:
-        if time_window is not None or utc_offset is not None:
-            date_support = _local_clock_support(
-                civil_date,
-                selected_zone,
-                time_window,
-                calendar_offset_hours=offset,
-                utc_offset=utc_offset,
-                offset_field=offset_field,
-                timezone_field=timezone_field,
+        zone_info = parse_timezone_name(selected_zone)
+        if not (
+            isinstance(zone_info, timezone)
+            and zone_info.utcoffset(None) == timedelta(hours=offset)
+        ):
+            date_support = local_date_support(
+                civil_date.isoformat(), selected_zone, calendar_offset_hours=offset
             )
-        else:
-            zone_info = parse_timezone_name(selected_zone)
-            if not (
-                isinstance(zone_info, timezone)
-                and zone_info.utcoffset(None) == timedelta(hours=offset)
-            ):
-                date_support = local_date_support(
-                    civil_date.isoformat(), selected_zone, calendar_offset_hours=offset
-                )
-        calendar_date = civil_date
-        if date_support is not None:
-            dates = date_support["possible_calendar_dates"]
-            if len(dates) > 1:
-                return _date_uncertain_calendar(
-                    civil_date,
-                    selected_zone,
-                    date_support,
-                    leap_month_policy=leap_month_policy,
-                    calendar_profile=calendar_profile,
-                    calendar_day_part=calendar_day_part,
-                    calendar_basis=calendar_basis,
-                )
-            calendar_date = date.fromisoformat(dates[0])
+    if date_support is not None:
+        dates = date_support["possible_calendar_dates"]
+        if len(dates) > 1:
+            return None, None, date_support
+        return date.fromisoformat(dates[0]), None, date_support
+    return civil_date, None, None
+
+
+def calendar_mansion(
+    date_text: str,
+    time_text: str | None = None,
+    zone: str | None = None,
+    *,
+    utc_offset: str | None = None,
+    time_window: Sequence[str] | None = None,
+    offset_field: str = "analysis_utc_offset",
+    timezone_field: str = "analysis_timezone",
+    leap_month_policy: str = "unresolved",
+    calendar_profile: str = DEFAULT_PROFILE,
+    calendar_day_part: str | None = None,
+    calendar_basis: str = DEFAULT_CALENDAR_BASIS,
+) -> dict[str, Any]:
+    """Resolve civil date/time -> host lunar date -> T1299 27-mansion."""
+    offset, first_date, last_date, calendar_label = _basis_parameters(calendar_basis)
+    calendar_system, calendar_backend = _basis_identifiers(calendar_basis)
+    if leap_month_policy not in {"unresolved", "repeat_month"}:
+        raise ValueError("leap_month_policy仅支持unresolved或repeat_month")
+    civil_date = date.fromisoformat(date_text.replace("/", "-"))
+    selected_zone = zone or "+08:00"
+    calendar_date, input_moment, date_support = _resolve_calendar_date_and_support(
+        civil_date,
+        time_text,
+        selected_zone,
+        offset=offset,
+        utc_offset=utc_offset,
+        time_window=time_window,
+        offset_field=offset_field,
+        timezone_field=timezone_field,
+    )
+    if calendar_date is None:
+        assert date_support is not None
+        return _date_uncertain_calendar(
+            civil_date,
+            selected_zone,
+            date_support,
+            leap_month_policy=leap_month_policy,
+            calendar_profile=calendar_profile,
+            calendar_day_part=calendar_day_part,
+            calendar_basis=calendar_basis,
+        )
     if not first_date <= calendar_date <= last_date:
         raise ValueError(
             f"宿曜{calendar_label}历法支持{first_date}至{last_date}；范围外不回退其他历法或外推。"
@@ -922,28 +994,11 @@ def calendar_mansion(
         if calendar_basis == DEFAULT_CALENDAR_BASIS
         else None
     )
-    previous = None
-    if calendar_profile == HINOO_PROFILE and day == 1 and calendar_date > first_date:
-        previous_date = calendar_date - timedelta(days=1)
-        py, pm, pd, pl = _lunar_fields(previous_date, calendar_basis)
-        previous = {
-            "calendar_date": previous_date.isoformat(),
-            "lunar_year": py,
-            "lunar_month": pm,
-            "lunar_day": pd,
-            "is_leap_month": pl,
-        }
-        if leap:
-            before_regular_date = calendar_date - timedelta(days=pd + 1)
-            if before_regular_date >= first_date:
-                ry, rm, rd, rl = _lunar_fields(before_regular_date, calendar_basis)
-                previous["before_regular_month"] = {
-                    "calendar_date": before_regular_date.isoformat(),
-                    "lunar_year": ry,
-                    "lunar_month": rm,
-                    "lunar_day": rd,
-                    "is_leap_month": rl,
-                }
+    previous = (
+        _previous_lunar_context(calendar_date, first_date, leap, calendar_basis)
+        if calendar_profile == HINOO_PROFILE and day == 1 and calendar_date > first_date
+        else None
+    )
     selection = _select_profile(
         month,
         day,
@@ -954,16 +1009,15 @@ def calendar_mansion(
         day_part=calendar_day_part,
         previous_lunar=previous,
     )
-    resolved = selection["resolved"]
     result: dict[str, Any] = {
-        "status": "computed" if resolved else "partial",
+        "status": "computed" if selection["resolved"] else "partial",
         "input_date": civil_date.isoformat(),
         "input_datetime": input_moment,
         "input_timezone": selected_zone,
         "input_timezone_rules": _input_timezone_context(selected_zone),
         "birth_time_known": bool(time_text),
         "calendar_date": calendar_date.isoformat(),
-        "calendar_timezone": timezone_label,
+        "calendar_timezone": f"UTC+{offset:02}:00",
         "calendar_system": calendar_system,
         "calendar_backend": calendar_backend,
         "calendar_correction": (

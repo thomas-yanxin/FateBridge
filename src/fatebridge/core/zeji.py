@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, TypeVar
+
+_T = TypeVar("_T")
 
 from dateutil.tz import resolve_imaginary
 
@@ -677,6 +680,300 @@ def _resolve_local_noon(civil_date: date, zone: tzinfo) -> datetime | None:
     return resolved
 
 
+@dataclass(frozen=True)
+class _ZejiFilters:
+    norm_year_branch: str | None
+    norm_day_branch: str | None
+    norm_jianchu_filter: list[JianchuSlug] | None
+    norm_exclude_jianchu: list[JianchuSlug] | None
+    norm_exclude_clash: list[str] | None
+    norm_day_pillars: list[str] | None
+    norm_day_stems: list[str] | None
+    norm_day_branches: list[str] | None
+    norm_month_branches: list[str] | None
+    norm_mansions_28: list[str] | None
+    day_pillar_set: frozenset[str] | None
+    day_stem_set: frozenset[str] | None
+    day_branch_set: frozenset[str] | None
+    month_branch_set: frozenset[str] | None
+    mansion_28_set: frozenset[str] | None
+    jianchu_filter_set: frozenset[JianchuSlug] | None
+    exclude_jianchu_set: frozenset[JianchuSlug] | None
+    exclude_clash_set: frozenset[str] | None
+    only_solar_term_days: bool
+    huangdao_only: bool
+    lunar_month: int | None
+    lunar_day: int | None
+
+
+def _norm_opt_list(
+    values: Sequence[str] | None,
+    normalizer: Callable[..., _T],
+    path: str,
+) -> tuple[list[_T] | None, frozenset[_T] | None]:
+    if not values:
+        return None, None
+    normed = [normalizer(item, path=path) for item in values]
+    return normed, frozenset(normed)
+
+
+def _parse_zeji_filters(
+    *,
+    subject_year_branch: str | None,
+    subject_day_branch: str | None,
+    jianchu_in: Sequence[str] | None,
+    exclude_jianchu: Sequence[str] | None,
+    exclude_clash_branches: Sequence[str] | None,
+    only_solar_term_days: bool,
+    huangdao_only: bool,
+    day_pillar_in: Sequence[str] | None,
+    day_stem_in: Sequence[str] | None,
+    day_branch_in: Sequence[str] | None,
+    month_branch_in: Sequence[str] | None,
+    mansion_28_in: Sequence[str] | None,
+    lunar_month: int | None,
+    lunar_day: int | None,
+) -> _ZejiFilters:
+    if lunar_month is not None and not 1 <= lunar_month <= 12:
+        raise ParameterError(
+            f"lunar_month 须在 1–12 之间，收到 {lunar_month}",
+            [{"path": "lunar_month", "code": "invalid_lunar_month"}],
+        )
+    if lunar_day is not None and not 1 <= lunar_day <= 30:
+        raise ParameterError(
+            f"lunar_day 须在 1–30 之间，收到 {lunar_day}",
+            [{"path": "lunar_day", "code": "invalid_lunar_day"}],
+        )
+    norm_day_pillars, day_pillar_set = _norm_opt_list(
+        day_pillar_in, normalize_ganzhi_zh, "day_pillar_in"
+    )
+    norm_day_stems, day_stem_set = _norm_opt_list(
+        day_stem_in, normalize_stem_zh, "day_stem_in"
+    )
+    norm_day_branches, day_branch_set = _norm_opt_list(
+        day_branch_in, normalize_branch_zh, "day_branch_in"
+    )
+    norm_month_branches, month_branch_set = _norm_opt_list(
+        month_branch_in, normalize_branch_zh, "month_branch_in"
+    )
+    norm_mansions_28, mansion_28_set = _norm_opt_list(
+        mansion_28_in, normalize_mansion_28_zh, "mansion_28_in"
+    )
+    norm_jianchu_filter, jianchu_filter_set = _norm_opt_list(
+        jianchu_in, normalize_jianchu_slug, "jianchu_in"
+    )
+    norm_exclude_jianchu, exclude_jianchu_set = _norm_opt_list(
+        exclude_jianchu, normalize_jianchu_slug, "exclude_jianchu"
+    )
+    if (
+        jianchu_filter_set
+        and exclude_jianchu_set
+        and (jianchu_filter_set & exclude_jianchu_set)
+    ):
+        overlap = sorted(jianchu_filter_set & exclude_jianchu_set)
+        raise ParameterError(
+            f"jianchu_in 与 exclude_jianchu 存在交集: {overlap}",
+            [{"path": "exclude_jianchu", "code": "conflicting_jianchu_filters"}],
+        )
+    norm_exclude_clash, exclude_clash_set = _norm_opt_list(
+        exclude_clash_branches, normalize_branch_zh, "exclude_clash_branches"
+    )
+    return _ZejiFilters(
+        norm_year_branch=(
+            normalize_branch_zh(subject_year_branch, path="subject_year_branch")
+            if subject_year_branch is not None
+            else None
+        ),
+        norm_day_branch=(
+            normalize_branch_zh(subject_day_branch, path="subject_day_branch")
+            if subject_day_branch is not None
+            else None
+        ),
+        norm_jianchu_filter=norm_jianchu_filter,
+        norm_exclude_jianchu=norm_exclude_jianchu,
+        norm_exclude_clash=norm_exclude_clash,
+        norm_day_pillars=norm_day_pillars,
+        norm_day_stems=norm_day_stems,
+        norm_day_branches=norm_day_branches,
+        norm_month_branches=norm_month_branches,
+        norm_mansions_28=norm_mansions_28,
+        day_pillar_set=day_pillar_set,
+        day_stem_set=day_stem_set,
+        day_branch_set=day_branch_set,
+        month_branch_set=month_branch_set,
+        mansion_28_set=mansion_28_set,
+        jianchu_filter_set=jianchu_filter_set,
+        exclude_jianchu_set=exclude_jianchu_set,
+        exclude_clash_set=exclude_clash_set,
+        only_solar_term_days=only_solar_term_days,
+        huangdao_only=huangdao_only,
+        lunar_month=lunar_month,
+        lunar_day=lunar_day,
+    )
+
+
+def _make_term_on_date_lookup(timezone: str) -> Callable[[date], SolarTerm | None]:
+    terms_by_year: dict[int, dict[date, SolarTerm]] = {}
+
+    def _term_on_date(civil_date: date) -> SolarTerm | None:
+        year = civil_date.year
+        cached = terms_by_year.get(year)
+        if cached is None:
+            year_map: dict[date, SolarTerm] = {}
+            for scan_year in (year - 1, year, year + 1):
+                for term in get_solar_terms_for_year(scan_year, timezone):
+                    term_date = _term_local_date(term)
+                    if term_date.year == year and term_date not in year_map:
+                        year_map[term_date] = term
+            terms_by_year[year] = year_map
+            cached = year_map
+        return cached.get(civil_date)
+
+    return _term_on_date
+
+
+def _evaluate_zeji_day(
+    cur: date,
+    noon: datetime,
+    *,
+    timezone: str,
+    filters: _ZejiFilters,
+    term_on_date: Callable[[date], SolarTerm | None],
+) -> AlmanacDayFact | None:
+    day_gz = get_day_ganzhi(cur.year, cur.month, cur.day)
+    day_stem, day_branch = day_gz[0], day_gz[1]
+    if filters.day_pillar_set is not None and day_gz not in filters.day_pillar_set:
+        return None
+    if filters.day_stem_set is not None and day_stem not in filters.day_stem_set:
+        return None
+    if filters.day_branch_set is not None and day_branch not in filters.day_branch_set:
+        return None
+
+    clash_branch = BRANCH_CONFLICTS[day_branch]
+    if (
+        filters.exclude_clash_set is not None
+        and clash_branch in filters.exclude_clash_set
+    ):
+        return None
+
+    mansion_fact: LunarMansionFact | None = None
+    if filters.mansion_28_set is not None:
+        mansion_fact = compute_lunar_mansion_28(cur)
+        if mansion_fact["mansion"] not in filters.mansion_28_set:
+            return None
+
+    lunar_raw: dict[str, object] | None = None
+    if filters.lunar_month is not None or filters.lunar_day is not None:
+        lunar_raw = dict(fast_lunar_dict(cur))
+        if (
+            filters.lunar_month is not None
+            and int(str(lunar_raw["month"])) != filters.lunar_month
+        ):
+            return None
+        if (
+            filters.lunar_day is not None
+            and int(str(lunar_raw["day"])) != filters.lunar_day
+        ):
+            return None
+
+    day_term: SolarTerm | None = term_on_date(cur)
+    if filters.only_solar_term_days and day_term is None:
+        return None
+
+    month_branch = str(get_bazi_month_context(noon, timezone)["branch"])
+    if (
+        filters.month_branch_set is not None
+        and month_branch not in filters.month_branch_set
+    ):
+        return None
+
+    jianchu = _compute_jianchu(day_branch, month_branch)
+    if (
+        filters.jianchu_filter_set is not None
+        and jianchu["slug"] not in filters.jianchu_filter_set
+    ):
+        return None
+    if (
+        filters.exclude_jianchu_set is not None
+        and jianchu["slug"] in filters.exclude_jianchu_set
+    ):
+        return None
+
+    huangdao = _compute_huangdao(day_branch, month_branch)
+    if filters.huangdao_only and not huangdao["is_huangdao"]:
+        return None
+
+    bazi_year = get_bazi_year(noon, timezone)
+    year_stem, year_branch = BaZiCalendar.calculate_year_pillar(bazi_year)
+    month_stem, _ = BaZiCalendar.calculate_month_pillar_by_branch(
+        bazi_year, month_branch
+    )
+
+    if lunar_raw is None:
+        lunar_raw = dict(fast_lunar_dict(cur))
+    l_year = int(str(lunar_raw["year"]))
+    l_month = int(str(lunar_raw["month"]))
+    l_day = int(str(lunar_raw["day"]))
+    l_leap = bool(lunar_raw["is_leap_month"])
+    month_cn = f"{'闰' if l_leap else ''}{LUNAR_MONTH_NAMES[l_month]}"
+    day_cn = LUNAR_DAY_NAMES[l_day]
+    if mansion_fact is None:
+        mansion_fact = compute_lunar_mansion_28(cur)
+
+    star_res = daily_stars(noon, timezone)
+    center_info = star_res["palaces"]["c"]["daily_star"]
+    solar_term_payload: dict[str, object] | None = None
+    jie_transition: IntraDayJieTransition | None = None
+    if day_term is not None:
+        solar_term_payload = {
+            **day_term.as_dict(),
+            "kind": "jie" if day_term.name in BAZI_MONTH_START_TERMS else "qi",
+        }
+        if day_term.name in BAZI_MONTH_START_TERMS:
+            jie_transition = _intra_day_jie_transition(day_term, day_branch)
+
+    return {
+        "date": cur.isoformat(),
+        "weekday_iso": cur.isoweekday(),
+        "lunar_date": {
+            "year": l_year,
+            "month": l_month,
+            "day": l_day,
+            "is_leap_month": l_leap,
+            "year_cn": _format_lunar_year(l_year),
+            "month_cn": month_cn,
+            "day_cn": day_cn,
+            "display": f"{month_cn}{day_cn}",
+        },
+        "day_pillar": _pillar_fact(day_stem, day_branch),
+        "month_pillar": _pillar_fact(month_stem, month_branch),
+        "year_pillar": _pillar_fact(year_stem, year_branch),
+        "clash_branch": clash_branch,
+        "solar_term_event": solar_term_payload,
+        "intra_day_jie_transition": jie_transition,
+        "jianchu_12": jianchu,
+        "huangdao_12": huangdao,
+        "lunar_mansion_28": mansion_fact,
+        "daily_flying_star": {
+            "center_star_number": star_res["center_star_number"],
+            "center_star_name": center_info["name"],
+            "center_star_element": center_info["element"],
+            "dun_half": star_res["segment"]["dun_half"],
+            "anchor_term": star_res["segment"]["anchor_term"],
+            "within_palace_flight": star_res["within_palace_flight"],
+            "palace_stars": {
+                direction: entry["daily_star_number"]
+                for direction, entry in star_res["palaces"].items()
+            },
+        },
+        "branch_relations": _compute_branch_relations(
+            day_branch,
+            subject_year_branch=filters.norm_year_branch,
+            subject_day_branch=filters.norm_day_branch,
+        ),
+    }
+
+
 def scan_almanac_window(
     *,
     start_date: str,
@@ -732,53 +1029,24 @@ def scan_almanac_window(
             [{"path": "end_date", "code": "invalid_date_window"}],
         )
 
-    if lunar_month is not None and not 1 <= lunar_month <= 12:
-        raise ParameterError(
-            f"lunar_month 须在 1–12 之间，收到 {lunar_month}",
-            [{"path": "lunar_month", "code": "invalid_lunar_month"}],
-        )
-    if lunar_day is not None and not 1 <= lunar_day <= 30:
-        raise ParameterError(
-            f"lunar_day 须在 1–30 之间，收到 {lunar_day}",
-            [{"path": "lunar_day", "code": "invalid_lunar_day"}],
-        )
-
-    norm_day_pillars: list[str] | None = (
-        [normalize_ganzhi_zh(item, path="day_pillar_in") for item in day_pillar_in]
-        if day_pillar_in
-        else None
+    filters = _parse_zeji_filters(
+        subject_year_branch=subject_year_branch,
+        subject_day_branch=subject_day_branch,
+        jianchu_in=jianchu_in,
+        exclude_jianchu=exclude_jianchu,
+        exclude_clash_branches=exclude_clash_branches,
+        only_solar_term_days=only_solar_term_days,
+        huangdao_only=huangdao_only,
+        day_pillar_in=day_pillar_in,
+        day_stem_in=day_stem_in,
+        day_branch_in=day_branch_in,
+        month_branch_in=month_branch_in,
+        mansion_28_in=mansion_28_in,
+        lunar_month=lunar_month,
+        lunar_day=lunar_day,
     )
-    day_pillar_set = set(norm_day_pillars) if norm_day_pillars else None
 
-    norm_day_stems: list[str] | None = (
-        [normalize_stem_zh(item, path="day_stem_in") for item in day_stem_in]
-        if day_stem_in
-        else None
-    )
-    day_stem_set = set(norm_day_stems) if norm_day_stems else None
-
-    norm_day_branches: list[str] | None = (
-        [normalize_branch_zh(item, path="day_branch_in") for item in day_branch_in]
-        if day_branch_in
-        else None
-    )
-    day_branch_set = set(norm_day_branches) if norm_day_branches else None
-
-    norm_month_branches: list[str] | None = (
-        [normalize_branch_zh(item, path="month_branch_in") for item in month_branch_in]
-        if month_branch_in
-        else None
-    )
-    month_branch_set = set(norm_month_branches) if norm_month_branches else None
-
-    norm_mansions_28: list[str] | None = (
-        [normalize_mansion_28_zh(item, path="mansion_28_in") for item in mansion_28_in]
-        if mansion_28_in
-        else None
-    )
-    mansion_28_set = set(norm_mansions_28) if norm_mansions_28 else None
-
-    has_reverse_filter = bool(day_pillar_set) or (
+    has_reverse_filter = bool(filters.day_pillar_set) or (
         lunar_month is not None and lunar_day is not None
     )
     allowed_span_days = (
@@ -815,69 +1083,7 @@ def scan_almanac_window(
             [{"path": "max_days", "code": "invalid_max_days"}],
         )
 
-    norm_year_branch = (
-        normalize_branch_zh(subject_year_branch, path="subject_year_branch")
-        if subject_year_branch is not None
-        else None
-    )
-    norm_day_branch = (
-        normalize_branch_zh(subject_day_branch, path="subject_day_branch")
-        if subject_day_branch is not None
-        else None
-    )
-    norm_jianchu_filter: list[JianchuSlug] | None = (
-        [normalize_jianchu_slug(item, path="jianchu_in") for item in jianchu_in]
-        if jianchu_in
-        else None
-    )
-    jianchu_filter_set = set(norm_jianchu_filter) if norm_jianchu_filter else None
-
-    norm_exclude_jianchu: list[JianchuSlug] | None = (
-        [
-            normalize_jianchu_slug(item, path="exclude_jianchu")
-            for item in exclude_jianchu
-        ]
-        if exclude_jianchu
-        else None
-    )
-    exclude_jianchu_set = set(norm_exclude_jianchu) if norm_exclude_jianchu else None
-    if (
-        jianchu_filter_set
-        and exclude_jianchu_set
-        and (jianchu_filter_set & exclude_jianchu_set)
-    ):
-        overlap = sorted(jianchu_filter_set & exclude_jianchu_set)
-        raise ParameterError(
-            f"jianchu_in 与 exclude_jianchu 存在交集: {overlap}",
-            [{"path": "exclude_jianchu", "code": "conflicting_jianchu_filters"}],
-        )
-
-    norm_exclude_clash: list[str] | None = (
-        [
-            normalize_branch_zh(item, path="exclude_clash_branches")
-            for item in exclude_clash_branches
-        ]
-        if exclude_clash_branches
-        else None
-    )
-    exclude_clash_set = set(norm_exclude_clash) if norm_exclude_clash else None
-
-    terms_by_year: dict[int, dict[date, SolarTerm]] = {}
-
-    def _term_on_date(civil_date: date) -> SolarTerm | None:
-        year = civil_date.year
-        cached = terms_by_year.get(year)
-        if cached is None:
-            year_map: dict[date, SolarTerm] = {}
-            for scan_year in (year - 1, year, year + 1):
-                for term in get_solar_terms_for_year(scan_year, timezone):
-                    term_date = _term_local_date(term)
-                    if term_date.year == year and term_date not in year_map:
-                        year_map[term_date] = term
-            terms_by_year[year] = year_map
-            cached = year_map
-        return cached.get(civil_date)
-
+    term_on_date = _make_term_on_date_lookup(timezone)
     matched_days: list[AlmanacDayFact] = []
     skipped_dates: list[str] = []
     for offset in range(span_days):
@@ -886,128 +1092,15 @@ def scan_almanac_window(
         if noon is None:
             skipped_dates.append(cur.isoformat())
             continue
-        day_gz = get_day_ganzhi(cur.year, cur.month, cur.day)
-        day_stem, day_branch = day_gz[0], day_gz[1]
-        if day_pillar_set is not None and day_gz not in day_pillar_set:
-            continue
-        if day_stem_set is not None and day_stem not in day_stem_set:
-            continue
-        if day_branch_set is not None and day_branch not in day_branch_set:
-            continue
-
-        clash_branch = BRANCH_CONFLICTS[day_branch]
-        if exclude_clash_set is not None and clash_branch in exclude_clash_set:
-            continue
-
-        mansion_fact: LunarMansionFact | None = None
-        if mansion_28_set is not None:
-            mansion_fact = compute_lunar_mansion_28(cur)
-            if mansion_fact["mansion"] not in mansion_28_set:
-                continue
-
-        lunar_raw: dict[str, object] | None = None
-        if lunar_month is not None or lunar_day is not None:
-            lunar_raw = dict(fast_lunar_dict(cur))
-            cur_lunar_month = int(str(lunar_raw["month"]))
-            cur_lunar_day = int(str(lunar_raw["day"]))
-            if lunar_month is not None and cur_lunar_month != lunar_month:
-                continue
-            if lunar_day is not None and cur_lunar_day != lunar_day:
-                continue
-
-        day_term: SolarTerm | None = _term_on_date(cur)
-        if only_solar_term_days and day_term is None:
-            continue
-
-        month_ctx = get_bazi_month_context(noon, timezone)
-        month_branch = str(month_ctx["branch"])
-        if month_branch_set is not None and month_branch not in month_branch_set:
-            continue
-
-        jianchu = _compute_jianchu(day_branch, month_branch)
-        if jianchu_filter_set is not None and jianchu["slug"] not in jianchu_filter_set:
-            continue
-        if exclude_jianchu_set is not None and jianchu["slug"] in exclude_jianchu_set:
-            continue
-
-        huangdao = _compute_huangdao(day_branch, month_branch)
-        if huangdao_only and not huangdao["is_huangdao"]:
-            continue
-
-        bazi_year = get_bazi_year(noon, timezone)
-        year_stem, year_branch = BaZiCalendar.calculate_year_pillar(bazi_year)
-        month_stem, _ = BaZiCalendar.calculate_month_pillar_by_branch(
-            bazi_year, month_branch
+        fact = _evaluate_zeji_day(
+            cur,
+            noon,
+            timezone=timezone,
+            filters=filters,
+            term_on_date=term_on_date,
         )
-
-        if lunar_raw is None:
-            lunar_raw = dict(fast_lunar_dict(cur))
-        l_year = int(str(lunar_raw["year"]))
-        l_month = int(str(lunar_raw["month"]))
-        l_day = int(str(lunar_raw["day"]))
-        l_leap = bool(lunar_raw["is_leap_month"])
-        month_cn = f"{'闰' if l_leap else ''}{LUNAR_MONTH_NAMES[l_month]}"
-        day_cn = LUNAR_DAY_NAMES[l_day]
-        if mansion_fact is None:
-            mansion_fact = compute_lunar_mansion_28(cur)
-
-        star_res = daily_stars(noon, timezone)
-        center_num = star_res["center_star_number"]
-        center_info = star_res["palaces"]["c"]["daily_star"]
-        palace_stars = {
-            direction: entry["daily_star_number"]
-            for direction, entry in star_res["palaces"].items()
-        }
-
-        solar_term_payload: dict[str, object] | None = None
-        jie_transition: IntraDayJieTransition | None = None
-        if day_term is not None:
-            solar_term_payload = {
-                **day_term.as_dict(),
-                "kind": "jie" if day_term.name in BAZI_MONTH_START_TERMS else "qi",
-            }
-            if day_term.name in BAZI_MONTH_START_TERMS:
-                jie_transition = _intra_day_jie_transition(day_term, day_branch)
-
-        matched_days.append(
-            {
-                "date": cur.isoformat(),
-                "weekday_iso": cur.isoweekday(),
-                "lunar_date": {
-                    "year": l_year,
-                    "month": l_month,
-                    "day": l_day,
-                    "is_leap_month": l_leap,
-                    "year_cn": _format_lunar_year(l_year),
-                    "month_cn": month_cn,
-                    "day_cn": day_cn,
-                    "display": f"{month_cn}{day_cn}",
-                },
-                "day_pillar": _pillar_fact(day_stem, day_branch),
-                "month_pillar": _pillar_fact(month_stem, month_branch),
-                "year_pillar": _pillar_fact(year_stem, year_branch),
-                "clash_branch": clash_branch,
-                "solar_term_event": solar_term_payload,
-                "intra_day_jie_transition": jie_transition,
-                "jianchu_12": jianchu,
-                "huangdao_12": huangdao,
-                "lunar_mansion_28": mansion_fact,
-                "daily_flying_star": {
-                    "center_star_number": center_num,
-                    "center_star_name": center_info["name"],
-                    "center_star_element": center_info["element"],
-                    "dun_half": star_res["segment"]["dun_half"],
-                    "anchor_term": star_res["segment"]["anchor_term"],
-                    "within_palace_flight": star_res["within_palace_flight"],
-                    "palace_stars": palace_stars,
-                },
-                "branch_relations": _compute_branch_relations(
-                    day_branch,
-                    subject_year_branch=norm_year_branch,
-                    subject_day_branch=norm_day_branch,
-                ),
-            }
-        )
+        if fact is not None:
+            matched_days.append(fact)
 
     total_matched = len(matched_days)
     truncated = total_matched > max_days
@@ -1026,18 +1119,18 @@ def scan_almanac_window(
         "truncated": truncated,
         "days": returned_days,
         "filters_applied": {
-            "subject_year_branch": norm_year_branch,
-            "subject_day_branch": norm_day_branch,
-            "jianchu_in": norm_jianchu_filter,
-            "exclude_jianchu": norm_exclude_jianchu,
-            "exclude_clash_branches": norm_exclude_clash,
+            "subject_year_branch": filters.norm_year_branch,
+            "subject_day_branch": filters.norm_day_branch,
+            "jianchu_in": filters.norm_jianchu_filter,
+            "exclude_jianchu": filters.norm_exclude_jianchu,
+            "exclude_clash_branches": filters.norm_exclude_clash,
             "only_solar_term_days": only_solar_term_days,
             "huangdao_only": huangdao_only,
-            "day_pillar_in": norm_day_pillars,
-            "day_stem_in": norm_day_stems,
-            "day_branch_in": norm_day_branches,
-            "month_branch_in": norm_month_branches,
-            "mansion_28_in": norm_mansions_28,
+            "day_pillar_in": filters.norm_day_pillars,
+            "day_stem_in": filters.norm_day_stems,
+            "day_branch_in": filters.norm_day_branches,
+            "month_branch_in": filters.norm_month_branches,
+            "mansion_28_in": filters.norm_mansions_28,
             "lunar_month": lunar_month,
             "lunar_day": lunar_day,
             "max_days": max_days,

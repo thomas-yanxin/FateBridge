@@ -2,12 +2,12 @@
 
 from pydantic import JsonValue
 
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.application.tool_spec import ToolSpec
 from fatebridge.core.requests.base import (
     AstroHouseValidatorMixin,
     OfflineHouseValidatorMixin,
 )
-from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import MCP_CASES, REST_POST_CASES
 
 HOUSE_SYSTEM_SPECS = tuple(

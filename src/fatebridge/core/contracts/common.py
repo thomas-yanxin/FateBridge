@@ -400,3 +400,50 @@ class LunarDate(PartialOutput):
     month: int | None = None
     day: int | None = None
     is_leap_month: bool | None = None
+
+
+class ScopedModel(PartialOutput):
+    """Shared optional provenance/scope metadata for business sub-objects."""
+
+    scope: str | None = None
+    note: str | None = None
+    basis: str | None = None
+
+
+class ProvenanceAudit(AuditOutput):
+    """Shared Tier-2 audit provenance fields across scholarly/engineering evidence."""
+
+    method_id: str | None = None
+    ruleset_id: str | None = None
+    source_url: str | None = None
+    source_section: str | None = None
+    scope: str | None = None
+    note: str | None = None
+
+
+class AstroPointBase(PartialOutput):
+    """Shared canonical ecliptic point coordinates across Western/Vedic/Guolao contracts."""
+
+    id: str | None = None
+    longitude: float | None = Field(default=None, ge=0, lt=360)
+    degree_in_sign: float | None = Field(default=None, ge=0, lt=30)
+    sign: str | None = None
+    sign_zh: str | None = None
+    label_zh: str | None = None
+
+
+class TimedAstroPointBase(AstroPointBase):
+    """Shared ecliptic point coordinates with speed and retrograde status."""
+
+    longitude_speed: float | None = None
+    retrograde: bool | None = None
+
+
+class AspectBase(PartialOutput):
+    """Shared aspect geometry fields across natal, predictive, horary, and election outputs."""
+
+    aspect: str | None = None
+    aspect_zh: str | None = None
+    orb: float | None = None
+    exact_angle: float | None = None
+    applying: bool | None = None

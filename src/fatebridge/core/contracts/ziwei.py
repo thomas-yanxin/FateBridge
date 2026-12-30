@@ -13,13 +13,23 @@ from fatebridge.core.contracts.base import (
     PartialOutput,
     ProjectedOutput,
 )
-from fatebridge.core.contracts.common import (
-    BranchName,
-    LunarDate,
-    PersonInfo,
-)
+from fatebridge.core.contracts.common import BranchName, LunarDate, PersonInfo
 from fatebridge.core.receipt_models import RunMetadata
 from fatebridge.core.ziwei.tables import ZiweiScopeName
+
+_DayDivide = Literal["current", "forward"]
+_YearDivide = Literal["lunar_new_year", "lichun"]
+_JsonDict = dict[str, OpenJsonValue]
+
+
+class _PalaceIdentity(PartialOutput):
+    palace_name: str | None = None
+    palace_branch: str | None = None
+
+
+class _NatalPalaceRef(PartialOutput):
+    natal_palace_name: str | None = None
+    natal_branch: str | None = None
 
 
 class ZiweiMinuteSensitivity(PartialOutput):
@@ -81,7 +91,7 @@ class ZiweiCalendarBasis(PartialOutput):
     civil_instant_utc: str | None = None
     apparent_solar_datetime: str | None = None
     timezone: str | None = None
-    day_divide: Literal["current", "forward"] | None = None
+    day_divide: _DayDivide | None = None
     late_zi_rollover_applied: bool | None = None
     date_shift_days: int | None = None
     placement_lunar_date: LunarDate | None = None
@@ -143,8 +153,8 @@ class ZiweiRuleset(AuditOutput):
     version: str | None = None
     school: str | None = None
     astro_type: str | None = None
-    day_divide: Literal["current", "forward"] | None = None
-    year_divide: Literal["lunar_new_year", "lichun"] | None = None
+    day_divide: _DayDivide | None = None
+    year_divide: _YearDivide | None = None
     horoscope_divide: Literal["normal", "exact"] | None = None
     age_divide: Literal["normal", "birthday"] | None = None
     leap_month_rule: (
@@ -205,12 +215,10 @@ class ZiweiCycleRules(PartialOutput):
     year_branch_cycles: Annotated[ZiweiYearBranchCycles | None, FULL_FACT] = None
 
 
-class ZiweiChartMaster(PartialOutput):
+class ZiweiChartMaster(_NatalPalaceRef):
     star: str | None = None
     selection_basis: str | None = None
     basis_branch: str | None = None
-    natal_palace_name: str | None = None
-    natal_branch: str | None = None
 
 
 class ZiweiChartMasters(PartialOutput):
@@ -237,29 +245,26 @@ class ZiweiVoidSystems(PartialOutput):
     xun: ZiweiXunVoid | None = None
 
 
-class ZiweiPalace(PartialOutput):
+class _PalaceDetailBase(_PalaceIdentity):
+    palace_ganzhi: str | None = None
+    daxian: str | None = None
+    stars_detail: list[ZiweiStar] | None = None
+    changsheng12: str | None = None
+    boshi12: str | None = None
+
+
+class ZiweiPalace(_PalaceDetailBase):
     palace_name: Annotated[str | None, FULL_FACT] = None
     palace_branch: Annotated[str | None, FULL_FACT] = None
     palace_ganzhi: Annotated[str | None, FULL_FACT] = None
     is_original_palace: bool | None = None
-    daxian: str | None = None
     daxian_period: int | None = None
-    stars_detail: list[ZiweiStar] | None = None
     structural_evidence: ZiweiStructuralEvidence | None = None
-    changsheng12: str | None = None
-    boshi12: str | None = None
 
 
-class ZiweiReadingPalace(PartialOutput):
-    palace_name: str | None = None
-    palace_branch: str | None = None
-    palace_ganzhi: str | None = None
-    stars_detail: list[ZiweiStar] | None = None
+class ZiweiReadingPalace(_PalaceDetailBase):
     major_stars: list[str] | None = None
     sanfang_sizheng_branches: list[str] | None = None
-    changsheng12: str | None = None
-    boshi12: str | None = None
-    daxian: str | None = None
 
 
 class ZiweiReadingView(PartialOutput):
@@ -273,8 +278,8 @@ class ZiweiReadingView(PartialOutput):
 
 class ZiweiCalendarRules(AuditOutput):
     late_zi: str | None = None
-    day_divide: Literal["current", "forward"] | None = None
-    year_divide: Literal["lunar_new_year", "lichun"] | None = None
+    day_divide: _DayDivide | None = None
+    year_divide: _YearDivide | None = None
     leap_month: str | None = None
     year_boundary: str | None = None
     effective_birth_month: int | None = None
@@ -287,9 +292,7 @@ class WuxingJu(PartialOutput):
     number: int | None = None
 
 
-class ZiweiFlyingMatrixRow(PartialOutput):
-    palace_name: str | None = None
-    palace_branch: str | None = None
+class ZiweiFlyingMatrixRow(_PalaceIdentity):
     palace_ganzhi: str | None = None
     is_original_palace: bool | None = None
     transforms: dict[str, str] | None = None
@@ -358,20 +361,25 @@ class ZiweiBirth(PartialOutput):
     year_stem: str | None = None
 
 
-class ZiweiMutagenNatalLink(PartialOutput):
+class ZiweiMutagenNatalLink(_NatalPalaceRef):
     transformation: str | None = None
     star: str | None = None
     status: str | None = None
-    natal_palace_name: str | None = None
     natal_palace_ganzhi: str | None = None
-    natal_branch: str | None = None
     natal_star_label: str | None = None
     natal_star_brightness: str | None = None
     natal_mutagen: str | None = None
     scope_palace_name: str | None = None
 
 
-class ZiweiFlowingStarBasis(PartialOutput):
+class _SolarMonthSpan(PartialOutput):
+    solar_year: int | None = None
+    solar_month_ordinal: int | None = None
+    start_term: str | None = None
+    end_term: str | None = None
+
+
+class ZiweiFlowingStarBasis(_SolarMonthSpan):
     stem: str | None = None
     branch: str | None = None
     branch_origin: (
@@ -387,28 +395,27 @@ class ZiweiFlowingStarBasis(PartialOutput):
         | None
     ) = None
     horoscope_divide: Literal["normal", "exact"] | None = None
-    solar_year: int | None = None
-    solar_month_ordinal: int | None = None
-    start_term: str | None = None
-    end_term: str | None = None
     effective_lunar_month: int | None = None
     lunar_date: LunarDate | None = None
 
 
-class ZiweiScope(PartialOutput):
-    scope: ZiweiScopeName | None = None
+class _ZiweiScopeBase(PartialOutput):
     status: str | None = None
-    first_age: int | None = None
-    unavailable_reason: str | None = None
     branch: str | None = None
-    branch_index: int | None = None
     stem: str | None = None
     palace_ganzhi: str | None = None
-    scope_palace_role: str | None = None
     natal_palace_name: str | None = None
     mutagen: dict[str, str] | None = None
     mutagen_natal_links: list[ZiweiMutagenNatalLink] | None = None
     palace_map: dict[str, str] | None = None
+
+
+class ZiweiScope(_ZiweiScopeBase):
+    scope: ZiweiScopeName | None = None
+    first_age: int | None = None
+    unavailable_reason: str | None = None
+    branch_index: int | None = None
+    scope_palace_role: str | None = None
     stem_origin: str | None = None
     flowing_star_basis: ZiweiFlowingStarBasis | None = None
     flowing_stars: dict[str, str] | None = None
@@ -423,25 +430,17 @@ class ZiweiInterpretationScope(PartialOutput):
     scope_palace_map_supported: bool | None = None
 
 
-class ZiweiChildhoodLimit(PartialOutput):
-    status: str | None = None
+class ZiweiChildhoodLimit(_ZiweiScopeBase):
     nominal_age: int | None = None
     first_daxian_age: int | None = None
-    natal_palace_name: str | None = None
-    branch: str | None = None
-    palace_ganzhi: str | None = None
-    stem: str | None = None
-    mutagen: dict[str, str] | None = None
-    mutagen_natal_links: list[ZiweiMutagenNatalLink] | None = None
-    palace_map: dict[str, str] | None = None
 
 
 class ZiweiNominalAgeCalendar(PartialOutput):
     method_id: str | None = None
     basis: Literal["birth_civil_timezone"] | None = None
     age_divide: Literal["normal", "birthday"] | None = None
-    day_divide: Literal["current", "forward"] | None = None
-    year_divide: Literal["lunar_new_year", "lichun"] | None = None
+    day_divide: _DayDivide | None = None
+    year_divide: _YearDivide | None = None
     rule: str | None = None
     timezone: str | None = None
     birth_datetime: str | None = None
@@ -472,51 +471,38 @@ class ZiweiHoroscopeNatalPrerequisites(PartialOutput):
     wuxing_ju: WuxingJu | None = None
 
 
-class ZiweiDecadalItem(PartialOutput):
+class _HoroscopeItemBase(_PalaceIdentity):
+    palace_ganzhi: str | None = None
+    mutagen: dict[str, str] | None = None
+
+
+class ZiweiDecadalItem(_HoroscopeItemBase):
     period: int | None = None
     age_range: str | None = None
     start_year: int | None = None
     end_year: int | None = None
-    palace_name: str | None = None
-    palace_branch: str | None = None
     stem: str | None = None
-    palace_ganzhi: str | None = None
-    mutagen: dict[str, str] | None = None
 
 
-class ZiweiYearlyItem(PartialOutput):
+class _LunarPeriodItem(_HoroscopeItemBase):
     lunar_year: int | None = None
+    start: str | None = None
+    end: str | None = None
+
+
+class ZiweiYearlyItem(_LunarPeriodItem):
     nominal_age: int | None = None
-    start: str | None = None
-    end: str | None = None
     year_ganzhi: str | None = None
-    palace_name: str | None = None
-    palace_branch: str | None = None
-    palace_ganzhi: str | None = None
     xiaoxian_branch: str | None = None
-    mutagen: dict[str, str] | None = None
 
 
-class ZiweiMonthlyItem(PartialOutput):
-    lunar_year: int | None = None
+class ZiweiMonthlyItem(_LunarPeriodItem, _SolarMonthSpan):
     lunar_month: int | None = None
-    solar_year: int | None = None
-    solar_month_ordinal: int | None = None
-    start_term: str | None = None
-    end_term: str | None = None
-    start: str | None = None
-    end: str | None = None
     month_ganzhi: str | None = None
-    palace_name: str | None = None
-    palace_branch: str | None = None
-    palace_ganzhi: str | None = None
-    mutagen: dict[str, str] | None = None
 
 
-class ZiweiStackedSihuaStar(PartialOutput):
+class ZiweiStackedSihuaStar(_NatalPalaceRef):
     star: Annotated[str | None, FULL_FACT] = None
-    natal_palace_name: str | None = None
-    natal_branch: str | None = None
     hits: Annotated[list[str] | None, FULL_FACT] = None
 
 
@@ -536,7 +522,7 @@ class ZiweiHoroscopeCoverage(PartialOutput):
     status: str | None = None
     supported_calendar_end: str | None = None
     truncated_sections: list[str] | None = None
-    unverified_bounds: list[dict[str, OpenJsonValue]] | None = None
+    unverified_bounds: list[_JsonDict] | None = None
     mode: str | None = None
     window: list[str] | None = None
     shichen_count: int | None = None
@@ -607,99 +593,89 @@ class ZiweiAnalysisContext(PartialOutput):
     basis: str | None = None
     provided_fields: list[str] | None = None
     defaulted_from_clock: list[str] | None = None
-    fixed_defaults: dict[str, OpenJsonValue] | None = None
+    fixed_defaults: _JsonDict | None = None
+
+
+def _require_complete_or_partial(
+    model: PartialOutput,
+    info: ValidationInfo,
+    skip_when_partial: frozenset[str],
+    *,
+    check_unique: bool,
+) -> None:
+    if not info.context or not info.context.get("full_result"):
+        return
+    skip = (
+        skip_when_partial
+        if getattr(model, "status", None) == "partial"
+        else frozenset()
+    )
+    for name, field in type(model).model_fields.items():
+        if name in skip or not isinstance(field.json_schema_extra, dict):
+            continue
+        meta = field.json_schema_extra
+        req = meta.get("x-fatebridge-full-result")
+        val = getattr(model, name)
+        if req and (
+            name not in model.model_fields_set or (req == "non_null" and val is None)
+        ):
+            raise ValueError(f"完整结果缺少必要事实：{name}")
+        if not check_unique:
+            continue
+        id_field = meta.get("x-fatebridge-full-result-unique-by")
+        if isinstance(id_field, str) and val is not None:
+            ids = [getattr(row, id_field) for row in val]
+            if len(ids) != len(set(ids)):
+                raise ValueError(f"完整结果集合身份重复：{name}")
+            required = meta.get("x-fatebridge-full-result-identities", [])
+            if not isinstance(required, list) or any(
+                item not in ids for item in required
+            ):
+                raise ValueError(f"完整结果缺少必要集合成员：{name}")
+
+
+class _ZiweiOutputBase(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
+    analysis_context: ZiweiAnalysisContext | None = None
+    analysis_type: str | None = None
+    person_info: PersonInfo | None = None
+    unavailable_fields: list[str] | None = None
+    birth_time_window: _JsonDict | None = None
+    candidates: list[_JsonDict] | None = None
 
 
 _ZIWEI_PARTIAL_OPTIONAL_FIELDS = frozenset(
     {"calendar_cycles", "ming_gong", "shen_gong", "palaces", "wuxing_ju"}
 )
-
-
-class ZiweiBirthChartOutput(ProjectedOutput, ZiweiBirth):
-    run_metadata: RunMetadata | None = None
-    status: Literal["complete", "partial"] | None = None
-    analysis_context: ZiweiAnalysisContext | None = None
-    analysis_type: str | None = None
-    person_info: PersonInfo | None = None
-    coverage: dict[str, OpenJsonValue] | None = None
-    unavailable_fields: list[str] | None = None
-    birth_time_window: dict[str, OpenJsonValue] | None = None
-    candidates: list[dict[str, OpenJsonValue]] | None = None
-
-    @model_validator(mode="after")
-    def require_complete_facts(self, info: ValidationInfo) -> ZiweiBirthChartOutput:
-        """Allow omitting hour-dependent FULL_FACT fields when status='partial'."""
-        if not info.context or not info.context.get("full_result"):
-            return self
-        skip_fields = (
-            _ZIWEI_PARTIAL_OPTIONAL_FIELDS if self.status == "partial" else frozenset()
-        )
-        for name, field in type(self).model_fields.items():
-            if name in skip_fields:
-                continue
-            metadata = field.json_schema_extra
-            if not isinstance(metadata, dict):
-                continue
-            requirement = metadata.get("x-fatebridge-full-result")
-            if requirement and (
-                name not in self.model_fields_set
-                or (requirement == "non_null" and getattr(self, name) is None)
-            ):
-                raise ValueError(f"完整结果缺少必要事实：{name}")
-            identity_field = metadata.get("x-fatebridge-full-result-unique-by")
-            value = getattr(self, name)
-            if isinstance(identity_field, str) and value is not None:
-                identities = [getattr(row, identity_field) for row in value]
-                if len(identities) != len(set(identities)):
-                    raise ValueError(f"完整结果集合身份重复：{name}")
-                required = metadata.get("x-fatebridge-full-result-identities", [])
-                if not isinstance(required, list) or any(
-                    item not in identities for item in required
-                ):
-                    raise ValueError(f"完整结果缺少必要集合成员：{name}")
-        return self
-
-
 _ZIWEI_TIMING_PARTIAL_OPTIONAL_FIELDS = frozenset(
     {"annual_cycles", "nominal_age", "scopes"}
 )
 
 
-class ZiweiTimingOutput(ProjectedOutput, ZiweiHoroscope):
-    run_metadata: RunMetadata | None = None
-    status: Literal["complete", "partial"] | None = None
-    birth_time_window: dict[str, OpenJsonValue] | None = None
-    unavailable_fields: list[str] | None = None
-    candidates: list[dict[str, OpenJsonValue]] | None = None
-    analysis_context: ZiweiAnalysisContext | None = None
-    analysis_type: str | None = None
+class ZiweiBirthChartOutput(_ZiweiOutputBase, ZiweiBirth):
+    coverage: _JsonDict | None = None
+
+    @model_validator(mode="after")
+    def require_complete_facts(self, info: ValidationInfo) -> ZiweiBirthChartOutput:
+        """Allow omitting hour-dependent FULL_FACT fields when status='partial'."""
+        _require_complete_or_partial(
+            self, info, _ZIWEI_PARTIAL_OPTIONAL_FIELDS, check_unique=True
+        )
+        return self
+
+
+class ZiweiTimingOutput(_ZiweiOutputBase, ZiweiHoroscope):
     birth_context: ZiweiAnalysisContext | None = None
     nominal_age: Annotated[int | None, FULL_FACT] = None
-    person_info: PersonInfo | None = None
     scopes: Annotated[dict[ZiweiScopeName, ZiweiScope] | None, FULL_FACT] = None
 
     @model_validator(mode="after")
     def require_complete_facts(self, info: ValidationInfo) -> ZiweiTimingOutput:
         """Allow omitting hour-dependent FULL_FACT fields when status='partial'."""
-        if not info.context or not info.context.get("full_result"):
-            return self
-        skip_fields = (
-            _ZIWEI_TIMING_PARTIAL_OPTIONAL_FIELDS
-            if self.status == "partial"
-            else frozenset()
+        _require_complete_or_partial(
+            self, info, _ZIWEI_TIMING_PARTIAL_OPTIONAL_FIELDS, check_unique=False
         )
-        for name, field in type(self).model_fields.items():
-            if name in skip_fields:
-                continue
-            metadata = field.json_schema_extra
-            if not isinstance(metadata, dict):
-                continue
-            requirement = metadata.get("x-fatebridge-full-result")
-            if requirement and (
-                name not in self.model_fields_set
-                or (requirement == "non_null" and getattr(self, name) is None)
-            ):
-                raise ValueError(f"完整结果缺少必要事实：{name}")
         return self
 
 

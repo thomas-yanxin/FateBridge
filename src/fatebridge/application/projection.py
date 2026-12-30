@@ -172,6 +172,31 @@ def _step_schema_candidates(candidates: Iterable[object], segment: str) -> list[
     return _expand_schema_branches(next_candidates)
 
 
+def _unknown_path_constraints(
+    target: str,
+    candidates: Iterable[str],
+    *,
+    limit: int = 30,
+) -> dict[str, object]:
+    ordered = sorted(set(candidates))
+    constraints: dict[str, object] = {"available": ordered[:limit]}
+    suggestions = difflib.get_close_matches(target, ordered, n=5, cutoff=0.6)
+    if suggestions:
+        constraints["suggestions"] = suggestions
+    return constraints
+
+
+def _projection_issue(
+    path: str,
+    code: str,
+    constraints: dict[str, object] | None = None,
+) -> dict[str, object]:
+    issue: dict[str, object] = {"path": path, "code": code}
+    if constraints is not None:
+        issue["constraints"] = constraints
+    return issue
+
+
 def _validate_schema_wildcard_tail(
     output_model: type[BaseModel],
     traversed: tuple[str, ...],
@@ -209,12 +234,11 @@ def _validate_schema_wildcard_tail(
         ):
             candidates = _step_schema_candidates(branches, seg)
             continue
-        avail = sorted({k for b in model_branches for k in b.model_fields})[:30]
-        constraints: dict[str, object] = {"available": avail}
-        suggestions = difflib.get_close_matches(seg, avail, n=5, cutoff=0.6)
-        if suggestions:
-            constraints["suggestions"] = suggestions
-        return ("unknown_projection_path", constraints)
+        avail = {k for b in model_branches for k in b.model_fields}
+        return (
+            "unknown_projection_path",
+            _unknown_path_constraints(seg, avail, limit=30),
+        )
     return ("", None)
 
 
@@ -304,10 +328,7 @@ def projection_issues(
             ):
                 continue
         if code:
-            issue: dict[str, object] = {"path": path, "code": code}
-            if constraints is not None:
-                issue["constraints"] = constraints
-            issues.append(issue)
+            issues.append(_projection_issue(path, code, constraints))
     return issues
 
 
@@ -331,20 +352,18 @@ def _validate_include_segments(
         if not isinstance(node, dict):
             return ("non_object_projection_path", None, depth)
         if part not in node:
-            candidates = (
-                sorted(
+            candidates: Iterable[str] = (
+                (
                     set(node.keys())
                     | (set(views.keys()) if views else set())
                     | ({AUDIT_VIEW_NAME} if include_audit_in_candidates else set())
                 )
                 if is_root
-                else sorted(node.keys())
+                else node.keys()
             )
-            limit = 60 if is_root else 30
-            constraints: dict[str, object] = {"available": candidates[:limit]}
-            suggestions = difflib.get_close_matches(part, candidates, n=5, cutoff=0.6)
-            if suggestions:
-                constraints["suggestions"] = suggestions
+            constraints = _unknown_path_constraints(
+                part, candidates, limit=60 if is_root else 30
+            )
             return ("unknown_projection_path", constraints, depth)
         if not rest:
             return ("", None, depth)
@@ -400,21 +419,17 @@ def _validate_include_segments(
     if unknown_failures:
         max_depth = max(item[2] for item in unknown_failures)
         if max_depth == depth + 1:
-            merged_keys = sorted(
-                {
-                    key
-                    for child in children
-                    if isinstance(child, dict)
-                    for key in child.keys()
-                }
+            merged_keys = {
+                key
+                for child in children
+                if isinstance(child, dict)
+                for key in child.keys()
+            }
+            return (
+                "unknown_projection_path",
+                _unknown_path_constraints(rest[0], merged_keys, limit=30),
+                max_depth,
             )
-            merged_constraints: dict[str, object] = {"available": merged_keys[:30]}
-            suggestions = difflib.get_close_matches(
-                rest[0], merged_keys, n=5, cutoff=0.6
-            )
-            if suggestions:
-                merged_constraints["suggestions"] = suggestions
-            return ("unknown_projection_path", merged_constraints, max_depth)
         deepest = next(item for item in unknown_failures if item[2] == max_depth)
         return deepest
 
@@ -450,10 +465,7 @@ def include_issues(
             output_model=output_model,
         )
         if code:
-            issue: dict[str, object] = {"path": item, "code": code}
-            if constraints is not None:
-                issue["constraints"] = constraints
-            issues.append(issue)
+            issues.append(_projection_issue(item, code, constraints))
     return issues
 
 
@@ -568,6 +580,32 @@ def _compiled_split_rules(paths: tuple[str, ...]) -> list[tuple[str, ...]]:
     return [tuple(path.split(".")) for path in paths if path]
 
 
+def _omit_list_elements(
+    node: list[JsonValue],
+    active_omit: list[tuple[str, tuple[str, ...]]],
+    active_include: list[tuple[str, ...]],
+    current_path: tuple[str, ...],
+    partial_wildcards: frozenset[str],
+) -> tuple[list[JsonValue], list[str]]:
+    changed = False
+    out_list: list[JsonValue] = []
+    omitted: list[str] = []
+    child_path = (*current_path, "*")
+    for elem in node:
+        new_elem, elem_omitted = _omit_node(
+            elem,
+            active_omit,
+            active_include,
+            current_path=child_path,
+            partial_wildcards=partial_wildcards,
+        )
+        if new_elem is not elem:
+            changed = True
+        out_list.append(new_elem)
+        _extend_unique(omitted, elem_omitted)
+    return (out_list if changed else node), omitted
+
+
 def _omit_node(
     node: JsonValue,
     active_omit: list[tuple[str, tuple[str, ...]]],
@@ -600,69 +638,17 @@ def _omit_node(
             )
             terminating = [pat for pat, segs in next_omit if not segs]
             deeper = [(pat, segs) for pat, segs in next_omit if segs]
-            if terminating:
-                concrete_key_path = ".".join((*current_path, key))
-                reported_terminating = (
-                    [
-                        concrete_key_path if pat in partial_wildcards else pat
-                        for pat in terminating
-                    ]
-                    if partial_wildcards
-                    else terminating
+            if terminating and () in next_inc and not deeper:
+                out[key] = child
+                continue
+            if not terminating or () in next_inc:
+                rec_inc = (
+                    [segs for segs in next_inc if segs] if terminating else next_inc
                 )
-                if () in next_inc:
-                    if deeper:
-                        remaining_inc = [segs for segs in next_inc if segs]
-                        new_child, child_omitted = _omit_node(
-                            child,
-                            deeper,
-                            remaining_inc,
-                            current_path=(*current_path, key),
-                            partial_wildcards=partial_wildcards,
-                        )
-                        if (
-                            isinstance(child, dict)
-                            and child
-                            and isinstance(new_child, dict)
-                            and not new_child
-                        ):
-                            changed = True
-                            _extend_unique(omitted, child_omitted)
-                            continue
-                        if new_child is not child:
-                            changed = True
-                        out[key] = new_child
-                        _extend_unique(omitted, child_omitted)
-                    else:
-                        out[key] = child
-                elif next_inc and isinstance(child, dict):
-                    projected, matched, sub_omitted = _project_descendants(
-                        child,
-                        next_inc,
-                        (
-                            concrete_key_path
-                            if any(p in partial_wildcards for p in terminating)
-                            else terminating[0]
-                        ),
-                    )
-                    if matched:
-                        out[key] = projected if sub_omitted else child
-                        if sub_omitted:
-                            changed = True
-                            _extend_unique(omitted, sub_omitted)
-                    else:
-                        changed = True
-                        if _has_nonempty_omitted_value(child):
-                            _extend_unique(omitted, reported_terminating)
-                else:
-                    changed = True
-                    if _has_nonempty_omitted_value(child):
-                        _extend_unique(omitted, reported_terminating)
-            else:
                 new_child, child_omitted = _omit_node(
                     child,
                     deeper,
-                    next_inc,
+                    rec_inc,
                     current_path=(*current_path, key),
                     partial_wildcards=partial_wildcards,
                 )
@@ -679,6 +665,36 @@ def _omit_node(
                     changed = True
                 out[key] = new_child
                 _extend_unique(omitted, child_omitted)
+                continue
+
+            concrete_key_path = ".".join((*current_path, key))
+            reported_terminating = (
+                [
+                    concrete_key_path if pat in partial_wildcards else pat
+                    for pat in terminating
+                ]
+                if partial_wildcards
+                else terminating
+            )
+            if next_inc and isinstance(child, dict):
+                projected, matched, sub_omitted = _project_descendants(
+                    child,
+                    next_inc,
+                    (
+                        concrete_key_path
+                        if any(p in partial_wildcards for p in terminating)
+                        else terminating[0]
+                    ),
+                )
+                if matched:
+                    out[key] = projected if sub_omitted else child
+                    if sub_omitted:
+                        changed = True
+                        _extend_unique(omitted, sub_omitted)
+                    continue
+            changed = True
+            if _has_nonempty_omitted_value(child):
+                _extend_unique(omitted, reported_terminating)
         return (out if changed else node), omitted
 
     if type(node) is list or isinstance(node, list):
@@ -698,42 +714,19 @@ def _omit_node(
             if () in next_inc:
                 if not deeper:
                     return node, []
-                remaining_inc = [segs for segs in next_inc if segs]
-                changed = False
-                out_list_inc: list[JsonValue] = []
-                omitted_inc: list[str] = []
-                for elem in node:
-                    new_elem, elem_omitted = _omit_node(
-                        elem,
-                        deeper,
-                        remaining_inc,
-                        current_path=(*current_path, "*"),
-                        partial_wildcards=partial_wildcards,
-                    )
-                    if new_elem is not elem:
-                        changed = True
-                    out_list_inc.append(new_elem)
-                    _extend_unique(omitted_inc, elem_omitted)
-                return (out_list_inc if changed else node), omitted_inc
+                return _omit_list_elements(
+                    node,
+                    deeper,
+                    [segs for segs in next_inc if segs],
+                    current_path,
+                    partial_wildcards,
+                )
             if node:
                 return [], list(dict.fromkeys(terminating))
             return node, []
-        changed = False
-        out_list: list[JsonValue] = []
-        omitted = []
-        for elem in node:
-            new_elem, elem_omitted = _omit_node(
-                elem,
-                deeper,
-                next_inc,
-                current_path=(*current_path, "*"),
-                partial_wildcards=partial_wildcards,
-            )
-            if new_elem is not elem:
-                changed = True
-            out_list.append(new_elem)
-            _extend_unique(omitted, elem_omitted)
-        return (out_list if changed else node), omitted
+        return _omit_list_elements(
+            node, deeper, next_inc, current_path, partial_wildcards
+        )
 
     return node, []
 

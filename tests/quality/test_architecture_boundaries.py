@@ -77,9 +77,7 @@ def test_domain_and_shared_utilities_do_not_depend_on_outer_layers(
     )
     violations = []
     for module, imports in dependency_graph.items():
-        if matches(
-            module, ("fatebridge.core", "fatebridge.analysis", "fatebridge.utils")
-        ):
+        if matches(module, ("fatebridge.core", "fatebridge.utils")):
             violations.extend(
                 f"{module} -> {dependency}"
                 for dependency in imports
@@ -152,13 +150,12 @@ def test_domain_catalogs_do_not_import_assembly_or_domain_services(
     dependency_graph,
 ) -> None:
     for module, imports in dependency_graph.items():
-        if matches(module, ("fatebridge.services.catalog",)):
-            assert "fatebridge.services.tool_catalog" not in imports, module
+        if matches(module, ("fatebridge.application.catalog",)):
+            assert "fatebridge.application.tool_catalog" not in imports, module
             assert not {
                 dependency
                 for dependency in imports
                 if matches(dependency, ("fatebridge.services",))
-                and not matches(dependency, ("fatebridge.services.catalog",))
             }, module
         else:
             pass
@@ -192,8 +189,8 @@ def test_shared_execution_layer_has_no_domain_specific_imports(
         assert not violations, (orchestrator, sorted(violations))
 
 
-def test_utils_do_not_depend_on_core_or_analysis(dependency_graph) -> None:
-    forbidden = ("fatebridge.core", "fatebridge.analysis")
+def test_utils_do_not_depend_on_core(dependency_graph) -> None:
+    forbidden = ("fatebridge.core",)
     violations = [
         f"{module} -> {dependency}"
         for module, imports in dependency_graph.items()
@@ -215,6 +212,17 @@ def test_application_does_not_depend_on_services(dependency_graph) -> None:
     assert not violations, "\n".join(sorted(violations))
 
 
+def test_services_do_not_depend_on_application(dependency_graph) -> None:
+    violations = [
+        f"{module} -> {dependency}"
+        for module, imports in dependency_graph.items()
+        if matches(module, ("fatebridge.services",))
+        for dependency in imports
+        if matches(dependency, ("fatebridge.application",))
+    ]
+    assert not violations, "\n".join(sorted(violations))
+
+
 def test_application_layer_has_zero_domain_imports(dependency_graph) -> None:
     allowed_shared_infra = (
         "fatebridge.application",
@@ -228,7 +236,10 @@ def test_application_layer_has_zero_domain_imports(dependency_graph) -> None:
     )
     violations: list[str] = []
     for module, imports in dependency_graph.items():
-        if matches(module, ("fatebridge.application",)):
+        if matches(module, ("fatebridge.application",)) and not matches(
+            module,
+            ("fatebridge.application.catalog", "fatebridge.application.tool_catalog"),
+        ):
             for dep in imports:
                 if (
                     dep.startswith("fatebridge.")
@@ -397,10 +408,9 @@ def test_core_broad_except_ratchet() -> None:
     assert not unexpected, f"New non-reraising broad except in core/: {unexpected}"
 
 
-def test_services_and_analysis_forbid_non_reraising_broad_except() -> None:
-    for subdir in ("services", "analysis"):
-        violations = sorted(_non_reraising_broad_excepts(SOURCE / subdir))
-        assert not violations, f"Non-reraising broad except in {subdir}/: {violations}"
+def test_services_forbid_non_reraising_broad_except() -> None:
+    violations = sorted(_non_reraising_broad_excepts(SOURCE / "services"))
+    assert not violations, f"Non-reraising broad except in services/: {violations}"
 
 
 def test_application_broad_except_ratchet() -> None:
@@ -484,7 +494,7 @@ def test_zero_llm_sdk_dependencies_and_imports() -> None:
 def test_explicit_any_ratchet() -> None:
     limits = {
         "core/requests": 0,
-        "services/catalog": 0,
+        "application/catalog": 0,
         "application": 10,
         "core/contracts": 4,
         "services": 226,
@@ -588,11 +598,11 @@ def _docstring_node_ids(tree: ast.AST) -> set[int]:
 
 def test_application_layer_has_no_hardcoded_catalog_tool_names() -> None:
     """Keep application/ orchestration generic: zero concrete catalog tool-name string literals."""
-    from fatebridge.services.tool_catalog import known_tool_names
+    from fatebridge.application.tool_catalog import known_tool_names
 
     tool_names = frozenset(known_tool_names())
     app_dir = SOURCE / "application"
-    excluded = frozenset({"examples.py", "tool_spec.py"})
+    excluded = frozenset({"examples.py", "tool_spec.py", "tool_catalog.py"})
     violations: list[str] = []
     for path in sorted(app_dir.glob("*.py")):
         if path.name in excluded:

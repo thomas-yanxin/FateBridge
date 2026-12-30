@@ -2,9 +2,9 @@
 
 from pydantic import JsonValue
 
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.application.tool_spec import ToolSpec
 from fatebridge.core.requests.birth import BaziClockRequest
-from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import inputs
 
 TIMING_NAMES = {

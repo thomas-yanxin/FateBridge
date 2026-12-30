@@ -3,15 +3,38 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
 from fatebridge.core.astro.otherbu import build_otherbu_result
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import OfflineHouseSystem
 
+_REQUIRED_CHART_FIELDS = [
+    "analysis_year",
+    "analysis_month",
+    "analysis_day",
+    "analysis_hour",
+    "analysis_timezone",
+    "analysis_longitude",
+    "analysis_latitude",
+]
 
-def _normalize_astrodice_result(result: dict[str, Any]) -> dict[str, Any]:
+
+def _missing_chart_context_error() -> ParameterError:
+    return ParameterError(
+        "附加天象盘需要同时提供analysis_year/analysis_month/analysis_day/analysis_hour/analysis_timezone和经纬度",
+        [
+            {
+                "path": "analysis_year",
+                "code": "missing_required_context",
+                "constraints": {"required_with": _REQUIRED_CHART_FIELDS},
+            }
+        ],
+    )
+
+
+def _normalize_astrodice_result(result: dict[str, object]) -> dict[str, object]:
     if result.get("chart") is None:
         result["chart"] = {}
     return result
@@ -37,7 +60,7 @@ def calculate_otherbu_analysis(
     house_system: OfflineHouseSystem = "equal_mc",
     zodiac_type: str = "tropical",
     fortune_method: str = "sect_reversing",
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """西洋游戏 / 占星骰子分析工具。"""
     has_full_date = (
         analysis_year is not None
@@ -48,26 +71,7 @@ def calculate_otherbu_analysis(
         v is not None for v in (analysis_year, analysis_month, analysis_day)
     )
     if has_any_date and not has_full_date:
-        raise ParameterError(
-            "附加天象盘需要同时提供analysis_year/analysis_month/analysis_day/analysis_hour/analysis_timezone和经纬度",
-            [
-                {
-                    "path": "analysis_year",
-                    "code": "missing_required_context",
-                    "constraints": {
-                        "required_with": [
-                            "analysis_year",
-                            "analysis_month",
-                            "analysis_day",
-                            "analysis_hour",
-                            "analysis_timezone",
-                            "analysis_longitude",
-                            "analysis_latitude",
-                        ]
-                    },
-                }
-            ],
-        )
+        raise _missing_chart_context_error()
     date_text = (
         f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
         if (
@@ -90,26 +94,7 @@ def calculate_otherbu_analysis(
             or analysis_hour is None
             or not analysis_timezone
         ):
-            raise ParameterError(
-                "附加天象盘需要同时提供analysis_year/analysis_month/analysis_day/analysis_hour/analysis_timezone和经纬度",
-                [
-                    {
-                        "path": "analysis_year",
-                        "code": "missing_required_context",
-                        "constraints": {
-                            "required_with": [
-                                "analysis_year",
-                                "analysis_month",
-                                "analysis_day",
-                                "analysis_hour",
-                                "analysis_timezone",
-                                "analysis_longitude",
-                                "analysis_latitude",
-                            ]
-                        },
-                    }
-                ],
-            )
+            raise _missing_chart_context_error()
         resolve_civil_clock(
             datetime(
                 analysis_year,

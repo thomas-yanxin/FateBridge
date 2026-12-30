@@ -1,0 +1,218 @@
+[
+  {
+    "id": "zi_fu_tong_gong",
+    "name": "紫府同宫格",
+    "category": "prosperity",
+    "rule": "紫微天府同坐寅或申命宫"
+  },
+  {
+    "id": "zi_fu_chao_yuan",
+    "name": "紫府朝垣格",
+    "category": "prosperity",
+    "rule": "命宫三方四正会紫微天府（不同宫）"
+  },
+  {
+    "id": "jun_chen_qing_hui",
+    "name": "君臣庆会格",
+    "category": "prosperity",
+    "rule": "紫微守命，左辅右弼同宫或三方会吉"
+  },
+  {
+    "id": "ji_yue_tong_liang",
+    "name": "机月同梁格",
+    "category": "prosperity",
+    "rule": "命宫三方四正会齐天机太阴天同天梁"
+  },
+  {
+    "id": "sha_po_lang",
+    "name": "杀破狼格",
+    "category": "special",
+    "rule": "命宫三方四正为七杀破军贪狼"
+  },
+  {
+    "id": "ju_ri_tong_gong",
+    "name": "巨日同宫格",
+    "category": "prosperity",
+    "rule": "太阳巨门同宫守命（寅或申）"
+  },
+  {
+    "id": "ri_chu_fu_sang",
+    "name": "日照雷门格",
+    "category": "prosperity",
+    "rule": "太阳居卯宫守命或官禄"
+  },
+  {
+    "id": "ri_yue_zhao_bi",
+    "name": "日月照壁格",
+    "category": "prosperity",
+    "rule": "太阳太阴同坐田宅宫"
+  },
+  {
+    "id": "ri_yue_bing_ming",
+    "name": "日月并明格",
+    "category": "prosperity",
+    "rule": "太阳居辰/巳、太阴对应居戌/酉并照命宫三方四正"
+  },
+  {
+    "id": "ming_zhu_chu_hai",
+    "name": "明珠出海格",
+    "category": "prosperity",
+    "rule": "未宫无正曜守命，卯日亥月三方会照"
+  },
+  {
+    "id": "yue_luo_hai_gong",
+    "name": "月朗天门格",
+    "category": "prosperity",
+    "rule": "太阴在亥宫守命"
+  },
+  {
+    "id": "yue_sheng_cang_hai",
+    "name": "月生沧海格",
+    "category": "prosperity",
+    "rule": "天同太阴同坐子宫守命"
+  },
+  {
+    "id": "yang_liang_chang_lu",
+    "name": "阳梁昌禄格",
+    "category": "prosperity",
+    "rule": "命宫三方四正会齐太阳天梁文昌与禄存/化禄"
+  },
+  {
+    "id": "tan_wu_tong_xing",
+    "name": "贪武同行格",
+    "category": "prosperity",
+    "rule": "贪狼武曲同宫守命（丑或未）"
+  },
+  {
+    "id": "lian_zhen_wen_wu",
+    "name": "廉贞文武格",
+    "category": "prosperity",
+    "rule": "廉贞坐命，三方四正会武曲及昌曲"
+  },
+  {
+    "id": "wu_qu_shou_yuan",
+    "name": "武曲守垣格",
+    "category": "prosperity",
+    "rule": "武曲守命且非卯宫"
+  },
+  {
+    "id": "fu_xiang_chao_yuan",
+    "name": "府相朝垣格",
+    "category": "prosperity",
+    "rule": "命宫三方四正会见天府与天相（且天府、天相不坐命宫）"
+  },
+  {
+    "id": "shuang_lu_jiao_liu",
+    "name": "双禄交流格",
+    "category": "prosperity",
+    "rule": "禄存与化禄同入命宫三方四正"
+  },
+  {
+    "id": "lu_ma_jiao_chi",
+    "name": "禄马交驰格",
+    "category": "prosperity",
+    "rule": "禄存或化禄与天马在命宫三方四正会合"
+  },
+  {
+    "id": "san_qi_jia_hui",
+    "name": "三奇加会格",
+    "category": "prosperity",
+    "rule": "化禄化权化科会齐命宫三方四正"
+  },
+  {
+    "id": "ke_quan_lu_jia",
+    "name": "科权禄夹格",
+    "category": "prosperity",
+    "rule": "命宫左右邻宫分见化禄化权化科中两星"
+  },
+  {
+    "id": "quan_lu_sheng_feng",
+    "name": "权禄生逢格",
+    "category": "prosperity",
+    "rule": "化禄与化权同坐命宫（庙旺为全）"
+  },
+  {
+    "id": "ri_yue_jia_ming",
+    "name": "日月夹命格",
+    "category": "prosperity",
+    "rule": "太阳与太阴分居命宫左右邻宫"
+  },
+  {
+    "id": "zuo_you_jia_ming",
+    "name": "左右夹命格",
+    "category": "prosperity",
+    "rule": "左辅与右弼分居命宫左右邻宫"
+  },
+  {
+    "id": "chang_qu_jia_ming",
+    "name": "昌曲夹命格",
+    "category": "prosperity",
+    "rule": "文昌与文曲分居命宫左右邻宫"
+  },
+  {
+    "id": "kui_yue_jia_ming",
+    "name": "魁钺夹命格",
+    "category": "prosperity",
+    "rule": "天魁与天钺分居命宫左右邻宫"
+  },
+  {
+    "id": "zuo_gui_xiang_gui",
+    "name": "坐贵向贵格",
+    "category": "prosperity",
+    "rule": "天魁天钺分坐命宫与迁移宫对拱"
+  },
+  {
+    "id": "huo_tan_ge",
+    "name": "火贪格",
+    "category": "special",
+    "rule": "火星与贪狼同坐命/身/财/官"
+  },
+  {
+    "id": "ling_tan_ge",
+    "name": "铃贪格",
+    "category": "special",
+    "rule": "铃星与贪狼同坐命/身/财/官"
+  },
+  {
+    "id": "ling_chang_tuo_wu",
+    "name": "铃昌陀武格",
+    "category": "inauspicious",
+    "rule": "命宫三方四正会铃星文昌陀罗武曲"
+  },
+  {
+    "id": "ming_wu_zheng_yao",
+    "name": "命无正曜格",
+    "category": "structural",
+    "rule": "命宫无十四主星，须参迁移宫借星"
+  },
+  {
+    "id": "ma_tou_dai_jian",
+    "name": "马头带剑格",
+    "category": "special",
+    "rule": "擎羊坐午宫守命"
+  },
+  {
+    "id": "shi_zhong_yin_yu",
+    "name": "石中隐玉格",
+    "category": "prosperity",
+    "rule": "巨门在子或午宫守命"
+  },
+  {
+    "id": "shui_cheng_gui_e",
+    "name": "水澄桂萼格",
+    "category": "prosperity",
+    "rule": "太阴在子宫守命且三方四正会禄权科"
+  },
+  {
+    "id": "xiong_su_chao_yuan",
+    "name": "雄宿朝元格",
+    "category": "prosperity",
+    "rule": "廉贞在寅或申宫守命"
+  },
+  {
+    "id": "qi_sha_chao_dou",
+    "name": "七杀朝斗格",
+    "category": "prosperity",
+    "rule": "七杀在寅申子午宫守命"
+  }
+]

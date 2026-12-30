@@ -1081,8 +1081,8 @@ def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None
     from fatebridge.application.examples import example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.requests.astrology import AstroRelativeFlatRequest
-    from fatebridge.services.tool_catalog import all_catalog
 
     specs = {s.name: s for s in all_catalog()}
 
@@ -1157,7 +1157,7 @@ def test_hellenistic_and_core_chart_layers_reflect_retained_structure() -> None:
     from fatebridge.application.examples import example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.services.tool_catalog import all_catalog
+    from fatebridge.application.tool_catalog import all_catalog
 
     specs = {s.name: s for s in all_catalog()}
 
@@ -1197,7 +1197,7 @@ def test_relationship_chart_nested_layers_omit_and_restore_cleanly() -> None:
     from fatebridge.application.examples import example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.services.tool_catalog import all_catalog
+    from fatebridge.application.tool_catalog import all_catalog
 
     specs = {s.name: s for s in all_catalog()}
     rel_spec = specs["relationship_chart"]

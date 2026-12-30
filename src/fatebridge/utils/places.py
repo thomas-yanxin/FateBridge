@@ -345,13 +345,15 @@ def resolve_birth_place_context(birth_place: str | None) -> BirthPlaceResolution
     return _resolve_birth_place_context_cached(birth_place.strip())
 
 
-@lru_cache(maxsize=1024)
-def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolution:
-    normalized, matches, contexts, place_fields = _matches(birth_place)
-    exact = [m for m in matches if m.start == 0 and m.end == len(normalized)]
-    pool = exact or matches
+def _build_qualifier_groups(
+    contexts: list[_Match],
+) -> tuple[
+    dict[tuple[int, int], set[str]],
+    list[tuple[int, int, set[str]]],
+    list[_Match],
+]:
     qualifier_options: dict[tuple[int, int], set[str]] = defaultdict(set)
-    numeric_contexts = []
+    numeric_contexts: list[_Match] = []
     for context in contexts:
         if context.alias.isdecimal():
             numeric_contexts.append(context)
@@ -367,34 +369,147 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
             for outer_start, outer_end in qualifier_options
         )
     ]
+    return qualifier_options, qualifiers, numeric_contexts
+
+
+def _is_dominated_non_exact_match(
+    match: _Match,
+    matches: list[_Match],
+    place_by_id: dict[str, PlaceEntry],
+    ancestors: tuple[str, ...],
+) -> bool:
+    return any(
+        m.start < match.start < m.end < match.end
+        and place_by_id[m.key]["level"] in {"province", "municipality", "city"}
+        and m.key not in ancestors
+        for m in matches
+    )
+
+
+def _match_jurisdiction_keys(match: _Match, entry: PlaceEntry) -> set[str]:
+    region = (
+        "TW"
+        if entry["timezone"] == "Asia/Taipei"
+        else (
+            "HK"
+            if entry["timezone"] == "Asia/Hong_Kong"
+            else "MO" if entry["timezone"] == "Asia/Macau" else entry["country"]
+        )
+    )
+    return {
+        f"country:{entry['country']}",
+        f"country:{region}",
+        f"admin1:{match.key}",
+    }
+
+
+def _match_context_parts(
+    match: _Match,
+    matches: list[_Match],
+    ancestors: tuple[str, ...],
+    qualifiers: list[tuple[int, int, set[str]]],
+) -> tuple[list[_Match], list[set[str]]]:
+    parent_matches = [
+        m for m in matches if m.key in ancestors and not match.overlaps(m)
+    ]
+    explicit_qualifiers = [
+        options
+        for start, end, options in qualifiers
+        if (end <= match.start or start >= match.end)
+        and not any(
+            parent.start <= start
+            and end <= parent.end
+            and (parent.start, parent.end) != (start, end)
+            for parent in parent_matches
+        )
+    ]
+    return parent_matches, explicit_qualifiers
+
+
+def _cn_match_contradicted(
+    match: _Match,
+    entry: PlaceEntry,
+    matches: list[_Match],
+    place_by_id: dict[str, PlaceEntry],
+    ancestors: tuple[str, ...],
+) -> bool:
+    anchors = [
+        m
+        for m in matches
+        if not match.overlaps(m)
+        and place_by_id[m.key]["level"] in {"province", "municipality", "city"}
+        and place_by_id[m.key]["country"] == "CN"
+    ]
+    anchors = [
+        m
+        for m in anchors
+        if not any(
+            n.start <= m.start and n.end >= m.end and n.end - n.start > m.end - m.start
+            for n in anchors
+        )
+    ]
+    if any(
+        m.key not in ancestors
+        and m.key != match.key
+        and not any(n.key in ancestors and n.overlaps(m) for n in anchors)
+        for m in anchors
+    ):
+        return True
+    if entry["level"] not in {"province", "municipality", "city"}:
+        return False
+    county_spans: dict[tuple[int, int], list[_Match]] = {}
+    for m in matches:
+        if (
+            not match.overlaps(m)
+            and place_by_id[m.key]["level"] == "county"
+            and place_by_id[m.key]["country"] == "CN"
+            and m.alias.endswith(("区", "县", "旗", "市", "盟"))
+            and len(m.alias) >= 3
+        ):
+            county_spans.setdefault((m.start, m.end), []).append(m)
+    for c_span, c_matches in county_spans.items():
+        if any(
+            a.start < c_span[1]
+            and c_span[0] < a.end
+            and (
+                a.key in ancestors
+                or a.key == match.key
+                or a.end - a.start >= c_span[1] - c_span[0]
+                and a.start <= c_span[0]
+                and c_span[1] <= a.end
+            )
+            for a in anchors
+        ):
+            continue
+        if match.start <= c_span[0] and c_span[1] <= match.end:
+            continue
+        if not any(
+            match.key in _ancestors(cm.key)
+            or cm.key == match.key
+            or cm.key in ancestors
+            for cm in c_matches
+        ):
+            return True
+    return False
+
+
+@lru_cache(maxsize=1024)
+def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolution:
+    normalized, matches, contexts, place_fields = _matches(birth_place)
+    exact = [m for m in matches if m.start == 0 and m.end == len(normalized)]
+    pool = exact or matches
+    qualifier_options, qualifiers, numeric_contexts = _build_qualifier_groups(contexts)
     index = get_place_index()
     place_by_id = index.get_places([m.key for m in matches])
     scored: list[tuple[tuple[int, int, int], _Match]] = []
     for match in pool:
         entry = place_by_id[match.key]
         ancestors = _ancestors(match.key)
-        if not exact:
-            if any(
-                m.start < match.start < m.end < match.end
-                and place_by_id[m.key]["level"] in {"province", "municipality", "city"}
-                and m.key not in ancestors
-                for m in matches
-            ):
-                continue
-        region = (
-            "TW"
-            if entry["timezone"] == "Asia/Taipei"
-            else (
-                "HK"
-                if entry["timezone"] == "Asia/Hong_Kong"
-                else "MO" if entry["timezone"] == "Asia/Macau" else entry["country"]
-            )
-        )
-        jurisdiction_keys = {
-            f"country:{entry['country']}",
-            f"country:{region}",
-            f"admin1:{match.key}",
-        }
+        if not exact and _is_dominated_non_exact_match(
+            match, matches, place_by_id, ancestors
+        ):
+            continue
+        jurisdiction_keys = _match_jurisdiction_keys(match, entry)
         if len(place_fields) > 1:
             owners = {match.key, *ancestors}
             if any(
@@ -403,95 +518,17 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
                 for span, ids in place_fields.items()
             ):
                 continue
-        parent_matches = [
-            m for m in matches if m.key in ancestors and not match.overlaps(m)
-        ]
-        explicit_qualifiers = [
-            options
-            for start, end, options in qualifiers
-            if (end <= match.start or start >= match.end)
-            and not any(
-                parent.start <= start
-                and end <= parent.end
-                and (parent.start, parent.end) != (start, end)
-                for parent in parent_matches
-            )
-        ]
+        parent_matches, explicit_qualifiers = _match_context_parts(
+            match, matches, ancestors, qualifiers
+        )
         if any(
             jurisdiction_keys.isdisjoint(options) for options in explicit_qualifiers
         ):
             continue
-        if entry["country"] == "CN":
-            anchors = [
-                m
-                for m in matches
-                if not match.overlaps(m)
-                and place_by_id[m.key]["level"] in {"province", "municipality", "city"}
-                and place_by_id[m.key]["country"] == "CN"
-            ]
-            anchors = [
-                m
-                for m in anchors
-                if not any(
-                    n.start <= m.start
-                    and n.end >= m.end
-                    and n.end - n.start > m.end - m.start
-                    for n in anchors
-                )
-            ]
-            if any(
-                m.key not in ancestors
-                and m.key != match.key
-                and not any(n.key in ancestors and n.overlaps(m) for n in anchors)
-                for m in anchors
-            ):
-                continue
-            contradicts_county = False
-            if entry["level"] in {"province", "municipality", "city"}:
-                county_spans: dict[tuple[int, int], list[Any]] = {}
-                for m in matches:
-                    if (
-                        not match.overlaps(m)
-                        and place_by_id[m.key]["level"] == "county"
-                        and place_by_id[m.key]["country"] == "CN"
-                        and m.alias.endswith(("区", "县", "旗", "市", "盟"))
-                        and len(m.alias) >= 3
-                    ):
-                        county_spans.setdefault((m.start, m.end), []).append(m)
-                for c_span, c_matches in county_spans.items():
-                    if any(
-                        a.start < c_span[1]
-                        and c_span[0] < a.end
-                        and (
-                            a.key in ancestors
-                            or a.key == match.key
-                            or a.end - a.start >= c_span[1] - c_span[0]
-                            and a.start <= c_span[0]
-                            and c_span[1] <= a.end
-                        )
-                        for a in anchors
-                    ):
-                        continue
-                    if any(
-                        match.start <= c_span[0] and c_span[1] <= match.end
-                        for _ in (0,)
-                    ):
-                        continue
-                    compatible = False
-                    for cm in c_matches:
-                        cm_anc = _ancestors(cm.key)
-                        if (
-                            match.key in cm_anc
-                            or cm.key == match.key
-                            or cm.key in ancestors
-                        ):
-                            compatible = True
-                            break
-                    if not compatible:
-                        contradicts_county = True
-                        break
-            if contradicts_county:
-                continue
+        if entry["country"] == "CN" and _cn_match_contradicted(
+            match, entry, matches, place_by_id, ancestors
+        ):
+            continue
         numeric_admin_match = any(
             context.key == f"admin1:{match.key}" and not match.overlaps(context)
             for context in numeric_contexts
@@ -503,80 +540,80 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
         )
         score = (context_score, entry["specificity"], match.end - match.start)
         scored.append((score, match))
-    if scored:
-        preferred = index.get_preferred(normalized)
-        context_best = max(s[0] for s, _ in scored)
-        preferred_matches = [
-            m for s, m in scored if m.key == preferred and s[0] == context_best
+    if not scored:
+        return EMPTY
+    preferred = index.get_preferred(normalized)
+    context_best = max(s[0] for s, _ in scored)
+    preferred_matches = [
+        m for s, m in scored if m.key == preferred and s[0] == context_best
+    ]
+    if preferred_matches:
+        winner = preferred_matches[0]
+        return _resolve(
+            winner,
+            match_source=_match_source_for_entry(
+                place_by_id[winner.key],
+                normalized,
+                via_preferred=len({m.key for _, m in scored}) > 1,
+                via_exact=bool(exact),
+            ),
+        )
+    if exact and preferred not in {m.key for _, m in scored}:
+        canonical = [
+            (score, m)
+            for score, m in scored
+            if normalize_birth_place_text(place_by_id[m.key]["canonical_name"])
+            == normalized
         ]
-        if preferred_matches:
-            winner = preferred_matches[0]
-            return _resolve(
-                winner,
-                match_source=_match_source_for_entry(
-                    place_by_id[winner.key],
-                    normalized,
-                    via_preferred=len({m.key for _, m in scored}) > 1,
-                    via_exact=bool(exact),
-                ),
-            )
-        if exact and preferred not in {m.key for _, m in scored}:
-            canonical = [
-                (score, m)
-                for score, m in scored
-                if normalize_birth_place_text(place_by_id[m.key]["canonical_name"])
-                == normalized
-            ]
-            top_canonical = [
-                (score, m)
-                for score, m in canonical
-                if place_by_id[m.key]["level"]
-                in {"country", "province", "municipality"}
-            ]
-            if len({m.key for _, m in top_canonical}) == 1:
-                scored = top_canonical
-            else:
-                exact_ids = {
-                    m.key
-                    for m in matches
-                    if normalize_birth_place_text(m.alias) == normalized
-                    and m.start == 0
-                    and m.end == len(normalized)
-                }
-                if len(exact_ids) > 1:
-                    return BirthPlaceResolution(
-                        canonical_name=None,
-                        longitude=None,
-                        latitude=None,
-                        timezone=None,
-                        source=None,
-                        level=None,
-                    )
-                if len({m.key for _, m in canonical}) == 1:
-                    scored = canonical
-        best = max(s for s, _ in scored)
-        winners = {m.key: m for s, m in scored if s == best}
-        if preferred in winners:
-            winner = winners[preferred]
-            return _resolve(
-                winner,
-                match_source=_match_source_for_entry(
-                    place_by_id[winner.key],
-                    normalized,
-                    via_preferred=len(winners) > 1,
-                    via_exact=bool(exact),
-                ),
-            )
-        if len(winners) == 1:
-            winner = next(iter(winners.values()))
-            return _resolve(
-                winner,
-                match_source=_match_source_for_entry(
-                    place_by_id[winner.key],
-                    normalized,
-                    via_exact=bool(exact),
-                ),
-            )
+        top_canonical = [
+            (score, m)
+            for score, m in canonical
+            if place_by_id[m.key]["level"] in {"country", "province", "municipality"}
+        ]
+        if len({m.key for _, m in top_canonical}) == 1:
+            scored = top_canonical
+        else:
+            exact_ids = {
+                m.key
+                for m in matches
+                if normalize_birth_place_text(m.alias) == normalized
+                and m.start == 0
+                and m.end == len(normalized)
+            }
+            if len(exact_ids) > 1:
+                return BirthPlaceResolution(
+                    canonical_name=None,
+                    longitude=None,
+                    latitude=None,
+                    timezone=None,
+                    source=None,
+                    level=None,
+                )
+            if len({m.key for _, m in canonical}) == 1:
+                scored = canonical
+    best = max(s for s, _ in scored)
+    winners = {m.key: m for s, m in scored if s == best}
+    if preferred in winners:
+        winner = winners[preferred]
+        return _resolve(
+            winner,
+            match_source=_match_source_for_entry(
+                place_by_id[winner.key],
+                normalized,
+                via_preferred=len(winners) > 1,
+                via_exact=bool(exact),
+            ),
+        )
+    if len(winners) == 1:
+        winner = next(iter(winners.values()))
+        return _resolve(
+            winner,
+            match_source=_match_source_for_entry(
+                place_by_id[winner.key],
+                normalized,
+                via_exact=bool(exact),
+            ),
+        )
     return EMPTY
 
 
@@ -636,60 +673,17 @@ def _qualified_candidates(cleaned: str, index: SqlitePlaceIndex) -> list[PlaceEn
     if not matches:
         return []
     place_by_id = index.get_places([m.key for m in matches])
-    qualifier_options: dict[tuple[int, int], set[str]] = defaultdict(set)
-    for context in contexts:
-        if not context.alias.isdecimal():
-            qualifier_options[context.start, context.end].add(context.key)
-    qualifiers = [
-        (start, end, options)
-        for (start, end), options in qualifier_options.items()
-        if not any(
-            outer_start <= start
-            and end <= outer_end
-            and (outer_start, outer_end) != (start, end)
-            for outer_start, outer_end in qualifier_options
-        )
-    ]
-
+    _, qualifiers, _ = _build_qualifier_groups(contexts)
     candidate_scores: dict[str, tuple[int, int, int]] = {}
     for match in matches:
         entry = place_by_id[match.key]
         ancestors = _ancestors(match.key)
-        if any(
-            m.start < match.start < m.end < match.end
-            and place_by_id[m.key]["level"] in {"province", "municipality", "city"}
-            and m.key not in ancestors
-            for m in matches
-        ):
+        if _is_dominated_non_exact_match(match, matches, place_by_id, ancestors):
             continue
-        region = (
-            "TW"
-            if entry["timezone"] == "Asia/Taipei"
-            else (
-                "HK"
-                if entry["timezone"] == "Asia/Hong_Kong"
-                else "MO" if entry["timezone"] == "Asia/Macau" else entry["country"]
-            )
+        jurisdiction_keys = _match_jurisdiction_keys(match, entry)
+        parent_matches, explicit_qualifiers = _match_context_parts(
+            match, matches, ancestors, qualifiers
         )
-        jurisdiction_keys = {
-            f"country:{entry['country']}",
-            f"country:{region}",
-            f"admin1:{match.key}",
-        }
-        parent_matches = [
-            m for m in matches if m.key in ancestors and not match.overlaps(m)
-        ]
-        explicit_qualifiers = [
-            options
-            for start, end, options in qualifiers
-            if (end <= match.start or start >= match.end)
-            and not any(
-                parent.start <= start
-                and end <= parent.end
-                and (parent.start, parent.end) != (start, end)
-                for parent in parent_matches
-            )
-        ]
         if any(
             jurisdiction_keys.isdisjoint(options) for options in explicit_qualifiers
         ):
@@ -712,18 +706,52 @@ def _qualified_candidates(cleaned: str, index: SqlitePlaceIndex) -> list[PlaceEn
     return sorted((place_by_id[k] for k in best_ids), key=_sort_key)
 
 
+def _lookup_response(
+    query: str,
+    status: str,
+    resolved: dict[str, Any] | None,
+    candidates: list[dict[str, Any]],
+    total_count: int,
+) -> dict[str, Any]:
+    return {
+        "query": query,
+        "status": status,
+        "resolved": resolved,
+        "candidates": candidates,
+        "candidates_total_count": total_count,
+        "candidates_truncated": len(candidates) < total_count,
+    }
+
+
+def _resolved_lookup_from_ordered_ids(
+    cleaned: str,
+    winner_id: str,
+    exact_ids: list[str],
+    place_by_id: dict[str, PlaceEntry],
+    index: SqlitePlaceIndex,
+    *,
+    match_source: str,
+    limit: int,
+) -> dict[str, Any]:
+    ordered_ids = [
+        winner_id,
+        *sorted(
+            (k for k in exact_ids if k != winner_id),
+            key=lambda k: _sort_key(place_by_id[k]),
+        ),
+    ]
+    resolved = _resolved_record(
+        place_by_id[winner_id], index, match_source=match_source
+    )
+    candidates = [_candidate_record(place_by_id[k], index) for k in ordered_ids[:limit]]
+    return _lookup_response(cleaned, "resolved", resolved, candidates, len(ordered_ids))
+
+
 def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
     """Resolve an offline place query or return disambiguating candidates."""
     cleaned = query.strip()
     if not cleaned:
-        return {
-            "query": query,
-            "status": "not_found",
-            "resolved": None,
-            "candidates": [],
-            "candidates_total_count": 0,
-            "candidates_truncated": False,
-        }
+        return _lookup_response(query, "not_found", None, [], 0)
 
     index = get_place_index()
     normalized, matches, _, _ = _matches(cleaned)
@@ -734,40 +762,25 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
     if exact_ids:
         if len(exact_ids) == 1:
             entry = place_by_id[exact_ids[0]]
-            resolved = _resolved_record(entry, index, match_source="exact_alias")
-            candidates = [_candidate_record(entry, index)]
-            return {
-                "query": cleaned,
-                "status": "resolved",
-                "resolved": resolved,
-                "candidates": candidates,
-                "candidates_total_count": 1,
-                "candidates_truncated": False,
-            }
+            return _lookup_response(
+                cleaned,
+                "resolved",
+                _resolved_record(entry, index, match_source="exact_alias"),
+                [_candidate_record(entry, index)],
+                1,
+            )
 
         preferred_id = index.get_preferred(normalized)
         if preferred_id is not None and preferred_id in exact_ids:
-            entry = place_by_id[preferred_id]
-            ordered_ids = [
+            return _resolved_lookup_from_ordered_ids(
+                cleaned,
                 preferred_id,
-                *sorted(
-                    (k for k in exact_ids if k != preferred_id),
-                    key=lambda k: _sort_key(place_by_id[k]),
-                ),
-            ]
-            resolved = _resolved_record(entry, index, match_source="preferred_alias")
-            candidates = [
-                _candidate_record(place_by_id[k], index) for k in ordered_ids[:limit]
-            ]
-            total_count = len(ordered_ids)
-            return {
-                "query": cleaned,
-                "status": "resolved",
-                "resolved": resolved,
-                "candidates": candidates,
-                "candidates_total_count": total_count,
-                "candidates_truncated": len(candidates) < total_count,
-            }
+                exact_ids,
+                place_by_id,
+                index,
+                match_source="preferred_alias",
+                limit=limit,
+            )
 
         top_canonical_ids = [
             k
@@ -777,40 +790,21 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
             and place_by_id[k]["level"] in {"country", "province", "municipality"}
         ]
         if len(top_canonical_ids) == 1:
-            winner_id = top_canonical_ids[0]
-            entry = place_by_id[winner_id]
-            ordered_ids = [
-                winner_id,
-                *sorted(
-                    (k for k in exact_ids if k != winner_id),
-                    key=lambda k: _sort_key(place_by_id[k]),
-                ),
-            ]
-            resolved = _resolved_record(entry, index, match_source="exact_alias")
-            candidates = [
-                _candidate_record(place_by_id[k], index) for k in ordered_ids[:limit]
-            ]
-            total_count = len(ordered_ids)
-            return {
-                "query": cleaned,
-                "status": "resolved",
-                "resolved": resolved,
-                "candidates": candidates,
-                "candidates_total_count": total_count,
-                "candidates_truncated": len(candidates) < total_count,
-            }
+            return _resolved_lookup_from_ordered_ids(
+                cleaned,
+                top_canonical_ids[0],
+                exact_ids,
+                place_by_id,
+                index,
+                match_source="exact_alias",
+                limit=limit,
+            )
 
         sorted_entries = sorted((place_by_id[k] for k in exact_ids), key=_sort_key)
         candidates = [_candidate_record(e, index) for e in sorted_entries[:limit]]
-        total_count = len(sorted_entries)
-        return {
-            "query": cleaned,
-            "status": "ambiguous",
-            "resolved": None,
-            "candidates": candidates,
-            "candidates_total_count": total_count,
-            "candidates_truncated": len(candidates) < total_count,
-        }
+        return _lookup_response(
+            cleaned, "ambiguous", None, candidates, len(sorted_entries)
+        )
 
     resolution = resolve_birth_place_context(cleaned)
     if resolution.canonical_name is not None:
@@ -830,38 +824,20 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
                 and normalized != normalize_birth_place_text(entry["canonical_name"])
                 else "qualified_match"
             )
-            resolved = _resolved_record(entry, index, match_source=match_source)
-            candidates = [_candidate_record(entry, index)]
-            return {
-                "query": cleaned,
-                "status": "resolved",
-                "resolved": resolved,
-                "candidates": candidates,
-                "candidates_total_count": 1,
-                "candidates_truncated": False,
-            }
+            return _lookup_response(
+                cleaned,
+                "resolved",
+                _resolved_record(entry, index, match_source=match_source),
+                [_candidate_record(entry, index)],
+                1,
+            )
 
     qualified = _qualified_candidates(cleaned, index)
     if len(qualified) > 1:
         candidates = [_candidate_record(e, index) for e in qualified[:limit]]
-        total_count = len(qualified)
-        return {
-            "query": cleaned,
-            "status": "ambiguous",
-            "resolved": None,
-            "candidates": candidates,
-            "candidates_total_count": total_count,
-            "candidates_truncated": len(candidates) < total_count,
-        }
+        return _lookup_response(cleaned, "ambiguous", None, candidates, len(qualified))
 
-    return {
-        "query": cleaned,
-        "status": "not_found",
-        "resolved": None,
-        "candidates": [],
-        "candidates_total_count": 0,
-        "candidates_truncated": False,
-    }
+    return _lookup_response(cleaned, "not_found", None, [], 0)
 
 
 def resolve_place_location(
@@ -979,6 +955,13 @@ def _place_coord_bounds(
     return (-tol, tol, lat - tol, lat + tol)
 
 
+def _raise_coord_conflict(place_field: str, place_text: str) -> None:
+    raise ParameterError(
+        f"{place_field}（{place_text!r}）与显式经纬度冲突；请移除冲突地名或同时提供完整经纬度与时区。",
+        [{"path": place_field, "code": "conflicting_place_and_coordinates"}],
+    )
+
+
 def apply_place_location(
     model: object,
     *,
@@ -1029,27 +1012,11 @@ def apply_place_location(
                 float(explicit_lon) - float(resolved.longitude) + 180.0
             ) % 360.0 - 180.0
             if not (min_dlon <= dlon <= max_dlon):
-                raise ParameterError(
-                    f"{place_field}（{place_text!r}）与显式经纬度冲突；请移除冲突地名或同时提供完整经纬度与时区。",
-                    [
-                        {
-                            "path": place_field,
-                            "code": "conflicting_place_and_coordinates",
-                        }
-                    ],
-                )
+                _raise_coord_conflict(place_field, place_text)
     if not need_lat and lat_field is not None and resolved.latitude is not None:
         explicit_lat = getattr(model, lat_field, None)
         if explicit_lat is not None and not (min_lat <= float(explicit_lat) <= max_lat):
-            raise ParameterError(
-                f"{place_field}（{place_text!r}）与显式经纬度冲突；请移除冲突地名或同时提供完整经纬度与时区。",
-                [
-                    {
-                        "path": place_field,
-                        "code": "conflicting_place_and_coordinates",
-                    }
-                ],
-            )
+            _raise_coord_conflict(place_field, place_text)
     if (
         resolved.level == "county"
         and resolved.place_id is not None
@@ -1071,15 +1038,7 @@ def apply_place_location(
                 < d_self
                 for s_lon, s_lat in _nearby_counties(resolved.place_id, r_lon, r_lat)
             ):
-                raise ParameterError(
-                    f"{place_field}（{place_text!r}）与显式经纬度冲突；请移除冲突地名或同时提供完整经纬度与时区。",
-                    [
-                        {
-                            "path": place_field,
-                            "code": "conflicting_place_and_coordinates",
-                        }
-                    ],
-                )
+                _raise_coord_conflict(place_field, place_text)
     if need_lon and lon_field is not None:
         setattr(model, lon_field, resolved.longitude)
     if need_lat and lat_field is not None:

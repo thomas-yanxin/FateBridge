@@ -7,15 +7,15 @@ from collections.abc import Mapping
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.generic import render_generic_value
 from fatebridge.application.rendering.primitives import (
-    render_epistemic_banner,
-    render_markdown_table,
-    render_omitted_footer,
+    finish_tool_render,
+    render_kv_bullets,
+    render_table_section,
+    render_tool_header,
 )
 from fatebridge.application.rendering.vocab import (
     DIRECTION_ZH,
     MUTAGEN_ZH,
     ZIWEI_SCOPE_ZH,
-    tr_tool,
 )
 
 
@@ -46,11 +46,14 @@ def render_ziwei_birth_chart(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('ziwei_birth_chart')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
+    lines = render_tool_header(
+        "ziwei_birth_chart",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+    )
 
     # Suppress redundant clock/calendar scalars when hoisted in batch
     if ctx.in_batch and "person_info" in ctx.hoisted_subject_keys:
@@ -58,16 +61,23 @@ def render_ziwei_birth_chart(
     else:
         ac = ctx.take(payload, "analysis_context")
         if isinstance(ac, Mapping):
-            parts = [
-                f"出生 {ac.get('input_datetime')}",
-                (
-                    f"真太阳时 {ac.get('corrected_datetime')}"
-                    if ac.get("corrected_datetime")
-                    else ""
-                ),
-                f"农历 {ac.get('lunar_display')}" if ac.get("lunar_display") else "",
-            ]
-            lines.append("- " + " | ".join(p for p in parts if p))
+            lines.extend(
+                render_kv_bullets(
+                    [
+                        f"出生 {ac.get('input_datetime')}",
+                        (
+                            f"真太阳时 {ac.get('corrected_datetime')}"
+                            if ac.get("corrected_datetime")
+                            else ""
+                        ),
+                        (
+                            f"农历 {ac.get('lunar_display')}"
+                            if ac.get("lunar_display")
+                            else ""
+                        ),
+                    ]
+                )
+            )
         ctx.mark_consumed(payload, "lunar_date", "time_algorithm")
 
     # Core structural line
@@ -110,8 +120,7 @@ def render_ziwei_birth_chart(
         core_bits.append(f"派别:{school}")
     if isinstance(astro_t, str) and astro_t != "heaven":
         core_bits.append(f"盘:{astro_t}")
-    if core_bits:
-        lines.append("- " + " | ".join(core_bits))
+    lines.extend(render_kv_bullets(core_bits))
 
     sh = ctx.take(payload, "sihua")
     ys = ctx.take(payload, "year_stem")
@@ -130,8 +139,7 @@ def render_ziwei_birth_chart(
             m_parts.append(f"身主 {body['star']}({body.get('natal_palace_name','')})")
         if m_parts:
             sh_bits.append(" / ".join(m_parts))
-    if sh_bits:
-        lines.append("- " + " | ".join(sh_bits))
+    lines.extend(render_kv_bullets(sh_bits))
 
     np = ctx.take(payload, "named_patterns")
     if isinstance(np, Mapping):
@@ -167,24 +175,13 @@ def render_ziwei_birth_chart(
                     s12.strip("/") or "-",
                 ]
             )
-        if rows:
-            lines.append("")
-            lines.extend(
-                render_markdown_table(
-                    ["宫位", "干支", "大限", "主星", "辅杂星", "十二神"], rows
-                )
+        lines.extend(
+            render_table_section(
+                ["宫位", "干支", "大限", "主星", "辅杂星", "十二神"], rows
             )
+        )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_ziwei_timing(
@@ -194,32 +191,32 @@ def render_ziwei_timing(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('ziwei_timing')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
-
-    if ctx.in_batch and "analysis_context" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "analysis_context")
-    else:
+    lines = render_tool_header(
+        "ziwei_timing",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+        consume_hoisted=("analysis_context",),
+    )
+    if not (ctx.in_batch and "analysis_context" in ctx.hoisted_subject_keys):
         ac = ctx.take(payload, "analysis_context")
         if isinstance(ac, Mapping) and ac.get("analysis_datetime"):
             lines.append(
                 f"- 分析时刻: {ctx.fmt_timestamp(str(ac['analysis_datetime']))}"
             )
 
-    bits: list[str] = []
+    bits: list[str | tuple[str, object]] = []
     if payload.get("nominal_age") is not None:
-        bits.append(f"虚岁: {ctx.take(payload, 'nominal_age')}")
+        bits.append(("虚岁", ctx.take(payload, "nominal_age")))
     if payload.get("doujun_branch") is not None:
-        bits.append(f"斗君: {ctx.take(payload, 'doujun_branch')}")
+        bits.append(("斗君", ctx.take(payload, "doujun_branch")))
     school = ctx.take(payload, "school")
     if isinstance(school, str) and school != "default":
-        bits.append(f"派别: {school}")
+        bits.append(("派别", school))
     ctx.mark_consumed(payload, "astro_type", "childhood_limit")
-    if bits:
-        lines.append("- " + " | ".join(bits))
+    lines.extend(render_kv_bullets(bits))
 
     scopes = ctx.take(payload, "scopes")
     if isinstance(scopes, Mapping) and scopes:
@@ -243,11 +240,7 @@ def render_ziwei_timing(
                     mut_s,
                 ]
             )
-        if srows:
-            lines.append("")
-            lines.extend(
-                render_markdown_table(["层次", "落本命宫", "干支", "四化"], srows)
-            )
+        lines.extend(render_table_section(["层次", "落本命宫", "干支", "四化"], srows))
 
     stacked = ctx.take(payload, "stacked_sihua")
     if isinstance(stacked, Mapping) and isinstance(stacked.get("by_star"), list):
@@ -275,24 +268,21 @@ def render_ziwei_timing(
                     hit_s,
                 ]
             )
-        if strows:
-            lines.append("")
-            lines.append(f"{'#' * min(heading_level + 1, 4)} 叠宫四化")
-            lines.extend(render_markdown_table(["星曜", "本命宫", "叠化层次"], strows))
+        lines.extend(
+            render_table_section(
+                ["星曜", "本命宫", "叠化层次"],
+                strows,
+                title="叠宫四化",
+                heading_level=heading_level + 1,
+            )
+        )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
-def _render_flying_sihua_block(data: Mapping[str, object]) -> list[str]:
+def _render_flying_sihua_block(
+    data: Mapping[str, object], title: str, heading_level: int
+) -> list[str]:
     rows: list[list[str]] = []
     for _, entry in data.items():
         if not isinstance(entry, Mapping):
@@ -308,7 +298,11 @@ def _render_flying_sihua_block(data: Mapping[str, object]) -> list[str]:
         ]
         if parts:
             rows.append([src, " · ".join(parts)])
-    return render_markdown_table(["发射宫", "飞化落宫"], rows)
+    if not rows:
+        return [f"", f"{'#' * min(heading_level, 4)} {title}"]
+    return render_table_section(
+        ["发射宫", "飞化落宫"], rows, title=title, heading_level=heading_level
+    )
 
 
 def render_ziwei_compatibility(
@@ -318,14 +312,16 @@ def render_ziwei_compatibility(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('ziwei_compatibility')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
+    lines = render_tool_header(
+        "ziwei_compatibility",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+        consume_hoisted=("person_info",),
+    )
     ctx.mark_consumed(payload, "school", "astro_type")
-    if ctx.in_batch and "person_info" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "person_info")
 
     for key, label in (
         ("person1_to_person2_flying_sihua", "甲飞乙四化"),
@@ -333,20 +329,9 @@ def render_ziwei_compatibility(
     ):
         val = ctx.take(payload, key)
         if isinstance(val, Mapping) and val:
-            lines.append("")
-            lines.append(f"{'#' * min(heading_level + 1, 4)} {label}")
-            lines.extend(_render_flying_sihua_block(val))
+            lines.extend(_render_flying_sihua_block(val, label, heading_level + 1))
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render(

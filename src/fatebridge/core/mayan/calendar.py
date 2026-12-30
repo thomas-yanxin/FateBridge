@@ -783,6 +783,19 @@ def _kin_relation(natal_kin: int, other_kin: int) -> dict[str, JsonValue]:
     }
 
 
+_EMPTY_SOLAR_RETURN_KIN_FIELDS: dict[str, JsonValue] = {
+    "kin": None,
+    "tone": None,
+    "seal": None,
+    "color": None,
+    "direction": None,
+    "earth_family": None,
+    "wavespell": None,
+    "castle": None,
+    "relation_to_natal_kin": None,
+}
+
+
 def _build_solar_return(
     birth_year: int,
     birth_month: int,
@@ -810,15 +823,7 @@ def _build_solar_return(
             "is_hunab_ku_leap_day": None,
             "adjacent_before_kin": None,
             "adjacent_after_kin": None,
-            "kin": None,
-            "tone": None,
-            "seal": None,
-            "color": None,
-            "direction": None,
-            "earth_family": None,
-            "wavespell": None,
-            "castle": None,
-            "relation_to_natal_kin": None,
+            **_EMPTY_SOLAR_RETURN_KIN_FIELDS,
         }
     is_feb29_birth = birth_month == 2 and birth_day == 29
     birthday_year = (
@@ -829,8 +834,16 @@ def _build_solar_return(
     age_years = birthday_year - birth_year
     cycle_year = age_years % 52
     quarter = (cycle_year // 13) + 1
-    quarter_pos = (cycle_year % 13) + 1
     is_leap_birthday = _is_leap_year(birthday_year)
+    header: dict[str, JsonValue] = {
+        "birthday_year": birthday_year,
+        "is_leap_birthday_year": is_leap_birthday,
+        "age_years": age_years,
+        "destiny_cycle_year": cycle_year,
+        "destiny_castle_quarter": quarter,
+        "destiny_castle_quarter_color": _COLORS[quarter - 1],
+        "destiny_castle_quarter_position": (cycle_year % 13) + 1,
+    }
 
     if is_feb29_birth:
         if is_leap_birthday:
@@ -845,47 +858,22 @@ def _build_solar_return(
             before_kin = dreamspell_kin_for_date(birthday_year, 2, 28)
             after_kin = dreamspell_kin_for_date(birthday_year, 3, 1)
         return {
-            "birthday_year": birthday_year,
-            "is_leap_birthday_year": is_leap_birthday,
+            **header,
             "solar_return_date": sr_date_str,
-            "age_years": age_years,
-            "destiny_cycle_year": cycle_year,
-            "destiny_castle_quarter": quarter,
-            "destiny_castle_quarter_color": _COLORS[quarter - 1],
-            "destiny_castle_quarter_position": quarter_pos,
             "is_hunab_ku_leap_day": is_hunab_ku,
             "adjacent_before_kin": before_kin,
             "adjacent_after_kin": after_kin,
-            "kin": None,
-            "tone": None,
-            "seal": None,
-            "color": None,
-            "direction": None,
-            "earth_family": None,
-            "wavespell": None,
-            "castle": None,
-            "relation_to_natal_kin": None,
+            **_EMPTY_SOLAR_RETURN_KIN_FIELDS,
         }
 
-    sr_date_str = _format_gregorian_date(birthday_year, birth_month, birth_day)
     sr_dreamspell = dreamspell_for_date(birthday_year, birth_month, birth_day)
     sr_kin_val = sr_dreamspell["kin"]
     sr_kin = sr_kin_val if isinstance(sr_kin_val, int) else None
-    relation = (
-        _kin_relation(natal_kin, sr_kin)
-        if natal_kin is not None and sr_kin is not None
-        else None
-    )
-
     return {
-        "birthday_year": birthday_year,
-        "is_leap_birthday_year": is_leap_birthday,
-        "solar_return_date": sr_date_str,
-        "age_years": age_years,
-        "destiny_cycle_year": cycle_year,
-        "destiny_castle_quarter": quarter,
-        "destiny_castle_quarter_color": _COLORS[quarter - 1],
-        "destiny_castle_quarter_position": quarter_pos,
+        **header,
+        "solar_return_date": _format_gregorian_date(
+            birthday_year, birth_month, birth_day
+        ),
         "is_hunab_ku_leap_day": sr_dreamspell["is_hunab_ku_leap_day"],
         "adjacent_before_kin": sr_dreamspell["adjacent_before_kin"],
         "adjacent_after_kin": sr_dreamspell["adjacent_after_kin"],
@@ -897,7 +885,11 @@ def _build_solar_return(
         "earth_family": sr_dreamspell["earth_family"],
         "wavespell": sr_dreamspell["wavespell"],
         "castle": sr_dreamspell["castle"],
-        "relation_to_natal_kin": relation,
+        "relation_to_natal_kin": (
+            _kin_relation(natal_kin, sr_kin)
+            if natal_kin is not None and sr_kin is not None
+            else None
+        ),
     }
 
 

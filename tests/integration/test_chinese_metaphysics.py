@@ -578,6 +578,6 @@ def test_calculate_ziwei_horoscope_returns_six_scopes() -> None:
 
 
 def test_ziwei_horoscope_registered_on_all_surfaces() -> None:
-    from fatebridge.services.tool_catalog import all_catalog
+    from fatebridge.application.tool_catalog import all_catalog
 
     assert any(s.name == "ziwei_timing" and s.rest_path for s in all_catalog())

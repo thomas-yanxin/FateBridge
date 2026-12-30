@@ -138,7 +138,7 @@ def test_heluo_modern_gregorian_year_and_budget() -> None:
 def test_heluo_window_filter_views_empty_selected_and_source_collections() -> None:
 
     from fatebridge.application.execution import run_tool
-    from fatebridge.services.tool_catalog import all_catalog
+    from fatebridge.application.tool_catalog import all_catalog
 
     spec = next(s for s in all_catalog() if s.name == "heluo")
     args = {
@@ -188,7 +188,7 @@ def test_heluo_window_filter_views_empty_selected_and_source_collections() -> No
 def test_heluo_annual_sequence_parity_1990_06_15_covers_all_years() -> None:
     """Verify period yang/yin line parity uses pre-flip period['yang'] so 9/6-year spans align."""
     from fatebridge.application.execution import run_tool
-    from fatebridge.services.tool_catalog import all_catalog
+    from fatebridge.application.tool_catalog import all_catalog
 
     spec = next(s for s in all_catalog() if s.name == "heluo")
     args = {
@@ -220,8 +220,8 @@ def test_numerology_canonical_birth_dialect_place_resolution_and_batch() -> None
     from pydantic import ValidationError
 
     from fatebridge.application.batch import BatchRequest, execute_batch
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.requests.divination import CanpingRequest, HeluoRequest
-    from fatebridge.services.tool_catalog import all_catalog
 
     for model_cls in (HeluoRequest, CanpingRequest):
         req = model_cls.model_validate(

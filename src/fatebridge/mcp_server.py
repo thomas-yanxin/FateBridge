@@ -114,7 +114,7 @@ class _ToolValidationFeedback(Middleware):
         try:
             return await call_next(context)
         except MCPNotFoundError:
-            from fatebridge.services.tool_catalog import get_spec
+            from fatebridge.application.tool_catalog import get_spec
             from fatebridge.utils.errors import (
                 UNKNOWN_TOOL_ERROR_CODE,
                 ParameterError,
@@ -469,7 +469,7 @@ def _configure_runtime() -> None:
 def create_mcp_app(families: str | None = None) -> FastMCP:
     """Expose the three public meta tools for the selected calculation families."""
     from fatebridge.application.discovery import select_specs
-    from fatebridge.services.tool_catalog import all_catalog
+    from fatebridge.application.tool_catalog import all_catalog
 
     _configure_runtime()
     exposed = select_specs(all_catalog(), family=families)

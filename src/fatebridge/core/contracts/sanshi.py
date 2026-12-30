@@ -123,6 +123,79 @@ __all__ = [
 
 POSITIONS = ("人元", "贵神", "将神", "地分")
 REN_ANCHOR_TOOLS = frozenset({"jinkou", "liuren", "sanshi_combined_chart"})
+_MSG = "六壬金口诀同次计算依据不一致"
+_LR_DAY = (
+    "calendar_policy.effective_day_ganzhi",
+    "emptiness_evidence.day_ganzhi",
+    "auxiliary_stars.day_ganzhi",
+    "transmission_relations.day_ganzhi",
+)
+_LR_REQ = (
+    *_LR_DAY,
+    "month_general.branch",
+    "xun_head",
+    "kongwang",
+    "life_stages.day_stem",
+    "auxiliary_stars.month_building_branch",
+    "transmission_relations.rows",
+    "transmission_relations.rules",
+    "transmission_relations.trines",
+    "meta.guiren_profile",
+    "meta.is_diurnal",
+    "meta.diurnal_evidence.hour_branch",
+)
+_JK_REQ = (
+    "calendar_policy.effective_day_ganzhi",
+    "stem_relations.day_stem",
+    "definition_evidence.day_stem",
+    "definition_evidence.hour_branch",
+    "definition_evidence.day_night_candidates",
+    "definition_evidence.ding_routes",
+    "overview.di_fen",
+    "overview.month_general.branch",
+    "overview.is_diurnal",
+    "overview.diurnal_evidence.hour_branch",
+    "rows",
+    "relations.si_jue.natal.left_branch",
+    "relations.si_jue.natal.status",
+    "relations.si_jue.natal.input_source",
+    "relations.si_jue.unavailable",
+)
+_ANNUAL_KEYS = (
+    "method_id",
+    "status",
+    "birth_year_ganzhi",
+    "birth_xun",
+    "gender",
+    "age_ordinal",
+    "age_basis",
+    "course_basis",
+    "start_ganzhi",
+    "direction",
+    "ganzhi",
+    "branch",
+    "missing_inputs",
+    "natal_branch",
+    "natal_branch_source",
+    "source_section",
+    "course",
+)
+_LR_COMPLETE_FNS = (
+    require_complete_seasonal,
+    require_complete_nominal_seasonal,
+    require_complete_ordered_patterns,
+    require_complete_course_conditions,
+    require_complete_day_placements,
+    require_complete_cross_harmony,
+    require_complete_progression,
+    require_complete_branch_relations,
+)
+_JK_COMPLETE_FNS = (
+    require_complete_strength_evidence,
+    require_complete_pattern_anchors,
+    require_complete_branch_stars,
+    require_complete_relations,
+)
 
 
 class CorrespondenceQimen(PartialOutput):
@@ -207,7 +280,7 @@ class SanshiSynthesis(PartialOutput):
 
 
 def _same(obj: object, field: str, expected: object) -> None:
-    assert_same_field(obj, field, expected, message="六壬金口诀同次计算依据不一致")
+    assert_same_field(obj, field, expected, message=_MSG)
 
 
 def _branch(value: object) -> str | None:
@@ -219,39 +292,35 @@ def _stem(value: object) -> str | None:
 
 
 def _day(pillars: object) -> str | None:
-    a = _stem(_get(pillars, "day", "stem"))
-    b = _branch(_get(pillars, "day", "branch"))
+    a, b = _stem(_get(pillars, "day", "stem")), _branch(_get(pillars, "day", "branch"))
     if a is None or b is None:
         return None
-    value = a + b
-    valid_ganzhi(value, message="六壬金口诀占日须为有效六十甲子")
-    return value
+    valid_ganzhi(a + b, message="六壬金口诀占日须为有效六十甲子")
+    return a + b
 
 
 def _diurnal(holder: object, hour: str | None) -> bool | None:
-    evidence = _get(holder, "diurnal_evidence")
+    ev = _get(holder, "diurnal_evidence")
     if hour is not None:
-        _same(evidence, "hour_branch", hour)
+        _same(ev, "hour_branch", hour)
         if (
-            _has(evidence, "explicit_choice")
-            and _get(evidence, "diurnal_mode") != "sunrise_sunset"
-            and _get(evidence, "selection_source") != "sunrise_sunset_ephemeris"
+            _has(ev, "explicit_choice")
+            and _get(ev, "diurnal_mode") != "sunrise_sunset"
+            and _get(ev, "selection_source") != "sunrise_sunset_ephemeris"
         ):
-            raw_choice = _get(evidence, "explicit_choice")
-            if raw_choice is not None and type(raw_choice) is not bool:
+            rc = _get(ev, "explicit_choice")
+            if rc is not None and type(rc) is not bool:
                 raise ValueError("is_diurnal 必须是布尔选择或省略")
-            expected = resolve_diurnal(hour, raw_choice)
-            _same(evidence, "is_diurnal", expected["is_diurnal"])
-            _same(evidence, "selection_source", expected["selection_source"])
-            _same(holder, "is_diurnal", expected["is_diurnal"])
+            exp = resolve_diurnal(hour, rc)
+            for k in ("is_diurnal", "selection_source"):
+                _same(ev, k, exp[k])
+            _same(holder, "is_diurnal", exp["is_diurnal"])
     chosen = _get(holder, "is_diurnal")
     if chosen is not None:
-        _same(evidence, "is_diurnal", chosen)
+        _same(ev, "is_diurnal", chosen)
     else:
-        chosen = _get(evidence, "is_diurnal")
-    if chosen is None:
-        return None
-    if not isinstance(chosen, bool):
+        chosen = _get(ev, "is_diurnal")
+    if chosen is not None and not isinstance(chosen, bool):
         raise ValueError("六壬金口诀昼夜选择须为布尔值")
     return chosen
 
@@ -259,50 +328,40 @@ def _diurnal(holder: object, hour: str | None) -> bool | None:
 def _jinkou(board: object, pillars: object, liuren: object) -> None:
     if board is None:
         return
-
     day = _day(pillars)
-    day_stem = _stem(_get(pillars, "day", "stem"))
-    day_branch = _branch(_get(pillars, "day", "branch"))
+    dstem = _stem(_get(pillars, "day", "stem"))
+    dbr = _branch(_get(pillars, "day", "branch"))
     month = _branch(_get(pillars, "month", "branch"))
     year = _branch(_get(pillars, "year", "branch"))
     hour = _branch(_get(pillars, "hour", "branch"))
-    overview = _get(board, "overview")
-    chosen = _diurnal(overview, hour)
-    for field, expected in (
-        ("year_branch", year),
-        ("month_building_branch", month),
-        ("day_ganzhi", day),
+    ov = _get(board, "overview")
+    chosen = _diurnal(ov, hour)
+    for k, v in (
+        ("branch_stars.year_branch", year),
+        ("branch_stars.month_building_branch", month),
+        ("branch_stars.day_ganzhi", day),
+        ("stem_relations.day_stem", dstem),
+        ("definition_evidence.day_stem", dstem),
+        ("definition_evidence.hour_branch", hour),
+        ("definition_evidence.selected_is_diurnal", chosen),
+        ("calendar_policy.effective_day_ganzhi", day),
+        ("qi_evidence.day_branch", dbr),
+        ("combinations.day_branch", dbr),
+        ("relations.calendar.day_branch", dbr),
+        ("qi_evidence.month_building_branch", month),
+        ("combinations.month_branch", month),
+        ("relations.calendar.year_branch", year),
     ):
-        if expected is not None:
-            _same(board, "branch_stars." + field, expected)
-    if day_stem is not None:
-        _same(board, "stem_relations.day_stem", day_stem)
-        _same(board, "definition_evidence.day_stem", day_stem)
-    if hour is not None:
-        _same(board, "definition_evidence.hour_branch", hour)
-    if chosen is not None:
-        _same(board, "definition_evidence.selected_is_diurnal", chosen)
+        if v is not None:
+            _same(board, k, v)
     if day is not None:
-        _same(board, "calendar_policy.effective_day_ganzhi", day)
-        _same(overview, "xun_head", xun_head_for_ganzhi(day))
-        _same(overview, "kongwang", kongwang_for_ganzhi(day))
-    if day_branch is not None:
-        for name in (
-            "qi_evidence.day_branch",
-            "combinations.day_branch",
-            "relations.calendar.day_branch",
-        ):
-            _same(board, name, day_branch)
-    if month is not None:
-        _same(board, "qi_evidence.month_building_branch", month)
-        _same(board, "combinations.month_branch", month)
-    if year is not None:
-        _same(board, "relations.calendar.year_branch", year)
-    general = _branch(_get(overview, "month_general", "branch"))
-    attached_general = _branch(_get(liuren, "month_general", "branch"))
-    if attached_general is not None:
-        _same(overview, "month_general.branch", attached_general)
-        general = attached_general
+        _same(ov, "xun_head", xun_head_for_ganzhi(day))
+        _same(ov, "kongwang", kongwang_for_ganzhi(day))
+    gen = _branch(_get(ov, "month_general", "branch"))
+    att = _branch(_get(liuren, "month_general", "branch"))
+    if att is not None:
+        _same(ov, "month_general.branch", att)
+        gen = att
     rows = _get(board, "rows")
     if rows is None:
         return
@@ -310,185 +369,147 @@ def _jinkou(board: object, pillars: object, liuren: object) -> None:
         raise ValueError("金口诀四位数组须保留四个位置")
     by_role = dict(zip(POSITIONS, rows))
     contents: dict[str, str] = {}
+    empty_ph = (
+        {"甲子": "水", "甲午": "水", "甲寅": "金", "甲申": "金"}.get(
+            xun_head_for_ganzhi(day)
+        )
+        if day is not None
+        else None
+    )
+    kw = kongwang_for_ganzhi(day)[:2] if day is not None else ()
     for label, row in by_role.items():
         _same(row, "label", label)
-        value = _get(row, "content")
-        if value is None:
+        val = _get(row, "content")
+        if val is None:
             continue
-        sequence = HEAVENLY_STEMS if label == "人元" else EARTHLY_BRANCHES
-        if not isinstance(value, str) or value not in sequence:
+        seq = HEAVENLY_STEMS if label == "人元" else EARTHLY_BRANCHES
+        if not isinstance(val, str) or val not in seq:
             raise ValueError("金口诀人元须为干，神将地分须为支")
-        contents[label] = value
-        phase = (
-            stem_element_text(value) if label == "人元" else branch_element_text(value)
-        )
-        _same(row, "element", phase)
-        _same(row, "polarity", "阳" if sequence.index(value) % 2 == 0 else "阴")
+        contents[label] = val
+        ph = stem_element_text(val) if label == "人元" else branch_element_text(val)
+        _same(row, "element", ph)
+        _same(row, "polarity", "阳" if seq.index(val) % 2 == 0 else "阴")
         if month is not None:
-            seasonal = status_against_anchor(branch_element_text(month), phase)
-            _same(row, "seasonal_power", seasonal)
             _same(
                 row,
-                "month_break",
-                label != "人元" and value == BRANCH_CONFLICTS[month],
+                "seasonal_power",
+                status_against_anchor(branch_element_text(month), ph),
+            )
+            _same(
+                row, "month_break", label != "人元" and val == BRANCH_CONFLICTS[month]
             )
         if day is not None:
-            empty_phase = {"甲子": "水", "甲午": "水", "甲寅": "金", "甲申": "金"}.get(
-                xun_head_for_ganzhi(day)
-            )
-            _same(
-                row,
-                "xun_kong",
-                label != "人元" and value in kongwang_for_ganzhi(day)[:2],
-            )
-            _same(row, "si_da_kong", phase == empty_phase)
-        if day_stem is not None and label in ("贵神", "将神"):
-            _same(row, "dun_stem", wuzidun_stem(day_stem, value))
-    ground = _branch(_get(overview, "di_fen"))
+            _same(row, "xun_kong", label != "人元" and val in kw)
+            _same(row, "si_da_kong", ph == empty_ph)
+        if dstem is not None and label in ("贵神", "将神"):
+            _same(row, "dun_stem", wuzidun_stem(dstem, val))
+    ground = _branch(_get(ov, "di_fen"))
     if contents.get("地分") is not None:
-        _same(overview, "di_fen", contents["地分"])
+        _same(ov, "di_fen", contents["地分"])
         ground = contents["地分"]
-    if day_stem is not None and ground is not None:
-        _same(by_role["人元"], "content", wuzidun_stem(day_stem, ground))
+    if dstem is not None and ground is not None:
+        _same(by_role["人元"], "content", wuzidun_stem(dstem, ground))
     if ground is not None:
-        _same(overview, "guishen.earth_branch", ground)
-    if (
-        day_stem is not None
-        and ground is not None
-        and hour is not None
-        and chosen is not None
-    ):
-        start, mapping = _build_guishen_mapping(day_stem, hour, chosen)
-        god_name = mapping[ground]
-        _same(by_role["贵神"], "shenjiang", god_name)
-        _same(overview, "guishen.name", god_name)
-        _same(overview, "guishen.start_branch", start)
-        _same(overview, "guishen.direction", "逆" if start in "巳午未申酉戌" else "顺")
-    god_name_val = _get(by_role["贵神"], "shenjiang")
-    if god_name_val is not None:
-        if not isinstance(god_name_val, str) or god_name_val not in GUISHEN_IDENTITIES:
+        _same(ov, "guishen.earth_branch", ground)
+    if None not in (dstem, ground, hour, chosen):
+        assert dstem and ground and hour and chosen is not None
+        start, mapping = _build_guishen_mapping(dstem, hour, chosen)
+        gname = mapping[ground]
+        _same(by_role["贵神"], "shenjiang", gname)
+        _same(ov, "guishen.name", gname)
+        _same(ov, "guishen.start_branch", start)
+        _same(ov, "guishen.direction", "逆" if start in "巳午未申酉戌" else "顺")
+    gv = _get(by_role["贵神"], "shenjiang")
+    if gv is not None:
+        if not isinstance(gv, str) or gv not in GUISHEN_IDENTITIES:
             raise ValueError("金口诀贵神须为所选本的十二贵神")
-        intrinsic = GUISHEN_IDENTITIES[god_name_val]
-        _same(by_role["贵神"], "content", intrinsic[1])
-        _same(by_role["贵神"], "intrinsic_ganzhi", intrinsic)
-        _same(overview, "guishen.name", god_name_val)
-        _same(overview, "guishen.branch", intrinsic[1])
-        _same(overview, "guishen.intrinsic_ganzhi", intrinsic)
-        _same(board, "stem_relations.guishen_intrinsic_ganzhi", intrinsic)
-    if general is not None and ground is not None and hour is not None:
-        located = EARTHLY_BRANCHES[
+        intr = GUISHEN_IDENTITIES[gv]
+        for k, v in (("content", intr[1]), ("intrinsic_ganzhi", intr)):
+            _same(by_role["贵神"], k, v)
+        for k, v in (
+            ("guishen.name", gv),
+            ("guishen.branch", intr[1]),
+            ("guishen.intrinsic_ganzhi", intr),
+        ):
+            _same(ov, k, v)
+        _same(board, "stem_relations.guishen_intrinsic_ganzhi", intr)
+    if gen is not None and ground is not None and hour is not None:
+        loc = EARTHLY_BRANCHES[
             (
-                EARTHLY_BRANCHES.index(general)
+                EARTHLY_BRANCHES.index(gen)
                 + EARTHLY_BRANCHES.index(ground)
                 - EARTHLY_BRANCHES.index(hour)
             )
             % 12
         ]
-        _same(by_role["将神"], "content", located)
-        _same(by_role["将神"], "shenjiang", YUE_JIANG_NAMES[located])
-        _same(overview, "yuejiang.branch", located)
-        _same(overview, "yuejiang.name", YUE_JIANG_NAMES[located])
+        _same(by_role["将神"], "content", loc)
+        _same(by_role["将神"], "shenjiang", YUE_JIANG_NAMES[loc])
+        _same(ov, "yuejiang.branch", loc)
+        _same(ov, "yuejiang.name", YUE_JIANG_NAMES[loc])
     if len(contents) == 4:
         inputs = [
-            dict(
-                label=k,
-                polarity=(
+            {
+                "label": k,
+                "polarity": (
                     "阳"
                     if (HEAVENLY_STEMS if k == "人元" else EARTHLY_BRANCHES).index(v)
                     % 2
                     == 0
                     else "阴"
                 ),
-            )
+            }
             for k, v in contents.items()
         ]
         use, _, _ = _jinkou_pick_use_position(inputs)
-        _same(overview, "use_position", use)
+        _same(ov, "use_position", use)
         _same(board, "use_evidence.polarity_position", use)
         for label, row in by_role.items():
             _same(row, "is_use", label == use)
 
 
 def _liuren(
-    board: object,
-    pillars: object,
-    runyear: object = None,
-    *,
-    complete: bool = False,
+    board: object, pillars: object, runyear: object = None, *, complete: bool = False
 ) -> None:
     align_god_yin(board, pillars, runyear)
     align_seasonal(board, pillars)
     if board is None:
         return
-    if not complete and all(
-        _get(board, *path) is None
-        for path in (
-            ("calendar_policy", "effective_day_ganzhi"),
-            ("auxiliary_stars", "day_ganzhi"),
-            ("transmission_relations", "day_ganzhi"),
-            ("emptiness_evidence", "day_ganzhi"),
-        )
-    ):
-        validate_selection(as_mapping(board), _day(pillars))
-
-    align_branch_relations(board, pillars)
-    align_day_placements(board, _day(pillars))
-    align_cross_harmony(board, _day(pillars))
-    align_progression(board, pillars)
-
     day = _day(pillars)
+    if not complete and all(_get(board, *p.split(".")) is None for p in _LR_DAY):
+        validate_selection(as_mapping(board), day)
+    align_branch_relations(board, pillars)
+    align_progression(board, pillars)
+    align_day_placements(board, day)
+    align_cross_harmony(board, day)
     stem = _stem(_get(pillars, "day", "stem"))
     month = _branch(_get(pillars, "month", "branch"))
     hour = _branch(_get(pillars, "hour", "branch"))
     if month is not None:
         trines = _get(board, "transmission_relations", "trines")
-        if isinstance(trines, list):
-            for trine in trines:
-                evidence = _get(trine, "nominal_seasonal_evidence")
-                has_evidence = (
-                    bool(evidence.model_fields_set)
-                    if isinstance(evidence, BaseModel)
-                    else bool(evidence)
-                )
-                element = _get(trine, "nominal_element") or _get(
-                    evidence, "nominal_element"
-                )
-                if (
-                    has_evidence
-                    and isinstance(element, str)
-                    and element
-                    in (
-                        "木",
-                        "火",
-                        "金",
-                        "水",
-                    )
-                ):
-                    for field, value in nominal_seasonal_evidence(
-                        month, element
-                    ).items():
-                        _same(evidence, field, value)
+        for tr in trines if isinstance(trines, list) else ():
+            ev = _get(tr, "nominal_seasonal_evidence")
+            has_ev = (
+                bool(ev.model_fields_set) if isinstance(ev, BaseModel) else bool(ev)
+            )
+            el = _get(tr, "nominal_element") or _get(ev, "nominal_element")
+            if has_ev and isinstance(el, str) and el in ("木", "火", "金", "水"):
+                for k, v in nominal_seasonal_evidence(month, el).items():
+                    _same(ev, k, v)
     meta = _get(board, "meta")
     chosen = _diurnal(meta, hour)
     if day is not None:
-        for path in (
-            "calendar_policy.effective_day_ganzhi",
-            "emptiness_evidence.day_ganzhi",
-            "auxiliary_stars.day_ganzhi",
-            "transmission_relations.day_ganzhi",
-        ):
-            _same(board, path, day)
+        for p in _LR_DAY:
+            _same(board, p, day)
         _same(board, "xun_head", xun_head_for_ganzhi(day))
         _same(board, "kongwang", kongwang_for_ganzhi(day))
         _same(runyear, "year_fate.day_ganzhi", day)
-    for source, target in (
+    for src, tgt in (
         ("year", "year_branch"),
         ("month", "month_building_branch"),
         ("hour", "hour_branch"),
     ):
-        branch = _branch(_get(pillars, source, "branch"))
-        if branch is not None:
-            _same(board, "emptiness_evidence." + target, branch)
+        if (br := _branch(_get(pillars, src, "branch"))) is not None:
+            _same(board, f"emptiness_evidence.{tgt}", br)
     stages = life_stage_cycle(stem) if stem is not None else None
     if stem is not None and stages is not None:
         _same(board, "life_stages.day_stem", stem)
@@ -505,76 +526,67 @@ def _liuren(
             (EARTHLY_BRANCHES.index(month) - 2) % 12 + 1,
         )
         _same(board, "month_building_element", branch_element_text(month))
-    general = _branch(_get(board, "month_general", "branch"))
-    if general is not None:
-        _same(board, "emptiness_evidence.month_general_branch", general)
+    gen = _branch(_get(board, "month_general", "branch"))
+    if gen is not None:
+        _same(board, "emptiness_evidence.month_general_branch", gen)
     sky = (
-        _liuren_month_general_on_hour(hour_branch=hour, month_general_branch=general)
-        if hour is not None and general is not None
+        _liuren_month_general_on_hour(hour_branch=hour, month_general_branch=gen)
+        if hour and gen
         else None
     )
     earth = {v: k for k, v in sky.items()} if sky is not None else None
-    empty_evidence = _get(board, "emptiness_evidence")
-    if sky is not None and empty_evidence is not None:
-        empty_rows = _get(empty_evidence, "rows")
-        if isinstance(empty_rows, list):
-            for row in empty_rows:
-                seat = _branch(_get(row, "earth_branch"))
-                if seat is not None:
-                    _same(row, "sky_branch", sky[seat])
+    empty_rows = _get(board, "emptiness_evidence", "rows")
+    if sky is not None and isinstance(empty_rows, list):
+        for row in empty_rows:
+            if (seat := _branch(_get(row, "earth_branch"))) is not None:
+                _same(row, "sky_branch", sky[seat])
     gods = None
-    profile = _get(meta, "guiren_profile")
-    if (
-        stem is not None
-        and chosen is not None
-        and sky is not None
-        and profile is not None
-    ):
-        if profile not in ("liuren_common_v1", "tanyuan_xieji_v1"):
+    prof = _get(meta, "guiren_profile")
+    if None not in (stem, chosen, sky, prof) and earth is not None:
+        assert stem and chosen is not None
+        if prof not in ("liuren_common_v1", "tanyuan_xieji_v1"):
             raise ValueError("六壬贵人表配置未知")
-        start = noble_start(stem, chosen, profile)
-        assert earth is not None
-        reverse = earth[start] in "巳午未申酉戌"
+        start = noble_start(stem, chosen, prof)
         gods = dict(
             zip(
-                rotate_sequence(EARTHLY_BRANCHES, start, reverse=reverse),
+                rotate_sequence(
+                    EARTHLY_BRANCHES, start, reverse=earth[start] in "巳午未申酉戌"
+                ),
                 GUI_REN_SEQUENCE,
             )
         )
         _same(meta, "guiren_earth_branch", earth[start])
-    twelve_board = _get(board, "twelve_board")
-    if isinstance(twelve_board, list):
-        for row in twelve_board:
-            seated = _branch(_get(row, "earth_branch"))
-            branch = _branch(_get(row, "sky_branch"))
-            if seated is not None and sky is not None:
-                _same(row, "sky_branch", sky[seated])
-            if branch is not None and gods is not None:
-                _same(row, "god", gods[branch])
-    transmissions = _get(board, "three_transmissions")
+    twelve = _get(board, "twelve_board")
+    for row in twelve if isinstance(twelve, list) else ():
+        seated, br = _branch(_get(row, "earth_branch")), _branch(
+            _get(row, "sky_branch")
+        )
+        if seated is not None and sky is not None:
+            _same(row, "sky_branch", sky[seated])
+        if br is not None and gods is not None:
+            _same(row, "god", gods[br])
     dun = xun_dun_stems(day) if day is not None else None
     for name in ("initial", "middle", "final"):
-        node = _get(transmissions, name)
-        branch = _branch(_get(node, "branch"))
-        seated = _branch(_get(node, "earth_branch"))
-        if branch is not None:
+        node = _get(board, "three_transmissions", name)
+        br, seated = _branch(_get(node, "branch")), _branch(_get(node, "earth_branch"))
+        if br is not None:
             if dun is not None:
-                value = dun.get(branch)
-                _same(node, "dun_stem", value)
-                _same(node, "ganzhi", value + branch if value is not None else None)
-                _same(node, "xun_kong", branch not in dun)
+                val = dun.get(br)
+                _same(node, "dun_stem", val)
+                _same(node, "ganzhi", val + br if val is not None else None)
+                _same(node, "xun_kong", br not in dun)
             if earth is not None:
-                _same(node, "earth_branch", earth[branch])
+                _same(node, "earth_branch", earth[br])
             if gods is not None:
-                _same(node, "god", gods[branch])
+                _same(node, "god", gods[br])
             if stages is not None:
-                _same(node, "day_stem_life_stage", stages[branch])
+                _same(node, "day_stem_life_stage", stages[br])
             if stem is not None:
                 _same(
                     node,
                     "relation",
                     liuqin_against_day(
-                        stem_element_text(stem), branch_element_text(branch)
+                        stem_element_text(stem), branch_element_text(br)
                     ),
                 )
         if seated is not None:
@@ -591,15 +603,20 @@ class RenAnchoredOutput(PartialOutput):
         pillars = _get(self, "four_pillars")
         board = self if isinstance(self, Liuren) else _get(self, "liuren")
         _liuren(board, pillars, _get(self, "runyear"), complete=complete)
-        jinkou_board = self if isinstance(self, Jinkou) else _get(self, "jinkou")
-        _jinkou(jinkou_board, pillars, board)
-        _jinkou(_get(jinkou_board, "year_fate", "course"), pillars, board)
-        _jinkou(
-            _get(jinkou_board, "natal_course", "course"),
-            pillars,
-            board,
-        )
+        jk = self if isinstance(self, Jinkou) else _get(self, "jinkou")
+        for target in (
+            jk,
+            _get(jk, "year_fate", "course"),
+            _get(jk, "natal_course", "course"),
+        ):
+            _jinkou(target, pillars, board)
         return self
+
+
+def _require_paths(obj: object, paths: tuple[str, ...]) -> None:
+    for path in paths:
+        if _get(obj, *path.split(".")) is None:
+            raise ValueError(f"完整六壬金口诀输出缺少计算依据：{path}")
 
 
 def require_complete_ren_anchors(
@@ -609,42 +626,31 @@ def require_complete_ren_anchors(
     if key not in REN_ANCHOR_TOOLS:
         return
 
-    def require(obj: object, paths: tuple[str, ...]) -> None:
-        for path in paths:
-            if _get(obj, *path.split(".")) is None:
-                raise ValueError(f"完整六壬金口诀输出缺少计算依据：{path}")
-
-    def pillars(obj: object) -> None:
-        for role in ("year", "month", "day", "hour"):
-            require(obj, (role + ".stem", role + ".branch"))
-
-    def liuren(obj: object) -> None:
+    def _check_liuren(obj: object) -> None:
         if not isinstance(obj, Mapping):
             raise ValueError("完整六壬金口诀输出缺少主盘依据")
         require_complete_god_yin(obj)
-        yin_roles = _get(obj, "god_yin", "year_fate_uppers")
-        natal_earth: object = None
-        annual_earth: object = None
+        yin = _get(obj, "god_yin", "year_fate_uppers")
+        natal_e: object = None
+        annual_e: object = None
         if key == "liuren" and _get(result, "runyear") is not None:
             if _get(result, "runyear", "status") == "boundary_ambiguous":
                 cands = _get(result, "runyear", "birth_year_candidates")
                 if not isinstance(cands, list) or len(cands) < 2:
                     raise ValueError("交界未定六壬流年须保留所有候选出生年与行年")
-                if yin_roles != {"natal": None, "annual": None}:
+                if yin != {"natal": None, "annual": None}:
                     raise ValueError("交界未定时类神阴神不应单择年命上神")
             else:
-                if not isinstance(yin_roles, Mapping):
+                if not isinstance(yin, Mapping):
                     raise ValueError("完整类神阴神须保留同次年命上神及可空年命事实")
                 for role in ("natal", "annual"):
-                    placement = _get(result, "runyear", "year_fate", role)
-                    if not isinstance(placement, dict) or "sky_branch" not in placement:
+                    pl = _get(result, "runyear", "year_fate", role)
+                    if not isinstance(pl, dict) or "sky_branch" not in pl:
                         raise ValueError("完整类神阴神须保留同次年命上神及可空年命事实")
-                    if yin_roles[role] != placement["sky_branch"]:
+                    if yin[role] != pl["sky_branch"]:
                         raise ValueError("完整类神阴神不能替换同次年命上神")
-                natal_earth = _get(
-                    result, "runyear", "year_fate", "natal", "earth_branch"
-                )
-                annual_earth = _get(
+                natal_e = _get(result, "runyear", "year_fate", "natal", "earth_branch")
+                annual_e = _get(
                     result, "runyear", "year_fate", "annual", "earth_branch"
                 )
         elif (
@@ -652,205 +658,131 @@ def require_complete_ren_anchors(
             and _get(result, "runyear") is None
             and _get(result, "birth_year_derivation") is not None
         ):
-            natal_branch = _get(result, "birth_year_derivation", "natal_branch")
-            natal_earth = natal_branch if isinstance(natal_branch, str) else None
+            nb = _get(result, "birth_year_derivation", "natal_branch")
+            natal_e = nb if isinstance(nb, str) else None
             twelve = _get(obj, "twelve_board")
-            expected_natal_upper = (
+            exp_n = (
                 next(
                     (
-                        _get(row, "sky_branch")
-                        for row in twelve
-                        if _get(row, "earth_branch") == natal_earth
+                        _get(r, "sky_branch")
+                        for r in twelve
+                        if _get(r, "earth_branch") == natal_e
                     ),
                     None,
                 )
-                if isinstance(twelve, list) and natal_earth is not None
+                if isinstance(twelve, list) and natal_e is not None
                 else None
             )
-            if yin_roles != {"natal": expected_natal_upper, "annual": None}:
+            if yin != {"natal": exp_n, "annual": None}:
                 raise ValueError("完整类神阴神须保留由 birth_date 推导的本命上神")
-        elif yin_roles != {"natal": None, "annual": None}:
+        elif yin != {"natal": None, "annual": None}:
             raise ValueError("未提供六壬年命计算的入口不能给阴神编造年命上神")
-
-        require_complete_seasonal(obj)
-        require_complete_nominal_seasonal(obj)
+        for fn in _LR_COMPLETE_FNS:
+            fn(obj)
         require_complete_published_dates(_get(obj, "calendar_policy"))
-        require_complete_ordered_patterns(obj)
-        require_complete_course_conditions(obj)
-        require_complete_day_placements(obj)
-        require_complete_cross_harmony(obj)
-        require_complete_progression(obj)
-        require_complete_branch_relations(obj)
         require_complete_emptiness(
             obj,
-            natal=natal_earth if isinstance(natal_earth, str) else None,
-            annual=annual_earth if isinstance(annual_earth, str) else None,
+            natal=natal_e if isinstance(natal_e, str) else None,
+            annual=annual_e if isinstance(annual_e, str) else None,
         )
-        require(
-            obj,
-            (
-                "calendar_policy.effective_day_ganzhi",
-                "month_general.branch",
-                "xun_head",
-                "kongwang",
-                "life_stages.day_stem",
-                "auxiliary_stars.day_ganzhi",
-                "auxiliary_stars.month_building_branch",
-                "transmission_relations.day_ganzhi",
-                "transmission_relations.rows",
-                "transmission_relations.rules",
-                "transmission_relations.trines",
-                "meta.guiren_profile",
-                "meta.is_diurnal",
-                "meta.diurnal_evidence.hour_branch",
-            ),
-        )
+        _require_paths(obj, _LR_REQ)
         validate_selection(obj, complete=True)
 
     if not _year_course:
-        pillars(_get(result, "four_pillars"))
-        if key == "liuren":
-            if _get(result, "runyear") is not None:
-                liuren(_get(result, "liuren"))
-            else:
-                liuren(result)
-        elif key == "sanshi_combined_chart":
-            liuren(_get(result, "liuren"))
-        elif key == "jinkou":
-            board = _get(result, "liuren")
-            if board is not None:
-                liuren(board)
-    if key == "liuren" and _get(result, "runyear") is not None:
-        if _get(result, "runyear", "status") != "boundary_ambiguous":
-            require(result, ("runyear.year_fate.day_ganzhi",))
-    if key == "jinkou":
-        jinkou_board = result
-        align_branch_breaks(jinkou_board, complete=True)
-        published_dates_policy = _get(
-            result, "calendar_context", "ren_calendar_policy"
-        ) or jinkou_board.get("calendar_policy")
-        require_complete_published_dates(published_dates_policy)
-        require_complete_strength_evidence(jinkou_board)
-        require_complete_pattern_anchors(jinkou_board)
-        require_complete_branch_stars(jinkou_board)
-        require_complete_relations(jinkou_board)
-        require(
-            jinkou_board,
-            (
-                "calendar_policy.effective_day_ganzhi",
-                "stem_relations.day_stem",
-                "definition_evidence.day_stem",
-                "definition_evidence.hour_branch",
-                "definition_evidence.day_night_candidates",
-                "definition_evidence.ding_routes",
-                "overview.di_fen",
-                "overview.month_general.branch",
-                "overview.is_diurnal",
-                "overview.diurnal_evidence.hour_branch",
-                "rows",
-                "relations.si_jue.natal.left_branch",
-                "relations.si_jue.natal.status",
-                "relations.si_jue.natal.input_source",
-                "relations.si_jue.unavailable",
+        _require_paths(
+            _get(result, "four_pillars"),
+            tuple(
+                f"{r}.{k}"
+                for r in ("year", "month", "day", "hour")
+                for k in ("stem", "branch")
             ),
         )
-        natal = _get(jinkou_board, "relations", "si_jue", "natal")
-        if not isinstance(natal, dict) or any(
-            k not in natal for k in ("right_branch", "matched", "element")
-        ):
-            raise ValueError("完整金口诀须保留大绝的本命支及可空判定")
-        if not _year_course:
-            require_complete_natal_course(jinkou_board)
-            natal_child = _get(jinkou_board, "natal_course", "course")
-            if isinstance(natal_child, Mapping) and natal_child:
-                natal_payload: dict[str, object] = dict(natal_child)
-                if "calendar_context" in result:
-                    natal_payload["calendar_context"] = result["calendar_context"]
-                require_complete_ren_anchors(key, natal_payload, _year_course=True)
-            annual = _get(jinkou_board, "year_fate")
-            if not isinstance(annual, dict) or any(
-                name not in annual
-                for name in (
-                    "method_id",
-                    "status",
-                    "birth_year_ganzhi",
-                    "birth_xun",
-                    "gender",
-                    "age_ordinal",
-                    "age_basis",
-                    "course_basis",
-                    "start_ganzhi",
-                    "direction",
-                    "ganzhi",
-                    "branch",
-                    "missing_inputs",
-                    "natal_branch",
-                    "natal_branch_source",
-                    "source_section",
-                    "course",
-                )
-            ):
-                raise ValueError("完整金口诀须保留京本行年资料及可空另课")
-            annual_course = annual.get("course")
-            if isinstance(annual_course, Mapping) and annual_course:
-                require(annual_course, ("overview.di_fen_source",))
-                annual_payload: dict[str, object] = dict(annual_course)
-                if "calendar_context" in result:
-                    annual_payload["calendar_context"] = result["calendar_context"]
-                require_complete_ren_anchors(key, annual_payload, _year_course=True)
+        target = (
+            _get(result, "liuren")
+            if (key != "liuren" or _get(result, "runyear") is not None)
+            else result
+        )
+        if key != "jinkou" or target is not None:
+            _check_liuren(target)
+    if (
+        key == "liuren"
+        and _get(result, "runyear") is not None
+        and _get(result, "runyear", "status") != "boundary_ambiguous"
+    ):
+        _require_paths(result, ("runyear.year_fate.day_ganzhi",))
+    if key != "jinkou":
+        return
+    align_branch_breaks(result, complete=True)
+    require_complete_published_dates(
+        _get(result, "calendar_context", "ren_calendar_policy")
+        or result.get("calendar_policy")
+    )
+    for fn in _JK_COMPLETE_FNS:
+        fn(result)
+    _require_paths(result, _JK_REQ)
+    natal = _get(result, "relations", "si_jue", "natal")
+    if not isinstance(natal, dict) or any(
+        k not in natal for k in ("right_branch", "matched", "element")
+    ):
+        raise ValueError("完整金口诀须保留大绝的本命支及可空判定")
+    if _year_course:
+        return
+    require_complete_natal_course(result)
+    annual = _get(result, "year_fate")
+    if not isinstance(annual, dict) or any(k not in annual for k in _ANNUAL_KEYS):
+        raise ValueError("完整金口诀须保留京本行年资料及可空另课")
+    for child, is_annual in (
+        (_get(result, "natal_course", "course"), False),
+        (annual.get("course"), True),
+    ):
+        if isinstance(child, Mapping) and child:
+            if is_annual:
+                _require_paths(child, ("overview.di_fen_source",))
+            payload: dict[str, object] = dict(child)
+            if "calendar_context" in result:
+                payload["calendar_context"] = result["calendar_context"]
+            require_complete_ren_anchors(key, payload, _year_course=True)
 
 
-class LiurenChartOutput(ProjectedOutput, Liuren, RenAnchoredOutput):
+class _RenOutputBase(ProjectedOutput, RenAnchoredOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: SanShiAnalysisContext | None = None
     analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
-    four_lessons: Annotated[list[LiurenLesson] | None, FULL_FACT] = None
     four_pillars: FourPillars | None = None
+
+
+class _RenCalendarOutputBase(_RenOutputBase):
+    calendar_context: CalendarContext | None = None
+
+
+class LiurenChartOutput(_RenCalendarOutputBase, Liuren):
+    four_lessons: Annotated[list[LiurenLesson] | None, FULL_FACT] = None
     three_transmissions: Annotated[LiurenTransmissions | None, FULL_FACT] = None
 
 
-class LiurenYearlyTimingOutput(ProjectedOutput, RenAnchoredOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: SanShiAnalysisContext | None = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
+class LiurenYearlyTimingOutput(_RenCalendarOutputBase):
     coverage: Object | None = None
-    four_pillars: FourPillars | None = None
     liuren: Annotated[Liuren | None, FULL_FACT] = None
     runyear: Annotated[Runyear | None, FULL_FACT] = None
 
 
-class LiurenUnifiedOutput(ProjectedOutput, Liuren, RenAnchoredOutput):
-    run_metadata: RunMetadata | None = None
+class LiurenUnifiedOutput(_RenCalendarOutputBase, Liuren):
     status: Literal["complete", "partial"] | None = None
     unavailable_fields: list[str] | None = None
     analysis_context: Annotated[SanShiAnalysisContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
     coverage: Object | None = None
-    four_pillars: FourPillars | None = None
     four_lessons: list[LiurenLesson] | None = None
     three_transmissions: LiurenTransmissions | None = None
     liuren: Liuren | None = None
     runyear: Runyear | None = None
 
 
-class JinkouOutput(ProjectedOutput, Jinkou, RenAnchoredOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: SanShiAnalysisContext | None = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
-    four_pillars: FourPillars | None = None
+class JinkouOutput(_RenCalendarOutputBase, Jinkou):
     overview: Annotated[JinkouOverview | None, FULL_FACT] = None
     rows: Annotated[list[JinkouRow] | None, FULL_FACT] = None
 
 
-class SanshiCombinedChartOutput(ProjectedOutput, RenAnchoredOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: SanShiAnalysisContext | None = None
-    analysis_type: str | None = None
-    four_pillars: FourPillars | None = None
+class SanshiCombinedChartOutput(_RenOutputBase):
     liuren: Annotated[Liuren | None, FULL_FACT] = None
     qimen: Annotated[Qimen | None, FULL_FACT] = None
     taiyi: Annotated[Taiyi | None, FULL_FACT] = None

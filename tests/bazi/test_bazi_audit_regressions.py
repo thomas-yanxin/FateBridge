@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.bazi.compatibility import (
     analyze_cross_shensha,
     analyze_day_pillar_synergy,
@@ -33,6 +33,7 @@ from fatebridge.core.bazi.strength import (
     analyze_elements_and_structure,
 )
 from fatebridge.core.bazi.timing import analyze_timing_interactions
+from fatebridge.core.bazi.timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.requests.bazi_timing import TimingAnalysisRequest
 from fatebridge.core.requests.compatibility import (
     SukuyoCompatibilityRequest,
@@ -47,7 +48,6 @@ from fatebridge.services.bazi_timing import (
 from fatebridge.services.birth_context import build_birth_computation_context
 from fatebridge.services.calendar_tools import calculate_nongli_time
 from fatebridge.services.timing_uncertainty import analyze_birth_time_range
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.errors import validation_error_result
 

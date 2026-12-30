@@ -2,11 +2,33 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.generic import render_generic_value
-from fatebridge.application.rendering.primitives import render_markdown_table
+from fatebridge.application.rendering.primitives import (
+    render_kv_bullets,
+    render_table_section,
+)
+
+
+def _fmt_keys_or_items(val: object) -> str:
+    if isinstance(val, Mapping) and val:
+        return ", ".join(str(k) for k in val.keys())
+    if isinstance(val, list) and val:
+        return ", ".join(str(x) for x in val)
+    return ""
+
+
+def _card_meta_lines(item: Mapping[str, object], keys: Sequence[str]) -> list[str]:
+    meta: list[str | tuple[str, object]] = [(k, item.get(k)) for k in keys]
+    im = _fmt_input_modes(item)
+    if im != "-":
+        meta.append(("input_modes", im))
+    intent = item.get("intent")
+    if isinstance(intent, list) and intent:
+        meta.append(("intent", ", ".join(str(x) for x in intent)))
+    return render_kv_bullets(meta)
 
 
 def _fmt_input_modes(item: Mapping[str, object]) -> str:
@@ -66,41 +88,24 @@ def _render_brief_card(item: Mapping[str, object]) -> list[str]:
     lines = [f"## {name}"]
     if summary:
         lines.append(summary)
-    meta: list[str] = []
-    for k in ("family", "tradition", "epistemic_class", "batch_binding"):
-        v = item.get(k)
-        if v:
-            meta.append(f"{k}: {v}")
-    im = _fmt_input_modes(item)
-    if im != "-":
-        meta.append(f"input_modes: {im}")
-    intent = item.get("intent")
-    if isinstance(intent, list) and intent:
-        meta.append("intent: " + ", ".join(str(x) for x in intent))
-    if meta:
-        lines.append("- " + " | ".join(meta))
-
+    lines.extend(
+        _card_meta_lines(
+            item, ("family", "tradition", "epistemic_class", "batch_binding")
+        )
+    )
     inp = item.get("input")
     if isinstance(inp, Mapping) and inp:
         parts = [f"{k}: {v}" for k, v in inp.items() if v not in (None, "", [], {})]
         if parts:
             lines.append("- 入参: " + " | ".join(parts))
-
-    out_shape = item.get("output_shape")
-    if isinstance(out_shape, Mapping) and out_shape:
-        lines.append("- 输出字段: " + ", ".join(str(k) for k in out_shape.keys()))
-    elif isinstance(out_shape, list) and out_shape:
-        lines.append("- 输出字段: " + ", ".join(str(x) for x in out_shape))
-
-    ev = item.get("evidence_views")
-    if isinstance(ev, Mapping) and ev:
-        lines.append("- 可展开视图: " + ", ".join(str(k) for k in ev.keys()))
-    elif isinstance(ev, list) and ev:
-        lines.append("- 可展开视图: " + ", ".join(str(x) for x in ev))
-
-    nt = item.get("next_tools")
-    if isinstance(nt, list) and nt:
-        lines.append("- 建议后续: " + ", ".join(str(x) for x in nt))
+    for key, label in (
+        ("output_shape", "输出字段"),
+        ("evidence_views", "可展开视图"),
+        ("next_tools", "建议后续"),
+    ):
+        text = _fmt_keys_or_items(item.get(key))
+        if text:
+            lines.append(f"- {label}: {text}")
     return lines
 
 
@@ -144,29 +149,19 @@ def render_discovery_output(payload: Mapping[str, object]) -> str:
                 if len(summary) > 48:
                     summary = summary[:47] + "…"
                 if detail == "brief":
-                    ev = item.get("evidence_views")
-                    ev_s = (
-                        ", ".join(str(k) for k in ev.keys())
-                        if isinstance(ev, Mapping) and ev
-                        else (
-                            ", ".join(str(x) for x in ev)
-                            if isinstance(ev, list) and ev
-                            else "-"
-                        )
-                    )
+                    ev_s = _fmt_keys_or_items(item.get("evidence_views"))
                     rows.append(
                         [
                             name,
                             fam,
                             im,
-                            f"{summary} [视图: {ev_s}]" if ev_s != "-" else summary,
+                            f"{summary} [视图: {ev_s}]" if ev_s else summary,
                         ]
                     )
                 else:
                     rows.append([name, fam, im, summary])
-            lines.append("")
             lines.extend(
-                render_markdown_table(
+                render_table_section(
                     [
                         "工具",
                         "分类",
@@ -189,32 +184,22 @@ def render_discovery_output(payload: Mapping[str, object]) -> str:
                 continue
             name = str(item.get("tool") or item.get("name") or "")
             summary = str(item.get("summary") or item.get("description") or "")
-            lines.append("")
-            lines.append(f"## {name}")
+            lines.extend(["", f"## {name}"])
             if summary:
                 lines.append(summary)
-            meta_parts: list[str] = []
-            for k in ("family", "tradition", "epistemic_class", "rest_path"):
-                v = item.get(k)
-                if v:
-                    meta_parts.append(f"{k}: {v}")
-            im = _fmt_input_modes(item)
-            if im != "-":
-                meta_parts.append(f"input_modes: {im}")
-            if isinstance(item.get("intent"), list) and item["intent"]:
-                meta_parts.append(
-                    "intent: " + ", ".join(str(x) for x in item["intent"])
+            lines.extend(
+                _card_meta_lines(
+                    item, ("family", "tradition", "epistemic_class", "rest_path")
                 )
-            if meta_parts:
-                lines.append("- " + " | ".join(meta_parts))
+            )
             req_fields = item.get("required") or item.get("required_fields")
             if isinstance(req_fields, list) and req_fields:
                 lines.append("- 必填参数: " + ", ".join(str(x) for x in req_fields))
-            ev = item.get("evidence_views") or item.get("omit_views")
-            if isinstance(ev, Mapping) and ev:
-                lines.append("- 可展开视图: " + ", ".join(str(k) for k in ev.keys()))
-            elif isinstance(ev, list) and ev:
-                lines.append("- 可展开视图: " + ", ".join(str(x) for x in ev))
+            ev_s = _fmt_keys_or_items(
+                item.get("evidence_views") or item.get("omit_views")
+            )
+            if ev_s:
+                lines.append(f"- 可展开视图: {ev_s}")
             out_shape = item.get("output_shape")
             if isinstance(out_shape, Mapping) and out_shape:
                 lines.append(
@@ -263,10 +248,11 @@ def render_discovery_output(payload: Mapping[str, object]) -> str:
                             ]
                         )
                     lines.extend(
-                        render_markdown_table(
+                        render_table_section(
                             ["参数", "必填", "类型", "说明"],
                             prows,
                             max_rows=80,
+                            leading_blank=False,
                         )
                     )
         return "\n".join(lines).strip()
@@ -304,10 +290,13 @@ def render_discovery_output(payload: Mapping[str, object]) -> str:
                 )
                 trows.append([str(tk), cnt, desc, modes])
             if trows:
-                lines.append("")
-                lines.append("## 体系概览")
                 lines.extend(
-                    render_markdown_table(["体系", "工具数", "简介", "输入模式"], trows)
+                    render_table_section(
+                        ["体系", "工具数", "简介", "输入模式"],
+                        trows,
+                        title="体系概览",
+                        heading_level=2,
+                    )
                 )
 
         input_modes = payload.get("input_modes")

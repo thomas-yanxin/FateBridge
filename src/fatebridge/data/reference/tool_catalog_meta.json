@@ -1,0 +1,3751 @@
+{
+  "almanac_window": {
+    "summary": "传统黄历与择日区间扫描：逐日输出农历、四柱干支、节气交节、建除十二神、二十八宿、日紫白飞星及地支刑冲合害破。",
+    "operation_label_zh": "黄历择日区间",
+    "keywords": [
+      "黄历",
+      "择日",
+      "择吉",
+      "吉日",
+      "黄道吉日",
+      "建除十二神",
+      "二十八宿",
+      "日紫白",
+      "冲合",
+      "almanac",
+      "auspicious date",
+      "zeji"
+    ],
+    "omit_views": {
+      "flying_star_grid": {
+        "paths": [
+          "days.*.daily_flying_star.palace_stars"
+        ],
+        "purpose": "展开每日九宫紫白飞星完整宫位分布。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "pillar_details": {
+        "paths": [
+          "days.*.day_pillar.nayin",
+          "days.*.day_pillar.xunkong",
+          "days.*.month_pillar.nayin",
+          "days.*.month_pillar.xunkong",
+          "days.*.year_pillar.nayin",
+          "days.*.year_pillar.xunkong"
+        ],
+        "purpose": "展开每日干支纳音与旬空明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "jie_transition_details": {
+        "paths": [
+          "days.*.intra_day_jie_transition.before_month_pillar",
+          "days.*.intra_day_jie_transition.after_month_pillar",
+          "days.*.intra_day_jie_transition.before_jianchu_12",
+          "days.*.intra_day_jie_transition.after_jianchu_12",
+          "days.*.intra_day_jie_transition.before_huangdao_12",
+          "days.*.intra_day_jie_transition.after_huangdao_12"
+        ],
+        "purpose": "展开交节日交节前后月柱、建除与黄黑道完整对照。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "astrocartography": {
+    "summary": "幸运地图（Astrocartography / ACG）：精确计算各星体 MC/IC/ASC/DSC 行星线、Parans 纬度交点、Local Space 方位角及全球城市/指定地点重置星盘。",
+    "operation_label_zh": "幸运地图",
+    "keywords": [
+      "幸运地图",
+      "占星地理",
+      "行星线",
+      "移居",
+      "城市",
+      "重置星盘",
+      "换置星盘",
+      "当地空间",
+      "地平线",
+      "中天线",
+      "astrocartography",
+      "ACG",
+      "relocation",
+      "parans",
+      "local space",
+      "spatial"
+    ],
+    "omit_views": {
+      "line_samples": {
+        "paths": [
+          "planetary_lines.*.line_samples"
+        ],
+        "purpose": "展开各星体按 2° 纬度步长采样的上升/下降地平线曲线坐标点（asc_curve / dsc_curve）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "parans": {
+        "paths": [
+          "parans"
+        ],
+        "purpose": "展开全盘两两星体在四轴交会的全解析纬度 Parans 列表。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "local_space": {
+        "paths": [
+          "birth_location.local_space",
+          "target_locations.*.local_space",
+          "matched_cities.*.local_space"
+        ],
+        "purpose": "展开出生地、目标地点及匹配城市的地平方位角与高度角（Local Space）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "body_line_proximities": {
+        "paths": [
+          "birth_location.body_line_proximities",
+          "target_locations.*.body_line_proximities"
+        ],
+        "purpose": "展开出生地与目标地点对全部星体四轴线的逐星容许度、球面距离与经度差。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "relocated_details": {
+        "paths": [
+          "birth_location.angle_aspect_hits",
+          "birth_location.relocated_houses",
+          "birth_location.relocated_planets",
+          "target_locations.*.angle_aspect_hits",
+          "target_locations.*.relocated_houses",
+          "target_locations.*.relocated_planets",
+          "matched_cities.*.relocated_angles"
+        ],
+        "purpose": "展开出生地与目标地点的重置四角谐波相位（angle_aspect_hits）、完整十二宫宫头、星体落宫及匹配城市重置四角。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "zodiacal_comparison": {
+        "paths": [
+          "planetary_lines.*.zodiacal_mc_longitude",
+          "planetary_lines.*.zodiacal_ic_longitude",
+          "planetary_lines.*.in_mundo_mc_shift_deg"
+        ],
+        "purpose": "展开黄道投影 MC/IC 经度及与实测赤经 In-Mundo MC 线的经度偏移对照。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "astrology_chart": {
+    "summary": "离线西占本命盘（高精度星历或近似回退）；支持未知生时范围评估与可选 opaque_solar 偏折层。",
+    "operation_label_zh": "星盘",
+    "keywords": [
+      "星盘",
+      "本命盘",
+      "西占",
+      "占星",
+      "回归黄道",
+      "宫位",
+      "相位",
+      "恒星",
+      "fixed star",
+      "fixed stars",
+      "natal",
+      "western",
+      "astrology"
+    ],
+    "omit_views": {
+      "houses": {
+        "paths": [
+          "houses"
+        ],
+        "purpose": "展开十二宫宫头坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "dignity": {
+        "paths": [
+          "planets.*.dignity"
+        ],
+        "purpose": "展开行星本质尊贵（dignity）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "classical_details": {
+        "paths": [
+          "classical",
+          "classical_patterns"
+        ],
+        "purpose": "展开古典昼夜盘、定位星链、希腊签、Almuten Figuris、托勒密层与古典格局。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "aspect_evidence": {
+        "paths": [
+          "aspect_evidence",
+          "chart_profile.aspect_policy",
+          "balance_basis"
+        ],
+        "purpose": "展开相位容许度、入出相运动依据与元素模式统计明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "minor_aspects": {
+        "paths": [
+          "minor_aspects"
+        ],
+        "purpose": "次要相位列表（30°/45°/72°/135°/144°/150°）",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "fixed_stars": {
+        "paths": [
+          "fixed_stars"
+        ],
+        "purpose": "展开本命星体合相恒星明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "planetary_hours": {
+        "paths": [
+          "planetary_hours"
+        ],
+        "purpose": "展开出生时刻行星日与行星时明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "apparent_model_positions": {
+        "paths": [
+          "apparent_model_positions"
+        ],
+        "purpose": "展开 opaque_solar 太阳引力偏折对比坐标层。",
+        "include_key": null,
+        "is_dynamic": true
+      }
+    }
+  },
+  "astrology_dice": {
+    "summary": "占星骰解读：解读已掷出的 planet/sign/house(1..12) 符号与喜乐关系；可选时间地点仅作独立天象背景。",
+    "operation_label_zh": "占星骰解读",
+    "keywords": [
+      "占星骰子",
+      "骰子",
+      "星骰",
+      "占星",
+      "占卜",
+      "无需生辰",
+      "astrodice",
+      "western",
+      "divination"
+    ],
+    "omit_views": {
+      "astronomical_context": {
+        "paths": [
+          "chart"
+        ],
+        "purpose": "展开可选起卦时刻与地点的独立天象背景盘。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "dice_diagram": {
+        "paths": [
+          "dice_chart",
+          "symbolic_details.symbolic_house_ring"
+        ],
+        "purpose": "查看星骰整宫示意盘与符号宫环（无真实度数与相位）。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "bazi_birth_chart": {
+    "summary": "八字命盘与综合命理：四柱、十神、格局、调候、喜用神、三垣/胎息、神煞、空亡、司令与大运/小运概略。",
+    "operation_label_zh": "八字命盘",
+    "keywords": [
+      "八字",
+      "八字命盘",
+      "四柱",
+      "综合命理",
+      "格局",
+      "喜用神",
+      "调候",
+      "未知时辰",
+      "无需生时",
+      "三柱",
+      "三垣",
+      "胎息",
+      "十神",
+      "神煞",
+      "空亡",
+      "司令",
+      "bazi",
+      "birth chart",
+      "four pillars",
+      "natal"
+    ],
+    "omit_views": {
+      "calendar_basis": {
+        "paths": [
+          "calendar_context"
+        ],
+        "purpose": "复核出生历法与节气上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "analysis_calendar": {
+        "paths": [
+          "analysis_calendar"
+        ],
+        "purpose": "复核分析日历法与节气上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "patterns": {
+        "paths": [
+          "patterns",
+          "structure_profile.harmony_patterns",
+          "structure_profile.clash_patterns"
+        ],
+        "purpose": "查看三合、半合、拱合、六冲、六害、六破、暗合与天干关系。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "strength_model": {
+        "paths": [
+          "strength_model",
+          "day_master.strength",
+          "day_master.support_share",
+          "day_master.engineering_index",
+          "favorable_elements",
+          "favorable_elements_status",
+          "avoid_elements",
+          "structure_profile.dominant_structure.useful_elements",
+          "structure_profile.dominant_structure.avoid_elements",
+          "structure_profile.useful_elements",
+          "structure_profile.avoid_elements",
+          "structure_profile.neutral_elements",
+          "structure_profile.fuyi_elements",
+          "structure_profile.tiaohou_elements",
+          "structure_profile.tongguan_elements",
+          "structure_profile.useful_ten_gods"
+        ],
+        "purpose": "展开身强弱、格局喜用忌神、调候与通关裁定及工程加权参数。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "shensha": {
+        "paths": [
+          "shensha",
+          "shensha_triggered",
+          "three_origins_shensha"
+        ],
+        "purpose": "查看全部神煞条目、已触发神煞及三垣胎息神煞。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "three_origins": {
+        "paths": [
+          "three_origins",
+          "taixi",
+          "kongwang"
+        ],
+        "purpose": "查看三垣（胎元/命宫/身宫）、胎息与空亡明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "timing_overview": {
+        "paths": [
+          "timing_overview"
+        ],
+        "purpose": "查看当前或指定分析日期的大运、流年、流月、流日、流时运势概略。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "structure_details": {
+        "paths": [
+          "intra_month_duty",
+          "element_seasonal_phase",
+          "day_master.life_stages",
+          "day_master.changsheng_school",
+          "structure_profile.month_pattern",
+          "structure_profile.recognized_structures",
+          "structure_profile.seasonal_climate"
+        ],
+        "purpose": "展开人元司令分野、五行四时旺衰、十二长生及月令/调候明细。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "bazi_compatibility": {
+    "summary": "双人八字合婚与关系分析（支持单方或双方未知时辰三柱合盘）：四柱、喜用互补、年命纳音、鸳鸯合、跨盘干支、双向十神及神煞互照。",
+    "operation_label_zh": "双人八字合盘",
+    "keywords": [
+      "八字合盘",
+      "合盘",
+      "双人八字",
+      "未知时辰",
+      "三柱",
+      "配对",
+      "合婚",
+      "bazi",
+      "compatibility"
+    ],
+    "omit_views": {
+      "calendar_basis": {
+        "paths": [
+          "natal_contexts.*.calendar_context"
+        ],
+        "purpose": "历法与真太阳时",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_details": {
+        "paths": [
+          "natal_contexts.*.day_master"
+        ],
+        "purpose": "日主强弱与长生",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "directional_punishments": {
+        "paths": [
+          "cross_chart_relations.directional_punishments"
+        ],
+        "purpose": "跨盘三刑细节",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "directional_ten_gods": {
+        "paths": [
+          "directional_ten_gods"
+        ],
+        "purpose": "双向十神映射",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "bazi_source_comparison": {
+    "summary": "按字面四柱计算旺衰并核对同柱原典编释，列出差异与未收录；不反推生日。",
+    "operation_label_zh": "原典四柱核对",
+    "keywords": [
+      "八字",
+      "原典核对",
+      "古籍对照",
+      "字面四柱",
+      "旺衰",
+      "三命通会",
+      "渊海子平",
+      "bazi",
+      "source comparison",
+      "reference"
+    ],
+    "omit_views": {}
+  },
+  "bazi_timing": {
+    "summary": "八字时运统一工具：scope=comprehensive|luck_cycles|yearly|monthly|daily|hourly，覆盖大运/流年/流月/流日/流时与时间窗口（支持未知时辰三柱）。",
+    "operation_label_zh": "时运综合分析",
+    "keywords": [
+      "八字",
+      "流年",
+      "大运",
+      "起运",
+      "交运",
+      "童限",
+      "流月",
+      "流日",
+      "流时",
+      "小运",
+      "太岁",
+      "十二节",
+      "未知时辰",
+      "三柱",
+      "bazi",
+      "timing",
+      "luck cycles",
+      "dayun",
+      "liunian",
+      "liuyue",
+      "liuri",
+      "liushi"
+    ],
+    "omit_views": {
+      "interactions": {
+        "paths": [
+          "interaction_analysis"
+        ],
+        "purpose": "展开大运、流年、流月、流日、流时与原局的全量干支交互明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "element_effects": {
+        "paths": [
+          "combined_effects",
+          "dayun.element_effects",
+          "liunian.element_effects",
+          "yearly_timeline.*.element_effects",
+          "monthly_timeline.*.element_effects",
+          "daily_timeline.*.element_effects",
+          "hourly_timeline.*.element_effects"
+        ],
+        "purpose": "展开各时运层及时间轴的五行占比变化细节。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "layer_details": {
+        "paths": [
+          "timing_context",
+          "dayun.timing_context",
+          "dayun.natal_relations",
+          "dayun.shensha",
+          "liuyue.hidden_stems",
+          "liuyue.natal_relations",
+          "liuyue.shensha",
+          "liuri.hidden_stems",
+          "liuri.natal_relations",
+          "liuri.shensha",
+          "liushi.hidden_stems",
+          "liushi.natal_relations",
+          "liushi.shensha",
+          "monthly_timeline.*.solar_term_window"
+        ],
+        "purpose": "展开大运及流月/流日/流时各层的藏干、原局关系与神煞详情。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "birth_time_sensitivity": {
+        "paths": [
+          "birth_time_sensitivity.event_analysis",
+          "birth_time_sensitivity.dayun_event_analysis",
+          "birth_time_sensitivity.dayun_boundary_ranges",
+          "birth_time_sensitivity.sampling_policy"
+        ],
+        "purpose": "展开出生时间敏感性采样策略及跳变事件探针原始轨迹明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "dayun_boundary_ranges": {
+        "paths": [
+          "dayun_boundary_ranges"
+        ],
+        "purpose": "展开未知生时下各步大运起止边界区间。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "calendar_basis": {
+        "paths": [
+          "calendar_context"
+        ],
+        "purpose": "复核同次出生历法与节气上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "analysis_calendar": {
+        "paths": [
+          "analysis_calendar"
+        ],
+        "purpose": "展开分析日历法与节气上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "birth_time_rectification": {
+    "summary": "跨流派确定性生时校对与候选差分：按十二时辰槽位对比多体系结构差异，并计算人生大事确定性应期命中。",
+    "operation_label_zh": "生时校对差分",
+    "keywords": [
+      "生时校对",
+      "生时校正",
+      "校正生时",
+      "定盘",
+      "未知时辰",
+      "时辰差分",
+      "rectification",
+      "birth time",
+      "birth time rectification"
+    ],
+    "omit_views": {
+      "candidates": {
+        "paths": [
+          "candidates"
+        ],
+        "purpose": "展开各候选时辰槽位在所选流派下的完整结构指标。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "event_hits": {
+        "paths": [
+          "event_hits"
+        ],
+        "purpose": "展开候选时辰 × 人生大事的逐事件命中矩阵。",
+        "include_key": null,
+        "is_dynamic": true
+      }
+    }
+  },
+  "canping": {
+    "summary": "邵子参评数：需明确性别，默认卷六日支起数并配子平大运，支持时刻分段查询。",
+    "operation_label_zh": "邵子参评数",
+    "keywords": [
+      "邵子参评数",
+      "参评数",
+      "纳音",
+      "子平大运",
+      "命盘",
+      "流年",
+      "大运",
+      "canping",
+      "yijing",
+      "natal",
+      "timing"
+    ],
+    "omit_views": {
+      "periods": {
+        "paths": [
+          "dayun"
+        ],
+        "purpose": "展开全部大运分段与配运明细。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "annual_series": {
+        "paths": [
+          "liunian_series"
+        ],
+        "purpose": "查看逐岁流年参评数序列（支持 window_start / window_end 区间过滤）。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "timing_policy": {
+        "paths": [
+          "numerology_evidence.birth_clock",
+          "numerology_evidence.pillar_links",
+          "canping_timing.schedule_basis",
+          "canping_timing.solar_year_context"
+        ],
+        "purpose": "复核出生钟面、起月起时链路、配运原句依据与立春年界上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "classical_texts": {
+        "paths": [
+          "benming.verses",
+          "dayun.*.verses",
+          "canping_timing.selected.verses",
+          "numerology_evidence.selected_texts"
+        ],
+        "purpose": "展开邵子参评数本命与流年原典条文对照。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "chinese_zodiac": {
+    "summary": "十二生肖确定性计算：并行输出立春口径与农历正月初一口径生肖及冲突标注，支持值/冲/刑/害/破太岁与双人地支结构关系。",
+    "operation_label_zh": "生肖查询",
+    "keywords": [
+      "生肖",
+      "属相",
+      "十二生肖",
+      "年肖",
+      "立春生肖",
+      "农历生肖",
+      "太岁",
+      "犯太岁",
+      "值太岁",
+      "冲太岁",
+      "生肖配对",
+      "六合",
+      "三合",
+      "六冲",
+      "无需生时",
+      "未知时辰",
+      "chinese zodiac",
+      "zodiac",
+      "taisui",
+      "compatibility"
+    ],
+    "omit_views": {}
+  },
+  "cross_tradition_compatibility": {
+    "summary": "跨流派双人关系桥接（多体系合盘 + 心理测量对比）：输出各体系配对事实与结构化索引（无主观评分）。",
+    "operation_label_zh": "跨体系双人关系",
+    "keywords": [
+      "跨体系",
+      "跨流派",
+      "关系索引",
+      "双人合盘",
+      "心理对比",
+      "compatibility",
+      "cross_tradition"
+    ],
+    "omit_views": {}
+  },
+  "cross_tradition_profile": {
+    "summary": "跨流派主体画像桥接（多体系命盘 + 心理测量与生命事件）：输出各体系事实坐标与结构化索引。",
+    "operation_label_zh": "跨体系主体画像",
+    "keywords": [
+      "跨体系",
+      "跨流派",
+      "主体画像",
+      "综合档案",
+      "心理测量",
+      "profile",
+      "cross_tradition"
+    ],
+    "omit_views": {}
+  },
+  "cross_tradition_timeline": {
+    "summary": "跨流派时间轴对齐（多体系最大10年窗）：按统一UTC事件流对齐各体系换运与精准交点，并分层标明缺失前提。",
+    "operation_label_zh": "跨流派时间轴对齐",
+    "keywords": [
+      "跨流派",
+      "时间轴",
+      "大运",
+      "流年",
+      "法达",
+      "达沙",
+      "洞微",
+      "timeline",
+      "cross_tradition"
+    ],
+    "omit_views": {}
+  },
+  "date_window_search": {
+    "summary": "跨流派确定性日期与窗口反查：组合黄历干支/建除/星宿/农历、热带行星宫位/逆行/相位/月相/空亡与Panchanga扫描窗口。",
+    "operation_label_zh": "跨流派择日反查",
+    "keywords": [
+      "择日反查",
+      "择吉",
+      "吉日",
+      "黄道吉日",
+      "水逆",
+      "满月",
+      "月相",
+      "星历反查",
+      "跨流派",
+      "panchanga",
+      "void_of_course",
+      "mercury retrograde",
+      "moon phase",
+      "auspicious date",
+      "date_window_search"
+    ],
+    "omit_views": {}
+  },
+  "enneagram": {
+    "summary": "九型人格45题自编量表：列题项或计算九型原始均值、自模份额、z分数、侧翼(Wing)、三元组(Tritype)与动态箭头。",
+    "operation_label_zh": "九型人格量表",
+    "keywords": [
+      "九型人格",
+      "恩尼格玛",
+      "侧翼",
+      "翼型",
+      "三元组",
+      "腹心脑",
+      "动态箭头",
+      "整合",
+      "解离",
+      "性格",
+      "人格",
+      "心理测量",
+      "量表",
+      "问卷",
+      "无需生辰",
+      "enneagram",
+      "wing",
+      "tritype",
+      "hornevian",
+      "harmonic",
+      "psychometrics"
+    ],
+    "omit_views": {
+      "tie_candidates": {
+        "paths": [
+          "tritype.tritype_candidates",
+          "candidate_profiles"
+        ],
+        "purpose": "展开并列主导型候选侧翼/箭头档案与完整三元组候选组合（非顺答并列时自动展开；顺答产生 >18 个退化候选时需显式 --include tie_candidates）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "item_breakdown": {
+        "paths": [
+          "item_breakdown"
+        ],
+        "purpose": "展开 45 题逐项原始作答明细。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "face_reading": {
+    "summary": "面相确定性规则计算：百岁流年部位、三停比例、五形/十字面型、十二宫五岳四渎五官与节气四时气色，输出典籍出处与流派分歧。",
+    "operation_label_zh": "面相规则计算",
+    "keywords": [
+      "面相",
+      "相面",
+      "相学",
+      "麻衣神相",
+      "神相全编",
+      "柳庄相法",
+      "三停",
+      "十二宫",
+      "十三部位",
+      "流年部位",
+      "五岳",
+      "四渎",
+      "五官",
+      "气色",
+      "五形格局",
+      "physiognomy",
+      "face_reading",
+      "face reading"
+    ],
+    "omit_views": {
+      "classical_citations": {
+        "paths": [
+          "classical_citations"
+        ],
+        "purpose": "展开各规则命中的典籍原文歌诀与版本出处。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "reference_tables": {
+        "paths": [
+          "reference_tables"
+        ],
+        "purpose": "展开十三部位、十二宫、五岳四渎五官完整参照表。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "fengshui_assess": {
+    "summary": "家居风水多层合参工具（八宅/金锁/玄空/年/月/日/时紫白四层叠盘）。",
+    "operation_label_zh": "风水布局评估",
+    "keywords": [
+      "风水",
+      "风水评估",
+      "阳宅",
+      "家居风水",
+      "多层合参",
+      "八宅",
+      "金锁",
+      "玄空",
+      "紫白飞星",
+      "朝向",
+      "方位",
+      "布局",
+      "罗盘",
+      "无需生时",
+      "fengshui",
+      "assessment",
+      "layout",
+      "house"
+    ],
+    "omit_views": {
+      "layout_details": {
+        "paths": [
+          "layout_analysis.element_relationships"
+        ],
+        "purpose": "五行生克关系与布局细节推导明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "bazhai_details": {
+        "paths": [
+          "layers.bazhai.house.sitting_bearing",
+          "layers.bazhai.house.sectors",
+          "layers.bazhai.house_candidates.*.sectors",
+          "layers.bazhai.occupants.*.time_context.timing",
+          "layers.bazhai.occupants.*.candidates.*.sectors",
+          "layers.bazhai.placement_findings",
+          "layers.bazhai.yangzhai_sanyao"
+        ],
+        "purpose": "八宅宅盘八方星宫、住户命卦盘、摆位明细与阳宅三要。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "jinsuo_details": {
+        "paths": [
+          "layers.jinsuo.twenty_four_mountains",
+          "layers.jinsuo.feature_findings",
+          "layers.jinsuo.preferences"
+        ],
+        "purpose": "金锁玉关二十四山偏好表、八方砂水偏好与逐项特征判定。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "annual_stars_details": {
+        "paths": [
+          "layers.annual_stars.time_context.timing",
+          "layers.annual_stars.palaces",
+          "layers.annual_stars.flight_path"
+        ],
+        "purpose": "流年九宫紫白盘面、飞星轨迹与立春交节时刻。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "monthly_stars_details": {
+        "paths": [
+          "layers.monthly_stars.time_context.timing",
+          "layers.monthly_stars.palaces",
+          "layers.monthly_stars.flight_path",
+          "layers.monthly_stars.daily_stars.palaces",
+          "layers.monthly_stars.hourly_stars.palaces"
+        ],
+        "purpose": "流月、日、时九宫紫白盘面与交节时刻详情。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_candidates": {
+        "paths": [
+          "layers.xuankong_natal.period_context.timing",
+          "layers.xuankong_natal.candidates.*.flight_details"
+        ],
+        "purpose": "展开玄空宅盘各候选盘的定运时点与飞星轨迹明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_patterns": {
+        "paths": [
+          "layers.xuankong_natal.candidates.*.structure.classical_patterns",
+          "layers.xuankong_natal.candidates.*.structure.combination_of_ten"
+        ],
+        "purpose": "展开玄空宅盘各候选盘的古典格局与合十对照。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_interpretation": {
+        "paths": [
+          "layers.xuankong_natal.interpretation.candidates.*.palaces"
+        ],
+        "purpose": "展开玄空有限解释中各候选盘的九宫当令明细。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "fengshui_directions": {
+    "summary": "后天八卦方位、空亡兼向细分；可选 WMM2025/IGRF-14(1900-2030) 地磁换算候选。",
+    "operation_label_zh": "风水方位",
+    "keywords": [
+      "风水",
+      "方位",
+      "罗盘",
+      "二十四山",
+      "后天八卦",
+      "空亡",
+      "兼向",
+      "地磁偏角",
+      "朝向",
+      "布局",
+      "无需生时",
+      "fengshui",
+      "directions",
+      "compass",
+      "house"
+    ],
+    "omit_views": {}
+  },
+  "fengshui_flying_stars": {
+    "summary": "九宫飞星与玄空统一入口：scope='annual'（流年飞星及岁煞）、scope='monthly'（十二节流月与日/时紫白）或 scope='house_chart'（中州派玄空运山向宅盘与正副城门）。",
+    "operation_label_zh": "飞星风水",
+    "keywords": [
+      "风水",
+      "流年飞星",
+      "流月飞星",
+      "紫白飞星",
+      "九宫飞星",
+      "玄空",
+      "玄空飞星",
+      "玄空宅盘",
+      "中州派",
+      "阳宅",
+      "山向",
+      "九运",
+      "城门",
+      "日紫白",
+      "时紫白",
+      "太岁",
+      "岁破",
+      "三煞",
+      "五黄",
+      "二黑",
+      "流年",
+      "朝向",
+      "方位",
+      "布局",
+      "罗盘",
+      "无需生时",
+      "fengshui",
+      "annual stars",
+      "monthly stars",
+      "xuankong",
+      "flying stars",
+      "house",
+      "timing"
+    ],
+    "omit_views": {
+      "annual_stars_details": {
+        "paths": [
+          "layers.annual_stars.time_context.timing",
+          "layers.annual_stars.flight_path"
+        ],
+        "purpose": "年飞星入中顺飞轨迹与立春交节时刻详情。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "monthly_stars_details": {
+        "paths": [
+          "layers.monthly_stars.time_context.timing",
+          "layers.monthly_stars.flight_path"
+        ],
+        "purpose": "月紫白飞星轨迹与十二节交节时刻详情。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "daily_hourly_palaces": {
+        "paths": [
+          "layers.monthly_stars.daily_stars.palaces",
+          "layers.monthly_stars.hourly_stars.palaces"
+        ],
+        "purpose": "日紫白与时紫白九宫完整飞星盘面。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_candidates": {
+        "paths": [
+          "layers.xuankong_natal.period_context.timing",
+          "layers.xuankong_natal.candidates.*.flight_details"
+        ],
+        "purpose": "展开玄空宅盘各候选盘的定运时点与飞星轨迹明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_patterns": {
+        "paths": [
+          "layers.xuankong_natal.candidates.*.structure.classical_patterns",
+          "layers.xuankong_natal.candidates.*.structure.combination_of_ten"
+        ],
+        "purpose": "展开玄空宅盘各候选盘的古典格局与合十对照。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_interpretation": {
+        "paths": [
+          "layers.xuankong_natal.interpretation.candidates.*.palaces"
+        ],
+        "purpose": "展开玄空有限解释中各候选盘的九宫当令明细。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "fengshui_minggua": {
+    "summary": "住户命卦及个人八方关系。",
+    "operation_label_zh": "风水命卦",
+    "keywords": [
+      "风水",
+      "命卦",
+      "东四命",
+      "西四命",
+      "个人八方",
+      "未知时辰",
+      "无需生时",
+      "朝向",
+      "方位",
+      "布局",
+      "罗盘",
+      "fengshui",
+      "minggua",
+      "house"
+    ],
+    "omit_views": {
+      "time_context": {
+        "paths": [
+          "layers.minggua.time_context.timing"
+        ],
+        "purpose": "出生换年历法与节气边界时序依据。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "fengshui_school_analysis": {
+    "summary": "阳宅单派分析统一入口：school='bazhai'（八宅坐山宅盘、逐人命卦与阳宅三要）或 school='jinsuo'（金锁玉关二十四山砂水偏好与环境特征判定）。",
+    "operation_label_zh": "八宅/金锁风水",
+    "keywords": [
+      "风水",
+      "八宅",
+      "金锁玉关",
+      "金锁",
+      "二十四山",
+      "砂水",
+      "阳宅",
+      "坐山",
+      "游年",
+      "阳宅三要",
+      "门主灶",
+      "东四宅",
+      "西四宅",
+      "朝向",
+      "方位",
+      "布局",
+      "罗盘",
+      "无需生时",
+      "fengshui",
+      "bazhai",
+      "jinsuo",
+      "house"
+    ],
+    "omit_views": {
+      "house_details": {
+        "paths": [
+          "layers.bazhai.house.sitting_bearing"
+        ],
+        "purpose": "宅坐山方位角细分与兼向详情。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "occupant_sectors": {
+        "paths": [
+          "layers.bazhai.occupants.*.time_context.timing",
+          "layers.bazhai.occupants.*.candidates.*.sectors"
+        ],
+        "purpose": "各住户命卦换年时序与候选八方星宫生克详情。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "twenty_four_mountains": {
+        "paths": [
+          "layers.jinsuo.twenty_four_mountains"
+        ],
+        "purpose": "金锁玉关二十四山砂水偏好完整对照表。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "four_gua_combination": {
+    "summary": "统摄四卦组合：按实际给定的 taiyin/taiyang/shaoyang/shaoyin 组合左右卦、潜藏与亲和；不实现蓍草十八变或大衍随机起卦，固定默认不是用户起卦。",
+    "operation_label_zh": "统摄法",
+    "keywords": [
+      "统摄法",
+      "四卦组合",
+      "周易",
+      "易经",
+      "卦象推演",
+      "无需生辰",
+      "tongshefa",
+      "yijing",
+      "hexagram"
+    ],
+    "omit_views": {}
+  },
+  "gua_lookup": {
+    "summary": "卦象查询：按八卦或六十四卦名、卦码批量查结构，六十四卦附《周易》经文与出处。",
+    "operation_label_zh": "卦象查询",
+    "keywords": [
+      "卦象查询",
+      "周易",
+      "八卦",
+      "六十四卦",
+      "卦辞",
+      "象辞",
+      "经文",
+      "易经",
+      "gua",
+      "hexagram",
+      "yijing",
+      "reference"
+    ],
+    "omit_views": {}
+  },
+  "guolao_chart": {
+    "summary": "果老研究盘：七政四余坐标、赤经宿界、宫度主、命度身宫、十干化曜、神煞与洞微大限。",
+    "operation_label_zh": "果老星宗盘",
+    "keywords": [
+      "果老星宗",
+      "七政四余",
+      "二十八宿",
+      "赤经宿度",
+      "洞微大限",
+      "命度",
+      "身宫",
+      "十干化曜",
+      "命盘",
+      "guolao",
+      "qizheng siyu",
+      "natal",
+      "timing"
+    ],
+    "omit_views": {
+      "dongwei": {
+        "paths": [
+          "dongwei_daxian.periods"
+        ],
+        "purpose": "展开 100.5 年（百年零六月）洞微百六限起限童限与十二宫限段明细。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "reference_chart": {
+        "paths": [
+          "planets",
+          "houses",
+          "angles",
+          "chart_profile"
+        ],
+        "purpose": "展开参考西方黄道宫位、四角与行星坐标（非果老功能宫）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "palaces_and_mansions": {
+        "paths": [
+          "palaces",
+          "planetary_mansions",
+          "mansion_boundaries",
+          "si_yu_sign_index",
+          "god_sign_index"
+        ],
+        "purpose": "展开十二功能宫、二十八宿赤经宿界与四余/神煞宫位索引。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "body_coordinates": {
+        "paths": [
+          "bodies.*.latitude",
+          "bodies.*.longitude_speed",
+          "bodies.*.right_ascension",
+          "bodies.*.declination",
+          "bodies.*.mansion.right_ascension",
+          "bodies.*.mansion.longitude",
+          "bodies.*.mansion.coordinate",
+          "bodies.*.mansion.degree_in_mansion",
+          "bodies.*.mansion.mansion_width",
+          "bodies.*.mansion.boundary_distance",
+          "bodies.*.mansion.determinative_star",
+          "bodies.*.mansion.coordinate_unit",
+          "bodies.*.mansion.placement_basis"
+        ],
+        "purpose": "展开七政四余赤道/黄道精细坐标与宿度距星依据。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "timing_details": {
+        "paths": [
+          "timing.transit_bodies",
+          "timing.mansion_boundaries",
+          "timing.profile",
+          "timing.small_limit.method",
+          "timing.small_limit.year_boundary_basis"
+        ],
+        "purpose": "展开流年行运星体、宿界与小限起法细节。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "derivation_basis": {
+        "paths": [
+          "profile",
+          "god_positions.branches",
+          "god_positions.aliases",
+          "life_palace.mansion",
+          "life_palace.birth_clock",
+          "life_palace.clock_basis",
+          "life_palace.method",
+          "life_palace.sun_palace_basis",
+          "life_palace.seasonal_anchor_policy",
+          "body_palace.mansion",
+          "body_palace.basis"
+        ],
+        "purpose": "复核命宫/身宫起法依据、神煞分支与配置档案。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "hellenistic_timing": {
+    "summary": "古典/希腊主星分期统一入口：profection（年小限）、zodiacal_releasing（黄道释放）、firdaria（法达星限）或 decennials（十年星限）。",
+    "operation_label_zh": "希腊分期",
+    "keywords": [
+      "小限",
+      "年小限",
+      "黄道释放",
+      "法达",
+      "法达星限",
+      "十年星限",
+      "福点",
+      "精神点",
+      "古典占星",
+      "希腊占星",
+      "西占",
+      "推运",
+      "profection",
+      "profections",
+      "zodiacal releasing",
+      "zodiacal_releasing",
+      "firdaria",
+      "decennials",
+      "timing"
+    ],
+    "omit_views": {
+      "timeline": {
+        "paths": [
+          "timeline"
+        ],
+        "purpose": "展开法达或十年星限完整时间线。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "sublevels": {
+        "paths": [
+          "current_level_1.sublevel",
+          "current_level_2.sublevel",
+          "current_level_3.sublevel"
+        ],
+        "purpose": "展开十年星限当前层级子运。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "level_1_timeline": {
+        "paths": [
+          "*.level_1_timeline"
+        ],
+        "purpose": "展开黄道释放 L1 大运时间线。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "level_2_timeline": {
+        "paths": [
+          "*.level_2_timeline"
+        ],
+        "purpose": "展开黄道释放 L2 次运时间线。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "level_3_timeline": {
+        "paths": [
+          "*.level_3_timeline"
+        ],
+        "purpose": "展开黄道释放 L3 子运时间线。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "level_4_timeline": {
+        "paths": [
+          "*.level_4_timeline"
+        ],
+        "purpose": "展开黄道释放 L4 细运时间线。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "peak_signs": {
+        "paths": [
+          "*.peak_signs"
+        ],
+        "purpose": "展开福点角宫高峰星座。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_reference": {
+        "paths": [
+          "natal_reference"
+        ],
+        "purpose": "对照本命参照盘与四轴/行星坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "heluo": {
+    "summary": "河洛理数：须明确性别，生成天地数、元堂、先后天卦、大限与流年月日卦序。",
+    "operation_label_zh": "河洛理数",
+    "keywords": [
+      "河洛理数",
+      "河洛",
+      "先天卦",
+      "后天卦",
+      "元堂",
+      "大限",
+      "流年",
+      "命盘",
+      "heluo",
+      "yijing",
+      "natal",
+      "timing"
+    ],
+    "omit_views": {
+      "periods": {
+        "paths": [
+          "dayun"
+        ],
+        "purpose": "展开河洛先后天大限全量序列。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "annual_timeline": {
+        "paths": [
+          "heluo_timing.annual_rows"
+        ],
+        "purpose": "查看逐年流年卦序（支持 window_start / window_end 区间过滤）。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "najia": {
+        "paths": [
+          "judge.najia",
+          "judge.line_conditions"
+        ],
+        "purpose": "展开河洛纳甲配干支与逐爻条件明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "body_relations": {
+        "paths": [
+          "judge.month_affinity",
+          "judge.nayin_relation",
+          "judge.de_ti",
+          "judge.qi_phases",
+          "judge.seasonal_numbers",
+          "judge.body_structure",
+          "judge.de_sheng",
+          "judge.de_time"
+        ],
+        "purpose": "展开卦属月、纳音、得体得生得时与气数节候评判明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "calendar_basis": {
+        "paths": [
+          "numerology_evidence.birth_clock",
+          "numerology_evidence.pillar_links",
+          "solar_term.boundary_context",
+          "jiehou_evidence"
+        ],
+        "purpose": "复核出生钟时、起月起时链路与节候边界证据。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "classical_texts": {
+        "paths": [
+          "heluo_timing.selected_texts",
+          "numerology_evidence.selected_texts"
+        ],
+        "purpose": "展开河洛卦爻评注与《周易》经文对照。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "human_design": {
+    "summary": "人类图：88°双时刻、26激活、通道与类型权威；支持未知生时全天不变性评估与双人合盘。",
+    "operation_label_zh": "人类图",
+    "keywords": [
+      "人类图",
+      "human design",
+      "88度设计时刻",
+      "bodygraph",
+      "类型",
+      "人生角色",
+      "内在权威",
+      "通道",
+      "闸门",
+      "定义中心",
+      "合盘",
+      "compatibility"
+    ],
+    "omit_views": {
+      "activations": {
+        "paths": [
+          "activations"
+        ],
+        "purpose": "展开人格与设计共 26 项星体闸门、爻、色、调、基激活明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "depth_evidence": {
+        "paths": [
+          "depth_evidence.line_fixings",
+          "variables.personality_colors"
+        ],
+        "purpose": "展开耀升/落陷定爻依据与人格四箭头色阶明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "bodygraph_details": {
+        "paths": [
+          "bodygraph.gate_sources",
+          "bodygraph.circuitry.circuits",
+          "definition_bridging"
+        ],
+        "purpose": "展开闸门来源、回路归属与定义桥接闸门详情。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "design_and_time": {
+        "paths": [
+          "time_scales",
+          "design_solver"
+        ],
+        "purpose": "复核88°设计时刻求解器与力学时/世界时标度回执。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "birth_time_sensitivity": {
+        "paths": [
+          "birth_time_sensitivity.activation_variants"
+        ],
+        "purpose": "展开出生时间不确定窗口内的激活变体明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "cycle_context": {
+        "paths": [
+          "cycle_context"
+        ],
+        "purpose": "展开流年/土星回归/天王星对冲等周期参考上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "transit_activations": {
+        "paths": [
+          "transit_overlay.transit_activations"
+        ],
+        "purpose": "展开流日星象叠加激活明细。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "composite_bodygraph": {
+        "paths": [
+          "composite.composite_bodygraph"
+        ],
+        "purpose": "展开双人合盘完整人体图通道与中心细节。",
+        "include_key": null,
+        "is_dynamic": true
+      }
+    }
+  },
+  "ipip_big_five": {
+    "summary": "IPIP 50题大五人格量表（Goldberg 1992）：列题项或按1–5分确定性正反向计分，返回原始维度得分。",
+    "operation_label_zh": "IPIP大五人格量表",
+    "keywords": [
+      "性格",
+      "人格",
+      "大五人格",
+      "心理测量",
+      "自我评估",
+      "量表",
+      "问卷",
+      "五因子",
+      "外向性",
+      "尽责性",
+      "情绪稳定性",
+      "开放性",
+      "宜人性",
+      "无需生辰",
+      "personality",
+      "big five",
+      "ipip",
+      "psychometrics",
+      "assessment"
+    ],
+    "omit_views": {
+      "item_breakdown": {
+        "paths": [
+          "item_breakdown"
+        ],
+        "purpose": "展开 50 题逐项原始作答与正反向折算明细。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "jinkou": {
+    "summary": "金口诀：按日干、月将、占时与地分起四位，含五动三动、六十四课钤及本命另课。",
+    "operation_label_zh": "金口诀",
+    "keywords": [
+      "金口诀",
+      "大六壬金口诀",
+      "四位",
+      "占卜",
+      "择时",
+      "无需生辰",
+      "jinkou",
+      "divination"
+    ],
+    "omit_views": {
+      "interactions": {
+        "paths": [
+          "qi_evidence",
+          "position_interactions",
+          "branch_breaks",
+          "stem_relations",
+          "combinations",
+          "relations",
+          "branch_stars",
+          "internal_strength.relations",
+          "overview.power_basis"
+        ],
+        "purpose": "展开四位旺相气势、干支合冲刑破、神煞与旺衰依据。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "patterns": {
+        "paths": [
+          "patterns.evaluations",
+          "definition_evidence"
+        ],
+        "purpose": "展开六十四课钤判定依据与条文出处。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_courses": {
+        "paths": [
+          "natal_course.course",
+          "year_fate.course"
+        ],
+        "purpose": "展开本命与行年另起四位课盘明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "calendar_basis": {
+        "paths": [
+          "calendar_context"
+        ],
+        "purpose": "复核金口诀起课历法上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "jungian_type": {
+    "summary": "荣格心理类型32题双极量表（I人/E人及四维16型）：列题项或计算四维连续极性分、四字母类型、气质型与Grant八维认知功能栈。",
+    "operation_label_zh": "荣格心理类型量表",
+    "keywords": [
+      "I人",
+      "E人",
+      "i人e人",
+      "16型人格",
+      "mbti",
+      "荣格心理类型",
+      "荣格八维",
+      "认知功能",
+      "外倾",
+      "内倾",
+      "直觉",
+      "实感",
+      "性格",
+      "人格",
+      "心理测量",
+      "量表",
+      "问卷",
+      "无需生辰",
+      "jungian",
+      "introversion",
+      "extraversion",
+      "cognitive functions",
+      "temperament",
+      "psychometrics"
+    ],
+    "omit_views": {
+      "engineering_indices": {
+        "paths": [
+          "engineering_indices"
+        ],
+        "purpose": "展开未常模标定的工程清晰度分级（clarity_bands）与切分规则。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "item_breakdown": {
+        "paths": [
+          "item_breakdown"
+        ],
+        "purpose": "展开 32 题双极逐项原始作答与正反向折算明细。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "liuren": {
+    "summary": "大六壬统一工具：mode=chart（四课、九宗门三传、天将与细课名）或 mode=yearly_timing（男女行年与流年课）。",
+    "operation_label_zh": "大六壬",
+    "keywords": [
+      "大六壬",
+      "六壬",
+      "四课",
+      "三传",
+      "天将",
+      "行年",
+      "流年",
+      "大势",
+      "占卜",
+      "择时",
+      "未知时辰",
+      "无需生辰",
+      "liuren",
+      "divination",
+      "timing"
+    ],
+    "omit_views": {
+      "board": {
+        "paths": [
+          "twelve_board",
+          "life_stages",
+          "auxiliary_stars",
+          "month_building_element",
+          "liuren.twelve_board",
+          "liuren.life_stages",
+          "liuren.auxiliary_stars",
+          "liuren.month_building_element"
+        ],
+        "purpose": "展开六壬十二神盘、十二长生、神煞与月建五行。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "relations": {
+        "paths": [
+          "transmission_relations",
+          "transmission_progression",
+          "branch_relations",
+          "emptiness_evidence",
+          "god_yin",
+          "seasonal_evidence",
+          "day_placement_patterns",
+          "cross_harmony",
+          "liuren.transmission_relations",
+          "liuren.transmission_progression",
+          "liuren.branch_relations",
+          "liuren.emptiness_evidence",
+          "liuren.god_yin",
+          "liuren.seasonal_evidence",
+          "liuren.day_placement_patterns",
+          "liuren.cross_harmony"
+        ],
+        "purpose": "展开三传生克递进、支神合冲刑害、空亡、阴神与季候旺相证据。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "calendar_basis": {
+        "paths": [
+          "calendar_context"
+        ],
+        "purpose": "复核起课历法上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "liuyao": {
+    "summary": "六爻纳甲：支持摇钱(coin/coins/seed)、已有卦码(gua_code/lines)或时间起卦；可指定用神与日级候选。",
+    "operation_label_zh": "六爻",
+    "keywords": [
+      "六爻",
+      "纳甲",
+      "摇钱起卦",
+      "铜钱卦",
+      "用神",
+      "应期",
+      "占卜",
+      "择时",
+      "无需生辰",
+      "liuyao",
+      "yijing",
+      "divination"
+    ],
+    "omit_views": {
+      "line_diagnostics": {
+        "paths": [
+          "liuyao_evidence.lines",
+          "liuyao_evidence.fanfu",
+          "liuyao_evidence.hidden_spirits",
+          "liuyao_evidence.three_harmony"
+        ],
+        "purpose": "展开六爻逐爻证据、反吟伏吟、伏神与三合局详情。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "timing_candidates": {
+        "paths": [
+          "liuyao_evidence.timing_candidates"
+        ],
+        "purpose": "展开应期日级候选时间窗口。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "classical_and_calendar": {
+        "paths": [
+          "descriptions",
+          "calendar_context",
+          "current_hexagram.classical",
+          "changed_hexagram.classical",
+          "liuyao_evidence.moving_text"
+        ],
+        "purpose": "查看本变卦《周易》卦辞、象曰、动爻爻辞及起卦历法上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "lunar_calendar_time": {
+    "summary": "由公历日期与时刻换算农历、节气及干支上下文。",
+    "operation_label_zh": "农历时间",
+    "keywords": [
+      "农历",
+      "阴历",
+      "公历转农历",
+      "干支历",
+      "节气",
+      "月相",
+      "满月",
+      "历法换算",
+      "lunar",
+      "nongli",
+      "moon phase",
+      "calendar",
+      "reference"
+    ],
+    "omit_views": {
+      "calendar_basis": {
+        "paths": [
+          "calendar_context"
+        ],
+        "purpose": "复核同次出生历法与节气上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "meihua": {
+        "paths": [
+          "lunar_calendar.meihua"
+        ],
+        "purpose": "展开同次农历时间关联的梅花数理信息。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "lunar_to_solar": {
+    "summary": "由农历年月日换算公历日期（1899–2100），闰月未指定且当年存在对应闰月时返回双候选。",
+    "operation_label_zh": "农历转公历",
+    "keywords": [
+      "农历转公历",
+      "阴历转阳历",
+      "闰月",
+      "历法换算",
+      "lunar",
+      "solar",
+      "calendar"
+    ],
+    "omit_views": {}
+  },
+  "mayan_calendar": {
+    "summary": "玛雅历法确定性计算（Dreamspell 13月亮历星系印记 + 古典玛雅长历法/卓尔金/哈布历 GMT 584283）：输出Kin、调性、图腾、五维力量神谕、波符、城堡、52个GAP门户、流年太阳回归与双人合盘。",
+    "operation_label_zh": "玛雅历",
+    "keywords": [
+      "玛雅历",
+      "玛雅图腾",
+      "卓尔金历",
+      "十三月亮历",
+      "星系印记",
+      "调性",
+      "波符",
+      "城堡",
+      "五维力量",
+      "神谕",
+      "长历法",
+      "哈布历",
+      "太阳回归",
+      "合盘",
+      "无需生时",
+      "未知时辰",
+      "mayan",
+      "dreamspell",
+      "tzolkin",
+      "haab",
+      "long count",
+      "kin",
+      "galactic signature",
+      "13 moon",
+      "wavespell",
+      "oracle"
+    ],
+    "omit_views": {
+      "destiny_cycle": {
+        "paths": [
+          "destiny_cycle_52_years"
+        ],
+        "purpose": "展开52年玛雅太阳回归流年表（destiny_cycle_52_years）。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "meihua": {
+    "summary": "梅花易数统一工具：mode=time（按公历时刻起卦）或 mode=explicit（物数/声音/笔画/已有卦码起卦）。",
+    "operation_label_zh": "梅花易数",
+    "keywords": [
+      "梅花易数",
+      "梅花起卦",
+      "时间起卦",
+      "显式起卦",
+      "物数起卦",
+      "字数起卦",
+      "体用生克",
+      "占卜",
+      "择时",
+      "无需生辰",
+      "meihua",
+      "yijing",
+      "divination"
+    ],
+    "omit_views": {
+      "classical": {
+        "paths": [
+          "base_hexagram.classical",
+          "changed_hexagram.classical",
+          "interpretation.classical_text_reference"
+        ],
+        "purpose": "查看本卦与变卦《周易》经文及实际动爻原文参照。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "line_oracles": {
+        "paths": [
+          "interpretation.line_oracles",
+          "interpretation.moving_line_oracle",
+          "interpretation.traditional_stage_readings",
+          "interpretation.casting_readings"
+        ],
+        "purpose": "查看各爻假想变卦、阶段体用说明与计数变体明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "calendar_basis": {
+        "paths": [
+          "calendar_context"
+        ],
+        "purpose": "复核起卦历法上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "numerology": {
+    "summary": "西方生命灵数与生命密码：毕达哥拉斯/迦勒底灵数（主命数、天赋数、九宫格与连线、五层倒三角生命密码、高峰/挑战/生命周期）、姓名数字、个人流年流月流日及双人合盘。",
+    "operation_label_zh": "生命灵数",
+    "keywords": [
+      "生命灵数",
+      "生命密码",
+      "主命数",
+      "天赋数",
+      "九宫格",
+      "毕达哥拉斯",
+      "迦勒底",
+      "姓名灵数",
+      "流年数",
+      "高峰期",
+      "挑战数",
+      "合盘",
+      "无需生时",
+      "numerology",
+      "life path",
+      "pythagorean",
+      "chaldean",
+      "life code",
+      "natal grid",
+      "compatibility"
+    ],
+    "omit_views": {
+      "letter_breakdown": {
+        "paths": [
+          "name_profile.letter_breakdown",
+          "compatibility.person2_name_profile.letter_breakdown"
+        ],
+        "purpose": "展开姓名逐字母转换值与元音/辅音判定明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "lifespan_cycles": {
+        "paths": [
+          "lifespan_cycles",
+          "compatibility.person2_core.lifespan_cycles"
+        ],
+        "purpose": "展开四期高峰、四期挑战与三大生命周期的精确起止年龄边界。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "palm_reading": {
+    "summary": "手相确定性规则计算：中西手型（四元素/五行/七型）、掌中八卦九丘对照、三才纹与复合纹、流年定年锚点及十指斗箕，附来源与流派分歧。",
+    "operation_label_zh": "手相规则计算",
+    "keywords": [
+      "手相",
+      "掌纹",
+      "看手相",
+      "掌中八卦",
+      "掌丘",
+      "断掌",
+      "川字掌",
+      "生命线",
+      "智慧线",
+      "感情线",
+      "事业线",
+      "斗箕",
+      "指纹",
+      "palmistry",
+      "chiromancy",
+      "palm_reading",
+      "palm reading"
+    ],
+    "omit_views": {
+      "classical_citations": {
+        "paths": [
+          "classical_citations"
+        ],
+        "purpose": "展开中西相掌典籍原文与版本出处。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "reference_tables": {
+        "paths": [
+          "reference_tables"
+        ],
+        "purpose": "展开掌中八卦九宫与西洋九丘完整对照表。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "place_lookup": {
+    "summary": "查询内置地名坐标、时区与行政层级，同名地名返回消歧候选。",
+    "operation_label_zh": "地名坐标查询",
+    "keywords": [
+      "地名查询",
+      "经纬度",
+      "时区",
+      "坐标",
+      "行政区划",
+      "真太阳时",
+      "离线地名",
+      "place",
+      "location",
+      "timezone",
+      "coordinates",
+      "lookup",
+      "reference"
+    ],
+    "omit_views": {}
+  },
+  "primary_directions": {
+    "summary": "西占主限统一入口：mode='table'（主限事件表与前后窗口）或 mode='chart'（主限推进法盘与界主星/希腊签）。",
+    "operation_label_zh": "西占主限",
+    "keywords": [
+      "主限",
+      "主限法",
+      "主限法盘",
+      "赤道主限",
+      "界主星",
+      "希腊签",
+      "古典占星",
+      "西占",
+      "推运",
+      "primary directions",
+      "timing"
+    ],
+    "omit_views": {
+      "timeline": {
+        "paths": [
+          "timeline"
+        ],
+        "purpose": "展开主限法完整时间线。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "windows": {
+        "paths": [
+          "past_window",
+          "future_window"
+        ],
+        "purpose": "展开主限前后窗口事件。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "bounds_overlay": {
+        "paths": [
+          "bounds_overlay",
+          "sign_changes",
+          "directed_lots"
+        ],
+        "purpose": "展开主限推进界主星、换座与推进希腊签。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "coordinates": {
+        "paths": [
+          "coordinate_hits",
+          "coordinate_diagnostics",
+          "coordinate_points",
+          "coordinate_lots",
+          "current_coordinate_points",
+          "current_coordinate_lots",
+          "natal_coordinate_points",
+          "natal_coordinate_lots",
+          "directed_coordinate_points",
+          "directed_coordinate_lots"
+        ],
+        "purpose": "展开主限球面坐标与命中明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "significators": {
+        "paths": [
+          "promissors",
+          "significators"
+        ],
+        "purpose": "展开主限征象星与承诺星清单。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_reference": {
+        "paths": [
+          "natal_reference"
+        ],
+        "purpose": "对照本命参照盘与四轴/行星坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "psychometrics_compare": {
+    "summary": "心理测量双人维度对比（IPIP大五/荣格类型/恋爱能力/九型人格）：逐维分差与结构配对事实。",
+    "operation_label_zh": "心理测量双人对比",
+    "keywords": [
+      "心理对比",
+      "双人量表",
+      "性格差异",
+      "依恋对比",
+      "mbti",
+      "enneagram",
+      "ipip",
+      "compare"
+    ],
+    "omit_views": {}
+  },
+  "qimen": {
+    "summary": "奇门遁甲排盘：计算九宫地盘、天盘、八门、九星、八神、三奇六仪与古典格局。",
+    "operation_label_zh": "奇门遁甲",
+    "keywords": [
+      "奇门遁甲",
+      "奇门",
+      "占卜",
+      "方位",
+      "择时",
+      "无需生辰",
+      "qimen",
+      "divination",
+      "spatial"
+    ],
+    "omit_views": {
+      "hidden_stems": {
+        "paths": [
+          "hidden_stems_palace_map",
+          "ju_decision",
+          "fushi_hexagram"
+        ],
+        "purpose": "展开九宫暗干分布、定局依据与伏使卦象。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "assessment": {
+        "paths": [
+          "assessment"
+        ],
+        "purpose": "展开奇门格局综合评估明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "palace_details": {
+        "paths": [
+          "palaces.*.door_hexagram",
+          "palaces.*.content_palace",
+          "palaces.*.content_trigram",
+          "palaces.*.heaven_origin_trigram",
+          "palaces.*.god_sequence_index"
+        ],
+        "purpose": "展开九宫门卦、寄宫八卦与八神序号扩展明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "calendar_basis": {
+        "paths": [
+          "calendar_context"
+        ],
+        "purpose": "复核奇门起局历法上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "relationship_chart": {
+    "summary": "关系/合盘：比较、影响、组合盘、Davison 变体、Marks 个人盘及组合三限盘。",
+    "operation_label_zh": "关系星盘分析",
+    "keywords": [
+      "合盘",
+      "关系星盘",
+      "比较盘",
+      "组合盘",
+      "组合三限",
+      "组合三限盘",
+      "时空三限",
+      "影响盘",
+      "时空中点盘",
+      "马克思盘",
+      "西占",
+      "synastry",
+      "composite",
+      "composite tertiary",
+      "davison",
+      "marks",
+      "compatibility"
+    ],
+    "omit_views": {
+      "party_charts": {
+        "paths": [
+          "inner_chart",
+          "outer_chart"
+        ],
+        "purpose": "展开双人各自独立本命盘明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "influence_charts": {
+        "paths": [
+          "inner",
+          "outer"
+        ],
+        "purpose": "展开影响盘双方向单方图盘。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "directional_synastry_groups": {
+        "paths": [
+          "in_to_out_aspects",
+          "out_to_in_aspects"
+        ],
+        "purpose": "展开按内/外盘星体分组的双向比较相位明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "midpoints": {
+        "paths": [
+          "in_to_out_midpoint",
+          "out_to_in_midpoint"
+        ],
+        "purpose": "展开比较盘双向中点相位命中。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "antiscia": {
+        "paths": [
+          "in_to_out_antiscia",
+          "out_to_in_antiscia",
+          "in_to_out_contra_antiscia",
+          "out_to_in_contra_antiscia"
+        ],
+        "purpose": "展开比较盘双向映点与反映点命中。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "composite_aspects": {
+        "paths": [
+          "composite_to_inner_aspects",
+          "composite_to_outer_aspects"
+        ],
+        "purpose": "展开组合盘对双方本命的比较相位。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_composite_chart": {
+        "paths": [
+          "natal_composite_chart"
+        ],
+        "purpose": "展开组合三限盘对应的本命组合盘或本命时空盘。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "chart_details": {
+        "paths": [
+          "chart.aspect_evidence",
+          "chart.houses",
+          "chart.aspects",
+          "chart.minor_aspects",
+          "chart.planets.*.dignity",
+          "chart.balance_basis",
+          "chart.chart_profile.aspect_policy"
+        ],
+        "purpose": "展开合盘主盘宫位、相位详表、尊贵与相位策略。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "marks_details": {
+        "paths": [
+          "marks_charts.*.aspect_evidence",
+          "marks_charts.*.houses",
+          "marks_charts.*.aspects",
+          "marks_charts.*.minor_aspects",
+          "marks_charts.*.planets.*.dignity",
+          "marks_charts.*.balance_basis",
+          "marks_charts.*.chart_profile.aspect_policy"
+        ],
+        "purpose": "展开 Marks 个人盘宫位、相位详表、尊贵与相位策略。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "romantic_competence": {
+    "summary": "恋爱能力30题五维评估量表：列题项或计算依恋安全、亲密开放、沟通修复、共情协调、边界自主与二维依恋象限。",
+    "operation_label_zh": "恋爱能力五维量表",
+    "keywords": [
+      "恋爱能力",
+      "亲密关系",
+      "依恋类型",
+      "依恋安全",
+      "安全型",
+      "焦虑型",
+      "回避型",
+      "恐惧型",
+      "共情能力",
+      "冲突修复",
+      "边界感",
+      "情感评估",
+      "心理测量",
+      "量表",
+      "问卷",
+      "无需生辰",
+      "romantic competence",
+      "attachment",
+      "bartholomew horowitz",
+      "intimacy",
+      "relationship",
+      "empathy",
+      "psychometrics"
+    ],
+    "omit_views": {
+      "engineering_indices": {
+        "paths": [
+          "engineering_indices"
+        ],
+        "purpose": "展开未常模标定的工程综合指数（security_index_100、overall_mean 等）与公式。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "item_breakdown": {
+        "paths": [
+          "item_breakdown"
+        ],
+        "purpose": "展开 30 题逐项原始作答与正反向折算明细。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "sanshi_combined_chart": {
+    "summary": "三式合参：同盘排太乙、六壬与奇门并列五将星门神对应及异文范围；未作联合胜率或吉凶投票。",
+    "operation_label_zh": "三式合参",
+    "keywords": [
+      "三式合参",
+      "奇门遁甲",
+      "大六壬",
+      "太乙神数",
+      "同盘",
+      "无需生辰",
+      "sanshi",
+      "qimen",
+      "liuren",
+      "taiyi",
+      "divination"
+    ],
+    "omit_views": {
+      "qimen_board": {
+        "paths": [
+          "qimen.palaces",
+          "qimen.assessment",
+          "qimen.structure",
+          "qimen.fushi_hexagram",
+          "qimen.hidden_stems_palace_map",
+          "qimen.ju_decision"
+        ],
+        "purpose": "展开奇门九宫盘、局数依据、结构格局与暗干映射。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "liuren_board": {
+        "paths": [
+          "liuren.twelve_board",
+          "liuren.four_lessons",
+          "liuren.life_stages",
+          "liuren.auxiliary_stars",
+          "liuren.month_building_element",
+          "liuren.transmission_relations",
+          "liuren.branch_relations",
+          "liuren.emptiness_evidence",
+          "liuren.god_yin",
+          "liuren.seasonal_evidence",
+          "liuren.day_placement_patterns",
+          "liuren.cross_harmony",
+          "liuren.transmission_progression",
+          "liuren.classification"
+        ],
+        "purpose": "展开六壬十二神盘、四课、十二长生、神煞与合冲证据。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "taiyi_gates": {
+        "paths": [
+          "taiyi.gates",
+          "taiyi.patterns",
+          "taiyi.condition_assessment",
+          "taiyi.long_cycles",
+          "taiyi.counter_cycles",
+          "taiyi.shiji_derivation",
+          "taiyi.determinate_calculation"
+        ],
+        "purpose": "展开太乙八门、格局周期与时计推演。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "taiyi_palace_marks": {
+        "paths": [
+          "taiyi.palace_marks",
+          "taiyi.center_marks",
+          "taiyi.extra_palace_marks"
+        ],
+        "purpose": "展开太乙十六宫标记、中宫与额外宫位标记。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "synthesis_details": {
+        "paths": [
+          "synthesis.palace_correspondences",
+          "synthesis.noble_source_assessment"
+        ],
+        "purpose": "展开三式十六宫对应关系与贵神异文评估。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "sky_calendar": {
+    "summary": "西占星象日历（纯天象事件流，无需生辰）：按时间排序输出行星换座、逆行顺行停滞、新满月与上下弦、日月食及天象精准相位。",
+    "operation_label_zh": "星象日历",
+    "keywords": [
+      "星象日历",
+      "天象日历",
+      "天象",
+      "水逆",
+      "行星逆行",
+      "顺行",
+      "停滞",
+      "换座",
+      "日食",
+      "月食",
+      "新月",
+      "满月",
+      "月相",
+      "天象相位",
+      "无需生辰",
+      "sky calendar",
+      "ephemeris",
+      "retrograde",
+      "station",
+      "eclipse",
+      "ingress",
+      "lunation",
+      "mundane aspect"
+    ],
+    "omit_views": {}
+  },
+  "solar_term_timeline": {
+    "summary": "节气时间轴分析。",
+    "operation_label_zh": "节气时间轴分析",
+    "keywords": [
+      "八字",
+      "节气时间轴",
+      "二十四节气",
+      "流月",
+      "流日",
+      "换月",
+      "solar terms",
+      "timeline",
+      "timing"
+    ],
+    "omit_views": {
+      "calendar_basis": {
+        "paths": [
+          "calendar_context"
+        ],
+        "purpose": "复核同次出生历法与节气上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "solar_terms": {
+        "paths": [
+          "solar_terms"
+        ],
+        "purpose": "展开目标年份二十四节气完整网格。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "timeline_details": {
+        "paths": [
+          "jieqi_timeline.*.jieqi.timezone",
+          "jieqi_timeline.*.jieqi.date_key",
+          "jieqi_timeline.*.liuyue.stem",
+          "jieqi_timeline.*.liuri.stem",
+          "jieqi_timeline.*.liuri.branch"
+        ],
+        "purpose": "展开节气时间轴各节点的时区日期键及流月流日干支细节。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "analysis_clock": {
+        "paths": [
+          "person_info.time_adjustment"
+        ],
+        "purpose": "核对真太阳时与出生钟时修正明细。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "solar_terms_for_year": {
+    "summary": "指定年份节气时刻表。",
+    "operation_label_zh": "节气年表",
+    "keywords": [
+      "节气",
+      "二十四节气",
+      "节气年表",
+      "交节时刻",
+      "立春",
+      "冬至",
+      "历法",
+      "solar terms",
+      "calendar",
+      "reference"
+    ],
+    "omit_views": {}
+  },
+  "sukuyo_compatibility": {
+    "summary": "宿曜双人相性：农历月日定二十七宿，T1299三九法双向关系；闰月保留候选。",
+    "operation_label_zh": "宿曜合盘",
+    "keywords": [
+      "宿曜",
+      "二十七宿",
+      "三九法",
+      "合盘",
+      "双向相性",
+      "未知时辰",
+      "无需生时",
+      "sukuyo",
+      "compatibility"
+    ],
+    "omit_views": {
+      "calendar": {
+        "paths": [
+          "person1.calendar",
+          "person2.calendar"
+        ],
+        "purpose": "核对双方公历转农历、闰月与本命宿口径。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "palace_reference": {
+        "paths": [
+          "person1.palace_reference",
+          "person2.palace_reference"
+        ],
+        "purpose": "展开双方二十七宿宫位参考。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "suzhan": {
+    "summary": "宿占：按日期定农历二十七宿、七曜与T1299事项条文；提供钟时和经纬度可排星图与现代天文28宿。",
+    "operation_label_zh": "宿占",
+    "keywords": [
+      "宿占",
+      "宿曜",
+      "二十七宿",
+      "七曜",
+      "日宿",
+      "择日",
+      "未知时辰",
+      "无需生时",
+      "suzhan",
+      "sukuyo"
+    ],
+    "omit_views": {
+      "diagram": {
+        "paths": [
+          "chart",
+          "params"
+        ],
+        "purpose": "展开宿占对应时刻的天象星图与星图参数。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "astronomy": {
+        "paths": [
+          "astronomy"
+        ],
+        "purpose": "展开现代天文 28 宿与月相参考坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "activity_and_doctrines": {
+        "paths": [
+          "sukuyo.activity_assessment",
+          "sukuyo.clothing_reference",
+          "sukuyo.directional_travel",
+          "sukuyo.six_palace_reference",
+          "sukuyo.conjunction_doctrine",
+          "sukuyo.special_day_evidence",
+          "sukuyo.lower_methods",
+          "sukuyo.taibai_direction_reference",
+          "sukuyo.lower_mansion_day",
+          "sukuyo.candidate_days.*.activity_assessment",
+          "sukuyo.candidate_days.*.clothing_reference",
+          "sukuyo.candidate_days.*.directional_travel",
+          "sukuyo.candidate_days.*.six_palace_reference",
+          "sukuyo.candidate_days.*.conjunction_doctrine",
+          "sukuyo.candidate_days.*.special_day_evidence",
+          "sukuyo.candidate_days.*.lower_methods",
+          "sukuyo.candidate_days.*.taibai_direction_reference",
+          "sukuyo.candidate_days.*.lower_mansion_day"
+        ],
+        "purpose": "展开T1299事项条文、裁衣条文、出行方位、六宫及宿曜合宿杂法条文。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "calendar_basis": {
+        "paths": [
+          "sukuyo.calendar",
+          "sukuyo.calendar_day",
+          "sukuyo.palace_reference",
+          "sukuyo.candidate_days.*.calendar",
+          "sukuyo.candidate_days.*.calendar_day",
+          "sukuyo.candidate_days.*.palace_reference"
+        ],
+        "purpose": "复核公历转农历、历日候选与二十七宿宫位参考。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "taiyi": {
+    "summary": "太乙神数：年/月/日/时四计，返回二目、主客算、四将与规则路径；日计用金钥匙积日。",
+    "operation_label_zh": "太乙",
+    "keywords": [
+      "太乙",
+      "太乙神数",
+      "年计",
+      "大势",
+      "流年",
+      "行年",
+      "无需生辰",
+      "taiyi",
+      "timing",
+      "divination"
+    ],
+    "omit_views": {
+      "gates_and_patterns": {
+        "paths": [
+          "gates",
+          "patterns",
+          "condition_assessment"
+        ],
+        "purpose": "展开太乙八门、主客格局与攻守条件评估。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "cycles": {
+        "paths": [
+          "long_cycles",
+          "counter_cycles",
+          "shiji_derivation",
+          "determinate_calculation"
+        ],
+        "purpose": "展开积年长周期、反吟伏吟周期与时计推演细节。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "solar_anchors": {
+        "paths": [
+          "solar_anchors"
+        ],
+        "purpose": "复核太乙节气交界锚点时刻。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "calendar_basis": {
+        "paths": [
+          "calendar_context"
+        ],
+        "purpose": "复核太乙历法上下文。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "transit_chart": {
+    "summary": "西占行运盘：单项西占行运。",
+    "operation_label_zh": "西占行运盘",
+    "keywords": [
+      "行运",
+      "行运盘",
+      "流年",
+      "区间扫描",
+      "精确相位",
+      "西占",
+      "推运",
+      "transit",
+      "timing"
+    ],
+    "omit_views": {
+      "transit_reference": {
+        "paths": [
+          "transit_reference"
+        ],
+        "purpose": "展开行运星体全量落点。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_reference": {
+        "paths": [
+          "natal_reference"
+        ],
+        "purpose": "对照本命参照盘与四轴/行星坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "vedic_chart": {
+    "summary": "印占整宫与十六分盘，支持未知生时月宿不变性评估，含 Shadbala、Bhava Bala、Yoga、Arudha 与 Ashtakavarga。",
+    "operation_label_zh": "印度盘",
+    "keywords": [
+      "印占",
+      "印度占星",
+      "吠陀占星",
+      "印度盘",
+      "恒星黄道",
+      "十六分盘",
+      "分盘",
+      "六力",
+      "八分表",
+      "二十七宿",
+      "D9",
+      "D9婚姻盘",
+      "D10",
+      "D10事业盘",
+      "natal",
+      "vedic",
+      "jyotish",
+      "shadbala",
+      "ashtakavarga"
+    ],
+    "omit_views": {
+      "d9": {
+        "paths": [
+          "charts.d9"
+        ],
+        "purpose": "展开九分盘（D9 Navamsha）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "d10": {
+        "paths": [
+          "charts.d10"
+        ],
+        "purpose": "展开十分盘（D10 Dashamsha）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "divisions": {
+        "paths": [
+          "charts.d2",
+          "charts.d3",
+          "charts.d4",
+          "charts.d7",
+          "charts.d9",
+          "charts.d10",
+          "charts.d12",
+          "charts.d16",
+          "charts.d20",
+          "charts.d24",
+          "charts.d27",
+          "charts.d30",
+          "charts.d40",
+          "charts.d45",
+          "charts.d60"
+        ],
+        "purpose": "展开全部已计算分盘（D2–D60）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "houses": {
+        "paths": [
+          "charts.d1.houses",
+          "charts.d1.graha_aspects",
+          "charts.d1.planets.*.dispositor_relationship",
+          "charts.d1.planets.*.physical_state"
+        ],
+        "purpose": "展开 D1 十二宫宫主、行星相位与落点物理/定位星状态。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "strengths": {
+        "paths": [
+          "strengths.sthana_bala",
+          "strengths.dig_bala",
+          "strengths.naisargika_bala",
+          "strengths.drik_bala",
+          "strengths.kala_bala",
+          "strengths.cheshta_bala",
+          "strengths.bhava_bala",
+          "strengths.shadbala_assessment.ishta_kashta"
+        ],
+        "purpose": "展开六力与宫位力（Shadbala / Bhava Bala）明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "ashtakavarga": {
+        "paths": [
+          "ashtakavarga"
+        ],
+        "purpose": "展开八分表（Ashtakavarga 与 Pinda）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "nakshatras": {
+        "paths": [
+          "nakshatras"
+        ],
+        "purpose": "展开全盘星体二十七宿（Nakshatra / Pada）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "bhava_chalit": {
+        "paths": [
+          "bhava_chalit.bhavas",
+          "bhava_chalit.placements"
+        ],
+        "purpose": "展开宫位偏移盘（Bhava Chalit）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "profile": {
+        "paths": [
+          "profile"
+        ],
+        "purpose": "展开印占配置档案与时标细节。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "vedic_compatibility": {
+    "summary": "印度占星八合（Ashtakoota 0–36分）、古典煞星（Nadi/Bhakoot/Manglik）与化解（Parihara）；支持未知生时。",
+    "operation_label_zh": "印占八合配对",
+    "keywords": [
+      "印占合盘",
+      "八合",
+      "ashtakoota",
+      "koota",
+      "manglik",
+      "vedic",
+      "compatibility"
+    ],
+    "omit_views": {}
+  },
+  "vimshottari_dasha": {
+    "summary": "印占 Vimshottari 分期（含 Yogini / Ashtottari / Chara 视图）：2–6层大运子期与出生剩余运。",
+    "operation_label_zh": "印占 Vimshottari 分期",
+    "keywords": [
+      "印占",
+      "印度占星",
+      "vimshottari",
+      "dasha",
+      "yogini",
+      "ashtottari",
+      "chara",
+      "分期",
+      "大运",
+      "vedic",
+      "jyotish",
+      "timing"
+    ],
+    "omit_views": {
+      "timeline": {
+        "paths": [
+          "timeline.*.antardashas"
+        ],
+        "purpose": "展开各大运期下的二级子运（Antardasha）完整时间线。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "subdivisions": {
+        "paths": [
+          "subdivisions.siblings_by_level"
+        ],
+        "purpose": "展开 3–6 层递归运主链的同层九星分期。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "birth_time_sensitivity": {
+        "paths": [
+          "birth_time_sensitivity"
+        ],
+        "purpose": "展开月宿交界与出生时间敏感度摘要。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "yogini": {
+        "paths": [
+          "yogini"
+        ],
+        "purpose": "36年 Yogini Dasha 当前阶段与完整时间线",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "ashtottari": {
+        "paths": [
+          "ashtottari"
+        ],
+        "purpose": "108年 Ashtottari Dasha（含适用性判定与时间线）",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "chara": {
+        "paths": [
+          "chara"
+        ],
+        "purpose": "Jaimini Chara Dasha 星座分期与时间线",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "western_event_chart": {
+    "summary": "西占事件/世俗占星统一入口：event_kind='horary'（卜卦盘）、'election'（择日盘与窗口搜索）或 'mundane_ingress'（二分二至世俗入宫盘）。",
+    "operation_label_zh": "西占事件盘",
+    "keywords": [
+      "卜卦",
+      "卜卦占星",
+      "择日",
+      "择时",
+      "择日占星",
+      "世俗入宫盘",
+      "世俗占星",
+      "春分盘",
+      "二分二至",
+      "节气入宫",
+      "无需生辰",
+      "西占",
+      "horary",
+      "electional",
+      "mundane",
+      "ingress chart",
+      "divination",
+      "timing"
+    ],
+    "omit_views": {
+      "planets": {
+        "paths": [
+          "planets"
+        ],
+        "purpose": "展开卜卦盘或择日候选盘全部星体坐标与状态明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "significators_details": {
+        "paths": [
+          "significators.querent.house_assignment",
+          "significators.querent.house_condition",
+          "significators.querent.essential_condition",
+          "significators.quesited.house_assignment",
+          "significators.quesited.house_condition",
+          "significators.quesited.essential_condition",
+          "significators.moon_co_significator",
+          "fortitudes",
+          "fortune"
+        ],
+        "purpose": "展开问卦/所问象征星宫位与尊贵状态、月亮共征星与福点实力评分。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "perfection_and_lunar": {
+        "paths": [
+          "moon.motion_basis",
+          "perfection.event_history",
+          "perfection.lilly_conditions"
+        ],
+        "purpose": "展开月亮出宫前实测运动轨迹与 Lilly 成事/阻断事件史。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "radicality_details": {
+        "paths": [
+          "analysis_context.radicality_context",
+          "radicality.clauses",
+          "radicality.hour_inputs",
+          "radicality.reported_context"
+        ],
+        "purpose": "展开起盘有效性条款、行星时输入与上下文明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "chart_almuten": {
+        "paths": [
+          "chart_almuten"
+        ],
+        "purpose": "查看全盘三分主星积分 (Almuten Figuris)。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "lunar_motion": {
+        "paths": [
+          "moon.motion_basis"
+        ],
+        "purpose": "查看择日盘月亮出宫前实测接触轨迹。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "marriage_significators": {
+        "paths": [
+          "marriage_significators"
+        ],
+        "purpose": "展开婚嫁择日专项主星评估明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "clock_and_basis": {
+        "paths": [
+          "calendar_conversion",
+          "clock_conversion"
+        ],
+        "purpose": "复核事件历法与钟时换算明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "backend_convention": {
+        "paths": [
+          "backend_convention"
+        ],
+        "purpose": "查看极区/未定上升保留的原始制宫数值参考树。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "western_lifespan_technique": {
+    "summary": "西占全生命周期推运技法（统一参数化入口）：支持行星年龄、三分主星、次限月相、界推运、Balbillus、数字相位、129年系统、行星弧、波斯向运、Huber年龄点、恒星二次推运与赤纬平行推运。",
+    "operation_label_zh": "西占生命周期技法",
+    "keywords": [
+      "生命周期",
+      "古典占星",
+      "推运",
+      "西占",
+      "行星年龄",
+      "三分主星",
+      "月相推运",
+      "界推运",
+      "Balbillus",
+      "129年系统",
+      "数字相位推运",
+      "行星弧",
+      "波斯向运",
+      "年龄推进点",
+      "Huber",
+      "恒星推运",
+      "赤纬推运",
+      "western lifespan",
+      "planetary ages",
+      "triplicity rulers",
+      "lunar phase progressions",
+      "bounds directions",
+      "balbillus periods",
+      "numeric aspect periods",
+      "planetary periods 129",
+      "planetary arc",
+      "persian directions",
+      "age point",
+      "sidereal progressions",
+      "declination progressions",
+      "timing"
+    ],
+    "omit_views": {
+      "natal_reference": {
+        "paths": [
+          "natal_reference"
+        ],
+        "purpose": "对照本命参照盘与四轴/行星坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "phase_ingresses": {
+        "paths": [
+          "phase_ingresses"
+        ],
+        "purpose": "展开 lunar_phase_progressions 全生命周期或窗口期次限月相转换时间轴。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "subperiods": {
+        "paths": [
+          "periods.*.subperiods"
+        ],
+        "purpose": "展开 balbillus_periods 主限下含子限的完整周期链。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "activations": {
+        "paths": [
+          "activations"
+        ],
+        "purpose": "展开 numeric_aspect_periods 120 年数字相位推运逐年激活明细。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "positions": {
+        "paths": [
+          "positions"
+        ],
+        "purpose": "查看 planetary_arc_directions / sidereal_progressions 推进后的全部点位黄经坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "points": {
+        "paths": [
+          "points"
+        ],
+        "purpose": "展开 age_point 年龄推进点逐年宫位与度数轨迹。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "aspects": {
+        "paths": [
+          "aspects"
+        ],
+        "purpose": "查看或展开推运对本命相位列表。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "parallels": {
+        "paths": [
+          "parallels"
+        ],
+        "purpose": "查看 declination_progressions 当前分析日期的赤纬平行与反平行列表。",
+        "include_key": null,
+        "is_dynamic": true
+      }
+    }
+  },
+  "western_progression": {
+    "summary": "西占太阳弧推进、日换年次限盘、日换月三限盘与指定年盘（分析日盘及年、月小限）。",
+    "operation_label_zh": "西占推进法",
+    "keywords": [
+      "太阳弧",
+      "指定年盘",
+      "次限",
+      "三限",
+      "三限盘",
+      "年盘",
+      "西占",
+      "推运",
+      "流年",
+      "solar arc",
+      "secondary progression",
+      "tertiary progression",
+      "chart for year",
+      "timing"
+    ],
+    "omit_views": {
+      "natal_reference": {
+        "paths": [
+          "natal_reference"
+        ],
+        "purpose": "对照本命参照盘与四轴/行星坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "western_return": {
+    "summary": "西占返照/回归统一入口：return_type='solar'（太阳返照）、'lunar'（月亮返照）或 'planetary'（土星/木星/月交点多重回归）。",
+    "operation_label_zh": "西占返照",
+    "keywords": [
+      "太阳返照",
+      "月亮返照",
+      "多重回归",
+      "行星返照",
+      "土星回归",
+      "木星回归",
+      "交点回归",
+      "日返",
+      "月返",
+      "西占",
+      "推运",
+      "流年",
+      "solar return",
+      "solar_return",
+      "lunar return",
+      "lunar_return",
+      "planetary returns",
+      "planetary_return",
+      "timing"
+    ],
+    "omit_views": {
+      "natal_reference": {
+        "paths": [
+          "natal_reference"
+        ],
+        "purpose": "对照本命参照盘与四轴/行星坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "western_specialized_chart": {
+    "summary": "西占专题星盘统一入口：thirteen_sector（13等分扇区盘）、hellenistic（古典希腊盘）、hamburg_midpoint（汉堡22因素中点盘）或 harmonic（调波盘）。",
+    "operation_label_zh": "西占专题星盘",
+    "keywords": [
+      "星盘",
+      "13等分扇区盘",
+      "十三扇区",
+      "希腊盘",
+      "古典占星",
+      "希腊占星",
+      "昼夜盘",
+      "整宫制",
+      "希腊签",
+      "德国盘",
+      "德国中点盘",
+      "汉堡学派",
+      "中点盘",
+      "太阳弧",
+      "调波盘",
+      "调波",
+      "分频",
+      "西占",
+      "thirteen sector",
+      "hellenistic",
+      "hamburg school",
+      "uranian",
+      "midpoint",
+      "harmonic",
+      "natal",
+      "timing"
+    ],
+    "omit_views": {
+      "houses_and_aspects": {
+        "paths": [
+          "houses",
+          "aspects",
+          "aspect_evidence",
+          "planets.*.dignity"
+        ],
+        "purpose": "展开十三扇区盘的十二宫、相位列表与行星尊贵明细。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "minor_aspects": {
+        "paths": [
+          "minor_aspects"
+        ],
+        "purpose": "次要相位列表（30°/45°/72°/135°/144°/150°）",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "classical_summary": {
+        "paths": [
+          "classical"
+        ],
+        "purpose": "展开十三扇区盘的古典尊贵与昼夜主星摘要。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "classical_details": {
+        "paths": [
+          "classical.planets",
+          "classical.ptolemy",
+          "classical.almuten_figuris",
+          "classical.lots",
+          "classical.solar_condition_policy",
+          "classical.orientality_policy",
+          "classical.syzygy",
+          "classical.temperament",
+          "classical_patterns"
+        ],
+        "purpose": "展开古典占星昼夜盘、托勒密法盘、定位星链、希腊签与行星详情。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "fixed_stars": {
+        "paths": [
+          "fixed_stars"
+        ],
+        "purpose": "展开恒星合相明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "planetary_hours": {
+        "paths": [
+          "planetary_hours"
+        ],
+        "purpose": "展开行星日与行星时明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "aspect_evidence": {
+        "paths": [
+          "aspect_evidence",
+          "balance_basis",
+          "chart_profile.aspect_policy"
+        ],
+        "purpose": "展开相位依据、元素统计与相位策略。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "balance_and_policy": {
+        "paths": [
+          "element_balance",
+          "modality_balance",
+          "balance_basis",
+          "chart_profile.aspect_policy"
+        ],
+        "purpose": "展开元素模式分布与相位策略。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "sector_evidence": {
+        "paths": [
+          "planets.*.sector13_evidence"
+        ],
+        "purpose": "展开各星体 13 等分扇区边界与落位依据。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "base_chart": {
+        "paths": [
+          "base_chart.chart_profile",
+          "base_chart.angles",
+          "base_chart.houses",
+          "base_chart.planets"
+        ],
+        "purpose": "展开汉堡中点盘的本命基础星盘（四轴、十二宫与行星位置）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "hamburg_planets": {
+        "paths": [
+          "planets"
+        ],
+        "purpose": "展开汉堡中点盘顶层重复行星坐标。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "midpoints": {
+        "paths": [
+          "midpoints",
+          "midpoint_aspects"
+        ],
+        "purpose": "展开七曜中点列表与中点相位。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "midpoint_axes": {
+        "paths": [
+          "midpoint_analysis.factors",
+          "midpoint_analysis.midpoint_axes"
+        ],
+        "purpose": "展开 22 因素与 231 条完整中点轴明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "dials": {
+        "paths": [
+          "midpoint_analysis.dials",
+          "midpoint_analysis.solar_arc_analysis.dials"
+        ],
+        "purpose": "展开 90°/45°/22.5° 谐波刻度盘明细。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "solar_arc_details": {
+        "paths": [
+          "midpoint_analysis.solar_arc_analysis.directed_factors",
+          "midpoint_analysis.solar_arc_analysis.original_table_1925",
+          "midpoint_analysis.solar_arc_analysis.profile.key_source_comparison",
+          "midpoint_analysis.solar_arc_analysis.daily_meridian",
+          "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry"
+        ],
+        "purpose": "展开真太阳弧推进因素、1925 原表对照、日天顶与混合对几何。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "birth_time_sensitivity": {
+        "paths": [
+          "birth_time_sensitivity.factor_spans",
+          "birth_time_sensitivity.sector_assignments",
+          "birth_time_sensitivity.clock_policy",
+          "birth_time_sensitivity.samples",
+          "midpoint_analysis.birth_time_sensitivity.factor_spans",
+          "midpoint_analysis.birth_time_sensitivity.source_pattern",
+          "midpoint_analysis.birth_time_sensitivity.samples",
+          "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.samples",
+          "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.source_pattern",
+          "midpoint_analysis.comparative_geometry"
+        ],
+        "purpose": "展开出生时间不确定窗口内的因素漂移、采样与比较几何。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "natal_reference": {
+        "paths": [
+          "natal_reference"
+        ],
+        "purpose": "查看调波盘本命参照盘与四轴/行星坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "western_timing": {
+    "summary": "西占时运聚合分析：整合返照、行运、太阳弧、小限与法达等时运技法。",
+    "operation_label_zh": "西占时运",
+    "keywords": [
+      "西占推运",
+      "西占时运",
+      "推运",
+      "流年",
+      "行运",
+      "法达",
+      "返照",
+      "太阳返照",
+      "月亮返照",
+      "太阳弧",
+      "小限",
+      "主限",
+      "黄道释放",
+      "western timing",
+      "timing"
+    ],
+    "omit_views": {
+      "natal_reference": {
+        "paths": [
+          "natal_reference"
+        ],
+        "purpose": "对照本命参照盘与四轴/行星坐标。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "solar_return_detail": {
+        "paths": [
+          "returns.solar_return.planets",
+          "returns.solar_return.houses",
+          "returns.solar_return.aspects"
+        ],
+        "purpose": "展开当年太阳返照全部行星、十二宫宫头与返照对本命相位。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "lunar_return": {
+        "paths": [
+          "returns.lunar_return"
+        ],
+        "purpose": "展开当月月亮返照盘与相位。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "given_year": {
+        "paths": [
+          "directions.given_year"
+        ],
+        "purpose": "展开指定年盘（Chart for Year）。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "secondary_progression": {
+        "paths": [
+          "directions.secondary_progression"
+        ],
+        "purpose": "展开次限推进盘与相位。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "tertiary_progression": {
+        "paths": [
+          "directions.tertiary_progression"
+        ],
+        "purpose": "展开三限推进盘与相位。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "solar_arc": {
+        "paths": [
+          "directions.solar_arc"
+        ],
+        "purpose": "展开太阳弧推进盘与相位。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "primary_directions": {
+        "paths": [
+          "directions.primary_directions",
+          "directions.primary_direction_chart"
+        ],
+        "purpose": "展开主限法与主限法盘。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "zodiacal_releasing": {
+        "paths": [
+          "time_lords.zodiacal_releasing"
+        ],
+        "purpose": "展开黄道释放主星周期。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "decennials": {
+        "paths": [
+          "time_lords.decennials"
+        ],
+        "purpose": "展开十年星限主星与子限。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "firdaria_timeline": {
+        "paths": [
+          "time_lords.firdaria.timeline"
+        ],
+        "purpose": "法达全周期完整时间线",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "transit_reference": {
+        "paths": [
+          "transits.current_transit.transit_reference",
+          "transits.current_transit.location"
+        ],
+        "purpose": "展开当前行运星体参考坐标与地点。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "ziwei_birth_chart": {
+    "summary": "紫微斗数本命盘（支持三合/中州/全书/飞星流派、天地人三盘、12宫飞星四化矩阵、来因宫、子斗及36项古典格局）。",
+    "operation_label_zh": "紫微命盘",
+    "keywords": [
+      "紫微斗数",
+      "紫微",
+      "命盘",
+      "本命",
+      "十二宫",
+      "四化",
+      "飞星",
+      "三合",
+      "格局",
+      "官禄",
+      "ziwei",
+      "natal"
+    ],
+    "omit_views": {
+      "palaces": {
+        "paths": [
+          "palaces"
+        ],
+        "purpose": "展开十二宫完整原始星曜与庙旺字段（默认含 reading_view.palaces 简表）。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "flying_sihua": {
+        "paths": [
+          "flying_sihua"
+        ],
+        "purpose": "展开飞星四化矩阵、离心/向心自化与禄转忌/忌转忌。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "void_systems": {
+        "paths": [
+          "void_systems"
+        ],
+        "purpose": "展开截空、旬空、天空等空亡系统。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "calendar_basis": {
+        "paths": [
+          "person_info",
+          "calendar_basis",
+          "calendar_cycles.year_branch_cycles"
+        ],
+        "purpose": "展开出生历法口径、节气依据与年支神煞周期。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "ziwei_compatibility": {
+    "summary": "紫微双人合盘：命宫/夫妻宫双向飞星四化互入、宫位重叠与主星地支关系事实（无主观评分）。",
+    "operation_label_zh": "紫微双人合盘",
+    "keywords": [
+      "紫微合盘",
+      "双向飞星",
+      "四化",
+      "夫妻宫",
+      "宫位重叠",
+      "ziwei",
+      "compatibility"
+    ],
+    "omit_views": {
+      "branch_palace_overlay": {
+        "paths": [
+          "palace_overlay.branch_palace_overlay"
+        ],
+        "purpose": "展开十二地支逐宫双人宫名与主星完整对照。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "ziwei_rules": {
+    "summary": "紫微斗数规则查表：按年干与流派返回四化及格局目录。",
+    "operation_label_zh": "紫微规则",
+    "keywords": [
+      "紫微斗数",
+      "紫微规则",
+      "四化表",
+      "古典格局",
+      "规则查表",
+      "流派",
+      "ziwei",
+      "rules",
+      "reference"
+    ],
+    "omit_views": {
+      "named_patterns": {
+        "paths": [
+          "rule_catalogue.named_patterns"
+        ],
+        "purpose": "展开紫微古典格局完整规则目录。",
+        "include_key": null,
+        "is_dynamic": false
+      }
+    }
+  },
+  "ziwei_timing": {
+    "summary": "紫微斗数运限（大限/童限/小限/流年/流月/流日/流时、流年斗君、及可选大限/流年/流月批量列表）。",
+    "operation_label_zh": "紫微运限",
+    "keywords": [
+      "紫微斗数",
+      "紫微",
+      "运限",
+      "流年",
+      "大限",
+      "小限",
+      "流月",
+      "流日",
+      "官禄",
+      "ziwei",
+      "timing"
+    ],
+    "omit_views": {
+      "palace_map": {
+        "paths": [
+          "scopes.*.palace_map",
+          "childhood_limit.palace_map"
+        ],
+        "purpose": "展开各层运限（大限/小限/流年/流月/流日/流时）与童限的十二宫飞星宫位映射。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "flowing_stars": {
+        "paths": [
+          "scopes.*.flowing_stars",
+          "scopes.*.flowing_star_basis"
+        ],
+        "purpose": "展开各层流禄、流羊、流陀、流魁、流钺、流昌、流曲、流马等流曜详情。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "mutagen_links": {
+        "paths": [
+          "scopes.*.mutagen_natal_links"
+        ],
+        "purpose": "展开各层四化落回本命盘的宫位与星曜连线。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "scope_details": {
+        "paths": [
+          "birth_context",
+          "interpretation_scope",
+          "scopes.*.scope_palace_role",
+          "scopes.*.branch_index",
+          "scopes.*.stem_origin",
+          "scopes.*.palace_map",
+          "scopes.*.flowing_stars",
+          "scopes.*.flowing_star_basis",
+          "scopes.*.mutagen_natal_links",
+          "childhood_limit.palace_map"
+        ],
+        "purpose": "展开出生上下文、作用域说明及六层完整四化连线、流曜与宫位映射。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "calendar_basis": {
+        "paths": [
+          "person_info",
+          "annual_cycles",
+          "natal_prerequisites",
+          "nominal_age_calendar",
+          "calendar_basis"
+        ],
+        "purpose": "展开运限虚岁历法与本命前置依据。",
+        "include_key": null,
+        "is_dynamic": false
+      },
+      "yearly_list": {
+        "paths": [
+          "yearly_list"
+        ],
+        "purpose": "展开窗口或批量流年运限列表。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "monthly_list": {
+        "paths": [
+          "monthly_list"
+        ],
+        "purpose": "展开窗口或批量流月运限列表。",
+        "include_key": null,
+        "is_dynamic": true
+      },
+      "decadal_list": {
+        "paths": [
+          "decadal_list"
+        ],
+        "purpose": "展开窗口或批量大限列表。",
+        "include_key": null,
+        "is_dynamic": true
+      }
+    }
+  }
+}

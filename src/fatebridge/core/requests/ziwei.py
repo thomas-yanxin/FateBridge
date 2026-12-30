@@ -13,6 +13,12 @@ from fatebridge.core.requests.birth import (
     OptionalUnknownBirthHourMixin,
     _FateBridgeRequestFields,
 )
+from fatebridge.core.requests.mixins import (
+    DESC_ANALYSIS_DAY,
+    DESC_ANALYSIS_HOUR,
+    DESC_ANALYSIS_MINUTE,
+    DESC_ANALYSIS_MONTH,
+)
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.core.ziwei.tables import (
     BRIGHTNESS_SOURCE_DESCRIPTION,
@@ -37,13 +43,9 @@ from fatebridge.core.ziwei.tables import (
 )
 
 
-class ZiweiSharedOptions(_FateBridgeRequestFields):
-    """Shared birth offset and rule-profile options for Zi Wei natal and timing requests."""
+class _ZiweiRuleFields(FateBridgeBaseRequest):
+    """Shared Zi Wei rule-profile fields across natal, timing, and rule lookup."""
 
-    birth_utc_offset: str | None = Field(
-        default=None,
-        description="出生钟时的明确UTC偏移，格式±HH:MM或±HH:MM:SS；与解析后的birth_timezone核对，用于选择重复钟时。",
-    )
     school: ZiweiSchool = Field(
         default=DEFAULT_ZIWEI_SCHOOL,
         description="紫微流派：default（通行三合/iztro基线）、zhongzhou（中州派：年支定命主、阴男阳女天伤天使互换、截空、大耗/龙德/劫杀、岁破、庚干天府科、五级庙旺表ziwei_doushu_zz）、quanshu（全书摘录）、feixing（飞星/钦天四化矩阵与来因宫）。",
@@ -55,10 +57,6 @@ class ZiweiSharedOptions(_FateBridgeRequestFields):
     rule_profile: ZiweiRuleProfile = Field(
         default=DEFAULT_ZIWEI_PROFILE,
         description="紫微规则配置：iztro_2_5_8（软件基线）或 quanshu_v2_excerpt（全书摘录）。",
-    )
-    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = Field(
-        default=None,
-        description="本命盘闰月月序口径：split_at_day_15（十五日前作当月、十六日起作下月）、all_current_month（全月作当月）、all_next_month（全月作下月）。",
     )
     sihua_source: ZiweiSihuaSource = Field(
         default="rule_profile",
@@ -74,6 +72,19 @@ class ZiweiSharedOptions(_FateBridgeRequestFields):
     year_boundary_policy: ZiweiYearDivide = Field(
         default=DEFAULT_ZIWEI_YEAR_DIVIDE,
         description="年界口径：lunar_new_year（正月初一换年，默认）或 lichun（立春换年）。",
+    )
+
+
+class ZiweiSharedOptions(_ZiweiRuleFields, _FateBridgeRequestFields):
+    """Shared birth offset and rule-profile options for Zi Wei natal and timing requests."""
+
+    birth_utc_offset: str | None = Field(
+        default=None,
+        description="出生钟时的明确UTC偏移，格式±HH:MM或±HH:MM:SS；与解析后的birth_timezone核对，用于选择重复钟时。",
+    )
+    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = Field(
+        default=None,
+        description="本命盘闰月月序口径：split_at_day_15（十五日前作当月、十六日起作下月）、all_current_month（全月作当月）、all_next_month（全月作下月）。",
     )
 
 
@@ -94,38 +105,31 @@ class ZiweiHoroscopeRequest(
     """Request model for 紫微斗数 horoscope (运限) at an analysis date-time."""
 
     birth_hour: OptionalUnknownBirthHour = None
-
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=10,
-        default_span_days=365,
+        max_span_years=10, default_span_days=365
     )
-
     analysis_year: int | None = Field(
         default=None,
         description="分析公历年（可选）；省略全部分析时间分量时按本次as_of或执行开始时刻，部分省略时缺失的年/月/日取当前值，时/分默认0。",
     )
     analysis_month: int | None = Field(
-        default=None, ge=1, le=12, description="Analysis month (1-12, optional)"
+        default=None, ge=1, le=12, description=DESC_ANALYSIS_MONTH
     )
     analysis_day: int | None = Field(
-        default=None, ge=1, le=31, description="Analysis day (1-31, optional)"
+        default=None, ge=1, le=31, description=DESC_ANALYSIS_DAY
     )
     analysis_hour: int | None = Field(
-        default=None, ge=0, le=23, description="Analysis hour (0-23, optional)"
+        default=None, ge=0, le=23, description=DESC_ANALYSIS_HOUR
     )
     analysis_minute: int | None = Field(
-        default=None,
-        ge=0,
-        le=59,
-        description="Analysis minute (0-59, optional)",
+        default=None, ge=0, le=59, description=DESC_ANALYSIS_MINUTE
     )
     analysis_timezone: str = Field(
         default="Asia/Shanghai",
         description="分析钟表时间的时区，与出生时区独立；默认 Asia/Shanghai。",
     )
     analysis_utc_offset: str | None = Field(
-        default=None,
-        description="分析钟时的明确UTC偏移，格式±HH:MM或±HH:MM:SS。",
+        default=None, description="分析钟时的明确UTC偏移，格式±HH:MM或±HH:MM:SS。"
     )
     horoscope_divide: ZiweiHoroscopeDivide = Field(
         default=DEFAULT_ZIWEI_HOROSCOPE_DIVIDE,
@@ -133,11 +137,7 @@ class ZiweiHoroscopeRequest(
     )
     age_divide: ZiweiAgeDivide = Field(
         default=DEFAULT_ZIWEI_AGE_DIVIDE,
-        description=(
-            "normal（默认）按 year_boundary_policy 换岁，lunar_new_year 为正月初一，"
-            "lichun 为立春。birthday 在出生时区按生日换岁，lunar_new_year 用农历生日，"
-            "lichun 用公历生日。"
-        ),
+        description="normal（默认）按 year_boundary_policy 换岁，lunar_new_year 为正月初一，lichun 为立春。birthday 在出生时区按生日换岁，lunar_new_year 用农历生日，lichun 用公历生日。",
     )
     scopes: list[ZiweiScopeName] | None = Field(
         default=None,
@@ -146,36 +146,9 @@ class ZiweiHoroscopeRequest(
     )
 
 
-class ZiweiRulesRequest(FateBridgeBaseRequest):
+class ZiweiRulesRequest(_ZiweiRuleFields):
     """Request model for Zi Wei rule catalogue lookup."""
 
-    school: ZiweiSchool = Field(
-        default=DEFAULT_ZIWEI_SCHOOL,
-        description="紫微流派：default / zhongzhou / quanshu / feixing。",
-    )
-    astro_type: ZiweiAstroType = Field(
-        default=DEFAULT_ZIWEI_ASTRO_TYPE,
-        description="天地人三盘：heaven / earth / human。",
-    )
-    rule_profile: ZiweiRuleProfile = Field(
-        default=DEFAULT_ZIWEI_PROFILE,
-        description="要查询的紫微规则配置。",
-    )
-    sihua_source: ZiweiSihuaSource = Field(
-        default="rule_profile",
-        description="要查询的四化表。",
-    )
-    brightness_source: ZiweiBrightnessSource = Field(
-        default="rule_profile", description=BRIGHTNESS_SOURCE_DESCRIPTION
-    )
-    day_divide: ZiweiDayDivide = Field(
-        default=DEFAULT_ZIWEI_DAY_DIVIDE,
-        description="晚子（23:00-23:59）分日口径：current 或 forward。",
-    )
-    year_boundary_policy: ZiweiYearDivide = Field(
-        default=DEFAULT_ZIWEI_YEAR_DIVIDE,
-        description="年界口径：lunar_new_year 或 lichun。",
-    )
     year_stem: str | None = Field(
         default=None,
         description="Optional heavenly stem filter (甲..癸 or jia..gui), e.g. 甲 or jia",

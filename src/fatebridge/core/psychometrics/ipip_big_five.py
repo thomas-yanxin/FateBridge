@@ -18,6 +18,7 @@ from fatebridge.core.psychometrics.engine import (
     list_scale_items,
     score_likert_scale,
 )
+from fatebridge.utils.data import load_package_json
 
 BigFiveDomain = Literal[
     "extraversion",
@@ -81,149 +82,18 @@ def _item(
     )
 
 
-IPIP_BIG_FIVE_ITEMS: tuple[IpipItem, ...] = (
-    _item(1, "extraversion", 1, "Am the life of the party.", "在聚会中能活跃气氛。"),
+IPIP_BIG_FIVE_ITEMS: tuple[IpipItem, ...] = tuple(
     _item(
-        2, "agreeableness", -1, "Feel little concern for others.", "对他人较少关心。"
-    ),
-    _item(3, "conscientiousness", 1, "Am always prepared.", "总是事先做好准备。"),
-    _item(4, "emotional_stability", -1, "Get stressed out easily.", "容易感到压力。"),
-    _item(5, "intellect", 1, "Have a rich vocabulary.", "词汇量丰富。"),
-    _item(6, "extraversion", -1, "Don't talk a lot.", "话不多。"),
-    _item(7, "agreeableness", 1, "Am interested in people.", "对他人感兴趣。"),
-    _item(8, "conscientiousness", -1, "Leave my belongings around.", "东西随手乱放。"),
-    _item(
-        9,
-        "emotional_stability",
-        1,
-        "Am relaxed most of the time.",
-        "大多数时候都很放松。",
-    ),
-    _item(
-        10,
-        "intellect",
-        -1,
-        "Have difficulty understanding abstract ideas.",
-        "理解抽象概念有困难。",
-    ),
-    _item(
-        11, "extraversion", 1, "Feel comfortable around people.", "在人群中感到自在。"
-    ),
-    _item(12, "agreeableness", -1, "Insult people.", "会冒犯或侮辱他人。"),
-    _item(13, "conscientiousness", 1, "Pay attention to details.", "注重细节。"),
-    _item(14, "emotional_stability", -1, "Worry about things.", "常常忧虑事情。"),
-    _item(15, "intellect", 1, "Have a vivid imagination.", "想象力丰富生动。"),
-    _item(16, "extraversion", -1, "Keep in the background.", "习惯退居幕后。"),
-    _item(
-        17,
-        "agreeableness",
-        1,
-        "Sympathize with others' feelings.",
-        "能体察并同情他人感受。",
-    ),
-    _item(
-        18, "conscientiousness", -1, "Make a mess of things.", "常把事情弄得一团糟。"
-    ),
-    _item(19, "emotional_stability", 1, "Seldom feel blue.", "很少感到忧郁。"),
-    _item(
-        20,
-        "intellect",
-        -1,
-        "Am not interested in abstract ideas.",
-        "对抽象概念不感兴趣。",
-    ),
-    _item(21, "extraversion", 1, "Start conversations.", "会主动开启对话。"),
-    _item(
-        22,
-        "agreeableness",
-        -1,
-        "Am not interested in other people's problems.",
-        "对他人的困扰不感兴趣。",
-    ),
-    _item(
-        23,
-        "conscientiousness",
-        1,
-        "Get chores done right away.",
-        "琐事会立刻动手做完。",
-    ),
-    _item(24, "emotional_stability", -1, "Am easily disturbed.", "容易心神不宁。"),
-    _item(25, "intellect", 1, "Have excellent ideas.", "常有很好的点子。"),
-    _item(26, "extraversion", -1, "Have little to say.", "没什么话可说。"),
-    _item(27, "agreeableness", 1, "Have a soft heart.", "心肠柔软、富有恻隐之心。"),
-    _item(
-        28,
-        "conscientiousness",
-        -1,
-        "Often forget to put things back in their proper place.",
-        "常忘记把东西放回原位。",
-    ),
-    _item(29, "emotional_stability", -1, "Get upset easily.", "容易心烦或沮丧。"),
-    _item(30, "intellect", -1, "Do not have a good imagination.", "缺乏良好的想象力。"),
-    _item(
-        31,
-        "extraversion",
-        1,
-        "Talk to a lot of different people at parties.",
-        "在聚会上会和许多不同的人交谈。",
-    ),
-    _item(
-        32,
-        "agreeableness",
-        -1,
-        "Am not really interested in others.",
-        "对他人其实不太感兴趣。",
-    ),
-    _item(33, "conscientiousness", 1, "Like order.", "喜欢有条理、讲求秩序。"),
-    _item(34, "emotional_stability", -1, "Change my mood a lot.", "情绪起伏很大。"),
-    _item(35, "intellect", 1, "Am quick to understand things.", "理解事物很快。"),
-    _item(
-        36,
-        "extraversion",
-        -1,
-        "Don't like to draw attention to myself.",
-        "不喜欢引人注意。",
-    ),
-    _item(
-        37,
-        "agreeableness",
-        1,
-        "Take time out for others.",
-        "愿意花时间照顾或帮助他人。",
-    ),
-    _item(38, "conscientiousness", -1, "Shirk my duties.", "会逃避自己的职责。"),
-    _item(
-        39,
-        "emotional_stability",
-        -1,
-        "Have frequent mood swings.",
-        "经常出现情绪波动。",
-    ),
-    _item(40, "intellect", 1, "Use difficult words.", "会使用较生僻或高深的词汇。"),
-    _item(
-        41,
-        "extraversion",
-        1,
-        "Don't mind being the center of attention.",
-        "不介意成为众人关注的焦点。",
-    ),
-    _item(42, "agreeableness", 1, "Feel others' emotions.", "能感受到他人的情绪。"),
-    _item(43, "conscientiousness", 1, "Follow a schedule.", "按计划表或日程行事。"),
-    _item(44, "emotional_stability", -1, "Get irritated easily.", "容易烦躁或生气。"),
-    _item(45, "intellect", 1, "Spend time reflecting on things.", "会花时间反思事物。"),
-    _item(
-        46, "extraversion", -1, "Am quiet around strangers.", "在陌生人面前比较沉默。"
-    ),
-    _item(47, "agreeableness", 1, "Make people feel at ease.", "能让人感到轻松自在。"),
-    _item(
-        48,
-        "conscientiousness",
-        1,
-        "Am exacting in my work.",
-        "做事严谨、对自己要求高。",
-    ),
-    _item(49, "emotional_stability", -1, "Often feel blue.", "经常感到忧郁低落。"),
-    _item(50, "intellect", 1, "Am full of ideas.", "点子很多、思维活跃。"),
+        cast(int, row["item_id"]),
+        cast(BigFiveDomain, row["domain"]),
+        cast(Literal[1, -1], row["keying"]),
+        cast(str, row["text"]),
+        cast(str, row["gloss_zh"]),
+    )
+    for row in cast(
+        list[dict[str, object]],
+        load_package_json("psychometrics", "ipip_big_five_items.json"),
+    )
 )
 
 ITEMS_BY_ID: dict[int, IpipItem] = {item.item_id: item for item in IPIP_BIG_FIVE_ITEMS}

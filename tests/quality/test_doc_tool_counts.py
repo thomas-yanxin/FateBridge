@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.application.tool_catalog import all_catalog
 
 REPO_ROOT = Path(__file__).resolve().parents[1].parent
 

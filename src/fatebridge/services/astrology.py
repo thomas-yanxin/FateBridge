@@ -43,6 +43,7 @@ from fatebridge.core.astro.sensitivity import enrich_specialty_sensitivity
 from fatebridge.core.astro.solar_arc import enrich_solar_arc
 from fatebridge.core.astro.time_scales import fallback_julian_day_tt
 from fatebridge.core.classical_western import HERMETIC_LOT_ORDER
+from fatebridge.services._window_runner import unique_preserving_order
 from fatebridge.utils.birth_time_window import sample_window_times
 from fatebridge.utils.civil_clock import resolve_civil_day_probes
 from fatebridge.utils.errors import (
@@ -297,6 +298,213 @@ def _resolve_civil_day_birth_samples(
     return samples
 
 
+def _aggregate_unknown_planets(
+    charts: list[tuple[str, AstroBirthInfo | GeocentricBirthInfo, dict[str, Any]]],
+) -> list[dict[str, object]]:
+    sample_planets_by_id: list[dict[str, dict[str, object]]] = [
+        {str(p["id"]): p for p in chart["planets"]} for _, _, chart in charts
+    ]
+    ordered_ids = [str(p["id"]) for p in charts[0][2]["planets"]]
+    planets_out: list[dict[str, object]] = []
+    for pid in ordered_ids:
+        records = [by_id[pid] for by_id in sample_planets_by_id]
+        longitudes = [_as_float(r["longitude"]) for r in records]
+        signs_seen = unique_preserving_order([str(r["sign"]) for r in records])
+        sign_invariant = len(signs_seen) == 1
+        invariant_sign = signs_seen[0] if sign_invariant else None
+        retros = {
+            bool(r["retrograde"]) for r in records if r.get("retrograde") is not None
+        }
+        planets_out.append(
+            {
+                "id": pid,
+                "longitude": None,
+                "longitude_range": _longitude_range_from_samples(longitudes),
+                "degree_in_sign": None,
+                "sign": invariant_sign,
+                "sign_zh": SIGN_LABELS_ZH[invariant_sign] if invariant_sign else None,
+                "sign_invariant": sign_invariant,
+                "sign_candidates": signs_seen,
+                "house": None,
+                "element": ELEMENT_BY_SIGN[invariant_sign] if invariant_sign else None,
+                "modality": (
+                    MODALITY_BY_SIGN[invariant_sign] if invariant_sign else None
+                ),
+                "dignity": (
+                    (_essential_dignity(pid, invariant_sign) or None)
+                    if invariant_sign
+                    else None
+                ),
+                "retrograde": next(iter(retros)) if len(retros) == 1 else None,
+                "stationary": any(bool(r.get("stationary")) for r in records)
+                or len(retros) > 1,
+            }
+        )
+    return planets_out
+
+
+def _aggregate_unknown_aspects(
+    charts: list[tuple[str, AstroBirthInfo | GeocentricBirthInfo, dict[str, Any]]],
+    max_aspects: int | None,
+) -> tuple[
+    list[dict[str, object]],
+    list[dict[str, object]],
+    list[dict[str, object]],
+    bool,
+]:
+    aspect_map: dict[tuple[str, str, str], list[tuple[str, dict[str, object]]]] = {}
+    for label, _, chart in charts:
+        for asp in chart.get("aspect_evidence") or []:
+            key = (str(asp["source"]), str(asp["target"]), str(asp["aspect"]))
+            aspect_map.setdefault(key, []).append((label, asp))
+
+    invariant_aspects: list[dict[str, object]] = []
+    invariant_evidence: list[dict[str, object]] = []
+    time_sensitive_aspects: list[dict[str, object]] = []
+    total_samples = len(charts)
+    for (source, target, asp_name), hits in aspect_map.items():
+        orbs = [_as_float(hit["orb"]) for _, hit in hits]
+        orb_range = {"min": min(orbs), "max": max(orbs)}
+        if len(hits) == total_samples:
+            first_hit = hits[0][1]
+            invariant_aspects.append(
+                {
+                    "source": source,
+                    "target": target,
+                    "aspect": asp_name,
+                    "orb": min(orbs),
+                    "orb_range": orb_range,
+                    "invariant": True,
+                }
+            )
+            invariant_evidence.append(
+                {
+                    "source": source,
+                    "target": target,
+                    "aspect": asp_name,
+                    "orb": min(orbs),
+                    "orb_range": orb_range,
+                    "invariant": True,
+                    "exact_angle": first_hit.get("exact_angle"),
+                    "orb_limit": first_hit.get("orb_limit"),
+                    "rule_id": first_hit.get("rule_id"),
+                }
+            )
+        else:
+            time_sensitive_aspects.append(
+                {
+                    "source": source,
+                    "target": target,
+                    "aspect": asp_name,
+                    "orb": min(orbs),
+                    "orb_range": orb_range,
+                    "invariant": False,
+                    "present_at_samples": [label for label, _ in hits],
+                }
+            )
+    sort_key = lambda row: (
+        _as_float(row["orb"]),
+        str(row["source"]),
+        str(row["target"]),
+    )
+    invariant_aspects.sort(key=sort_key)
+    invariant_evidence.sort(key=sort_key)
+    time_sensitive_aspects.sort(key=sort_key)
+    if max_aspects is not None:
+        aspects_truncated = len(invariant_aspects) > max_aspects
+        invariant_aspects = invariant_aspects[:max_aspects]
+        invariant_evidence = invariant_evidence[:max_aspects]
+    else:
+        aspects_truncated = False
+    return (
+        invariant_aspects,
+        invariant_evidence,
+        time_sensitive_aspects,
+        aspects_truncated,
+    )
+
+
+def _aggregate_unknown_minor_aspects(
+    charts: list[tuple[str, AstroBirthInfo | GeocentricBirthInfo, dict[str, Any]]],
+) -> list[dict[str, object]]:
+    minor_aspect_map: dict[tuple[str, str, str], list[dict[str, object]]] = {}
+    for _, _, chart in charts:
+        for asp in chart.get("minor_aspects") or []:
+            src = str(asp["source"])
+            tgt = str(asp["target"])
+            if "moon" in (src, tgt):
+                continue
+            minor_aspect_map.setdefault((src, tgt, str(asp["aspect"])), []).append(asp)
+    total_samples = len(charts)
+    invariant_minor: list[dict[str, object]] = []
+    for (source, target, asp_name), minor_hits in minor_aspect_map.items():
+        if len(minor_hits) != total_samples:
+            continue
+        orbs = [_as_float(hit["orb"]) for hit in minor_hits]
+        invariant_minor.append(
+            {
+                "source": source,
+                "target": target,
+                "aspect": asp_name,
+                "orb": min(orbs),
+                "orb_range": {"min": min(orbs), "max": max(orbs)},
+                "invariant": True,
+            }
+        )
+    invariant_minor.sort(
+        key=lambda row: (_as_float(row["orb"]), str(row["source"]), str(row["target"]))
+    )
+    return invariant_minor
+
+
+def _build_unknown_chart_metadata(
+    *,
+    first_chart: dict[str, Any],
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    node_mode: str,
+    birth_time_window: list[str] | None,
+    aspects_truncated: bool,
+) -> tuple[dict[str, object], dict[str, object]]:
+    base_profile = dict(first_chart["chart_profile"])
+    chart_profile: dict[str, object] = {
+        "chart_type": base_profile.get("chart_type", "chart"),
+        "zodiac": base_profile.get("zodiac"),
+        "zodiac_label_zh": base_profile.get("zodiac_label_zh"),
+        "coordinate_precision": base_profile.get("coordinate_precision"),
+        "house_system": None,
+        "house_system_code": None,
+        "house_system_label_zh": None,
+        "house_system_source": (
+            "unavailable_birth_time_window"
+            if birth_time_window is not None
+            else "unavailable_birth_time_unknown"
+        ),
+        "node_mode": node_mode,
+        "engine_precision": base_profile.get("engine_precision"),
+        "engine_backend": base_profile.get("engine_backend"),
+        "ephemeris_model": base_profile.get("ephemeris_model"),
+        "calendar": base_profile.get("calendar"),
+        "aspect_policy": base_profile.get("aspect_policy"),
+        "birth_time_unknown": birth_time_window is None,
+    }
+    if aspects_truncated:
+        chart_profile["aspects_truncated"] = True
+    person_info = dict(first_chart["person_info"])
+    tag = (
+        f"{birth_time_window[0]}-{birth_time_window[1]}"
+        if birth_time_window is not None
+        else "birth_time_unknown"
+    )
+    person_info["birth_datetime"] = (
+        f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} ({tag})"
+    )
+    person_info["utc_datetime"] = None
+    person_info["true_solar"] = {"applied": False, "correction_minutes": 0.0}
+    return person_info, chart_profile
+
+
 def _calculate_unknown_birth_time_astro_chart(
     *,
     birth_year: int,
@@ -355,177 +563,24 @@ def _calculate_unknown_birth_time_astro_chart(
         )
         for label, info in samples
     ]
-    sample_planets_by_id: list[dict[str, dict[str, object]]] = [
-        {str(p["id"]): p for p in chart["planets"]} for _, _, chart in charts
-    ]
-    ordered_ids = [str(p["id"]) for p in charts[0][2]["planets"]]
-    planets_out: list[dict[str, object]] = []
-    for pid in ordered_ids:
-        records = [by_id[pid] for by_id in sample_planets_by_id]
-        longitudes = [_as_float(r["longitude"]) for r in records]
-        lon_range = _longitude_range_from_samples(longitudes)
-        signs_seen: list[str] = []
-        for r in records:
-            s = str(r["sign"])
-            if s not in signs_seen:
-                signs_seen.append(s)
-        sign_invariant = len(signs_seen) == 1
-        invariant_sign = signs_seen[0] if sign_invariant else None
-        retros = {
-            bool(r["retrograde"]) for r in records if r.get("retrograde") is not None
-        }
-        planet_entry: dict[str, object] = {
-            "id": pid,
-            "longitude": None,
-            "longitude_range": lon_range,
-            "degree_in_sign": None,
-            "sign": invariant_sign,
-            "sign_zh": SIGN_LABELS_ZH[invariant_sign] if invariant_sign else None,
-            "sign_invariant": sign_invariant,
-            "sign_candidates": signs_seen,
-            "house": None,
-            "element": ELEMENT_BY_SIGN[invariant_sign] if invariant_sign else None,
-            "modality": MODALITY_BY_SIGN[invariant_sign] if invariant_sign else None,
-            "dignity": (
-                (_essential_dignity(pid, invariant_sign) or None)
-                if invariant_sign
-                else None
-            ),
-            "retrograde": next(iter(retros)) if len(retros) == 1 else None,
-            "stationary": any(bool(r.get("stationary")) for r in records)
-            or len(retros) > 1,
-        }
-        planets_out.append(planet_entry)
-
-    aspect_map: dict[tuple[str, str, str], list[tuple[str, dict[str, object]]]] = {}
-    for label, _, chart in charts:
-        for asp in chart.get("aspect_evidence") or []:
-            key = (str(asp["source"]), str(asp["target"]), str(asp["aspect"]))
-            aspect_map.setdefault(key, []).append((label, asp))
-
-    invariant_aspects: list[dict[str, object]] = []
-    invariant_evidence: list[dict[str, object]] = []
-    time_sensitive_aspects: list[dict[str, object]] = []
-    total_samples = len(charts)
-    for (source, target, asp_name), hits in aspect_map.items():
-        orbs = [_as_float(hit["orb"]) for _, hit in hits]
-        orb_range = {"min": min(orbs), "max": max(orbs)}
-        sample_labels = [label for label, _ in hits]
-        first_hit = hits[0][1]
-        if len(hits) == total_samples:
-            invariant_aspects.append(
-                {
-                    "source": source,
-                    "target": target,
-                    "aspect": asp_name,
-                    "orb": min(orbs),
-                    "orb_range": orb_range,
-                    "invariant": True,
-                }
-            )
-            invariant_evidence.append(
-                {
-                    "source": source,
-                    "target": target,
-                    "aspect": asp_name,
-                    "orb": min(orbs),
-                    "orb_range": orb_range,
-                    "invariant": True,
-                    "exact_angle": first_hit.get("exact_angle"),
-                    "orb_limit": first_hit.get("orb_limit"),
-                    "rule_id": first_hit.get("rule_id"),
-                }
-            )
-        else:
-            time_sensitive_aspects.append(
-                {
-                    "source": source,
-                    "target": target,
-                    "aspect": asp_name,
-                    "orb": min(orbs),
-                    "orb_range": orb_range,
-                    "invariant": False,
-                    "present_at_samples": sample_labels,
-                }
-            )
-
-    invariant_aspects.sort(
-        key=lambda row: (_as_float(row["orb"]), str(row["source"]), str(row["target"]))
-    )
-    invariant_evidence.sort(
-        key=lambda row: (_as_float(row["orb"]), str(row["source"]), str(row["target"]))
-    )
-    time_sensitive_aspects.sort(
-        key=lambda row: (_as_float(row["orb"]), str(row["source"]), str(row["target"]))
-    )
-    if max_aspects is not None:
-        aspects_truncated = len(invariant_aspects) > max_aspects
-        invariant_aspects = invariant_aspects[:max_aspects]
-        invariant_evidence = invariant_evidence[:max_aspects]
-    else:
-        aspects_truncated = False
-
-    minor_aspect_map: dict[tuple[str, str, str], list[dict[str, object]]] = {}
-    for _, _, chart in charts:
-        for asp in chart.get("minor_aspects") or []:
-            src = str(asp["source"])
-            tgt = str(asp["target"])
-            if "moon" in (src, tgt):
-                continue
-            minor_aspect_map.setdefault((src, tgt, str(asp["aspect"])), []).append(asp)
-    invariant_minor_aspects: list[dict[str, object]] = []
-    for (source, target, asp_name), minor_hits in minor_aspect_map.items():
-        if len(minor_hits) != total_samples:
-            continue
-        orbs = [_as_float(hit["orb"]) for hit in minor_hits]
-        invariant_minor_aspects.append(
-            {
-                "source": source,
-                "target": target,
-                "aspect": asp_name,
-                "orb": min(orbs),
-                "orb_range": {"min": min(orbs), "max": max(orbs)},
-                "invariant": True,
-            }
-        )
-    invariant_minor_aspects.sort(
-        key=lambda row: (_as_float(row["orb"]), str(row["source"]), str(row["target"]))
-    )
-
+    planets_out = _aggregate_unknown_planets(charts)
+    (
+        invariant_aspects,
+        invariant_evidence,
+        time_sensitive_aspects,
+        aspects_truncated,
+    ) = _aggregate_unknown_aspects(charts, max_aspects)
+    invariant_minor_aspects = _aggregate_unknown_minor_aspects(charts)
     first_chart = charts[0][2]
-    base_profile = dict(first_chart["chart_profile"])
-    chart_profile: dict[str, object] = {
-        "chart_type": base_profile.get("chart_type", "chart"),
-        "zodiac": base_profile.get("zodiac"),
-        "zodiac_label_zh": base_profile.get("zodiac_label_zh"),
-        "coordinate_precision": base_profile.get("coordinate_precision"),
-        "house_system": None,
-        "house_system_code": None,
-        "house_system_label_zh": None,
-        "house_system_source": (
-            "unavailable_birth_time_window"
-            if birth_time_window is not None
-            else "unavailable_birth_time_unknown"
-        ),
-        "node_mode": node_mode,
-        "engine_precision": base_profile.get("engine_precision"),
-        "engine_backend": base_profile.get("engine_backend"),
-        "ephemeris_model": base_profile.get("ephemeris_model"),
-        "calendar": base_profile.get("calendar"),
-        "aspect_policy": base_profile.get("aspect_policy"),
-        "birth_time_unknown": birth_time_window is None,
-    }
-    if aspects_truncated:
-        chart_profile["aspects_truncated"] = True
-
-    person_info = dict(first_chart["person_info"])
-    person_info["birth_datetime"] = (
-        f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} "
-        f"({f'{birth_time_window[0]}-{birth_time_window[1]}' if birth_time_window is not None else 'birth_time_unknown'})"
+    person_info, chart_profile = _build_unknown_chart_metadata(
+        first_chart=first_chart,
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        node_mode=node_mode,
+        birth_time_window=birth_time_window,
+        aspects_truncated=aspects_truncated,
     )
-    person_info["utc_datetime"] = None
-    person_info["true_solar"] = {"applied": False, "correction_minutes": 0.0}
-
     payload: dict[str, object] = {
         "status": "partial",
         "sampling_policy": (
@@ -585,6 +640,256 @@ def _calculate_unknown_birth_time_astro_chart(
     return payload
 
 
+def _validate_core_chart_inputs(
+    *,
+    chart_variant: str,
+    use_true_solar_time: bool,
+    birth_clock_basis: str,
+    birth_second: int,
+    analysis_datetime: datetime | None,
+) -> None:
+    if use_true_solar_time and chart_variant in {"germany", "chart13"}:
+        raise ParameterError(
+            "use_true_solar_time is unsupported for chart_variant=germany or chart13; use birth_clock_basis",
+            [
+                {
+                    "path": "use_true_solar_time",
+                    "code": "invalid_parameter",
+                    "constraints": {
+                        "allowed": [False],
+                        "disallowed_chart_variants": ["chart13", "germany"],
+                    },
+                }
+            ],
+        )
+    if birth_clock_basis != "civil" and chart_variant not in {"germany", "chart13"}:
+        raise ParameterError(
+            "Noncivil birth_clock_basis requires chart_variant=germany or chart13",
+            [
+                {
+                    "path": "birth_clock_basis",
+                    "code": "invalid_parameter",
+                    "constraints": {
+                        "allowed": ["civil"],
+                        "required_chart_variants": ["chart13", "germany"],
+                    },
+                }
+            ],
+        )
+    if birth_second and chart_variant == "hellen_chart":
+        raise ParameterError(
+            "hellenistic 仅支持分钟精度，出生时间请用 HH:MM",
+            [
+                {
+                    "path": "birth_second",
+                    "code": "invalid_parameter",
+                    "constraints": {"allowed": [0]},
+                }
+            ],
+        )
+    if chart_variant != "germany":
+        if analysis_datetime is not None:
+            raise ParameterError(
+                "analysis_datetime requires chart_variant=germany",
+                [
+                    {
+                        "path": "analysis_datetime",
+                        "code": "invalid_parameter",
+                        "constraints": {"required_chart_variants": ["germany"]},
+                    }
+                ],
+            )
+        if chart_variant not in SUPPORTED_CHART_VARIANTS:
+            allowed_variants = sorted(SUPPORTED_CHART_VARIANTS)
+            raise ParameterError(
+                f"不支持的 chart_variant: {chart_variant}。"
+                f"可选值：{', '.join(allowed_variants)}",
+                [
+                    {
+                        "path": "chart_variant",
+                        "code": "enum",
+                        "constraints": {"allowed": allowed_variants},
+                    }
+                ],
+            )
+
+
+def _resolve_core_window_points(
+    *,
+    chart_variant: str,
+    birth_time_window: list[str],
+    birth_longitude: float | None,
+    birth_latitude: float | None,
+    birth_timezone: str | None,
+    birth_place: str | None,
+) -> tuple[tuple[tuple[int, int, int], ...], bool]:
+    if chart_variant != "chart":
+        raise ParameterError(
+            f"birth_time_window 仅支持 chart_variant='chart'，不支持 {chart_variant}",
+            [{"path": "birth_time_window", "code": "unsupported_for_chart_variant"}],
+        )
+    pts = tuple(
+        (h, m, 0)
+        for h, m in sample_window_times(
+            birth_time_window[0], birth_time_window[1], step_minutes=30
+        )
+    )
+    if len(pts) > 1:
+        return pts, True
+    if birth_longitude is None or birth_latitude is None:
+        resolved_win = resolve_astro_birth_request_inputs(
+            {
+                "birth_place": birth_place,
+                "birth_longitude": birth_longitude,
+                "birth_latitude": birth_latitude,
+                "birth_timezone": birth_timezone,
+            },
+            allow_geocentric=True,
+        )
+        if (
+            resolved_win.get("birth_longitude") is None
+            or resolved_win.get("birth_latitude") is None
+        ):
+            return pts, True
+    return pts, False
+
+
+def _finalize_core_chart_result(
+    *,
+    birth_info: AstroBirthInfo,
+    chart_variant: str,
+    apparent_model: Literal["native", "opaque_solar"],
+    hsys: str | None,
+    zodiacal: int | None,
+    node_mode: str,
+    high_latitude_fallback: str,
+    max_aspects: int | None,
+    extra_bodies: list[str] | tuple[str, ...],
+    birth_time_uncertainty_minutes: float | None,
+    birth_time_window: list[str] | None,
+) -> dict[str, Any]:
+    result = build_core_chart_payload(
+        birth_info,
+        chart_variant,
+        hsys=hsys,
+        zodiacal=zodiacal,
+        node_mode=node_mode,
+        high_latitude_fallback=high_latitude_fallback,
+        max_aspects=max_aspects,
+        extra_bodies=extra_bodies,
+    )
+    if chart_variant == "chart13":
+        enrich_specialty_sensitivity(
+            result,
+            birth_info,
+            kind="chart13",
+            uncertainty_minutes=birth_time_uncertainty_minutes,
+        )
+    if apparent_model == "opaque_solar":
+        result["apparent_model_positions"] = opaque_solar_positions(
+            result["chart_profile"]["julian_day_tt"]
+        )
+    _enrich_natal_extras(result, birth_info, chart_variant=chart_variant)
+    if birth_time_window is not None:
+        result["status"] = "complete"
+        result["birth_time_window"] = {
+            "window": list(birth_time_window),
+            "sample_count": 1,
+        }
+        result["coverage"] = {
+            "mode": "birth_time_window",
+            "window": list(birth_time_window),
+            "sample_count": 1,
+        }
+    return result
+
+
+def _route_core_window(
+    *,
+    chart_variant: str,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_longitude: float | None,
+    birth_latitude: float | None,
+    birth_timezone: str | None,
+    birth_utc_offset: str | None,
+    name: str | None,
+    birth_place: str | None,
+    zodiacal: int | None,
+    node_mode: str,
+    high_latitude_fallback: str,
+    max_aspects: int | None,
+    extra_bodies: list[str] | tuple[str, ...],
+    birth_time_window: list[str] | None,
+) -> tuple[dict[str, Any] | None, tuple[int, int, int] | None]:
+    if chart_variant != "chart":
+        field = (
+            "birth_time_window"
+            if birth_time_window is not None
+            else "birth_time_unknown"
+        )
+        msg = (
+            f"birth_time_window 仅支持 chart_variant='chart'，不支持 {chart_variant}"
+            if birth_time_window is not None
+            else f"birth_time_unknown=True 仅支持 chart_variant='chart'，不支持 {chart_variant}"
+        )
+        raise ParameterError(
+            msg, [{"path": field, "code": "unsupported_for_chart_variant"}]
+        )
+    if birth_time_window is not None:
+        pts, use_unknown = _resolve_core_window_points(
+            chart_variant=chart_variant,
+            birth_time_window=birth_time_window,
+            birth_longitude=birth_longitude,
+            birth_latitude=birth_latitude,
+            birth_timezone=birth_timezone,
+            birth_place=birth_place,
+        )
+        if not use_unknown:
+            return None, pts[0]
+        return (
+            _calculate_unknown_birth_time_astro_chart(
+                birth_year=birth_year,
+                birth_month=birth_month,
+                birth_day=birth_day,
+                birth_longitude=birth_longitude,
+                birth_latitude=birth_latitude,
+                birth_timezone=birth_timezone,
+                birth_utc_offset=birth_utc_offset,
+                name=name,
+                birth_place=birth_place,
+                zodiacal=zodiacal,
+                node_mode=node_mode,
+                high_latitude_fallback=high_latitude_fallback,
+                max_aspects=max_aspects,
+                extra_bodies=extra_bodies,
+                hm_points=pts,
+                birth_time_window=birth_time_window,
+            ),
+            None,
+        )
+    return (
+        _calculate_unknown_birth_time_astro_chart(
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            birth_longitude=birth_longitude,
+            birth_latitude=birth_latitude,
+            birth_timezone=birth_timezone,
+            birth_utc_offset=birth_utc_offset,
+            name=name,
+            birth_place=birth_place,
+            zodiacal=zodiacal,
+            node_mode=node_mode,
+            high_latitude_fallback=high_latitude_fallback,
+            max_aspects=max_aspects,
+            extra_bodies=extra_bodies,
+        ),
+        None,
+    )
+
+
 def calculate_core_chart_analysis(
     *,
     birth_year: int,
@@ -620,48 +925,13 @@ def calculate_core_chart_analysis(
     Core charts prefer a local Swiss Ephemeris runtime when available and fall
     back to the bundled approximate orbital model when it is not.
     """
-    if use_true_solar_time and chart_variant in {"germany", "chart13"}:
-        raise ParameterError(
-            "use_true_solar_time is unsupported for chart_variant=germany or chart13; use birth_clock_basis",
-            [
-                {
-                    "path": "use_true_solar_time",
-                    "code": "invalid_parameter",
-                    "constraints": {
-                        "allowed": [False],
-                        "disallowed_chart_variants": ["chart13", "germany"],
-                    },
-                }
-            ],
-        )
-    if birth_clock_basis != "civil" and chart_variant not in {
-        "germany",
-        "chart13",
-    }:
-        raise ParameterError(
-            "Noncivil birth_clock_basis requires chart_variant=germany or chart13",
-            [
-                {
-                    "path": "birth_clock_basis",
-                    "code": "invalid_parameter",
-                    "constraints": {
-                        "allowed": ["civil"],
-                        "required_chart_variants": ["chart13", "germany"],
-                    },
-                }
-            ],
-        )
-    if birth_second and chart_variant == "hellen_chart":
-        raise ParameterError(
-            "hellenistic 仅支持分钟精度，出生时间请用 HH:MM",
-            [
-                {
-                    "path": "birth_second",
-                    "code": "invalid_parameter",
-                    "constraints": {"allowed": [0]},
-                }
-            ],
-        )
+    _validate_core_chart_inputs(
+        chart_variant=chart_variant,
+        use_true_solar_time=use_true_solar_time,
+        birth_clock_basis=birth_clock_basis,
+        birth_second=birth_second,
+        analysis_datetime=analysis_datetime,
+    )
     if chart_variant == "germany":
         if birth_time_unknown or birth_hour is None:
             raise ParameterError(
@@ -693,114 +963,9 @@ def calculate_core_chart_analysis(
     zodiacal = (
         None if zodiac_type is None else normalize_offline_zodiac_code(zodiac_type)
     )
-
-    if analysis_datetime is not None:
-        raise ParameterError(
-            "analysis_datetime requires chart_variant=germany",
-            [
-                {
-                    "path": "analysis_datetime",
-                    "code": "invalid_parameter",
-                    "constraints": {"required_chart_variants": ["germany"]},
-                }
-            ],
-        )
-    if chart_variant not in SUPPORTED_CHART_VARIANTS:
-        allowed_variants = sorted(SUPPORTED_CHART_VARIANTS)
-        raise ParameterError(
-            f"不支持的 chart_variant: {chart_variant}。"
-            f"可选值：{', '.join(allowed_variants)}",
-            [
-                {
-                    "path": "chart_variant",
-                    "code": "enum",
-                    "constraints": {"allowed": allowed_variants},
-                }
-            ],
-        )
-
-    if birth_time_window is not None:
-        if chart_variant != "chart":
-            raise ParameterError(
-                f"birth_time_window 仅支持 chart_variant='chart'，不支持 {chart_variant}",
-                [
-                    {
-                        "path": "birth_time_window",
-                        "code": "unsupported_for_chart_variant",
-                    }
-                ],
-            )
-        pts = tuple(
-            (h, m, 0)
-            for h, m in sample_window_times(
-                birth_time_window[0], birth_time_window[1], step_minutes=30
-            )
-        )
-        if len(pts) > 1:
-            return _calculate_unknown_birth_time_astro_chart(
-                birth_year=birth_year,
-                birth_month=birth_month,
-                birth_day=birth_day,
-                birth_longitude=birth_longitude,
-                birth_latitude=birth_latitude,
-                birth_timezone=birth_timezone,
-                birth_utc_offset=birth_utc_offset,
-                name=name,
-                birth_place=birth_place,
-                zodiacal=zodiacal,
-                node_mode=node_mode,
-                high_latitude_fallback=high_latitude_fallback,
-                max_aspects=max_aspects,
-                extra_bodies=extra_bodies,
-                hm_points=pts,
-                birth_time_window=birth_time_window,
-            )
-        if birth_longitude is None or birth_latitude is None:
-            resolved_win = resolve_astro_birth_request_inputs(
-                {
-                    "birth_place": birth_place,
-                    "birth_longitude": birth_longitude,
-                    "birth_latitude": birth_latitude,
-                    "birth_timezone": birth_timezone,
-                },
-                allow_geocentric=True,
-            )
-            if (
-                resolved_win.get("birth_longitude") is None
-                or resolved_win.get("birth_latitude") is None
-            ):
-                return _calculate_unknown_birth_time_astro_chart(
-                    birth_year=birth_year,
-                    birth_month=birth_month,
-                    birth_day=birth_day,
-                    birth_longitude=birth_longitude,
-                    birth_latitude=birth_latitude,
-                    birth_timezone=birth_timezone,
-                    birth_utc_offset=birth_utc_offset,
-                    name=name,
-                    birth_place=birth_place,
-                    zodiacal=zodiacal,
-                    node_mode=node_mode,
-                    high_latitude_fallback=high_latitude_fallback,
-                    max_aspects=max_aspects,
-                    extra_bodies=extra_bodies,
-                    hm_points=pts,
-                    birth_time_window=birth_time_window,
-                )
-        birth_hour, birth_minute, birth_second = pts[0]
-
-    if birth_time_unknown:
-        if chart_variant != "chart":
-            raise ParameterError(
-                f"birth_time_unknown=True 仅支持 chart_variant='chart'，不支持 {chart_variant}",
-                [
-                    {
-                        "path": "birth_time_unknown",
-                        "code": "unsupported_for_chart_variant",
-                    }
-                ],
-            )
-        return _calculate_unknown_birth_time_astro_chart(
+    if birth_time_window is not None or birth_time_unknown:
+        partial, exact_hms = _route_core_window(
+            chart_variant=chart_variant,
             birth_year=birth_year,
             birth_month=birth_month,
             birth_day=birth_day,
@@ -815,13 +980,17 @@ def calculate_core_chart_analysis(
             high_latitude_fallback=high_latitude_fallback,
             max_aspects=max_aspects,
             extra_bodies=extra_bodies,
+            birth_time_window=birth_time_window,
         )
+        if partial is not None:
+            return partial
+        assert exact_hms is not None
+        birth_hour, birth_minute, birth_second = exact_hms
     if birth_hour is None:
         raise ParameterError(
             "缺少出生时辰 birth_hour；如确实未知请显式设置 birth_time_unknown=True",
             [{"path": "birth_hour", "code": "missing_birth_hour"}],
         )
-
     birth_info = _build_birth_info(
         {
             "birth_year": birth_year,
@@ -844,40 +1013,19 @@ def calculate_core_chart_analysis(
             "solar_clock_ephemeris_policy": "auto",
         }
     )
-    result = build_core_chart_payload(
-        birth_info,
-        chart_variant,
+    return _finalize_core_chart_result(
+        birth_info=birth_info,
+        chart_variant=chart_variant,
+        apparent_model=apparent_model,
         hsys=hsys,
         zodiacal=zodiacal,
         node_mode=node_mode,
         high_latitude_fallback=high_latitude_fallback,
         max_aspects=max_aspects,
         extra_bodies=extra_bodies,
+        birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
+        birth_time_window=birth_time_window,
     )
-    if chart_variant == "chart13":
-        enrich_specialty_sensitivity(
-            result,
-            birth_info,
-            kind="chart13",
-            uncertainty_minutes=birth_time_uncertainty_minutes,
-        )
-    if apparent_model == "opaque_solar":
-        result["apparent_model_positions"] = opaque_solar_positions(
-            result["chart_profile"]["julian_day_tt"]
-        )
-    _enrich_natal_extras(result, birth_info, chart_variant=chart_variant)
-    if birth_time_window is not None:
-        result["status"] = "complete"
-        result["birth_time_window"] = {
-            "window": list(birth_time_window),
-            "sample_count": 1,
-        }
-        result["coverage"] = {
-            "mode": "birth_time_window",
-            "window": list(birth_time_window),
-            "sample_count": 1,
-        }
-    return result
 
 
 def calculate_western_specialized_chart(
@@ -1085,11 +1233,153 @@ def calculate_germany_chart_analysis(
     return result
 
 
+def _resolve_relative_party(
+    payload: dict[str, Any],
+    unknown: bool,
+    window: object,
+    prefix: str,
+) -> tuple[list[AstroBirthInfo | GeocentricBirthInfo], bool, dict[str, object] | None]:
+    try:
+        if unknown:
+            probe_pts = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
+            samples = [
+                info
+                for _, info in _resolve_civil_day_birth_samples(
+                    birth_year=payload["birth_year"],
+                    birth_month=payload["birth_month"],
+                    birth_day=payload["birth_day"],
+                    birth_longitude=payload.get("birth_longitude"),
+                    birth_latitude=payload.get("birth_latitude"),
+                    birth_timezone=payload.get("birth_timezone"),
+                    birth_utc_offset=payload.get("birth_utc_offset"),
+                    name=payload.get("name"),
+                    birth_place=payload.get("birth_place"),
+                    hm_points=probe_pts,
+                    allow_geocentric=True,
+                )
+            ]
+            return samples, True, None
+        if isinstance(window, list) and len(window) == 2:
+            pts = tuple(
+                (h, m, 0)
+                for h, m in sample_window_times(
+                    str(window[0]), str(window[1]), step_minutes=30
+                )
+            )
+            if len(pts) > 1:
+                samples = [
+                    info
+                    for _, info in _resolve_civil_day_birth_samples(
+                        birth_year=payload["birth_year"],
+                        birth_month=payload["birth_month"],
+                        birth_day=payload["birth_day"],
+                        birth_longitude=payload.get("birth_longitude"),
+                        birth_latitude=payload.get("birth_latitude"),
+                        birth_timezone=payload.get("birth_timezone"),
+                        birth_utc_offset=payload.get("birth_utc_offset"),
+                        name=payload.get("name"),
+                        birth_place=payload.get("birth_place"),
+                        hm_points=pts,
+                        allow_geocentric=True,
+                    )
+                ]
+                return (
+                    samples,
+                    True,
+                    {"window": list(window), "sample_count": len(samples)},
+                )
+            resolved_payload = dict(payload)
+            resolved_payload["birth_hour"] = pts[0][0]
+            resolved_payload["birth_minute"] = pts[0][1]
+            resolved_payload["birth_second"] = 0
+            if (
+                resolved_payload.get("birth_longitude") is None
+                or resolved_payload.get("birth_latitude") is None
+            ):
+                res_loc = resolve_astro_birth_request_inputs(
+                    resolved_payload, allow_geocentric=True
+                )
+                if (
+                    res_loc.get("birth_longitude") is None
+                    or res_loc.get("birth_latitude") is None
+                ):
+                    geo_samples = [
+                        info
+                        for _, info in _resolve_civil_day_birth_samples(
+                            birth_year=payload["birth_year"],
+                            birth_month=payload["birth_month"],
+                            birth_day=payload["birth_day"],
+                            birth_longitude=None,
+                            birth_latitude=None,
+                            birth_timezone=res_loc.get("birth_timezone"),
+                            birth_utc_offset=payload.get("birth_utc_offset"),
+                            name=payload.get("name"),
+                            birth_place=payload.get("birth_place"),
+                            hm_points=pts,
+                            allow_geocentric=True,
+                        )
+                    ]
+                    return (
+                        geo_samples,
+                        True,
+                        {"window": list(window), "sample_count": len(geo_samples)},
+                    )
+            return (
+                [_build_birth_info(resolved_payload)],
+                False,
+                {"window": list(window), "sample_count": 1},
+            )
+        return [_build_birth_info(payload)], False, None
+    except ParameterError as exc:
+        raise prefix_parameter_error(exc, prefix) from exc
+    except LocalClockError as exc:
+        raise prefix_local_clock_error(exc, prefix) from exc
+
+
+def _resolve_composite_tertiary_datetime(
+    inner_b: AstroBirthInfo,
+    *,
+    analysis_datetime: str | None,
+    analysis_year: int | None,
+    analysis_month: int | None,
+    analysis_day: int | None,
+    analysis_hour: int | None,
+    analysis_minute: int | None,
+    analysis_timezone: str | None,
+) -> datetime:
+    if analysis_timezone and not analysis_datetime and analysis_year is not None:
+        from fatebridge.utils.civil_clock import validate_local_clock
+        from fatebridge.utils.timezones import parse_timezone_name
+
+        tz_obj = parse_timezone_name(analysis_timezone)
+        resolved_analysis_dt = datetime(
+            analysis_year,
+            analysis_month or 1,
+            analysis_day or 1,
+            analysis_hour or 12,
+            analysis_minute or 0,
+            tzinfo=tz_obj,
+        )
+        validate_local_clock(resolved_analysis_dt)
+        return resolved_analysis_dt
+    from fatebridge.core.predictive._common import build_analysis_datetime
+
+    return build_analysis_datetime(
+        inner_b,
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        analysis_datetime=analysis_datetime,
+    )
+
+
 def calculate_relative_chart_analysis(
     *,
     inner_payload: dict[str, Any],
     outer_payload: dict[str, Any],
-    relative_mode: Any = None,
+    relative_mode: str | None = None,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
     davison_variant: str = "uncorrected",
@@ -1121,113 +1411,11 @@ def calculate_relative_chart_analysis(
     zodiacal = normalize_offline_zodiac_code(zodiac_type)
     inner_unknown = bool(inner_payload.get("birth_time_unknown", False))
     outer_unknown = bool(outer_payload.get("birth_time_unknown", False))
-    inner_window = inner_payload.get("birth_time_window")
-    outer_window = outer_payload.get("birth_time_window")
-
-    def _resolve_relative_party(
-        payload: dict[str, Any], unknown: bool, window: Any, prefix: str
-    ) -> tuple[list[AstroBirthInfo | GeocentricBirthInfo], bool, dict[str, Any] | None]:
-        try:
-            if unknown:
-                probe_pts = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
-                samples = [
-                    info
-                    for _, info in _resolve_civil_day_birth_samples(
-                        birth_year=payload["birth_year"],
-                        birth_month=payload["birth_month"],
-                        birth_day=payload["birth_day"],
-                        birth_longitude=payload.get("birth_longitude"),
-                        birth_latitude=payload.get("birth_latitude"),
-                        birth_timezone=payload.get("birth_timezone"),
-                        birth_utc_offset=payload.get("birth_utc_offset"),
-                        name=payload.get("name"),
-                        birth_place=payload.get("birth_place"),
-                        hm_points=probe_pts,
-                        allow_geocentric=True,
-                    )
-                ]
-                return samples, True, None
-            if isinstance(window, list) and len(window) == 2:
-                pts = tuple(
-                    (h, m, 0)
-                    for h, m in sample_window_times(
-                        str(window[0]), str(window[1]), step_minutes=30
-                    )
-                )
-                if len(pts) > 1:
-                    samples = [
-                        info
-                        for _, info in _resolve_civil_day_birth_samples(
-                            birth_year=payload["birth_year"],
-                            birth_month=payload["birth_month"],
-                            birth_day=payload["birth_day"],
-                            birth_longitude=payload.get("birth_longitude"),
-                            birth_latitude=payload.get("birth_latitude"),
-                            birth_timezone=payload.get("birth_timezone"),
-                            birth_utc_offset=payload.get("birth_utc_offset"),
-                            name=payload.get("name"),
-                            birth_place=payload.get("birth_place"),
-                            hm_points=pts,
-                            allow_geocentric=True,
-                        )
-                    ]
-                    return (
-                        samples,
-                        True,
-                        {"window": list(window), "sample_count": len(samples)},
-                    )
-                resolved_payload = dict(payload)
-                resolved_payload["birth_hour"] = pts[0][0]
-                resolved_payload["birth_minute"] = pts[0][1]
-                resolved_payload["birth_second"] = 0
-                if (
-                    resolved_payload.get("birth_longitude") is None
-                    or resolved_payload.get("birth_latitude") is None
-                ):
-                    res_loc = resolve_astro_birth_request_inputs(
-                        resolved_payload, allow_geocentric=True
-                    )
-                    if (
-                        res_loc.get("birth_longitude") is None
-                        or res_loc.get("birth_latitude") is None
-                    ):
-                        geo_samples = [
-                            info
-                            for _, info in _resolve_civil_day_birth_samples(
-                                birth_year=payload["birth_year"],
-                                birth_month=payload["birth_month"],
-                                birth_day=payload["birth_day"],
-                                birth_longitude=None,
-                                birth_latitude=None,
-                                birth_timezone=res_loc.get("birth_timezone"),
-                                birth_utc_offset=payload.get("birth_utc_offset"),
-                                name=payload.get("name"),
-                                birth_place=payload.get("birth_place"),
-                                hm_points=pts,
-                                allow_geocentric=True,
-                            )
-                        ]
-                        return (
-                            geo_samples,
-                            True,
-                            {"window": list(window), "sample_count": len(geo_samples)},
-                        )
-                return (
-                    [_build_birth_info(resolved_payload)],
-                    False,
-                    {"window": list(window), "sample_count": 1},
-                )
-            return [_build_birth_info(payload)], False, None
-        except ParameterError as exc:
-            raise prefix_parameter_error(exc, prefix) from exc
-        except LocalClockError as exc:
-            raise prefix_local_clock_error(exc, prefix) from exc
-
     inner_samples, inner_multi, inner_win_meta = _resolve_relative_party(
-        inner_payload, inner_unknown, inner_window, "inner_"
+        inner_payload, inner_unknown, inner_payload.get("birth_time_window"), "inner_"
     )
     outer_samples, outer_multi, outer_win_meta = _resolve_relative_party(
-        outer_payload, outer_unknown, outer_window, "outer_"
+        outer_payload, outer_unknown, outer_payload.get("birth_time_window"), "outer_"
     )
     window_meta = {
         k: v
@@ -1260,35 +1448,20 @@ def calculate_relative_chart_analysis(
     outer_b = outer_samples[0]
     assert isinstance(inner_b, AstroBirthInfo) and isinstance(outer_b, AstroBirthInfo)
     if relative_mode == "composite_tertiary":
-        from fatebridge.core.predictive._common import build_analysis_datetime
         from fatebridge.core.predictive.composite_tertiary import (
             build_composite_tertiary_payload,
         )
 
-        if analysis_timezone and not analysis_datetime and analysis_year is not None:
-            from fatebridge.utils.civil_clock import validate_local_clock
-            from fatebridge.utils.timezones import parse_timezone_name
-
-            tz_obj = parse_timezone_name(analysis_timezone)
-            resolved_analysis_dt = datetime(
-                analysis_year,
-                analysis_month or 1,
-                analysis_day or 1,
-                analysis_hour or 12,
-                analysis_minute or 0,
-                tzinfo=tz_obj,
-            )
-            validate_local_clock(resolved_analysis_dt)
-        else:
-            resolved_analysis_dt = build_analysis_datetime(
-                inner_b,
-                analysis_year=analysis_year,
-                analysis_month=analysis_month,
-                analysis_day=analysis_day,
-                analysis_hour=analysis_hour,
-                analysis_minute=analysis_minute,
-                analysis_datetime=analysis_datetime,
-            )
+        resolved_analysis_dt = _resolve_composite_tertiary_datetime(
+            inner_b,
+            analysis_datetime=analysis_datetime,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            analysis_hour=analysis_hour,
+            analysis_minute=analysis_minute,
+            analysis_timezone=analysis_timezone,
+        )
         return build_composite_tertiary_payload(
             inner_birth=inner_b,
             outer_birth=outer_b,

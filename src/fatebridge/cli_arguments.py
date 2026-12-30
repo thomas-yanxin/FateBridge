@@ -15,11 +15,11 @@ from fatebridge.application.delivery_flags import (
     FORMAT_FLAG_DESC,
     INCLUDE_FLAG_DESC,
 )
+from fatebridge.application.tool_catalog import all_catalog, get_spec
 from fatebridge.application.tool_spec import InputMode, Intent, ServiceResult, Tradition
 from fatebridge.core.ephemeris_download import parse_auto_download_policy
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.fetch_data import build_fetch_data_parser
-from fatebridge.services.tool_catalog import all_catalog, get_spec
 from fatebridge.utils.errors import _EXTRA_FIELD_SYNONYMS, usage_error_payload
 from fatebridge.utils.typing_utils import (
     UNION_ORIGINS,

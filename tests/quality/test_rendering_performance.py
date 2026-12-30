@@ -12,7 +12,7 @@ import tracemalloc
 from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.execution import run_tool
 from fatebridge.application.rendering import render_batch_output, render_tool_output
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.application.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import REST_POST_CASES
 
 

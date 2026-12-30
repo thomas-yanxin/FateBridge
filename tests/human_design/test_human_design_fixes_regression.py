@@ -6,11 +6,11 @@ import pytest
 from pydantic import ValidationError
 
 from fatebridge.application.description import describe_brief_spec
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.human_design.cycles import cycle_summary
 from fatebridge.core.human_design.mechanics import transit_overlay
 from fatebridge.core.requests.human_design import HumanDesignRequest
 from fatebridge.services.human_design import calculate_human_design
-from fatebridge.services.tool_catalog import all_catalog
 
 
 def test_human_design_partner_typed_discovery_and_validation() -> None:

@@ -14,15 +14,43 @@ from fatebridge.core.contracts.base import (
     PartialOutput,
     ProjectedOutput,
 )
-from fatebridge.core.contracts.common import LunarSupport, SolarTerm
+from fatebridge.core.contracts.common import (
+    LunarDate,
+    LunarSupport,
+    Pillar,
+    SolarTerm,
+)
 from fatebridge.core.receipt_models import RunMetadata
 
 
-class LunarToSolarCandidate(PartialOutput):
+class _SolarDateFields(PartialOutput):
     solar_date: str | None = None
     solar_year: int | None = None
     solar_month: int | None = None
     solar_day: int | None = None
+
+
+class _BranchCycleBase(PartialOutput):
+    slug: str | None = None
+    name_zh: str | None = None
+    index: int | None = Field(default=None, ge=0, le=11)
+    month_branch: str | None = None
+    day_branch: str | None = None
+
+
+class _WindowOutputBase(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_type: str | None = None
+    status: Annotated[Literal["complete"] | None, FULL_FACT] = None
+    start_date: Annotated[str | None, FULL_FACT] = None
+    end_date: Annotated[str | None, FULL_FACT] = None
+    timezone: Annotated[str | None, FULL_FACT] = None
+    total_matched_count: Annotated[int | None, FULL_FACT] = None
+    returned_count: Annotated[int | None, FULL_FACT] = None
+    truncated: Annotated[bool | None, FULL_FACT] = None
+
+
+class LunarToSolarCandidate(_SolarDateFields):
     lunar_year: int | None = None
     lunar_month: int | None = None
     lunar_day: int | None = None
@@ -44,7 +72,7 @@ class LunarConverterProvenance(AuditOutput):
     corrected_lunar_years: list[int] | None = None
 
 
-class LunarToSolarOutput(ProjectedOutput):
+class LunarToSolarOutput(ProjectedOutput, _SolarDateFields):
     run_metadata: RunMetadata | None = None
     analysis_type: str | None = None
     status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
@@ -54,50 +82,31 @@ class LunarToSolarOutput(ProjectedOutput):
     lunar_day: int | None = None
     is_leap_month_input: bool | None = None
     timezone: str | None = None
-    solar_date: str | None = None
-    solar_year: int | None = None
-    solar_month: int | None = None
-    solar_day: int | None = None
     candidates: Annotated[list[LunarToSolarCandidate] | None, FULL_FACT] = None
     lunar_calendar_support: LunarSupport | None = None
     provenance: LunarConverterProvenance | None = AUDIT_FACT
 
 
-class AlmanacPillar(PartialOutput):
-    stem: str | None = None
-    branch: str | None = None
+class AlmanacPillar(Pillar):
     ganzhi: str | None = None
     nayin: str | None = None
     xunkong: list[str] | None = None
 
 
-class AlmanacLunarDate(PartialOutput):
-    year: int | None = None
-    month: int | None = None
-    day: int | None = None
-    is_leap_month: bool | None = None
+class AlmanacLunarDate(LunarDate):
     year_cn: str | None = None
     month_cn: str | None = None
     day_cn: str | None = None
     display: str | None = None
 
 
-class AlmanacJianchu(PartialOutput):
-    slug: str | None = None
-    name_zh: str | None = None
-    index: int | None = Field(default=None, ge=0, le=11)
-    month_branch: str | None = None
-    day_branch: str | None = None
+class AlmanacJianchu(_BranchCycleBase):
+    pass
 
 
-class AlmanacHuangdao(PartialOutput):
-    slug: str | None = None
-    name_zh: str | None = None
+class AlmanacHuangdao(_BranchCycleBase):
     category: Literal["yellow", "black"] | None = None
     is_huangdao: bool | None = None
-    index: int | None = Field(default=None, ge=0, le=11)
-    month_branch: str | None = None
-    day_branch: str | None = None
 
 
 class AlmanacLunarMansion(PartialOutput):
@@ -217,18 +226,9 @@ class AlmanacAuditProvenance(AuditOutput):
     daily_flying_star_rule: str | None = None
 
 
-class AlmanacWindowOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_type: str | None = None
-    status: Annotated[Literal["complete"] | None, FULL_FACT] = None
-    start_date: Annotated[str | None, FULL_FACT] = None
-    end_date: Annotated[str | None, FULL_FACT] = None
-    timezone: Annotated[str | None, FULL_FACT] = None
+class AlmanacWindowOutput(_WindowOutputBase):
     scanned_days_count: Annotated[int | None, FULL_FACT] = None
     skipped_civil_dates: list[str] | None = None
-    total_matched_count: Annotated[int | None, FULL_FACT] = None
-    returned_count: Annotated[int | None, FULL_FACT] = None
-    truncated: Annotated[bool | None, FULL_FACT] = None
     days: Annotated[list[AlmanacDayEntry] | None, FULL_FACT] = None
     filters_applied: AlmanacFiltersApplied | None = None
     provenance: AlmanacAuditProvenance | None = AUDIT_FACT
@@ -243,18 +243,9 @@ class DateWindowMatch(PartialOutput):
     vedic: dict[str, OpenJsonValue] | None = None
 
 
-class DateWindowSearchOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_type: str | None = None
-    status: Annotated[Literal["complete"] | None, FULL_FACT] = None
-    start_date: Annotated[str | None, FULL_FACT] = None
-    end_date: Annotated[str | None, FULL_FACT] = None
-    timezone: Annotated[str | None, FULL_FACT] = None
+class DateWindowSearchOutput(_WindowOutputBase):
     granularity: Annotated[str | None, FULL_FACT] = None
     scanned_count: Annotated[int | None, FULL_FACT] = None
-    total_matched_count: Annotated[int | None, FULL_FACT] = None
-    returned_count: Annotated[int | None, FULL_FACT] = None
-    truncated: Annotated[bool | None, FULL_FACT] = None
     matches: Annotated[list[DateWindowMatch] | None, FULL_FACT] = None
     filters_applied: dict[str, OpenJsonValue] | None = None
     provenance: dict[str, OpenJsonValue] | None = AUDIT_FACT

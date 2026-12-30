@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Any
+from typing import Any, cast
 
 from fatebridge.core.heluo.texts import (
     GAN,
@@ -15,7 +15,7 @@ from fatebridge.core.heluo.texts import (
 )
 from fatebridge.core.numerology.numerology_inputs import require_pillar_links
 from fatebridge.utils.birth_input import canonical_gender
-from fatebridge.utils.data import get_nayin
+from fatebridge.utils.data import get_nayin, load_package_json
 
 YUANTANG_RULESET_ID = "heluo_yuantang_nlc_v1"
 YANG_HOURS = list("子丑寅卯辰巳")
@@ -65,115 +65,9 @@ ZHI_ZUN = frozenset({"坎為水", "水雷屯", "水山蹇"})
 NAYIN_GENERATES = {"木": "火", "火": "土", "土": "金", "金": "水", "水": "木"}
 NAYIN_CONTROLS = {"木": "土", "土": "水", "水": "火", "火": "金", "金": "木"}
 
-TWELVE_SOVEREIGN_HEXAGRAMS: tuple[dict[str, Any], ...] = (
-    {
-        "month_branch": "子",
-        "lunar_month": 11,
-        "gua": "地雷復",
-        "phase": "息",
-        "yang_count": 1,
-        "active_line": 1,
-        "lines": [1, 0, 0, 0, 0, 0],
-    },
-    {
-        "month_branch": "丑",
-        "lunar_month": 12,
-        "gua": "地澤臨",
-        "phase": "息",
-        "yang_count": 2,
-        "active_line": 2,
-        "lines": [1, 1, 0, 0, 0, 0],
-    },
-    {
-        "month_branch": "寅",
-        "lunar_month": 1,
-        "gua": "地天泰",
-        "phase": "息",
-        "yang_count": 3,
-        "active_line": 3,
-        "lines": [1, 1, 1, 0, 0, 0],
-    },
-    {
-        "month_branch": "卯",
-        "lunar_month": 2,
-        "gua": "雷天大壯",
-        "phase": "息",
-        "yang_count": 4,
-        "active_line": 4,
-        "lines": [1, 1, 1, 1, 0, 0],
-    },
-    {
-        "month_branch": "辰",
-        "lunar_month": 3,
-        "gua": "澤天夬",
-        "phase": "息",
-        "yang_count": 5,
-        "active_line": 5,
-        "lines": [1, 1, 1, 1, 1, 0],
-    },
-    {
-        "month_branch": "巳",
-        "lunar_month": 4,
-        "gua": "乾為天",
-        "phase": "息",
-        "yang_count": 6,
-        "active_line": 6,
-        "lines": [1, 1, 1, 1, 1, 1],
-    },
-    {
-        "month_branch": "午",
-        "lunar_month": 5,
-        "gua": "天風姤",
-        "phase": "消",
-        "yang_count": 5,
-        "active_line": 1,
-        "lines": [0, 1, 1, 1, 1, 1],
-    },
-    {
-        "month_branch": "未",
-        "lunar_month": 6,
-        "gua": "天山遯",
-        "phase": "消",
-        "yang_count": 4,
-        "active_line": 2,
-        "lines": [0, 0, 1, 1, 1, 1],
-    },
-    {
-        "month_branch": "申",
-        "lunar_month": 7,
-        "gua": "天地否",
-        "phase": "消",
-        "yang_count": 3,
-        "active_line": 3,
-        "lines": [0, 0, 0, 1, 1, 1],
-    },
-    {
-        "month_branch": "酉",
-        "lunar_month": 8,
-        "gua": "風地觀",
-        "phase": "消",
-        "yang_count": 2,
-        "active_line": 4,
-        "lines": [0, 0, 0, 0, 1, 1],
-    },
-    {
-        "month_branch": "戌",
-        "lunar_month": 9,
-        "gua": "山地剝",
-        "phase": "消",
-        "yang_count": 1,
-        "active_line": 5,
-        "lines": [0, 0, 0, 0, 0, 1],
-    },
-    {
-        "month_branch": "亥",
-        "lunar_month": 10,
-        "gua": "坤為地",
-        "phase": "消",
-        "yang_count": 0,
-        "active_line": 6,
-        "lines": [0, 0, 0, 0, 0, 0],
-    },
+TWELVE_SOVEREIGN_HEXAGRAMS: list[dict[str, Any]] = cast(
+    list[dict[str, Any]],
+    load_package_json("reference", "heluo_sovereign_hexagrams.json"),
 )
 _SOVEREIGN_BY_BRANCH: dict[str, dict[str, Any]] = {
     row["month_branch"]: row for row in TWELVE_SOVEREIGN_HEXAGRAMS

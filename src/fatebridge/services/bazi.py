@@ -34,6 +34,10 @@ from fatebridge.services._eastern_window import (
     resolve_eastern_birth_time_window,
     window_counts,
 )
+from fatebridge.services._window_runner import (
+    evaluate_candidates,
+    fold_invariant_values,
+)
 from fatebridge.services.birth_context import (
     BirthComputationContext,
     apply_civil_utc8_lunar_calendar,
@@ -43,6 +47,7 @@ from fatebridge.services.birth_payload import build_destiny_payload
 from fatebridge.services.timing_state import (
     build_current_timing_state,
     format_dayun_section,
+    redact_dayun_onset_fields,
 )
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.data import Element, get_shishen
@@ -135,14 +140,7 @@ def _build_timing_overview(
         "three_pillars_hour_unknown",
         "date_only_hour_unknown",
     }:
-        dayun_payload["start"] = None
-        dayun_payload["end"] = None
-        dayun_payload["start_age_precise"] = None
-        dayun_payload["start_age_unrounded"] = None
-        dayun_payload["child_limit"] = None
-        dayun_payload["dayun_age"] = None
-        dayun_payload["years_in_period"] = None
-        dayun_payload.pop("first_start_at", None)
+        redact_dayun_onset_fields(dayun_payload)
     liuyue_info = liuyue_result["liuyue_info"]
     liuri_info = liuri_result["liuri_info"]
     liushi_info = liushi_result["liushi_info"]
@@ -203,6 +201,185 @@ def _build_timing_overview(
     return overview
 
 
+def _build_analysis_calendar(
+    analysis_date: datetime,
+    timezone_name: str,
+    zi_hour_policy: ZiHourPolicy,
+    has_clock_time: bool,
+) -> dict[str, object]:
+    analysis_pillars = BaZiCalendar.get_four_pillars(
+        analysis_date,
+        timezone_name=timezone_name,
+        zi_hour_policy=zi_hour_policy,
+    )
+    if not has_clock_time:
+        analysis_pillars = {
+            key: value for key, value in analysis_pillars.items() if key != "hour"
+        }
+    analysis_calendar = build_calendar_context(
+        analysis_date,
+        timezone_name=timezone_name,
+        pillars=analysis_pillars,
+    )
+    apply_civil_utc8_lunar_calendar(
+        analysis_calendar,
+        civil_datetime=analysis_date,
+        timezone_name=timezone_name,
+        pillars=analysis_pillars,
+    )
+    return analysis_calendar
+
+
+def _pillars_str_map(pillars: dict[str, tuple[str, str]]) -> dict[str, str]:
+    return {k: f"{v[0]}{v[1]}" for k, v in pillars.items()}
+
+
+_CandRecord = tuple[
+    dict[str, tuple[str, str]],
+    dict[str, dict[str, Any]],
+    dict[str, Any],
+    dict[str, Any],
+]
+
+
+def _guard_taiyuan_and_taixi(
+    cand_records: list[_CandRecord],
+    sensitive: set[str],
+) -> tuple[dict[str, dict[str, object]], dict[str, object]]:
+    base_taiyuan: dict[str, object] = dict(cand_records[0][1]["taiyuan"])
+    if "month" in sensitive:
+        three_origins: dict[str, dict[str, object]] = {
+            "taiyuan": {
+                "label": "胎元",
+                "status": "boundary_ambiguous",
+                "anchor_pillar": "month",
+                "stem": None,
+                "branch": None,
+                "pillar": None,
+                "nayin": None,
+                "hidden_stems": None,
+                "ten_god": None,
+                "candidates": [
+                    {"pillars": _pillars_str_map(cand), **c_three["taiyuan"]}
+                    for cand, c_three, _, _ in cand_records
+                ],
+            }
+        }
+    elif "day" in sensitive:
+        ten_gods = [c_three["taiyuan"]["ten_god"] for _, c_three, _, _ in cand_records]
+        is_same, _ = fold_invariant_values(ten_gods)
+        if not is_same:
+            base_taiyuan["ten_god"] = None
+            base_taiyuan["status"] = "boundary_ambiguous"
+            seen_tg: dict[str, str] = {}
+            for cand, c_three, _, _ in cand_records:
+                dp = f"{cand['day'][0]}{cand['day'][1]}"
+                seen_tg.setdefault(dp, c_three["taiyuan"]["ten_god"])
+            base_taiyuan["ten_god_candidates"] = [
+                {"day_pillar": dp, "ten_god": tg} for dp, tg in seen_tg.items()
+            ]
+        three_origins = {"taiyuan": base_taiyuan}
+    else:
+        three_origins = {"taiyuan": base_taiyuan}
+
+    if "day" in sensitive:
+        seen_day_taixi: dict[str, dict[str, object]] = {}
+        for cand, _, c_taixi, _ in cand_records:
+            dp = f"{cand['day'][0]}{cand['day'][1]}"
+            seen_day_taixi.setdefault(dp, c_taixi)
+        if len(seen_day_taixi) > 1:
+            taixi: dict[str, object] = {
+                "label": "胎息",
+                "status": "boundary_ambiguous",
+                "anchor_pillar": "day",
+                "stem": None,
+                "branch": None,
+                "pillar": None,
+                "nayin": None,
+                "hidden_stems": None,
+                "ten_god": None,
+                "candidates": [
+                    {"day_pillar": dp, **tx} for dp, tx in seen_day_taixi.items()
+                ],
+            }
+        else:
+            taixi = dict(cand_records[0][2])
+    else:
+        taixi = dict(cand_records[0][2])
+    return three_origins, taixi
+
+
+def _merge_label_entries(
+    cand_records: list[_CandRecord],
+    lists: list[list[dict[str, str]]],
+) -> list[dict[str, object]]:
+    labels_order: list[str] = []
+    per_cand_map: list[dict[str, str]] = []
+    for entries in lists:
+        mapping: dict[str, str] = {}
+        for row in entries:
+            lbl = row["label"]
+            if lbl not in labels_order:
+                labels_order.append(lbl)
+            mapping[lbl] = row["value"]
+        per_cand_map.append(mapping)
+    merged: list[dict[str, object]] = []
+    for lbl in labels_order:
+        is_same, common = fold_invariant_values([m.get(lbl) for m in per_cand_map])
+        if is_same and common is not None:
+            merged.append({"label": lbl, "value": common})
+        else:
+            merged.append(
+                {
+                    "label": lbl,
+                    "status": "boundary_ambiguous",
+                    "value": None,
+                    "candidates": [
+                        {"pillars": _pillars_str_map(cand), "value": m.get(lbl)}
+                        for (cand, _, _, _), m in zip(cand_records, per_cand_map)
+                    ],
+                }
+            )
+    return merged
+
+
+def _merge_triggered_natal(cand_records: list[_CandRecord]) -> list[dict[str, object]]:
+    trig_labels: list[str] = []
+    trig_maps: list[dict[str, dict[str, object]]] = []
+    for _, _, _, c_sh in cand_records:
+        mapping: dict[str, dict[str, object]] = {}
+        for row in c_sh["triggered_natal"]:
+            lbl = row["label"]
+            if lbl not in trig_labels:
+                trig_labels.append(lbl)
+            mapping[lbl] = row
+        trig_maps.append(mapping)
+    triggered_natal: list[dict[str, object]] = []
+    for lbl in trig_labels:
+        rows = [m.get(lbl) for m in trig_maps]
+        is_same, common = fold_invariant_values(rows)
+        if is_same and common is not None:
+            triggered_natal.append(common)
+        else:
+            sample = next(r for r in rows if r is not None)
+            triggered_natal.append(
+                {
+                    "label": lbl,
+                    "anchor": sample["anchor"],
+                    "status": "boundary_ambiguous",
+                    "hits": None,
+                    "candidates": [
+                        {
+                            "pillars": _pillars_str_map(cand),
+                            "hits": m[lbl]["hits"] if lbl in m else [],
+                        }
+                        for (cand, _, _, _), m in zip(cand_records, trig_maps)
+                    ],
+                }
+            )
+    return triggered_natal
+
+
 def _guard_birth_chart_derivations(
     birth_context: BirthComputationContext,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
@@ -222,14 +399,7 @@ def _guard_birth_chart_derivations(
         )
         return three_origins, taixi, shensha_profile
 
-    cand_records: list[
-        tuple[
-            dict[str, tuple[str, str]],
-            dict[str, dict[str, Any]],
-            dict[str, Any],
-            dict[str, Any],
-        ]
-    ] = []
+    cand_records: list[_CandRecord] = []
     for cand in candidates:
         c_three = build_three_origins(cand)
         c_taixi = build_taixi(cand)
@@ -241,185 +411,334 @@ def _guard_birth_chart_derivations(
         )
         cand_records.append((cand, c_three, c_taixi, c_shensha))
 
-    def _p_str(cand: dict[str, tuple[str, str]]) -> dict[str, str]:
-        return {k: f"{v[0]}{v[1]}" for k, v in cand.items()}
-
-    base_taiyuan = dict(cand_records[0][1]["taiyuan"])
-    if "month" in sensitive:
-        three_origins = {
-            "taiyuan": {
-                "label": "胎元",
-                "status": "boundary_ambiguous",
-                "anchor_pillar": "month",
-                "stem": None,
-                "branch": None,
-                "pillar": None,
-                "nayin": None,
-                "hidden_stems": None,
-                "ten_god": None,
-                "candidates": [
-                    {"pillars": _p_str(cand), **c_three["taiyuan"]}
-                    for cand, c_three, _, _ in cand_records
-                ],
-            }
-        }
-    elif "day" in sensitive:
-        ten_gods = [c_three["taiyuan"]["ten_god"] for _, c_three, _, _ in cand_records]
-        if len(set(ten_gods)) > 1:
-            base_taiyuan["ten_god"] = None
-            base_taiyuan["status"] = "boundary_ambiguous"
-            seen_tg: dict[str, str] = {}
-            for cand, c_three, _, _ in cand_records:
-                dp = f"{cand['day'][0]}{cand['day'][1]}"
-                seen_tg.setdefault(dp, c_three["taiyuan"]["ten_god"])
-            base_taiyuan["ten_god_candidates"] = [
-                {"day_pillar": dp, "ten_god": tg} for dp, tg in seen_tg.items()
-            ]
-        three_origins = {"taiyuan": base_taiyuan}
-    else:
-        three_origins = {"taiyuan": base_taiyuan}
-
-    if "day" in sensitive:
-        seen_day_taixi: dict[str, dict[str, Any]] = {}
-        for cand, _, c_taixi, _ in cand_records:
-            dp = f"{cand['day'][0]}{cand['day'][1]}"
-            seen_day_taixi.setdefault(dp, c_taixi)
-        if len(seen_day_taixi) > 1:
-            taixi = {
-                "label": "胎息",
-                "status": "boundary_ambiguous",
-                "anchor_pillar": "day",
-                "stem": None,
-                "branch": None,
-                "pillar": None,
-                "nayin": None,
-                "hidden_stems": None,
-                "ten_god": None,
-                "candidates": [
-                    {"day_pillar": dp, **tx} for dp, tx in seen_day_taixi.items()
-                ],
-            }
-        else:
-            taixi = dict(cand_records[0][2])
-    else:
-        taixi = dict(cand_records[0][2])
-
+    three_origins, taixi = _guard_taiyuan_and_taixi(cand_records, sensitive)
     kw_by_pillar: dict[str, Any] = {}
     for pos in ("year", "month", "day"):
-        vals = [c_sh["kongwang"]["by_pillar"][pos] for _, _, _, c_sh in cand_records]
-        kw_by_pillar[pos] = (
-            vals[0]
-            if pos not in sensitive and all(v == vals[0] for v in vals)
-            else None
+        is_same, common = fold_invariant_values(
+            [c_sh["kongwang"]["by_pillar"][pos] for _, _, _, c_sh in cand_records]
         )
-    year_kw_vals = [c_sh["kongwang"]["year_kongwang"] for _, _, _, c_sh in cand_records]
-    day_kw_vals = [c_sh["kongwang"]["day_kongwang"] for _, _, _, c_sh in cand_records]
+        kw_by_pillar[pos] = common if pos not in sensitive and is_same else None
+    year_same, year_kw = fold_invariant_values(
+        [c_sh["kongwang"]["year_kongwang"] for _, _, _, c_sh in cand_records]
+    )
+    day_same, day_kw = fold_invariant_values(
+        [c_sh["kongwang"]["day_kongwang"] for _, _, _, c_sh in cand_records]
+    )
     kongwang: dict[str, Any] = {
         "status": "boundary_ambiguous",
-        "year_kongwang": (
-            year_kw_vals[0]
-            if "year" not in sensitive
-            and all(v == year_kw_vals[0] for v in year_kw_vals)
-            else None
-        ),
-        "day_kongwang": (
-            day_kw_vals[0]
-            if "day" not in sensitive and all(v == day_kw_vals[0] for v in day_kw_vals)
-            else None
-        ),
+        "year_kongwang": year_kw if "year" not in sensitive and year_same else None,
+        "day_kongwang": day_kw if "day" not in sensitive and day_same else None,
         "by_pillar": kw_by_pillar,
         "candidates": [
             {
-                "pillars": _p_str(cand),
+                "pillars": _pillars_str_map(cand),
                 "by_pillar": c_sh["kongwang"]["by_pillar"],
             }
             for cand, _, _, c_sh in cand_records
         ],
     }
-
-    def _merge_label_entries(
-        lists: list[list[dict[str, str]]],
-    ) -> list[dict[str, Any]]:
-        labels_order: list[str] = []
-        per_cand_map: list[dict[str, str]] = []
-        for entries in lists:
-            m: dict[str, str] = {}
-            for row in entries:
-                lbl = row["label"]
-                if lbl not in labels_order:
-                    labels_order.append(lbl)
-                m[lbl] = row["value"]
-            per_cand_map.append(m)
-        merged: list[dict[str, Any]] = []
-        for lbl in labels_order:
-            vals = [m.get(lbl) for m in per_cand_map]
-            if vals[0] is not None and all(v == vals[0] for v in vals):
-                merged.append({"label": lbl, "value": vals[0]})
-            else:
-                merged.append(
-                    {
-                        "label": lbl,
-                        "status": "boundary_ambiguous",
-                        "value": None,
-                        "candidates": [
-                            {"pillars": _p_str(cand), "value": m.get(lbl)}
-                            for (cand, _, _, _), m in zip(cand_records, per_cand_map)
-                        ],
-                    }
-                )
-        return merged
-
-    natal_entries = _merge_label_entries(
-        [c_sh["natal_entries"] for _, _, _, c_sh in cand_records]
-    )
-    three_origins_entries = _merge_label_entries(
-        [c_sh["three_origins_entries"] for _, _, _, c_sh in cand_records]
-    )
-
-    trig_labels: list[str] = []
-    trig_maps: list[dict[str, dict[str, Any]]] = []
-    for _, _, _, c_sh in cand_records:
-        m: dict[str, dict[str, Any]] = {}
-        for row in c_sh["triggered_natal"]:
-            lbl = row["label"]
-            if lbl not in trig_labels:
-                trig_labels.append(lbl)
-            m[lbl] = row
-        trig_maps.append(m)
-    triggered_natal: list[dict[str, Any]] = []
-    for lbl in trig_labels:
-        rows = [m.get(lbl) for m in trig_maps]
-        first = rows[0]
-        if first is not None and all(r == first for r in rows[1:]):
-            triggered_natal.append(first)
-        else:
-            sample = next(r for r in rows if r is not None)
-            triggered_natal.append(
-                {
-                    "label": lbl,
-                    "anchor": sample["anchor"],
-                    "status": "boundary_ambiguous",
-                    "hits": None,
-                    "candidates": [
-                        {
-                            "pillars": _p_str(cand),
-                            "hits": m[lbl]["hits"] if lbl in m else [],
-                        }
-                        for (cand, _, _, _), m in zip(cand_records, trig_maps)
-                    ],
-                }
-            )
-
     return (
         three_origins,
         taixi,
         {
-            "natal_entries": natal_entries,
-            "triggered_natal": triggered_natal,
-            "three_origins_entries": three_origins_entries,
+            "natal_entries": _merge_label_entries(
+                cand_records,
+                [c_sh["natal_entries"] for _, _, _, c_sh in cand_records],
+            ),
+            "triggered_natal": _merge_triggered_natal(cand_records),
+            "three_origins_entries": _merge_label_entries(
+                cand_records,
+                [c_sh["three_origins_entries"] for _, _, _, c_sh in cand_records],
+            ),
             "kongwang": kongwang,
         },
     )
+
+
+def _build_single_window_bazi_birth(
+    person: PersonInfo,
+    cand: dict[str, object],
+    start_hm: str,
+    end_hm: str,
+    *,
+    analysis_year: int | None,
+    analysis_month: int | None,
+    analysis_day: int | None,
+    zi_hour_policy: ZiHourPolicy,
+    changsheng_school: ChangshengSchool,
+    duty_profile: DutyProfile,
+) -> dict[str, object]:
+    cand_person = apply_candidate_clock(
+        person, cand, fallback_offset=person.birth_utc_offset
+    )
+    single_result = calculate_bazi_birth(
+        cand_person,
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        zi_hour_policy=zi_hour_policy,
+        changsheng_school=changsheng_school,
+        duty_profile=duty_profile,
+    )
+    has_analysis_date = any(
+        v is not None for v in (analysis_year, analysis_month, analysis_day)
+    )
+    win_unavail: list[str] = []
+    if start_hm != end_hm:
+        bctx = build_birth_computation_context(
+            cand_person,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+            window_bounds=(start_hm, end_hm),
+        )
+        nbt = bctx.normalized_birth_time
+        b_date = nbt.input_datetime.date()
+        analysis_dt_win, has_clk_win = _resolve_analysis_date_with_precision(
+            analysis_year,
+            analysis_month,
+            analysis_day,
+            timezone_name=nbt.timezone,
+        )
+        analysis_cal_win = single_result.get("analysis_calendar")
+        win_overview = _build_timing_overview(
+            birth_context=bctx,
+            analysis_date=analysis_dt_win,
+            analysis_calendar=(
+                analysis_cal_win if isinstance(analysis_cal_win, dict) else None
+            ),
+            include_liushi=has_clk_win,
+        )
+        dayun_ov = dict(win_overview.get("dayun") or {})
+        redact_dayun_onset_fields(dayun_ov, redact_first_dayun=True)
+        if dayun_ov.get("status") == "dayun_boundary_uncertain":
+            dayun_ov["current_dayun"] = None
+            if has_analysis_date:
+                win_unavail.extend(
+                    [
+                        "timing_overview.dayun.current_dayun",
+                        "dayun_exact_onset_hour",
+                    ]
+                )
+        elif has_analysis_date:
+            win_unavail.append("dayun_exact_onset_hour")
+        win_overview["dayun"] = dayun_ov
+        single_result["timing_overview"] = win_overview
+        if has_analysis_date and isinstance(single_result.get("person_info"), dict):
+            pinfo = dict(single_result["person_info"])
+            pinfo["birth_datetime"] = (
+                f"{b_date.year:04d}年{b_date.month:02d}月{b_date.day:02d}日 ({start_hm}-{end_hm})"
+            )
+            single_result["person_info"] = pinfo
+    if win_unavail:
+        single_result["status"] = "partial"
+        single_result["unavailable_fields"] = win_unavail
+    else:
+        single_result["status"] = "complete"
+    single_result["birth_time_window"] = {
+        "window": [start_hm, end_hm],
+        "shichen_count": 1,
+        "resolved_shichen": cand["shichen"],
+        "slot_id": cand["slot_id"],
+        "time_range": cand["time_range"],
+    }
+    single_result["coverage"] = {
+        "mode": "birth_time_window",
+        "window": [start_hm, end_hm],
+        "shichen_count": 1,
+    }
+    return single_result
+
+
+def _build_multi_window_bazi_birth(
+    person: PersonInfo,
+    win_candidates: list[dict[str, object]],
+    solar_term_names: tuple[str, ...],
+    start_hm: str,
+    end_hm: str,
+    *,
+    analysis_year: int | None,
+    analysis_month: int | None,
+    analysis_day: int | None,
+    zi_hour_policy: ZiHourPolicy,
+    changsheng_school: ChangshengSchool,
+    duty_profile: DutyProfile,
+) -> dict[str, object]:
+    cand_ctxs: list[BirthComputationContext] = []
+
+    def _eval_cand(cand: dict[str, object]) -> dict[str, object]:
+        cand_person = apply_candidate_clock(
+            person, cand, fallback_offset=person.birth_utc_offset
+        )
+        cand_ctx = build_birth_computation_context(
+            cand_person,
+            zi_hour_policy=zi_hour_policy,
+            changsheng_school=changsheng_school,
+            duty_profile=duty_profile,
+        )
+        cand_ctxs.append(cand_ctx)
+        cand_payload = build_destiny_payload(cand_ctx, analysis_type="bazi_birth_chart")
+        return {
+            "four_pillars": cand_payload["four_pillars"],
+            "hour_pillar": cand_payload["four_pillars"]["hour"],
+            "day_master_strength": cand_payload["day_master"]["strength"],
+            "dominant_structure": cand_payload["structure_profile"][
+                "dominant_structure"
+            ],
+            "useful_elements": cand_payload["favorable_elements"],
+            "avoid_elements": cand_payload["avoid_elements"],
+        }
+
+    cand_entries = evaluate_candidates(
+        win_candidates, _eval_cand, attach_clock=candidate_clock_fields
+    )
+    seen_combos: dict[
+        tuple[tuple[str, str], tuple[str, str], tuple[str, str]],
+        dict[str, tuple[str, str]],
+    ] = {}
+    for c_ctx in cand_ctxs:
+        key = (
+            c_ctx.birth_pillars["year"],
+            c_ctx.birth_pillars["month"],
+            c_ctx.birth_pillars["day"],
+        )
+        if key not in seen_combos:
+            seen_combos[key] = {"year": key[0], "month": key[1], "day": key[2]}
+    window_three_pillars = tuple(seen_combos.values())
+    window_boundary_sensitive = [
+        pos
+        for pos in ("year", "month", "day")
+        if len({c[pos] for c in window_three_pillars}) > 1
+    ]
+    window_known_pillars = [
+        pos for pos in ("year", "month", "day") if pos not in window_boundary_sensitive
+    ]
+
+    anchor_ctx = cand_ctxs[len(cand_ctxs) // 2]
+    anchor_three = {
+        "year": anchor_ctx.birth_pillars["year"],
+        "month": anchor_ctx.birth_pillars["month"],
+        "day": anchor_ctx.birth_pillars["day"],
+    }
+    unknown_person = person.model_copy(
+        update={
+            "birth_hour": None,
+            "birth_minute": 0,
+            "birth_second": None,
+            "birth_time_unknown": True,
+        }
+    )
+    unknown_nbt = normalize_birth_time(unknown_person)
+    anchor_cal_context = dict(anchor_ctx.birth_calendar_context)
+    ea_three = analyze_elements_and_structure(
+        anchor_three, changsheng_school=changsheng_school
+    )
+    raw_counts = ea_three["element_distribution_raw"]
+    duty_three = resolve_month_duty(
+        anchor_three["month"][1],
+        anchor_cal_context["bazi_month_boundary"].get("days_since_start"),
+        day_stem=anchor_three["day"][0],
+        profile=duty_profile,
+    )
+    window_coverage: dict[str, Any] = {
+        "mode": "birth_time_window",
+        "window": [start_hm, end_hm],
+        "candidate_count": len(win_candidates),
+        "known_pillars": window_known_pillars,
+        "omitted_from_single_adjudication": [
+            "hour_pillar",
+            "day_master.strength",
+            "favorable_elements",
+        ],
+    }
+    if window_boundary_sensitive:
+        window_coverage["boundary_sensitive_pillars"] = window_boundary_sensitive
+        anchor_key = (
+            anchor_three["year"],
+            anchor_three["month"],
+            anchor_three["day"],
+        )
+        window_coverage["three_pillar_candidates"] = [
+            {
+                "year": "".join(c["year"]),
+                "month": "".join(c["month"]),
+                "day": "".join(c["day"]),
+                "selected_as_anchor": k == anchor_key,
+            }
+            for k, c in seen_combos.items()
+        ]
+        if solar_term_names:
+            window_coverage["solar_terms_crossed"] = list(solar_term_names)
+
+    scoped_ctx = BirthComputationContext(
+        person=unknown_person,
+        normalized_birth_time=unknown_nbt,
+        birth_pillars=anchor_three,
+        birth_calendar_context=anchor_cal_context,
+        element_analysis=ea_three,
+        original_element_counts={
+            element: float(raw_counts.get(element.value, 0.0)) for element in Element
+        },
+        zi_hour_policy=zi_hour_policy,
+        changsheng_school=changsheng_school,
+        duty_profile=duty_profile,
+        intra_month_duty=duty_three,
+        coverage=window_coverage,
+        candidate_three_pillars=window_three_pillars,
+        window_bounds=(start_hm, end_hm),
+    )
+    base_analysis = build_destiny_payload(scoped_ctx, analysis_type="bazi_birth_chart")
+    three_origins, taixi, shensha_profile = _guard_birth_chart_derivations(scoped_ctx)
+    analysis_date, has_clock_time = _resolve_analysis_date_with_precision(
+        analysis_year,
+        analysis_month,
+        analysis_day,
+        timezone_name=unknown_nbt.timezone,
+    )
+    analysis_calendar = _build_analysis_calendar(
+        analysis_date, unknown_nbt.timezone, zi_hour_policy, has_clock_time
+    )
+    timing_overview = _build_timing_overview(
+        birth_context=scoped_ctx,
+        analysis_date=analysis_date,
+        analysis_calendar=analysis_calendar,
+        include_liushi=has_clock_time,
+    )
+    if isinstance(timing_overview.get("dayun"), dict):
+        dayun_ov = dict(timing_overview["dayun"])
+        redact_dayun_onset_fields(dayun_ov)
+        timing_overview["dayun"] = dayun_ov
+    unavail = [
+        "hour_pillar",
+        "day_master.strength",
+        "favorable_elements",
+        "dominant_structure",
+    ]
+    if window_boundary_sensitive:
+        for pos in window_boundary_sensitive:
+            unavail.append(f"{pos}_pillar")
+        unavail.append("element_distribution")
+    return {
+        **base_analysis,
+        "status": "partial",
+        "engine": "fatebridge-offline",
+        "time_algorithm": "three_pillars_hour_unknown",
+        "analysis_date": analysis_date.strftime("%Y-%m-%d"),
+        "three_origins": three_origins,
+        "taixi": taixi,
+        "kongwang": shensha_profile["kongwang"],
+        "shensha": shensha_profile["natal_entries"],
+        "shensha_triggered": shensha_profile["triggered_natal"],
+        "three_origins_shensha": shensha_profile["three_origins_entries"],
+        "analysis_calendar": analysis_calendar,
+        "timing_overview": timing_overview,
+        "birth_time_window": {
+            "window": [start_hm, end_hm],
+            **window_counts(win_candidates),
+        },
+        "unavailable_fields": unavail,
+        "birth_time_window_candidates": cand_entries,
+    }
 
 
 def calculate_bazi_birth(
@@ -441,14 +760,12 @@ def calculate_bazi_birth(
             birth_utc_offset=person.birth_utc_offset,
             preserve_civil_offset=True,
         )
-        win_candidates = win_res.candidates
         if win_res.is_single_invariant:
-            cand = win_candidates[0]
-            cand_person = apply_candidate_clock(
-                person, cand, fallback_offset=person.birth_utc_offset
-            )
-            single_result = calculate_bazi_birth(
-                cand_person,
+            return _build_single_window_bazi_birth(
+                person,
+                win_res.candidates[0],
+                start_hm,
+                end_hm,
                 analysis_year=analysis_year,
                 analysis_month=analysis_month,
                 analysis_day=analysis_day,
@@ -456,301 +773,19 @@ def calculate_bazi_birth(
                 changsheng_school=changsheng_school,
                 duty_profile=duty_profile,
             )
-            has_analysis_date = any(
-                v is not None for v in (analysis_year, analysis_month, analysis_day)
-            )
-            win_unavail: list[str] = []
-            if start_hm != end_hm:
-                bctx = build_birth_computation_context(
-                    cand_person,
-                    zi_hour_policy=zi_hour_policy,
-                    changsheng_school=changsheng_school,
-                    duty_profile=duty_profile,
-                    window_bounds=(start_hm, end_hm),
-                )
-                nbt = bctx.normalized_birth_time
-                b_date = nbt.input_datetime.date()
-                analysis_dt_win, has_clk_win = _resolve_analysis_date_with_precision(
-                    analysis_year,
-                    analysis_month,
-                    analysis_day,
-                    timezone_name=nbt.timezone,
-                )
-                analysis_cal_win = single_result.get("analysis_calendar")
-                win_overview = _build_timing_overview(
-                    birth_context=bctx,
-                    analysis_date=analysis_dt_win,
-                    analysis_calendar=(
-                        analysis_cal_win if isinstance(analysis_cal_win, dict) else None
-                    ),
-                    include_liushi=has_clk_win,
-                )
-                dayun_ov = dict(win_overview.get("dayun") or {})
-                dayun_ov["start"] = None
-                dayun_ov["end"] = None
-                dayun_ov["start_age_precise"] = None
-                dayun_ov["start_age_unrounded"] = None
-                dayun_ov["child_limit"] = None
-                dayun_ov["dayun_age"] = None
-                dayun_ov["years_in_period"] = None
-                dayun_ov.pop("first_start_at", None)
-                if isinstance(dayun_ov.get("first_dayun"), dict):
-                    fd = dict(dayun_ov["first_dayun"])
-                    fd["start"] = None
-                    fd["end"] = None
-                    fd["age_range"] = None
-                    dayun_ov["first_dayun"] = fd
-                if dayun_ov.get("status") == "dayun_boundary_uncertain":
-                    dayun_ov["current_dayun"] = None
-                    if has_analysis_date:
-                        win_unavail.extend(
-                            [
-                                "timing_overview.dayun.current_dayun",
-                                "dayun_exact_onset_hour",
-                            ]
-                        )
-                elif has_analysis_date:
-                    win_unavail.append("dayun_exact_onset_hour")
-                win_overview["dayun"] = dayun_ov
-                single_result["timing_overview"] = win_overview
-                if has_analysis_date and isinstance(
-                    single_result.get("person_info"), dict
-                ):
-                    pinfo = dict(single_result["person_info"])
-                    pinfo["birth_datetime"] = (
-                        f"{b_date.year:04d}年{b_date.month:02d}月{b_date.day:02d}日 ({start_hm}-{end_hm})"
-                    )
-                    single_result["person_info"] = pinfo
-            if win_unavail:
-                single_result["status"] = "partial"
-                single_result["unavailable_fields"] = win_unavail
-            else:
-                single_result["status"] = "complete"
-            single_result["birth_time_window"] = {
-                "window": [start_hm, end_hm],
-                "shichen_count": 1,
-                "resolved_shichen": cand["shichen"],
-                "slot_id": cand["slot_id"],
-                "time_range": cand["time_range"],
-            }
-            single_result["coverage"] = {
-                "mode": "birth_time_window",
-                "window": [start_hm, end_hm],
-                "shichen_count": 1,
-            }
-            return single_result
-
-        cand_ctxs: list[BirthComputationContext] = []
-        cand_entries: list[dict[str, Any]] = []
-        for cand in win_candidates:
-            cand_person = apply_candidate_clock(
-                person, cand, fallback_offset=person.birth_utc_offset
-            )
-            cand_ctx = build_birth_computation_context(
-                cand_person,
-                zi_hour_policy=zi_hour_policy,
-                changsheng_school=changsheng_school,
-                duty_profile=duty_profile,
-            )
-            cand_ctxs.append(cand_ctx)
-            cand_payload = build_destiny_payload(
-                cand_ctx, analysis_type="bazi_birth_chart"
-            )
-            cand_entries.append(
-                {
-                    **candidate_clock_fields(cand),
-                    "four_pillars": cand_payload["four_pillars"],
-                    "hour_pillar": cand_payload["four_pillars"]["hour"],
-                    "day_master_strength": cand_payload["day_master"]["strength"],
-                    "dominant_structure": cand_payload["structure_profile"][
-                        "dominant_structure"
-                    ],
-                    "useful_elements": cand_payload["favorable_elements"],
-                    "avoid_elements": cand_payload["avoid_elements"],
-                }
-            )
-        seen_combos: dict[
-            tuple[tuple[str, str], tuple[str, str], tuple[str, str]],
-            dict[str, tuple[str, str]],
-        ] = {}
-        for c_ctx in cand_ctxs:
-            key = (
-                c_ctx.birth_pillars["year"],
-                c_ctx.birth_pillars["month"],
-                c_ctx.birth_pillars["day"],
-            )
-            if key not in seen_combos:
-                seen_combos[key] = {
-                    "year": key[0],
-                    "month": key[1],
-                    "day": key[2],
-                }
-        window_three_pillars = tuple(seen_combos.values())
-        window_boundary_sensitive = [
-            pos
-            for pos in ("year", "month", "day")
-            if len({c[pos] for c in window_three_pillars}) > 1
-        ]
-        window_known_pillars = [
-            pos
-            for pos in ("year", "month", "day")
-            if pos not in window_boundary_sensitive
-        ]
-
-        anchor_ctx = cand_ctxs[len(cand_ctxs) // 2]
-        anchor_three = {
-            "year": anchor_ctx.birth_pillars["year"],
-            "month": anchor_ctx.birth_pillars["month"],
-            "day": anchor_ctx.birth_pillars["day"],
-        }
-        unknown_person = person.model_copy(
-            update={
-                "birth_hour": None,
-                "birth_minute": 0,
-                "birth_second": None,
-                "birth_time_unknown": True,
-            }
-        )
-        unknown_nbt = normalize_birth_time(unknown_person)
-        anchor_cal_context = dict(anchor_ctx.birth_calendar_context)
-        ea_three = analyze_elements_and_structure(
-            anchor_three, changsheng_school=changsheng_school
-        )
-        raw_counts = ea_three["element_distribution_raw"]
-        duty_three = resolve_month_duty(
-            anchor_three["month"][1],
-            anchor_cal_context["bazi_month_boundary"].get("days_since_start"),
-            day_stem=anchor_three["day"][0],
-            profile=duty_profile,
-        )
-        window_coverage: dict[str, Any] = {
-            "mode": "birth_time_window",
-            "window": [start_hm, end_hm],
-            "candidate_count": len(win_candidates),
-            "known_pillars": window_known_pillars,
-            "omitted_from_single_adjudication": [
-                "hour_pillar",
-                "day_master.strength",
-                "favorable_elements",
-            ],
-        }
-        if window_boundary_sensitive:
-            window_coverage["boundary_sensitive_pillars"] = window_boundary_sensitive
-            anchor_key = (
-                anchor_three["year"],
-                anchor_three["month"],
-                anchor_three["day"],
-            )
-            window_coverage["three_pillar_candidates"] = [
-                {
-                    "year": "".join(c["year"]),
-                    "month": "".join(c["month"]),
-                    "day": "".join(c["day"]),
-                    "selected_as_anchor": k == anchor_key,
-                }
-                for k, c in seen_combos.items()
-            ]
-            if win_res.solar_term_names:
-                window_coverage["solar_terms_crossed"] = list(win_res.solar_term_names)
-
-        scoped_ctx = BirthComputationContext(
-            person=unknown_person,
-            normalized_birth_time=unknown_nbt,
-            birth_pillars=anchor_three,
-            birth_calendar_context=anchor_cal_context,
-            element_analysis=ea_three,
-            original_element_counts={
-                element: float(raw_counts.get(element.value, 0.0))
-                for element in Element
-            },
+        return _build_multi_window_bazi_birth(
+            person,
+            win_res.candidates,
+            tuple(win_res.solar_term_names),
+            start_hm,
+            end_hm,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
             zi_hour_policy=zi_hour_policy,
             changsheng_school=changsheng_school,
             duty_profile=duty_profile,
-            intra_month_duty=duty_three,
-            coverage=window_coverage,
-            candidate_three_pillars=window_three_pillars,
-            window_bounds=(start_hm, end_hm),
         )
-        base_analysis = build_destiny_payload(
-            scoped_ctx, analysis_type="bazi_birth_chart"
-        )
-        three_origins, taixi, shensha_profile = _guard_birth_chart_derivations(
-            scoped_ctx
-        )
-        analysis_date, has_clock_time = _resolve_analysis_date_with_precision(
-            analysis_year,
-            analysis_month,
-            analysis_day,
-            timezone_name=unknown_nbt.timezone,
-        )
-        analysis_pillars = BaZiCalendar.get_four_pillars(
-            analysis_date,
-            timezone_name=unknown_nbt.timezone,
-            zi_hour_policy=zi_hour_policy,
-        )
-        if not has_clock_time:
-            analysis_pillars = {
-                key: value for key, value in analysis_pillars.items() if key != "hour"
-            }
-        analysis_calendar = build_calendar_context(
-            analysis_date,
-            timezone_name=unknown_nbt.timezone,
-            pillars=analysis_pillars,
-        )
-        apply_civil_utc8_lunar_calendar(
-            analysis_calendar,
-            civil_datetime=analysis_date,
-            timezone_name=unknown_nbt.timezone,
-            pillars=analysis_pillars,
-        )
-        timing_overview = _build_timing_overview(
-            birth_context=scoped_ctx,
-            analysis_date=analysis_date,
-            analysis_calendar=analysis_calendar,
-            include_liushi=has_clock_time,
-        )
-        if isinstance(timing_overview.get("dayun"), dict):
-            dayun_ov = dict(timing_overview["dayun"])
-            dayun_ov["start"] = None
-            dayun_ov["end"] = None
-            dayun_ov["start_age_precise"] = None
-            dayun_ov["start_age_unrounded"] = None
-            dayun_ov["child_limit"] = None
-            dayun_ov["dayun_age"] = None
-            dayun_ov["years_in_period"] = None
-            dayun_ov.pop("first_start_at", None)
-            timing_overview["dayun"] = dayun_ov
-        unavail = [
-            "hour_pillar",
-            "day_master.strength",
-            "favorable_elements",
-            "dominant_structure",
-        ]
-        if window_boundary_sensitive:
-            for pos in window_boundary_sensitive:
-                unavail.append(f"{pos}_pillar")
-            unavail.append("element_distribution")
-        return {
-            **base_analysis,
-            "status": "partial",
-            "engine": "fatebridge-offline",
-            "time_algorithm": "three_pillars_hour_unknown",
-            "analysis_date": analysis_date.strftime("%Y-%m-%d"),
-            "three_origins": three_origins,
-            "taixi": taixi,
-            "kongwang": shensha_profile["kongwang"],
-            "shensha": shensha_profile["natal_entries"],
-            "shensha_triggered": shensha_profile["triggered_natal"],
-            "three_origins_shensha": shensha_profile["three_origins_entries"],
-            "analysis_calendar": analysis_calendar,
-            "timing_overview": timing_overview,
-            "birth_time_window": {
-                "window": [start_hm, end_hm],
-                **window_counts(win_candidates),
-            },
-            "unavailable_fields": unavail,
-            "birth_time_window_candidates": cand_entries,
-        }
 
     birth_context = build_birth_computation_context(
         person,
@@ -813,29 +848,13 @@ def calculate_bazi_birth(
             birth_context
         )
 
-    if skip_analysis_cal:
-        analysis_calendar = {"_omitted": True}
-    else:
-        analysis_pillars = BaZiCalendar.get_four_pillars(
-            analysis_date,
-            timezone_name=normalized.timezone,
-            zi_hour_policy=zi_hour_policy,
+    analysis_calendar = (
+        {"_omitted": True}
+        if skip_analysis_cal
+        else _build_analysis_calendar(
+            analysis_date, normalized.timezone, zi_hour_policy, has_clock_time
         )
-        if not has_clock_time:
-            analysis_pillars = {
-                key: value for key, value in analysis_pillars.items() if key != "hour"
-            }
-        analysis_calendar = build_calendar_context(
-            analysis_date,
-            timezone_name=normalized.timezone,
-            pillars=analysis_pillars,
-        )
-        apply_civil_utc8_lunar_calendar(
-            analysis_calendar,
-            civil_datetime=analysis_date,
-            timezone_name=normalized.timezone,
-            pillars=analysis_pillars,
-        )
+    )
 
     if skip_timing_overview:
         timing_overview = {"_omitted": True}

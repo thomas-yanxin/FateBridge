@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from fatebridge.application.description import _compute_brief_spec_live
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.application.tool_catalog import all_catalog
 
 OUTPUT_PATH = (
     Path(__file__).resolve().parents[1]

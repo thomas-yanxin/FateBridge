@@ -18,6 +18,7 @@ from typing import Annotated, Any, Literal, get_args, get_origin
 
 import fatebridge
 from fatebridge.application.batch import BatchRequest, execute_batch
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.contracts.astro import (
     ChartProfile,
     LocalHouse,
@@ -29,7 +30,6 @@ from fatebridge.core.contracts.western import WesternPoint
 from fatebridge.core.contracts.western_events import ElectionPlanet, HoraryPlanet
 from fatebridge.core.contracts.ziwei import ZiweiPalace, ZiweiReadingPalace
 from fatebridge.core.fengshui.xuankong import XuankongNatalResult
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.house_systems import HOUSE_SYSTEM_NAME_TO_LETTER
 
 SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -487,6 +487,7 @@ def test_legacy_gender_and_house_system_inputs_fail_with_validation_error() -> N
 
 def test_naming_unification_guards() -> None:
     """Permanent guards for semantic naming unification across all domains and discovery."""
+    from fatebridge.application.tool_catalog import get_spec
     from fatebridge.core.contracts.bazi import (
         LunarCalendarTimeOutput,
         SolarTermsForYearOutput,
@@ -500,7 +501,6 @@ def test_naming_unification_guards() -> None:
     )
     from fatebridge.core.contracts.western import NatalReference
     from fatebridge.core.fengshui.models import MingguaRequest
-    from fatebridge.services.tool_catalog import get_spec
 
     assert WesternPoint.model_fields["house"].annotation is not None
     assert "int" in str(WesternPoint.model_fields["house"].annotation)

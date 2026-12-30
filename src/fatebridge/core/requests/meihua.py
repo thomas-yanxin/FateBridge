@@ -1,8 +1,8 @@
 """Explicit Mei Hua casting inputs; no inferred sounds, tones or observations."""
 
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
-from pydantic import Field, StrictBool, StrictInt, model_validator
+from pydantic import BaseModel, Field, StrictBool, StrictInt, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.meihua.relations import ensure_observation_method_context
@@ -17,6 +17,80 @@ Count = Annotated[StrictInt, Field(ge=1, le=1_000_000)]
 PositiveUnit = Annotated[StrictInt, Field(ge=1, le=9)]
 Unit = Annotated[StrictInt, Field(ge=0, le=9)]
 Tone = Annotated[StrictInt, Field(ge=1, le=4)]
+ShortLabel = Annotated[str, Field(min_length=1, max_length=240)]
+LineSumBasis = Literal["raw_counts", "trigram_numbers"]
+Direction = Literal[
+    "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"
+]
+_ConstTrue = Annotated[StrictBool, Field(json_schema_extra={"const": True})]
+_WeatherList = list[Literal["clear", "rain", "snow", "rain_or_snow", "wind", "thunder"]]
+_SettingList = list[
+    Literal[
+        "bamboo_woodland",
+        "rivers_streams_or_pools",
+        "metal_place",
+        "kiln_stove_or_fire",
+        "earth_or_tiles",
+    ]
+]
+_HumanList = list[
+    Literal[
+        "elderly_man",
+        "elderly_woman",
+        "young_boy",
+        "young_girl",
+        "heard_laughter",
+        "weeping_encountered",
+    ]
+]
+_Manifestation = Literal[
+    "furnace_flame",
+    "candle_flame",
+    "red_purple_color",
+    "sharp_metal_tool",
+    "metal_ornament_or_utensil",
+    "actual_water",
+    "black_or_damp_appearance",
+    "soil",
+    "fired_pottery",
+    "cut_firewood",
+    "living_tree",
+    "gold_silver_treasure",
+    "weapon",
+]
+
+
+def _err(code: str, msg: str, path: str, **ctx: object) -> PydanticCustomError:
+    return PydanticCustomError(code, msg, {"path": path, **ctx})
+
+
+def _require_nonblank(
+    value: str, message: str, *, code: str | None = None, path: str | None = None
+) -> None:
+    if not value.strip():
+        if code is not None and path is not None:
+            raise _err(code, message, path)
+        raise ValueError(message)
+
+
+def _require_matching_len(text: str | None, items: list[int], message: str) -> None:
+    if text is not None and len(text) != len(items):
+        raise _err("mismatched_text_length", message, "text", expected=len(items))
+
+
+class _NonBlankMixin(BaseModel):
+    _nonblank_specs: ClassVar[tuple[tuple[str, str, str | None], ...]] = ()
+
+    @model_validator(mode="after")
+    def _validate_nonblank_fields(self) -> "_NonBlankMixin":
+        for field_name, msg, code in self._nonblank_specs:
+            _require_nonblank(
+                getattr(self, field_name),
+                msg,
+                code=code,
+                path=field_name if code else None,
+            )
+        return self
 
 
 class SoundGroups(FateBridgeBaseRequest):
@@ -26,7 +100,7 @@ class SoundGroups(FateBridgeBaseRequest):
         description="Second actually heard group; keep the order"
     )
     hour_branch: EarthlyBranch
-    line_sum_basis: Literal["raw_counts", "trigram_numbers"] = Field(
+    line_sum_basis: LineSumBasis = Field(
         default="raw_counts",
         description="Explicit convention for counts above eight; the worked example does not uniquely adjudicate this boundary",
     )
@@ -40,7 +114,7 @@ class ObjectCount(FateBridgeBaseRequest):
     hour_branch: EarthlyBranch = Field(
         description="Confirmed hour branch; no current-clock fallback"
     )
-    line_sum_basis: Literal["raw_counts", "trigram_numbers"] = Field(
+    line_sum_basis: LineSumBasis = Field(
         default="raw_counts",
         description="Declared reading of 卦數 above eight: raw_counts uses count + hour number; trigram_numbers uses reduced UPPER trigram number + original hour number. Never reduce the hour to the lower-trigram number for the moving line. Both candidates are retained when they differ",
     )
@@ -57,32 +131,27 @@ class ObservedTrigrams(FateBridgeBaseRequest):
     hour_branch: EarthlyBranch
 
 
-class ObservedCategories(FateBridgeBaseRequest):
+class ObservedCategories(_NonBlankMixin, FateBridgeBaseRequest):
+    _nonblank_specs: ClassVar[tuple[tuple[str, str, str | None], ...]] = (
+        (
+            "subject_description",
+            "物象描述不能用空白替代未知事实",
+            "blank_subject_description",
+        ),
+    )
     method: Literal["observed_categories"]
     subject_category: Literal[
         "elder_person", "young_person", "cow", "chicken", "dry_wood"
     ] = Field(
-        description="Caller-confirmed category matching the selected NLC1925 duanfa examples: 老人/少年/牛/雞/槁木. Finite source lookup, no inferred scene classification, age cutoff, generic wood substitution or sound-method switching",
+        description="Caller-confirmed category matching the selected NLC1925 duanfa examples: 老人/少年/牛/雞/槁木. Finite source lookup, no inferred scene classification, age cutoff, generic wood substitution or sound-method switching"
     )
-    subject_description: str = Field(
-        min_length=1,
-        max_length=240,
-        description="Actual caller-provided description or reference for the declared subject; never parsed to override explicit source-category or direction fields",
+    subject_description: ShortLabel = Field(
+        description="Actual caller-provided description or reference for the declared subject; never parsed to override explicit source-category or direction fields"
     )
-    single_subject_confirmed: StrictBool = Field(
-        json_schema_extra={"const": True},
-        description="Caller explicitly confirms one selected subject. False, unknown, or group sightings cannot enter this single-subject route.",
+    single_subject_confirmed: _ConstTrue = Field(
+        description="Caller explicitly confirms one selected subject. False, unknown, or group sightings cannot enter this single-subject route."
     )
-    direction: Literal[
-        "north",
-        "northeast",
-        "east",
-        "southeast",
-        "south",
-        "southwest",
-        "west",
-        "northwest",
-    ] = Field(
+    direction: Direction = Field(
         description="Confirmed named compass side used for the lower trigram; source chart uses east震/south離/west兌/north坎 and pre-heaven trigram numbers. No GPS bearing sector or north-reference conversion inferred"
     )
     direction_role: Literal["from", "toward", "at"] = Field(
@@ -95,16 +164,10 @@ class ObservedCategories(FateBridgeBaseRequest):
     @model_validator(mode="after")
     def confirmed_single_subject(self) -> "ObservedCategories":
         if not self.single_subject_confirmed:
-            raise PydanticCustomError(
+            raise _err(
                 "single_subject_not_confirmed",
                 "所选端法类别入口须已确认单一对象；群物或未知不可默认一个对象",
-                {"path": "single_subject_confirmed"},
-            )
-        if not self.subject_description.strip():
-            raise PydanticCustomError(
-                "blank_subject_description",
-                "物象描述不能用空白替代未知事实",
-                {"path": "subject_description"},
+                "single_subject_confirmed",
             )
         return self
 
@@ -128,32 +191,26 @@ class ChiCun(FateBridgeBaseRequest):
     hour_branch: EarthlyBranch
 
 
-class MeihuaToneReference(FateBridgeBaseRequest):
-    system_name: str = Field(
-        min_length=1,
-        max_length=240,
-        description="Caller-declared phonological system or specific worked-example reading.",
+class MeihuaToneReference(_NonBlankMixin, FateBridgeBaseRequest):
+    _nonblank_specs: ClassVar[tuple[tuple[str, str, str | None], ...]] = (
+        (
+            "system_name",
+            "四声依据的音系及来源不能只含空白；未确认时留空整个tone_reference",
+            "blank_tone_reference",
+        ),
+        (
+            "source",
+            "四声依据的音系及来源不能只含空白；未确认时留空整个tone_reference",
+            "blank_tone_reference",
+        ),
+    )
+    system_name: ShortLabel = Field(
+        description="Caller-declared phonological system or specific worked-example reading."
     )
     source: str = Field(min_length=1, max_length=1000)
     reading_scope: Literal[
         "lexical_category", "reported_pronunciation", "worked_example"
     ]
-
-    @model_validator(mode="after")
-    def nonblank_reference(self) -> "MeihuaToneReference":
-        if not self.system_name.strip():
-            raise PydanticCustomError(
-                "blank_tone_reference",
-                "四声依据的音系及来源不能只含空白；未确认时留空整个tone_reference",
-                {"path": "system_name"},
-            )
-        if not self.source.strip():
-            raise PydanticCustomError(
-                "blank_tone_reference",
-                "四声依据的音系及来源不能只含空白；未确认时留空整个tone_reference",
-                {"path": "source"},
-            )
-        return self
 
 
 class TextTones(FateBridgeBaseRequest):
@@ -176,12 +233,9 @@ class TextTones(FateBridgeBaseRequest):
 
     @model_validator(mode="after")
     def matching_characters(self) -> "TextTones":
-        if self.text is not None and len(self.text) != len(self.tones):
-            raise PydanticCustomError(
-                "mismatched_text_length",
-                "原字与四声类别须逐字对应；不自动猜音或删标点",
-                {"path": "text", "expected": len(self.tones)},
-            )
+        _require_matching_len(
+            self.text, self.tones, "原字与四声类别须逐字对应；不自动猜音或删标点"
+        )
         return self
 
 
@@ -196,12 +250,7 @@ class TextStrokes(FateBridgeBaseRequest):
 
     @model_validator(mode="after")
     def matching_characters(self) -> "TextStrokes":
-        if self.text is not None and len(self.text) != len(self.strokes):
-            raise PydanticCustomError(
-                "mismatched_text_length",
-                "原字与所报笔画须逐字对应",
-                {"path": "text", "expected": len(self.strokes)},
-            )
+        _require_matching_len(self.text, self.strokes, "原字与所报笔画须逐字对应")
         return self
 
 
@@ -215,13 +264,11 @@ class SingleCharacter(FateBridgeBaseRequest):
     @model_validator(mode="after")
     def complete_partition(self) -> "SingleCharacter":
         if self.left_strokes + self.right_strokes != self.total_strokes:
-            raise PydanticCustomError(
+            raise _err(
                 "stroke_partition_mismatch",
                 "所报左右阴阳画须完整分配全字笔画，不猜或重复计画",
-                {
-                    "path": "total_strokes",
-                    "expected": self.left_strokes + self.right_strokes,
-                },
+                "total_strokes",
+                expected=self.left_strokes + self.right_strokes,
             )
         return self
 
@@ -237,7 +284,7 @@ class TextCount(FateBridgeBaseRequest):
         default="fixed_transcription_2690596",
         description="Explicit source choice: fixed transcription百字 or selected facsimile百餘字. Never switch source after seeing a result",
     )
-    line_sum_basis: Literal["raw_counts", "trigram_numbers"] = Field(
+    line_sum_basis: LineSumBasis = Field(
         default="raw_counts",
         description="Declared reading of合二卦總數: sum raw character halves or their reduced trigram numbers; no hour added. Both distinct casts retained; not uniquely adjudicated by the selected span",
     )
@@ -248,10 +295,11 @@ class TextCount(FateBridgeBaseRequest):
             self.text_basis == "fixed_transcription_2690596"
             and self.character_count > 100
         ):
-            raise PydanticCustomError(
+            raise _err(
                 "character_count_exceeds_basis",
                 "固定转录工作范围至100；影印百餘字须显式选择nlc1925_selected_span，且其精确上限未裁定",
-                {"path": "character_count", "le": 100},
+                "character_count",
+                le=100,
             )
         return self
 
@@ -304,13 +352,11 @@ MeihuaCasting = Annotated[
 ]
 
 
-Direction = Literal[
-    "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"
-]
-
-
-class MeihuaDayQiContext(FateBridgeBaseRequest):
-    label: str = Field(min_length=1, max_length=240)
+class MeihuaDayQiContext(_NonBlankMixin, FateBridgeBaseRequest):
+    _nonblank_specs: ClassVar[tuple[tuple[str, str, str | None], ...]] = (
+        ("label", "日气资料label不能仅为空白", None),
+    )
+    label: ShortLabel
     day_branch: EarthlyBranch = Field(
         description="Caller-confirmed day branch, never the hour/year branch or lunar day number"
     )
@@ -319,75 +365,41 @@ class MeihuaDayQiContext(FateBridgeBaseRequest):
         description="Optional caller-declared day boundary convention; recorded as provided without inferring another date or branch.",
     )
 
-    @model_validator(mode="after")
-    def nonblank_label(self) -> "MeihuaDayQiContext":
-        if not self.label.strip():
-            raise ValueError("日气资料label不能仅为空白")
-        return self
 
-
-class MeihuaQuerentPosition(FateBridgeBaseRequest):
+class MeihuaQuerentPosition(_NonBlankMixin, FateBridgeBaseRequest):
+    _nonblank_specs: ClassVar[tuple[tuple[str, str, str | None], ...]] = (
+        ("reference_label", "方应须有已报方位参照，不能用空白代替未知", None),
+    )
     direction: Direction = Field(
         description="Reported compass side occupied by the person asking at this cast; not movement heading, facing, address or the casting object's direction. No compass bearing or north-reference conversion inferred"
     )
-    reference_label: str = Field(
-        min_length=1,
-        max_length=240,
-        description="Caller-reported reference/origin for this occupied compass side; recorded verbatim without geocoding.",
+    reference_label: ShortLabel = Field(
+        description="Caller-reported reference/origin for this occupied compass side; recorded verbatim without geocoding."
     )
 
-    @model_validator(mode="after")
-    def nonblank_reference(self) -> "MeihuaQuerentPosition":
-        if not self.reference_label.strip():
-            raise ValueError("方应须有已报方位参照，不能用空白代替未知")
-        return self
 
-
-class MeihuaResponseContext(FateBridgeBaseRequest):
-    label: str = Field(min_length=1, max_length=240)
-    same_casting_episode_confirmed: StrictBool = Field(
-        json_schema_extra={"const": True},
-        description="Caller explicitly confirms these conditions were observed during this casting episode.",
+class MeihuaResponseContext(_NonBlankMixin, FateBridgeBaseRequest):
+    _nonblank_specs: ClassVar[tuple[tuple[str, str, str | None], ...]] = (
+        ("label", "十应现场资料label不能仅为空白", None),
+    )
+    label: ShortLabel
+    same_casting_episode_confirmed: _ConstTrue = Field(
+        description="Caller explicitly confirms these conditions were observed during this casting episode."
     )
     querent_position: MeihuaQuerentPosition | None = None
-    weather: (
-        list[Literal["clear", "rain", "snow", "rain_or_snow", "wind", "thunder"]] | None
-    ) = Field(
+    weather: _WeatherList | None = Field(
         default=None,
         min_length=1,
         max_length=6,
         description="Reported present conditions corresponding to 晴明/雨/雪/雨雪未分/風/雷 for human-matter 天時應. Both rain and snow map to 坎, while 坎體宜雨 specifies rain only (rain_or_snow keeps that preference pending). Omit or pass null if unknown; multiple observations are retained.",
     )
-    setting: (
-        list[
-            Literal[
-                "bamboo_woodland",
-                "rivers_streams_or_pools",
-                "metal_place",
-                "kiln_stove_or_fire",
-                "earth_or_tiles",
-            ]
-        ]
-        | None
-    ) = Field(
+    setting: _SettingList | None = Field(
         default=None,
         min_length=1,
         max_length=5,
         description="Reported place at the cast: 竹林/江河溪澗池沼/五金/窰竈爐火/土瓦. Keep all source trigram candidates; never infer setting from address, objects, question or unseen scene",
     )
-    human: (
-        list[
-            Literal[
-                "elderly_man",
-                "elderly_woman",
-                "young_boy",
-                "young_girl",
-                "heard_laughter",
-                "weeping_encountered",
-            ]
-        ]
-        | None
-    ) = Field(
+    human: _HumanList | None = Field(
         default=None,
         min_length=1,
         max_length=6,
@@ -396,8 +408,6 @@ class MeihuaResponseContext(FateBridgeBaseRequest):
 
     @model_validator(mode="after")
     def confirmed_and_unique(self) -> "MeihuaResponseContext":
-        if not self.label.strip():
-            raise ValueError("十应现场资料label不能仅为空白")
         if not self.same_casting_episode_confirmed:
             raise ValueError("十应资料须明确确认是同次起卦时已报现场条件")
         for name in ("weather", "setting", "human"):
@@ -409,13 +419,12 @@ class MeihuaResponseContext(FateBridgeBaseRequest):
     def validate_quiet_context(self, context: dict[str, object] | None) -> None:
         if context is None:
             return
-        known = any(
-            getattr(self, name) is not None
-            for name in ("querent_position", "weather", "setting", "human")
-        )
-        if known and all(
-            context.get(name) is True
-            for name in ("quiet_room", "nothing_heard", "nothing_seen")
+        if any(
+            getattr(self, n) is not None
+            for n in ("querent_position", "weather", "setting", "human")
+        ) and all(
+            context.get(n) is True
+            for n in ("quiet_room", "nothing_heard", "nothing_seen")
         ):
             raise ValueError("同次静室无所闻见的完整声明不能同时附带十应现场事实")
         if (
@@ -432,13 +441,7 @@ class MeihuaWeatherContext(FateBridgeBaseRequest):
     )
     prior_condition: WeatherPriorCondition | None = Field(
         default=None,
-        description=(
-            "Caller-confirmed prior weather: prolonged_rain, prolonged_clear, or "
-            "neither_prolonged only when both prolonged conditions are confirmed false. "
-            "None means unknown, never confirmed neither. The original gives no "
-            "number of days for 久. No rainfall alone does not establish clear sky; "
-            "a completed dry day, a missing observation or a cast cannot supply this fact"
-        ),
+        description="Caller-confirmed prior weather: prolonged_rain, prolonged_clear, or neither_prolonged only when both prolonged conditions are confirmed false. None means unknown, never confirmed neither. The original gives no number of days for 久. No rainfall alone does not establish clear sky; a completed dry day, a missing observation or a cast cannot supply this fact",
     )
     many_min_count: StrictInt | None = Field(
         default=None,
@@ -448,34 +451,24 @@ class MeihuaWeatherContext(FateBridgeBaseRequest):
     )
 
 
-class MeihuaExternalObservation(FateBridgeBaseRequest):
-    manifestation: Literal[
-        "furnace_flame",
-        "candle_flame",
-        "red_purple_color",
-        "sharp_metal_tool",
-        "metal_ornament_or_utensil",
-        "actual_water",
-        "black_or_damp_appearance",
-        "soil",
-        "fired_pottery",
-        "cut_firewood",
-        "living_tree",
-        "gold_silver_treasure",
-        "weapon",
-    ] = Field(
+class MeihuaExternalObservation(_NonBlankMixin, FateBridgeBaseRequest):
+    _nonblank_specs: ClassVar[tuple[tuple[str, str, str | None], ...]] = (
+        (
+            "label",
+            "外应资料须有已报描述，不能用空白代替未知事实",
+            "blank_observation_label",
+        ),
+    )
+    manifestation: _Manifestation = Field(
         description="Caller-reported source category; gold_silver_treasure and weapon are explicit NLC1925 內外論 classifications and are not inferred from generic metal ornaments, sharp tools, or free text. Omit if unknown."
     )
-    label: str = Field(
-        min_length=1,
-        max_length=240,
-        description="Caller description or reference for this reported observation.",
+    label: ShortLabel = Field(
+        description="Caller description or reference for this reported observation."
     )
     motion: Literal["moving", "stationary"] | None = Field(
         default=None,
         description="Optional caller-reported motion of this external observation (moving water or carried soil versus still wells or ground). Omit if unknown; not inferred from material or inner symbolic roles.",
     )
-
     orientation: Literal["approaching", "departing"] | None = Field(
         default=None,
         description="Caller-reported movement toward or away from the observer at the same instant, for 卷二·向背. Separate from motion and compass direction. Omit if unknown.",
@@ -483,26 +476,25 @@ class MeihuaExternalObservation(FateBridgeBaseRequest):
 
     @model_validator(mode="after")
     def validate_observation(self) -> "MeihuaExternalObservation":
-        if not self.label.strip():
-            raise PydanticCustomError(
-                "blank_observation_label",
-                "外应资料须有已报描述，不能用空白代替未知事实",
-                {"path": "label"},
-            )
         if self.orientation is not None and self.motion == "stationary":
-            raise PydanticCustomError(
+            raise _err(
                 "conflicting_motion_orientation",
                 "同一时刻静止的外物不能同时声明趋近或离开",
-                {"path": "orientation"},
+                "orientation",
             )
         return self
 
 
-class MeihuaObservationContext(FateBridgeBaseRequest):
-    label: str = Field(
-        min_length=1,
-        max_length=240,
-        description="Caller reference for the same casting episode and observer; recorded verbatim without parsing.",
+class MeihuaObservationContext(_NonBlankMixin, FateBridgeBaseRequest):
+    _nonblank_specs: ClassVar[tuple[tuple[str, str, str | None], ...]] = (
+        (
+            "label",
+            "闻见语境须有已报说明，不能用空白代替未知",
+            "blank_observation_label",
+        ),
+    )
+    label: ShortLabel = Field(
+        description="Caller reference for the same casting episode and observer; recorded verbatim without parsing."
     )
     quiet_room: StrictBool | None = Field(
         default=None,
@@ -516,16 +508,6 @@ class MeihuaObservationContext(FateBridgeBaseRequest):
         default=None,
         description="Caller declaration of no external 所见 in the selected 静占 sense at this cast; omit/null if unknown. No inference from an unseen scene, empty records or unimplemented categories",
     )
-
-    @model_validator(mode="after")
-    def nonblank_label(self) -> "MeihuaObservationContext":
-        if not self.label.strip():
-            raise PydanticCustomError(
-                "blank_observation_label",
-                "闻见语境须有已报说明，不能用空白代替未知",
-                {"path": "label"},
-            )
-        return self
 
 
 class MeihuaInterpretationOptions(FateBridgeBaseRequest):
@@ -558,51 +540,43 @@ class MeihuaInterpretationOptions(FateBridgeBaseRequest):
 
     @model_validator(mode="after")
     def context_matches_mode(self) -> "MeihuaInterpretationOptions":
-        if self.response_context is not None:
-            if self.analysis_mode == "weather":
-                raise PydanticCustomError(
-                    "invalid_mode_context",
-                    "所选十应体用现场条件仅用于体用模式，不能套用天时占",
-                    {"path": "response_context"},
-                )
-            self.response_context.validate_quiet_context(
-                self.observation_context.model_dump(mode="json")
-                if self.observation_context is not None
-                else None
-            )
-        if self.observation_context is not None:
-            if self.analysis_mode == "weather":
-                raise PydanticCustomError(
-                    "invalid_mode_context",
-                    "所选静占体用语境仅用于体用模式，不能套用天时占",
-                    {"path": "observation_context"},
-                )
-            if self.external_observations is not None and all(
-                getattr(self.observation_context, key) is True
-                for key in ("quiet_room", "nothing_heard", "nothing_seen")
-            ):
-                raise PydanticCustomError(
-                    "conflicting_quiet_observation",
-                    "同次静室且无所闻见的声明不能同时附带已报外应资料",
-                    {"path": "external_observations"},
-                )
-        if self.observer_activity is not None and self.analysis_mode == "weather":
-            raise PydanticCustomError(
-                "invalid_mode_context",
+        for field_name, msg in (
+            ("response_context", "所选十应体用现场条件仅用于体用模式，不能套用天时占"),
+            ("observation_context", "所选静占体用语境仅用于体用模式，不能套用天时占"),
+            (
+                "observer_activity",
                 "observer_activity仅用于所选人事动静条款，不能套用天时占",
-                {"path": "observer_activity"},
-            )
+            ),
+            ("external_observations", "所选外应体用资格仅用于体用模式，不能套用天时占"),
+        ):
+            if (
+                getattr(self, field_name) is not None
+                and self.analysis_mode == "weather"
+            ):
+                raise _err("invalid_mode_context", msg, field_name)
         if self.weather_context is not None and self.analysis_mode != "weather":
-            raise PydanticCustomError(
+            raise _err(
                 "invalid_mode_context",
                 "weather_context须与analysis_mode=weather一起提供",
-                {"path": "weather_context"},
+                "weather_context",
             )
-        if self.external_observations is not None and self.analysis_mode == "weather":
-            raise PydanticCustomError(
-                "invalid_mode_context",
-                "所选外应体用资格仅用于体用模式，不能套用天时占",
-                {"path": "external_observations"},
+        obs = self.observation_context
+        if self.response_context is not None:
+            self.response_context.validate_quiet_context(
+                obs.model_dump(mode="json") if obs is not None else None
+            )
+        if (
+            obs is not None
+            and self.external_observations is not None
+            and all(
+                getattr(obs, k) is True
+                for k in ("quiet_room", "nothing_heard", "nothing_seen")
+            )
+        ):
+            raise _err(
+                "conflicting_quiet_observation",
+                "同次静室且无所闻见的声明不能同时附带已报外应资料",
+                "external_observations",
             )
         return self
 
@@ -613,7 +587,7 @@ class MeihuaCastRequest(MeihuaInterpretationOptions):
         description="Optional caller-confirmed day branch for selected NLC1925 日應 clauses (body_use mode only). Omit if unknown; no datetime is inferred from hour, year, or lunar day.",
     )
     casting: MeihuaCasting = Field(
-        description="Confirmed casting input. Select method explicitly and supply its observed counts, trigrams or existing hexagram; the method determines the required fields.",
+        description="Confirmed casting input. Select method explicitly and supply its observed counts, trigrams or existing hexagram; the method determines the required fields."
     )
     season_month_branch: EarthlyBranch | None = Field(
         default=None,
@@ -623,15 +597,13 @@ class MeihuaCastRequest(MeihuaInterpretationOptions):
     @model_validator(mode="after")
     def observation_matches_casting(self) -> "MeihuaCastRequest":
         if self.day_qi_context is not None and self.analysis_mode == "weather":
-            raise PydanticCustomError(
+            raise _err(
                 "invalid_mode_context",
                 "所选日气体用条款仅用于体用模式，不能套用天时占",
-                {"path": "day_qi_context"},
+                "day_qi_context",
             )
         if self.observation_context is not None:
-
             ensure_observation_method_context(
-                self.casting.method,
-                self.observation_context.model_dump(mode="json"),
+                self.casting.method, self.observation_context.model_dump(mode="json")
             )
         return self

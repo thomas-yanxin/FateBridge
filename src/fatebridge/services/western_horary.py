@@ -46,7 +46,7 @@ def calculate_horary(
     ut1_source: str = "swiss_delta_t",
     turned_from_house: int | None = None,
     turned_house: int | None = None,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """按提问时刻核算相位、月亮事件与原典条件的核验状态。"""
     label = "卜卦证据"
     with use_ut1_source(ut1_source):

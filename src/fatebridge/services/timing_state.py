@@ -5,15 +5,15 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any, TypedDict
 
-from fatebridge.analysis.bazi_timing_effects import (
+from fatebridge.core.almanac import BAZI_MONTH_START_TERMS, get_solar_terms_for_year
+from fatebridge.core.bazi.policies import YearBoundaryPolicy
+from fatebridge.core.bazi.timing import TimingAnalysis, analyze_timing_interactions
+from fatebridge.core.bazi.timing_effects import (
     BaziTimingEffectsAnalysis,
     ElementShareChange,
     ElementShareCountingBasis,
     TimingElementEffects,
 )
-from fatebridge.core.almanac import BAZI_MONTH_START_TERMS, get_solar_terms_for_year
-from fatebridge.core.bazi.policies import YearBoundaryPolicy
-from fatebridge.core.bazi.timing import TimingAnalysis, analyze_timing_interactions
 from fatebridge.core.time_window import resolve_local_window_bounds
 from fatebridge.services._eastern_window import eastern_window_utc_spans
 from fatebridge.services.birth_context import BirthComputationContext
@@ -28,10 +28,32 @@ __all__ = [
     "calculate_analysis_age",
     "enrich_jieqi_timeline",
     "format_dayun_section",
+    "redact_dayun_onset_fields",
     "resolve_local_window_bounds",
     "serialize_element_effects",
     "window_dayun_probes",
 ]
+
+
+def redact_dayun_onset_fields(
+    dayun_section: dict[str, object], *, redact_first_dayun: bool = False
+) -> None:
+    """Clear exact Dayun onset timestamps and ages when birth hour is unknown or windowed."""
+    dayun_section["start"] = None
+    dayun_section["end"] = None
+    dayun_section["start_age_precise"] = None
+    dayun_section["start_age_unrounded"] = None
+    dayun_section["child_limit"] = None
+    dayun_section["dayun_age"] = None
+    dayun_section["years_in_period"] = None
+    dayun_section.pop("first_start_at", None)
+    raw_first_dayun = dayun_section.get("first_dayun")
+    if redact_first_dayun and isinstance(raw_first_dayun, dict):
+        first_dayun = dict(raw_first_dayun)
+        first_dayun["start"] = None
+        first_dayun["end"] = None
+        first_dayun["age_range"] = None
+        dayun_section["first_dayun"] = first_dayun
 
 
 def window_dayun_probes(

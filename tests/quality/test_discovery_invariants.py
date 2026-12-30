@@ -15,11 +15,11 @@ from fastmcp import Client
 import fatebridge
 import fatebridge.mcp_server as mcp_server
 from fatebridge.application.description import describe_brief_spec, describe_spec
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.application.tool_spec import InputMode, Tradition
 from fatebridge.cli import run as cli_run
 from fatebridge.core.public_output import AUDIT_VIEW_NAME
 from fatebridge.core.time_window import WindowPolicy
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import cached_mcp_app, rest
 

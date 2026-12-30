@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import get_specs
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.requests.bazi import BaziSourceCompareRequest
 from fatebridge.core.requests.compatibility import TwoPersonCompatibilityRequest
-from fatebridge.services.tool_catalog import get_specs
 from tests.support.budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 
 

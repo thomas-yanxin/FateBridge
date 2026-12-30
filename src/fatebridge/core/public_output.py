@@ -212,6 +212,8 @@ def _walk_schema_audit_paths(
 ) -> None:
     if model in visiting:
         return
+    if not model.__pydantic_fields_complete__:
+        model.model_rebuild()
     next_visiting = visiting | {model}
     for fname, field_info in model.model_fields.items():
         if not prefix and fname == "run_metadata":

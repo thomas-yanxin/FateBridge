@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import get_specs
 from fatebridge.core.contracts.astro import AstrologyChartOutput
 from fatebridge.core.contracts.human_design import HumanDesignOutput
 from fatebridge.core.contracts.jyotish import VedicChartOutput
@@ -18,7 +19,6 @@ from fatebridge.core.requests.jyotish import VedicChartRequest
 from fatebridge.services.astrology import calculate_core_chart_analysis
 from fatebridge.services.human_design import calculate_human_design
 from fatebridge.services.jyotish import calculate_vedic_chart
-from fatebridge.services.tool_catalog import get_specs
 
 
 @pytest.mark.parametrize(

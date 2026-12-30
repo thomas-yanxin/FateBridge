@@ -176,6 +176,111 @@ def harm_walk(
     }
 
 
+def _meng_zhong_step(
+    cands: list[dict[str, Any]], earth: dict[str, str]
+) -> tuple[list[dict[str, Any]], str | None]:
+    for group, detail in (("寅巳申亥", "见机"), ("子卯午酉", "察微")):
+        match = [lesson for lesson in cands if earth[lesson["upper_branch"]] in group]
+        if len(match) == 1:
+            return match, detail
+        if match:
+            return match, None
+    return cands, None
+
+
+def _depth_step(
+    cands: list[dict[str, Any]],
+    day_stem: str,
+    sky: dict[str, str],
+    harm_include_terminal: bool,
+) -> tuple[list[dict[str, Any]], str | None]:
+    depths = [
+        (
+            lesson,
+            harm_walk(lesson, day_stem, sky, include_terminal=harm_include_terminal)[
+                "harm_count"
+            ],
+        )
+        for lesson in cands
+    ]
+    deepest = max(value for _, value in depths)
+    matched = [lesson for lesson, value in depths if value == deepest]
+    return matched, ("涉害" if len(matched) == 1 else None)
+
+
+def _choose_candidate(
+    candidates: list[dict[str, Any]],
+    day_stem: str,
+    sky: dict[str, str],
+    earth: dict[str, str],
+    lessons: list[dict[str, Any]],
+    yang: bool,
+    is_fanyin: bool,
+    shehai_method: ShehaiMethod,
+    harm_include_terminal: bool,
+) -> tuple[dict[str, Any], str]:
+    candidates = _unique(candidates)
+    if len(candidates) == 1:
+        return candidates[0], "贼克"
+    preferred = [
+        lesson
+        for lesson in candidates
+        if (EARTHLY_BRANCHES.index(lesson["upper_branch"]) % 2 == 0) == yang
+    ]
+    if len(preferred) == 1:
+        return preferred[0], "比用"
+    candidates = preferred or candidates
+
+    steps = (
+        (
+            lambda c: _meng_zhong_step(c, earth),
+            lambda c: _depth_step(c, day_stem, sky, harm_include_terminal),
+        )
+        if shehai_method == "meng_zhong_first"
+        else (
+            lambda c: _depth_step(c, day_stem, sky, harm_include_terminal),
+            lambda c: _meng_zhong_step(c, earth),
+        )
+    )
+    for step in steps:
+        candidates, hit = step(candidates)
+        if hit is not None:
+            return candidates[0], hit
+
+    # 返吟复等 (缀瑕): on 戊辰/戊戌 shift=6, L1=亥/戊(巳) and L2=巳/亥 tie on 孟 and harm=4;
+    # 《大六壬720课》/《指南》/《粹言》 select L2=巳 (['巳','亥','巳']).
+    if is_fanyin and {lesson["index"] for lesson in candidates} == {1, 2}:
+        selected = next(lesson for lesson in candidates if lesson["index"] == 2)
+    else:
+        order = lessons[:2] + lessons[2:] if yang else lessons[2:] + lessons[:2]
+        selected = next(lesson for lesson in order if lesson in candidates)
+    return selected, "复等"
+
+
+def _fuyin_transmissions(
+    day_stem: str,
+    yang: bool,
+    gan_upper: str,
+    zhi_upper: str,
+    lessons: list[dict[str, Any]],
+) -> tuple[str, str, str, list[str], int | None]:
+    stem_start = yang or day_stem in "乙癸"
+    initial = gan_upper if stem_start else zhi_upper
+    middle = PUNISHMENT[initial]
+    if middle == initial:
+        middle = zhi_upper if stem_start else gan_upper
+    final = PUNISHMENT[middle]
+    if final in (initial, middle):
+        final = _shift(middle, 6)
+    return (
+        "伏吟",
+        "自任" if yang else "自信",
+        "伏吟循刑",
+        [initial, middle, final],
+        lessons[0 if stem_start else 2]["index"],
+    )
+
+
 def select_transmissions(
     day_stem: str,
     day_branch: str,
@@ -199,66 +304,18 @@ def select_transmissions(
         middle = sky[initial]
         return [initial, middle, sky[middle]]
 
-    def same_polarity(lesson: dict[str, Any]) -> bool:
-        return (EARTHLY_BRANCHES.index(lesson["upper_branch"]) % 2 == 0) == yang
-
-    def _meng_zhong_step(
-        cands: list[dict[str, Any]],
-    ) -> tuple[list[dict[str, Any]], str | None]:
-        for group, detail in (("寅巳申亥", "见机"), ("子卯午酉", "察微")):
-            match = [
-                lesson for lesson in cands if earth[lesson["upper_branch"]] in group
-            ]
-            if len(match) == 1:
-                return match, detail
-            if match:
-                return match, None
-        return cands, None
-
-    def _depth_step(
-        cands: list[dict[str, Any]],
-    ) -> tuple[list[dict[str, Any]], str | None]:
-        walks = [
-            harm_walk(lesson, day_stem, sky, include_terminal=harm_include_terminal)
-            for lesson in cands
-        ]
-        depths = [(lesson, walk["harm_count"]) for lesson, walk in zip(cands, walks)]
-        deepest = max(value for _, value in depths)
-        matched = [lesson for lesson, value in depths if value == deepest]
-        return matched, ("涉害" if len(matched) == 1 else None)
-
-    def choose(candidates: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
-        candidates = _unique(candidates)
-        if len(candidates) == 1:
-            return candidates[0], "贼克"
-        preferred = [lesson for lesson in candidates if same_polarity(lesson)]
-        if len(preferred) == 1:
-            return preferred[0], "比用"
-        candidates = preferred or candidates
-
-        if shehai_method == "meng_zhong_first":
-            candidates, hit = _meng_zhong_step(candidates)
-            if hit is not None:
-                return candidates[0], hit
-            candidates, hit = _depth_step(candidates)
-            if hit is not None:
-                return candidates[0], hit
-        else:
-            candidates, hit = _depth_step(candidates)
-            if hit is not None:
-                return candidates[0], hit
-            candidates, hit = _meng_zhong_step(candidates)
-            if hit is not None:
-                return candidates[0], hit
-
-        # 返吟复等 (缀瑕): on 戊辰/戊戌 shift=6, L1=亥/戊(巳) and L2=巳/亥 tie on 孟 and harm=4;
-        # 《大六壬720课》/《指南》/《粹言》 select L2=巳 (['巳','亥','巳']).
-        if is_fanyin and {lesson["index"] for lesson in candidates} == {1, 2}:
-            selected = next(lesson for lesson in candidates if lesson["index"] == 2)
-        else:
-            order = lessons[:2] + lessons[2:] if yang else lessons[2:] + lessons[:2]
-            selected = next(lesson for lesson in order if lesson in candidates)
-        return selected, "复等"
+    def choose(cands: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
+        return _choose_candidate(
+            cands,
+            day_stem,
+            sky,
+            earth,
+            lessons,
+            yang,
+            is_fanyin,
+            shehai_method,
+            harm_include_terminal,
+        )
 
     thieves = _unique(
         [lesson for lesson in lessons if lesson["upper_lower_relation"] == "下贼上"]
@@ -269,21 +326,7 @@ def select_transmissions(
     candidates = thieves or killers
 
     if is_fuyin:
-        stem_start = yang or day_stem in "乙癸"
-        initial = gan_upper if stem_start else zhi_upper
-        middle = PUNISHMENT[initial]
-        if middle == initial:
-            middle = zhi_upper if stem_start else gan_upper
-        final = PUNISHMENT[middle]
-        if final in (initial, middle):
-            final = _shift(middle, 6)
-        return (
-            "伏吟",
-            "自任" if yang else "自信",
-            "伏吟循刑",
-            [initial, middle, final],
-            lessons[0 if stem_start else 2]["index"],
-        )
+        return _fuyin_transmissions(day_stem, yang, gan_upper, zhi_upper, lessons)
 
     if candidates:
         selected_lesson, detail = choose(candidates)
@@ -330,12 +373,11 @@ def select_transmissions(
             detail = "弹射"
         if remote:
             selected_lesson, _ = choose(remote)
-            initial = selected_lesson["upper_branch"]
             return (
                 "遥克",
                 detail,
                 "遥克" + detail,
-                follow(initial),
+                follow(selected_lesson["upper_branch"]),
                 selected_lesson["index"],
             )
 
@@ -363,6 +405,83 @@ def select_transmissions(
     raise ValueError("四课不满足九宗门取传条件")
 
 
+def _detect_extra_patterns(
+    *,
+    day_ganzhi: str,
+    lessons: list[dict[str, Any]],
+    transmissions: list[str],
+    thieves: list[int],
+    killers: list[int],
+) -> list[str]:
+    initial, middle, _ = transmissions
+    extra_names: list[str] = []
+    idx = [EARTHLY_BRANCHES.index(b) for b in transmissions]
+    steps = [(b - a) % 12 for a, b in zip(idx, idx[1:])]
+    if steps[0] == steps[1]:
+        step_label = {1: "进连茹", 11: "退连茹", 2: "间传", 10: "间传"}.get(steps[0])
+        if step_label:
+            extra_names.append(step_label)
+    tx_set = set(transmissions)
+    for members, elem in TRINES:
+        if tx_set == set(members):
+            extra_names.append(f"{TRINE_NAMES[elem]}局")
+            break
+    for _, name, order in ORDERED_PATTERNS:
+        if transmissions == list(order):
+            extra_names.append(name)
+    for group, label in (
+        ("寅巳申亥", "玄胎"),
+        ("子午卯酉", "四仲"),
+        ("辰戌丑未", "稼穑"),
+    ):
+        if all(b in group for b in transmissions):
+            extra_names.append(label)
+    if initial in ("辰", "戌") and initial in (
+        lessons[0]["upper_branch"],
+        lessons[2]["upper_branch"],
+    ):
+        extra_names.append("斩关")
+    count_label = {
+        (4, True): "绝嗣",
+        (4, False): "无禄",
+        (3, True): "幼度厄",
+        (3, False): "长度厄",
+    }
+    if len(thieves) in (3, 4):
+        extra_names.append(count_label[(len(thieves), True)])
+    elif len(killers) in (3, 4):
+        extra_names.append(count_label[(len(killers), False)])
+    dun = xun_dun_stems(day_ganzhi)
+    dun_set = {dun.get(b) for b in transmissions if b in dun}
+    xun_head = xun_head_for_ganzhi(day_ganzhi)
+    if XUN_QI[xun_head] in transmissions or any(
+        set(wonder) <= dun_set for wonder in ("甲戊庚", "乙丙丁", "壬癸辛")
+    ):
+        extra_names.append("三奇")
+    if xun_head[1] in transmissions:
+        extra_names.append("六仪")
+    empty = set(kongwang_for_ganzhi(day_ganzhi)[:2])
+    if all(b in empty for b in transmissions):
+        extra_names.append("全空")
+    elif initial in empty and middle in empty:
+        extra_names.append("初中空")
+    if (
+        len(lessons) == 4
+        and _controls(
+            branch_element_text(lessons[0]["upper_branch"]),
+            branch_element_text(day_ganzhi[1]),
+        )
+        and _controls(
+            branch_element_text(lessons[2]["upper_branch"]),
+            stem_element_text(day_ganzhi[0]),
+        )
+    ):
+        extra_names.append("芜淫")
+    if tx_set == {"酉"}:
+        extra_names.append("一体")
+    return extra_names
+
+
 def classify_transmission_pattern(
     *,
     day_ganzhi: str,
@@ -379,8 +498,7 @@ def classify_transmission_pattern(
     yang = day_ganzhi[0] in "甲丙戊庚壬"
     initial_self = PUNISHMENT[initial] == initial
     closing_punishment = PUNISHMENT[middle] in (initial, middle)
-    final_detail = detail
-    final_method = method
+    final_detail, final_method = detail, method
 
     def direct_label() -> str:
         if detail in ("重审", "元首"):
@@ -429,71 +547,13 @@ def classify_transmission_pattern(
         labels = [detail]
         reason = f"按{style}{detail}取三传{initial}{middle}{final}。"
 
-    extra_names: list[str] = []
-    idx = [EARTHLY_BRANCHES.index(b) for b in transmissions]
-    steps = [(b - a) % 12 for a, b in zip(idx, idx[1:])]
-    if steps[0] == steps[1]:
-        if steps[0] == 1:
-            extra_names.append("进连茹")
-        elif steps[0] == 11:
-            extra_names.append("退连茹")
-        elif steps[0] in (2, 10):
-            extra_names.append("间传")
-    for members, elem in TRINES:
-        if set(transmissions) == set(members):
-            extra_names.append(f"{TRINE_NAMES[elem]}局")
-            break
-    for _, name, order in ORDERED_PATTERNS:
-        if transmissions == list(order):
-            extra_names.append(name)
-    if all(b in "寅巳申亥" for b in transmissions):
-        extra_names.append("玄胎")
-    if all(b in "子午卯酉" for b in transmissions):
-        extra_names.append("四仲")
-    if all(b in "辰戌丑未" for b in transmissions):
-        extra_names.append("稼穑")
-    if initial in ("辰", "戌") and initial in (
-        lessons[0]["upper_branch"],
-        lessons[2]["upper_branch"],
-    ):
-        extra_names.append("斩关")
-    if len(thieves) == 4:
-        extra_names.append("绝嗣")
-    elif len(killers) == 4:
-        extra_names.append("无禄")
-    elif len(thieves) == 3:
-        extra_names.append("幼度厄")
-    elif len(killers) == 3:
-        extra_names.append("长度厄")
-    dun = xun_dun_stems(day_ganzhi)
-    dun_set = {dun.get(b) for b in transmissions if b in dun}
-    xun_qi = XUN_QI[xun_head_for_ganzhi(day_ganzhi)]
-    if xun_qi in transmissions or any(
-        set(wonder) <= dun_set for wonder in ("甲戊庚", "乙丙丁", "壬癸辛")
-    ):
-        extra_names.append("三奇")
-    if xun_head_for_ganzhi(day_ganzhi)[1] in transmissions:
-        extra_names.append("六仪")
-    empty = set(kongwang_for_ganzhi(day_ganzhi)[:2])
-    if all(b in empty for b in transmissions):
-        extra_names.append("全空")
-    elif initial in empty and middle in empty:
-        extra_names.append("初中空")
-    if (
-        len(lessons) == 4
-        and _controls(
-            branch_element_text(lessons[0]["upper_branch"]),
-            branch_element_text(day_ganzhi[1]),
-        )
-        and _controls(
-            branch_element_text(lessons[2]["upper_branch"]),
-            stem_element_text(day_ganzhi[0]),
-        )
-    ):
-        extra_names.append("芜淫")
-    if set(transmissions) == {"酉"}:
-        extra_names.append("一体")
-
+    extra_names = _detect_extra_patterns(
+        day_ganzhi=day_ganzhi,
+        lessons=lessons,
+        transmissions=transmissions,
+        thieves=thieves,
+        killers=killers,
+    )
     note = liuren_annotation_note(day_ganzhi, lessons[0]["upper_branch"])
     return {
         "ruleset_id": "tanyuan_jiuzong_names_v1",

@@ -12,10 +12,7 @@ from fatebridge.core.contracts.base import (
     PartialOutput,
     ProjectedOutput,
 )
-from fatebridge.core.contracts.common import (
-    CalendarContext,
-    FourPillars,
-)
+from fatebridge.core.contracts.common import CalendarContext, FourPillars
 from fatebridge.core.contracts.meihua import (
     ClassicalLine,
     GuaLookupResult,
@@ -24,6 +21,30 @@ from fatebridge.core.contracts.meihua import (
     MeihuaSeed,
 )
 from fatebridge.core.receipt_models import Object, RunMetadata
+
+_JsonDict = dict[str, OpenJsonValue]
+
+
+class _LineSlot(PartialOutput):
+    position: int | None = None
+    branch: str | None = None
+    element: str | None = None
+    liuqin: str | None = None
+
+
+class _LineStatusBase(PartialOutput):
+    month_strength: str | None = None
+    is_xunkong: bool | None = None
+    void_status: str | None = None
+    is_month_broken: bool | None = None
+    is_day_broken: bool | None = None
+    is_dark_moving: bool | None = None
+    day_clash_status: str | None = None
+
+
+class _DivOutputBase(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_type: str | None = None
 
 
 class FanfuRegion(PartialOutput):
@@ -67,7 +88,7 @@ class FanfuEvidence(PartialOutput):
     is_pure_opposite: bool | None = None
     is_full_cuo: bool | None = None
     body_classification: str | None = None
-    textual_issues: list[dict[str, OpenJsonValue]] | None = None
+    textual_issues: list[_JsonDict] | None = None
     scope: str | None = None
 
 
@@ -101,41 +122,24 @@ class LineTransformation(BranchRelations):
     retreat: bool | None = None
 
 
-class LineEvidence(BranchRelations):
+class LineEvidence(BranchRelations, _LineStatusBase):
     position: int | None = None
     branch: str | None = None
-    month_strength: str | None = None
     day_growth_stage: str | None = None
-    void_status: str | None = None
     shensha: list[str] | None = None
-    is_month_broken: bool | None = None
     is_void_clashed: bool | None = None
-    is_dark_moving: bool | None = None
-    is_day_broken: bool | None = None
-    day_clash_status: str | None = None
     moving_clash_status: str | None = None
     transformation: LineTransformation | None = None
 
 
-class FlyingStatus(PartialOutput):
+class FlyingStatus(_LineStatusBase):
     is_moving: bool | None = None
-    month_strength: str | None = None
-    is_xunkong: bool | None = None
-    void_status: str | None = None
-    is_month_broken: bool | None = None
-    is_day_broken: bool | None = None
-    is_dark_moving: bool | None = None
-    day_clash_status: str | None = None
     flying_suppresses_hidden: bool | None = None
     flying_supports_hidden: bool | None = None
     flying_void_or_broken: bool | None = None
 
 
-class HiddenSpirit(PartialOutput):
-    position: int | None = None
-    branch: str | None = None
-    element: str | None = None
-    liuqin: str | None = None
+class HiddenSpirit(_LineSlot):
     flying_branch: str | None = None
     flying_liuqin: str | None = None
     present_in_changed: bool | None = None
@@ -174,24 +178,20 @@ class LiuyaoEvidence(PartialOutput):
     hidden_spirits: list[HiddenSpirit] | None = None
     hidden_policy: str | None = None
     shensha: ShenshaTable | None = None
-    three_harmony: list[dict[str, OpenJsonValue]] | None = None
-    focus: dict[str, OpenJsonValue] | None = None
-    timing_candidates: dict[str, OpenJsonValue] | None = None
+    three_harmony: list[_JsonDict] | None = None
+    focus: _JsonDict | None = None
+    timing_candidates: _JsonDict | None = None
 
 
-class LiuyaoLine(PartialOutput):
+class LiuyaoLine(_LineSlot):
     changed_branch: str | None = None
     changed_liuqin: str | None = None
     is_fuyin_line: bool | None = None
-    branch: str | None = None
     stem: str | None = None
     change: bool | None = None
     changed_stem: str | None = None
-    element: str | None = None
     god: str | None = None
-    liuqin: str | None = None
     name: str | None = None
-    position: int | None = None
     shi_ying: str | None = None
     value: int | None = None
 
@@ -231,11 +231,7 @@ class GuaShenInfo(PartialOutput):
     present_positions: list[int] | None = None
 
 
-class ShiShenInfo(PartialOutput):
-    position: int | None = None
-    branch: str | None = None
-    element: str | None = None
-    liuqin: str | None = None
+class ShiShenInfo(_LineSlot):
     shi_line: int | None = None
     shi_branch: str | None = None
 
@@ -273,9 +269,7 @@ class LiuyaoFlags(PartialOutput):
     liuhe_changed: bool | None = None
 
 
-class GuaLookupOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_type: str | None = None
+class GuaLookupOutput(_DivOutputBase):
     lookup_mode: str | None = None
     queries: list[str] | None = None
     results: Annotated[list[GuaLookupResult] | None, FULL_FACT] = None
@@ -315,34 +309,26 @@ class LiuyaoAnalysisContext(PartialOutput):
     question: JsonValue | str | None = None
 
 
-class MeihuaTimeCastOutput(Meihua, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
+class _MeihuaCastBase(Meihua, _DivOutputBase):
+    calendar_context: CalendarContext | None = None
+    four_pillars: FourPillars | None = None
+    base_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
+    changed_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
+    interpretation: Object | None = None
+
+
+class MeihuaTimeCastOutput(_MeihuaCastBase):
     analysis_context: MeihuaTimeCastAnalysisContext | None = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
-    four_pillars: FourPillars | None = None
-    base_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
-    changed_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
     body_use_relation: Annotated[str | None, FULL_FACT] = None
-    interpretation: Object | None = None
 
 
-class MeihuaUnifiedOutput(Meihua, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: dict[str, OpenJsonValue] | None = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
-    four_pillars: FourPillars | None = None
-    base_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
-    changed_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
+class MeihuaUnifiedOutput(_MeihuaCastBase):
+    analysis_context: _JsonDict | None = None
     body_use_relation: str | None = None
-    interpretation: Object | None = None
 
 
-class CombineFourGuaOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
+class CombineFourGuaOutput(_DivOutputBase):
     analysis_context: FourGuaAnalysisContext | None = None
-    analysis_type: str | None = None
     selected: dict[str, str] | None = None
     base_left: Annotated[Hexagram | None, FULL_FACT] = None
     base_right: Annotated[Hexagram | None, FULL_FACT] = None
@@ -364,10 +350,8 @@ class CombineFourGuaOutput(ProjectedOutput):
     lower_right_elem: str | None = None
 
 
-class LiuyaoOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
+class LiuyaoOutput(_DivOutputBase):
     analysis_context: LiuyaoAnalysisContext | None = None
-    analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     cast: Annotated[LiuyaoCast | None, FULL_FACT] = None
     changed_code: str | None = None

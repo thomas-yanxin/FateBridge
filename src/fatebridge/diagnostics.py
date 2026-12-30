@@ -18,6 +18,7 @@ from typing_extensions import NotRequired, TypedDict
 
 from fatebridge import __version__
 from fatebridge.application.discovery import select_mcp_specs
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.application.tool_spec import ServiceResult
 from fatebridge.core.ephemeris_installation import (
     FENGSHUI_PROFILE,
@@ -29,7 +30,6 @@ from fatebridge.core.ephemeris_installation import (
 )
 from fatebridge.core.ephemeris_paths import ephemeris_search_directories
 from fatebridge.core.ephemeris_runtime import effective_ephemeris_search_path
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.runtime import (
     ensure_runtime_env_loaded,

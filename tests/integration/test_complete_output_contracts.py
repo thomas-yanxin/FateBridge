@@ -16,11 +16,11 @@ import fatebridge.cli as cli
 from fatebridge.application import execution
 from fatebridge.application.description import describe_spec
 from fatebridge.application.examples import example_input
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec
 from fatebridge.core.contracts.common import CivilPointEvidence
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.mcp_server import app as mcp_app
-from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
 

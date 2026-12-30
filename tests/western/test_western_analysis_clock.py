@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 import fatebridge.api as api
 import fatebridge.mcp_server as mcp
+from fatebridge.application.catalog.western_timing import SPECS
 from fatebridge.cli import build_parser, run
 from fatebridge.core.execution_context import call_clock
 from fatebridge.core.predictive._common import (
@@ -21,7 +22,6 @@ from fatebridge.core.requests.western_timing import (
     WesternTimingBaseRequest,
     WesternTimingRequest,
 )
-from fatebridge.services.catalog.western_timing import SPECS
 from fatebridge.services.western_timing import (
     calculate_timing_tool,
     calculate_western_timing_analysis,

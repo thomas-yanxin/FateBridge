@@ -5,12 +5,12 @@ from __future__ import annotations
 import pytest
 
 import fatebridge
+from fatebridge.application.tool_catalog import all_catalog, get_spec
 from fatebridge.core.contracts.bazi import BAZI_TIMING_SCOPE_OUTPUT_MODELS
 from fatebridge.core.requests.astrology import (
     AstroChartRequest,
     WesternSpecializedChartRequest,
 )
-from fatebridge.services.tool_catalog import all_catalog, get_spec
 from tests.fixtures.fengshui import LEGACY_PAYLOADS
 
 _BIRTH_BAZI = {

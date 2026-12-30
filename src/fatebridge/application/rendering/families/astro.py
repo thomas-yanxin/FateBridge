@@ -7,12 +7,17 @@ from collections.abc import Mapping
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.generic import render_generic_value
 from fatebridge.application.rendering.primitives import (
+    finish_tool_render,
+    fmt_num_deg,
     format_sign_degree,
+    is_real_number,
     render_aspects_inline,
-    render_epistemic_banner,
-    render_markdown_table,
+    render_kv_bullets,
     render_omitted_footer,
+    render_person_summary,
     render_planets_table,
+    render_table_section,
+    render_tool_header,
 )
 from fatebridge.application.rendering.vocab import (
     ASPECT_ZH,
@@ -21,8 +26,22 @@ from fatebridge.application.rendering.vocab import (
     MODALITY_ZH,
     tr_body,
     tr_sign,
-    tr_tool,
 )
+
+
+def _render_houses_inline(houses: list[object], ctx: RenderContext) -> str | None:
+    hparts: list[str] = []
+    for h in houses:
+        if not isinstance(h, Mapping):
+            continue
+        hn = h.get("house")
+        s = str(h.get("sign_zh") or tr_sign(h.get("sign") or "")).removesuffix("座")
+        lon = h.get("cusp_longitude")
+        if is_real_number(lon):
+            hparts.append(f"{hn}宫:{s}{ctx.fmt_deg(float(lon))}")
+        else:
+            hparts.append(f"{hn}宫:{s}")
+    return "- 宫头: " + " · ".join(hparts) if hparts else None
 
 
 def _format_balance(mapping: Mapping[str, object], vocab: Mapping[str, str]) -> str:
@@ -78,24 +97,17 @@ def render_natal_like(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool(tool_name)}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
-
-    if ctx.in_batch and "person_info" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "person_info")
-    else:
-        pi = ctx.take(payload, "person_info")
-        if isinstance(pi, Mapping):
-            bits = [
-                str(pi.get(k))
-                for k in ("birth_datetime", "birth_place", "birth_timezone")
-                if pi.get(k)
-            ]
-            if bits:
-                lines.append("- " + " | ".join(bits))
+    lines = render_tool_header(
+        tool_name,
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+    )
+    pline = render_person_summary(payload, ctx)
+    if pline:
+        lines.append(pline)
 
     cp = ctx.take(payload, "chart_profile")
     lp = ctx.take(payload, "lunar_phase")
@@ -143,20 +155,9 @@ def render_natal_like(
 
     houses = ctx.take(payload, "houses")
     if isinstance(houses, list) and houses:
-        hparts: list[str] = []
-        for h in houses:
-            if not isinstance(h, Mapping):
-                continue
-            hn = h.get("house")
-            s = str(h.get("sign_zh") or tr_sign(h.get("sign") or "")).removesuffix("座")
-            lon = h.get("cusp_longitude")
-            if isinstance(lon, (int, float)):
-                hparts.append(f"{hn}宫:{s}{ctx.fmt_deg(float(lon))}")
-            else:
-                hparts.append(f"{hn}宫:{s}")
-        if hparts:
-            lines.append("")
-            lines.append("- 宫头: " + " · ".join(hparts))
+        hline = _render_houses_inline(houses, ctx)
+        if hline:
+            lines.extend(["", hline])
 
     aspects = ctx.take(payload, "aspects")
     if isinstance(aspects, list) and aspects:
@@ -180,16 +181,7 @@ def render_natal_like(
     if isinstance(ant, list) and ant:
         lines.append("- 映点接触: " + render_aspects_inline(ant, ctx, max_items=20))
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_transit_chart(
@@ -199,33 +191,35 @@ def render_transit_chart(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('transit_chart')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if ctx.in_batch and "analysis_context" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "analysis_context")
+    lines = render_tool_header(
+        "transit_chart",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_hoisted=("analysis_context",),
+    )
     ad = ctx.take(payload, "analysis_datetime")
     hsys = ctx.take(payload, "house_system_label_zh")
     ctx.mark_consumed(payload, "house_system")
     orb = ctx.take(payload, "orb_limit")
     eorb = ctx.take(payload, "exact_orb_limit")
-    bits: list[str] = []
-    if ad:
-        bits.append(f"行运时刻: {ctx.fmt_timestamp(str(ad))}")
-    if hsys:
-        bits.append(f"宫制: {hsys}")
-    if orb is not None:
-        bits.append(f"容许度: {orb}°(精确{eorb}°)")
-    if bits:
-        lines.append("- " + " | ".join(bits))
+    lines.extend(
+        render_kv_bullets(
+            [
+                ("行运时刻", ctx.fmt_timestamp(str(ad)) if ad else None),
+                ("宫制", hsys),
+                ("容许度", f"{orb}°(精确{eorb}°)" if orb is not None else None),
+            ]
+        )
+    )
 
     key_pts: list[str] = []
     for k in ("sun", "moon", "ascendant", "midheaven"):
         v = ctx.take(payload, k)
         if isinstance(v, Mapping):
             key_pts.append(f"{tr_body(k)} {format_sign_degree(v, ctx)}")
-    if key_pts:
-        lines.append("- 关键点: " + " | ".join(key_pts))
+    lines.extend(render_kv_bullets(key_pts, prefix="- 关键点: "))
 
     aspects = ctx.take(payload, "aspects")
     ctx.mark_consumed(payload, "aspects_total_count")
@@ -243,16 +237,7 @@ def render_transit_chart(
             + render_aspects_inline(exact, ctx, max_items=20)
         )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_western_timing(
@@ -262,11 +247,14 @@ def render_western_timing(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('western_timing')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if ctx.in_batch and "analysis_context" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "analysis_context")
+    lines = render_tool_header(
+        "western_timing",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_hoisted=("analysis_context",),
+    )
 
     returns = ctx.take(payload, "returns")
     if isinstance(returns, Mapping):
@@ -364,24 +352,29 @@ def render_relationship_chart(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('relationship_chart')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
+    lines = render_tool_header(
+        "relationship_chart",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+    )
 
     rp = ctx.take(payload, "relationship_profile")
     if isinstance(rp, Mapping):
-        bits = [
-            str(
-                rp.get("relative_mode_label_zh")
-                or rp.get("relative_mode_normalized")
-                or ""
-            ),
-            str(rp.get("zodiac_label_zh") or ""),
-            str(rp.get("house_system_label_zh") or ""),
-        ]
-        line = " | ".join(b for b in bits if b)
-        if line:
-            lines.append("- " + line)
+        lines.extend(
+            render_kv_bullets(
+                [
+                    str(
+                        rp.get("relative_mode_label_zh")
+                        or rp.get("relative_mode_normalized")
+                        or ""
+                    ),
+                    str(rp.get("zodiac_label_zh") or ""),
+                    str(rp.get("house_system_label_zh") or ""),
+                ]
+            )
+        )
 
     syn = ctx.take(payload, "synastry_aspects")
     if isinstance(syn, list) and syn:
@@ -392,12 +385,7 @@ def render_relationship_chart(
 
     chart = ctx.take(payload, "chart")
     if isinstance(chart, Mapping):
-        sub_ctx = RenderContext(
-            in_batch=True,
-            hoisted_subject_keys=frozenset({"person_info"}),
-            max_table_rows=ctx.max_table_rows,
-            show_raw_precision=ctx.show_raw_precision,
-        )
+        sub_ctx = ctx.child(hoisted_subject_keys=frozenset({"person_info"}))
         lines.append("")
         lines.extend(
             render_natal_like(
@@ -409,16 +397,7 @@ def render_relationship_chart(
             )
         )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_guolao_chart(
@@ -428,22 +407,16 @@ def render_guolao_chart(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('guolao_chart')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-
-    if ctx.in_batch and "person_info" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "person_info")
-    else:
-        pi = ctx.take(payload, "person_info")
-        if isinstance(pi, Mapping):
-            bits = [
-                str(pi.get(k))
-                for k in ("birth_datetime", "birth_place", "birth_timezone")
-                if pi.get(k)
-            ]
-            if bits:
-                lines.append("- " + " | ".join(bits))
+    lines = render_tool_header(
+        "guolao_chart",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+    )
+    pline = render_person_summary(payload, ctx)
+    if pline:
+        lines.append(pline)
 
     meta_bits: list[str] = []
     for k, lbl in (
@@ -455,8 +428,7 @@ def render_guolao_chart(
         v = ctx.take(payload, k)
         if v is not None and v != "":
             meta_bits.append(f"{lbl}:{v}")
-    if meta_bits:
-        lines.append("- " + " | ".join(meta_bits))
+    lines.extend(render_kv_bullets(meta_bits))
 
     bodies = ctx.take(payload, "bodies")
     if isinstance(bodies, list) and bodies:
@@ -470,12 +442,6 @@ def render_guolao_chart(
                 if isinstance(man, Mapping)
                 else "-"
             )
-            lon = b.get("longitude")
-            lon_s = (
-                f"{ctx.fmt_float(float(lon), 2)}°"
-                if isinstance(lon, (int, float)) and not isinstance(lon, bool)
-                else "-"
-            )
             flags: list[str] = []
             if b.get("retrograde") is True:
                 flags.append("逆")
@@ -484,17 +450,14 @@ def render_guolao_chart(
             rows.append(
                 [
                     str(b.get("label_zh") or b.get("id") or "-"),
-                    lon_s,
+                    fmt_num_deg(b.get("longitude"), ctx),
                     f"{b.get('palace_branch','')}({b.get('palace_lord','')})",
                     man_s,
                     " ".join(flags) or "-",
                 ]
             )
-        lines.append("")
         lines.extend(
-            render_markdown_table(
-                ["星体", "黄经", "宫位(主)", "宿度(主)", "状态"], rows
-            )
+            render_table_section(["星体", "黄经", "宫位(主)", "宿度(主)", "状态"], rows)
         )
 
     hy = ctx.take(payload, "hua_yao")
@@ -514,16 +477,7 @@ def render_guolao_chart(
         if pnames:
             lines.append("- 格局: " + ", ".join(pnames))
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_western_return(
@@ -533,66 +487,79 @@ def render_western_return(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('western_return')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
+    lines = render_tool_header(
+        "western_return",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+    )
 
     ac = ctx.take(payload, "analysis_context")
     if isinstance(ac, Mapping) and not (
         ctx.in_batch and "analysis_context" in ctx.hoisted_subject_keys
     ):
-        bits: list[str] = []
-        if ac.get("analysis_datetime"):
-            bits.append(f"时刻 {ctx.fmt_timestamp(str(ac['analysis_datetime']))}")
-        if ac.get("birth_place"):
-            bits.append(str(ac["birth_place"]))
         zod = ac.get("zodiac_type")
         hsys = ac.get("house_system_label_zh") or ac.get("house_system")
-        if zod or hsys:
-            bits.append(" / ".join(str(x) for x in (zod, hsys) if x))
-        if isinstance(ac.get("age_years"), (int, float)):
-            bits.append(f"{ctx.fmt_float(float(ac['age_years']), 2)}岁")
-        if bits:
-            lines.append("- " + " | ".join(bits))
+        lines.extend(
+            render_kv_bullets(
+                [
+                    (
+                        f"时刻 {ctx.fmt_timestamp(str(ac['analysis_datetime']))}"
+                        if ac.get("analysis_datetime")
+                        else None
+                    ),
+                    str(ac["birth_place"]) if ac.get("birth_place") else None,
+                    (
+                        " / ".join(str(x) for x in (zod, hsys) if x)
+                        if (zod or hsys)
+                        else None
+                    ),
+                    (
+                        f"{ctx.fmt_float(float(ac['age_years']), 2)}岁"
+                        if isinstance(ac.get("age_years"), (int, float))
+                        else None
+                    ),
+                ]
+            )
+        )
 
     asc = ctx.take(payload, "ascendant")
     mc = ctx.take(payload, "midheaven")
-    ang_parts: list[str] = []
-    if isinstance(asc, Mapping):
-        ang_parts.append(f"上升 {format_sign_degree(asc, ctx)}")
-    if isinstance(mc, Mapping):
-        ang_parts.append(f"中天 {format_sign_degree(mc, ctx)}")
-    if ang_parts:
-        lines.append("- 四轴: " + " | ".join(ang_parts))
+    lines.extend(
+        render_kv_bullets(
+            [
+                (
+                    f"上升 {format_sign_degree(asc, ctx)}"
+                    if isinstance(asc, Mapping)
+                    else None
+                ),
+                (
+                    f"中天 {format_sign_degree(mc, ctx)}"
+                    if isinstance(mc, Mapping)
+                    else None
+                ),
+            ],
+            prefix="- 四轴: ",
+        )
+    )
 
     planets_raw = ctx.take(payload, "planets")
-    planet_list: list[object] = []
-    if isinstance(planets_raw, Mapping):
-        planet_list = [v for v in planets_raw.values() if isinstance(v, Mapping)]
-    elif isinstance(planets_raw, list):
-        planet_list = planets_raw
+    planet_list: list[object] = (
+        [v for v in planets_raw.values() if isinstance(v, Mapping)]
+        if isinstance(planets_raw, Mapping)
+        else (planets_raw if isinstance(planets_raw, list) else [])
+    )
     if planet_list:
         lines.append("")
         lines.extend(render_planets_table(planet_list, ctx))
 
     houses = ctx.take(payload, "houses")
     if isinstance(houses, list) and houses:
-        hparts: list[str] = []
-        for h in houses:
-            if not isinstance(h, Mapping):
-                continue
-            hn = h.get("house")
-            s = str(h.get("sign_zh") or tr_sign(h.get("sign") or "")).removesuffix("座")
-            lon = h.get("cusp_longitude")
-            if isinstance(lon, (int, float)) and not isinstance(lon, bool):
-                hparts.append(f"{hn}宫:{s}{ctx.fmt_deg(float(lon))}")
-            else:
-                hparts.append(f"{hn}宫:{s}")
-        if hparts:
-            lines.append("")
-            lines.append("- 宫头: " + " · ".join(hparts))
+        hline = _render_houses_inline(houses, ctx)
+        if hline:
+            lines.extend(["", hline])
 
     aspects = ctx.take(payload, "aspects")
     if isinstance(aspects, list) and aspects:
@@ -602,16 +569,7 @@ def render_western_return(
             + render_aspects_inline(aspects, ctx, max_items=40)
         )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_primary_directions(
@@ -621,23 +579,26 @@ def render_primary_directions(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('primary_directions')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
-
-    meta_bits: list[str] = []
-    for k, lbl in (
-        ("method_label", "方法"),
-        ("coordinate_backend", "坐标"),
-        ("approximation", "近似"),
-    ):
-        v = ctx.take(payload, k)
-        if v not in (None, ""):
-            meta_bits.append(f"{lbl}: {v}")
-    if meta_bits:
-        lines.append("- " + " | ".join(meta_bits))
+    lines = render_tool_header(
+        "primary_directions",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+    )
+    lines.extend(
+        render_kv_bullets(
+            [
+                (lbl, ctx.take(payload, k))
+                for k, lbl in (
+                    ("method_label", "方法"),
+                    ("coordinate_backend", "坐标"),
+                    ("approximation", "近似"),
+                )
+            ]
+        )
+    )
 
     cw = ctx.take(payload, "current_window")
     if isinstance(cw, list) and cw:
@@ -658,18 +619,8 @@ def render_primary_directions(
                     str(item.get("aspect") or "").lower(), item.get("aspect") or "-"
                 )
             )
-            arc = item.get("arc_degrees")
-            arc_s = (
-                f"{ctx.fmt_float(float(arc), 2)}°"
-                if isinstance(arc, (int, float)) and not isinstance(arc, bool)
-                else "-"
-            )
             age = item.get("event_age_years")
-            age_s = (
-                f"{ctx.fmt_float(float(age), 2)}"
-                if isinstance(age, (int, float)) and not isinstance(age, bool)
-                else "-"
-            )
+            age_s = ctx.fmt_float(float(age), 2) if is_real_number(age) else "-"
             dt = ctx.fmt_timestamp(str(item.get("event_datetime") or ""))[:16] or "-"
             dire = str(
                 item.get("direction_mode_label")
@@ -681,36 +632,27 @@ def render_primary_directions(
             phase = str(
                 item.get("timing_phase_label") or item.get("timing_phase") or "-"
             )
-            rows.append([prom, sig, asp, arc_s, age_s, dt, dire, phase])
-        if rows:
-            lines.append("")
-            lines.extend(
-                render_markdown_table(
-                    [
-                        "推进星",
-                        "象征星",
-                        "相位",
-                        "弧度",
-                        "年龄",
-                        "时刻",
-                        "方向",
-                        "阶段",
-                    ],
-                    rows,
-                    max_rows=ctx.max_table_rows,
-                )
+            rows.append(
+                [
+                    prom,
+                    sig,
+                    asp,
+                    fmt_num_deg(item.get("arc_degrees"), ctx),
+                    age_s,
+                    dt,
+                    dire,
+                    phase,
+                ]
             )
+        lines.extend(
+            render_table_section(
+                ["推进星", "象征星", "相位", "弧度", "年龄", "时刻", "方向", "阶段"],
+                rows,
+                max_rows=ctx.max_table_rows,
+            )
+        )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_astrocartography(
@@ -720,40 +662,31 @@ def render_astrocartography(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('astrocartography')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
-
-    if ctx.in_batch and "person_info" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "person_info")
-    else:
-        pi = ctx.take(payload, "person_info")
-        if isinstance(pi, Mapping):
-            bits = [
-                str(pi.get(k))
-                for k in ("birth_datetime", "birth_place", "birth_timezone")
-                if pi.get(k)
-            ]
-            if bits:
-                lines.append("- " + " | ".join(bits))
+    lines = render_tool_header(
+        "astrocartography",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+    )
+    pline = render_person_summary(payload, ctx)
+    if pline:
+        lines.append(pline)
 
     cp = ctx.take(payload, "chart_profile")
     if isinstance(cp, Mapping):
         zod = str(cp.get("zodiac_label_zh") or cp.get("zodiac") or "")
         hsys = str(cp.get("house_system_label_zh") or cp.get("house_system") or "")
         orb = cp.get("orb_degrees")
-        bits = [
-            x
-            for x in (
-                f"{zod}/{hsys}".strip("/"),
-                f"容许度{orb}°" if orb is not None else "",
+        lines.extend(
+            render_kv_bullets(
+                [
+                    f"{zod}/{hsys}".strip("/"),
+                    f"容许度{orb}°" if orb is not None else "",
+                ]
             )
-            if x
-        ]
-        if bits:
-            lines.append("- " + " | ".join(bits))
+        )
 
     plines = ctx.take(payload, "planetary_lines")
     if isinstance(plines, list) and plines:
@@ -764,26 +697,23 @@ def render_astrocartography(
             body = tr_body(item.get("id") or "")
             if item.get("retrograde") is True:
                 body += "(R)"
-            pos = format_sign_degree(item, ctx)
-            mc = item.get("mc_longitude")
-            ic = item.get("ic_longitude")
-            zl = item.get("zenith_latitude")
-            hmax = item.get("horizon_max_latitude")
-            fmt = lambda v: (
-                f"{ctx.fmt_float(float(v), 2)}°"
-                if isinstance(v, (int, float)) and not isinstance(v, bool)
-                else "-"
+            rows.append(
+                [
+                    body,
+                    format_sign_degree(item, ctx),
+                    fmt_num_deg(item.get("mc_longitude"), ctx),
+                    fmt_num_deg(item.get("ic_longitude"), ctx),
+                    fmt_num_deg(item.get("zenith_latitude"), ctx),
+                    fmt_num_deg(item.get("horizon_max_latitude"), ctx),
+                ]
             )
-            rows.append([body, pos, fmt(mc), fmt(ic), fmt(zl), fmt(hmax)])
-        if rows:
-            lines.append("")
-            lines.extend(
-                render_markdown_table(
-                    ["星体", "星座度数", "MC经", "IC经", "天顶纬", "极纬"],
-                    rows,
-                    max_rows=ctx.max_table_rows,
-                )
+        lines.extend(
+            render_table_section(
+                ["星体", "星座度数", "MC经", "IC经", "天顶纬", "极纬"],
+                rows,
+                max_rows=ctx.max_table_rows,
             )
+        )
 
     targets = ctx.take(payload, "target_locations")
     if isinstance(targets, list) and targets:
@@ -812,21 +742,16 @@ def render_astrocartography(
                 else "-"
             )
             trows.append([name, coord, hit_s])
-        if trows:
-            lines.append("")
-            lines.append(f"{'#' * min(heading_level + 1, 4)} 目标地点命中")
-            lines.extend(render_markdown_table(["地点", "经纬", "命中星线"], trows))
+        lines.extend(
+            render_table_section(
+                ["地点", "经纬", "命中星线"],
+                trows,
+                title="目标地点命中",
+                heading_level=heading_level + 1,
+            )
+        )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render_western_event_chart(
@@ -836,11 +761,14 @@ def render_western_event_chart(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('western_event_chart')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
+    lines = render_tool_header(
+        "western_event_chart",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+    )
 
     sys_lbl = ctx.take(payload, "system_label")
     ctx.mark_consumed(payload, "system") if sys_lbl else None
@@ -848,17 +776,19 @@ def render_western_event_chart(
     ctx.mark_consumed(payload, "category") if cat_lbl else None
     qh = ctx.take(payload, "quesited_house")
     asc = ctx.take(payload, "ascendant")
-    hbits: list[str] = []
-    if sys_lbl:
-        hbits.append(str(sys_lbl))
-    if cat_lbl:
-        hbits.append(str(cat_lbl))
-    if qh is not None:
-        hbits.append(f"问事宫: {qh}宫")
-    if isinstance(asc, Mapping):
-        hbits.append(f"上升: {format_sign_degree(asc, ctx)}")
-    if hbits:
-        lines.append("- " + " | ".join(hbits))
+    lines.extend(
+        render_kv_bullets(
+            [
+                str(sys_lbl) if sys_lbl else None,
+                str(cat_lbl) if cat_lbl else None,
+                ("问事宫", f"{qh}宫" if qh is not None else None),
+                (
+                    "上升",
+                    format_sign_degree(asc, ctx) if isinstance(asc, Mapping) else None,
+                ),
+            ]
+        )
+    )
 
     sigs = ctx.take(payload, "significators")
     if isinstance(sigs, Mapping) and sigs:
@@ -889,13 +819,11 @@ def render_western_event_chart(
                 srows.append([role_zh, body, rh, h, pos, dig_s])
             else:
                 extra_sig[role] = sdata
-        if srows:
-            lines.append("")
-            lines.extend(
-                render_markdown_table(
-                    ["角色", "象征星", "主宫", "落宫", "星座度数", "尊贵"], srows
-                )
+        lines.extend(
+            render_table_section(
+                ["角色", "象征星", "主宫", "落宫", "星座度数", "尊贵"], srows
             )
+        )
         if extra_sig:
             lines.extend(render_generic_value(extra_sig, ctx, level=heading_level + 1))
 
@@ -933,16 +861,7 @@ def render_western_event_chart(
         lines.append(f"{'#' * min(heading_level + 1, 4)} 成事路径 (perfection)")
         lines.extend(render_generic_value(perf, ctx, level=heading_level + 2))
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra:
-            lines.append("")
-            lines.extend(extra)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render(

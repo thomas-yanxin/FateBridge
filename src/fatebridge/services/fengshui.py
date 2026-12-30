@@ -46,6 +46,46 @@ def _normalize_layer_resolutions(node: Any) -> Any:
     return node
 
 
+def _merge_substatus(
+    coverage: dict[str, object],
+    missing: list[object],
+    base_status: str,
+    sub: Mapping[str, object] | None,
+    *,
+    status_key: str,
+) -> None:
+    if sub is None:
+        return
+    if status_key != "requested_analysis_status":
+        coverage[status_key] = sub["status"]
+    raw_missing = sub.get("missing_inputs")
+    if isinstance(raw_missing, (list, tuple)):
+        for item in raw_missing:
+            if item not in missing:
+                missing.append(item)
+    coverage["requested_analysis_status"] = (
+        "partial"
+        if sub["status"] == "partial"
+        or coverage.get("requested_analysis_status", base_status) == "partial"
+        else "complete"
+    )
+
+
+def _extract_nested_year(
+    layer: Mapping[str, object], *paths: tuple[str, ...]
+) -> object:
+    for path in paths:
+        cur: object = layer
+        for key in path:
+            if not isinstance(cur, Mapping):
+                cur = None
+                break
+            cur = cur.get(key)
+        if cur is not None:
+            return cur
+    return None
+
+
 def compose_fengshui_result(
     layers: dict[str, Any],
     conflicts: list[dict[str, object]],
@@ -53,7 +93,9 @@ def compose_fengshui_result(
     palace_overlay: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     layers = _normalize_layer_resolutions(layers)
-    missing = [m for layer in layers.values() for m in layer["missing_inputs"]]
+    missing: list[object] = [
+        m for layer in layers.values() for m in layer["missing_inputs"]
+    ]
     status = "partial" if missing else "complete"
     natal_selected = "xuankong_natal" in layers
 
@@ -94,46 +136,25 @@ def compose_fengshui_result(
         result["palace_overlay"] = palace_overlay
     if layout is not None:
         result["layout_analysis"] = layout
-        raw_layout_missing = layout.get("missing_inputs")
-        if isinstance(raw_layout_missing, (list, tuple)):
-            for m in raw_layout_missing:
-                if m not in missing:
-                    missing.append(m)
-        coverage["requested_analysis_status"] = (
-            "partial"
-            if status == "partial" or layout["status"] == "partial"
-            else "complete"
+        _merge_substatus(
+            coverage, missing, status, layout, status_key="requested_analysis_status"
         )
 
-    interpretation = layers.get("xuankong_natal", {}).get("interpretation")
-    if interpretation is not None:
-        coverage["natal_interpretation_status"] = interpretation["status"]
-        raw_interp_missing = interpretation.get("missing_inputs")
-        if isinstance(raw_interp_missing, (list, tuple)):
-            for m in raw_interp_missing:
-                if m not in missing:
-                    missing.append(m)
-        coverage["requested_analysis_status"] = (
-            "partial"
-            if interpretation["status"] == "partial"
-            or coverage.get("requested_analysis_status", status) == "partial"
-            else "complete"
-        )
-
-    city_gate = layers.get("xuankong_natal", {}).get("city_gate_analysis")
-    if city_gate is not None:
-        coverage["city_gate_status"] = city_gate["status"]
-        raw_cg_missing = city_gate.get("missing_inputs")
-        if isinstance(raw_cg_missing, (list, tuple)):
-            for m in raw_cg_missing:
-                if m not in missing:
-                    missing.append(m)
-        coverage["requested_analysis_status"] = (
-            "partial"
-            if city_gate["status"] == "partial"
-            or coverage.get("requested_analysis_status", status) == "partial"
-            else "complete"
-        )
+    natal_layer = layers.get("xuankong_natal", {})
+    _merge_substatus(
+        coverage,
+        missing,
+        status,
+        natal_layer.get("interpretation"),
+        status_key="natal_interpretation_status",
+    )
+    _merge_substatus(
+        coverage,
+        missing,
+        status,
+        natal_layer.get("city_gate_analysis"),
+        status_key="city_gate_status",
+    )
 
     if missing or coverage.get("requested_analysis_status") == "partial":
         result["status"] = "partial"
@@ -304,28 +325,15 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, object]:
     annual_layer = layers.get("annual_stars")
     monthly_layer = layers.get("monthly_stars")
     if isinstance(annual_layer, dict) and isinstance(monthly_layer, dict):
-        ann_year = annual_layer.get("effective_year") or (
-            annual_layer.get("year_basis", {}).get("effective_year")
-            if isinstance(annual_layer.get("year_basis"), dict)
-            else None
+        ann_year = _extract_nested_year(
+            annual_layer, ("effective_year",), ("year_basis", "effective_year")
         )
-        mon_year = (
-            monthly_layer.get("effective_year")
-            or (
-                monthly_layer.get("time_context", {}).get("effective_solar_year")
-                if isinstance(monthly_layer.get("time_context"), dict)
-                else None
-            )
-            or (
-                monthly_layer.get("month_basis", {}).get("effective_year")
-                if isinstance(monthly_layer.get("month_basis"), dict)
-                else None
-            )
-            or (
-                monthly_layer.get("year_basis", {}).get("effective_year")
-                if isinstance(monthly_layer.get("year_basis"), dict)
-                else None
-            )
+        mon_year = _extract_nested_year(
+            monthly_layer,
+            ("effective_year",),
+            ("time_context", "effective_solar_year"),
+            ("month_basis", "effective_year"),
+            ("year_basis", "effective_year"),
         )
         if ann_year is not None and mon_year is not None and ann_year != mon_year:
             diffs.append(

@@ -4,7 +4,7 @@ import json
 import time
 
 from fatebridge.application.response_delivery import deliver_response
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.services.ziwei import (
     calculate_ziwei_birth,
     calculate_ziwei_horoscope,

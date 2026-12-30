@@ -508,33 +508,9 @@ def _path_sequence_truth(
     return True, unverified_codes, refuted_codes
 
 
-def _summarize_perfection(
-    querent_planet: str,
-    quesited_planet: str,
-    lilly_conditions: dict[str, Any] | None,
-    moon_voc: dict[str, Any] | None,
-) -> dict[str, Any]:
-    conditions_map = lilly_conditions or {}
-    moon_map = moon_voc or {}
-    event_paths = conditions_map.get("event_paths") or {}
-    ep_status = event_paths.get("status")
-    paths = [ep for ep in (event_paths.get("paths") or []) if isinstance(ep, dict)]
-    refranations = event_paths.get("refranation_patterns") or []
-    prohibitions = event_paths.get("prohibition_patterns") or []
-    frustrations = event_paths.get("frustration_patterns") or []
-
-    obstructions: list[str] = []
-    if prohibitions:
-        obstructions.append("prohibition")
-    if refranations:
-        obstructions.append("refranation")
-    if frustrations:
-        obstructions.append("frustration")
-
-    before_ingress, intervening_count, seq_unverified = (
-        _direct_ingress_and_intervening_info(conditions_map)
-    )
-
+def _compact_event_path_summary(
+    paths: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     event_path_summary: list[dict[str, Any]] = []
     for ep in paths:
         fc = ep.get("future_contact")
@@ -561,12 +537,24 @@ def _summarize_perfection(
                 "intervening_contacts_count": len(ep.get("intervening_contacts") or []),
             }
         )
+    return event_path_summary
 
+
+def _classify_perfection_routes(
+    paths: list[dict[str, Any]],
+    obstructions: list[str],
+    before_ingress: bool | None,
+    intervening_count: int,
+) -> tuple[
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    list[str],
+]:
     unverified_conditions: list[str] = []
     verified_routes: list[dict[str, Any]] = []
     candidate_routes: list[dict[str, Any]] = []
     refuted_routes: list[dict[str, Any]] = []
-
     for row in paths:
         mode = row.get("mode")
         actors = list(row.get("actors") or [])
@@ -574,10 +562,8 @@ def _summarize_perfection(
         for code in path_unverified:
             if code not in unverified_conditions:
                 unverified_conditions.append(code)
-
         if mode == "direct":
             has_contact = row.get("future_contact") is not None
-            direct_obstructed = bool(obstructions)
             route_entry: dict[str, Any] = {
                 "mode": mode,
                 "actors": actors,
@@ -585,7 +571,7 @@ def _summarize_perfection(
                 "unverified_conditions": path_unverified,
                 "refuted_conditions": path_refuted,
             }
-            if seq_sat is False or direct_obstructed:
+            if seq_sat is False or obstructions:
                 refuted_routes.append(route_entry)
             elif (
                 seq_sat is True
@@ -615,8 +601,107 @@ def _summarize_perfection(
                 verified_routes.append(route_entry)
             else:
                 candidate_routes.append(route_entry)
+    return verified_routes, candidate_routes, refuted_routes, unverified_conditions
 
-    base = {
+
+def _resolve_perfection_status(
+    *,
+    querent_planet: str,
+    quesited_planet: str,
+    moon_map: dict[str, Any],
+    ep_status: Any,
+    paths: list[dict[str, Any]],
+    obstructions: list[str],
+    before_ingress: bool | None,
+    intervening_count: int,
+    verified_routes: list[dict[str, Any]],
+    candidate_routes: list[dict[str, Any]],
+    unverified_conditions: list[str],
+) -> tuple[str, list[str]]:
+    if querent_planet == quesited_planet:
+        voc = moon_map.get("void_of_course")
+        return (
+            "same_ruler_unverified" if voc is None else "same_ruler",
+            ["co_significator_moon"] if voc is False else [],
+        )
+    if ep_status == "unavailable" or (not paths and ep_status != "computed_conditions"):
+        return "unavailable", []
+    if verified_routes:
+        primary = verified_routes[0]["mode"]
+        status = (
+            "perfected_direct_before_ingress"
+            if primary == "direct"
+            else f"perfected_{primary}"
+        )
+        return status, list(dict.fromkeys(r["mode"] for r in verified_routes))
+    contact_candidates = [r for r in candidate_routes if r.get("has_future_contact")]
+    if contact_candidates:
+        primary = contact_candidates[0]["mode"]
+        if primary == "direct":
+            if before_ingress is False:
+                return "post_ingress_contact_unverified", []
+            if before_ingress is None:
+                return "direct_ingress_unverified", []
+            if intervening_count > 0:
+                return "direct_contact_with_intervening_unverified", []
+            return "candidate_direct_unverified", []
+        return f"candidate_{primary}_unverified", []
+    if obstructions:
+        return f"obstructed_{obstructions[0]}", []
+    if (
+        ep_status == "computed_conditions"
+        and not candidate_routes
+        and not unverified_conditions
+        and paths
+    ):
+        return "no_perfection", []
+    if ep_status == "computed_conditions":
+        return "unverified_no_contact_in_window", []
+    return "unavailable", []
+
+
+def _summarize_perfection(
+    querent_planet: str,
+    quesited_planet: str,
+    lilly_conditions: dict[str, Any] | None,
+    moon_voc: dict[str, Any] | None,
+) -> dict[str, Any]:
+    conditions_map = lilly_conditions or {}
+    moon_map = moon_voc or {}
+    event_paths = conditions_map.get("event_paths") or {}
+    ep_status = event_paths.get("status")
+    paths = [ep for ep in (event_paths.get("paths") or []) if isinstance(ep, dict)]
+    obstructions = [
+        name
+        for name, key in (
+            ("prohibition", "prohibition_patterns"),
+            ("refranation", "refranation_patterns"),
+            ("frustration", "frustration_patterns"),
+        )
+        if event_paths.get(key)
+    ]
+    before_ingress, intervening_count, seq_unverified = (
+        _direct_ingress_and_intervening_info(conditions_map)
+    )
+    verified_routes, candidate_routes, refuted_routes, unverified_conditions = (
+        _classify_perfection_routes(
+            paths, obstructions, before_ingress, intervening_count
+        )
+    )
+    status, perfection_routes = _resolve_perfection_status(
+        querent_planet=querent_planet,
+        quesited_planet=quesited_planet,
+        moon_map=moon_map,
+        ep_status=ep_status,
+        paths=paths,
+        obstructions=obstructions,
+        before_ingress=before_ingress,
+        intervening_count=intervening_count,
+        verified_routes=verified_routes,
+        candidate_routes=candidate_routes,
+        unverified_conditions=unverified_conditions,
+    )
+    return {
         "before_ingress": before_ingress,
         "intervening_contacts_count": intervening_count,
         "sequence_conditions_unverified": seq_unverified,
@@ -625,258 +710,99 @@ def _summarize_perfection(
         "refuted_routes": refuted_routes,
         "unverified_conditions": unverified_conditions,
         "principal_reception": conditions_map.get("principal_reception"),
-        "event_path_summary": event_path_summary,
-    }
-
-    if querent_planet == quesited_planet:
-        voc = moon_map.get("void_of_course")
-        return {
-            **base,
-            "status": "same_ruler_unverified" if voc is None else "same_ruler",
-            "perfection_routes": ["co_significator_moon"] if voc is False else [],
-            "obstructions": obstructions,
-        }
-
-    if ep_status == "unavailable" or (not paths and ep_status != "computed_conditions"):
-        return {
-            **base,
-            "status": "unavailable",
-            "perfection_routes": [],
-            "obstructions": obstructions,
-        }
-
-    if verified_routes:
-        primary = verified_routes[0]["mode"]
-        status = (
-            "perfected_direct_before_ingress"
-            if primary == "direct"
-            else f"perfected_{primary}"
-        )
-        return {
-            **base,
-            "status": status,
-            "perfection_routes": list(
-                dict.fromkeys(r["mode"] for r in verified_routes)
-            ),
-            "obstructions": obstructions,
-        }
-
-    contact_candidates = [r for r in candidate_routes if r.get("has_future_contact")]
-    if contact_candidates:
-        primary = contact_candidates[0]["mode"]
-        if primary == "direct":
-            if before_ingress is False:
-                status = "post_ingress_contact_unverified"
-            elif before_ingress is None:
-                status = "direct_ingress_unverified"
-            elif intervening_count > 0:
-                status = "direct_contact_with_intervening_unverified"
-            else:
-                status = "candidate_direct_unverified"
-        else:
-            status = f"candidate_{primary}_unverified"
-        return {
-            **base,
-            "status": status,
-            "perfection_routes": [],
-            "obstructions": obstructions,
-        }
-
-    if obstructions:
-        return {
-            **base,
-            "status": f"obstructed_{obstructions[0]}",
-            "perfection_routes": [],
-            "obstructions": obstructions,
-        }
-
-    if (
-        ep_status == "computed_conditions"
-        and not candidate_routes
-        and not unverified_conditions
-        and paths
-    ):
-        return {
-            **base,
-            "status": "no_perfection",
-            "perfection_routes": [],
-            "obstructions": obstructions,
-        }
-
-    if ep_status == "computed_conditions":
-        return {
-            **base,
-            "status": "unverified_no_contact_in_window",
-            "perfection_routes": [],
-            "obstructions": obstructions,
-        }
-
-    return {
-        **base,
-        "status": "unavailable",
-        "perfection_routes": [],
+        "event_path_summary": _compact_event_path_summary(paths),
+        "status": status,
+        "perfection_routes": perfection_routes,
         "obstructions": obstructions,
     }
 
 
-def build_horary_payload(
-    subject: Any,
-    *,
+def _resolve_quesited_house(
     category: str,
-    quesited_house: int | None = None,
-    orb_profile: str = DEFAULT_ORB_PROFILE,
-    radicality_context: dict[str, Any] | None = None,
-    clock_basis: str = "civil",
-    turned_from_house: int | None = None,
-    turned_house: int | None = None,
+    quesited_house: int | None,
+    turned_from_house: int | None,
+    turned_house: int | None,
+) -> int:
+    base_house = (
+        quesited_house if quesited_house is not None else HOUSE_BY_CATEGORY[category]
+    )
+    if turned_from_house is not None and turned_house is not None:
+        return ((turned_from_house - 1 + turned_house - 1) % 12) + 1
+    if turned_house is not None:
+        return ((base_house - 1 + turned_house - 1) % 12) + 1
+    if turned_from_house is not None:
+        return ((turned_from_house - 1 + base_house - 1) % 12) + 1
+    return base_house
+
+
+def _build_horary_almuten(
+    states: dict[str, dict[str, Any]],
+    fortune: Any,
+    sect: str | None,
+    *,
+    asc_point: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Build horary chart facts, lunar motion, radicality, fortitudes, and perfection."""
+    is_day: bool | None = True if sect == "day" else False if sect == "night" else None
+    points: dict[str, Any] = {
+        "sun": {
+            "sign": states["sun"]["sign"],
+            "degree_in_sign": states["sun"]["degree_in_sign"],
+        },
+        "moon": {
+            "sign": states["moon"]["sign"],
+            "degree_in_sign": states["moon"]["degree_in_sign"],
+        },
+    }
+    if asc_point is not None:
+        points["ascendant"] = asc_point
+    if (
+        isinstance(fortune, Mapping)
+        and fortune.get("sign")
+        and fortune.get("degree_in_sign") is not None
+    ):
+        points["fortune"] = {
+            "sign": fortune["sign"],
+            "degree_in_sign": fortune["degree_in_sign"],
+        }
+    return build_almuten_figuris(points, is_day)
+
+
+def _validate_horary_request(category: str, quesited_house: int | None) -> None:
     if category not in HOUSE_BY_CATEGORY:
         raise ValueError("不支持的卜卦类别；生死与临床判断不开放")
     if quesited_house is not None and (
         isinstance(quesited_house, bool) or not 1 <= quesited_house <= 12
     ):
         raise ValueError("quesited_house 须为 1 至 12 的整数")
-    selected_orbs = orb_receipt(orb_profile)
-    phase = partial(_applying_aspect, orb_profile=orb_profile)
-    base_house = (
-        quesited_house if quesited_house is not None else HOUSE_BY_CATEGORY[category]
-    )
-    if turned_from_house is not None and turned_house is not None:
-        quesited_house = ((turned_from_house - 1 + turned_house - 1) % 12) + 1
-    elif turned_house is not None:
-        quesited_house = ((base_house - 1 + turned_house - 1) % 12) + 1
-    elif turned_from_house is not None:
-        quesited_house = ((turned_from_house - 1 + base_house - 1) % 12) + 1
-    else:
-        quesited_house = base_house
 
-    states = {planet: _planet_state(subject, planet) for planet in TRADITIONAL_PLANETS}
-    fortitudes = evaluate_fortitudes(
-        states,
-        _chart_sect(subject),
-        collect_fortitude_inputs(subject),
-        house_system=_subject_house_system(subject),
-        zodiac_type=getattr(subject, "zodiac_type", None),
-    )
-    moon_state = states["moon"]
 
-    asc_longitude = normalize_angle(point_absolute_position(subject, "ascendant"))
-    fortune = evaluate_fortune(
-        asc_longitude,
-        states,
-        fortitudes["physical_inputs"],
-        cusps=subject_cusps(subject),
-        house_system=_subject_house_system(subject),
-        zodiac_type=getattr(subject, "zodiac_type", None),
-    )
-    asc_sign = SIGNS[int(Fraction(asc_longitude) // 30)]
-    asc_degree = asc_longitude % 30.0
-    querent_planet = RULER_BY_SIGN[asc_sign]
-    quesited_sign = (
-        asc_sign if quesited_house == 1 else _house_sign(subject, quesited_house)
-    )
-    quesited_planet = RULER_BY_SIGN[quesited_sign]
-
-    querent_state = states[querent_planet]
-    quesited_state = states[quesited_planet]
-
-    others_for_moon = [states[p] for p in TRADITIONAL_PLANETS if p != "moon"]
-    motion = (
-        native_lunar_contacts(subject)
-        if getattr(subject, "julian_day_tt", None) is not None
-        else None
-    )
-    moon_voc = _moon_void_of_course(
-        moon_state, others_for_moon, physical_motion=motion, orb_profile=orb_profile
-    )
-    radicality = evaluate_radicality(
-        asc_longitude,
-        states,
-        moon_voc,
-        collect_radicality_hour(subject, clock_basis=clock_basis),
-        seventh_sign=_house_sign(subject, 7) or None,
-        quesited_house=quesited_house,
-        sect=_chart_sect(subject),
-        context=radicality_context,
-        house_system=_subject_house_system(subject),
-        zodiac_type=getattr(subject, "zodiac_type", None),
-    )
-    event_history = native_planetary_events(subject)
-    lilly_conditions = evaluate_lilly_conditions(
-        states,
-        querent_planet,
-        quesited_planet,
-        _chart_sect(subject),
-        phase,
-        lunar_motion=motion,
-        zodiac_type=getattr(subject, "zodiac_type", None),
-        event_history=event_history,
-    )
-    perfection_summary = _summarize_perfection(
-        querent_planet, quesited_planet, lilly_conditions, moon_voc
-    )
-    perfection_status = perfection_summary["status"]
-    dwelling = lilly_conditions.get("p126_127_dwelling")
-    if isinstance(dwelling, dict):
-        if dwelling.get("prior_lunar_contact") is None:
-            dwelling["prior_lunar_contact"] = {}
-        if dwelling.get("next_lunar_contact") is None:
-            dwelling["next_lunar_contact"] = {}
-    perfection = {
-        **perfection_summary,
-        "event_history": event_history,
-        "lilly_conditions": lilly_conditions,
-    }
-
-    degree_candidate = _degree_aspect_candidate(
-        querent_state, quesited_state, orb_profile=orb_profile
-    )
-    sign_relationship = directed_sign_relationship(
-        querent_planet,
-        querent_state["longitude"],
-        quesited_planet,
-        quesited_state["longitude"],
-        selected_degree_aspect=(
-            degree_candidate["aspect"] if degree_candidate else None
-        ),
-        zodiac_type=getattr(subject, "zodiac_type", None),
-    )
-
-    sect = _chart_sect(subject)
-    is_day: bool | None = True if sect == "day" else False if sect == "night" else None
-    almuten_points: dict[str, Any] = {
-        "sun": {
-            "sign": states["sun"]["sign"],
-            "degree_in_sign": states["sun"]["degree_in_sign"],
-        },
-        "moon": {
-            "sign": moon_state["sign"],
-            "degree_in_sign": moon_state["degree_in_sign"],
-        },
-        "ascendant": {"sign": asc_sign, "degree_in_sign": asc_degree},
-    }
-    if (
-        isinstance(fortune, Mapping)
-        and fortune.get("sign")
-        and fortune.get("degree_in_sign") is not None
-    ):
-        almuten_points["fortune"] = {
-            "sign": fortune["sign"],
-            "degree_in_sign": fortune["degree_in_sign"],
-        }
-    chart_almuten = build_almuten_figuris(almuten_points, is_day)
-    antiscia = _antiscia_contacts(states, asc_longitude=asc_longitude)
-
-    raw_basis = getattr(subject, "calculation_basis", None)
-    source_identity = _horary_ephemeris_source_identity(subject, event_history)
-    calculation_basis = (
-        {**raw_basis, "ephemeris_source_identity": source_identity}
-        if isinstance(raw_basis, dict)
-        else raw_basis
-    )
-
-    payload = {
+def _assemble_horary_payload(
+    *,
+    category: str,
+    quesited_house: int,
+    turned_from_house: int | None,
+    turned_house: int | None,
+    asc_sign: str,
+    asc_degree: float,
+    asc_longitude: float,
+    querent_state: dict[str, Any],
+    quesited_state: dict[str, Any],
+    moon_state: dict[str, Any],
+    sign_relationship: dict[str, Any],
+    states: dict[str, dict[str, Any]],
+    fortitudes: dict[str, Any],
+    fortune: dict[str, Any],
+    chart_almuten: dict[str, Any],
+    radicality: dict[str, Any],
+    moon_voc: dict[str, Any],
+    perfection_summary: dict[str, Any],
+    event_history: dict[str, Any],
+    lilly_conditions: dict[str, Any],
+    selected_orbs: dict[str, Any],
+    calculation_basis: Any,
+    source_identity: dict[str, Any],
+) -> dict[str, Any]:
+    return {
         "system": "horary",
         "system_label": "卜卦证据",
         "category": category,
@@ -902,7 +828,7 @@ def build_horary_payload(
         "fortitudes": fortitudes,
         "fortune": fortune,
         "chart_almuten": chart_almuten,
-        "antiscia_contacts": antiscia,
+        "antiscia_contacts": _antiscia_contacts(states, asc_longitude=asc_longitude),
         "radicality": radicality,
         "moon": {
             "sign": moon_state["sign"],
@@ -910,18 +836,164 @@ def build_horary_payload(
             "longitude_speed": moon_state["longitude_speed"],
             **moon_voc,
         },
-        "perfection": perfection,
+        "perfection": {
+            **perfection_summary,
+            "event_history": event_history,
+            "lilly_conditions": lilly_conditions,
+        },
         "rule_profile": {
             "rule_id": "horary_lilly_consideration_review_v10",
             "sign_relationship_policy": LILLY_SIGN_RAYS_METHOD,
             "source_edition": "William Lilly, Christian Astrology, London 1647",
             "orb_table": selected_orbs,
-            "contact_status": perfection_status,
+            "contact_status": perfection_summary["status"],
         },
         "calculation_basis": calculation_basis,
         "ephemeris_source_identity": source_identity,
         "backend_convention": {},
     }
+
+
+def build_horary_payload(
+    subject: Any,
+    *,
+    category: str,
+    quesited_house: int | None = None,
+    orb_profile: str = DEFAULT_ORB_PROFILE,
+    radicality_context: dict[str, Any] | None = None,
+    clock_basis: str = "civil",
+    turned_from_house: int | None = None,
+    turned_house: int | None = None,
+) -> dict[str, Any]:
+    """Build horary chart facts, lunar motion, radicality, fortitudes, and perfection."""
+    _validate_horary_request(category, quesited_house)
+    selected_orbs = orb_receipt(orb_profile)
+    phase = partial(_applying_aspect, orb_profile=orb_profile)
+    quesited_house = _resolve_quesited_house(
+        category, quesited_house, turned_from_house, turned_house
+    )
+    sect = _chart_sect(subject)
+    house_system = _subject_house_system(subject)
+    zodiac_type = getattr(subject, "zodiac_type", None)
+    states = {planet: _planet_state(subject, planet) for planet in TRADITIONAL_PLANETS}
+    fortitudes = evaluate_fortitudes(
+        states,
+        sect,
+        collect_fortitude_inputs(subject),
+        house_system=house_system,
+        zodiac_type=zodiac_type,
+    )
+    moon_state = states["moon"]
+    asc_longitude = normalize_angle(point_absolute_position(subject, "ascendant"))
+    fortune = evaluate_fortune(
+        asc_longitude,
+        states,
+        fortitudes["physical_inputs"],
+        cusps=subject_cusps(subject),
+        house_system=house_system,
+        zodiac_type=zodiac_type,
+    )
+    asc_sign = SIGNS[int(Fraction(asc_longitude) // 30)]
+    asc_degree = asc_longitude % 30.0
+    querent_planet = RULER_BY_SIGN[asc_sign]
+    quesited_sign = (
+        asc_sign if quesited_house == 1 else _house_sign(subject, quesited_house)
+    )
+    quesited_planet = RULER_BY_SIGN[quesited_sign]
+    querent_state = states[querent_planet]
+    quesited_state = states[quesited_planet]
+    others_for_moon = [states[p] for p in TRADITIONAL_PLANETS if p != "moon"]
+    motion = (
+        native_lunar_contacts(subject)
+        if getattr(subject, "julian_day_tt", None) is not None
+        else None
+    )
+    moon_voc = _moon_void_of_course(
+        moon_state, others_for_moon, physical_motion=motion, orb_profile=orb_profile
+    )
+    radicality = evaluate_radicality(
+        asc_longitude,
+        states,
+        moon_voc,
+        collect_radicality_hour(subject, clock_basis=clock_basis),
+        seventh_sign=_house_sign(subject, 7) or None,
+        quesited_house=quesited_house,
+        sect=sect,
+        context=radicality_context,
+        house_system=house_system,
+        zodiac_type=zodiac_type,
+    )
+    event_history = native_planetary_events(subject)
+    lilly_conditions = evaluate_lilly_conditions(
+        states,
+        querent_planet,
+        quesited_planet,
+        sect,
+        phase,
+        lunar_motion=motion,
+        zodiac_type=zodiac_type,
+        event_history=event_history,
+    )
+    perfection_summary = _summarize_perfection(
+        querent_planet, quesited_planet, lilly_conditions, moon_voc
+    )
+    dwelling = lilly_conditions.get("p126_127_dwelling")
+    if isinstance(dwelling, dict):
+        if dwelling.get("prior_lunar_contact") is None:
+            dwelling["prior_lunar_contact"] = {}
+        if dwelling.get("next_lunar_contact") is None:
+            dwelling["next_lunar_contact"] = {}
+    degree_candidate = _degree_aspect_candidate(
+        querent_state, quesited_state, orb_profile=orb_profile
+    )
+    sign_relationship = directed_sign_relationship(
+        querent_planet,
+        querent_state["longitude"],
+        quesited_planet,
+        quesited_state["longitude"],
+        selected_degree_aspect=(
+            degree_candidate["aspect"] if degree_candidate else None
+        ),
+        zodiac_type=zodiac_type,
+    )
+    chart_almuten = _build_horary_almuten(
+        states,
+        fortune,
+        sect,
+        asc_point={"sign": asc_sign, "degree_in_sign": asc_degree},
+    )
+    raw_basis = getattr(subject, "calculation_basis", None)
+    source_identity = _horary_ephemeris_source_identity(subject, event_history)
+    calculation_basis = (
+        {**raw_basis, "ephemeris_source_identity": source_identity}
+        if isinstance(raw_basis, dict)
+        else raw_basis
+    )
+    payload = _assemble_horary_payload(
+        category=category,
+        quesited_house=quesited_house,
+        turned_from_house=turned_from_house,
+        turned_house=turned_house,
+        asc_sign=asc_sign,
+        asc_degree=asc_degree,
+        asc_longitude=asc_longitude,
+        querent_state=querent_state,
+        quesited_state=quesited_state,
+        moon_state=moon_state,
+        sign_relationship=sign_relationship,
+        states=states,
+        fortitudes=fortitudes,
+        fortune=fortune,
+        chart_almuten=chart_almuten,
+        radicality=radicality,
+        moon_voc=moon_voc,
+        perfection_summary=perfection_summary,
+        event_history=event_history,
+        lilly_conditions=lilly_conditions,
+        selected_orbs=selected_orbs,
+        calculation_basis=calculation_basis,
+        source_identity=source_identity,
+    )
     if unresolved_ascendant(subject):
         _qualify_unresolved_reference(
             payload, subject, radicality_context=radicality_context
@@ -951,6 +1023,9 @@ def _qualify_unresolved_reference(
             "perfection",
         ]
     }
+    house_system = _subject_house_system(subject)
+    zodiac_type = getattr(subject, "zodiac_type", None)
+    sect = _chart_sect(subject)
     states = {}
     for name, original in payload["planets"].items():
         state = dict(original)
@@ -961,58 +1036,26 @@ def _qualify_unresolved_reference(
                 house_assignment=assign_from_cusps(
                     state["longitude"],
                     None,
-                    house_system=_subject_house_system(subject),
-                    zodiac_type=getattr(subject, "zodiac_type", None),
+                    house_system=house_system,
+                    zodiac_type=zodiac_type,
                 ),
-                house_condition=house_condition(
-                    None,
-                    _subject_house_system(subject),
-                    getattr(subject, "zodiac_type", None),
-                ),
+                house_condition=house_condition(None, house_system, zodiac_type),
             )
         states[name] = state
     physical = payload["fortitudes"]["physical_inputs"]
     payload["planets"] = states
     payload["fortitudes"] = evaluate_fortitudes(
-        states,
-        _chart_sect(subject),
-        physical,
-        house_system=_subject_house_system(subject),
-        zodiac_type=getattr(subject, "zodiac_type", None),
+        states, sect, physical, house_system=house_system, zodiac_type=zodiac_type
     )
     payload["fortune"] = evaluate_fortune(
         None,
         states,
         physical,
         cusps=None if dependent_houses else subject_cusps(subject),
-        house_system=_subject_house_system(subject),
-        zodiac_type=getattr(subject, "zodiac_type", None),
+        house_system=house_system,
+        zodiac_type=zodiac_type,
     )
-    sect_qual = _chart_sect(subject)
-    is_day_qual: bool | None = (
-        True if sect_qual == "day" else False if sect_qual == "night" else None
-    )
-    almuten_qual_pts: dict[str, Any] = {
-        "sun": {
-            "sign": states["sun"]["sign"],
-            "degree_in_sign": states["sun"]["degree_in_sign"],
-        },
-        "moon": {
-            "sign": states["moon"]["sign"],
-            "degree_in_sign": states["moon"]["degree_in_sign"],
-        },
-    }
-    fortune_qual = payload["fortune"]
-    if (
-        isinstance(fortune_qual, Mapping)
-        and fortune_qual.get("sign")
-        and fortune_qual.get("degree_in_sign") is not None
-    ):
-        almuten_qual_pts["fortune"] = {
-            "sign": fortune_qual["sign"],
-            "degree_in_sign": fortune_qual["degree_in_sign"],
-        }
-    payload["chart_almuten"] = build_almuten_figuris(almuten_qual_pts, is_day_qual)
+    payload["chart_almuten"] = _build_horary_almuten(states, payload["fortune"], sect)
     payload["antiscia_contacts"] = _antiscia_contacts(states, asc_longitude=None)
     payload["radicality"] = evaluate_radicality(
         None,
@@ -1021,10 +1064,10 @@ def _qualify_unresolved_reference(
         backend["radicality"]["hour_inputs"],
         seventh_sign=None if dependent_houses else _house_sign(subject, 7),
         quesited_house=payload["quesited_house"],
-        sect=_chart_sect(subject),
+        sect=sect,
         context=radicality_context,
-        house_system=_subject_house_system(subject),
-        zodiac_type=getattr(subject, "zodiac_type", None),
+        house_system=house_system,
+        zodiac_type=zodiac_type,
     )
     payload["ascendant"] = {
         "id": "ascendant",

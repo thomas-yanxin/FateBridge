@@ -12,6 +12,7 @@ import fatebridge
 from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.execution import execute_with_receipt, run_tool
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run as cli_run
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.fengshui.bazhai import yangzhai_sanyao
@@ -20,7 +21,6 @@ from fatebridge.core.mayan.calendar import (
     classic_maya_for_date,
     dreamspell_for_date,
 )
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import EphemerisSourceError, ParameterError
 
 SPECS = {spec.name: spec for spec in all_catalog()}

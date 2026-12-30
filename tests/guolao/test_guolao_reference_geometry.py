@@ -10,10 +10,10 @@ from fastapi.testclient import TestClient
 from fastmcp import Client
 
 import fatebridge.api as api
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run
 from fatebridge.core.astro import runtime
 from fatebridge.services.guolao import calculate_guolao_chart
-from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import astro_payload
 from tests.support.transports import cached_mcp_app, call_calculation
 

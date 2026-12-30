@@ -19,6 +19,7 @@ from fatebridge.application.description import describe_brief_spec
 from fatebridge.application.examples import evidence_views, example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.fengshui.bazhai import minggua
@@ -29,7 +30,6 @@ from fatebridge.core.fengshui.models import (
 )
 from fatebridge.core.fengshui.zibai import annual_stars, monthly_stars
 from fatebridge.core.schema_cache import model_schema
-from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.fengshui import payload
 from tests.support.fengshui_transports import SPECS, mcp_call
 from tests.support.transports import business as without_transport

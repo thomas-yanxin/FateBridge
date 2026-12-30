@@ -160,26 +160,25 @@ class MeihuaCalendarPolicy(AuditOutput):
     rule_kind: str | None = None
 
 
-class MeihuaStageRelation(PartialOutput):
+class _MeihuaTrigramRole(PartialOutput):
     role: str | None = None
+    trigram: str | None = None
+    element: str | None = None
+    fact_path: str | None = None
+
+
+class MeihuaStageRelation(_MeihuaTrigramRole):
     stage: str | None = None
     body: str | None = None
     body_element: str | None = None
-    trigram: str | None = None
-    element: str | None = None
     relation: str | None = None
     traditional_tendency: str | None = None
     meaning: str | None = None
-    fact_path: str | None = None
     rule_id: str | None = None
 
 
-class MeihuaSeasonalTrigram(PartialOutput):
-    role: str | None = None
-    trigram: str | None = None
-    element: str | None = None
+class MeihuaSeasonalTrigram(_MeihuaTrigramRole):
     strength: str | None = None
-    fact_path: str | None = None
 
 
 class MeihuaSeasonalStrength(PartialOutput):

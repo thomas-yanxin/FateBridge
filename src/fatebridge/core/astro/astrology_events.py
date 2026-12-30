@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from fractions import Fraction
 from pathlib import Path
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.ephemeris import fast_swe_call
@@ -289,6 +289,23 @@ def _is_asteroid_body(planet_id: int) -> bool:
     return planet_id >= chiron_id and (planet_id >= ast_offset or planet_id <= 20)
 
 
+def _read_file_contexts(swe_mod: Any, planet_id: int, ret_flag: int) -> FileContext:
+    if (
+        swe_mod is None
+        or planet_id == swe_mod.MEAN_NODE
+        or not (ret_flag & (swe_mod.FLG_SWIEPH | swe_mod.FLG_JPLEPH))
+    ):
+        return ()
+    if ret_flag & swe_mod.FLG_JPLEPH:
+        slots: tuple[int, ...] = (0, 2) if _is_asteroid_body(planet_id) else (0,)
+    else:
+        slots = (0, 1, 2) if _is_asteroid_body(planet_id) else (0, 1)
+    return tuple(
+        (str(fn), float(st), float(en), int(ed))
+        for fn, st, en, ed in (swe_mod.get_current_file_data(s) for s in slots)
+    )
+
+
 def _planet_motion(
     jd: float, planet_id: int, *, sidereal: bool = False, collect_files: bool = False
 ) -> MotionSample:
@@ -332,22 +349,9 @@ def _planet_motion(
             raise EphemerisUnavailableError(
                 f"Astronomical event ephemeris returned unexpected coordinate flags ({returned}) for body {planet_id}"
             )
-        contexts: tuple[tuple[str, float, float, int], ...] = ()
-        if (
-            collect_files
-            and planet_id != swe.MEAN_NODE
-            and (returned & (swe.FLG_SWIEPH | swe.FLG_JPLEPH))
-        ):
-            slots: tuple[int, ...]
-            if returned & swe.FLG_JPLEPH:
-                slots = (0, 2) if _is_asteroid_body(planet_id) else (0,)
-            else:
-                slots = (0, 1, 2) if _is_asteroid_body(planet_id) else (0, 1)
-            items: list[tuple[str, float, float, int]] = []
-            for slot in slots:
-                filename, start, end, edition = swe.get_current_file_data(slot)
-                items.append((str(filename), float(start), float(end), int(edition)))
-            contexts = tuple(items)
+        contexts = (
+            _read_file_contexts(swe, planet_id, returned) if collect_files else ()
+        )
     return float(result[0] % 360.0), float(result[3]), int(returned), contexts
 
 
@@ -358,6 +362,335 @@ _NULL_LOCK = nullcontext()
 def _wrapped_diff(longitude: float, target: float) -> float:
     """Signed residual in [-180,180], retaining small nonzero root offsets."""
     return math.remainder(longitude - target, 360.0)
+
+
+def _illinois_bracket_root(
+    low: float,
+    high: float,
+    v_low: float,
+    v_high: float,
+    low_negative: bool,
+    eval_fn: Any,
+    *,
+    max_iters: int,
+) -> tuple[float, float]:
+    v_low_s, v_high_s = v_low, v_high
+    last_side = 0
+    for step_idx in range(max_iters):
+        mid = (low + high) / 2.0
+        if mid in (low, high):
+            break
+        cand = mid
+        if step_idx % 4 != 3:
+            denom = v_high_s - v_low_s
+            if denom != 0.0 and math.isfinite(denom):
+                sec = low - v_low_s * (high - low) / denom
+                if low < sec < high:
+                    cand = sec
+        val = eval_fn(cand)
+        if val == 0.0:
+            return cand, cand
+        if (val < 0.0) == low_negative:
+            low, v_low_s = cand, val
+            if last_side == -1:
+                v_high_s *= 0.5
+            last_side = -1
+        else:
+            high, v_high_s = cand, val
+            if last_side == 1:
+                v_low_s *= 0.5
+            last_side = 1
+    return low, high
+
+
+def _station_knots(
+    previous_jd: float,
+    jd: float,
+    previous: MotionSample,
+    current: MotionSample,
+    target_longitude: float,
+    *,
+    fast_direct: bool,
+    same_source: Any,
+    same_source_lon: Any,
+) -> list[tuple[float, float]]:
+    if previous[2:] != current[2:]:
+        raise EphemerisSourceError("model_changed")
+    if previous[1] == 0.0:
+        turn = previous_jd
+    elif current[1] == 0.0:
+        turn = jd
+    else:
+        low, high = _illinois_bracket_root(
+            previous_jd,
+            jd,
+            previous[1],
+            current[1],
+            previous[1] < 0.0,
+            lambda cand: same_source(cand, current)[1],
+            max_iters=64,
+        )
+        turn = (low + high) / 2.0
+    split_jds: set[float] = set()
+    if previous_jd < turn < jd:
+        split_jds.add(turn)
+    turn_lon = same_source_lon(turn, current)
+    need_golden = (
+        not fast_direct
+        or abs(_wrapped_diff(turn_lon, target_longitude))
+        <= _STATION_GOLDEN_THRESHOLD_DEG
+    )
+    if need_golden:
+        a, b = previous_jd, jd
+        direction = 1 if previous[1] > 0.0 or current[1] < 0.0 else -1
+
+        def altitude(at: float) -> tuple[int, float]:
+            longitude = same_source_lon(at, current)
+            delta = longitude - turn_lon
+            wrap = int(delta < -180) - int(delta > 180)
+            return direction * wrap, direction * longitude
+
+        turn_score = (0, direction * turn_lon)
+        c = b - GOLDEN_RATIO_RECIPROCAL * (b - a)
+        d = a + GOLDEN_RATIO_RECIPROCAL * (b - a)
+        fc, fd = altitude(c), altitude(d)
+        best = max((turn_score, turn), (fc, c), (fd, d))
+        for _ in range(96):
+            if b - a <= 4 * math.ulp(max(abs(a), abs(b))) or c >= d:
+                break
+            if fc < fd:
+                a, c, fc = c, d, fd
+                d = a + GOLDEN_RATIO_RECIPROCAL * (b - a)
+                fd = altitude(d)
+            else:
+                b, d, fd = d, c, fc
+                c = b - GOLDEN_RATIO_RECIPROCAL * (b - a)
+                fc = altitude(c)
+            best = max(best, (fc, c), (fd, d))
+        for _ in range(8):
+            if a > b:
+                break
+            best = max(best, (altitude(a), a))
+            a = math.nextafter(a, math.inf)
+        extremum_score, extremum = best
+        if extremum_score > turn_score and previous_jd < extremum < jd:
+            split_jds.add(extremum)
+    return [
+        (split_jd, turn_lon if split_jd == turn else same_source_lon(split_jd, current))
+        for split_jd in sorted(split_jds)
+    ]
+
+
+def _align_crossing_display(
+    high: float,
+    low_negative: bool,
+    target_longitude: float,
+    current: MotionSample,
+    same_source_lon: Any,
+    *,
+    fast_direct: bool,
+) -> tuple[str | None, datetime | None, bool]:
+    label, moment, leap = utc_from_tt(TTInstant.from_float(high))
+    original_display = label, moment, leap
+    for _ in range(8):
+        if moment is not None:
+            if fast_direct and moment.year >= 2017:
+                recovered = float(
+                    Fraction(utc_calendar(moment).julian_day_exact())
+                    + Fraction(69184, 86400000)
+                )
+            else:
+                recovered = _julian_day_tt(moment)
+        elif label is not None and not leap:
+            recovered = _julian_day_tt(ZonedCalendar.from_isoformat(label).utc)
+        else:
+            break
+        value = _wrapped_diff(same_source_lon(recovered, current), target_longitude)
+        if value >= 0.0 if low_negative else value <= 0.0:
+            break
+        following = math.nextafter(high, math.inf)
+        following_diff = _wrapped_diff(
+            same_source_lon(following, current), target_longitude
+        )
+        if following_diff < 0.0 if low_negative else following_diff > 0.0:
+            return original_display
+        high = following
+        label, moment, leap = utc_from_tt(TTInstant.from_float(high))
+    else:
+        raise EphemerisUnavailableError(
+            "Civil crossing instant could not preserve its crossing side"
+        )
+    return label, moment, leap
+
+
+def _advance_step(
+    cursor: float,
+    limit: float,
+    step_days: float,
+    *,
+    reverse: bool,
+) -> float:
+    following = (
+        max(cursor - step_days, limit) if reverse else min(cursor + step_days, limit)
+    )
+    if following == cursor:
+        raise ValueError("Longitude-crossing scan step does not advance TT")
+    return following
+
+
+def _collect_cell_crossings(
+    previous_jd: float,
+    jd: float,
+    previous: MotionSample,
+    current: MotionSample,
+    target_longitude: float,
+    *,
+    has_station_near: bool,
+    reverse: bool,
+    fast_direct: bool,
+    same_source: Any,
+    same_source_lon: Any,
+    cell_source_identity: Any,
+) -> list[tuple[TTInstant, float, bool, dict[str, object]]]:
+    knots = [(previous_jd, previous[0])]
+    if has_station_near:
+        knots.extend(
+            _station_knots(
+                previous_jd,
+                jd,
+                previous,
+                current,
+                target_longitude,
+                fast_direct=fast_direct,
+                same_source=same_source,
+                same_source_lon=same_source_lon,
+            )
+        )
+    knots.append((jd, current[0]))
+    cells = list(zip(knots, knots[1:]))
+    if reverse:
+        cells.reverse()
+    hits: list[tuple[TTInstant, float, bool, dict[str, object]]] = []
+    for (left_jd, left_longitude), (right_jd, right_longitude) in cells:
+        left_diff = _wrapped_diff(left_longitude, target_longitude)
+        right_diff = _wrapped_diff(right_longitude, target_longitude)
+        if not (
+            (left_diff <= 0.0 <= right_diff or right_diff <= 0.0 <= left_diff)
+            and abs(right_diff - left_diff) < 90.0
+        ):
+            continue
+        if previous[2] != current[2]:
+            raise EphemerisSourceError("model_changed")
+        source_id = cell_source_identity(left_jd, right_jd)
+        low_negative = left_diff < 0.0 if left_diff != 0 else right_diff > 0
+        if left_diff == 0:
+            high = left_jd
+        elif right_diff == 0:
+            high = right_jd
+        else:
+            _, high = _illinois_bracket_root(
+                left_jd,
+                right_jd,
+                left_diff,
+                right_diff,
+                low_negative,
+                lambda cand: _wrapped_diff(
+                    same_source_lon(cand, current), target_longitude
+                ),
+                max_iters=56,
+            )
+        hits.append((TTInstant.from_float(high), high, low_negative, source_id))
+    return hits
+
+
+class _CrossingScanner:
+    """Locked Swiss Ephemeris fast-path helper for _longitude_crossings."""
+
+    def __init__(
+        self,
+        planet_id: int,
+        *,
+        sidereal: bool,
+        fast_direct: bool,
+        swe_mod: Any,
+    ) -> None:
+        self.planet_id = planet_id
+        self.sidereal = sidereal
+        self.fast_direct = fast_direct
+        self.swe_mod = swe_mod
+        self.flags = (
+            (
+                (swe_mod.FLG_SWIEPH | swe_mod.FLG_SPEED)
+                | (swe_mod.FLG_SIDEREAL if sidereal else 0)
+            )
+            if swe_mod is not None
+            else 0
+        )
+        self.locked = False
+
+    def acquire(self) -> None:
+        if self.fast_direct and not self.locked and self.swe_mod is not None:
+            EPHEMERIS_LOCK.acquire()
+            self.locked = True
+            _ensure_thread_ephemeris_path()
+            if self.sidereal:
+                self.swe_mod.set_sid_mode(self.swe_mod.SIDM_LAHIRI, 0.0, 0.0)
+
+    def release(self) -> None:
+        if self.locked:
+            self.locked = False
+            EPHEMERIS_LOCK.release()
+
+    def motion(self, at_jd: float, *, with_files: bool = False) -> MotionSample:
+        if self.fast_direct and self.swe_mod is not None:
+            res, ret = self.swe_mod.calc(at_jd, self.planet_id, self.flags)
+            if ret >= 0:
+                contexts = (
+                    _read_file_contexts(self.swe_mod, self.planet_id, int(ret))
+                    if with_files
+                    else ()
+                )
+                return float(res[0] % 360.0), float(res[3]), int(ret), contexts
+        return _planet_motion(
+            at_jd, self.planet_id, sidereal=self.sidereal, collect_files=with_files
+        )
+
+    def same_source_lon(self, at: float, ref_sample: MotionSample) -> float:
+        if self.fast_direct and self.swe_mod is not None:
+            res, ret = self.swe_mod.calc(at, self.planet_id, self.flags)
+            if ret >= 0:
+                if int(ret) != ref_sample[2]:
+                    raise EphemerisSourceError("model_changed")
+                return float(res[0] % 360.0)
+        value = _planet_motion(
+            at, self.planet_id, sidereal=self.sidereal, collect_files=False
+        )
+        if value[2:] != ref_sample[2:]:
+            raise EphemerisSourceError("model_changed")
+        return value[0]
+
+    def same_source(self, at: float, ref_sample: MotionSample) -> MotionSample:
+        value = self.motion(at)
+        if value[2:] != ref_sample[2:]:
+            raise EphemerisSourceError("model_changed")
+        return value
+
+    def cell_source_identity(
+        self, left_jd: float, right_jd: float
+    ) -> dict[str, object]:
+        mid_jd = (left_jd + right_jd) / 2.0
+        if self.fast_direct and self.swe_mod is not None:
+            _, mid_ret = self.swe_mod.calc(mid_jd, self.planet_id, self.flags)
+            contexts = _read_file_contexts(self.swe_mod, self.planet_id, int(mid_ret))
+            return _body_source_identity(
+                self.planet_id, int(mid_ret), contexts, sidereal=self.sidereal
+            )
+        final_sample = _planet_motion(
+            mid_jd, self.planet_id, sidereal=self.sidereal, collect_files=True
+        )
+        return _body_source_identity(
+            self.planet_id, final_sample[2], final_sample[3], sidereal=self.sidereal
+        )
 
 
 def _longitude_crossings(
@@ -382,90 +715,12 @@ def _longitude_crossings(
         and active_ut1.get() is None
         and runtime.swe is not None
     )
-    swe_mod = runtime.swe
-    flags = (
-        (
-            (swe_mod.FLG_SWIEPH | swe_mod.FLG_SPEED)
-            | (swe_mod.FLG_SIDEREAL if sidereal else 0)
-        )
-        if swe_mod is not None
-        else 0
+    scanner = _CrossingScanner(
+        planet_id, sidereal=sidereal, fast_direct=fast_direct, swe_mod=runtime.swe
     )
-
-    def _file_contexts_for_ret(ret: int) -> FileContext:
-        if (
-            swe_mod is None
-            or planet_id == swe_mod.MEAN_NODE
-            or not (ret & (swe_mod.FLG_SWIEPH | swe_mod.FLG_JPLEPH))
-        ):
-            return ()
-        slots: tuple[int, ...]
-        if ret & swe_mod.FLG_JPLEPH:
-            slots = (0, 2) if _is_asteroid_body(planet_id) else (0,)
-        else:
-            slots = (0, 1, 2) if _is_asteroid_body(planet_id) else (0, 1)
-        return tuple(
-            (str(fn), float(st), float(en), int(ed))
-            for fn, st, en, ed in (swe_mod.get_current_file_data(s) for s in slots)
-        )
-
-    def _motion_fast(at_jd: float, *, with_files: bool = False) -> MotionSample:
-        if fast_direct:
-            res, ret = swe_mod.calc(at_jd, planet_id, flags)
-            if ret < 0:
-                return _planet_motion(
-                    at_jd, planet_id, sidereal=sidereal, collect_files=with_files
-                )
-            contexts = _file_contexts_for_ret(int(ret)) if with_files else ()
-            return float(res[0] % 360.0), float(res[3]), int(ret), contexts
-        return _planet_motion(
-            at_jd, planet_id, sidereal=sidereal, collect_files=with_files
-        )
-
-    def same_source_lon(at: float, ref_sample: MotionSample) -> float:
-        if fast_direct:
-            res, ret = swe_mod.calc(at, planet_id, flags)
-            if ret < 0:
-                value = _planet_motion(
-                    at, planet_id, sidereal=sidereal, collect_files=False
-                )
-                if value[2:] != ref_sample[2:]:
-                    raise EphemerisSourceError("model_changed")
-                return value[0]
-            if int(ret) != ref_sample[2]:
-                raise EphemerisSourceError("model_changed")
-            return float(res[0] % 360.0)
-        value = _planet_motion(at, planet_id, sidereal=sidereal, collect_files=False)
-        if value[2:] != ref_sample[2:]:
-            raise EphemerisSourceError("model_changed")
-        return value[0]
-
-    def same_source(at: float, ref_sample: MotionSample) -> MotionSample:
-        value = _motion_fast(at)
-        if value[2:] != ref_sample[2:]:
-            raise EphemerisSourceError("model_changed")
-        return value
-
-    locked = False
-
-    def _acquire_ephem() -> None:
-        nonlocal locked
-        if fast_direct and not locked:
-            EPHEMERIS_LOCK.acquire()
-            locked = True
-            _ensure_thread_ephemeris_path()
-            if sidereal:
-                swe_mod.set_sid_mode(swe_mod.SIDM_LAHIRI, 0.0, 0.0)
-
-    def _release_ephem() -> None:
-        nonlocal locked
-        if locked:
-            locked = False
-            EPHEMERIS_LOCK.release()
-
     try:
-        _acquire_ephem()
-        sample = _motion_fast(cursor, with_files=bool(expected_source))
+        scanner.acquire()
+        sample = scanner.motion(cursor, with_files=bool(expected_source))
         expected_ret = expected_source[0] if expected_source is not None else None
         if expected_source is not None and _motion_source(sample) != expected_source:
             raise EphemerisSourceError("model_changed")
@@ -478,37 +733,14 @@ def _longitude_crossings(
         skip_margin = max(2.0, max_speed * step_days) if max_speed is not None else 0.0
         last_point: TTInstant | None = None
         while cursor != limit:
-            current_step = step_days
-            used_adaptive_skip = False
-            if max_speed is not None:
-                remaining_deg = abs(sample_diff)
-                if remaining_deg > skip_margin:
-                    safe_skip = (remaining_deg - skip_margin) / max_speed
-                    if safe_skip > step_days:
-                        current_step = min(safe_skip, _MAX_ADAPTIVE_SKIP_DAYS)
-                        used_adaptive_skip = True
-            following = (
-                max(cursor - current_step, limit)
-                if reverse
-                else min(cursor + current_step, limit)
-            )
-            if following == cursor:
-                raise ValueError("Longitude-crossing scan step does not advance TT")
-            if fast_direct and swe_mod is not None:
-                res, ret = swe_mod.calc(following, planet_id, flags)
-                if ret < 0:
-                    next_sample = _planet_motion(
-                        following, planet_id, sidereal=sidereal, collect_files=False
-                    )
-                else:
-                    next_sample = (
-                        float(res[0] % 360.0),
-                        float(res[3]),
-                        int(ret),
-                        (),
-                    )
-            else:
-                next_sample = _motion_fast(following)
+            current_step, used_adaptive_skip = step_days, False
+            if max_speed is not None and abs(sample_diff) > skip_margin:
+                safe_skip = (abs(sample_diff) - skip_margin) / max_speed
+                if safe_skip > step_days:
+                    current_step = min(safe_skip, _MAX_ADAPTIVE_SKIP_DAYS)
+                    used_adaptive_skip = True
+            following = _advance_step(cursor, limit, current_step, reverse=reverse)
+            next_sample = scanner.motion(following)
             if expected_ret is not None and next_sample[2] != expected_ret:
                 raise EphemerisSourceError("model_changed")
             if (
@@ -526,35 +758,16 @@ def _longitude_crossings(
                 if not crossed_or_close:
                     cursor, sample, sample_diff = following, next_sample, next_diff
                     continue
-                following = (
-                    max(cursor - step_days, limit)
-                    if reverse
-                    else min(cursor + step_days, limit)
-                )
-                if following == cursor:
-                    raise ValueError("Longitude-crossing scan step does not advance TT")
-                next_sample = _motion_fast(following)
+                following = _advance_step(cursor, limit, step_days, reverse=reverse)
+                next_sample = scanner.motion(following)
                 if expected_ret is not None and next_sample[2] != expected_ret:
                     raise EphemerisSourceError("model_changed")
                 next_diff = math.remainder(next_sample[0] - target_longitude, 360.0)
-            if reverse:
-                previous_jd, previous, p_diff, jd, current, c_diff = (
-                    following,
-                    next_sample,
-                    next_diff,
-                    cursor,
-                    sample,
-                    sample_diff,
-                )
-            else:
-                previous_jd, previous, p_diff, jd, current, c_diff = (
-                    cursor,
-                    sample,
-                    sample_diff,
-                    following,
-                    next_sample,
-                    next_diff,
-                )
+            previous_jd, previous, p_diff, jd, current, c_diff = (
+                (following, next_sample, next_diff, cursor, sample, sample_diff)
+                if reverse
+                else (cursor, sample, sample_diff, following, next_sample, next_diff)
+            )
             station_reach = (
                 min(12.0, 0.6 * max_speed * (jd - previous_jd) + 0.25)
                 if max_speed is not None
@@ -567,240 +780,39 @@ def _longitude_crossings(
             has_direct_cross = (
                 p_diff <= 0.0 <= c_diff or c_diff <= 0.0 <= p_diff
             ) and abs(c_diff - p_diff) < 90.0
-            if not has_station_near and not has_direct_cross:
-                cursor, sample, sample_diff = following, next_sample, next_diff
-                continue
-
-            knots = [(previous_jd, previous[0])]
-            if has_station_near:
-                if previous[2:] != current[2:]:
-                    raise EphemerisSourceError("model_changed")
-                if previous[1] == 0.0:
-                    turn = previous_jd
-                elif current[1] == 0.0:
-                    turn = jd
-                else:
-                    low, high = previous_jd, jd
-                    v_low_s, v_high_s = previous[1], current[1]
-                    low_speed_negative = previous[1] < 0.0
-                    last_side = 0
-                    for step_idx in range(64):
-                        mid = (low + high) / 2.0
-                        if mid in (low, high):
-                            break
-                        cand = mid
-                        if step_idx % 4 != 3:
-                            denom = v_high_s - v_low_s
-                            if denom != 0.0 and math.isfinite(denom):
-                                sec = low - v_low_s * (high - low) / denom
-                                if low < sec < high:
-                                    cand = sec
-                        mid_sample_speed = same_source(cand, current)[1]
-                        if mid_sample_speed == 0.0:
-                            low = high = cand
-                            break
-                        if (mid_sample_speed < 0.0) == low_speed_negative:
-                            low, v_low_s = cand, mid_sample_speed
-                            if last_side == -1:
-                                v_high_s *= 0.5
-                            last_side = -1
-                        else:
-                            high, v_high_s = cand, mid_sample_speed
-                            if last_side == 1:
-                                v_low_s *= 0.5
-                            last_side = 1
-                    turn = (low + high) / 2.0
-                split_jds: set[float] = set()
-                if previous_jd < turn < jd:
-                    split_jds.add(turn)
-                turn_lon = same_source_lon(turn, current)
-                need_golden = (
-                    not fast_direct
-                    or abs(_wrapped_diff(turn_lon, target_longitude))
-                    <= _STATION_GOLDEN_THRESHOLD_DEG
-                )
-                if need_golden:
-                    a, b = previous_jd, jd
-                    direction = 1 if previous[1] > 0.0 or current[1] < 0.0 else -1
-
-                    def altitude(at: float) -> tuple[int, float]:
-                        longitude = same_source_lon(at, current)
-                        delta = longitude - turn_lon
-                        wrap = int(delta < -180) - int(delta > 180)
-                        return direction * wrap, direction * longitude
-
-                    turn_score = (0, direction * turn_lon)
-                    c = b - GOLDEN_RATIO_RECIPROCAL * (b - a)
-                    d = a + GOLDEN_RATIO_RECIPROCAL * (b - a)
-                    fc, fd = altitude(c), altitude(d)
-                    best = max((turn_score, turn), (fc, c), (fd, d))
-                    for _ in range(96):
-                        if b - a <= 4 * math.ulp(max(abs(a), abs(b))) or c >= d:
-                            break
-                        if fc < fd:
-                            a, c, fc = c, d, fd
-                            d = a + GOLDEN_RATIO_RECIPROCAL * (b - a)
-                            fd = altitude(d)
-                        else:
-                            b, d, fd = d, c, fc
-                            c = b - GOLDEN_RATIO_RECIPROCAL * (b - a)
-                            fc = altitude(c)
-                        best = max(best, (fc, c), (fd, d))
-                    for _ in range(8):
-                        if a > b:
-                            break
-                        best = max(best, (altitude(a), a))
-                        a = math.nextafter(a, math.inf)
-                    extremum_score, extremum = best
-                    if extremum_score > turn_score and previous_jd < extremum < jd:
-                        split_jds.add(extremum)
-                for split_jd in sorted(split_jds):
-                    knot_lon = (
-                        turn_lon
-                        if split_jd == turn
-                        else same_source_lon(split_jd, current)
-                    )
-                    knots.append((split_jd, knot_lon))
-            knots.append((jd, current[0]))
-            cells = list(zip(knots, knots[1:]))
-            if reverse:
-                cells.reverse()
-            for (left_jd, left_longitude), (right_jd, right_longitude) in cells:
-                left_diff = _wrapped_diff(left_longitude, target_longitude)
-                right_diff = _wrapped_diff(right_longitude, target_longitude)
-                if (
-                    left_diff <= 0.0 <= right_diff or right_diff <= 0.0 <= left_diff
-                ) and abs(right_diff - left_diff) < 90.0:
-                    if previous[2] != current[2]:
-                        raise EphemerisSourceError("model_changed")
-                    if fast_direct:
-                        mid_res, mid_ret = swe_mod.calc(
-                            (left_jd + right_jd) / 2.0, planet_id, flags
-                        )
-                        contexts: FileContext = ()
-                        if planet_id != swe_mod.MEAN_NODE and (
-                            mid_ret & (swe_mod.FLG_SWIEPH | swe_mod.FLG_JPLEPH)
-                        ):
-                            slots = (
-                                ((0, 2) if _is_asteroid_body(planet_id) else (0,))
-                                if (mid_ret & swe_mod.FLG_JPLEPH)
-                                else (
-                                    (0, 1, 2)
-                                    if _is_asteroid_body(planet_id)
-                                    else (0, 1)
-                                )
-                            )
-                            contexts = tuple(
-                                (str(fn), float(st), float(en), int(ed))
-                                for fn, st, en, ed in (
-                                    swe_mod.get_current_file_data(s) for s in slots
-                                )
-                            )
-                        source_id = _body_source_identity(
-                            planet_id, int(mid_ret), contexts, sidereal=sidereal
-                        )
-                    else:
-                        final_sample = _planet_motion(
-                            (left_jd + right_jd) / 2.0,
-                            planet_id,
-                            sidereal=sidereal,
-                            collect_files=True,
-                        )
-                        source_id = _body_source_identity(
-                            planet_id,
-                            final_sample[2],
-                            final_sample[3],
-                            sidereal=sidereal,
-                        )
-                    low, high = left_jd, right_jd
-                    d_low = left_diff
-                    d_high = right_diff
-                    low_negative = left_diff < 0.0 if left_diff != 0 else right_diff > 0
-                    if left_diff == 0:
-                        high = low
-                    elif right_diff == 0:
-                        low = high
-                    d_low_s, d_high_s = d_low, d_high
-                    last_side = 0
-                    for _ in range(56):
-                        mid = (low + high) / 2.0
-                        if mid in (low, high):
-                            break
-                        cand = mid
-                        if _ % 4 != 3:
-                            denom = d_high_s - d_low_s
-                            if denom != 0.0 and math.isfinite(denom):
-                                sec = low - d_low_s * (high - low) / denom
-                                if low < sec < high:
-                                    cand = sec
-                        mid_diff = _wrapped_diff(
-                            same_source_lon(cand, current),
-                            target_longitude,
-                        )
-                        if mid_diff == 0.0:
-                            low = high = cand
-                            break
-                        if (mid_diff < 0.0) == low_negative:
-                            low, d_low, d_low_s = cand, mid_diff, mid_diff
-                            if last_side == -1:
-                                d_high_s *= 0.5
-                            last_side = -1
-                        else:
-                            high, d_high, d_high_s = cand, mid_diff, mid_diff
-                            if last_side == 1:
-                                d_low_s *= 0.5
-                            last_side = 1
-                    point = TTInstant.from_float(high)
+            if has_station_near or has_direct_cross:
+                for point, high, low_negative, source_id in _collect_cell_crossings(
+                    previous_jd,
+                    jd,
+                    previous,
+                    current,
+                    target_longitude,
+                    has_station_near=has_station_near,
+                    reverse=reverse,
+                    fast_direct=fast_direct,
+                    same_source=scanner.same_source,
+                    same_source_lon=scanner.same_source_lon,
+                    cell_source_identity=scanner.cell_source_identity,
+                ):
                     if point == last_point:
                         continue
-                    label, moment, leap = utc_from_tt(point)
-                    original_display = label, moment, leap
-                    for _ in range(8):
-                        if moment is not None:
-                            if fast_direct and moment.year >= 2017:
-                                recovered = float(
-                                    Fraction(utc_calendar(moment).julian_day_exact())
-                                    + Fraction(69184, 86400000)
-                                )
-                            else:
-                                recovered = _julian_day_tt(moment)
-                        elif label is not None and not leap:
-                            recovered = _julian_day_tt(
-                                ZonedCalendar.from_isoformat(label).utc
-                            )
-                        else:
-                            break
-                        value = _wrapped_diff(
-                            same_source_lon(recovered, current), target_longitude
-                        )
-                        if value >= 0.0 if low_negative else value <= 0.0:
-                            break
-                        following = math.nextafter(high, math.inf)
-                        following_diff = _wrapped_diff(
-                            same_source_lon(following, current), target_longitude
-                        )
-                        if (
-                            following_diff < 0.0
-                            if low_negative
-                            else following_diff > 0.0
-                        ):
-                            label, moment, leap = original_display
-                            break
-                        high = following
-                        label, moment, leap = utc_from_tt(TTInstant.from_float(high))
-                    else:
-                        raise EphemerisUnavailableError(
-                            "Civil crossing instant could not preserve its crossing side"
-                        )
+                    label, moment, leap = _align_crossing_display(
+                        high,
+                        low_negative,
+                        target_longitude,
+                        current,
+                        scanner.same_source_lon,
+                        fast_direct=fast_direct,
+                    )
                     last_point = point
-                    _release_ephem()
+                    scanner.release()
                     yield LongitudeCrossing(
                         point, moment, label, leap, source_identity=source_id
                     )
-                    _acquire_ephem()
+                    scanner.acquire()
             cursor, sample, sample_diff = following, next_sample, next_diff
     finally:
-        _release_ephem()
+        scanner.release()
 
 
 def resolve_longitude_crossing(

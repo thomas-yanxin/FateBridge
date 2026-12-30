@@ -118,6 +118,185 @@ def rotate_factors(
     return result
 
 
+def _biwheel_contact(
+    equation: str,
+    delta: float | Fraction,
+    names: tuple[str, ...],
+    identity: bool,
+    **refs: Any,
+) -> dict[str, Any]:
+    orb_val = float(abs(delta)) if isinstance(delta, Fraction) else abs(delta)
+    return {
+        "rule_id": "hamburg.solar_arc.biwheel_geometry.v1",
+        "equation": equation,
+        "orb": orb_val,
+        "signed_orb": float(delta),
+        "contains_hypothetical": any(name in HYPOTHETICAL_BODIES for name in names),
+        "zero_arc_identity": identity,
+        **refs,
+    }
+
+
+def _dial_wrap_ranges(
+    value_mod: float, period: int, orb_guard: float
+) -> list[tuple[float, float]]:
+    lo_key = value_mod - orb_guard
+    hi_key = value_mod + orb_guard
+    if lo_key < 0.0:
+        return [(lo_key + period, float(period)), (0.0, hi_key)]
+    if hi_key > period:
+        return [(lo_key, float(period)), (0.0, hi_key - period)]
+    return [(lo_key, hi_key)]
+
+
+def _biwheel_two_factor(
+    directed: dict[str, Fraction],
+    natal: dict[str, Fraction],
+    directed_f: dict[str, float],
+    natal_f: dict[str, float],
+    arc: Fraction,
+    orb: Fraction,
+    period: int,
+    boundary_lo: float,
+    boundary_hi: float,
+) -> list[dict[str, Any]]:
+    half_p_f = period * 0.5
+    two: list[dict[str, Any]] = []
+    for a, value in directed.items():
+        vf = directed_f[a]
+        for b, reference in natal.items():
+            delta_f = (vf - natal_f[b] + half_p_f) % period - half_p_f
+            if abs(delta_f) > boundary_hi:
+                continue
+            delta: float | Fraction = delta_f
+            if abs(delta_f) >= boundary_lo:
+                delta = _residual(value, reference, period)
+                if abs(delta) > orb:
+                    continue
+            two.append(
+                _biwheel_contact(
+                    f"{a}.solar_arc={b}.natal",
+                    delta,
+                    (a, b),
+                    arc == 0 and a == b,
+                    id_a=a,
+                    id_b=b,
+                    layer_a="solar_arc",
+                    layer_b="natal",
+                )
+            )
+    return two
+
+
+def _biwheel_three_factor(
+    natal: dict[str, Fraction],
+    directed: dict[str, Fraction],
+    natal_f: dict[str, float],
+    directed_f: dict[str, float],
+    sorted_axes: list[tuple[float, str, str, Fraction, float]],
+    arc: Fraction,
+    arc_f: float,
+    orb: Fraction,
+    period: int,
+    boundary_lo: float,
+    orb_guard: float,
+) -> list[dict[str, Any]]:
+    half_p_f = period * 0.5
+    n_ax = len(sorted_axes)
+    three: list[dict[str, Any]] = []
+    for point in natal:
+        for is_solar_point, p_val_f in (
+            (True, directed_f[point]),
+            (False, natal_f[point]),
+        ):
+            target_mod = (
+                (p_val_f % period) if is_solar_point else ((p_val_f - arc_f) % period)
+            )
+            point_layer = "solar_arc" if is_solar_point else "natal"
+            axis_layer = "natal" if is_solar_point else "solar_arc"
+            for r_start, r_end in _dial_wrap_ranges(target_mod, period, orb_guard):
+                idx = bisect.bisect_left(sorted_axes, r_start, key=lambda item: item[0])
+                while idx < n_ax and sorted_axes[idx][0] <= r_end:
+                    _ax_mod, a, b, axis, ax_f = sorted_axes[idx]
+                    idx += 1
+                    r_val_f = ax_f if is_solar_point else (ax_f + arc_f) % 180.0
+                    delta_f = (p_val_f - r_val_f + half_p_f) % period - half_p_f
+                    if abs(delta_f) > orb_guard:
+                        continue
+                    delta_three: float | Fraction = delta_f
+                    if abs(delta_f) >= boundary_lo:
+                        delta_three = (
+                            _residual(directed[point], axis, period)
+                            if is_solar_point
+                            else _residual(natal[point], (axis + arc) % 180, period)
+                        )
+                        if abs(delta_three) > orb:
+                            continue
+                    three.append(
+                        _biwheel_contact(
+                            f"{point}.{point_layer}={a}.{axis_layer}/{b}.{axis_layer}",
+                            delta_three,
+                            (point, a, b),
+                            False,
+                            point=point,
+                            point_layer=point_layer,
+                            id_a=a,
+                            id_b=b,
+                            axis_layer=axis_layer,
+                        )
+                    )
+    return three
+
+
+def _biwheel_four_factor(
+    axes_f: list[tuple[str, str, Fraction, float]],
+    sorted_axes: list[tuple[float, str, str, Fraction, float]],
+    arc: Fraction,
+    arc_f: float,
+    orb: Fraction,
+    period: int,
+    boundary_lo: float,
+    orb_guard: float,
+) -> list[dict[str, Any]]:
+    half_p_f = period * 0.5
+    n_ax = len(sorted_axes)
+    four: list[dict[str, Any]] = []
+    for a, b, axis, ax_f in axes_f:
+        shifted_raw = ax_f + arc_f
+        for r_start, r_end in _dial_wrap_ranges(
+            shifted_raw % period, period, orb_guard
+        ):
+            idx = bisect.bisect_left(sorted_axes, r_start, key=lambda item: item[0])
+            while idx < n_ax and sorted_axes[idx][0] <= r_end:
+                _ref_mod, c, d, reference, ref_f = sorted_axes[idx]
+                idx += 1
+                delta_f = (shifted_raw - ref_f + half_p_f) % period - half_p_f
+                if abs(delta_f) > orb_guard:
+                    continue
+                delta_four: float | Fraction = delta_f
+                if abs(delta_f) >= boundary_lo:
+                    delta_four = _residual(axis + arc, reference, period)
+                    if abs(delta_four) > orb:
+                        continue
+                four.append(
+                    _biwheel_contact(
+                        f"{a}.solar_arc/{b}.solar_arc={c}.natal/{d}.natal",
+                        delta_four,
+                        (a, b, c, d),
+                        arc == 0 and a == c and b == d,
+                        id_a=a,
+                        id_b=b,
+                        id_c=c,
+                        id_d=d,
+                        layer_a="solar_arc",
+                        layer_b="solar_arc",
+                        layer_c="natal",
+                        layer_d="natal",
+                    )
+                )
+    return four
+
+
 def biwheel_geometry(
     longitudes: Mapping[str, float],
     arc_degrees: float | Fraction,
@@ -142,177 +321,52 @@ def biwheel_geometry(
     natal = {k: Fraction(v) % 360 for k, v in longitudes.items()}
     arc, orb = Fraction(arc_degrees) % 360, Fraction(orb_degrees)
     directed = {k: (v + arc) % 360 for k, v in natal.items()}
-    axes = [
-        (a, b, ((natal[a] + natal[b]) / 2) % 180) for a, b in combinations(natal, 2)
+    axes_f = [
+        (a, b, axis, float(axis))
+        for a, b in combinations(natal, 2)
+        for axis in [((natal[a] + natal[b]) / 2) % 180]
     ]
-    dials, counts = {}, {}
-
-    def contact(
-        equation: str,
-        delta: float | Fraction,
-        names: tuple[str, ...],
-        identity: bool,
-        **refs: Any,
-    ) -> dict[str, Any]:
-        orb_val = float(abs(delta)) if isinstance(delta, Fraction) else abs(delta)
-        return {
-            "rule_id": "hamburg.solar_arc.biwheel_geometry.v1",
-            "equation": equation,
-            "orb": orb_val,
-            "signed_orb": float(delta),
-            "contains_hypothetical": any(name in HYPOTHETICAL_BODIES for name in names),
-            "zero_arc_identity": identity,
-            **refs,
-        }
-
+    arc_f = float(arc)
+    natal_f = {k: float(v) for k, v in natal.items()}
+    directed_f = {k: float(v) for k, v in directed.items()}
     orb_f = float(orb_degrees)
     boundary_lo = orb_f - 1e-8
     boundary_hi = orb_f + 1e-8
-    orb_guard = boundary_hi
+    dials, counts = {}, {}
     for period in (90, 45):
-        half_p_f = period * 0.5
-        two, three, four = [], [], []
-        arc_f = float(arc)
-        natal_f = {k: float(v) for k, v in natal.items()}
-        directed_f = {k: float(v) for k, v in directed.items()}
-        axes_f = [(a, b, ax, float(ax)) for a, b, ax in axes]
-        for a, value in directed.items():
-            vf = directed_f[a]
-            for b, reference in natal.items():
-                delta_f = (vf - natal_f[b] + half_p_f) % period - half_p_f
-                if abs(delta_f) > boundary_hi:
-                    continue
-                delta: float | Fraction
-                if abs(delta_f) >= boundary_lo:
-                    delta = _residual(value, reference, period)
-                    if abs(delta) > orb:
-                        continue
-                else:
-                    delta = delta_f
-                two.append(
-                    contact(
-                        f"{a}.solar_arc={b}.natal",
-                        delta,
-                        (a, b),
-                        arc == 0 and a == b,
-                        id_a=a,
-                        id_b=b,
-                        layer_a="solar_arc",
-                        layer_b="natal",
-                    )
-                )
         sorted_axes = sorted(
             ((ax_f % period, a, b, axis, ax_f) for a, b, axis, ax_f in axes_f),
             key=lambda item: item[0],
         )
-        n_ax = len(sorted_axes)
-        for point in natal:
-            p_natal_f = natal_f[point]
-            p_dir_f = directed_f[point]
-            for is_solar_point, p_val_f in (
-                (True, p_dir_f),
-                (False, p_natal_f),
-            ):
-                target_mod = (
-                    (p_val_f % period)
-                    if is_solar_point
-                    else ((p_val_f - arc_f) % period)
-                )
-                lo_key = target_mod - orb_guard
-                ranges = (
-                    [(lo_key + period, period), (0.0, target_mod + orb_guard)]
-                    if lo_key < 0.0
-                    else (
-                        [(lo_key, period), (0.0, target_mod + orb_guard - period)]
-                        if target_mod + orb_guard > period
-                        else [(lo_key, target_mod + orb_guard)]
-                    )
-                )
-                for r_start, r_end in ranges:
-                    idx = bisect.bisect_left(
-                        sorted_axes, r_start, key=lambda item: item[0]
-                    )
-                    while idx < n_ax and sorted_axes[idx][0] <= r_end:
-                        _ax_mod, a, b, axis, ax_f = sorted_axes[idx]
-                        idx += 1
-                        r_val_f = ax_f if is_solar_point else (ax_f + arc_f) % 180.0
-                        delta_f = (p_val_f - r_val_f + half_p_f) % period - half_p_f
-                        if abs(delta_f) > orb_guard:
-                            continue
-                        delta_three: float | Fraction
-                        if abs(delta_f) >= boundary_lo:
-                            if is_solar_point:
-                                delta_three = _residual(directed[point], axis, period)
-                            else:
-                                delta_three = _residual(
-                                    natal[point], (axis + arc) % 180, period
-                                )
-                            if abs(delta_three) > orb:
-                                continue
-                        else:
-                            delta_three = delta_f
-                        point_layer = "solar_arc" if is_solar_point else "natal"
-                        axis_layer = "natal" if is_solar_point else "solar_arc"
-                        three.append(
-                            contact(
-                                f"{point}.{point_layer}={a}.{axis_layer}/{b}.{axis_layer}",
-                                delta_three,
-                                (point, a, b),
-                                False,
-                                point=point,
-                                point_layer=point_layer,
-                                id_a=a,
-                                id_b=b,
-                                axis_layer=axis_layer,
-                            )
-                        )
-        for a, b, axis, ax_f in axes_f:
-            shifted_raw = ax_f + arc_f
-            shifted_mod = shifted_raw % period
-            lo_key = shifted_mod - orb_guard
-            ranges = (
-                [(lo_key + period, period), (0.0, shifted_mod + orb_guard)]
-                if lo_key < 0.0
-                else (
-                    [(lo_key, period), (0.0, shifted_mod + orb_guard - period)]
-                    if shifted_mod + orb_guard > period
-                    else [(lo_key, shifted_mod + orb_guard)]
-                )
-            )
-            for r_start, r_end in ranges:
-                idx = bisect.bisect_left(sorted_axes, r_start, key=lambda item: item[0])
-                while idx < n_ax and sorted_axes[idx][0] <= r_end:
-                    _ref_mod, c, d, reference, ref_f = sorted_axes[idx]
-                    idx += 1
-                    delta_f = (shifted_raw - ref_f + half_p_f) % period - half_p_f
-                    if abs(delta_f) > orb_guard:
-                        continue
-                    delta_four: float | Fraction
-                    if abs(delta_f) >= boundary_lo:
-                        delta_four = _residual(axis + arc, reference, period)
-                        if abs(delta_four) > orb:
-                            continue
-                    else:
-                        delta_four = delta_f
-                    four.append(
-                        contact(
-                            f"{a}.solar_arc/{b}.solar_arc={c}.natal/{d}.natal",
-                            delta_four,
-                            (a, b, c, d),
-                            arc == 0 and a == c and b == d,
-                            id_a=a,
-                            id_b=b,
-                            id_c=c,
-                            id_d=d,
-                            layer_a="solar_arc",
-                            layer_b="solar_arc",
-                            layer_c="natal",
-                            layer_d="natal",
-                        )
-                    )
-        two.sort(key=lambda r: (r["orb"], r["equation"]))
-        three.sort(key=lambda r: (r["orb"], r["equation"]))
-        four.sort(key=lambda r: (r["orb"], r["equation"]))
+        two = _biwheel_two_factor(
+            directed,
+            natal,
+            directed_f,
+            natal_f,
+            arc,
+            orb,
+            period,
+            boundary_lo,
+            boundary_hi,
+        )
+        three = _biwheel_three_factor(
+            natal,
+            directed,
+            natal_f,
+            directed_f,
+            sorted_axes,
+            arc,
+            arc_f,
+            orb,
+            period,
+            boundary_lo,
+            boundary_hi,
+        )
+        four = _biwheel_four_factor(
+            axes_f, sorted_axes, arc, arc_f, orb, period, boundary_lo, boundary_hi
+        )
+        for bucket in (two, three, four):
+            bucket.sort(key=lambda r: (r["orb"], r["equation"]))
         zero_count = sum(row["zero_arc_identity"] for row in (*two, *three, *four))
         returned_three = (
             three[:max_higher_factor_contacts]
@@ -343,61 +397,244 @@ def biwheel_geometry(
     return {"dials": dials, "contact_counts": counts}
 
 
-def enrich_solar_arc(
-    payload: dict[str, Any],
-    birth: AstroBirthInfo,
-    analysis_datetime: datetime | None,
-    *,
-    sample_times: SpecialtySampleTimes | None = None,
-    max_higher_factor_contacts: int | None = None,
-    max_mixed_pair_contacts: int | None = None,
-) -> None:
-    if analysis_datetime is None:
-        return
-    layer = payload["midpoint_analysis"]
-    if layer["status"] != "computed":
-        layer["solar_arc_analysis"] = {
-            "status": "unavailable",
-            "ruleset_id": RULESET,
-            "reason": "Native natal factors are required",
-            "mixed_pair_geometry": unavailable_mixed_pairs(
-                "Native natal factors are required",
-                uncertainty_minutes=layer.get("birth_time_sensitivity", {}).get(
-                    "uncertainty_minutes"
-                ),
+def _unavailable_solar_arc_analysis(layer: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "status": "unavailable",
+        "ruleset_id": RULESET,
+        "reason": "Native natal factors are required",
+        "mixed_pair_geometry": unavailable_mixed_pairs(
+            "Native natal factors are required",
+            uncertainty_minutes=layer.get("birth_time_sensitivity", {}).get(
+                "uncertainty_minutes"
             ),
-            "daily_meridian": {
-                "status": "unavailable",
-                "ruleset_id": DAY_MERIDIAN_RULESET,
-                "reason": "Native natal factors are required",
-            },
-        }
-        return
-    uncertainty = layer["birth_time_sensitivity"]
-    sample_states: list[SolarArcState | SolarArcSampleUnavailable] = []
-    analysis_scales = ephemeris_time(analysis_datetime)
-    nominal_clock = (
-        sample_times.samples[sample_times.nominal_index]
-        if sample_times is not None
-        else None
+        ),
+        "daily_meridian": {
+            "status": "unavailable",
+            "ruleset_id": DAY_MERIDIAN_RULESET,
+            "reason": "Native natal factors are required",
+        },
+    }
+
+
+def _build_solar_arc_sample_entry(
+    sample: dict[str, Any],
+    state: SolarArcState,
+    target: dict[str, Any],
+    *,
+    unavailable: int,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    computed_flag = {"status": "computed"} if unavailable else {}
+    angle_meta = (
+        {"angle_definition": sample["angle_definition"]}
+        if "angle_definition" in sample
+        else {}
     )
-    birth_utc = birth.require_utc_datetime
-    if (
-        nominal_clock is None
-        and birth.native_epoch is not None
-        and (birth.native_epoch.source_calendar is not None or birth_utc.year >= 1960)
-    ):
-        recorded = RecordedBirthSample(birth.native_epoch)
-        nominal_clock = SpecialtySampleTime(
-            recorded, recorded.epoch, recorded.nominal_calendar
+    day_entry = {
+        **computed_flag,
+        "offset_seconds": sample["offset_seconds"],
+        "recorded_utc": sample["recorded_utc"],
+        "effective_utc": sample["effective_utc"],
+        "julian_day_tt": state.birth_julian_day_tt,
+        "progressed_julian_day_tt": state.progressed_julian_day_tt,
+        "sun_observation_indices": list(state.sun_observation_indices),
+        "key_years": state.key_years,
+        **angle_meta,
+        **day_meridian_coordinates(
+            sample["factor_longitudes"]["midheaven"],
+            state.natal_tropical_sun,
+            state.arc,
+            target["target_tropical_sun"],
+        ),
+    }
+    assessment = source_pattern_sample(
+        sample["factor_longitudes"],
+        sample.get("angle_definition"),
+        solar_arc_degrees=state.arc,
+    )
+    sample_entry = {
+        **computed_flag,
+        "offset_seconds": sample["offset_seconds"],
+        "effective_utc": sample["effective_utc"],
+        "julian_day_tt": sample["julian_day_tt"],
+        "progressed_julian_day_tt": state.progressed_julian_day_tt,
+        "sun_observation_indices": list(state.sun_observation_indices),
+        "sun_ephemeris_models": list(state.sun_ephemeris_models),
+        "solar_arc_degrees": float(state.arc),
+        "directed_midheaven_longitude": assessment["midheaven_longitude"],
+        "source_direct_orb_degrees": assessment["direct_orb_degrees"],
+        "source_condition_met": assessment["condition_met"],
+        **(
+            {
+                "source_reference_geometry_resolved": False,
+                "source_reference_angle_basis": assessment["reference_angle_basis"],
+                "backend_convention": {
+                    "directed_midheaven_longitude": assessment[
+                        "backend_midheaven_longitude"
+                    ],
+                    "source_direct_orb_degrees": assessment[
+                        "backend_direct_orb_degrees"
+                    ],
+                    "source_condition_met": assessment["backend_condition_met"],
+                },
+            }
+            if not assessment["reference_geometry_resolved"]
+            else {}
+        ),
+    }
+    return day_entry, sample_entry, assessment
+
+
+def _build_solar_arc_sensitivity(
+    uncertainty: dict[str, Any],
+    sample_states: list[SolarArcState | SolarArcSampleUnavailable],
+    target: dict[str, Any],
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    day_samples: list[dict[str, Any]] = []
+    sensitivity: dict[str, Any] = {
+        "status": uncertainty["status"],
+        "uncertainty_minutes": uncertainty["uncertainty_minutes"],
+        "continuous_interval_proven": False,
+        "scope": "Directed MC source pattern only; full biwheel contact-set stability not evaluated",
+        **(
+            {"recorded_physical_grid": uncertainty["recorded_physical_grid"]}
+            if "recorded_physical_grid" in uncertainty
+            else {}
+        ),
+        **{
+            key: uncertainty[key]
+            for key in (
+                "input_clock_basis",
+                "recorded_interval_start_clock",
+                "recorded_interval_end_clock",
+                "requested_clock_radius_seconds",
+                "recorded_interval_start_utc",
+                "recorded_interval_end_utc",
+            )
+            if "input_clock_basis" in uncertainty and key in uncertainty
+        },
+    }
+    if uncertainty["status"] != "sampled":
+        return sensitivity, day_samples
+
+    assessments: list[dict[str, Any] | None] = []
+    samples: list[dict[str, Any]] = []
+    unavailable = sum(
+        isinstance(state, SolarArcSampleUnavailable) for state in sample_states
+    )
+    for sample, state in zip(uncertainty["samples"], sample_states):
+        if isinstance(state, SolarArcSampleUnavailable):
+            assessments.append(None)
+            missing = {
+                "offset_seconds": sample["offset_seconds"],
+                "effective_utc": sample["effective_utc"],
+                "status": "unavailable",
+                "reason_code": state.reason_code,
+                **(
+                    {
+                        "key_years": state.key_years,
+                        "supported_key_years": [0.0, MAX_KEY_YEARS],
+                    }
+                    if isinstance(state, SolarArcTimeRangeError)
+                    else {}
+                ),
+            }
+            samples.append({**missing, "julian_day_tt": sample["julian_day_tt"]})
+            day_samples.append(
+                {
+                    **missing,
+                    "recorded_utc": sample["recorded_utc"],
+                    "julian_day_tt": sample["julian_day_tt"],
+                    **(
+                        {"angle_definition": sample["angle_definition"]}
+                        if "angle_definition" in sample
+                        else {}
+                    ),
+                }
+            )
+            continue
+        day_entry, sample_entry, assessment = _build_solar_arc_sample_entry(
+            sample, state, target, unavailable=unavailable
         )
-    nominal_birth_tt = None
-    if nominal_clock is None:
-        nominal_birth_tt = (
-            birth.native_epoch.time.tt
-            if birth.native_epoch is not None
-            else utc_clock(birth_utc).tt
+        day_samples.append(day_entry)
+        samples.append(sample_entry)
+        assessments.append(assessment)
+    count = uncertainty["sample_count"]
+    summary = source_pattern_summary(assessments)
+    unresolved = summary.get("unresolved_reference_sample_count", 0)
+    sensitivity.update(
+        **(
+            {
+                "status": "partial",
+                "computed_sample_count": count - unavailable,
+                "unavailable_sample_count": unavailable,
+                "sample_scope_policy": "Keep all confirmed birth-time samples; compute only when a nominal calendar coordinate and a supported key are available",
+            }
+            if unavailable
+            else {}
+        ),
+        sample_count=count,
+        samples=samples,
+        source_pattern={
+            "source_id": "udo_rudolph_1996_abc_excerpt",
+            "basis_expression": "mars.natal+jupiter.natal-zeus.natal=midheaven.solar_arc",
+            **summary,
+            "maximum_direct_orb_degrees": 2.0,
+        },
+    )
+    if unresolved:
+        sensitivity.update(
+            status="partial", unresolved_reference_sample_count=unresolved
         )
+    return sensitivity, day_samples
+
+
+def _apply_solar_arc_reference_qualifications(
+    analysis: dict[str, Any], layer_profile: dict[str, Any]
+) -> None:
+    if "reference_angle_model" in layer_profile:
+        analysis["profile"]["reference_angle_model"] = layer_profile[
+            "reference_angle_model"
+        ]
+    if "angle_definition" not in layer_profile:
+        return
+    angle_def = layer_profile["angle_definition"]
+    analysis["profile"]["angle_definition"] = angle_def
+    qualify_reference_geometry(analysis, angle_def)
+    mixed = analysis["mixed_pair_geometry"]
+    qualify_reference_geometry(
+        {
+            "dials": {
+                key: {
+                    "two_factor_contacts": [],
+                    "three_factor_contacts": [],
+                    "four_factor_contacts": [
+                        *dial["arc_dependent_contacts"],
+                        *dial["arc_invariant_contacts"],
+                    ],
+                }
+                for key, dial in mixed["dials"].items()
+            }
+        },
+        angle_def,
+    )
+
+
+def _resolve_solar_arc_batch(
+    layer: dict[str, Any],
+    birth_utc: datetime,
+    analysis_datetime: datetime,
+    analysis_scales: Any,
+    uncertainty: dict[str, Any],
+    sample_times: SpecialtySampleTimes | None,
+    nominal_clock: SpecialtySampleTime | None,
+    nominal_birth_tt: Any,
+) -> tuple[
+    SolarArcState,
+    dict[str, Any],
+    list[SolarArcState | SolarArcSampleUnavailable],
+    SolarEphemerisBatch,
+]:
+    sample_states: list[SolarArcState | SolarArcSampleUnavailable] = []
     with SolarEphemerisBatch() as batch:
         nominal_state = resolve_solar_arc_state(
             birth_utc,
@@ -442,170 +679,71 @@ def enrich_solar_arc(
                     sample["physical_source_index"]
                 ]
                 batch.check_native(sample_source, indices[0])
-                for cohort, index in zip(cohorts, indices):
-                    cohort.add(batch.source(index))
+                for cohort, idx in zip(cohorts, indices):
+                    cohort.add(batch.source(idx))
                 sample_states.append(computed_state)
+    return nominal_state, target, sample_states, batch
+
+
+def enrich_solar_arc(
+    payload: dict[str, Any],
+    birth: AstroBirthInfo,
+    analysis_datetime: datetime | None,
+    *,
+    sample_times: SpecialtySampleTimes | None = None,
+    max_higher_factor_contacts: int | None = None,
+    max_mixed_pair_contacts: int | None = None,
+) -> None:
+    if analysis_datetime is None:
+        return
+    layer = payload["midpoint_analysis"]
+    if layer["status"] != "computed":
+        layer["solar_arc_analysis"] = _unavailable_solar_arc_analysis(layer)
+        return
+    uncertainty = layer["birth_time_sensitivity"]
+    analysis_scales = ephemeris_time(analysis_datetime)
+    nominal_clock = (
+        sample_times.samples[sample_times.nominal_index]
+        if sample_times is not None
+        else None
+    )
+    birth_utc = birth.require_utc_datetime
+    if (
+        nominal_clock is None
+        and birth.native_epoch is not None
+        and (birth.native_epoch.source_calendar is not None or birth_utc.year >= 1960)
+    ):
+        recorded = RecordedBirthSample(birth.native_epoch)
+        nominal_clock = SpecialtySampleTime(
+            recorded, recorded.epoch, recorded.nominal_calendar
+        )
+    nominal_birth_tt = None
+    if nominal_clock is None:
+        nominal_birth_tt = (
+            birth.native_epoch.time.tt
+            if birth.native_epoch is not None
+            else utc_clock(birth_utc).tt
+        )
+    nominal_state, target, sample_states, batch = _resolve_solar_arc_batch(
+        layer,
+        birth_utc,
+        analysis_datetime,
+        analysis_scales,
+        uncertainty,
+        sample_times,
+        nominal_clock,
+        nominal_birth_tt,
+    )
     profile: dict[str, Any] = dict(nominal_state.to_record())
     profile["sun_ephemeris_source"] = batch.result
     profile["key_source_comparison"] = progression_key_source_comparison()
     values = {f["id"]: f["longitude"] for f in layer["factors"]}
     arc = nominal_state.arc
     rotated = rotate_factors(values, arc)
-    day_samples = []
-    sensitivity = {
-        "status": uncertainty["status"],
-        "uncertainty_minutes": uncertainty["uncertainty_minutes"],
-        "continuous_interval_proven": False,
-        "scope": "Directed MC source pattern only; full biwheel contact-set stability not evaluated",
-        **(
-            {"recorded_physical_grid": uncertainty["recorded_physical_grid"]}
-            if "recorded_physical_grid" in uncertainty
-            else {}
-        ),
-        **{
-            key: uncertainty[key]
-            for key in (
-                "input_clock_basis",
-                "recorded_interval_start_clock",
-                "recorded_interval_end_clock",
-                "requested_clock_radius_seconds",
-                "recorded_interval_start_utc",
-                "recorded_interval_end_utc",
-            )
-            if "input_clock_basis" in uncertainty and key in uncertainty
-        },
-    }
-    if uncertainty["status"] == "sampled":
-        assessments: list[dict[str, Any] | None] = []
-        samples = []
-        unavailable = sum(
-            isinstance(state, SolarArcSampleUnavailable) for state in sample_states
-        )
-        for sample, state in zip(uncertainty["samples"], sample_states):
-            if isinstance(state, SolarArcSampleUnavailable):
-                assessments.append(None)
-                missing = {
-                    "offset_seconds": sample["offset_seconds"],
-                    "effective_utc": sample["effective_utc"],
-                    "status": "unavailable",
-                    "reason_code": state.reason_code,
-                    **(
-                        {
-                            "key_years": state.key_years,
-                            "supported_key_years": [0.0, MAX_KEY_YEARS],
-                        }
-                        if isinstance(state, SolarArcTimeRangeError)
-                        else {}
-                    ),
-                }
-                samples.append({**missing, "julian_day_tt": sample["julian_day_tt"]})
-                day_samples.append(
-                    {
-                        **missing,
-                        "recorded_utc": sample["recorded_utc"],
-                        "julian_day_tt": sample["julian_day_tt"],
-                        **(
-                            {"angle_definition": sample["angle_definition"]}
-                            if "angle_definition" in sample
-                            else {}
-                        ),
-                    }
-                )
-                continue
-            day_samples.append(
-                {
-                    **({"status": "computed"} if unavailable else {}),
-                    "offset_seconds": sample["offset_seconds"],
-                    "recorded_utc": sample["recorded_utc"],
-                    "effective_utc": sample["effective_utc"],
-                    "julian_day_tt": state.birth_julian_day_tt,
-                    "progressed_julian_day_tt": state.progressed_julian_day_tt,
-                    "sun_observation_indices": list(state.sun_observation_indices),
-                    "key_years": state.key_years,
-                    **(
-                        {"angle_definition": sample["angle_definition"]}
-                        if "angle_definition" in sample
-                        else {}
-                    ),
-                    **day_meridian_coordinates(
-                        sample["factor_longitudes"]["midheaven"],
-                        state.natal_tropical_sun,
-                        state.arc,
-                        target["target_tropical_sun"],
-                    ),
-                }
-            )
-            assessment = source_pattern_sample(
-                sample["factor_longitudes"],
-                sample.get("angle_definition"),
-                solar_arc_degrees=state.arc,
-            )
-            assessments.append(assessment)
-            samples.append(
-                {
-                    **({"status": "computed"} if unavailable else {}),
-                    "offset_seconds": sample["offset_seconds"],
-                    "effective_utc": sample["effective_utc"],
-                    "julian_day_tt": sample["julian_day_tt"],
-                    "progressed_julian_day_tt": state.progressed_julian_day_tt,
-                    "sun_observation_indices": list(state.sun_observation_indices),
-                    "sun_ephemeris_models": list(state.sun_ephemeris_models),
-                    "solar_arc_degrees": float(state.arc),
-                    "directed_midheaven_longitude": assessment["midheaven_longitude"],
-                    "source_direct_orb_degrees": assessment["direct_orb_degrees"],
-                    "source_condition_met": assessment["condition_met"],
-                    **(
-                        {
-                            "source_reference_geometry_resolved": False,
-                            "source_reference_angle_basis": assessment[
-                                "reference_angle_basis"
-                            ],
-                            "backend_convention": {
-                                "directed_midheaven_longitude": assessment[
-                                    "backend_midheaven_longitude"
-                                ],
-                                "source_direct_orb_degrees": assessment[
-                                    "backend_direct_orb_degrees"
-                                ],
-                                "source_condition_met": assessment[
-                                    "backend_condition_met"
-                                ],
-                            },
-                        }
-                        if not assessment["reference_geometry_resolved"]
-                        else {}
-                    ),
-                }
-            )
-        count = uncertainty["sample_count"]
-        computed = count - unavailable
-        summary = source_pattern_summary(assessments)
-        unresolved = summary.get("unresolved_reference_sample_count", 0)
-        sensitivity.update(
-            **(
-                {
-                    "status": "partial",
-                    "computed_sample_count": computed,
-                    "unavailable_sample_count": unavailable,
-                    "sample_scope_policy": "Keep all confirmed birth-time samples; compute only when a nominal calendar coordinate and a supported key are available",
-                }
-                if unavailable
-                else {}
-            ),
-            sample_count=count,
-            samples=samples,
-            source_pattern={
-                "source_id": "udo_rudolph_1996_abc_excerpt",
-                "basis_expression": "mars.natal+jupiter.natal-zeus.natal=midheaven.solar_arc",
-                **summary,
-                "maximum_direct_orb_degrees": 2.0,
-            },
-        )
-        if unresolved:
-            sensitivity.update(
-                status="partial", unresolved_reference_sample_count=unresolved
-            )
-    layer["solar_arc_analysis"] = {
+    sensitivity, day_samples = _build_solar_arc_sensitivity(
+        uncertainty, sample_states, target
+    )
+    analysis: dict[str, Any] = {
         "status": "computed",
         "ruleset_id": RULESET,
         "version": "3",
@@ -664,7 +802,7 @@ def enrich_solar_arc(
         ),
         "original_table_1925": source_table_analysis(),
     }
-    mixed = layer["solar_arc_analysis"]["mixed_pair_geometry"]
+    mixed = analysis["mixed_pair_geometry"]
     mixed["birth_time_sensitivity"] = mixed_pair_sensitivity(
         nominal_state,
         values,
@@ -676,32 +814,5 @@ def enrich_solar_arc(
         mixed["profile"]["birth_time_contact_sensitivity"] = (
             mixed["birth_time_sensitivity"]["status"] + "_finite_grid"
         )
-    if "reference_angle_model" in layer["profile"]:
-        layer["solar_arc_analysis"]["profile"]["reference_angle_model"] = layer[
-            "profile"
-        ]["reference_angle_model"]
-    if "angle_definition" in layer["profile"]:
-        layer["solar_arc_analysis"]["profile"]["angle_definition"] = layer["profile"][
-            "angle_definition"
-        ]
-        qualify_reference_geometry(
-            layer["solar_arc_analysis"], layer["profile"]["angle_definition"]
-        )
-        mixed = layer["solar_arc_analysis"]["mixed_pair_geometry"]
-        qualify_reference_geometry(
-            {
-                "dials": {
-                    key: {
-                        "two_factor_contacts": [],
-                        "three_factor_contacts": [],
-                        "four_factor_contacts": [
-                            *dial["arc_dependent_contacts"],
-                            *dial["arc_invariant_contacts"],
-                        ],
-                    }
-                    for key, dial in mixed["dials"].items()
-                }
-            },
-            layer["profile"]["angle_definition"],
-        )
-    layer["solar_arc_analysis"] = layer["solar_arc_analysis"]
+    _apply_solar_arc_reference_qualifications(analysis, layer["profile"])
+    layer["solar_arc_analysis"] = analysis

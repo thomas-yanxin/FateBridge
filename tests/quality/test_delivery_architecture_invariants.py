@@ -13,12 +13,12 @@ import pytest
 import fatebridge
 from fatebridge.application.examples import evidence_views
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import all_catalog, all_plugins
 from fatebridge.application.tool_spec import Intent, OmitView, Tradition
 from fatebridge.core import de440_solar
 from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
 from fatebridge.core.ephemeris_runtime import has_swiss_data_files
 from fatebridge.core.public_output import AUDIT_VIEW_NAME, schema_audit_paths
-from fatebridge.services.tool_catalog import all_catalog, all_plugins
 from fatebridge.utils.errors import ERROR_CODES, ErrorCode, ErrorEnvelope
 from tests.fixtures.surface_payloads import MCP_CASES, REST_POST_CASES
 
@@ -858,7 +858,7 @@ def test_catalog_cold_start_does_not_import_contracts_or_heavy_libs() -> None:
 
     probe = (
         "import sys; "
-        "from fatebridge.services.tool_catalog import all_plugins; "
+        "from fatebridge.application.tool_catalog import all_plugins; "
         "plugins = all_plugins(); "
         "contracts = sorted(m for m in sys.modules if m.startswith('fatebridge.core.contracts.')); "
         "requests = sorted(m for m in sys.modules if m.startswith('fatebridge.core.requests.')); "
@@ -895,7 +895,7 @@ def test_optional_pair_prefix_fields_exist_on_request_models() -> None:
 
 def test_tool_catalog_module_table_matches_full_catalog() -> None:
     """Keep the lazy per-tool dispatch table strictly synchronized with all_catalog()."""
-    from fatebridge.services.tool_catalog import (
+    from fatebridge.application.tool_catalog import (
         _BIRTH_TIME_RECTIFIER_NAME,
         _PSYCHOMETRIC_SCALE_NAMES,
         _TOOL_CATALOG_MODULE,

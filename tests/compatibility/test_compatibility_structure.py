@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from fatebridge.application import execution
 from fatebridge.application.examples import example_input
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.bazi.compatibility import (
     analyze_cross_shensha,
     analyze_day_pillar_synergy,
@@ -20,7 +21,6 @@ from fatebridge.core.bazi.relations import (
 )
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
 from fatebridge.services.bazi import calculate_bazi_birth
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.birth_input import create_person_info
 
 

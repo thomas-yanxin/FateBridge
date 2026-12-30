@@ -3,8 +3,8 @@
 import pytest
 from pydantic import ValidationError
 
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.astro.profiles import _coerce_house_system_code
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.house_systems import (
     HOUSE_SYSTEM_NAME_TO_LETTER,
     OFFLINE_HOUSE_SYSTEM_NAME_TO_CODE,

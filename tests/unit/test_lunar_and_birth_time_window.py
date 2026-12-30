@@ -444,7 +444,7 @@ def test_unknown_birth_time_hourly_ziwei_compat_and_relationship() -> None:
 
 def test_lunar_batch_subset_catalog_and_timezone_validation() -> None:
     from fatebridge.application.batch import BatchRequest, execute_batch
-    from fatebridge.services.tool_catalog import get_spec
+    from fatebridge.application.tool_catalog import get_spec
 
     bazi_spec = get_spec("bazi_birth_chart")
     assert bazi_spec is not None
@@ -651,7 +651,7 @@ def test_birth_time_shorthand_and_pair_remaining_lunar_symmetry() -> None:
     import json
     from pathlib import Path
 
-    from fatebridge.services.tool_catalog import known_tool_names
+    from fatebridge.application.tool_catalog import known_tool_names
 
     examples = json.loads(
         Path("src/fatebridge/data/agent_examples.json").read_text(encoding="utf-8")

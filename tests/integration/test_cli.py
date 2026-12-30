@@ -10,11 +10,11 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from fatebridge.application.execution import result_is_error
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run
 from fatebridge.cli_arguments import _BooleanFlagAction
 from fatebridge.core import de440_solar
 from fatebridge.core.ephemeris_runtime import has_swiss_data_files
-from fatebridge.services.tool_catalog import all_catalog
 
 
 def test_missing_required_flag_emits_json_on_stdout(
@@ -213,7 +213,7 @@ def test_discover_multi_tool_brief_mode_and_lazy_catalog_parity(
     import subprocess
     import sys
 
-    from fatebridge.services.tool_catalog import known_tool_names
+    from fatebridge.application.tool_catalog import known_tool_names
 
     assert set(known_tool_names()) == {spec.name for spec in all_catalog()}
 

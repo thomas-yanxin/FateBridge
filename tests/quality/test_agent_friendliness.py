@@ -24,10 +24,10 @@ from fatebridge.application.discovery import discover_specs
 from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.application.tool_spec import InputMode, Intent, Tradition
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.mcp_server import MCP_INSTRUCTIONS, create_mcp_app
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from tests.support.budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 from tests.support.transports import cached_mcp_app
@@ -485,7 +485,7 @@ def test_catalog_hygiene_across_all_tools() -> None:
     }
     catalog_total = 0
     for mod_name, expected_family in expected_family_by_module.items():
-        mod = importlib.import_module(f"fatebridge.services.catalog.{mod_name}")
+        mod = importlib.import_module(f"fatebridge.application.catalog.{mod_name}")
         module_specs = getattr(mod, "SPECS")
         assert module_specs, mod_name
         catalog_total += len(module_specs)
@@ -562,7 +562,7 @@ def test_catalog_summaries_do_not_self_demote_across_traditions() -> None:
 def test_discovery_synonyms_contain_no_life_topic_routing() -> None:
     """Discovery synonyms only map technical/tradition terms, never life-advice topics."""
     from fatebridge.application.discovery import _active_discovery_lexicon
-    from fatebridge.services.tool_catalog import all_plugins
+    from fatebridge.application.tool_catalog import all_plugins
 
     all_plugins()
     synonyms, _, _ = _active_discovery_lexicon()

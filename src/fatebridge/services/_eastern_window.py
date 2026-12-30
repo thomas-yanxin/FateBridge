@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import cast
 
 from pydantic import JsonValue
@@ -94,6 +94,12 @@ def _resolve_minute_on_date(
         return None
 
 
+def _require_int(value: object, field: str) -> int:
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    raise TypeError(f"Expected int for {field}, got {type(value).__name__}")
+
+
 def _pick_dst_safe_slot(
     year: int,
     month: int,
@@ -103,7 +109,9 @@ def _pick_dst_safe_slot(
     *,
     explicit_offset: str | None = None,
 ) -> dict[str, object] | None:
-    rep_min = int(cand["representative_hour"]) * 60 + int(cand["representative_minute"])  # type: ignore[call-overload]
+    rep_min = _require_int(
+        cand["representative_hour"], "representative_hour"
+    ) * 60 + _require_int(cand["representative_minute"], "representative_minute")
     ov_parts = str(cand["overlap_range"]).split("-")
     ov_start = parse_hhmm_minutes(ov_parts[0])
     ov_end = parse_hhmm_minutes(ov_parts[1])
@@ -326,151 +334,59 @@ def _probe_person_at(
     )
 
 
-def resolve_eastern_birth_time_window(
-    person: PersonInfo,
-    birth_time_window: Sequence[str],
+_SliceInfo = tuple[str, str, str, int, int]
+_GroupKey = tuple[date, str, int, timedelta | None]
+_GroupItems = list[tuple[datetime, datetime, _SliceInfo]]
+
+
+def _collect_span_solar_terms(
+    spans: Sequence[tuple[datetime, datetime, bool]],
+    tz_name: str,
+    boundary_terms: Collection[str],
     *,
-    birth_utc_offset: str | None = None,
-    boundary_terms: Collection[str] = BAZI_MONTH_START_TERMS,
-    preserve_civil_offset: bool = False,
-) -> EasternWindowResolution:
-    """Resolve an Eastern birth_time_window with DST, true solar time, and solar-term honesty."""
-    start_hm, end_hm = birth_time_window[0], birth_time_window[1]
-    tz_name = _resolve_tz_name(person)
-    zone = parse_timezone_name(tz_name, issue_path="birth_timezone")
-    safe_cands = _resolve_dst_safe_shichen_candidates(
-        person,
-        start_hm,
-        end_hm,
-        birth_utc_offset=birth_utc_offset,
-    )
-
-    spans = eastern_window_utc_spans(
-        person.birth_year,
-        person.birth_month,
-        person.birth_day,
-        start_hm,
-        end_hm,
-        tz_name,
-        explicit_offset=birth_utc_offset,
-    )
-    if not spans:
-        return EasternWindowResolution(
-            candidates=safe_cands,
-            is_single_invariant=len(safe_cands) == 1,
-            crosses_solar_term=False,
-            solar_term_names=(),
-        )
-
-    start_utc = spans[0][0]
-    end_span_utc, is_point = spans[-1][1], spans[0][2] and len(spans) == 1
-    end_utc_closed = end_span_utc if is_point else (end_span_utc - timedelta(seconds=1))
-    start_dt = start_utc.astimezone(zone)
-    end_dt = end_utc_closed.astimezone(zone)
-
+    is_point: bool,
+) -> list[tuple[str, datetime]]:
+    if not boundary_terms or is_point:
+        return []
     term_hits: list[tuple[str, datetime]] = []
-    if boundary_terms and not is_point:
-        seen_terms: set[tuple[str, datetime]] = set()
-        for sp_start, sp_end, sp_point in spans:
-            if sp_point:
-                continue
-            for hit in _solar_terms_in_utc_span(
-                sp_start, sp_end, tz_name, boundary_terms, end_exclusive=True
-            ):
-                if hit not in seen_terms:
-                    seen_terms.add(hit)
-                    term_hits.append(hit)
-        term_hits.sort(key=lambda item: item[1])
+    seen_terms: set[tuple[str, datetime]] = set()
+    for sp_start, sp_end, sp_point in spans:
+        if sp_point:
+            continue
+        for hit in _solar_terms_in_utc_span(
+            sp_start, sp_end, tz_name, boundary_terms, end_exclusive=True
+        ):
+            if hit not in seen_terms:
+                seen_terms.add(hit)
+                term_hits.append(hit)
+    term_hits.sort(key=lambda item: item[1])
+    return term_hits
 
-    spans_offset_change = (
-        preserve_civil_offset and start_dt.utcoffset() != end_dt.utcoffset()
-    )
 
-    if (
-        len(safe_cands) > 1
-        and not term_hits
-        and not person.use_true_solar_time
-        and not spans_offset_change
-    ):
-        return EasternWindowResolution(
-            candidates=safe_cands,
-            is_single_invariant=False,
-            crosses_solar_term=False,
-            solar_term_names=(),
-        )
+def _probe_spans_and_group(
+    spans: Sequence[tuple[datetime, datetime, bool]],
+    zone: tzinfo,
+    person: PersonInfo,
+    term_hits: Sequence[tuple[str, datetime]],
+    *,
+    birth_utc_offset: str | None,
+    preserve_civil_offset: bool,
+) -> dict[_GroupKey, _GroupItems]:
+    by_utc: dict[datetime, tuple[datetime, _GroupKey, datetime, _SliceInfo]] = {}
 
-    only_cand = dict(safe_cands[0])
-    branch_en_by_slot = {row[0]: row[2] for row in _SHICHEN_SLICES}
-    nbt_start = normalize_birth_time(
-        _probe_person_at(person, start_dt, explicit_offset=birth_utc_offset),
-        birth_utc_offset=_probe_person_at(
-            person, start_dt, explicit_offset=birth_utc_offset
-        ).birth_utc_offset,
-    )
-    nbt_end = normalize_birth_time(
-        _probe_person_at(person, end_dt, explicit_offset=birth_utc_offset),
-        birth_utc_offset=_probe_person_at(
-            person, end_dt, explicit_offset=birth_utc_offset
-        ).birth_utc_offset,
-    )
-
-    solar_start = nbt_start.corrected_datetime
-    solar_end = nbt_end.corrected_datetime
-    s_slice_start = _solar_slice_for_dt(solar_start)
-    s_slice_end = _solar_slice_for_dt(solar_end)
-    solar_spans_multiple = (len(safe_cands) > 1) or (
-        nbt_start.applied
-        and (
-            solar_start.date() != solar_end.date() or s_slice_start[0] != s_slice_end[0]
-        )
-    )
-
-    if not solar_spans_multiple and not term_hits and not spans_offset_change:
-        if nbt_start.applied:
-            only_cand["slot_id"] = s_slice_start[0]
-            only_cand["shichen"] = s_slice_start[1]
-            only_cand["branch_en"] = branch_en_by_slot.get(s_slice_start[0])
-            only_cand["time_range"] = s_slice_start[2]
-        return EasternWindowResolution(
-            candidates=[only_cand],
-            is_single_invariant=True,
-            crosses_solar_term=False,
-            solar_term_names=(),
-        )
-
-    def _classify_dt(
-        dt: datetime,
-    ) -> tuple[
-        tuple[date, str, int, timedelta | None],
-        datetime,
-        tuple[str, str, str, int, int],
-    ]:
-        dt_utc = dt.astimezone(timezone.utc)
-        p_probe = _probe_person_at(person, dt, explicit_offset=birth_utc_offset)
-        nbt = normalize_birth_time(p_probe, birth_utc_offset=p_probe.birth_utc_offset)
-        sol_dt = nbt.corrected_datetime
-        sl = _solar_slice_for_dt(sol_dt)
-        term_regime = sum(1 for _, tutc in term_hits if dt_utc >= tutc)
-        offset = dt.utcoffset() if preserve_civil_offset else None
-        return (sol_dt.date(), sl[0], term_regime, offset), sol_dt, sl
-
-    by_utc: dict[
-        datetime,
-        tuple[
-            datetime,
-            tuple[date, str, int, timedelta | None],
-            datetime,
-            tuple[str, str, str, int, int],
-        ],
-    ] = {}
-
-    def _record_probe(dt_utc: datetime) -> tuple[date, str, int, timedelta | None]:
+    def _record_probe(dt_utc: datetime) -> _GroupKey:
         dt_utc_norm = dt_utc.astimezone(timezone.utc)
         existing = by_utc.get(dt_utc_norm)
         if existing is not None:
             return existing[1]
         local_dt = dt_utc_norm.astimezone(zone)
-        gkey, sol_dt, sl = _classify_dt(local_dt)
+        p_probe = _probe_person_at(person, local_dt, explicit_offset=birth_utc_offset)
+        nbt = normalize_birth_time(p_probe, birth_utc_offset=p_probe.birth_utc_offset)
+        sol_dt = nbt.corrected_datetime
+        sl = _solar_slice_for_dt(sol_dt)
+        term_regime = sum(1 for _, tutc in term_hits if dt_utc_norm >= tutc)
+        offset = local_dt.utcoffset() if preserve_civil_offset else None
+        gkey: _GroupKey = (sol_dt.date(), sl[0], term_regime, offset)
         by_utc[dt_utc_norm] = (local_dt, gkey, sol_dt, sl)
         return gkey
 
@@ -508,14 +424,19 @@ def resolve_eastern_birth_time_window(
                 if post_term < sp_end:
                     _record_probe(post_term)
 
-    groups: dict[
-        tuple[date, str, int, timedelta | None],
-        list[tuple[datetime, datetime, tuple[str, str, str, int, int]]],
-    ] = {}
+    groups: dict[_GroupKey, _GroupItems] = {}
     for dt_utc in sorted(by_utc):
         dt, gkey, sol_dt, sl = by_utc[dt_utc]
         groups.setdefault(gkey, []).append((dt, sol_dt, sl))
+    return groups
 
+
+def _format_grouped_candidates(
+    groups: Mapping[_GroupKey, _GroupItems],
+    birth_date_obj: date,
+    birth_utc_offset: str | None,
+    branch_en_by_slot: Mapping[str, str],
+) -> list[dict[str, object]]:
     slot_dates: dict[str, set[date]] = {}
     slot_regimes: dict[str, set[int]] = {}
     slot_offsets: dict[str, set[timedelta | None]] = {}
@@ -526,12 +447,10 @@ def resolve_eastern_birth_time_window(
         slot_regimes.setdefault(_slot_id, set()).add(_regime)
         slot_offsets.setdefault(_slot_id, set()).add(_offset)
 
-    birth_date_obj = date(person.birth_year, person.birth_month, person.birth_day)
     resolved_cands: list[dict[str, object]] = []
     for (_sol_date, _slot_id, _regime, _offset), items in groups.items():
         mid_dt, _, sl = items[len(items) // 2]
-        first_sol = items[0][1]
-        last_sol = items[-1][1]
+        first_sol, last_sol = items[0][1], items[-1][1]
         off = mid_dt.utcoffset()
         off_str = format_utc_offset(off) if off is not None else birth_utc_offset
         if slot_occurrences.get(_slot_id, 0) <= 1:
@@ -539,8 +458,7 @@ def resolve_eastern_birth_time_window(
         else:
             parts = [sl[0]]
             if len(slot_dates.get(_slot_id, set())) > 1:
-                day_delta = (_sol_date - birth_date_obj).days
-                parts.append(f"d{day_delta:+d}")
+                parts.append(f"d{(_sol_date - birth_date_obj).days:+d}")
             if len(slot_regimes.get(_slot_id, set())) > 1 or len(parts) == 1:
                 parts.append(str(_regime))
             if len(slot_offsets[_slot_id]) > 1 and _offset is not None:
@@ -562,7 +480,109 @@ def resolve_eastern_birth_time_window(
                 "is_late_zi": sl[0] == "late_zi",
             }
         )
+    return resolved_cands
 
+
+def resolve_eastern_birth_time_window(
+    person: PersonInfo,
+    birth_time_window: Sequence[str],
+    *,
+    birth_utc_offset: str | None = None,
+    boundary_terms: Collection[str] = BAZI_MONTH_START_TERMS,
+    preserve_civil_offset: bool = False,
+) -> EasternWindowResolution:
+    """Resolve an Eastern birth_time_window with DST, true solar time, and solar-term honesty."""
+    start_hm, end_hm = birth_time_window[0], birth_time_window[1]
+    tz_name = _resolve_tz_name(person)
+    zone = parse_timezone_name(tz_name, issue_path="birth_timezone")
+    safe_cands = _resolve_dst_safe_shichen_candidates(
+        person, start_hm, end_hm, birth_utc_offset=birth_utc_offset
+    )
+    spans = eastern_window_utc_spans(
+        person.birth_year,
+        person.birth_month,
+        person.birth_day,
+        start_hm,
+        end_hm,
+        tz_name,
+        explicit_offset=birth_utc_offset,
+    )
+    if not spans:
+        return EasternWindowResolution(
+            candidates=safe_cands,
+            is_single_invariant=len(safe_cands) == 1,
+            crosses_solar_term=False,
+            solar_term_names=(),
+        )
+
+    start_utc = spans[0][0]
+    end_span_utc, is_point = spans[-1][1], spans[0][2] and len(spans) == 1
+    end_utc_closed = end_span_utc if is_point else (end_span_utc - timedelta(seconds=1))
+    start_dt = start_utc.astimezone(zone)
+    end_dt = end_utc_closed.astimezone(zone)
+    term_hits = _collect_span_solar_terms(
+        spans, tz_name, boundary_terms, is_point=is_point
+    )
+    spans_offset_change = (
+        preserve_civil_offset and start_dt.utcoffset() != end_dt.utcoffset()
+    )
+    if (
+        len(safe_cands) > 1
+        and not term_hits
+        and not person.use_true_solar_time
+        and not spans_offset_change
+    ):
+        return EasternWindowResolution(
+            candidates=safe_cands,
+            is_single_invariant=False,
+            crosses_solar_term=False,
+            solar_term_names=(),
+        )
+
+    only_cand = dict(safe_cands[0])
+    branch_en_by_slot = {row[0]: row[2] for row in _SHICHEN_SLICES}
+    start_probe = _probe_person_at(person, start_dt, explicit_offset=birth_utc_offset)
+    end_probe = _probe_person_at(person, end_dt, explicit_offset=birth_utc_offset)
+    nbt_start = normalize_birth_time(
+        start_probe, birth_utc_offset=start_probe.birth_utc_offset
+    )
+    nbt_end = normalize_birth_time(
+        end_probe, birth_utc_offset=end_probe.birth_utc_offset
+    )
+    solar_start, solar_end = nbt_start.corrected_datetime, nbt_end.corrected_datetime
+    s_slice_start = _solar_slice_for_dt(solar_start)
+    s_slice_end = _solar_slice_for_dt(solar_end)
+    solar_spans_multiple = (len(safe_cands) > 1) or (
+        nbt_start.applied
+        and (
+            solar_start.date() != solar_end.date() or s_slice_start[0] != s_slice_end[0]
+        )
+    )
+    if not solar_spans_multiple and not term_hits and not spans_offset_change:
+        if nbt_start.applied:
+            only_cand["slot_id"] = s_slice_start[0]
+            only_cand["shichen"] = s_slice_start[1]
+            only_cand["branch_en"] = branch_en_by_slot.get(s_slice_start[0])
+            only_cand["time_range"] = s_slice_start[2]
+        return EasternWindowResolution(
+            candidates=[only_cand],
+            is_single_invariant=True,
+            crosses_solar_term=False,
+            solar_term_names=(),
+        )
+
+    groups = _probe_spans_and_group(
+        spans,
+        zone,
+        person,
+        term_hits,
+        birth_utc_offset=birth_utc_offset,
+        preserve_civil_offset=preserve_civil_offset,
+    )
+    birth_date_obj = date(person.birth_year, person.birth_month, person.birth_day)
+    resolved_cands = _format_grouped_candidates(
+        groups, birth_date_obj, birth_utc_offset, branch_en_by_slot
+    )
     return EasternWindowResolution(
         candidates=resolved_cands,
         is_single_invariant=len(resolved_cands) == 1 and not term_hits,
@@ -590,8 +610,12 @@ def apply_candidate_clock(
     )
     return person.model_copy(
         update={
-            "birth_hour": int(cand["representative_hour"]),  # type: ignore[call-overload]
-            "birth_minute": int(cand["representative_minute"]),  # type: ignore[call-overload]
+            "birth_hour": _require_int(
+                cand["representative_hour"], "representative_hour"
+            ),
+            "birth_minute": _require_int(
+                cand["representative_minute"], "representative_minute"
+            ),
             "birth_second": rep_sec,
             "birth_time_unknown": False,
             "birth_utc_offset": eff_offset,

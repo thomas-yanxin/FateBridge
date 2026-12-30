@@ -31,6 +31,7 @@ from fatebridge.application.location_clock import (
     _parse_context_aware_datetime,
     _strip_schema_titles,
 )
+from fatebridge.application.response_delivery import _path_matches_omit_pattern
 from fatebridge.application.run_metadata import receipt_read_clock
 from fatebridge.application.subject_mapping import (
     _is_date_clock_target,
@@ -58,6 +59,34 @@ from fatebridge.utils.runtime import ensure_runtime_env_loaded
 
 MIN_HOIST_BYTES = 128
 _INT_ADAPTER: TypeAdapter[int] = TypeAdapter(int)
+_LUNAR_ISSUE_PATH_MAP: Mapping[str, str] = {
+    "lunar_year": "birth_year",
+    "lunar_month": "birth_month",
+    "lunar_day": "birth_day",
+    "is_leap_month": "birth_is_leap_month",
+}
+_LUNAR_ALIGN_TRIGGER_FIELDS: tuple[str, ...] = (
+    "hour",
+    "minute",
+    "second",
+    "time",
+    "time_window",
+    "time_unknown",
+    "timezone",
+    "utc_offset",
+    "place",
+    "longitude",
+    "latitude",
+)
+_BATCH_AS_OF_INCLUDES: frozenset[str] = frozenset(
+    {
+        "*",
+        AUDIT_VIEW_NAME,
+        "run_metadata",
+        "run_metadata.*",
+        "run_metadata.as_of",
+    }
+)
 
 __all__ = [
     "MAX_BATCH_CALLS",
@@ -73,11 +102,17 @@ __all__ = [
 
 
 def _ref_error(
-    message: str, arg_path: str, code: str = "unresolved_call_reference", **kw: object
+    message: str,
+    arg_path: str,
+    *,
+    code: str = "unresolved_call_reference",
+    constraints: Mapping[str, object] | None = None,
+    **kw: object,
 ) -> ParameterError:
     issue: dict[str, object] = {"path": arg_path, "code": code}
-    if kw:
-        issue["constraints"] = kw
+    merged = {**(constraints or {}), **kw}
+    if merged:
+        issue["constraints"] = merged
     return ParameterError(message, [issue])
 
 
@@ -189,9 +224,9 @@ class BatchRequest(BaseModel):
 
 def _contains_from_reference(value: object) -> bool:
     if isinstance(value, Mapping):
-        if "$from" in value:
-            return True
-        return any(_contains_from_reference(v) for v in value.values())
+        return "$from" in value or any(
+            _contains_from_reference(v) for v in value.values()
+        )
     if isinstance(value, list):
         return any(_contains_from_reference(item) for item in value)
     return False
@@ -277,6 +312,12 @@ def _hoist_shared_blocks(results: list[JsonValue]) -> dict[str, JsonValue]:
     return shared
 
 
+def _call_subject_keys(call: BatchCall) -> list[str]:
+    if call.subjects is not None:
+        return list(call.subjects)
+    return [call.subject] if call.subject is not None else []
+
+
 def _validate_subject_references(request: BatchRequest) -> None:
     avail = sorted(request.subjects)
     issues: list[dict[str, object]] = [
@@ -319,11 +360,6 @@ def _resolve_batch_call_ids(calls: Sequence[BatchCall]) -> list[str]:
         used.add(cid)
         resolved.append(cid)
     return resolved
-
-
-from fatebridge.application.response_delivery import (
-    _path_matches_omit_pattern,
-)
 
 
 def _omitted_view_hint(
@@ -395,16 +431,7 @@ def _resolve_dot_path(
                 if prior_fields:
                     extra_kw["prior_fields"] = list(prior_fields)
                     msg += "（前置调用使用了 fields 投影，可能裁掉了该字段）"
-                raise ParameterError(
-                    msg,
-                    [
-                        {
-                            "path": arg_path,
-                            "code": "unresolved_call_reference",
-                            "constraints": extra_kw,
-                        }
-                    ],
-                )
+                raise _ref_error(msg, arg_path, constraints=extra_kw)
             cur = cur[seg]
         elif isinstance(cur, list):
             if not seg.isdigit() or (len(seg) > 1 and seg.startswith("0")):
@@ -422,15 +449,10 @@ def _resolve_dot_path(
                 }
                 if cur and isinstance(cur[0], Mapping):
                     extra_list_kw["item_keys"] = sorted(str(k) for k in cur[0].keys())
-                raise ParameterError(
+                raise _ref_error(
                     f"列表索引段 {seg!r} 无效（路径 {path!r}；{hint}）",
-                    [
-                        {
-                            "path": arg_path,
-                            "code": "unresolved_call_reference",
-                            "constraints": extra_list_kw,
-                        }
-                    ],
+                    arg_path,
+                    constraints=extra_list_kw,
                 )
             idx = int(seg)
             if not 0 <= idx < len(cur):
@@ -497,15 +519,13 @@ def _resolve_value_references(
                     dependency_id=ref_id,
                     reference_path=ref_path,
                 )
-            prior_spec = executed_specs.get(ref_id) if executed_specs else None
-            prior_fields = executed_fields.get(ref_id) if executed_fields else None
             resolved_val = _resolve_dot_path(
                 prior,
                 ref_path,
                 arg_path=arg_path,
                 ref_id=ref_id,
-                prior_spec=prior_spec,
-                prior_fields=prior_fields,
+                prior_spec=executed_specs.get(ref_id) if executed_specs else None,
+                prior_fields=executed_fields.get(ref_id) if executed_fields else None,
             )
             if (
                 resolved_val is None
@@ -523,7 +543,7 @@ def _resolve_value_references(
                     f"依赖调用 {ref_id!r} 返回 status='partial'，路径 {ref_path!r} 为 null（需先根据候选结果消歧）",
                     arg_path,
                     code="partial_dependency_value",
-                    **extra,
+                    constraints=extra,
                 )
             return resolved_val
         return {
@@ -552,6 +572,109 @@ def _resolve_value_references(
     return deepcopy(value)
 
 
+def _remap_lunar_error(
+    key: str,
+    message: str,
+    raw_issues: object,
+) -> ParameterError:
+    items = raw_issues if isinstance(raw_issues, Sequence) else ()
+    remapped = [
+        {
+            **issue,
+            "path": (
+                f"subjects.{key}."
+                f"{_LUNAR_ISSUE_PATH_MAP.get(str(issue.get('path') or ''), str(issue.get('path') or 'birth_calendar'))}"
+            ),
+        }
+        for issue in items
+        if isinstance(issue, Mapping)
+    ]
+    return ParameterError(
+        message,
+        remapped
+        or [
+            {
+                "path": f"subjects.{key}.birth_calendar",
+                "code": "invalid_lunar_options",
+            }
+        ],
+    )
+
+
+def _convert_lunar_profile(
+    key: str,
+    profile: SubjectProfile,
+    tz: str,
+    *,
+    converter: object,
+    lunar_spec: ToolSpec | None,
+    shared_as_of: str,
+    business_cache: BusinessCache,
+) -> tuple[Mapping[str, object] | None, ParameterError | None]:
+    assert (
+        profile.birth_year is not None
+        and profile.birth_month is not None
+        and profile.birth_day is not None
+    )
+    if callable(converter):
+        try:
+            converted = cast(
+                Mapping[str, object],
+                converter(
+                    profile.birth_year,
+                    profile.birth_month,
+                    profile.birth_day,
+                    is_leap_month=profile.birth_is_leap_month,
+                    timezone=tz,
+                ),
+            )
+        except ParameterError as err:
+            return None, _remap_lunar_error(key, str(err), err.issues)
+    elif lunar_spec is not None:
+        outcome = run_tool(
+            lunar_spec,
+            {
+                "lunar_year": profile.birth_year,
+                "lunar_month": profile.birth_month,
+                "lunar_day": profile.birth_day,
+                "is_leap_month": profile.birth_is_leap_month,
+                "timezone": tz,
+            },
+            as_of=shared_as_of,
+            business_cache=business_cache,
+        )
+        if outcome.failed:
+            return None, _remap_lunar_error(
+                key,
+                str(outcome.payload.get("error") or "农历生日换算失败"),
+                outcome.payload.get("issues"),
+            )
+        converted = outcome.payload
+    else:
+        return None, ParameterError(
+            "当前工具目录未加载农历换算器，无法自动换算 birth_calendar='lunar'",
+            [
+                {
+                    "path": f"subjects.{key}.birth_calendar",
+                    "code": "lunar_converter_unavailable",
+                }
+            ],
+        )
+
+    if converted.get("status") == "partial":
+        return None, ParameterError(
+            "出生农历日期位于闰月年份且未指定 birth_is_leap_month，存在多个同名日期候选",
+            [
+                {
+                    "path": f"subjects.{key}.birth_is_leap_month",
+                    "code": "ambiguous_lunar_leap_month",
+                    "constraints": {"candidates": converted.get("candidates")},
+                }
+            ],
+        )
+    return converted, None
+
+
 def _resolve_lunar_subjects(
     specs_by_name: Mapping[str, ToolSpec],
     subjects: dict[str, SubjectProfile],
@@ -568,6 +691,8 @@ def _resolve_lunar_subjects(
     """Expand any lunar SubjectProfile into solar Y/M/D without importing domain code."""
     if not any(p.birth_calendar == "lunar" for p in subjects.values()):
         return subjects, {}, {}, {}
+    from fatebridge.utils.timezones import align_overseas_lunar_solar_date
+
     lunar_spec = next(
         (
             spec
@@ -577,12 +702,6 @@ def _resolve_lunar_subjects(
         None,
     )
     converter = registered_lunar_converter()
-    _issue_path_map = {
-        "lunar_year": "birth_year",
-        "lunar_month": "birth_month",
-        "lunar_day": "birth_day",
-        "is_leap_month": "birth_is_leap_month",
-    }
     default_tz = defaults.get("birth_timezone") if defaults else None
     default_tz_str = (
         default_tz.strip()
@@ -593,6 +712,7 @@ def _resolve_lunar_subjects(
     subject_errors: dict[str, ParameterError] = {}
     lunar_base_dates: dict[str, tuple[date, str]] = {}
     lunar_align_errors: dict[str, ParameterError] = {}
+
     for key, profile in subjects.items():
         if profile.birth_calendar != "lunar":
             continue
@@ -607,103 +727,20 @@ def _resolve_lunar_subjects(
             or default_tz_str
             or "Asia/Shanghai"
         )
-        assert (
-            profile.birth_year is not None
-            and profile.birth_month is not None
-            and profile.birth_day is not None
+        converted, err = _convert_lunar_profile(
+            key,
+            profile,
+            tz,
+            converter=converter,
+            lunar_spec=lunar_spec,
+            shared_as_of=shared_as_of,
+            business_cache=business_cache,
         )
-        converted: Mapping[str, object]
-        if converter is not None:
-            try:
-                converted = converter(
-                    profile.birth_year,
-                    profile.birth_month,
-                    profile.birth_day,
-                    is_leap_month=profile.birth_is_leap_month,
-                    timezone=tz,
-                )
-            except ParameterError as err:
-                remapped_issues = [
-                    {
-                        **issue,
-                        "path": (
-                            f"subjects.{key}.{_issue_path_map.get(str(issue.get('path') or ''), str(issue.get('path') or 'birth_calendar'))}"
-                        ),
-                    }
-                    for issue in (err.issues or [])
-                ]
-                subject_errors[key] = ParameterError(
-                    str(err),
-                    remapped_issues
-                    or [
-                        {
-                            "path": f"subjects.{key}.birth_calendar",
-                            "code": "invalid_lunar_options",
-                        }
-                    ],
-                )
-                continue
-        elif lunar_spec is not None:
-            outcome = run_tool(
-                lunar_spec,
-                {
-                    "lunar_year": profile.birth_year,
-                    "lunar_month": profile.birth_month,
-                    "lunar_day": profile.birth_day,
-                    "is_leap_month": profile.birth_is_leap_month,
-                    "timezone": tz,
-                },
-                as_of=shared_as_of,
-                business_cache=business_cache,
-            )
-            if outcome.failed:
-                raw_issues = outcome.payload.get("issues")
-                remapped_issues = [
-                    {
-                        **issue,
-                        "path": (
-                            f"subjects.{key}.{_issue_path_map.get(str(issue.get('path') or ''), str(issue.get('path') or 'birth_calendar'))}"
-                        ),
-                    }
-                    for issue in (raw_issues if isinstance(raw_issues, list) else [])
-                    if isinstance(issue, Mapping)
-                ]
-                subject_errors[key] = ParameterError(
-                    str(outcome.payload.get("error") or "农历生日换算失败"),
-                    remapped_issues
-                    or [
-                        {
-                            "path": f"subjects.{key}.birth_calendar",
-                            "code": "invalid_lunar_options",
-                        }
-                    ],
-                )
-                continue
-            converted = outcome.payload
-        else:
-            subject_errors[key] = ParameterError(
-                "当前工具目录未加载农历换算器，无法自动换算 birth_calendar='lunar'",
-                [
-                    {
-                        "path": f"subjects.{key}.birth_calendar",
-                        "code": "lunar_converter_unavailable",
-                    }
-                ],
-            )
+        if err is not None or converted is None:
+            assert err is not None
+            subject_errors[key] = err
             continue
-        if converted.get("status") == "partial":
-            candidates = converted.get("candidates")
-            subject_errors[key] = ParameterError(
-                "出生农历日期位于闰月年份且未指定 birth_is_leap_month，存在多个同名日期候选",
-                [
-                    {
-                        "path": f"subjects.{key}.birth_is_leap_month",
-                        "code": "ambiguous_lunar_leap_month",
-                        "constraints": {"candidates": candidates},
-                    }
-                ],
-            )
-            continue
+
         solar_year = converted["solar_year"]
         solar_month = converted["solar_month"]
         solar_day = converted["solar_day"]
@@ -714,11 +751,7 @@ def _resolve_lunar_subjects(
             and isinstance(solar_day, int)
             and isinstance(solar_date, str)
         )
-        from datetime import date as _date
-
-        from fatebridge.utils.timezones import align_overseas_lunar_solar_date
-
-        base_solar = _date(solar_year, solar_month, solar_day)
+        base_solar = date(solar_year, solar_month, solar_day)
         lunar_base_dates[key] = (base_solar, tz)
         try:
             aligned = align_overseas_lunar_solar_date(
@@ -734,17 +767,15 @@ def _resolve_lunar_subjects(
                 tz_field=f"subjects.{key}.birth_timezone",
                 window_field=f"subjects.{key}.birth_time_window",
             )
-        except ParameterError as err:
-            lunar_align_errors[key] = err
+        except ParameterError as align_err:
+            lunar_align_errors[key] = align_err
             aligned = base_solar
-        solar_year, solar_month, solar_day = aligned.year, aligned.month, aligned.day
-        solar_date = aligned.isoformat()
         updated = profile.model_copy(
             update={
-                "birth_year": solar_year,
-                "birth_month": solar_month,
-                "birth_day": solar_day,
-                "birth_date": solar_date,
+                "birth_year": aligned.year,
+                "birth_month": aligned.month,
+                "birth_day": aligned.day,
+                "birth_date": aligned.isoformat(),
                 "birth_calendar": "solar",
                 "birth_is_leap_month": None,
             }
@@ -753,6 +784,621 @@ def _resolve_lunar_subjects(
         updated._place_filled = set(profile._place_filled)
         resolved_subjects[key] = updated
     return resolved_subjects, subject_errors, lunar_base_dates, lunar_align_errors
+
+
+def _coerce_pydantic_int(raw: object) -> int | None:
+    if isinstance(raw, bool) or raw is None:
+        return None
+    try:
+        return _INT_ADAPTER.validate_python(raw)
+    except ValidationError:
+        return None
+
+
+def _place_timezone_from_mapping(
+    mapping: Mapping[str, object], place_field: str
+) -> str | None:
+    from fatebridge.utils.places import resolve_birth_place_context
+
+    raw_place = mapping.get(place_field)
+    if (
+        isinstance(raw_place, str)
+        and raw_place.strip()
+        and raw_place.strip() != "未提供"
+    ):
+        return resolve_birth_place_context(raw_place.strip()).timezone
+    return None
+
+
+def _resolve_lunar_eff_tz(
+    mapping: Mapping[str, object],
+    *,
+    tz_field: str,
+    place_field: str,
+    fields_set: Mapping[str, object],
+    fallback_tz: str,
+    primary_args: Mapping[str, object] | None = None,
+) -> str:
+    from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
+
+    raw_tz = mapping.get(tz_field)
+    eff_tz: str | None = (
+        raw_tz.strip() if isinstance(raw_tz, str) and raw_tz.strip() else None
+    )
+    if eff_tz is None:
+        eff_tz = _place_timezone_from_mapping(mapping, place_field)
+    if eff_tz is None and primary_args is not None:
+        p1_raw_tz = primary_args.get("birth_timezone")
+        if isinstance(p1_raw_tz, str) and p1_raw_tz.strip():
+            eff_tz = p1_raw_tz.strip()
+        else:
+            eff_tz = _place_timezone_from_mapping(primary_args, "birth_place")
+    if eff_tz is None:
+        eff_tz = DEFAULT_BIRTH_TIMEZONE if tz_field in fields_set else fallback_tz
+    return str(eff_tz)
+
+
+def _inject_inherited_second(
+    mapping: Mapping[str, object],
+    *,
+    orig_prof: SubjectProfile | None,
+    sec_field: str,
+    time_field: str,
+    fields_set: Mapping[str, object],
+    piped_args: Mapping[str, object] | None = None,
+) -> Mapping[str, object]:
+    if (
+        sec_field not in fields_set
+        and orig_prof is not None
+        and orig_prof.birth_second is not None
+        and (
+            piped_args is None
+            or (sec_field not in piped_args and time_field not in piped_args)
+        )
+    ):
+        return {**mapping, sec_field: orig_prof.birth_second}
+    return mapping
+
+
+def _apply_solar_date_fields(
+    target: dict[str, object],
+    solar_date: date,
+    *,
+    prefix: str,
+    stem: str,
+    piped: Mapping[str, object] | None = None,
+) -> None:
+    if piped is None:
+        for comp, val in (
+            ("year", solar_date.year),
+            ("month", solar_date.month),
+            ("day", solar_date.day),
+        ):
+            key = f"{prefix}{stem}{comp}"
+            if key in target:
+                target[key] = val
+        date_key = f"{prefix}{stem}date"
+        if date_key in target:
+            target[date_key] = solar_date.isoformat()
+        return
+
+    for comp, val in (
+        ("year", solar_date.year),
+        ("month", solar_date.month),
+        ("day", solar_date.day),
+    ):
+        key = f"{prefix}{stem}{comp}"
+        if key in target and piped.get(key) is None:
+            target[key] = val
+    date_key = f"{prefix}{stem}date"
+    if date_key in target and not any(
+        piped.get(f"{prefix}{stem}{c}") is not None for c in ("year", "month", "day")
+    ):
+        target[date_key] = solar_date.isoformat()
+
+
+def _realign_nested_lunar_dict(
+    ref_key: str,
+    item_dict: dict[str, object],
+    item_fields: Mapping[str, object],
+    *,
+    lunar_base_dates: Mapping[str, tuple[date, str]],
+    subjects: Mapping[str, SubjectProfile],
+) -> dict[str, object]:
+    if ref_key not in lunar_base_dates:
+        return item_dict
+    from fatebridge.utils.timezones import align_overseas_lunar_from_mapping
+
+    base_solar, base_tz = lunar_base_dates[ref_key]
+    eff_tz = _resolve_lunar_eff_tz(
+        item_dict,
+        tz_field="birth_timezone",
+        place_field="birth_place",
+        fields_set=item_fields,
+        fallback_tz=base_tz,
+    )
+    has_clock = (
+        "birth_hour" in item_fields
+        or "birth_timezone" in item_fields
+        or "birth_time" in item_fields
+    )
+    if has_clock:
+        align_data = _inject_inherited_second(
+            item_dict,
+            orig_prof=subjects.get(ref_key),
+            sec_field="birth_second",
+            time_field="birth_time",
+            fields_set=item_fields,
+        )
+        aligned = align_overseas_lunar_from_mapping(
+            base_solar,
+            eff_tz,
+            align_data,
+            prefix="",
+            stem="birth_",
+            tz_field="birth_timezone",
+        )
+    else:
+        aligned = base_solar
+    updated = dict(item_dict)
+    _apply_solar_date_fields(updated, aligned, prefix="", stem="birth_")
+    return updated
+
+
+def _restore_analysis_context_lunar_date(
+    resolved_args: dict[str, object],
+    *,
+    pfx: str,
+    stem: str,
+    base_solar: date,
+    eff_prof: SubjectProfile | None,
+    piped: Mapping[str, object],
+) -> None:
+    from fatebridge.utils.timezones import coerce_integral_clock_int
+
+    if eff_prof is None or (
+        eff_prof.birth_year,
+        eff_prof.birth_month,
+        eff_prof.birth_day,
+    ) == (base_solar.year, base_solar.month, base_solar.day):
+        return
+    cur_y = resolved_args.get(f"{pfx}{stem}year")
+    cur_m = resolved_args.get(f"{pfx}{stem}month")
+    cur_d = resolved_args.get(f"{pfx}{stem}day")
+    cur_date = resolved_args.get(f"{pfx}{stem}date")
+    if (
+        cur_y is not None
+        and cur_m is not None
+        and cur_d is not None
+        and all(
+            f"{pfx}{stem}{c}" in piped
+            or coerce_integral_clock_int(val) == getattr(eff_prof, f"birth_{c}")
+            for c, val in (("year", cur_y), ("month", cur_m), ("day", cur_d))
+        )
+    ):
+        for comp, val in (
+            ("year", base_solar.year),
+            ("month", base_solar.month),
+            ("day", base_solar.day),
+        ):
+            if f"{pfx}{stem}{comp}" not in piped:
+                resolved_args[f"{pfx}{stem}{comp}"] = val
+    elif (
+        cur_date is not None
+        and f"{pfx}{stem}date" not in piped
+        and cur_date == eff_prof.birth_date
+    ):
+        resolved_args[f"{pfx}{stem}date"] = base_solar.isoformat()
+
+
+def _is_explicit_lunar_clockless(
+    spec: ToolSpec,
+    orig_prof: SubjectProfile | None,
+    eff_prof: SubjectProfile | None,
+    resolved_args: Mapping[str, object],
+    piped: Mapping[str, object],
+    *,
+    pfx: str,
+    stem: str,
+) -> bool:
+    cal_field = f"{pfx}{stem}calendar"
+    return bool(
+        spec.batch_policy.preserve_lunar_calendar_when_clockless
+        and orig_prof is not None
+        and orig_prof.birth_calendar == "lunar"
+        and piped.get(cal_field) != "solar"
+        and piped.get(f"{pfx}{stem}date") is None
+        and not any(
+            piped.get(f"{pfx}{stem}{c}") is not None
+            and (
+                eff_prof is None
+                or _coerce_pydantic_int(piped.get(f"{pfx}{stem}{c}"))
+                != getattr(eff_prof, f"birth_{c}")
+            )
+            for c in ("year", "month", "day")
+        )
+        and resolved_args.get(f"{pfx}{stem}hour") is None
+        and resolved_args.get(f"{pfx}{stem}time") is None
+    )
+
+
+def _matches_effective_lunar_date(
+    resolved_args: Mapping[str, object],
+    eff_prof: SubjectProfile | None,
+    piped: Mapping[str, object],
+    *,
+    pfx: str,
+    stem: str,
+) -> bool:
+    if eff_prof is None:
+        return True
+    from fatebridge.utils.timezones import coerce_integral_clock_int
+
+    cur_y = resolved_args.get(f"{pfx}{stem}year")
+    if cur_y is not None:
+        for comp_name in ("year", "month", "day"):
+            key = f"{pfx}{stem}{comp_name}"
+            if key in piped:
+                continue
+            ci = coerce_integral_clock_int(resolved_args.get(key))
+            if ci is None or ci != getattr(eff_prof, f"birth_{comp_name}"):
+                return False
+        return True
+    cur_date = resolved_args.get(f"{pfx}{stem}date")
+    return cur_date is not None and cur_date == eff_prof.birth_date
+
+
+def _realign_flat_lunar_pair(
+    spec: ToolSpec,
+    request: BatchRequest,
+    resolved_args: dict[str, object],
+    *,
+    ref_key: str,
+    pfx: str,
+    stem: str,
+    active_fields: Mapping[str, object],
+    piped: Mapping[str, object],
+    call_meta: Mapping[str, bool],
+    effective_subjects: Mapping[str, SubjectProfile],
+    lunar_base_dates: Mapping[str, tuple[date, str]],
+    lunar_align_errors: Mapping[str, ParameterError],
+) -> bool:
+    """Realign one subject's flat solar date fields; return True if clockless lunar flag is active."""
+    from fatebridge.utils.timezones import align_overseas_lunar_from_mapping
+
+    policy = spec.batch_policy
+    model_fields = spec.request_model.model_fields
+    orig_prof = request.subjects.get(ref_key)
+    eff_prof = effective_subjects.get(ref_key)
+    cal_field = f"{pfx}{stem}calendar"
+    leap_field = f"{pfx}{stem}is_leap_month"
+    if piped.get(cal_field) == "lunar" and cal_field in model_fields:
+        date_key = f"{pfx}{stem}date"
+        if date_key not in piped and date_key not in request.defaults:
+            resolved_args.pop(date_key, None)
+        elif date_key in piped:
+            for part in ("year", "month", "day"):
+                part_key = f"{pfx}{stem}{part}"
+                if part_key not in piped and part_key not in request.defaults:
+                    resolved_args.pop(part_key, None)
+        return False
+    if (
+        resolved_args.get(cal_field) not in (None, "solar")
+        or resolved_args.get(leap_field) is not None
+    ):
+        return False
+    if stem == "analysis_" and call_meta.get("context_applied_analysis_clock"):
+        return False
+
+    base_solar, base_tz = lunar_base_dates[ref_key]
+    if (
+        stem == "analysis_"
+        and request.context is not None
+        and request.context._resolved_instant is not None
+    ):
+        _restore_analysis_context_lunar_date(
+            resolved_args,
+            pfx=pfx,
+            stem=stem,
+            base_solar=base_solar,
+            eff_prof=eff_prof,
+            piped=piped,
+        )
+        return False
+
+    if not _matches_effective_lunar_date(
+        resolved_args, eff_prof, piped, pfx=pfx, stem=stem
+    ):
+        return False
+
+    is_explicit_clockless = _is_explicit_lunar_clockless(
+        spec, orig_prof, eff_prof, resolved_args, piped, pfx=pfx, stem=stem
+    )
+    has_clock_or_tz = any(
+        f"{pfx}{stem}{f}" in active_fields for f in ("hour", "timezone", "time")
+    )
+    if not has_clock_or_tz:
+        if piped.get(cal_field) != "solar" and piped.get(f"{pfx}{stem}date") is None:
+            _apply_solar_date_fields(
+                resolved_args, base_solar, prefix=pfx, stem=stem, piped=piped
+            )
+        return is_explicit_clockless
+
+    if (
+        piped.get(cal_field) == "solar"
+        or piped.get(f"{pfx}{stem}date") is not None
+        or all(
+            piped.get(f"{pfx}{stem}{c}") is not None for c in ("year", "month", "day")
+        )
+    ):
+        return is_explicit_clockless
+
+    tz_field = f"{pfx}{stem}timezone"
+    eff_tz = _resolve_lunar_eff_tz(
+        resolved_args,
+        tz_field=tz_field,
+        place_field=f"{pfx}{stem}place",
+        fields_set=model_fields,
+        fallback_tz=base_tz,
+        primary_args=(
+            resolved_args
+            if pfx == policy.optional_pair_prefix
+            and policy.pair_inherits_primary_timezone
+            else None
+        ),
+    )
+    has_partial_date_override = any(
+        piped.get(f"{pfx}{stem}{c}") is not None for c in ("year", "month", "day")
+    )
+    if (
+        eff_tz == base_tz
+        and ref_key not in lunar_align_errors
+        and not has_partial_date_override
+        and not (stem == "analysis_" and request.context is not None)
+        and not any(
+            f"{pfx}{stem}{tf}" in piped or f"{pfx}{stem}{tf}" in request.defaults
+            for tf in _LUNAR_ALIGN_TRIGGER_FIELDS
+        )
+    ):
+        return is_explicit_clockless
+
+    align_data = _inject_inherited_second(
+        resolved_args,
+        orig_prof=orig_prof,
+        sec_field=f"{pfx}{stem}second",
+        time_field=f"{pfx}{stem}time",
+        fields_set=active_fields,
+        piped_args=piped,
+    )
+    if stem == "analysis_":
+        align_data = dict(align_data)
+        for cp in ("hour", "minute", "second"):
+            ck = f"{pfx}{stem}{cp}"
+            if ck in align_data and align_data[ck] is not None:
+                coerced = _coerce_pydantic_int(align_data[ck])
+                if coerced is not None:
+                    align_data[ck] = coerced
+    aligned = align_overseas_lunar_from_mapping(
+        base_solar, eff_tz, align_data, prefix=pfx, stem=stem, tz_field=tz_field
+    )
+    _apply_solar_date_fields(resolved_args, aligned, prefix=pfx, stem=stem, piped=piped)
+    return is_explicit_clockless
+
+
+def _realign_call_lunar_dates(
+    spec: ToolSpec,
+    call: BatchCall,
+    request: BatchRequest,
+    resolved_args: dict[str, object],
+    *,
+    piped: Mapping[str, object],
+    call_meta: Mapping[str, bool],
+    effective_subjects: Mapping[str, SubjectProfile],
+    lunar_base_dates: Mapping[str, tuple[date, str]],
+    lunar_align_errors: Mapping[str, ParameterError],
+) -> tuple[bool, bool]:
+    """Realign flat and nested lunar-derived solar dates for one batch call."""
+    if not lunar_base_dates:
+        return False, False
+    from fatebridge.utils.typing_utils import unwrap_optional
+
+    policy = spec.batch_policy
+    model_fields = spec.request_model.model_fields
+    if call.subjects is not None:
+        stem = "birth_"
+        active_fields: Mapping[str, object] = model_fields
+        pairs = [(key, pfx) for pfx, key in _subject_key_prefixes_for_call(spec, call)]
+    elif call.subject is not None:
+        effective_subject_fields = _resolve_effective_subject_fields(
+            policy, model_fields, piped, request.defaults
+        )
+        active_fields = effective_subject_fields
+        stem = (
+            "analysis_"
+            if _is_date_clock_target(policy, effective_subject_fields)
+            else "birth_"
+        )
+        pairs = [(call.subject, "")]
+    else:
+        stem = "birth_"
+        active_fields = model_fields
+        pairs = []
+
+    lunar_explicit_p1 = False
+    lunar_explicit_p2 = False
+    for ref_key, pfx in pairs:
+        if ref_key not in lunar_base_dates:
+            continue
+        is_explicit = _realign_flat_lunar_pair(
+            spec,
+            request,
+            resolved_args,
+            ref_key=ref_key,
+            pfx=pfx,
+            stem=stem,
+            active_fields=active_fields,
+            piped=piped,
+            call_meta=call_meta,
+            effective_subjects=effective_subjects,
+            lunar_base_dates=lunar_base_dates,
+            lunar_align_errors=lunar_align_errors,
+        )
+        if is_explicit:
+            if pfx == "":
+                lunar_explicit_p1 = True
+            elif pfx == policy.optional_pair_prefix:
+                lunar_explicit_p2 = True
+
+    if (
+        policy.subject_mode == "subject_list"
+        and policy.list_field
+        and policy.list_field in model_fields
+        and policy.list_field not in piped
+        and isinstance(resolved_args.get(policy.list_field), list)
+    ):
+        list_keys = _call_subject_keys(call)
+        raw_items = cast(list[object], resolved_args[policy.list_field])
+        if len(list_keys) == len(raw_items):
+            item_model = _unwrap_list_item_model(
+                model_fields[policy.list_field].annotation
+            )
+            item_fields = item_model.model_fields if item_model is not None else {}
+            resolved_args[policy.list_field] = [
+                (
+                    _realign_nested_lunar_dict(
+                        ref_key,
+                        item,
+                        item_fields,
+                        lunar_base_dates=lunar_base_dates,
+                        subjects=request.subjects,
+                    )
+                    if isinstance(item, dict)
+                    else item
+                )
+                for ref_key, item in zip(list_keys, raw_items)
+            ]
+
+    if (
+        call.subjects is not None
+        and len(call.subjects) == 2
+        and policy.partner_field
+        and policy.partner_field in model_fields
+        and policy.partner_field not in piped
+        and isinstance(resolved_args.get(policy.partner_field), dict)
+    ):
+        partner_model = unwrap_optional(model_fields[policy.partner_field].annotation)
+        partner_fields = (
+            partner_model.model_fields if hasattr(partner_model, "model_fields") else {}
+        )
+        resolved_args[policy.partner_field] = _realign_nested_lunar_dict(
+            call.subjects[1],
+            cast(dict[str, object], resolved_args[policy.partner_field]),
+            partner_fields,
+            lunar_base_dates=lunar_base_dates,
+            subjects=request.subjects,
+        )
+    return lunar_explicit_p1, lunar_explicit_p2
+
+
+def _wrap_explicit_lunar_model(
+    spec: ToolSpec,
+    resolved_args: dict[str, object],
+    *,
+    lunar_explicit_p1: bool,
+    lunar_explicit_p2: bool,
+    business_cache: BusinessCache,
+) -> tuple[Mapping[str, object] | BaseModel, BusinessCache | None]:
+    if not (lunar_explicit_p1 or lunar_explicit_p2):
+        return resolved_args, business_cache
+    from fatebridge.application.execution import detect_unsupported_birth_time_controls
+
+    unsupported = detect_unsupported_birth_time_controls(
+        spec.request_model, spec.name, resolved_args
+    )
+    if unsupported is not None:
+        raise unsupported
+    req_model_inst = spec.request_model.model_validate(resolved_args)
+    if lunar_explicit_p1 and hasattr(req_model_inst, "_birth_lunar_explicit"):
+        setattr(req_model_inst, "_birth_lunar_explicit", True)
+    if lunar_explicit_p2 and hasattr(req_model_inst, "_person2_lunar_explicit"):
+        setattr(req_model_inst, "_person2_lunar_explicit", True)
+    return req_model_inst, None
+
+
+def _should_emit_batch_as_of(
+    call: BatchCall,
+    outcome_payload: Mapping[str, JsonValue],
+    outcome_read_clock: bool,
+) -> bool:
+    raw_meta = outcome_payload.get("run_metadata")
+    return bool(
+        outcome_read_clock
+        or (
+            isinstance(raw_meta, Mapping)
+            and (receipt_read_clock(raw_meta) or "as_of" in raw_meta)
+        )
+        or (call.include and any(i in _BATCH_AS_OF_INCLUDES for i in call.include))
+    )
+
+
+def _prepare_batch_call(
+    spec: ToolSpec,
+    call: BatchCall,
+    request: BatchRequest,
+    *,
+    effective_subjects: Mapping[str, SubjectProfile],
+    subject_errors: Mapping[str, ParameterError],
+    lunar_base_dates: Mapping[str, tuple[date, str]],
+    lunar_align_errors: Mapping[str, ParameterError],
+    executed: Mapping[str, tuple[bool, JsonValue]],
+    known_ids: frozenset[str],
+    executed_specs: Mapping[str, ToolSpec],
+    executed_fields: Mapping[str, Sequence[str] | None],
+    business_cache: BusinessCache,
+) -> tuple[Mapping[str, object] | BaseModel, BusinessCache | None, str | None]:
+    for ref_key in _call_subject_keys(call):
+        if ref_key in subject_errors:
+            raise subject_errors[ref_key]
+    piped = {
+        k: _resolve_value_references(
+            v,
+            arg_path=f"arguments.{k}",
+            executed=executed,
+            known_ids=known_ids,
+            executed_specs=executed_specs,
+            executed_fields=executed_fields,
+        )
+        for k, v in call.arguments.items()
+    }
+    call_meta: dict[str, bool] = {}
+    resolved_args, call_as_of = resolve_call_with_clock(
+        spec,
+        call,
+        subjects=effective_subjects,
+        defaults=request.defaults,
+        context=request.context,
+        explicit_arguments=piped,
+        out_meta=call_meta,
+    )
+    lunar_p1, lunar_p2 = _realign_call_lunar_dates(
+        spec,
+        call,
+        request,
+        resolved_args,
+        piped=piped,
+        call_meta=call_meta,
+        effective_subjects=effective_subjects,
+        lunar_base_dates=lunar_base_dates,
+        lunar_align_errors=lunar_align_errors,
+    )
+    call_input, use_business_cache = _wrap_explicit_lunar_model(
+        spec,
+        resolved_args,
+        lunar_explicit_p1=lunar_p1,
+        lunar_explicit_p2=lunar_p2,
+        business_cache=business_cache,
+    )
+    return call_input, use_business_cache, ExecutionOptions.aware_timestamp(call_as_of)
 
 
 def execute_batch(
@@ -810,559 +1456,20 @@ def execute_batch(
                 continue
 
             try:
-                referenced = (
-                    list(call.subjects)
-                    if call.subjects is not None
-                    else ([call.subject] if call.subject is not None else [])
-                )
-                for ref_key in referenced:
-                    if ref_key in subject_errors:
-                        raise subject_errors[ref_key]
-                piped = {
-                    k: _resolve_value_references(
-                        v,
-                        arg_path=f"arguments.{k}",
-                        executed=executed,
-                        known_ids=known_ids,
-                        executed_specs=executed_specs,
-                        executed_fields=executed_fields,
-                    )
-                    for k, v in call.arguments.items()
-                }
-                call_meta: dict[str, bool] = {}
-                resolved_args, call_as_of = resolve_call_with_clock(
+                call_input, use_business_cache, norm_call_as_of = _prepare_batch_call(
                     spec,
                     call,
-                    subjects=effective_subjects,
-                    defaults=request.defaults,
-                    context=request.context,
-                    explicit_arguments=piped,
-                    out_meta=call_meta,
+                    request,
+                    effective_subjects=effective_subjects,
+                    subject_errors=subject_errors,
+                    lunar_base_dates=lunar_base_dates,
+                    lunar_align_errors=lunar_align_errors,
+                    executed=executed,
+                    known_ids=known_ids,
+                    executed_specs=executed_specs,
+                    executed_fields=executed_fields,
+                    business_cache=business_cache,
                 )
-                lunar_explicit_p1 = False
-                lunar_explicit_p2 = False
-                if lunar_base_dates:
-                    from fatebridge.utils.places import (
-                        DEFAULT_BIRTH_TIMEZONE,
-                        resolve_birth_place_context,
-                    )
-                    from fatebridge.utils.timezones import (
-                        align_overseas_lunar_from_mapping,
-                        coerce_integral_clock_int,
-                    )
-                    from fatebridge.utils.typing_utils import unwrap_optional
-
-                    policy = spec.batch_policy
-                    model_fields = spec.request_model.model_fields
-                    _align_trigger_fields = (
-                        "hour",
-                        "minute",
-                        "second",
-                        "time",
-                        "time_window",
-                        "time_unknown",
-                        "timezone",
-                        "utc_offset",
-                        "place",
-                        "longitude",
-                        "latitude",
-                    )
-
-                    def _coerce_pydantic_int(raw: object) -> int | None:
-                        if isinstance(raw, bool) or raw is None:
-                            return None
-                        try:
-                            return _INT_ADAPTER.validate_python(raw)
-                        except ValidationError:
-                            return None
-
-                    def _resolve_lunar_eff_tz(
-                        mapping: Mapping[str, object],
-                        *,
-                        tz_field: str,
-                        place_field: str,
-                        fields_set: Mapping[str, object],
-                        fallback_tz: str,
-                        inherit_primary: bool = False,
-                    ) -> str:
-                        raw_tz = mapping.get(tz_field)
-                        eff_tz_val: str | None = (
-                            raw_tz.strip()
-                            if isinstance(raw_tz, str) and raw_tz.strip()
-                            else None
-                        )
-                        if eff_tz_val is None:
-                            raw_place = mapping.get(place_field)
-                            if (
-                                isinstance(raw_place, str)
-                                and raw_place.strip()
-                                and raw_place.strip() != "未提供"
-                            ):
-                                eff_tz_val = resolve_birth_place_context(
-                                    raw_place.strip()
-                                ).timezone
-                        if eff_tz_val is None and inherit_primary:
-                            p1_raw_tz = resolved_args.get("birth_timezone")
-                            if isinstance(p1_raw_tz, str) and p1_raw_tz.strip():
-                                eff_tz_val = p1_raw_tz.strip()
-                            else:
-                                p1_raw_place = resolved_args.get("birth_place")
-                                if (
-                                    isinstance(p1_raw_place, str)
-                                    and p1_raw_place.strip()
-                                    and p1_raw_place.strip() != "未提供"
-                                ):
-                                    eff_tz_val = resolve_birth_place_context(
-                                        p1_raw_place.strip()
-                                    ).timezone
-                        if eff_tz_val is None:
-                            eff_tz_val = (
-                                DEFAULT_BIRTH_TIMEZONE
-                                if tz_field in fields_set
-                                else fallback_tz
-                            )
-                        return str(eff_tz_val)
-
-                    def _inject_inherited_second(
-                        mapping: Mapping[str, object],
-                        *,
-                        orig_prof: SubjectProfile | None,
-                        sec_field: str,
-                        time_field: str,
-                        fields_set: Mapping[str, object],
-                        piped_args: Mapping[str, object] | None = None,
-                    ) -> Mapping[str, object]:
-                        if (
-                            sec_field not in fields_set
-                            and orig_prof is not None
-                            and orig_prof.birth_second is not None
-                            and (
-                                piped_args is None
-                                or (
-                                    sec_field not in piped_args
-                                    and time_field not in piped_args
-                                )
-                            )
-                        ):
-                            return {**mapping, sec_field: orig_prof.birth_second}
-                        return mapping
-
-                    if call.subjects is not None:
-                        stem = "birth_"
-                        active_fields = model_fields
-                        pairs = [
-                            (key, pfx)
-                            for pfx, key in _subject_key_prefixes_for_call(spec, call)
-                        ]
-                    elif call.subject is not None:
-                        effective_subject_fields = _resolve_effective_subject_fields(
-                            policy, model_fields, piped, request.defaults
-                        )
-                        active_fields = effective_subject_fields
-                        stem = (
-                            "analysis_"
-                            if _is_date_clock_target(policy, effective_subject_fields)
-                            else "birth_"
-                        )
-                        pairs = [(call.subject, "")]
-                    else:
-                        stem = "birth_"
-                        active_fields = model_fields
-                        pairs = []
-                    for ref_key, pfx in pairs:
-                        if ref_key not in lunar_base_dates:
-                            continue
-                        orig_prof = request.subjects.get(ref_key)
-                        eff_prof = effective_subjects.get(ref_key)
-                        cal_field = f"{pfx}{stem}calendar"
-                        leap_field = f"{pfx}{stem}is_leap_month"
-                        if (
-                            piped.get(cal_field) == "lunar"
-                            and cal_field in model_fields
-                        ):
-                            if (
-                                f"{pfx}{stem}date" not in piped
-                                and f"{pfx}{stem}date" not in request.defaults
-                            ):
-                                resolved_args.pop(f"{pfx}{stem}date", None)
-                            elif f"{pfx}{stem}date" in piped:
-                                for part in ("year", "month", "day"):
-                                    if (
-                                        f"{pfx}{stem}{part}" not in piped
-                                        and f"{pfx}{stem}{part}" not in request.defaults
-                                    ):
-                                        resolved_args.pop(f"{pfx}{stem}{part}", None)
-                            continue
-                        if (
-                            resolved_args.get(cal_field) not in (None, "solar")
-                            or resolved_args.get(leap_field) is not None
-                        ):
-                            continue
-                        if stem == "analysis_" and call_meta.get(
-                            "context_applied_analysis_clock"
-                        ):
-                            continue
-                        if (
-                            stem == "analysis_"
-                            and request.context is not None
-                            and request.context._resolved_instant is not None
-                        ):
-                            base_solar, _ = lunar_base_dates[ref_key]
-                            if eff_prof is not None and (
-                                eff_prof.birth_year,
-                                eff_prof.birth_month,
-                                eff_prof.birth_day,
-                            ) != (base_solar.year, base_solar.month, base_solar.day):
-                                cur_y = resolved_args.get(f"{pfx}{stem}year")
-                                cur_m = resolved_args.get(f"{pfx}{stem}month")
-                                cur_d = resolved_args.get(f"{pfx}{stem}day")
-                                cur_date = resolved_args.get(f"{pfx}{stem}date")
-                                if (
-                                    cur_y is not None
-                                    and cur_m is not None
-                                    and cur_d is not None
-                                    and (
-                                        f"{pfx}{stem}year" in piped
-                                        or coerce_integral_clock_int(cur_y)
-                                        == eff_prof.birth_year
-                                    )
-                                    and (
-                                        f"{pfx}{stem}month" in piped
-                                        or coerce_integral_clock_int(cur_m)
-                                        == eff_prof.birth_month
-                                    )
-                                    and (
-                                        f"{pfx}{stem}day" in piped
-                                        or coerce_integral_clock_int(cur_d)
-                                        == eff_prof.birth_day
-                                    )
-                                ):
-                                    if f"{pfx}{stem}year" not in piped:
-                                        resolved_args[f"{pfx}{stem}year"] = (
-                                            base_solar.year
-                                        )
-                                    if f"{pfx}{stem}month" not in piped:
-                                        resolved_args[f"{pfx}{stem}month"] = (
-                                            base_solar.month
-                                        )
-                                    if f"{pfx}{stem}day" not in piped:
-                                        resolved_args[f"{pfx}{stem}day"] = (
-                                            base_solar.day
-                                        )
-                                elif (
-                                    cur_date is not None
-                                    and f"{pfx}{stem}date" not in piped
-                                    and cur_date == eff_prof.birth_date
-                                ):
-                                    resolved_args[f"{pfx}{stem}date"] = (
-                                        base_solar.isoformat()
-                                    )
-                            continue
-                        cur_y = resolved_args.get(f"{pfx}{stem}year")
-                        cur_m = resolved_args.get(f"{pfx}{stem}month")
-                        cur_d = resolved_args.get(f"{pfx}{stem}day")
-                        cur_date = resolved_args.get(f"{pfx}{stem}date")
-                        if eff_prof is not None:
-                            if cur_y is not None:
-                                parts_ok = True
-                                for comp_name, cur_val in (
-                                    ("year", cur_y),
-                                    ("month", cur_m),
-                                    ("day", cur_d),
-                                ):
-                                    if f"{pfx}{stem}{comp_name}" in piped:
-                                        continue
-                                    ci = coerce_integral_clock_int(cur_val)
-                                    eff_val = getattr(eff_prof, f"birth_{comp_name}")
-                                    if ci is None or ci != eff_val:
-                                        parts_ok = False
-                                        break
-                                if not parts_ok:
-                                    continue
-                            elif (
-                                cur_date is not None and cur_date != eff_prof.birth_date
-                            ):
-                                continue
-                            elif cur_date is None:
-                                continue
-                        base_solar, base_tz = lunar_base_dates[ref_key]
-                        if (
-                            policy.preserve_lunar_calendar_when_clockless
-                            and orig_prof is not None
-                            and orig_prof.birth_calendar == "lunar"
-                            and piped.get(cal_field) != "solar"
-                            and piped.get(f"{pfx}{stem}date") is None
-                            and not any(
-                                piped.get(f"{pfx}{stem}{c}") is not None
-                                and (
-                                    eff_prof is None
-                                    or _coerce_pydantic_int(
-                                        piped.get(f"{pfx}{stem}{c}")
-                                    )
-                                    != getattr(eff_prof, f"birth_{c}")
-                                )
-                                for c in ("year", "month", "day")
-                            )
-                            and resolved_args.get(f"{pfx}{stem}hour") is None
-                            and resolved_args.get(f"{pfx}{stem}time") is None
-                        ):
-                            if pfx == "":
-                                lunar_explicit_p1 = True
-                            elif pfx == policy.optional_pair_prefix:
-                                lunar_explicit_p2 = True
-                        has_clock_or_tz = (
-                            f"{pfx}{stem}hour" in active_fields
-                            or f"{pfx}{stem}timezone" in active_fields
-                            or f"{pfx}{stem}time" in active_fields
-                        )
-                        if not has_clock_or_tz:
-                            if (
-                                piped.get(cal_field) == "solar"
-                                or piped.get(f"{pfx}{stem}date") is not None
-                            ):
-                                continue
-                            if (
-                                f"{pfx}{stem}year" in resolved_args
-                                and piped.get(f"{pfx}{stem}year") is None
-                            ):
-                                resolved_args[f"{pfx}{stem}year"] = base_solar.year
-                            if (
-                                f"{pfx}{stem}month" in resolved_args
-                                and piped.get(f"{pfx}{stem}month") is None
-                            ):
-                                resolved_args[f"{pfx}{stem}month"] = base_solar.month
-                            if (
-                                f"{pfx}{stem}day" in resolved_args
-                                and piped.get(f"{pfx}{stem}day") is None
-                            ):
-                                resolved_args[f"{pfx}{stem}day"] = base_solar.day
-                            if f"{pfx}{stem}date" in resolved_args and not any(
-                                piped.get(f"{pfx}{stem}{c}") is not None
-                                for c in ("year", "month", "day")
-                            ):
-                                resolved_args[f"{pfx}{stem}date"] = (
-                                    base_solar.isoformat()
-                                )
-                            continue
-                        if (
-                            piped.get(cal_field) == "solar"
-                            or piped.get(f"{pfx}{stem}date") is not None
-                            or all(
-                                piped.get(f"{pfx}{stem}{c}") is not None
-                                for c in ("year", "month", "day")
-                            )
-                        ):
-                            continue
-
-                        tz_field = f"{pfx}{stem}timezone"
-                        place_field = f"{pfx}{stem}place"
-                        eff_tz = _resolve_lunar_eff_tz(
-                            resolved_args,
-                            tz_field=tz_field,
-                            place_field=place_field,
-                            fields_set=model_fields,
-                            fallback_tz=base_tz,
-                            inherit_primary=(
-                                pfx == policy.optional_pair_prefix
-                                and policy.pair_inherits_primary_timezone
-                            ),
-                        )
-                        has_partial_date_override = any(
-                            piped.get(f"{pfx}{stem}{c}") is not None
-                            for c in ("year", "month", "day")
-                        )
-                        if (
-                            eff_tz == base_tz
-                            and ref_key not in lunar_align_errors
-                            and not has_partial_date_override
-                            and not (
-                                stem == "analysis_" and request.context is not None
-                            )
-                            and not any(
-                                f"{pfx}{stem}{tf}" in piped
-                                or f"{pfx}{stem}{tf}" in request.defaults
-                                for tf in _align_trigger_fields
-                            )
-                        ):
-                            continue
-                        align_data = _inject_inherited_second(
-                            resolved_args,
-                            orig_prof=orig_prof,
-                            sec_field=f"{pfx}{stem}second",
-                            time_field=f"{pfx}{stem}time",
-                            fields_set=active_fields,
-                            piped_args=piped,
-                        )
-                        if stem == "analysis_":
-                            align_data = dict(align_data)
-                            for _cp in ("hour", "minute", "second"):
-                                _ck = f"{pfx}{stem}{_cp}"
-                                if _ck in align_data and align_data[_ck] is not None:
-                                    _coerced = _coerce_pydantic_int(align_data[_ck])
-                                    if _coerced is not None:
-                                        align_data[_ck] = _coerced
-                        aligned = align_overseas_lunar_from_mapping(
-                            base_solar,
-                            eff_tz,
-                            align_data,
-                            prefix=pfx,
-                            stem=stem,
-                            tz_field=tz_field,
-                        )
-                        if (
-                            f"{pfx}{stem}year" in resolved_args
-                            and piped.get(f"{pfx}{stem}year") is None
-                        ):
-                            resolved_args[f"{pfx}{stem}year"] = aligned.year
-                        if (
-                            f"{pfx}{stem}month" in resolved_args
-                            and piped.get(f"{pfx}{stem}month") is None
-                        ):
-                            resolved_args[f"{pfx}{stem}month"] = aligned.month
-                        if (
-                            f"{pfx}{stem}day" in resolved_args
-                            and piped.get(f"{pfx}{stem}day") is None
-                        ):
-                            resolved_args[f"{pfx}{stem}day"] = aligned.day
-                        if f"{pfx}{stem}date" in resolved_args and not any(
-                            piped.get(f"{pfx}{stem}{c}") is not None
-                            for c in ("year", "month", "day")
-                        ):
-                            resolved_args[f"{pfx}{stem}date"] = aligned.isoformat()
-
-                    def _realign_nested_lunar_dict(
-                        ref_key: str,
-                        item_dict: dict[str, object],
-                        item_fields: Mapping[str, object],
-                    ) -> dict[str, object]:
-                        if ref_key not in lunar_base_dates:
-                            return item_dict
-                        base_solar, base_tz = lunar_base_dates[ref_key]
-                        orig_prof = request.subjects.get(ref_key)
-                        eff_tz = _resolve_lunar_eff_tz(
-                            item_dict,
-                            tz_field="birth_timezone",
-                            place_field="birth_place",
-                            fields_set=item_fields,
-                            fallback_tz=base_tz,
-                        )
-                        has_clock = (
-                            "birth_hour" in item_fields
-                            or "birth_timezone" in item_fields
-                            or "birth_time" in item_fields
-                        )
-                        if has_clock:
-                            align_data = _inject_inherited_second(
-                                item_dict,
-                                orig_prof=orig_prof,
-                                sec_field="birth_second",
-                                time_field="birth_time",
-                                fields_set=item_fields,
-                            )
-                            aligned = align_overseas_lunar_from_mapping(
-                                base_solar,
-                                eff_tz,
-                                align_data,
-                                prefix="",
-                                stem="birth_",
-                                tz_field="birth_timezone",
-                            )
-                        else:
-                            aligned = base_solar
-                        updated = dict(item_dict)
-                        if "birth_year" in updated:
-                            updated["birth_year"] = aligned.year
-                        if "birth_month" in updated:
-                            updated["birth_month"] = aligned.month
-                        if "birth_day" in updated:
-                            updated["birth_day"] = aligned.day
-                        if "birth_date" in updated:
-                            updated["birth_date"] = aligned.isoformat()
-                        return updated
-
-                    if (
-                        policy.subject_mode == "subject_list"
-                        and policy.list_field
-                        and policy.list_field in model_fields
-                        and policy.list_field not in piped
-                        and isinstance(resolved_args.get(policy.list_field), list)
-                    ):
-                        list_keys = (
-                            list(call.subjects)
-                            if call.subjects is not None
-                            else ([call.subject] if call.subject is not None else [])
-                        )
-                        raw_items = cast(list[object], resolved_args[policy.list_field])
-                        if len(list_keys) == len(raw_items):
-                            item_model = _unwrap_list_item_model(
-                                model_fields[policy.list_field].annotation
-                            )
-                            item_fields = (
-                                item_model.model_fields
-                                if item_model is not None
-                                else {}
-                            )
-                            resolved_args[policy.list_field] = [
-                                (
-                                    _realign_nested_lunar_dict(
-                                        ref_key, item, item_fields
-                                    )
-                                    if isinstance(item, dict)
-                                    else item
-                                )
-                                for ref_key, item in zip(list_keys, raw_items)
-                            ]
-
-                    if (
-                        call.subjects is not None
-                        and len(call.subjects) == 2
-                        and policy.partner_field
-                        and policy.partner_field in model_fields
-                        and policy.partner_field not in piped
-                        and isinstance(resolved_args.get(policy.partner_field), dict)
-                    ):
-                        partner_model = unwrap_optional(
-                            model_fields[policy.partner_field].annotation
-                        )
-                        partner_fields = (
-                            partner_model.model_fields
-                            if hasattr(partner_model, "model_fields")
-                            else {}
-                        )
-                        resolved_args[policy.partner_field] = (
-                            _realign_nested_lunar_dict(
-                                call.subjects[1],
-                                cast(
-                                    dict[str, object],
-                                    resolved_args[policy.partner_field],
-                                ),
-                                partner_fields,
-                            )
-                        )
-                call_input: Mapping[str, object] | BaseModel = resolved_args
-                use_business_cache: BusinessCache | None = business_cache
-                if lunar_explicit_p1 or lunar_explicit_p2:
-                    from fatebridge.application.execution import (
-                        detect_unsupported_birth_time_controls,
-                    )
-
-                    unsupported = detect_unsupported_birth_time_controls(
-                        spec.request_model, spec.name, resolved_args
-                    )
-                    if unsupported is not None:
-                        raise unsupported
-                    req_model_inst = spec.request_model.model_validate(resolved_args)
-                    if lunar_explicit_p1 and hasattr(
-                        req_model_inst, "_birth_lunar_explicit"
-                    ):
-                        setattr(req_model_inst, "_birth_lunar_explicit", True)
-                    if lunar_explicit_p2 and hasattr(
-                        req_model_inst, "_person2_lunar_explicit"
-                    ):
-                        setattr(req_model_inst, "_person2_lunar_explicit", True)
-                    call_input = req_model_inst
-                    use_business_cache = None
-                norm_call_as_of = ExecutionOptions.aware_timestamp(call_as_of)
             except Exception as exc:  # noqa: BLE001 - isolate per-call failures
                 failed += 1
                 executed[call_id] = (False, None)
@@ -1403,31 +1510,10 @@ def execute_batch(
                     break
                 continue
 
-            raw_meta = outcome.payload.get("run_metadata")
             if (
                 not emit_as_of
                 and uses_shared
-                and (
-                    outcome.read_clock
-                    or (
-                        isinstance(raw_meta, Mapping)
-                        and (receipt_read_clock(raw_meta) or "as_of" in raw_meta)
-                    )
-                    or (
-                        call.include
-                        and any(
-                            i
-                            in {
-                                "*",
-                                AUDIT_VIEW_NAME,
-                                "run_metadata",
-                                "run_metadata.*",
-                                "run_metadata.as_of",
-                            }
-                            for i in call.include
-                        )
-                    )
-                )
+                and _should_emit_batch_as_of(call, outcome.payload, outcome.read_clock)
             ):
                 emit_as_of = True
 

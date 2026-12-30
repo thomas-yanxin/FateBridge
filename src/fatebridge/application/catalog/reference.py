@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fatebridge.application.bindings import bind_kwargs, request_model_ref, service_ref
+from fatebridge.application.catalog._meta import catalog_meta_fields
 from fatebridge.application.tool_spec import ToolSpec
 
 calculate_place_lookup = service_ref("fatebridge.utils.places", "lookup_place")
@@ -18,27 +19,13 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.reference", "PlaceLookupOutput"
         ),
-        summary="查询内置地名坐标、时区与行政层级，同名地名返回消歧候选。",
-        operation_label_zh="地名坐标查询",
+        summary=catalog_meta_fields("place_lookup")[0],
+        operation_label_zh=catalog_meta_fields("place_lookup")[1],
         tradition="reference",
         epistemic_class="reference_lookup",
         intent=("reference",),
         input_modes=("reference_lookup",),
-        keywords=(
-            "地名查询",
-            "经纬度",
-            "时区",
-            "坐标",
-            "行政区划",
-            "真太阳时",
-            "离线地名",
-            "place",
-            "location",
-            "timezone",
-            "coordinates",
-            "lookup",
-            "reference",
-        ),
+        keywords=catalog_meta_fields("place_lookup")[2],
         rest_path="/api/places/lookup",
     ),
 ]

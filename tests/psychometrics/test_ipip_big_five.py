@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 import fatebridge.api as api_module
 import fatebridge.mcp_server as mcp_module
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run as cli_run
 from fatebridge.core.psychometrics.ipip_big_five import (
     DOMAIN_ORDER,
@@ -25,7 +26,6 @@ from fatebridge.core.psychometrics.ipip_big_five import (
     score_ipip_big_five,
 )
 from fatebridge.core.requests.psychometrics import IpipBigFiveRequest
-from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import (
     call_calculation,
     describe_capability,

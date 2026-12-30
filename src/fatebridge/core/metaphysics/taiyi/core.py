@@ -6,14 +6,14 @@ from collections.abc import Mapping
 from functools import lru_cache
 from itertools import combinations
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import TypeAdapter
 from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.core.metaphysics.common import chinese_numeral
 from fatebridge.utils.birth_input import canonical_gender
-from fatebridge.utils.data import EARTHLY_BRANCHES
+from fatebridge.utils.data import EARTHLY_BRANCHES, load_package_json
 
 BRANCHES = tuple(EARTHLY_BRANCHES)
 RING = "子丑艮寅卯辰巽巳午未坤申酉戌乾亥"
@@ -85,94 +85,20 @@ class _YinVariant(TypedDict):
     source: str
 
 
+_TAIYI_VOL3_TABLES = cast(
+    dict[str, list[dict[str, object]]],
+    load_package_json("reference", "taiyi_vol3_tables.json"),
+)
 VOL3_PRINTED_TABLE_OVERRIDES: dict[tuple[bool, int], _TaiyiTableOverride] = {
-    (False, 39): {"main_count": 25},
-    (False, 50): {"main_count": 6},
-    (True, 11): {"guest_count": 36},
-    (True, 15): {"guest_count": 29},
-    (True, 25): {"main_count": 21},
-    (True, 26): {"main_count": 31},
-    (True, 27): {"main_count": 39},
-    (True, 37): {"shiji": "午", "guest_count": 25},
-    (True, 43): {"shiji": "坤", "guest_count": 38},
-    (True, 44): {"shiji": "酉", "guest_count": 31},
-    (True, 46): {"guest_count": 2},
-    (True, 70): {"main_count": 22},
+    (bool(row["is_yin"]), int(cast(int, row["ju"]))): cast(
+        _TaiyiTableOverride,
+        {k: v for k, v in row.items() if k not in ("is_yin", "ju")},
+    )
+    for row in _TAIYI_VOL3_TABLES["overrides"]
 }
 
-YIN_37_43_44_VARIANTS: tuple[_YinVariant, ...] = (
-    {
-        "ju": 37,
-        "profile": "jinjing_vol2_rotation_v1",
-        "shiji": "坤",
-        "shiji_literal": "大武",
-        "guest_count": 25,
-        "source": "《太乙金镜式经》卷二通则（同1599年米泽本《武经总要》）",
-    },
-    {
-        "ju": 37,
-        "profile": "jinjing_vol3_table_v1",
-        "shiji": "午",
-        "shiji_literal": "大威",
-        "guest_count": 27,
-        "source": "《太乙金镜式经》（四库全书本）卷三阴遁第37局始击「大威」（午），客算依卷二重算27",
-    },
-    {
-        "ju": 37,
-        "profile": "jinjing_vol3_table_literal_v1",
-        "shiji": "午",
-        "shiji_literal": "大威",
-        "guest_count": 25,
-        "source": "《太乙金镜式经》（四库全书本）卷三阴遁第37局原表字面「大威」（午）及客算25",
-    },
-    {
-        "ju": 43,
-        "profile": "jinjing_vol2_rotation_v1",
-        "shiji": "巳",
-        "shiji_literal": "大神",
-        "guest_count": 1,
-        "source": "《太乙金镜式经》卷二通则（同1599年米泽本《武经总要》）",
-    },
-    {
-        "ju": 43,
-        "profile": "jinjing_vol3_table_v1",
-        "shiji": "坤",
-        "shiji_literal": "大武",
-        "guest_count": 38,
-        "source": "《太乙金镜式经》（四库全书本）卷三阴遁第43局「大武」（坤）及客算38",
-    },
-    {
-        "ju": 43,
-        "profile": "jinjing_vol3_table_literal_v1",
-        "shiji": "坤",
-        "shiji_literal": "大武",
-        "guest_count": 38,
-        "source": "《太乙金镜式经》（四库全书本）卷三阴遁第43局「大武」（坤）及客算38",
-    },
-    {
-        "ju": 44,
-        "profile": "jinjing_vol2_rotation_v1",
-        "shiji": "坤",
-        "shiji_literal": "大武",
-        "guest_count": 38,
-        "source": "《太乙金镜式经》卷二通则（同1599年米泽本《武经总要》）",
-    },
-    {
-        "ju": 44,
-        "profile": "jinjing_vol3_table_v1",
-        "shiji": "酉",
-        "shiji_literal": "太蔟",
-        "guest_count": 31,
-        "source": "《太乙金镜式经》（四库全书本）卷三阴遁第44局「太蔟」（酉）及客算31",
-    },
-    {
-        "ju": 44,
-        "profile": "jinjing_vol3_table_literal_v1",
-        "shiji": "酉",
-        "shiji_literal": "太蔟",
-        "guest_count": 31,
-        "source": "《太乙金镜式经》（四库全书本）卷三阴遁第44局「太蔟」（酉）及客算31",
-    },
+YIN_37_43_44_VARIANTS: tuple[_YinVariant, ...] = tuple(
+    cast(list[_YinVariant], _TAIYI_VOL3_TABLES["yin_37_43_44_variants"])
 )
 SHIJI_EDITION_WITNESSES = {
     (row["ju"], row["profile"]): row for row in YIN_37_43_44_VARIANTS
@@ -791,6 +717,28 @@ def _general_values(core: TaiyiCoreSnapshot) -> tuple[tuple[str, str, int], ...]
     )
 
 
+def _pattern_fact(field: str, value: str | int) -> PatternBasis:
+    return {
+        "field": (
+            field
+            if field in {"taiyi_palace", "wenchang_palace"}
+            else "core_board." + field
+        ),
+        "value": value,
+    }
+
+
+def _pattern_raw_values(core: TaiyiCoreSnapshot) -> dict[str, str | int]:
+    raw_values: dict[str, str | int] = {
+        "taiyi_palace": core["taiyi_palace"],
+        "wenchang_palace": core["wenchang_palace"],
+        "shiji": core["shiji"],
+    }
+    for field, _, num in _general_values(core):
+        raw_values[field] = num
+    return raw_values
+
+
 def principal_enclosures(core: TaiyiCoreSnapshot) -> list[TaiyiPattern]:
     ring = [PALACES[n] for n in PALACE_ORDER]
     taiyi = core["taiyi_palace"]
@@ -799,25 +747,12 @@ def principal_enclosures(core: TaiyiCoreSnapshot) -> list[TaiyiPattern]:
     targets: dict[str, tuple[str, str]] = {
         "wenchang_palace": ("文昌", core["wenchang_palace"]),
         "shiji": ("始击", core["shiji"]),
+        **{field: (label, PALACES[num]) for field, label, num in general_vals},
     }
-    raw_values: dict[str, str | int] = {
-        "taiyi_palace": taiyi,
-        "wenchang_palace": core["wenchang_palace"],
-        "shiji": core["shiji"],
-    }
-    for field, label, num in general_vals:
-        targets[field] = (label, PALACES[num])
-        raw_values[field] = num
+    raw_values = _pattern_raw_values(core)
 
     def fact(field: str) -> PatternBasis:
-        return {
-            "field": (
-                field
-                if field in {"taiyi_palace", "wenchang_palace"}
-                else "core_board." + field
-            ),
-            "value": raw_values[field],
-        }
+        return _pattern_fact(field, raw_values[field])
 
     patterns: list[TaiyiPattern] = []
     for field, label, num in general_vals:
@@ -916,31 +851,14 @@ def structural_patterns(core: TaiyiCoreSnapshot) -> list[TaiyiPattern]:
     taiyi = core["taiyi_palace"]
     center = RING.index(taiyi)
     opposite = RING[(center + 8) % 16]
-    positions = {"wenchang_palace": core["wenchang_palace"], "shiji": core["shiji"]}
-    labels = {
-        "wenchang_palace": "文昌",
-        "shiji": "始击",
-        **GENERAL_FIELDS,
-    }
-    raw_values: dict[str, str | int] = {
-        "taiyi_palace": taiyi,
+    positions = {
         "wenchang_palace": core["wenchang_palace"],
         "shiji": core["shiji"],
+        **{field: PALACES[num] for field, _, num in _general_values(core)},
     }
-    for field, _, num in _general_values(core):
-        positions[field] = PALACES[num]
-        raw_values[field] = num
+    labels = {"wenchang_palace": "文昌", "shiji": "始击", **GENERAL_FIELDS}
+    raw_values = _pattern_raw_values(core)
     result: list[TaiyiPattern] = []
-
-    def fact(field: str) -> PatternBasis:
-        return {
-            "field": (
-                field
-                if field in {"wenchang_palace", "taiyi_palace"}
-                else "core_board." + field
-            ),
-            "value": raw_values[field],
-        }
 
     def add(
         name: str,
@@ -955,7 +873,10 @@ def structural_patterns(core: TaiyiCoreSnapshot) -> list[TaiyiPattern]:
                 "name": name,
                 "subject": labels[subject],
                 "variant": variant or name,
-                "basis": [fact(subject), fact(other)],
+                "basis": [
+                    _pattern_fact(subject, raw_values[subject]),
+                    _pattern_fact(other, raw_values[other]),
+                ],
                 "traditional_meaning": meaning,
             }
         )
@@ -1250,8 +1171,82 @@ def determinate_calculation(board: TaiyiBoard, mode: str) -> DeterminateCalculat
     }
 
 
+_MODE_GATE_META: dict[str, tuple[str, str]] = {
+    "year": ("year", "wang_annual_240"),
+    "fate": ("year", "wang_annual_240"),
+    "month": ("solar_month", "wang_month_240"),
+    "day": ("day", "wang_day_240"),
+    "hour": ("double_hour", "wang_hour_240"),
+    "minute": ("quarter_hour", "wang_minute_240"),
+}
+
+
+def _gate_ruleset(ruleset_id: str, classical_author: str) -> dict[str, object]:
+    return {
+        "id": ruleset_id,
+        "version": "2.0.0",
+        "author": "FateBridge contributors",
+        "classical_author": classical_author,
+        "sector_rule_id": "jinjing_four_cardinals_four_corners_v1",
+        "classical_conformance": "implemented",
+        "classical_acceptance_passed": True,
+    }
+
+
+def _build_old_open_summary(
+    old_frames: dict[str, GateFrame],
+) -> dict[str, OldOpenSummaryEntry]:
+    summary: dict[str, OldOpenSummaryEntry] = {}
+    for key, frame in old_frames.items():
+        entry: OldOpenSummaryEntry = {
+            "status": frame["status"],
+            "anchor_number": frame["anchor_number"],
+            "anchor_palace": frame["anchor_palace"],
+            "anchor_source_path": frame["anchor_source_path"],
+            "anchor_source_value": frame["anchor_source_value"],
+            "source_path": "taiyi.gates.old_open_frames." + key,
+        }
+        if "duty_gate" in frame:
+            entry["duty_gate"] = frame["duty_gate"]
+        if "reason" in frame:
+            entry["reason"] = frame["reason"]
+        if "three_gates" in frame:
+            entry["three_gates"] = frame["three_gates"]
+        summary[key] = entry
+    return summary
+
+
+def _finalize_gate_board(
+    board: TaiyiBoard,
+    core: TaiyiCoreBoard,
+    *,
+    mode: str,
+    selected_profile: str,
+    counter: GateCycle,
+    moving: GateFrame,
+    old_frames: dict[str, GateFrame],
+    dingmu_frame: GateFrame | dict[str, object],
+    ruleset: dict[str, object],
+    selected_check: ThreeGatesCheck,
+) -> None:
+    board["gates"] = {
+        "status": "computed",
+        "reason": None,
+        "calculation_mode": mode,
+        "selected_profile": selected_profile,
+        "counter": counter,
+        "moving_frame": moving,
+        "old_open_frames": old_frames,
+        "old_open_summary": _build_old_open_summary(old_frames) if old_frames else {},
+        "dingmu_comparison_frame": dingmu_frame,
+        "ruleset": ruleset,
+    }
+    board["condition_assessment"]["three_gates"] = selected_check
+    update_conjunction(board["condition_assessment"], core)
+
+
 def attach_gate_board(board: TaiyiBoard, mode: str, year: int | None = None) -> None:
-    if mode not in {"year", "month", "day", "hour", "minute", "fate"}:
+    if mode not in _MODE_GATE_META:
         raise ValueError("太乙八门仅接受year/month/day/hour/minute/fate计法")
     core = board["core_board"]
     determinate = determinate_calculation(board, mode)
@@ -1277,7 +1272,6 @@ def attach_gate_board(board: TaiyiBoard, mode: str, year: int | None = None) -> 
     is_key_hour = (
         mode == "hour" and rules.get("hour_profile") == "key_hour_winter_jiazi_v1"
     )
-
     entities: list[GateEntity] = [
         {
             "label": "太乙",
@@ -1290,6 +1284,14 @@ def attach_gate_board(board: TaiyiBoard, mode: str, year: int | None = None) -> 
             "position": board["wenchang_palace"],
         },
     ]
+
+    def dingmu_frame(duty_gate: str) -> GateFrame:
+        return gate_frame(
+            SECTORS[determinate["marker"]],
+            duty_gate,
+            "taiyi.core_board.dingmu",
+            determinate["marker"],
+        )
 
     if is_key_month or is_key_day or is_key_hour:
         key_profile = (
@@ -1309,35 +1311,21 @@ def attach_gate_board(board: TaiyiBoard, mode: str, year: int | None = None) -> 
             counter = (key_day_gate_cycle if is_key_day else key_hour_gate_cycle)(
                 core["accumulation"], board.get("rotation") == "逆布"
             )
-        moving = gate_frame(
-            SECTORS[determinate["marker"]],
-            counter["duty_gate"],
-            "taiyi.core_board.dingmu",
-            determinate["marker"],
+        moving = dingmu_frame(counter["duty_gate"])
+        _finalize_gate_board(
+            board,
+            core,
+            mode=mode,
+            selected_profile=key_profile,
+            counter=counter,
+            moving=moving,
+            old_frames={},
+            dingmu_frame={},
+            ruleset=_gate_ruleset(key_profile, "太乙金钥匙续集"),
+            selected_check=check_three_gates(
+                moving, entities, "taiyi.gates.moving_frame"
+            ),
         )
-        selected_check = check_three_gates(moving, entities, "taiyi.gates.moving_frame")
-        board["gates"] = {
-            "status": "computed",
-            "reason": None,
-            "calculation_mode": mode,
-            "selected_profile": key_profile,
-            "counter": counter,
-            "moving_frame": moving,
-            "old_open_frames": {},
-            "old_open_summary": {},
-            "dingmu_comparison_frame": {},
-            "ruleset": {
-                "id": key_profile,
-                "version": "2.0.0",
-                "author": "FateBridge contributors",
-                "classical_author": "太乙金钥匙续集",
-                "sector_rule_id": "jinjing_four_cardinals_four_corners_v1",
-                "classical_conformance": "implemented",
-                "classical_acceptance_passed": True,
-            },
-        }
-        board["condition_assessment"]["three_gates"] = selected_check
-        update_conjunction(board["condition_assessment"], core)
         return
 
     gate_accum = (
@@ -1345,20 +1333,12 @@ def attach_gate_board(board: TaiyiBoard, mode: str, year: int | None = None) -> 
         if mode in {"year", "fate"} and year is not None
         else core["accumulation"]
     )
-    unit_map = {
-        "year": "year",
-        "fate": "year",
-        "month": "solar_month",
-        "day": "day",
-        "hour": "double_hour",
-        "minute": "quarter_hour",
-    }
+    cycle_unit, profile_id = _MODE_GATE_META[mode]
     counter = gate_cycle(gate_accum)
-    counter["cycle_unit"] = unit_map[mode]
+    counter["cycle_unit"] = cycle_unit
     moving = gate_frame(
         core["taiyi_number"], counter["duty_gate"], "taiyi.core_board.taiyi_number"
     )
-    selected_check = check_three_gates(moving, entities, "taiyi.gates.moving_frame")
     old_frames: dict[str, GateFrame] = {}
     if mode in {"year", "fate"}:
         guest_targets: list[GateEntity] = [
@@ -1380,60 +1360,18 @@ def attach_gate_board(board: TaiyiBoard, mode: str, year: int | None = None) -> 
                 frame, targets, "taiyi.gates.old_open_frames." + key
             )
             old_frames[key] = frame
-
-    profile_map = {
-        "year": "wang_annual_240",
-        "fate": "wang_annual_240",
-        "month": "wang_month_240",
-        "day": "wang_day_240",
-        "hour": "wang_hour_240",
-        "minute": "wang_minute_240",
-    }
-    old_open_summary: dict[str, OldOpenSummaryEntry] = {}
-    if old_frames:
-        for key, frame in old_frames.items():
-            summary_entry: OldOpenSummaryEntry = {
-                "status": frame["status"],
-                "anchor_number": frame["anchor_number"],
-                "anchor_palace": frame["anchor_palace"],
-                "anchor_source_path": frame["anchor_source_path"],
-                "anchor_source_value": frame["anchor_source_value"],
-                "source_path": "taiyi.gates.old_open_frames." + key,
-            }
-            if "duty_gate" in frame:
-                summary_entry["duty_gate"] = frame["duty_gate"]
-            if "reason" in frame:
-                summary_entry["reason"] = frame["reason"]
-            if "three_gates" in frame:
-                summary_entry["three_gates"] = frame["three_gates"]
-            old_open_summary[key] = summary_entry
-    board["gates"] = {
-        "status": "computed",
-        "reason": None,
-        "calculation_mode": mode,
-        "selected_profile": profile_map[mode],
-        "counter": counter,
-        "moving_frame": moving,
-        "old_open_frames": old_frames,
-        "old_open_summary": old_open_summary,
-        "dingmu_comparison_frame": gate_frame(
-            SECTORS[determinate["marker"]],
-            counter["duty_gate"],
-            "taiyi.core_board.dingmu",
-            determinate["marker"],
-        ),
-        "ruleset": {
-            "id": "jinjing_wang_gates_240_v2",
-            "version": "2.0.0",
-            "author": "FateBridge contributors",
-            "classical_author": "唐·王希明",
-            "sector_rule_id": "jinjing_four_cardinals_four_corners_v1",
-            "classical_conformance": "implemented",
-            "classical_acceptance_passed": True,
-        },
-    }
-    board["condition_assessment"]["three_gates"] = selected_check
-    update_conjunction(board["condition_assessment"], core)
+    _finalize_gate_board(
+        board,
+        core,
+        mode=mode,
+        selected_profile=profile_id,
+        counter=counter,
+        moving=moving,
+        old_frames=old_frames,
+        dingmu_frame=dingmu_frame(counter["duty_gate"]),
+        ruleset=_gate_ruleset("jinjing_wang_gates_240_v2", "唐·王希明"),
+        selected_check=check_three_gates(moving, entities, "taiyi.gates.moving_frame"),
+    )
 
 
 COUNTER_UNITS = {
@@ -1924,27 +1862,24 @@ def noble_source_assessment(
 ) -> NobleSourceAssessment:
     """Compare the run's Liuren noble start with 金镜当时贵人 tables."""
     catalog = _dangshi_catalog()
-    if day_stem not in tuple("甲乙丙丁戊己庚辛壬癸"):
+
+    def _unassessed(reason: str) -> NobleSourceAssessment:
         return {
             "status": "not_assessed",
             "ruleset_id": catalog["id"],
             "ruleset_version": catalog["version"],
             "taiyi_mode": taiyi_mode,
             "comparisons": [],
-            "reason": "日干无效",
+            "reason": reason,
         }
+
+    if day_stem not in tuple("甲乙丙丁戊己庚辛壬癸"):
+        return _unassessed("日干无效")
     meta = liuren.get("meta")
     is_day = meta.get("is_diurnal") if isinstance(meta, Mapping) else None
     guiren_order = liuren.get("guiren_order")
     if type(is_day) is not bool or not isinstance(guiren_order, str):
-        return {
-            "status": "not_assessed",
-            "ruleset_id": catalog["id"],
-            "ruleset_version": catalog["version"],
-            "taiyi_mode": taiyi_mode,
-            "comparisons": [],
-            "reason": "缺少同盘贵人昼夜与起位信息",
-        }
+        return _unassessed("缺少同盘贵人昼夜与起位信息")
     start = meta.get("guiren_start_branch") if isinstance(meta, Mapping) else None
     if start not in tuple(BRANCHES):
         twelve_board = liuren.get("twelve_board")
@@ -1954,14 +1889,7 @@ def noble_source_assessment(
                     start = row.get("sky_branch")
                     break
     if not isinstance(start, str) or start not in tuple(BRANCHES):
-        return {
-            "status": "not_assessed",
-            "ruleset_id": catalog["id"],
-            "ruleset_version": catalog["version"],
-            "taiyi_mode": taiyi_mode,
-            "comparisons": [],
-            "reason": "未能定位贵人起位",
-        }
+        return _unassessed("未能定位贵人起位")
     comparisons: list[NobleComparison] = []
     for table in catalog["tables"]:
         noble_row = next(r for r in table["rows"] if r["stem"] == day_stem)

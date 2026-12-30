@@ -10,6 +10,126 @@ from fatebridge.core.contracts.base import AuditOutput, OpenJsonValue, PartialOu
 from fatebridge.core.contracts.common import C04UT1Evidence
 
 
+class _StatusScope(PartialOutput):
+    status: str | None = None
+    scope: str | None = None
+
+
+class _StatusReason(PartialOutput):
+    status: str | None = None
+    reason: str | None = None
+
+
+class _AuthorRuleset(PartialOutput):
+    author: str | None = None
+    ruleset_id: str | None = None
+
+
+class _MethodScope(PartialOutput):
+    method_id: str | None = None
+    scope: str | None = None
+
+
+class _MethodSource(PartialOutput):
+    method_id: str | None = None
+    source_url: str | None = None
+
+
+class _ScopeSourceUrl(PartialOutput):
+    scope: str | None = None
+    source_url: str | None = None
+
+
+class _JulianDayPair(PartialOutput):
+    julian_day_tt: float | None = None
+    julian_day_ut1: float | None = None
+
+
+class _SourceFileWindow(PartialOutput):
+    slot: int | None = None
+    filename: str | None = None
+    start_jd_tt: float | None = None
+    end_jd_tt: float | None = None
+
+
+class _FactorPairIds(PartialOutput):
+    id_a: str | None = None
+    id_b: str | None = None
+
+
+class _FactorQuadIds(_FactorPairIds):
+    id_c: str | None = None
+    id_d: str | None = None
+
+
+class _ContactEquationBase(_FactorPairIds):
+    rule_id: str | None = None
+    equation: str | None = None
+    orb: float | None = None
+    signed_orb: float | None = None
+    contains_hypothetical: bool | None = None
+
+
+class _DialContactCounts(PartialOutput):
+    three_factor_returned_count: int | None = None
+    three_factor_total_count: int | None = None
+    four_factor_returned_count: int | None = None
+    four_factor_total_count: int | None = None
+
+
+class _SampleTiming(PartialOutput):
+    offset_seconds: float | None = None
+    recorded_utc: str | None = None
+    effective_utc: str | None = None
+    julian_day_tt: float | None = None
+
+
+class _KeyYearSampleBase(PartialOutput):
+    angle_definition: dict[str, OpenJsonValue] | None = None
+    status: str | None = None
+    reason_code: str | None = None
+    key_years: float | None = None
+    supported_key_years: list[float] | None = None
+    sun_observation_indices: list[int] | None = None
+    progressed_julian_day_tt: float | None = None
+
+
+class _SensitivityCore(PartialOutput):
+    status: str | None = None
+    uncertainty_minutes: float | None = None
+    continuous_interval_proven: bool | None = None
+    sample_count: int | None = None
+
+
+class _MixedStatusCounts(PartialOutput):
+    all_group_status_counts: dict[str, int] | None = None
+    unlisted_no_observed_hit_counts: dict[str, int] | None = None
+
+
+class _VersionedAnalysis(_StatusReason):
+    ruleset_id: str | None = None
+    version: str | None = None
+    sources: list[GeometrySource] | None = None
+    limitations: list[str] | None = None
+
+
+class _AuthoredAnalysis(_VersionedAnalysis, _AuthorRuleset):
+    pass
+
+
+class _TextConformantAnalysis(_AuthoredAnalysis):
+    original_text_conformance: str | None = None
+
+
+class _GeometryFactorBase(PartialOutput):
+    coordinate_basis: str | None = None
+    angle_definition: dict[str, OpenJsonValue] | None = None
+    id: str | None = None
+    longitude: float | None = None
+    kind: str | None = None
+    model: str | None = None
+
+
 class GeometrySource(PartialOutput):
     id: str | None = None
     author: str | None = None
@@ -24,25 +144,44 @@ class ReferenceAngleGeometry(PartialOutput):
     physical_reference_geometry_resolved: bool | None = None
 
 
-class MidpointFactor(PartialOutput):
-    coordinate_basis: str | None = None
-    angle_definition: dict[str, OpenJsonValue] | None = None
+class MidpointFactor(_GeometryFactorBase):
     native_return_flags: int | None = None
-    id: str | None = None
-    longitude: float | None = None
-    kind: str | None = None
-    model: str | None = None
     element_name: str | None = None
 
 
-class MeridianFactorPosition(PartialOutput):
+class _FileModelStatus(PartialOutput):
+    model: str | None = None
+    status: str | None = None
+    file_ids: list[str] | None = None
+
+
+class _EquatorialCoords(PartialOutput):
+    right_ascension: float | None = None
+    declination: float | None = None
+
+
+class _DayMeridianCoordsBase(PartialOutput):
+    natal_upper_meridian_longitude: float | None = None
+    natal_lower_meridian_longitude: float | None = None
+    solar_arc_midheaven_longitude: float | None = None
+    upper_meridian_longitude: float | None = None
+    lower_meridian_longitude: float | None = None
+
+
+class _PatternSampleStats(PartialOutput):
+    present_sample_count: int | None = None
+    absent_sample_count: int | None = None
+    condition_by_sample: list[bool | None] | None = None
+    minimum_sampled_direct_orb_degrees: float | None = None
+    maximum_sampled_direct_orb_degrees: float | None = None
+
+
+class MeridianFactorPosition(_EquatorialCoords):
     id: str | None = None
     kind: str | None = None
     model: str | None = None
     status: str | None = None
-    right_ascension: float | None = None
     right_ascension_raw_degrees: float | None = None
-    declination: float | None = None
     equatorial_horizontal_norm: float | None = None
     input_tropical_longitude: float | None = None
     input_ecliptic_latitude: float | None = None
@@ -55,9 +194,7 @@ class MeridianFactorPosition(PartialOutput):
     latitude_changes_house: bool | None = None
 
 
-class MidpointAxis(ReferenceAngleGeometry):
-    id_a: str | None = None
-    id_b: str | None = None
+class MidpointAxis(ReferenceAngleGeometry, _FactorPairIds):
     axis_longitude: float | None = None
     opposite_longitude: float | None = None
     antipodal_inputs: bool | None = None
@@ -85,43 +222,23 @@ class SensitivePoint(ReferenceAngleGeometry):
     rule_id: str | None = None
 
 
-class SymmetryContact(ReferenceAngleGeometry):
+class SymmetryContact(ReferenceAngleGeometry, _ContactEquationBase, _FactorQuadIds):
     point: str | None = None
-    id_a: str | None = None
-    id_b: str | None = None
-    id_c: str | None = None
-    id_d: str | None = None
-    equation: str | None = None
-    orb: float | None = None
-    signed_orb: float | None = None
     axis_offset_degrees: int | float | None = None
-    rule_id: str | None = None
-    contains_hypothetical: bool | None = None
     sensitive_point: SensitivePoint | None = None
 
 
-class TwoFactorContact(ReferenceAngleGeometry):
-    id_a: str | None = None
-    id_b: str | None = None
-    equation: str | None = None
-    orb: float | None = None
-    signed_orb: float | None = None
+class TwoFactorContact(ReferenceAngleGeometry, _ContactEquationBase):
     factor_offset_degrees: int | float | None = None
     aspect_degrees: int | float | None = None
     separation_degrees: float | None = None
-    rule_id: str | None = None
-    contains_hypothetical: bool | None = None
 
 
-class MidpointDial(PartialOutput):
+class MidpointDial(_DialContactCounts):
     period_degrees: int | float | None = None
     two_factor_contacts: list[TwoFactorContact] | None = None
     three_factor_contacts: list[SymmetryContact] | None = None
-    three_factor_returned_count: int | None = None
-    three_factor_total_count: int | None = None
     four_factor_contacts: list[SymmetryContact] | None = None
-    four_factor_returned_count: int | None = None
-    four_factor_total_count: int | None = None
 
 
 class PhysicalEphemerisFile(PartialOutput):
@@ -148,15 +265,12 @@ class PhysicalEphemerisFile(PartialOutput):
     matches_packaged_filename_and_bytes: bool | None = None
 
 
-class PhysicalFactorSource(PartialOutput):
-    model: str | None = None
-    status: str | None = None
-    file_ids: list[str] | None = None
+class PhysicalFactorSource(_FileModelStatus):
+    pass
 
 
-class EphemerisTimeScalePolicy(PartialOutput):
+class EphemerisTimeScalePolicy(_StatusScope, _ScopeSourceUrl):
     policy_id: str | None = None
-    status: str | None = None
     native_version: str | None = None
     binding_version: str | None = None
     native_api_time_scale: str | None = None
@@ -164,9 +278,7 @@ class EphemerisTimeScalePolicy(PartialOutput):
     tt_tdb_conversion_applied: bool | None = None
     source_documented_maximum_difference_seconds: float | None = None
     source_function: str | None = None
-    source_url: str | None = None
     native_source_url: str | None = None
-    scope: str | None = None
 
 
 class PhysicalEphemerisSource(AuditOutput):
@@ -186,7 +298,7 @@ class ReferenceAngleModel(PartialOutput):
     used_reference_outputs: list[str] | None = None
 
 
-class MidpointProfile(PartialOutput):
+class MidpointProfile(_JulianDayPair):
     reference_angle_model: ReferenceAngleModel | None = None
     angle_definition: dict[str, OpenJsonValue] | None = None
     ephemeris_model_scope: str | None = None
@@ -205,8 +317,6 @@ class MidpointProfile(PartialOutput):
     seven_planet_view: str | None = None
     sensitive_point_policy: str | None = None
     ephemeris_models: list[str] | None = None
-    julian_day_tt: float | None = None
-    julian_day_ut1: float | None = None
     julian_day_utc: float | None = None
     time_scale_method: str | None = None
     future_leap_seconds_assumed_unchanged: bool | None = None
@@ -239,11 +349,7 @@ class SolarEphemerisReference(PartialOutput):
     coefficient_profile: str | None = None
 
 
-class CompressedFileWindow(PartialOutput):
-    slot: int | None = None
-    filename: str | None = None
-    start_jd_tt: float | None = None
-    end_jd_tt: float | None = None
+class CompressedFileWindow(_SourceFileWindow):
     de_number: int | None = None
 
 
@@ -262,7 +368,7 @@ class CompressedEndpointRecord(PartialOutput):
     physical_instant_shifted: bool | None = None
 
 
-class CompressedEndpointPolicy(PartialOutput):
+class CompressedEndpointPolicy(_ScopeSourceUrl):
     policy_id: str | None = None
     trigger: str | None = None
     input_instant_shifted: bool | None = None
@@ -274,8 +380,6 @@ class CompressedEndpointPolicy(PartialOutput):
     native_states_changed_so_far: int | None = None
     records: list[CompressedEndpointRecord] | None = None
     unrecorded_calls_at_record_limit: int | None = None
-    source_url: str | None = None
-    scope: str | None = None
 
 
 class NativeCoordinateContext(CompressedEndpointRecord):
@@ -295,10 +399,8 @@ class NativeExecutionContext(PartialOutput):
     compressed_file_endpoint_policy: CompressedEndpointPolicy | None = None
 
 
-class SolarPositionBody(PartialOutput):
-    status: str | None = None
+class SolarPositionBody(_StatusReason):
     unbent_ray_domain: str | None = None
-    reason: str | None = None
     coordinate_backends: dict[str, str] | None = None
     impact_solar_radius_fraction: float | None = None
     target_distance_au: float | None = None
@@ -314,13 +416,11 @@ class SolarModelRegularity(PartialOutput):
     scope: str | None = None
 
 
-class ApparentPositionPolicy(PartialOutput):
-    method_id: str | None = None
+class ApparentPositionPolicy(_MethodScope, _MethodSource, _ScopeSourceUrl):
     epoch_jd_tt: float | None = None
     native_version: str | None = None
     binding_version: str | None = None
     solar_deflection_model: str | None = None
-    source_url: str | None = None
     source_section: str | None = None
     native_source_url: str | None = None
     native_model_solar_radius_au: float | None = None
@@ -331,7 +431,6 @@ class ApparentPositionPolicy(PartialOutput):
     excluded_factors: dict[str, str] | None = None
     source_contexts: dict[str, PhysicalFactorSource] | None = None
     displayed_native_positions_changed: bool | None = None
-    scope: str | None = None
 
 
 class LongtermPhaseAlignment(PartialOutput):
@@ -359,7 +458,7 @@ class TerrestrialOrientation(PartialOutput):
     vertical_scope: str | None = None
 
 
-class EarthRotationPolicy(PartialOutput):
+class EarthRotationPolicy(_ScopeSourceUrl):
     tt_argument_policy: str | None = None
     ut1_reference: C04UT1Evidence | None = None
     terrestrial_orientation: TerrestrialOrientation | None = None
@@ -382,64 +481,40 @@ class EarthRotationPolicy(PartialOutput):
     other_astronomical_models: str | None = None
     geographic_longitude_policy: str | None = None
     native_event_api_scope: str | None = None
-    scope: str | None = None
     measured_eop_applied: bool | None = None
     precision_scope: str | None = None
-    source_url: str | None = None
     origin_source_url: str | None = None
     frame_source_url: str | None = None
     native_frame_source_url: str | None = None
 
 
-class DirectedFactor(PartialOutput):
-    coordinate_basis: str | None = None
-    angle_definition: dict[str, OpenJsonValue] | None = None
-    id: str | None = None
-    longitude: float | None = None
+class DirectedFactor(_GeometryFactorBase):
     natal_longitude: float | None = None
-    kind: str | None = None
     natal_model: str | None = None
-    model: str | None = None
 
 
-class DirectionContact(PartialOutput):
-    rule_id: str | None = None
-    equation: str | None = None
-    orb: float | None = None
-    signed_orb: float | None = None
-    contains_hypothetical: bool | None = None
+class DirectionContact(_ContactEquationBase, _FactorQuadIds):
     zero_arc_identity: bool | None = None
     point: str | None = None
     point_layer: str | None = None
     axis_layer: str | None = None
-    id_a: str | None = None
-    id_b: str | None = None
-    id_c: str | None = None
-    id_d: str | None = None
     layer_a: str | None = None
     layer_b: str | None = None
     layer_c: str | None = None
     layer_d: str | None = None
 
 
-class DirectionDial(PartialOutput):
+class DirectionDial(_DialContactCounts):
     period_degrees: int | None = None
     two_factor_contacts: list[DirectionContact] | None = None
     three_factor_contacts: list[DirectionContact] | None = None
-    three_factor_returned_count: int | None = None
-    three_factor_total_count: int | None = None
     four_factor_contacts: list[DirectionContact] | None = None
-    four_factor_returned_count: int | None = None
-    four_factor_total_count: int | None = None
 
 
-class SunObservation(PartialOutput):
+class SunObservation(_FileModelStatus):
     index: int | None = None
     julian_day_tt: float | None = None
     longitude: float | None = None
-    model: str | None = None
-    status: str | None = None
-    file_ids: list[str] | None = None
 
 
 class SunEphemerisBatch(AuditOutput):
@@ -462,10 +537,7 @@ class PrintedTimeOperation(PartialOutput):
     arithmetic_matches_print: bool | None = None
 
 
-class ProgressionKeySourceComparison(PartialOutput):
-    status: str | None = None
-    ruleset_id: str | None = None
-    author: str | None = None
+class ProgressionKeySourceComparison(_StatusScope, _AuthorRuleset):
     version: str | None = None
     selected_key_id: str | None = None
     selected_key_from_compared_source: bool | None = None
@@ -477,7 +549,6 @@ class ProgressionKeySourceComparison(PartialOutput):
     inconsistent_operation_ids: list[str] | None = None
     clock_label_status: str | None = None
     residuals_applied_as_corrections: bool | None = None
-    scope: str | None = None
 
 
 class SolarArcProfile(PartialOutput):
@@ -531,17 +602,12 @@ class PhysicalSampleTiming(PartialOutput):
     effective_label_status: str | None = None
 
 
-class TimeSample(PartialOutput):
+class TimeSample(_KeyYearSampleBase, _SampleTiming, _JulianDayPair):
     physical_timing: PhysicalSampleTiming | None = None
     source_reference_geometry_resolved: bool | None = None
     source_reference_angle_basis: dict[str, str] | None = None
     backend_convention: PatternBackendSample | None = None
     reference_angle_model: ReferenceAngleModel | None = None
-    angle_definition: dict[str, OpenJsonValue] | None = None
-    status: str | None = None
-    reason_code: str | None = None
-    key_years: float | None = None
-    supported_key_years: list[float] | None = None
     meridian_house_cusps: list[float] | None = None
     meridian_armc: float | None = None
     meridian_obliquity: float | None = None
@@ -552,39 +618,26 @@ class TimeSample(PartialOutput):
     meridian_angle_julian_day_tt: float | None = None
     meridian_ayanamsa_degrees: float | None = None
     meridian_factor_positions: list[MeridianFactorPosition] | None = None
-    sun_observation_indices: list[int] | None = None
     sun_ephemeris_models: list[str] | None = None
     physical_source_index: int | None = None
-    offset_seconds: float | None = None
-    recorded_utc: str | None = None
-    effective_utc: str | None = None
-    julian_day_tt: float | None = None
-    julian_day_ut1: float | None = None
     time_scale_method: str | None = None
     future_leap_seconds_assumed_unchanged: bool | None = None
     factor_longitudes: dict[str, float] | None = None
-    progressed_julian_day_tt: float | None = None
     solar_arc_degrees: float | None = None
     directed_midheaven_longitude: float | None = None
     source_direct_orb_degrees: float | None = None
     source_condition_met: bool | None = None
 
 
-class PatternBackendSummary(PartialOutput):
+class PatternBackendSummary(_PatternSampleStats):
     evaluable_sample_count: int | None = None
-    present_sample_count: int | None = None
-    absent_sample_count: int | None = None
-    condition_by_sample: list[bool | None] | None = None
-    minimum_sampled_direct_orb_degrees: float | None = None
-    maximum_sampled_direct_orb_degrees: float | None = None
     scope: str | None = None
 
 
-class PatternSensitivity(PartialOutput):
+class PatternSensitivity(_PatternSampleStats):
     resolved_condition_sample_count: int | None = None
     unresolved_reference_sample_count: int | None = None
     unresolved_reference_sample_indices: list[int] | None = None
-    condition_by_sample: list[bool | None] | None = None
     backend_convention: PatternBackendSummary | None = None
     computed_sample_count: int | None = None
     unavailable_sample_count: int | None = None
@@ -593,10 +646,6 @@ class PatternSensitivity(PartialOutput):
     basis_expression: str | None = None
     maximum_direct_orb_degrees: float | None = None
     sampled_status: str | None = None
-    present_sample_count: int | None = None
-    absent_sample_count: int | None = None
-    minimum_sampled_direct_orb_degrees: float | None = None
-    maximum_sampled_direct_orb_degrees: float | None = None
 
 
 class SectorSensitivity(PartialOutput):
@@ -609,24 +658,14 @@ class SectorSensitivity(PartialOutput):
     sector_by_sample: list[int | None] | None = None
 
 
-class SpecialtyTimeSensitivity(PartialOutput):
+class _ClockedSensitivity(_SensitivityCore, _StatusScope):
     recorded_physical_grid: RecordedPhysicalGrid | None = None
     unresolved_reference_sample_count: int | None = None
     computed_sample_count: int | None = None
     unavailable_sample_count: int | None = None
     sample_scope_policy: str | None = None
-    ephemeris_model_scope: str | None = None
-    ruleset_id: str | None = None
-    author: str | None = None
-    status: str | None = None
-    reason: str | None = None
-    uncertainty_minutes: float | None = None
-    scope: str | None = None
-    continuous_interval_proven: bool | None = None
-    sample_count: int | None = None
     maximum_recorded_sample_gap_seconds: float | None = None
     represented_radius_seconds: float | None = None
-    datetime_resolution: str | None = None
     recorded_interval_start_utc: str | None = None
     recorded_interval_end_utc: str | None = None
     clock_policy: str | None = None
@@ -634,13 +673,18 @@ class SpecialtyTimeSensitivity(PartialOutput):
     recorded_interval_start_clock: str | None = None
     recorded_interval_end_clock: str | None = None
     requested_clock_radius_seconds: float | None = None
+    factor_spans: dict[str, FactorSpan] | None = None
+
+
+class SpecialtyTimeSensitivity(_ClockedSensitivity, _StatusReason, _AuthorRuleset):
+    ephemeris_model_scope: str | None = None
+    datetime_resolution: str | None = None
     zodiac: str | None = None
     ephemeris_models: list[str] | None = None
     physical_ephemeris_sources: list[PhysicalEphemerisSource] | None = None
     physical_ephemeris_models_consistent: bool | None = None
     factor_scope: str | None = None
     factor_count: int | None = None
-    factor_spans: dict[str, FactorSpan] | None = None
     samples: list[TimeSample] | None = None
     limitations: list[str] | None = None
     source_pattern: PatternSensitivity | None = None
@@ -655,15 +699,13 @@ class SourceTableCorner(PartialOutput):
     weight_fraction: list[int] | None = None
 
 
-class SourceTableProbe(PartialOutput):
-    status: str | None = None
+class SourceTableProbe(_StatusScope):
     ruleset_id: str | None = None
     day_offset_fraction: list[int] | None = None
     age_years_fraction: list[int] | None = None
     corners: list[SourceTableCorner] | None = None
     arcminutes: float | None = None
     arcminutes_fraction: list[int] | None = None
-    scope: str | None = None
 
 
 class SourceTableRow(PartialOutput):
@@ -706,10 +748,8 @@ class SourceTableWorkedExample(PartialOutput):
     source_rounding_policy_fully_specified: bool | None = None
 
 
-class Witte1925SourceTable(PartialOutput):
+class Witte1925SourceTable(_AuthorRuleset):
     status: str | None = None
-    ruleset_id: str | None = None
-    author: str | None = None
     version: str | None = None
     computed_for_current_chart: bool | None = None
     source: GeometrySource | None = None
@@ -720,20 +760,11 @@ class Witte1925SourceTable(PartialOutput):
     limitations: list[str] | None = None
 
 
-class MixedPairContact(ReferenceAngleGeometry):
-    rule_id: str | None = None
-    id_a: str | None = None
-    id_b: str | None = None
-    id_c: str | None = None
-    id_d: str | None = None
-    equation: str | None = None
-    signed_orb: float | None = None
-    orb: float | None = None
+class MixedPairContact(ReferenceAngleGeometry, _ContactEquationBase, _FactorQuadIds):
     midpoint_arc_coefficient: float | None = None
     arc_invariant: bool | None = None
     factor_layer_assignments: list[dict[str, str]] | None = None
     represented_layer_assignment_count: int | None = None
-    contains_hypothetical: bool | None = None
     zero_arc_groups_coincide: bool | None = None
 
 
@@ -761,12 +792,8 @@ class MixedPairProfile(PartialOutput):
     birth_time_contact_sensitivity: str | None = None
 
 
-class MixedSensitivitySample(PartialOutput):
+class MixedSensitivitySample(_SampleTiming):
     sample_index: int | None = None
-    offset_seconds: float | None = None
-    recorded_utc: str | None = None
-    effective_utc: str | None = None
-    julian_day_tt: float | None = None
     factor_longitudes: dict[str, float] | None = None
     solar_arc_status: str | None = None
     solar_arc_degrees: float | None = None
@@ -776,11 +803,7 @@ class MixedSensitivitySample(PartialOutput):
     solar_sample_reference: str | None = None
 
 
-class MixedSensitivityContact(PartialOutput):
-    id_a: str | None = None
-    id_b: str | None = None
-    id_c: str | None = None
-    id_d: str | None = None
+class MixedSensitivityContact(_FactorQuadIds):
     midpoint_arc_coefficient: float | None = None
     arc_invariant: bool | None = None
     arc_required_for_relative_condition: bool | None = None
@@ -798,30 +821,21 @@ class MixedSensitivityContact(PartialOutput):
     maximum_known_sampled_orb_degrees: float | None = None
 
 
-class MixedSensitivitySummary(PartialOutput):
+class MixedSensitivitySummary(_MixedStatusCounts):
     evaluated_relation_groups: int | None = None
     listed_observed_or_nominal_contact_groups: int | None = None
-    all_group_status_counts: dict[str, int] | None = None
-    unlisted_no_observed_hit_counts: dict[str, int] | None = None
 
 
-class MixedSensitivityDial(PartialOutput):
+class MixedSensitivityDial(_MixedStatusCounts):
     period_degrees: int | None = None
     contacts: list[MixedSensitivityContact] | None = None
-    all_group_status_counts: dict[str, int] | None = None
-    unlisted_no_observed_hit_counts: dict[str, int] | None = None
 
 
-class MixedPairSensitivity(PartialOutput):
+class MixedPairSensitivity(_SensitivityCore, _StatusScope):
     ruleset_id: str | None = None
-    status: str | None = None
-    uncertainty_minutes: float | None = None
-    continuous_interval_proven: bool | None = None
     summary: dict[str, MixedSensitivitySummary] | None = None
-    sample_count: int | None = None
     computed_arc_sample_count: int | None = None
     unavailable_arc_sample_count: int | None = None
-    scope: str | None = None
     nominal_sample_index: int | None = None
     nominal_unresolved_reference_names: list[str] | None = None
     exact_lattice_denominator_power: int | None = None
@@ -832,40 +846,24 @@ class MixedPairSensitivity(PartialOutput):
     interval: dict[str, OpenJsonValue] | None = None
 
 
-class MixedPairGeometry(PartialOutput):
-    status: str | None = None
-    reason: str | None = None
-    ruleset_id: str | None = None
-    author: str | None = None
-    version: str | None = None
+class MixedPairGeometry(_AuthoredAnalysis):
     profile: MixedPairProfile | None = None
     dials: dict[str, MixedPairDial] | None = None
     contact_counts: dict[str, dict[str, int]] | None = None
     unique_relation_groups_across_dials: int | None = None
     birth_time_sensitivity: MixedPairSensitivity | None = None
-    sources: list[GeometrySource] | None = None
-    limitations: list[str] | None = None
 
 
-class DayMeridianBackendCoordinates(PartialOutput):
-    natal_upper_meridian_longitude: float | None = None
-    natal_lower_meridian_longitude: float | None = None
-    solar_arc_midheaven_longitude: float | None = None
-    upper_meridian_longitude: float | None = None
-    lower_meridian_longitude: float | None = None
+class DayMeridianBackendCoordinates(_DayMeridianCoordsBase):
+    pass
 
 
-class DayMeridianCoordinates(ReferenceAngleGeometry):
+class DayMeridianCoordinates(ReferenceAngleGeometry, _DayMeridianCoordsBase):
     backend_convention: DayMeridianBackendCoordinates | None = None
-    natal_upper_meridian_longitude: float | None = None
-    natal_lower_meridian_longitude: float | None = None
     natal_tropical_sun: float | None = None
     target_tropical_sun: float | None = None
     solar_arc_degrees: float | None = None
-    solar_arc_midheaven_longitude: float | None = None
     transit_sun_displacement_degrees: float | None = None
-    upper_meridian_longitude: float | None = None
-    lower_meridian_longitude: float | None = None
 
 
 class DayMeridianProfile(DayMeridianCoordinates):
@@ -883,54 +881,22 @@ class DayMeridianProfile(DayMeridianCoordinates):
     meridians_are_observations: bool | None = None
 
 
-class DayMeridianSample(DayMeridianCoordinates):
-    angle_definition: dict[str, OpenJsonValue] | None = None
-    julian_day_tt: float | None = None
-    progressed_julian_day_tt: float | None = None
-    sun_observation_indices: list[int] | None = None
-    status: str | None = None
-    reason_code: str | None = None
-    key_years: float | None = None
-    supported_key_years: list[float] | None = None
-    offset_seconds: float | None = None
-    recorded_utc: str | None = None
-    effective_utc: str | None = None
+class DayMeridianSample(DayMeridianCoordinates, _KeyYearSampleBase, _SampleTiming):
+    pass
 
 
-class DayMeridianSensitivity(PartialOutput):
-    recorded_physical_grid: RecordedPhysicalGrid | None = None
+class DayMeridianSensitivity(_ClockedSensitivity):
     resolved_reference_sample_count: int | None = None
-    unresolved_reference_sample_count: int | None = None
     unresolved_reference_sample_indices: list[int] | None = None
-    computed_sample_count: int | None = None
-    unavailable_sample_count: int | None = None
-    sample_scope_policy: str | None = None
     factor_spans_scope: str | None = None
-    status: str | None = None
-    uncertainty_minutes: float | None = None
-    continuous_interval_proven: bool | None = None
-    scope: str | None = None
-    recorded_interval_start_utc: str | None = None
-    recorded_interval_end_utc: str | None = None
-    maximum_recorded_sample_gap_seconds: float | None = None
-    represented_radius_seconds: float | None = None
-    clock_policy: str | None = None
-    input_clock_basis: str | None = None
-    recorded_interval_start_clock: str | None = None
-    recorded_interval_end_clock: str | None = None
-    requested_clock_radius_seconds: float | None = None
-    sample_count: int | None = None
-    factor_spans: dict[str, FactorSpan] | None = None
     samples: list[DayMeridianSample] | None = None
 
 
-class DayMeridianSourceComparison(PartialOutput):
-    status: str | None = None
+class DayMeridianSourceComparison(_StatusScope):
     selected_construction: str | None = None
     compared_construction: str | None = None
     compared_source_id: str | None = None
     computed_for_current_chart: bool | None = None
-    scope: str | None = None
     explanation: str | None = None
     historical_example_difference_arcminutes: int | None = None
     separate_printed_sensitive_point_residual_arcminutes: int | None = None
@@ -938,36 +904,21 @@ class DayMeridianSourceComparison(PartialOutput):
     original_variants_fully_reconciled: bool | None = None
 
 
-class DayMeridianInputCoherence(PartialOutput):
-    status: str | None = None
+class DayMeridianInputCoherence(_StatusScope):
     birth_julian_day_tt: float | None = None
     target_julian_day_tt: float | None = None
     sample_count: int | None = None
     nominal_sample_index: int | None = None
-    scope: str | None = None
 
 
-class DayMeridianAnalysis(PartialOutput):
+class DayMeridianAnalysis(_TextConformantAnalysis):
     input_coherence: DayMeridianInputCoherence | None = None
-    status: str | None = None
-    reason: str | None = None
-    ruleset_id: str | None = None
-    author: str | None = None
-    version: str | None = None
     profile: DayMeridianProfile | None = None
     birth_time_sensitivity: DayMeridianSensitivity | None = None
-    sources: list[GeometrySource] | None = None
     source_comparison: DayMeridianSourceComparison | None = None
-    limitations: list[str] | None = None
-    original_text_conformance: str | None = None
 
 
-class SolarArcAnalysis(PartialOutput):
-    status: str | None = None
-    reason: str | None = None
-    ruleset_id: str | None = None
-    version: str | None = None
-    author: str | None = None
+class SolarArcAnalysis(_TextConformantAnalysis):
     profile: SolarArcProfile | None = None
     directed_factors: list[DirectedFactor] | None = None
     dials: dict[str, DirectionDial] | None = None
@@ -976,9 +927,6 @@ class SolarArcAnalysis(PartialOutput):
     birth_time_sensitivity: SpecialtyTimeSensitivity | None = None
     daily_meridian: DayMeridianAnalysis | None = None
     original_table_1925: Witte1925SourceTable | None = None
-    sources: list[GeometrySource] | None = None
-    limitations: list[str] | None = None
-    original_text_conformance: str | None = None
 
 
 class MeridianHouseCusp(PartialOutput):
@@ -1030,22 +978,15 @@ class MeridianFactorStability(PartialOutput):
     sampled_status: str | None = None
 
 
-class MeridianHouseSensitivity(PartialOutput):
+class MeridianHouseSensitivity(_SensitivityCore):
     recorded_physical_grid: RecordedPhysicalGrid | None = None
-    status: str | None = None
-    uncertainty_minutes: float | None = None
-    continuous_interval_proven: bool | None = None
     sample_reference: str | None = None
-    sample_count: int | None = None
     maximum_recorded_sample_gap_seconds: float | None = None
     cusp_spans: list[MeridianCuspSpan] | None = None
     factor_placement_summary: list[MeridianFactorStability] | None = None
 
 
-class MeridianFactorPlacement(PartialOutput):
-    status: str | None = None
-    ruleset_id: str | None = None
-    author: str | None = None
+class MeridianFactorPlacement(_StatusScope, _AuthorRuleset):
     version: str | None = None
     factor_count: int | None = None
     physical_factor_count: int | None = None
@@ -1060,23 +1001,14 @@ class MeridianFactorPlacement(PartialOutput):
     pole_horizontal_norm_threshold: float | None = None
     reference_points_included: bool | None = None
     source_example_reconciliation: str | None = None
-    scope: str | None = None
     sources: list[GeometrySource] | None = None
 
 
-class MeridianHouseAnalysis(PartialOutput):
-    status: str | None = None
-    reason: str | None = None
-    ruleset_id: str | None = None
-    author: str | None = None
-    version: str | None = None
+class MeridianHouseAnalysis(_TextConformantAnalysis):
     profile: MeridianHouseProfile | None = None
     cusps: list[MeridianHouseCusp] | None = None
     factor_placement: MeridianFactorPlacement | None = None
     birth_time_sensitivity: MeridianHouseSensitivity | None = None
-    sources: list[GeometrySource] | None = None
-    limitations: list[str] | None = None
-    original_text_conformance: str | None = None
 
 
 class ComparativePointSystem(PartialOutput):
@@ -1122,12 +1054,8 @@ class ComparativeProfile(PartialOutput):
     coordinates_are_new_observations: bool | None = None
 
 
-class ComparativeSample(PartialOutput):
+class ComparativeSample(_SampleTiming):
     sample_index: int | None = None
-    offset_seconds: float | None = None
-    recorded_utc: str | None = None
-    effective_utc: str | None = None
-    julian_day_tt: float | None = None
     factor_longitudes: dict[str, float] | None = None
     angle_definition: dict[str, OpenJsonValue] | None = None
     frame_summary: dict[str, ComparativeFrameSummary] | None = None
@@ -1159,40 +1087,23 @@ class ComparativeSensitivitySummary(PartialOutput):
     all_confirmed_samples_retained: bool | None = None
 
 
-class ComparativeSensitivity(PartialOutput):
-    status: str | None = None
-    uncertainty_minutes: float | None = None
-    sample_count: int | None = None
+class ComparativeSensitivity(_SensitivityCore, _StatusScope):
     nominal_sample_index: int | None = None
-    continuous_interval_proven: bool | None = None
     summary: ComparativeSensitivitySummary | None = None
     point_spans: dict[str, dict[str, ComparativePointSpan]] | None = None
     samples: list[ComparativeSample] | None = None
     interval: dict[str, OpenJsonValue] | None = None
-    scope: str | None = None
 
 
-class ComparativeGeometry(PartialOutput):
-    status: str | None = None
-    reason: str | None = None
-    ruleset_id: str | None = None
-    author: str | None = None
-    version: str | None = None
+class ComparativeGeometry(_TextConformantAnalysis):
     profile: ComparativeProfile | None = None
     radix_systems: dict[str, ComparativePointSystem] | None = None
     frames: dict[str, ComparativeFrame] | None = None
     frame_summary: dict[str, ComparativeFrameSummary] | None = None
     birth_time_sensitivity: ComparativeSensitivity | None = None
-    sources: list[GeometrySource] | None = None
-    original_text_conformance: str | None = None
-    limitations: list[str] | None = None
 
 
-class MidpointAnalysis(PartialOutput):
-    status: str | None = None
-    reason: str | None = None
-    ruleset_id: str | None = None
-    version: str | None = None
+class MidpointAnalysis(_VersionedAnalysis):
     profile: MidpointProfile | None = None
     factors: list[MidpointFactor] | None = None
     midpoint_axes: list[MidpointAxis] | None = None
@@ -1204,18 +1115,14 @@ class MidpointAnalysis(PartialOutput):
     meridian_houses: MeridianHouseAnalysis | None = None
     comparative_geometry: ComparativeGeometry | None = None
     reading_guide: dict[str, str] | None = None
-    sources: list[GeometrySource] | None = None
-    limitations: list[str] | None = None
     original_text_conformance: str | None = None
 
 
-class SectorProfile(PartialOutput):
+class SectorProfile(_AuthorRuleset):
     status: str | None = None
     backend_convention_anchor_longitude: float | None = None
     backend_convention_sectors: list[dict[str, OpenJsonValue]] | None = None
     angle_definition: dict[str, OpenJsonValue] | None = None
-    ruleset_id: str | None = None
-    author: str | None = None
     version: str | None = None
     anchor: str | None = None
     anchor_longitude: float | None = None

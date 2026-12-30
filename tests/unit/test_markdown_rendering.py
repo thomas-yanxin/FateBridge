@@ -14,7 +14,7 @@ from fatebridge.application.rendering import (
 )
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.primitives import render_epistemic_banner
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.application.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import MCP_CASES, REST_POST_CASES
 
 

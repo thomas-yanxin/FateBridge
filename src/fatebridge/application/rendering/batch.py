@@ -5,7 +5,18 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from fatebridge.application.rendering.context import RenderContext
+from fatebridge.application.rendering.primitives import (
+    is_real_number,
+    render_kv_bullets,
+)
 from fatebridge.application.rendering.vocab import GENDER_ZH, tr_tool
+
+
+def _fmt_date_hm(data: Mapping[str, object], prefix: str) -> str:
+    dt = f"{data.get(f'{prefix}_year')}-{data.get(f'{prefix}_month')}-{data.get(f'{prefix}_day')}"
+    if data.get(f"{prefix}_hour") is not None:
+        dt += f" {data.get(f'{prefix}_hour')}:{int(str(data.get(f'{prefix}_minute') or 0)):02d}"
+    return dt
 
 
 def _resolve_refs(
@@ -85,25 +96,22 @@ def _extract_common_header(
             if not isinstance(prof, Mapping):
                 continue
             g = GENDER_ZH.get(str(prof.get("gender") or ""), "")
-            dt = f"{prof.get('birth_year')}-{prof.get('birth_month')}-{prof.get('birth_day')}"
-            if prof.get("birth_hour") is not None:
-                dt += f" {prof.get('birth_hour')}:{int(str(prof.get('birth_minute') or 0)):02d}"
+            dt = _fmt_date_hm(prof, "birth")
             place = str(prof.get("birth_place") or "")
             tz = str(prof.get("birth_timezone") or "")
-            bits = [x for x in (g, f"出生 {dt}", place, tz) if x]
-            lines.append(f"- 命主 {sid}: " + " | ".join(bits))
+            lines.extend(
+                render_kv_bullets(
+                    [g, f"出生 {dt}", place, tz], prefix=f"- 命主 {sid}: "
+                )
+            )
     elif pi is not None:
         g = GENDER_ZH.get(str(pi.get("gender") or ""), "")
         place = str(pi.get("birth_place") or "")
         tz = str(pi.get("birth_timezone") or "")
         ta = pi.get("time_adjustment")
-        lon_str = ""
         lon_val = ta.get("longitude") if isinstance(ta, Mapping) else None
-        birth_lon = pi.get("birth_longitude")
-        if isinstance(lon_val, (int, float)) and not isinstance(lon_val, bool):
-            lon_str = f" {float(lon_val):.2f}°E"
-        elif isinstance(birth_lon, (int, float)) and not isinstance(birth_lon, bool):
-            lon_str = f" {float(birth_lon):.2f}°E"
+        raw_lon = lon_val if is_real_number(lon_val) else pi.get("birth_longitude")
+        lon_str = f" {float(raw_lon):.2f}°E" if is_real_number(raw_lon) else ""
         prefix = "命主: "
         if isinstance(subjects, Mapping) and len(subjects) == 1:
             only_id = next(iter(subjects.keys()))
@@ -146,14 +154,10 @@ def _extract_common_header(
         lunar_parts.append(f"分析时刻 {ad}")
         hoisted_keys.add("analysis_context")
     elif isinstance(context, Mapping) and context.get("analysis_year"):
-        ad = f"{context.get('analysis_year')}-{context.get('analysis_month')}-{context.get('analysis_day')}"
-        if context.get("analysis_hour") is not None:
-            ad += f" {context.get('analysis_hour')}:{int(str(context.get('analysis_minute') or 0)):02d}"
-        lunar_parts.append(f"分析时刻 {ad}")
+        lunar_parts.append(f"分析时刻 {_fmt_date_hm(context, 'analysis')}")
     if isinstance(batch_payload, Mapping) and batch_payload.get("as_of"):
         lunar_parts.append(f"时钟基准 {batch_payload['as_of']}")
-    if lunar_parts:
-        lines.append("- " + " | ".join(lunar_parts))
+    lines.extend(render_kv_bullets(lunar_parts))
 
     if not lines:
         return [], frozenset(), None

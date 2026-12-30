@@ -373,6 +373,46 @@ def _resolve_planetary_hour(
     }
 
 
+def _resolve_classical_obliquity(
+    julian_day: float | UT1Instant | None,
+    julian_day_tt: float | TTInstant | None,
+) -> float | None:
+    if runtime.swe is None:
+        frame_tt = julian_day_tt
+        if frame_tt is None and julian_day is not None:
+            frame_tt = fallback_julian_day_tt(julian_day, None)
+        if frame_tt is not None:
+            return analytic_ecliptic_frame(frame_tt).true_obliquity
+        return None
+    if julian_day is None and julian_day_tt is None:
+        return None
+    try:
+        angles, flag = (
+            fast_swe_call(
+                "calc",
+                TTInstant.from_value(julian_day_tt).as_float(),
+                runtime.swe.ECL_NUT,
+            )
+            if julian_day_tt is not None
+            else fast_swe_call(
+                "calc_ut",
+                (
+                    julian_day.as_float()
+                    if isinstance(julian_day, UT1Instant)
+                    else julian_day
+                ),
+                runtime.swe.ECL_NUT,
+            )
+        )
+        if flag >= 0:
+            return float(angles[0])
+    except EphemerisSourceError:
+        raise
+    except runtime.native_ephemeris_errors() as error:
+        runtime._log_swe_runtime_failure("ECL_NUT(obliquity)", error)
+    return None
+
+
 def _build_classical_layer(
     planets: list[dict[str, Any]],
     houses: list[dict[str, Any]],
@@ -389,38 +429,7 @@ def _build_classical_layer(
 ) -> dict[str, Any]:
     """Build planetary conditions, almutens, lots, syzygy and temperament."""
     states = states or {}
-    obliquity = None
-    if runtime.swe is None:
-        frame_tt = julian_day_tt
-        if frame_tt is None and julian_day is not None:
-            frame_tt = fallback_julian_day_tt(julian_day, None)
-        if frame_tt is not None:
-            obliquity = analytic_ecliptic_frame(frame_tt).true_obliquity
-    elif julian_day is not None or julian_day_tt is not None:
-        try:
-            angles, flag = (
-                fast_swe_call(
-                    "calc",
-                    TTInstant.from_value(julian_day_tt).as_float(),
-                    runtime.swe.ECL_NUT,
-                )
-                if julian_day_tt is not None
-                else fast_swe_call(
-                    "calc_ut",
-                    (
-                        julian_day.as_float()
-                        if isinstance(julian_day, UT1Instant)
-                        else julian_day
-                    ),
-                    runtime.swe.ECL_NUT,
-                )
-            )
-            if flag >= 0:
-                obliquity = float(angles[0])
-        except EphemerisSourceError:
-            raise
-        except runtime.native_ephemeris_errors() as error:
-            runtime._log_swe_runtime_failure("ECL_NUT(obliquity)", error)
+    obliquity = _resolve_classical_obliquity(julian_day, julian_day_tt)
     is_day = chart_sect == "day"
     sun = next((item for item in planets if item["id"] == "sun"), None)
     sun_longitude = sun["longitude"] if sun else None

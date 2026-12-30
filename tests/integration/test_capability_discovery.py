@@ -20,9 +20,9 @@ from fatebridge.application.description import (
     describe_spec,
     summarize_spec,
 )
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import cached_mcp_app, discover_capabilities, rest
 

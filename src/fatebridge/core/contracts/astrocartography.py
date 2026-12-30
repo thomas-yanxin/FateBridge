@@ -22,6 +22,27 @@ from fatebridge.core.receipt_models import RunMetadata
 AcgAngleName = Literal["mc", "ic", "asc", "dsc"]
 
 
+class _ParanPairBase(PartialOutput):
+    body_a: str | None = None
+    angle_a: AcgAngleName | None = None
+    body_b: str | None = None
+    angle_b: AcgAngleName | None = None
+    crossing_type: Literal["meridian_horizon", "horizon_horizon"] | None = None
+
+
+class _SiteSummaryBase(PartialOutput):
+    canonical_name: str | None = None
+    timezone: str | None = None
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    min_angular_orb_deg: float | None = Field(default=None, ge=0, le=180)
+    min_distance_km: float | None = Field(default=None, ge=0)
+    line_hits: list[SiteLineHit] | None = None
+    active_parans: list[SiteActiveParan] | None = None
+    local_space: list[LocalSpaceDirection] | None = None
+    relocated_angles: RelocatedAngles | None = None
+
+
 class AcgCurvePoint(PartialOutput):
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -53,26 +74,16 @@ class PlanetaryAcgLines(PartialOutput):
     line_samples: AcgLineSamples | None = None
 
 
-class AcgParan(PartialOutput):
-    body_a: str | None = None
-    angle_a: AcgAngleName | None = None
-    body_b: str | None = None
-    angle_b: AcgAngleName | None = None
+class AcgParan(_ParanPairBase):
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
-    crossing_type: Literal["meridian_horizon", "horizon_horizon"] | None = None
 
 
-class SiteActiveParan(PartialOutput):
-    body_a: str | None = None
-    angle_a: AcgAngleName | None = None
-    body_b: str | None = None
-    angle_b: AcgAngleName | None = None
+class SiteActiveParan(_ParanPairBase):
     paran_latitude: float | None = Field(default=None, ge=-90, le=90)
     crossing_longitude: float | None = Field(default=None, ge=-180, le=180)
     latitude_orb_deg: float | None = Field(default=None, ge=0, le=180)
     crossing_distance_km: float | None = Field(default=None, ge=0)
-    crossing_type: Literal["meridian_horizon", "horizon_horizon"] | None = None
 
 
 class SiteAngleAspectHit(PartialOutput):
@@ -142,46 +153,26 @@ class RelocatedPlanetPlacement(PartialOutput):
     sign: str | None = None
     sign_zh: str | None = None
     degree_in_sign: float | None = Field(default=None, ge=0, lt=30)
-    house: int | None = Field(default=None, ge=1, le=12)
-    ecliptic_house_position: float | None = Field(default=None, ge=1, lt=13)
+    house: Annotated[int | None, Field(ge=1, le=12)] = None
+    ecliptic_house_position: Annotated[float | None, Field(ge=1, lt=13)] = None
 
 
-class RelocatedSiteEvaluation(PartialOutput):
+class RelocatedSiteEvaluation(_SiteSummaryBase):
     label: str | None = None
     query: str | None = None
-    canonical_name: str | None = None
     source: Literal["birth_location", "target_place", "target_coordinate"] | None = None
-    timezone: str | None = None
-    latitude: float | None = Field(default=None, ge=-90, le=90)
-    longitude: float | None = Field(default=None, ge=-180, le=180)
-    min_angular_orb_deg: float | None = Field(default=None, ge=0, le=180)
-    min_distance_km: float | None = Field(default=None, ge=0)
-    line_hits: list[SiteLineHit] | None = None
-    active_parans: list[SiteActiveParan] | None = None
     angle_aspect_hits: list[SiteAngleAspectHit] | None = None
     body_line_proximities: list[BodyLineProximity] | None = None
-    local_space: list[LocalSpaceDirection] | None = None
-    relocated_angles: RelocatedAngles | None = None
     relocated_houses: list[ChartHouse] | None = None
     relocated_planets: list[RelocatedPlanetPlacement] | None = None
 
 
-class MatchedCity(PartialOutput):
+class MatchedCity(_SiteSummaryBase):
     id: str | None = None
-    canonical_name: str | None = None
     full_name: str | None = None
     country: str | None = None
     continent: str | None = None
-    timezone: str | None = None
-    latitude: float | None = Field(default=None, ge=-90, le=90)
-    longitude: float | None = Field(default=None, ge=-180, le=180)
     population: int | None = None
-    min_angular_orb_deg: float | None = Field(default=None, ge=0, le=180)
-    min_distance_km: float | None = Field(default=None, ge=0)
-    line_hits: list[SiteLineHit] | None = None
-    active_parans: list[SiteActiveParan] | None = None
-    local_space: list[LocalSpaceDirection] | None = None
-    relocated_angles: RelocatedAngles | None = None
 
 
 class AstrocartographyProfile(PartialOutput):
@@ -195,10 +186,10 @@ class AstrocartographyProfile(PartialOutput):
     high_latitude_fallback: str | None = None
     orb_degrees: float | None = Field(default=None, gt=0, le=10)
     paran_latitude_orb_deg: float | None = Field(default=None, gt=0, le=10)
-    max_cities: int | None = Field(default=None, ge=1, le=100)
+    max_cities: Annotated[int | None, Field(ge=1, le=100)] = None
     country: str | None = None
     continent: str | None = None
-    body_count: int | None = Field(default=None, ge=1)
+    body_count: Annotated[int | None, Field(ge=1)] = None
     included_bodies: list[str] | None = None
     unavailable_bodies: list[str] | None = None
     gast_degrees: float | None = audit_field(ge=0, lt=360)

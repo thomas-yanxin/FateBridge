@@ -899,8 +899,8 @@ def test_failure_seed_and_delivery_error_metadata_hygiene(
     """Failed responses hide telemetry unless audit/* is requested, while preserving replay seeds/warnings."""
     from fatebridge.application import run_metadata
     from fatebridge.application.execution import execute_with_receipt, run_tool
+    from fatebridge.application.tool_catalog import get_spec
     from fatebridge.core.receipt_models import RECEIPT_TELEMETRY_KEYS, RunMetadata
-    from fatebridge.services.tool_catalog import get_spec
 
     liuyao_fail_args: dict[str, Any] = {
         "method": "coin",

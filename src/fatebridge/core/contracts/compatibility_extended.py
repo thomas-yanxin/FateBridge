@@ -17,6 +17,45 @@ from fatebridge.core.contracts.epistemic import PsychometricCoverageOutput
 from fatebridge.core.contracts.psychometrics import ResponseDiagnosticsOutput
 from fatebridge.core.receipt_models import RunMetadata
 
+_JsonMap = dict[str, JsonValue] | None
+_PersonKey = Literal["person1", "person2"]
+_FStatus = Annotated[Literal["complete", "partial"] | None, FULL_FACT]
+_ManglikUnavailable = Literal[
+    "unavailable_unknown_birth_time",
+    "unavailable_birth_time_window",
+    "unavailable_missing_coordinates",
+    "unavailable_unresolved_ascendant",
+]
+_VedicCoverageMode = Literal[
+    "timed",
+    "birth_time_window",
+    "untimed_lunar_invariant",
+    "untimed_lunar_boundary_crossing",
+]
+_PsychoScale = Literal[
+    "ipip_big_five", "jungian_type", "romantic_competence", "enneagram"
+]
+
+
+class _CompatPersonBase(PartialOutput):
+    name: str | None = None
+    gender: str | None = None
+    birth_datetime: str | None = None
+    birth_timezone: str | None = None
+    birth_longitude: float | None = None
+    birth_place: str | None = None
+    birth_time_unknown: bool | None = None
+
+
+class _CompatOutputBase(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    unavailable_fields: list[str] | None = None
+
+
+class _KootaBase(PartialOutput):
+    points: float | None = None
+    max_points: float | None = None
+
 
 class VedicLunarPlacement(PartialOutput):
     rashi_index: int | None = None
@@ -29,74 +68,51 @@ class VedicLunarPlacement(PartialOutput):
     vashya: str | None = None
 
 
-class VedicPersonInfo(PartialOutput):
-    name: str | None = None
-    gender: str | None = None
-    birth_datetime: str | None = None
+class VedicPersonInfo(_CompatPersonBase):
     utc_datetime: str | None = None
-    birth_timezone: str | None = None
-    birth_longitude: float | None = None
     birth_latitude: float | None = None
-    birth_place: str | None = None
     location_source: str | None = None
-    birth_time_unknown: bool | None = None
 
 
-class VarnaKoota(PartialOutput):
-    points: float | None = None
-    max_points: float | None = None
+class VarnaKoota(_KootaBase):
     person1_varna: str | None = None
     person2_varna: str | None = None
     directional_basis: str | None = None
 
 
-class VashyaKoota(PartialOutput):
-    points: float | None = None
-    max_points: float | None = None
+class VashyaKoota(_KootaBase):
     person1_vashya: str | None = None
     person2_vashya: str | None = None
 
 
-class TaraKoota(PartialOutput):
-    points: float | None = None
-    max_points: float | None = None
+class TaraKoota(_KootaBase):
     person1_to_person2_tara: str | None = None
     person2_to_person1_tara: str | None = None
 
 
-class YoniKoota(PartialOutput):
-    points: float | None = None
-    max_points: float | None = None
+class YoniKoota(_KootaBase):
     person1_yoni: str | None = None
     person2_yoni: str | None = None
 
 
-class GrahaMaitriKoota(PartialOutput):
-    points: float | None = None
-    max_points: float | None = None
+class GrahaMaitriKoota(_KootaBase):
     person1_rashi_lord: str | None = None
     person2_rashi_lord: str | None = None
     person1_to_person2_relation: str | None = None
     person2_to_person1_relation: str | None = None
 
 
-class GanaKoota(PartialOutput):
-    points: float | None = None
-    max_points: float | None = None
+class GanaKoota(_KootaBase):
     person1_gana: str | None = None
     person2_gana: str | None = None
     directional_basis: str | None = None
 
 
-class BhakootKoota(PartialOutput):
-    points: float | None = None
-    max_points: float | None = None
+class BhakootKoota(_KootaBase):
     rashi_pair: str | None = None
 
 
-class NadiKoota(PartialOutput):
-    points: float | None = None
-    max_points: float | None = None
+class NadiKoota(_KootaBase):
     person1_nadi: str | None = None
     person2_nadi: str | None = None
 
@@ -128,25 +144,19 @@ class ManglikDoshaDetails(PartialOutput):
 class VedicDoshas(PartialOutput):
     nadi_dosha: bool | None = None
     bhakoot_dosha: bool | None = None
-    manglik_dosha: (
-        ManglikDoshaDetails
-        | Literal[
-            "unavailable_unknown_birth_time",
-            "unavailable_birth_time_window",
-            "unavailable_missing_coordinates",
-            "unavailable_unresolved_ascendant",
-        ]
-        | None
-    ) = None
+    manglik_dosha: ManglikDoshaDetails | _ManglikUnavailable | None = None
 
 
-class AshtakootaCandidate(PartialOutput):
+class _AshtakootaMatchBase(PartialOutput):
     person1_lunar: VedicLunarPlacement | None = None
     person2_lunar: VedicLunarPlacement | None = None
     kootas: AshtakootaBreakdown | None = None
-    koota_points_total: float | None = None
     doshas: VedicDoshas | None = None
     parihara_cancellations: list[str] | None = None
+
+
+class AshtakootaCandidate(_AshtakootaMatchBase):
+    koota_points_total: float | None = None
 
 
 class KootaPointsRange(PartialOutput):
@@ -155,19 +165,11 @@ class KootaPointsRange(PartialOutput):
 
 
 class VedicCompatibilityCoverage(PartialOutput):
-    mode: (
-        Literal[
-            "timed",
-            "birth_time_window",
-            "untimed_lunar_invariant",
-            "untimed_lunar_boundary_crossing",
-        ]
-        | None
-    ) = None
-    unknown_birth_time_persons: list[Literal["person1", "person2"]] | None = None
-    windowed_persons: list[Literal["person1", "person2"]] | None = None
-    missing_coordinates_persons: list[Literal["person1", "person2"]] | None = None
-    boundary_crossing_persons: list[Literal["person1", "person2"]] | None = None
+    mode: _VedicCoverageMode | None = None
+    unknown_birth_time_persons: list[_PersonKey] | None = None
+    windowed_persons: list[_PersonKey] | None = None
+    missing_coordinates_persons: list[_PersonKey] | None = None
+    boundary_crossing_persons: list[_PersonKey] | None = None
     person1_lunar_candidates: list[VedicLunarPlacement] | None = None
     person2_lunar_candidates: list[VedicLunarPlacement] | None = None
 
@@ -180,40 +182,26 @@ class VedicCompatibilityProvenance(AuditOutput):
     ephemeris_models: list[str] | None = None
 
 
-class VedicCompatibilityOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
+class VedicCompatibilityOutput(_CompatOutputBase, _AshtakootaMatchBase):
+    status: _FStatus = None
     person_info: dict[str, VedicPersonInfo] | None = None
-    person1_lunar: VedicLunarPlacement | None = None
-    person2_lunar: VedicLunarPlacement | None = None
-    kootas: AshtakootaBreakdown | None = None
     koota_points_total: float | None = Field(default=None, ge=0.0, le=36.0)
     koota_points_range: KootaPointsRange | None = None
     max_points: float | None = None
-    doshas: VedicDoshas | None = None
-    parihara_cancellations: list[str] | None = None
     candidates: list[AshtakootaCandidate] | None = None
-    birth_time_window: dict[str, JsonValue] | None = None
-    unavailable_fields: list[str] | None = None
+    birth_time_window: _JsonMap = None
     coverage: VedicCompatibilityCoverage | None = None
     provenance: VedicCompatibilityProvenance | None = AUDIT_FACT
 
 
-class ZiweiCompatibilityPersonInfo(PartialOutput):
-    name: str | None = None
-    gender: str | None = None
-    birth_datetime: str | None = None
+class ZiweiCompatibilityPersonInfo(_CompatPersonBase):
     normalized_birth_datetime: str | None = None
-    birth_time_unknown: bool | None = None
-    birth_place: str | None = None
-    birth_timezone: str | None = None
-    birth_longitude: float | None = None
     time_algorithm: str | None = None
-    ming_gong: dict[str, JsonValue] | None = None
-    shen_gong: dict[str, JsonValue] | None = None
-    wuxing_ju: dict[str, JsonValue] | None = None
+    ming_gong: _JsonMap = None
+    shen_gong: _JsonMap = None
+    wuxing_ju: _JsonMap = None
     year_stem: str | None = None
-    lunar_date: dict[str, JsonValue] | None = None
+    lunar_date: _JsonMap = None
 
 
 class ZiweiFlyingTransformEntry(PartialOutput):
@@ -260,9 +248,9 @@ class ZiweiBranchOverlayEntry(PartialOutput):
 
 
 class ZiweiPalaceOverlay(PartialOutput):
-    ming_to_ming: dict[str, JsonValue] | None = None
-    person1_ming_to_person2_fuqi: dict[str, JsonValue] | None = None
-    person2_ming_to_person1_fuqi: dict[str, JsonValue] | None = None
+    ming_to_ming: _JsonMap = None
+    person1_ming_to_person2_fuqi: _JsonMap = None
+    person2_ming_to_person1_fuqi: _JsonMap = None
     branch_palace_overlay: list[ZiweiBranchOverlayEntry] | None = None
 
 
@@ -274,21 +262,19 @@ class ZiweiCompatibilityProvenance(AuditOutput):
     sihua_rule: str | None = None
     day_divide: str | None = None
     year_divide: str | None = None
-    ruleset: dict[str, JsonValue] | None = None
+    ruleset: _JsonMap = None
 
 
-class ZiweiCompatibilityOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
+class ZiweiCompatibilityOutput(_CompatOutputBase):
+    status: _FStatus = None
     school: str | None = None
     astro_type: str | None = None
     person_info: dict[str, ZiweiCompatibilityPersonInfo] | None = None
     person1_to_person2_flying_sihua: ZiweiDirectionalFlyingSihua | None = None
     person2_to_person1_flying_sihua: ZiweiDirectionalFlyingSihua | None = None
     palace_overlay: ZiweiPalaceOverlay | None = None
-    coverage: dict[str, JsonValue] | None = None
-    birth_time_window: dict[str, JsonValue] | None = None
-    unavailable_fields: list[str] | None = None
+    coverage: _JsonMap = None
+    birth_time_window: _JsonMap = None
     person1_candidates: list[dict[str, JsonValue]] | None = None
     person2_candidates: list[dict[str, JsonValue]] | None = None
     provenance: ZiweiCompatibilityProvenance | None = AUDIT_FACT
@@ -311,22 +297,16 @@ class PsychometricDimensionDelta(PartialOutput):
     person2_status: str | None = None
 
 
-class PsychometricsCompareOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
+class PsychometricsCompareOutput(_CompatOutputBase):
     status: Annotated[
         Literal["complete", "partial", "insufficient_items"] | None, FULL_FACT
     ] = None
-    scale: Annotated[
-        Literal["ipip_big_five", "jungian_type", "romantic_competence", "enneagram"]
-        | None,
-        FULL_FACT,
-    ] = None
+    scale: Annotated[_PsychoScale | None, FULL_FACT] = None
     scale_id: str | None = None
     total_items: int | None = None
     person1_summary: PsychometricPersonSummary | None = None
     person2_summary: PsychometricPersonSummary | None = None
     dimensions: dict[str, PsychometricDimensionDelta] | None = None
-    structural_pairing: dict[str, JsonValue] | None = None
+    structural_pairing: _JsonMap = None
     coverage: PsychometricCoverageOutput | None = None
-    unavailable_fields: list[str] | None = None
-    provenance: dict[str, JsonValue] | None = AUDIT_FACT
+    provenance: _JsonMap = AUDIT_FACT

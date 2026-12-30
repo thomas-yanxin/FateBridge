@@ -6,83 +6,22 @@ import heapq
 import math
 from collections import Counter
 from fractions import Fraction
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Sequence, cast
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.profiles import native_factor_model
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
+from fatebridge.utils.data import load_package_json
 from fatebridge.utils.errors import EphemerisSourceError
 
 RULESET_ID = "human_design_public_mechanics_v2"
 RULESET_VERSION = "2.0.0"
 GATE_41_START_DEGREES: float = 302.0
 
-GATE_ORDER: tuple[int, ...] = (
-    41,
-    19,
-    13,
-    49,
-    30,
-    55,
-    37,
-    63,
-    22,
-    36,
-    25,
-    17,
-    21,
-    51,
-    42,
-    3,
-    27,
-    24,
-    2,
-    23,
-    8,
-    20,
-    16,
-    35,
-    45,
-    12,
-    15,
-    52,
-    39,
-    53,
-    62,
-    56,
-    31,
-    33,
-    7,
-    4,
-    29,
-    59,
-    40,
-    64,
-    47,
-    6,
-    46,
-    18,
-    48,
-    57,
-    32,
-    50,
-    28,
-    44,
-    1,
-    43,
-    14,
-    34,
-    9,
-    5,
-    26,
-    11,
-    10,
-    58,
-    38,
-    54,
-    61,
-    60,
+_HD_TABLES = cast(
+    dict[str, object], load_package_json("reference", "human_design_tables.json")
 )
+GATE_ORDER: tuple[int, ...] = tuple(cast(list[int], _HD_TABLES["gate_order"]))
 
 CENTER_GATES: dict[str, tuple[int, ...]] = {
     "head": (64, 61, 63),
@@ -100,43 +39,9 @@ GATE_CENTER: dict[int, str] = {
     gate: center for center, gates in CENTER_GATES.items() for gate in gates
 }
 
-CHANNELS: tuple[tuple[int, int, str], ...] = (
-    (64, 47, "collective_sensing"),
-    (61, 24, "individual_knowing"),
-    (63, 4, "collective_understanding"),
-    (17, 62, "collective_understanding"),
-    (43, 23, "individual_knowing"),
-    (11, 56, "collective_sensing"),
-    (7, 31, "collective_understanding"),
-    (1, 8, "individual_knowing"),
-    (13, 33, "collective_sensing"),
-    (10, 20, "integration"),
-    (16, 48, "collective_understanding"),
-    (20, 57, "individual_knowing"),
-    (20, 34, "integration"),
-    (12, 22, "individual_knowing"),
-    (35, 36, "collective_sensing"),
-    (21, 45, "tribal_ego"),
-    (2, 14, "individual_knowing"),
-    (5, 15, "collective_understanding"),
-    (29, 46, "collective_sensing"),
-    (10, 34, "individual_centering"),
-    (10, 57, "integration"),
-    (25, 51, "individual_centering"),
-    (26, 44, "tribal_ego"),
-    (37, 40, "tribal_ego"),
-    (27, 50, "tribal_defense"),
-    (6, 59, "tribal_defense"),
-    (3, 60, "individual_knowing"),
-    (9, 52, "collective_understanding"),
-    (42, 53, "collective_sensing"),
-    (34, 57, "integration"),
-    (32, 54, "tribal_ego"),
-    (28, 38, "individual_knowing"),
-    (18, 58, "collective_understanding"),
-    (19, 49, "tribal_ego"),
-    (39, 55, "individual_knowing"),
-    (30, 41, "collective_sensing"),
+CHANNELS: tuple[tuple[int, int, str], ...] = tuple(
+    (int(c[0]), int(c[1]), str(c[2]))
+    for c in cast(list[tuple[int, int, str]], _HD_TABLES["channels"])
 )
 
 MOTORS = frozenset({"ego", "sacral", "solar_plexus", "root"})

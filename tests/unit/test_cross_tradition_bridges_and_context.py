@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 import fatebridge
 import fatebridge.api as api
 from fatebridge.application.examples import example_input
-from fatebridge.services.tool_catalog import all_catalog, get_spec
+from fatebridge.application.tool_catalog import all_catalog, get_spec
 
 
 def _p1_subject_full() -> dict[str, object]:

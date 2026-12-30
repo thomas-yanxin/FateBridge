@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 import fatebridge
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.contracts import astro as astro_contracts
 from fatebridge.core.contracts import bazi as bazi_contracts
 from fatebridge.core.contracts import western_timing as western_contracts
@@ -28,7 +29,6 @@ from fatebridge.core.requests.western_timing import (
     WesternTransitRequest,
 )
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
-from fatebridge.services.tool_catalog import all_catalog
 
 _BIRTH_ASTRO = dict(
     birth_year=1990,

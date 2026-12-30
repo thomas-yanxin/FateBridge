@@ -1,0 +1,194 @@
+[
+  {
+    "month_branch": "子",
+    "lunar_month": 11,
+    "gua": "地雷復",
+    "phase": "息",
+    "yang_count": 1,
+    "active_line": 1,
+    "lines": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "month_branch": "丑",
+    "lunar_month": 12,
+    "gua": "地澤臨",
+    "phase": "息",
+    "yang_count": 2,
+    "active_line": 2,
+    "lines": [
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "month_branch": "寅",
+    "lunar_month": 1,
+    "gua": "地天泰",
+    "phase": "息",
+    "yang_count": 3,
+    "active_line": 3,
+    "lines": [
+      1,
+      1,
+      1,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "month_branch": "卯",
+    "lunar_month": 2,
+    "gua": "雷天大壯",
+    "phase": "息",
+    "yang_count": 4,
+    "active_line": 4,
+    "lines": [
+      1,
+      1,
+      1,
+      1,
+      0,
+      0
+    ]
+  },
+  {
+    "month_branch": "辰",
+    "lunar_month": 3,
+    "gua": "澤天夬",
+    "phase": "息",
+    "yang_count": 5,
+    "active_line": 5,
+    "lines": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ]
+  },
+  {
+    "month_branch": "巳",
+    "lunar_month": 4,
+    "gua": "乾為天",
+    "phase": "息",
+    "yang_count": 6,
+    "active_line": 6,
+    "lines": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "month_branch": "午",
+    "lunar_month": 5,
+    "gua": "天風姤",
+    "phase": "消",
+    "yang_count": 5,
+    "active_line": 1,
+    "lines": [
+      0,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "month_branch": "未",
+    "lunar_month": 6,
+    "gua": "天山遯",
+    "phase": "消",
+    "yang_count": 4,
+    "active_line": 2,
+    "lines": [
+      0,
+      0,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "month_branch": "申",
+    "lunar_month": 7,
+    "gua": "天地否",
+    "phase": "消",
+    "yang_count": 3,
+    "active_line": 3,
+    "lines": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "month_branch": "酉",
+    "lunar_month": 8,
+    "gua": "風地觀",
+    "phase": "消",
+    "yang_count": 2,
+    "active_line": 4,
+    "lines": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "month_branch": "戌",
+    "lunar_month": 9,
+    "gua": "山地剝",
+    "phase": "消",
+    "yang_count": 1,
+    "active_line": 5,
+    "lines": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "month_branch": "亥",
+    "lunar_month": 10,
+    "gua": "坤為地",
+    "phase": "消",
+    "yang_count": 0,
+    "active_line": 6,
+    "lines": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+]

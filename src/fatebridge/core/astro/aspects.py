@@ -130,6 +130,20 @@ def _build_minor_aspects(
     )
 
 
+def _candidate_max_orb(
+    source_id: str | None,
+    target_id: str | None,
+    aspect_name: str,
+    orb: float,
+    minor: bool,
+) -> float:
+    if minor:
+        return min(orb, 2.0)
+    if source_id and target_id:
+        return _get_dynamic_orb(source_id, target_id, aspect_name, default_orb=orb)
+    return orb
+
+
 def _match_cross_aspect_fraction(
     longitude_a: Angle,
     longitude_b: Angle,
@@ -148,38 +162,22 @@ def _match_cross_aspect_fraction(
         diff_f = abs((longitude_a - longitude_b) % 360.0)
         if diff_f > 180.0:
             diff_f = 360.0 - diff_f
-        minor_orb = min(orb, 2.0) if minor else 0.0
-        any_candidate = False
-        for aspect_name, exact_angle in candidates:
-            if minor:
-                dyn = minor_orb
-            elif source_id and target_id:
-                dyn = _get_dynamic_orb(
-                    source_id, target_id, aspect_name, default_orb=orb
-                )
-            else:
-                dyn = orb
-            if abs(diff_f - exact_angle) <= dyn + 1e-9:
-                any_candidate = True
-                break
-        if not any_candidate:
+        if not any(
+            abs(diff_f - exact_angle)
+            <= _candidate_max_orb(source_id, target_id, aspect_name, orb, minor) + 1e-9
+            for aspect_name, exact_angle in candidates
+        ):
             return None
     difference = angular_separation_fraction(longitude_a, longitude_b)
     matched: AspectMatch | None = None
     float_diff = float(difference)
     for aspect_name, exact_angle in candidates:
-        if minor:
-            dynamic_max_orb = min(orb, 2.0)
-        else:
-            dynamic_max_orb = orb
-            if source_id and target_id:
-                dynamic_max_orb = _get_dynamic_orb(
-                    source_id, target_id, aspect_name, default_orb=orb
-                )
+        dynamic_max_orb = _candidate_max_orb(
+            source_id, target_id, aspect_name, orb, minor
+        )
         if abs(float_diff - exact_angle) > dynamic_max_orb + 1e-9:
             continue
         current_orb = abs(difference - Fraction(exact_angle))
-
         if current_orb <= Fraction(dynamic_max_orb) and (
             matched is None or current_orb < matched[1]
         ):
@@ -190,7 +188,6 @@ def _match_cross_aspect_fraction(
                 dynamic_max_orb,
                 difference,
             )
-
     return matched
 
 
@@ -394,14 +391,11 @@ def _build_directional_relative_antiscia(
     ]
 
 
-def detect_aspect_patterns(
-    planets: Iterable[dict[str, Any]],
+def _build_aspect_adjacency(
+    by_id: dict[str, dict[str, Any]],
     aspects: Iterable[dict[str, Any]],
-    minor_aspects: Iterable[dict[str, Any]] = (),
-) -> dict[str, list[dict[str, Any]]]:
-    """Detect Grand Trine, T-Square, Grand Cross, Yod, Kite, and Stellium."""
-    physical = [item for item in planets if item.get("id") in PHYSICAL_BODIES]
-    by_id = {item["id"]: item for item in physical}
+    minor_aspects: Iterable[dict[str, Any]],
+) -> dict[str, dict[str, set[str]]]:
     adj: dict[str, dict[str, set[str]]] = {
         name: {pid: set() for pid in by_id}
         for name in ("trine", "sextile", "square", "opposition", "quincunx")
@@ -420,20 +414,24 @@ def detect_aspect_patterns(
         ):
             adj[kind][a].add(b)
             adj[kind][b].add(a)
+    return adj
 
+
+def _detect_trines_and_kites(
+    ids: list[str],
+    by_id: dict[str, dict[str, Any]],
+    adj: dict[str, dict[str, set[str]]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     grand_trines: list[dict[str, Any]] = []
     seen_trines: set[tuple[str, str, str]] = set()
-    ids = sorted(by_id)
     for a in ids:
         for b in sorted(adj["trine"][a]):
             if b <= a:
                 continue
             for c in sorted(adj["trine"][a] & adj["trine"][b]):
-                if c <= b:
+                if c <= b or (a, b, c) in seen_trines:
                     continue
                 tri = (a, b, c)
-                if tri in seen_trines:
-                    continue
                 seen_trines.add(tri)
                 elements = sorted(
                     {str(by_id[p].get("element") or "") for p in tri} - {""}
@@ -445,7 +443,6 @@ def detect_aspect_patterns(
                         "elements": elements,
                     }
                 )
-
     kites: list[dict[str, Any]] = []
     for tri in sorted(seen_trines):
         tri_set = set(tri)
@@ -467,7 +464,12 @@ def detect_aspect_patterns(
                             "wings": wings,
                         }
                     )
+    return grand_trines, kites
 
+
+def _detect_opposition_patterns(
+    ids: list[str], adj: dict[str, dict[str, set[str]]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     t_squares: list[dict[str, Any]] = []
     opp_pairs: list[tuple[str, str]] = []
     for a in ids:
@@ -483,7 +485,6 @@ def detect_aspect_patterns(
                         "opposition": [a, b],
                     }
                 )
-
     grand_crosses: list[dict[str, Any]] = []
     seen_crosses: set[tuple[str, str, str, str]] = set()
     for idx, (a, c) in enumerate(opp_pairs):
@@ -500,26 +501,24 @@ def detect_aspect_patterns(
                 if len(key) == 4 and key not in seen_crosses:
                     seen_crosses.add((key[0], key[1], key[2], key[3]))
                     grand_crosses.append(
-                        {
-                            "bodies": list(key),
-                            "oppositions": [[a, c], [b, d]],
-                        }
+                        {"bodies": list(key), "oppositions": [[a, c], [b, d]]}
                     )
+    return t_squares, grand_crosses
 
-    yods: list[dict[str, Any]] = []
-    for a in ids:
-        for b in sorted(adj["sextile"][a]):
-            if b <= a:
-                continue
-            for apex in sorted(adj["quincunx"][a] & adj["quincunx"][b]):
-                yods.append(
-                    {
-                        "bodies": sorted([a, b, apex]),
-                        "apex": apex,
-                        "base": [a, b],
-                    }
-                )
 
+def _detect_yods(
+    ids: list[str], adj: dict[str, dict[str, set[str]]]
+) -> list[dict[str, Any]]:
+    return [
+        {"bodies": sorted([a, b, apex]), "apex": apex, "base": [a, b]}
+        for a in ids
+        for b in sorted(adj["sextile"][a])
+        if b > a
+        for apex in sorted(adj["quincunx"][a] & adj["quincunx"][b])
+    ]
+
+
+def _detect_stelliums(physical: list[dict[str, Any]]) -> list[dict[str, Any]]:
     by_sign: dict[str, list[dict[str, Any]]] = {}
     for item in physical:
         sign = item.get("sign")
@@ -537,14 +536,28 @@ def detect_aspect_patterns(
                     "span_degrees": round(max(degrees) - min(degrees), 4),
                 }
             )
+    return stelliums
 
+
+def detect_aspect_patterns(
+    planets: Iterable[dict[str, Any]],
+    aspects: Iterable[dict[str, Any]],
+    minor_aspects: Iterable[dict[str, Any]] = (),
+) -> dict[str, list[dict[str, Any]]]:
+    """Detect Grand Trine, T-Square, Grand Cross, Yod, Kite, and Stellium."""
+    physical = [item for item in planets if item.get("id") in PHYSICAL_BODIES]
+    by_id = {item["id"]: item for item in physical}
+    ids = sorted(by_id)
+    adj = _build_aspect_adjacency(by_id, aspects, minor_aspects)
+    grand_trines, kites = _detect_trines_and_kites(ids, by_id, adj)
+    t_squares, grand_crosses = _detect_opposition_patterns(ids, adj)
     return {
         "grand_trines": grand_trines,
         "t_squares": t_squares,
         "grand_crosses": grand_crosses,
-        "yods": yods,
+        "yods": _detect_yods(ids, adj),
         "kites": kites,
-        "stelliums": stelliums,
+        "stelliums": _detect_stelliums(physical),
     }
 
 

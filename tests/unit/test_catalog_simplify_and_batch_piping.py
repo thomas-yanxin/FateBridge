@@ -10,13 +10,13 @@ from jsonschema import Draft202012Validator
 
 import fatebridge
 from fatebridge.application.batch import BatchRequest, execute_batch
+from fatebridge.application.tool_catalog import all_catalog, get_spec
 from fatebridge.core.requests.astrology import AstroNatalChartRequest
 from fatebridge.core.requests.birth import AstroBirthRequest, BirthClockBase
 from fatebridge.core.requests.western_lifespan import (
     WesternLifespanTechnique,
     WesternLifespanTechniqueRequest,
 )
-from fatebridge.services.tool_catalog import all_catalog, get_spec
 
 _ASTRO_BIRTH = {
     "birth_year": 1990,

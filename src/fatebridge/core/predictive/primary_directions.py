@@ -380,6 +380,23 @@ def _dynamic_time_key_rate(
     return PRIMARY_DIRECTION_TIME_KEY_RATES[pd_time_key]
 
 
+def _asc_dsc_equatorial_arc(
+    prom_ra: float,
+    prom_dec: float,
+    *,
+    tan_phi: float,
+    armc: float,
+    is_asc: bool,
+) -> tuple[float | None, str | None]:
+    term = tan_phi * math.tan(math.radians(prom_dec))
+    if abs(term) >= 1.0:
+        return None, "circumpolar"
+    shift = math.degrees(math.asin(term))
+    if is_asc:
+        return ((prom_ra - shift) - (armc + 90.0)) % 360.0, None
+    return ((prom_ra + shift) - (armc + 270.0)) % 360.0, None
+
+
 def _spherical_direct_arc(
     prom_ra: float,
     prom_dec: float,
@@ -406,61 +423,43 @@ def _spherical_direct_arc(
     dec_p = math.radians(prom_dec)
     dec_s = math.radians(sig_dec)
     raic = (armc + 180.0) % 360.0
+    is_asc = sig_name in {"ascendant", "house_1"}
+    is_dsc = sig_name in {"descendant", "house_7"}
 
     if canon == "equatorial":
-        if sig_name in {"ascendant", "house_1"}:
-            term = tan_phi * math.tan(dec_p)
-            if abs(term) >= 1.0:
-                return None, "circumpolar"
-            oa_p = (prom_ra - math.degrees(math.asin(term))) % 360.0
-            oa_asc = (armc + 90.0) % 360.0
-            return (oa_p - oa_asc) % 360.0, None
-        if sig_name in {"descendant", "house_7"}:
-            term = tan_phi * math.tan(dec_p)
-            if abs(term) >= 1.0:
-                return None, "circumpolar"
-            od_p = (prom_ra + math.degrees(math.asin(term))) % 360.0
-            od_dsc = (armc + 270.0) % 360.0
-            return (od_p - od_dsc) % 360.0, None
+        if is_asc or is_dsc:
+            return _asc_dsc_equatorial_arc(
+                prom_ra, prom_dec, tan_phi=tan_phi, armc=armc, is_asc=is_asc
+            )
         return (prom_ra - sig_ra) % 360.0, None
 
     if canon == "placidus":
         dsa_s = semiarc_degrees_for_declination(latitude, sig_dec)
         dsa_p = semiarc_degrees_for_declination(latitude, prom_dec)
-        if sig_name in {"ascendant", "house_1"}:
+        if is_asc or is_dsc:
             if dsa_p <= 0.0 or dsa_p >= 180.0:
                 return None, "circumpolar"
-            return (prom_ra - dsa_p - armc) % 360.0, None
-        if sig_name in {"descendant", "house_7"}:
-            if dsa_p <= 0.0 or dsa_p >= 180.0:
-                return None, "circumpolar"
-            return (prom_ra + dsa_p - armc) % 360.0, None
+            return (prom_ra + (dsa_p if is_dsc else -dsa_p) - armc) % 360.0, None
         e_s = normalize_signed_angle(sig_ra - armc)
         if dsa_s <= 0.0 or dsa_s >= 180.0:
             if abs(e_s) <= 1e-6:
                 return (prom_ra - armc) % 360.0, None
             return None, "circumpolar"
-        above_horizon = abs(e_s) <= dsa_s + 1e-9
-        if above_horizon:
+        if abs(e_s) <= dsa_s + 1e-9:
             k_s = e_s / dsa_s
             if abs(k_s) > 1e-9 and (dsa_p <= 0.0 or dsa_p >= 180.0):
                 return None, "circumpolar"
-            e_target = k_s * dsa_p
-            return (prom_ra - e_target - armc) % 360.0, None
+            return (prom_ra - k_s * dsa_p - armc) % 360.0, None
         nsa_s = 180.0 - dsa_s
         nsa_p = 180.0 - dsa_p
-        e_ic = normalize_signed_angle(sig_ra - raic)
-        k_s = e_ic / nsa_s
+        k_s = normalize_signed_angle(sig_ra - raic) / nsa_s
         if abs(k_s) > 1e-9 and (nsa_p <= 0.0 or nsa_p >= 180.0):
             return None, "circumpolar"
-        e_target = k_s * nsa_p
-        return (prom_ra - e_target - raic) % 360.0, None
+        return (prom_ra - k_s * nsa_p - raic) % 360.0, None
 
     if canon == "regiomontanus":
-        if sig_name in {"ascendant", "house_1"}:
-            m_rad = math.pi / 2.0
-        elif sig_name in {"descendant", "house_7"}:
-            m_rad = -math.pi / 2.0
+        if is_asc or is_dsc:
+            m_rad = math.pi / 2.0 if is_asc else -math.pi / 2.0
         else:
             e_s_rad = math.radians(normalize_signed_angle(sig_ra - armc))
             m_rad = math.atan2(
@@ -474,10 +473,8 @@ def _spherical_direct_arc(
         return (prom_ra - armc - e_p_deg) % 360.0, None
 
     if canon == "campanus":
-        if sig_name in {"ascendant", "house_1"}:
-            c_rad = math.pi / 2.0
-        elif sig_name in {"descendant", "house_7"}:
-            c_rad = -math.pi / 2.0
+        if is_asc or is_dsc:
+            c_rad = math.pi / 2.0 if is_asc else -math.pi / 2.0
         else:
             e_s_rad = math.radians(normalize_signed_angle(sig_ra - armc))
             east_s = math.cos(dec_s) * math.sin(e_s_rad)
@@ -497,33 +494,20 @@ def _spherical_direct_arc(
         e_p_deg = math.degrees(theta + math.asin(u_p))
         return (prom_ra - armc - e_p_deg) % 360.0, None
 
-    if sig_name in {"ascendant", "house_1"}:
-        term = tan_phi * math.tan(dec_p)
-        if abs(term) >= 1.0:
-            return None, "circumpolar"
-        oa_p = (prom_ra - math.degrees(math.asin(term))) % 360.0
-        oa_asc = (armc + 90.0) % 360.0
-        return (oa_p - oa_asc) % 360.0, None
-    if sig_name in {"descendant", "house_7"}:
-        term = tan_phi * math.tan(dec_p)
-        if abs(term) >= 1.0:
-            return None, "circumpolar"
-        od_p = (prom_ra + math.degrees(math.asin(term))) % 360.0
-        od_dsc = (armc + 270.0) % 360.0
-        return (od_p - od_dsc) % 360.0, None
+    if is_asc or is_dsc:
+        return _asc_dsc_equatorial_arc(
+            prom_ra, prom_dec, tan_phi=tan_phi, armc=armc, is_asc=is_asc
+        )
     dsa_s = semiarc_degrees_for_declination(latitude, sig_dec)
     if dsa_s <= 0.0 or dsa_s >= 180.0:
         return None, "circumpolar"
     e_s = normalize_signed_angle(sig_ra - armc)
     if abs(e_s) <= dsa_s + 1e-9:
-        k_ratio = e_s / dsa_s
-        tan_pole = tan_phi * min(1.0, abs(k_ratio))
+        tan_pole = tan_phi * min(1.0, abs(e_s / dsa_s))
         hem_sign = 1.0 if e_s >= 0.0 else -1.0
     else:
-        nsa_s = 180.0 - dsa_s
         e_ic = normalize_signed_angle(sig_ra - raic)
-        k_ratio = e_ic / nsa_s
-        tan_pole = tan_phi * min(1.0, abs(k_ratio))
+        tan_pole = tan_phi * min(1.0, abs(e_ic / (180.0 - dsa_s)))
         hem_sign = -1.0 if e_ic >= 0.0 else 1.0
     u_s = hem_sign * tan_pole * math.tan(dec_s)
     u_p = hem_sign * tan_pole * math.tan(dec_p)
@@ -857,6 +841,447 @@ def build_primary_directions_payload(
     ).payload
 
 
+_PdEventRow = tuple[
+    float, float, str, str, float, str, str, float, bool, str, str, int, float
+]
+
+
+def _build_pd_coordinate_tables(
+    longitudes: Mapping[str, float],
+    equatorial: Mapping[str, tuple[float, float]],
+    *,
+    context: PrimaryDirectionEquatorialContext | None,
+    latitude: float,
+    current_arc: float,
+    lazy_omit: frozenset[str] | None,
+) -> tuple[
+    dict[str, dict[str, Any]],
+    dict[str, dict[str, Any]],
+    dict[str, dict[str, Any]],
+    dict[str, dict[str, Any]],
+    dict[str, dict[str, Any]],
+]:
+    coord_points: dict[str, dict[str, Any]] = {}
+    coord_lots: dict[str, dict[str, Any]] = {}
+    curr_coord_points: dict[str, dict[str, Any]] = {}
+    curr_coord_lots: dict[str, dict[str, Any]] = {}
+    diagnostics: dict[str, dict[str, Any]] = {}
+
+    all_names = [
+        n for n in (*TIMING_POINT_NAMES, *LOT_POINT_NAMES.values()) if n in longitudes
+    ]
+    skip_coordinates = bool(
+        lazy_omit is not None
+        and {
+            "coordinate_points",
+            "coordinate_lots",
+            "current_coordinate_points",
+            "current_coordinate_lots",
+            "coordinate_diagnostics",
+        }.issubset(lazy_omit)
+    )
+    if skip_coordinates:
+        if any(n not in LOT_KEY_BY_POINT_NAME for n in all_names):
+            coord_points = {"_omitted": {"_omitted": True}}
+            curr_coord_points = {"_omitted": {"_omitted": True}}
+        if any(n in LOT_KEY_BY_POINT_NAME for n in all_names):
+            coord_lots = {"_omitted": {"_omitted": True}}
+            curr_coord_lots = {"_omitted": {"_omitted": True}}
+        if context is not None and any(n in equatorial for n in all_names):
+            diagnostics = {"_omitted": {"_omitted": True}}
+        return coord_points, coord_lots, curr_coord_points, curr_coord_lots, diagnostics
+
+    for name in all_names:
+        if name in equatorial and context is not None:
+            ra, dec = equatorial[name]
+            dsa = semiarc_degrees_for_declination(latitude, dec)
+            diagnostics[name.lower()] = {
+                "right_ascension": round(ra, 4),
+                "declination": round(dec, 4),
+                "semiarc_degrees": round(dsa, 4),
+                "circumpolar": dsa <= 0.0 or dsa >= 180.0,
+            }
+            base_val, point_coord_sys, point_coord_lbl = ra, "right_ascension", "赤经"
+        else:
+            base_val = longitudes[name]
+            point_coord_sys, point_coord_lbl = "ecliptic_longitude", "黄经"
+        lbl = LOT_LABELS.get(LOT_KEY_BY_POINT_NAME.get(name, ""), planet_label(name))
+        entry_n = build_primary_direction_coordinate_entry(
+            item_key=name,
+            item_label=lbl,
+            coordinate_degrees=base_val,
+            coordinate_system=point_coord_sys,
+            coordinate_label=point_coord_lbl,
+        )
+        entry_c = build_primary_direction_coordinate_entry(
+            item_key=name,
+            item_label=lbl,
+            coordinate_degrees=base_val + current_arc,
+            coordinate_system=point_coord_sys,
+            coordinate_label=point_coord_lbl,
+            arc_applied_degrees=current_arc,
+        )
+        if name in LOT_KEY_BY_POINT_NAME:
+            lk = LOT_KEY_BY_POINT_NAME[name]
+            coord_lots[lk] = entry_n
+            curr_coord_lots[lk] = entry_c
+        else:
+            coord_points[name.lower()] = entry_n
+            curr_coord_points[name.lower()] = entry_c
+    return coord_points, coord_lots, curr_coord_points, curr_coord_lots, diagnostics
+
+
+def _solve_pd_pair_arc(
+    *,
+    prom: str,
+    sig: str,
+    prom_lon: float,
+    prom_lat: float,
+    sig_lon: float,
+    sig_ra: float,
+    sig_dec: float,
+    aspect_deg: int,
+    variant: float,
+    direction_mode: str,
+    canon_method: str,
+    pd_type: Literal["direct", "converse"],
+    latitude: float,
+    offset: float,
+    context: PrimaryDirectionEquatorialContext | None,
+    equatorial: Mapping[str, tuple[float, float]],
+) -> tuple[float | None, str | None]:
+    if context is None or swe is None:
+        target_lon = (sig_lon + variant) % 360.0
+        arc = (
+            (target_lon - prom_lon) % 360.0
+            if pd_type == "converse"
+            else (prom_lon - target_lon) % 360.0
+        )
+        return arc, None
+
+    if direction_mode == "mundane":
+        prom_ra, prom_dec = equatorial[prom]
+        c_prom = _mundane_circle_coordinate(
+            prom_ra, prom_dec, method=canon_method, armc=context.armc, latitude=latitude
+        )
+        c_sig = _mundane_circle_coordinate(
+            sig_ra, sig_dec, method=canon_method, armc=context.armc, latitude=latitude
+        )
+        if c_prom is None or c_sig is None:
+            return None, "circumpolar"
+        if canon_method == "alcabitius" and variant == 0.0:
+            direct_arc, _ = _spherical_direct_arc(
+                prom_ra,
+                prom_dec,
+                sig_ra,
+                sig_dec,
+                method=canon_method,
+                armc=context.armc,
+                latitude=latitude,
+                sig_name=sig,
+            )
+        else:
+            direct_arc = _mundane_direct_arc(
+                prom_ra,
+                prom_dec,
+                (c_sig + variant) % 360.0,
+                method=canon_method,
+                armc=context.armc,
+                latitude=latitude,
+            )
+        if direct_arc is None:
+            return None, "circumpolar"
+        return (-direct_arc) % 360.0 if pd_type == "converse" else direct_arc, None
+
+    if aspect_deg == 0 and prom in equatorial:
+        p_ra, p_dec = equatorial[prom]
+    else:
+        p_ra, p_dec = project_absolute_degree_to_equatorial(
+            ((prom_lon + variant) % 360.0) + offset,
+            obliquity=context.obliquity,
+            longitude_origin=context.longitude_origin,
+            ecliptic_latitude=prom_lat if aspect_deg == 0 else 0.0,
+        )
+    spherical_arc, skip_reason = _spherical_direct_arc(
+        p_ra,
+        p_dec,
+        sig_ra,
+        sig_dec,
+        method=canon_method,
+        armc=context.armc,
+        latitude=latitude,
+        sig_name=sig,
+    )
+    if spherical_arc is None:
+        return None, skip_reason or "circumpolar"
+    return (-spherical_arc) % 360.0 if pd_type == "converse" else spherical_arc, None
+
+
+def _materialize_pd_hit(
+    row: _PdEventRow,
+    *,
+    birth_utc: Any,
+    birth_zone: Any,
+    direction_label: str,
+    direction_label_zh: str,
+    direction_mode: str,
+    coordinate_system: str,
+    coordinate_label: str,
+    current_arc: float,
+) -> dict[str, Any]:
+    (
+        age_years_val,
+        arc_deg_val,
+        prom_val,
+        sig_val,
+        rel_years_val,
+        phase_val,
+        phase_lbl_val,
+        arc_applied_val,
+        is_cusp_val,
+        aspect_key_val,
+        aspect_lbl_val,
+        aspect_deg_val,
+        variant_val,
+    ) = row
+    event_dt = ZonedCalendar(
+        birth_utc.shifted(timedelta(days=age_years_val * TROPICAL_YEAR_DAYS)),
+        birth_zone,
+    ).require_datetime()
+    sig_lbl_val = (
+        f"第{HOUSE_NAME_TO_NUMBER[sig_val]}宫宫头"
+        if is_cusp_val
+        else LOT_LABELS.get(
+            LOT_KEY_BY_POINT_NAME.get(sig_val, ""), planet_label(sig_val)
+        )
+    )
+    prom_lbl_val = LOT_LABELS.get(
+        LOT_KEY_BY_POINT_NAME.get(prom_val, ""), planet_label(prom_val)
+    )
+    return {
+        "arc_degrees": arc_deg_val,
+        "arc_applied_degrees": arc_applied_val,
+        "promissor": prom_val,
+        "promissor_label": prom_lbl_val,
+        "significator": sig_val,
+        "significator_label": sig_lbl_val,
+        "aspect": aspect_key_val,
+        "aspect_label": aspect_lbl_val,
+        "aspect_degree": aspect_deg_val,
+        "aspect_variant_degrees": variant_val,
+        "event_age_years": age_years_val,
+        "event_datetime": format_local_time_or_utc(event_dt, timespec="seconds"),
+        "direction_mode": direction_label,
+        "direction_mode_label": direction_label_zh,
+        "pd_direction_mode": direction_mode,
+        "coordinate_system": coordinate_system,
+        "coordinate_label": coordinate_label,
+        "relative_years_from_current": rel_years_val,
+        "relative_arc_from_current": arc_applied_val - current_arc,
+        "timing_phase": phase_val,
+        "timing_phase_label": phase_lbl_val,
+        "distance_from_current_years": abs(rel_years_val),
+    }
+
+
+def _build_pd_windows_from_events(
+    events: list[_PrimaryDirectionEvent],
+    *,
+    current_window_size: int,
+    is_windowed: bool,
+    window_start: str | None,
+    window_end: str | None,
+) -> dict[str, Any]:
+    events.sort(key=lambda item: item.chronological_key)
+    full_timeline = [e.payload for e in events]
+    total_timeline_count = len(full_timeline)
+    timeline = (
+        [
+            item
+            for item in full_timeline
+            if overlaps_window(
+                item["event_datetime"], item["event_datetime"], window_start, window_end
+            )
+        ]
+        if is_windowed
+        else full_timeline
+    )
+    all_proximity = sorted(events, key=lambda item: item.proximity_key)
+    phase_size = max(3, current_window_size // 2)
+    all_past = sorted(
+        (e for e in events if e.payload["timing_phase"] == "past"),
+        key=lambda item: item.chronological_key[0],
+        reverse=True,
+    )
+    all_future = [e for e in events if e.payload["timing_phase"] in ("future", "exact")]
+    all_exact = sorted(
+        (e for e in events if e.payload["timing_phase"] == "exact"),
+        key=lambda item: item.proximity_key,
+    )
+    return {
+        "current_window": [e.payload for e in all_proximity[:current_window_size]],
+        "current_window_total_count": len(all_proximity),
+        "past_window": [e.payload for e in all_past[:phase_size]],
+        "past_window_total_count": len(all_past),
+        "future_window": [e.payload for e in all_future[:phase_size]],
+        "future_window_total_count": len(all_future),
+        "exact_window": [e.payload for e in all_exact[:current_window_size]],
+        "exact_window_total_count": len(all_exact),
+        "timeline": timeline,
+        "total_timeline_count": total_timeline_count,
+    }
+
+
+def _build_pd_windows_lazy(
+    lazy_event_rows: list[_PdEventRow],
+    *,
+    current_window_size: int,
+    materialize: Any,
+) -> dict[str, Any]:
+    lazy_event_rows.sort(key=lambda row: (row[0], row[1], row[2], row[3]))
+    total_timeline_count = len(lazy_event_rows)
+    all_prox_rows = sorted(
+        lazy_event_rows, key=lambda row: (abs(row[4]), row[0], row[1])
+    )
+    past_window_total_count = sum(1 for row in lazy_event_rows if row[5] == "past")
+    future_window_total_count = sum(
+        1 for row in lazy_event_rows if row[5] in ("future", "exact")
+    )
+    all_exact_rows = sorted(
+        (row for row in lazy_event_rows if row[5] == "exact"),
+        key=lambda row: (abs(row[4]), row[0], row[1]),
+    )
+    return {
+        "current_window": [
+            materialize(row) for row in all_prox_rows[:current_window_size]
+        ],
+        "current_window_total_count": total_timeline_count,
+        "past_window": [{"_omitted": True}] if past_window_total_count else [],
+        "past_window_total_count": past_window_total_count,
+        "future_window": [{"_omitted": True}] if future_window_total_count else [],
+        "future_window_total_count": future_window_total_count,
+        "exact_window": [
+            materialize(row) for row in all_exact_rows[:current_window_size]
+        ],
+        "exact_window_total_count": len(all_exact_rows),
+        "timeline": [{"_omitted": True}] if total_timeline_count else [],
+        "total_timeline_count": total_timeline_count,
+    }
+
+
+def _resolve_pd_events(
+    *,
+    promissors: list[str],
+    significators: list[str],
+    longitudes: Mapping[str, float],
+    latitudes: Mapping[str, float],
+    equatorial: Mapping[str, tuple[float, float]],
+    aspects: list[int],
+    direction_mode: str,
+    canon_method: str,
+    pd_type: Literal["direct", "converse"],
+    pd_time_key: str,
+    time_key_rate: float,
+    uses_solar_bisection: bool,
+    solar_grid_t: list[float],
+    solar_grid_arc: list[float],
+    is_sidereal: bool,
+    current_age: float,
+    max_age_years: float,
+    latitude: float,
+    offset: float,
+    context: PrimaryDirectionEquatorialContext | None,
+    lazy_hits: bool,
+    materialize: Any,
+) -> tuple[list[_PrimaryDirectionEvent], list[_PdEventRow], int]:
+    events: list[_PrimaryDirectionEvent] = []
+    lazy_event_rows: list[_PdEventRow] = []
+    skipped_count = 0
+    seen_hits: set[tuple[str, str, str, float]] = set()
+    for prom in promissors:
+        prom_lon = longitudes[prom]
+        prom_lat = latitudes.get(prom, 0.0)
+        for sig in significators:
+            if prom == sig:
+                continue
+            is_cusp_sig = sig in HOUSE_NAME_TO_NUMBER
+            aspect_list = [0] if is_cusp_sig else aspects
+            sig_ra, sig_dec = equatorial.get(sig, (longitudes[sig], 0.0))
+            for aspect_deg in aspect_list:
+                aspect_key, aspect_label_text = primary_direction_aspect_meta(
+                    aspect_deg
+                )
+                for variant in primary_direction_aspect_variants(aspect_deg):
+                    arc_deg, _ = _solve_pd_pair_arc(
+                        prom=prom,
+                        sig=sig,
+                        prom_lon=prom_lon,
+                        prom_lat=prom_lat,
+                        sig_lon=longitudes[sig],
+                        sig_ra=sig_ra,
+                        sig_dec=sig_dec,
+                        aspect_deg=aspect_deg,
+                        variant=variant,
+                        direction_mode=direction_mode,
+                        canon_method=canon_method,
+                        pd_type=pd_type,
+                        latitude=latitude,
+                        offset=offset,
+                        context=context,
+                        equatorial=equatorial,
+                    )
+                    if arc_deg is None:
+                        if direction_mode == "mundane" or skipped_count < 50:
+                            skipped_count += 1
+                        continue
+                    if uses_solar_bisection:
+                        assert context is not None
+                        age_years = _solve_solar_time_key_age(
+                            pd_time_key,
+                            context.tt.as_float(),
+                            arc_deg,
+                            solar_grid_t,
+                            solar_grid_arc,
+                            sidereal=is_sidereal,
+                        )
+                    else:
+                        age_years = arc_deg / time_key_rate
+                    if age_years <= 0.05 or age_years > max_age_years:
+                        continue
+                    dedupe = (prom, sig, aspect_key, round(age_years, 5))
+                    if dedupe in seen_hits:
+                        continue
+                    seen_hits.add(dedupe)
+                    rel_years = age_years - current_age
+                    phase, phase_lbl = primary_direction_timing_phase(rel_years)
+                    row: _PdEventRow = (
+                        age_years,
+                        arc_deg,
+                        prom,
+                        sig,
+                        rel_years,
+                        phase,
+                        phase_lbl,
+                        -arc_deg if pd_type == "converse" else arc_deg,
+                        is_cusp_sig,
+                        aspect_key,
+                        aspect_label_text,
+                        aspect_deg,
+                        variant,
+                    )
+                    if lazy_hits:
+                        lazy_event_rows.append(row)
+                    else:
+                        events.append(
+                            _PrimaryDirectionEvent(
+                                (age_years, arc_deg, prom, sig),
+                                rel_years,
+                                materialize(row),
+                            )
+                        )
+    return events, lazy_event_rows, skipped_count
+
+
 def build_primary_direction_analysis(
     birth_info: AstroBirthInfo,
     natal_subject: Any,
@@ -907,18 +1332,12 @@ def build_primary_direction_analysis(
         assert context is not None
         current_arc = (
             _solar_time_key_motion(
-                pd_time_key,
-                context.tt.as_float(),
-                current_age,
-                sidereal=is_sidereal,
+                pd_time_key, context.tt.as_float(), current_age, sidereal=is_sidereal
             )
             * sign_mult
         )
         solar_grid_t, solar_grid_arc = _build_solar_time_key_solver(
-            pd_time_key,
-            context.tt.as_float(),
-            max_age_years,
-            sidereal=is_sidereal,
+            pd_time_key, context.tt.as_float(), max_age_years, sidereal=is_sidereal
         )
     else:
         current_arc = (current_age * time_key_rate or 0.0) * sign_mult
@@ -940,434 +1359,84 @@ def build_primary_direction_analysis(
         "ayanamsa_degrees",
         getattr(natal_subject, "calculation_basis", {}).get("ayanamsha_degrees", 0.0),
     )
-
-    coord_points: dict[str, dict[str, Any]] = {}
-    coord_lots: dict[str, dict[str, Any]] = {}
-    curr_coord_points: dict[str, dict[str, Any]] = {}
-    curr_coord_lots: dict[str, dict[str, Any]] = {}
-    diagnostics: dict[str, dict[str, Any]] = {}
-
-    skip_coordinates = bool(
-        lazy_omit is not None
-        and {
-            "coordinate_points",
-            "coordinate_lots",
-            "current_coordinate_points",
-            "current_coordinate_lots",
-            "coordinate_diagnostics",
-        }.issubset(lazy_omit)
+    coord_points, coord_lots, curr_coord_points, curr_coord_lots, diagnostics = (
+        _build_pd_coordinate_tables(
+            longitudes,
+            equatorial,
+            context=context,
+            latitude=birth_info.latitude,
+            current_arc=current_arc,
+            lazy_omit=lazy_omit,
+        )
     )
-    if skip_coordinates:
-        has_coord_points = any(
-            name in longitudes and name not in LOT_KEY_BY_POINT_NAME
-            for name in [*TIMING_POINT_NAMES, *LOT_POINT_NAMES.values()]
-        )
-        has_coord_lots = any(
-            name in longitudes and name in LOT_KEY_BY_POINT_NAME
-            for name in [*TIMING_POINT_NAMES, *LOT_POINT_NAMES.values()]
-        )
-        has_diag = any(
-            name in longitudes and name in equatorial and context is not None
-            for name in [*TIMING_POINT_NAMES, *LOT_POINT_NAMES.values()]
-        )
-        if has_coord_points:
-            coord_points = {"_omitted": {"_omitted": True}}
-            curr_coord_points = {"_omitted": {"_omitted": True}}
-        if has_coord_lots:
-            coord_lots = {"_omitted": {"_omitted": True}}
-            curr_coord_lots = {"_omitted": {"_omitted": True}}
-        if has_diag:
-            diagnostics = {"_omitted": {"_omitted": True}}
-    else:
-        for name in [*TIMING_POINT_NAMES, *LOT_POINT_NAMES.values()]:
-            if name not in longitudes:
-                continue
-            if name in equatorial and context is not None:
-                ra, dec = equatorial[name]
-                dsa = semiarc_degrees_for_declination(birth_info.latitude, dec)
-                diagnostics[name.lower()] = {
-                    "right_ascension": round(ra, 4),
-                    "declination": round(dec, 4),
-                    "semiarc_degrees": round(dsa, 4),
-                    "circumpolar": dsa <= 0.0 or dsa >= 180.0,
-                }
-                base_val = ra
-                point_coord_sys, point_coord_lbl = "right_ascension", "赤经"
-            else:
-                base_val = longitudes[name]
-                point_coord_sys, point_coord_lbl = "ecliptic_longitude", "黄经"
-            lbl = LOT_LABELS.get(
-                LOT_KEY_BY_POINT_NAME.get(name, ""), planet_label(name)
-            )
-            entry_n = build_primary_direction_coordinate_entry(
-                item_key=name,
-                item_label=lbl,
-                coordinate_degrees=base_val,
-                coordinate_system=point_coord_sys,
-                coordinate_label=point_coord_lbl,
-            )
-            entry_c = build_primary_direction_coordinate_entry(
-                item_key=name,
-                item_label=lbl,
-                coordinate_degrees=base_val + current_arc,
-                coordinate_system=point_coord_sys,
-                coordinate_label=point_coord_lbl,
-                arc_applied_degrees=current_arc,
-            )
-            if name in LOT_KEY_BY_POINT_NAME:
-                lk = LOT_KEY_BY_POINT_NAME[name]
-                coord_lots[lk] = entry_n
-                curr_coord_lots[lk] = entry_c
-            else:
-                coord_points[name.lower()] = entry_n
-                curr_coord_points[name.lower()] = entry_c
-
     promissors = [p for p in PRIMARY_DIRECTION_PROMISSORS if p in longitudes]
     significators = [
         s
         for s in [*TIMING_POINT_NAMES, "fortune", *PRIMARY_DIRECTION_SIGNIFICATOR_CUSPS]
         if s in longitudes
     ]
-
     is_windowed = window_start is not None or window_end is not None
     lazy_hits = bool(
         not is_windowed
         and lazy_omit is not None
         and {"timeline", "past_window", "future_window"}.issubset(lazy_omit)
     )
-    events: list[_PrimaryDirectionEvent] = []
-    lazy_event_rows: list[
-        tuple[
-            float,
-            float,
-            str,
-            str,
-            float,
-            str,
-            str,
-            float,
-            bool,
-            str,
-            str,
-            int,
-            float,
-        ]
-    ] = []
 
-    def _materialize_hit(
-        age_years_val: float,
-        arc_deg_val: float,
-        prom_val: str,
-        sig_val: str,
-        rel_years_val: float,
-        phase_val: str,
-        phase_lbl_val: str,
-        arc_applied_val: float,
-        is_cusp_val: bool,
-        aspect_key_val: str,
-        aspect_lbl_val: str,
-        aspect_deg_val: int,
-        variant_val: float,
-    ) -> dict[str, Any]:
-        event_dt = ZonedCalendar(
-            birth_utc.shifted(timedelta(days=age_years_val * TROPICAL_YEAR_DAYS)),
-            birth_zone,
-        ).require_datetime()
-        sig_lbl_val = (
-            f"第{HOUSE_NAME_TO_NUMBER[sig_val]}宫宫头"
-            if is_cusp_val
-            else LOT_LABELS.get(
-                LOT_KEY_BY_POINT_NAME.get(sig_val, ""), planet_label(sig_val)
-            )
+    def _materialize(row: _PdEventRow) -> dict[str, Any]:
+        return _materialize_pd_hit(
+            row,
+            birth_utc=birth_utc,
+            birth_zone=birth_zone,
+            direction_label=direction_label,
+            direction_label_zh=direction_label_zh,
+            direction_mode=direction_mode,
+            coordinate_system=coordinate_system,
+            coordinate_label=coordinate_label,
+            current_arc=current_arc,
         )
-        prom_lbl_val = LOT_LABELS.get(
-            LOT_KEY_BY_POINT_NAME.get(prom_val, ""), planet_label(prom_val)
-        )
-        return {
-            "arc_degrees": arc_deg_val,
-            "arc_applied_degrees": arc_applied_val,
-            "promissor": prom_val,
-            "promissor_label": prom_lbl_val,
-            "significator": sig_val,
-            "significator_label": sig_lbl_val,
-            "aspect": aspect_key_val,
-            "aspect_label": aspect_lbl_val,
-            "aspect_degree": aspect_deg_val,
-            "aspect_variant_degrees": variant_val,
-            "event_age_years": age_years_val,
-            "event_datetime": format_local_time_or_utc(event_dt, timespec="seconds"),
-            "direction_mode": direction_label,
-            "direction_mode_label": direction_label_zh,
-            "pd_direction_mode": direction_mode,
-            "coordinate_system": coordinate_system,
-            "coordinate_label": coordinate_label,
-            "relative_years_from_current": rel_years_val,
-            "relative_arc_from_current": arc_applied_val - current_arc,
-            "timing_phase": phase_val,
-            "timing_phase_label": phase_lbl_val,
-            "distance_from_current_years": abs(rel_years_val),
-        }
 
-    skipped_circumpolar: list[dict[str, str]] = []
-    seen_hits: set[tuple[str, str, str, float]] = set()
-    canon_method = pd_method
-
-    for prom in promissors:
-        prom_lon = longitudes[prom]
-        prom_lat = latitudes.get(prom, 0.0)
-        for sig in significators:
-            if prom == sig:
-                continue
-            is_cusp_sig = sig in HOUSE_NAME_TO_NUMBER
-            aspect_list = [0] if is_cusp_sig else aspects
-            sig_ra, sig_dec = equatorial.get(sig, (longitudes[sig], 0.0))
-            for aspect_deg in aspect_list:
-                aspect_key, aspect_label_text = primary_direction_aspect_meta(
-                    aspect_deg
-                )
-                for variant in primary_direction_aspect_variants(aspect_deg):
-                    if prom == sig and variant == 0.0:
-                        continue
-                    arc_deg: float | None = None
-                    if context is not None and swe is not None:
-                        if direction_mode == "mundane":
-                            prom_ra, prom_dec = equatorial[prom]
-                            c_prom = _mundane_circle_coordinate(
-                                prom_ra,
-                                prom_dec,
-                                method=canon_method,
-                                armc=context.armc,
-                                latitude=birth_info.latitude,
-                            )
-                            c_sig = _mundane_circle_coordinate(
-                                sig_ra,
-                                sig_dec,
-                                method=canon_method,
-                                armc=context.armc,
-                                latitude=birth_info.latitude,
-                            )
-                            if c_prom is None or c_sig is None:
-                                skipped_circumpolar.append(
-                                    {
-                                        "promissor": prom,
-                                        "significator": sig,
-                                        "reason": "circumpolar",
-                                    }
-                                )
-                                continue
-                            if canon_method == "alcabitius" and variant == 0.0:
-                                direct_arc, _ = _spherical_direct_arc(
-                                    prom_ra,
-                                    prom_dec,
-                                    sig_ra,
-                                    sig_dec,
-                                    method=canon_method,
-                                    armc=context.armc,
-                                    latitude=birth_info.latitude,
-                                    sig_name=sig,
-                                )
-                            else:
-                                target_c = (c_sig + variant) % 360.0
-                                direct_arc = _mundane_direct_arc(
-                                    prom_ra,
-                                    prom_dec,
-                                    target_c,
-                                    method=canon_method,
-                                    armc=context.armc,
-                                    latitude=birth_info.latitude,
-                                )
-                            if direct_arc is None:
-                                skipped_circumpolar.append(
-                                    {
-                                        "promissor": prom,
-                                        "significator": sig,
-                                        "reason": "circumpolar",
-                                    }
-                                )
-                                continue
-                            arc_deg = (
-                                (-direct_arc) % 360.0
-                                if pd_type == "converse"
-                                else direct_arc
-                            )
-                        else:
-                            target_prom_lon = (prom_lon + variant) % 360.0
-                            target_prom_lat = prom_lat if aspect_deg == 0 else 0.0
-                            if aspect_deg == 0 and prom in equatorial:
-                                p_ra, p_dec = equatorial[prom]
-                            else:
-                                p_ra, p_dec = project_absolute_degree_to_equatorial(
-                                    target_prom_lon + offset,
-                                    obliquity=context.obliquity,
-                                    longitude_origin=context.longitude_origin,
-                                    ecliptic_latitude=target_prom_lat,
-                                )
-                            spherical_arc, skip_reason = _spherical_direct_arc(
-                                p_ra,
-                                p_dec,
-                                sig_ra,
-                                sig_dec,
-                                method=canon_method,
-                                armc=context.armc,
-                                latitude=birth_info.latitude,
-                                sig_name=sig,
-                            )
-                            if spherical_arc is None:
-                                if len(skipped_circumpolar) < 50:
-                                    skipped_circumpolar.append(
-                                        {
-                                            "promissor": prom,
-                                            "significator": sig,
-                                            "reason": skip_reason or "circumpolar",
-                                        }
-                                    )
-                                continue
-                            arc_deg = (
-                                (-spherical_arc) % 360.0
-                                if pd_type == "converse"
-                                else spherical_arc
-                            )
-                    else:
-                        target_lon = (longitudes[sig] + variant) % 360.0
-                        arc_deg = (
-                            (target_lon - prom_lon) % 360.0
-                            if pd_type == "converse"
-                            else (prom_lon - target_lon) % 360.0
-                        )
-
-                    if arc_deg is None:
-                        continue
-                    if uses_solar_bisection:
-                        assert context is not None
-                        age_years = _solve_solar_time_key_age(
-                            pd_time_key,
-                            context.tt.as_float(),
-                            arc_deg,
-                            solar_grid_t,
-                            solar_grid_arc,
-                            sidereal=is_sidereal,
-                        )
-                    else:
-                        age_years = arc_deg / time_key_rate
-                    if age_years <= 0.05 or age_years > max_age_years:
-                        continue
-                    dedupe = (prom, sig, aspect_key, round(age_years, 5))
-                    if dedupe in seen_hits:
-                        continue
-                    seen_hits.add(dedupe)
-                    rel_years = age_years - current_age
-                    phase, phase_lbl = primary_direction_timing_phase(rel_years)
-                    arc_applied = -arc_deg if pd_type == "converse" else arc_deg
-                    if lazy_hits:
-                        lazy_event_rows.append(
-                            (
-                                age_years,
-                                arc_deg,
-                                prom,
-                                sig,
-                                rel_years,
-                                phase,
-                                phase_lbl,
-                                arc_applied,
-                                is_cusp_sig,
-                                aspect_key,
-                                aspect_label_text,
-                                aspect_deg,
-                                variant,
-                            )
-                        )
-                    else:
-                        hit_payload = _materialize_hit(
-                            age_years,
-                            arc_deg,
-                            prom,
-                            sig,
-                            rel_years,
-                            phase,
-                            phase_lbl,
-                            arc_applied,
-                            is_cusp_sig,
-                            aspect_key,
-                            aspect_label_text,
-                            aspect_deg,
-                            variant,
-                        )
-                        events.append(
-                            _PrimaryDirectionEvent(
-                                (age_years, arc_deg, prom, sig),
-                                rel_years,
-                                hit_payload,
-                            )
-                        )
-
-    if lazy_hits:
-        lazy_event_rows.sort(key=lambda row: (row[0], row[1], row[2], row[3]))
-        total_timeline_count = len(lazy_event_rows)
-        all_prox_rows = sorted(
-            lazy_event_rows, key=lambda row: (abs(row[4]), row[0], row[1])
+    events, lazy_event_rows, skipped_count = _resolve_pd_events(
+        promissors=promissors,
+        significators=significators,
+        longitudes=longitudes,
+        latitudes=latitudes,
+        equatorial=equatorial,
+        aspects=aspects,
+        direction_mode=direction_mode,
+        canon_method=pd_method,
+        pd_type=pd_type,
+        pd_time_key=pd_time_key,
+        time_key_rate=time_key_rate,
+        uses_solar_bisection=uses_solar_bisection,
+        solar_grid_t=solar_grid_t,
+        solar_grid_arc=solar_grid_arc,
+        is_sidereal=is_sidereal,
+        current_age=current_age,
+        max_age_years=max_age_years,
+        latitude=birth_info.latitude,
+        offset=offset,
+        context=context,
+        lazy_hits=lazy_hits,
+        materialize=_materialize,
+    )
+    windows = (
+        _build_pd_windows_lazy(
+            lazy_event_rows,
+            current_window_size=current_window_size,
+            materialize=_materialize,
         )
-        current_window = [
-            _materialize_hit(*row) for row in all_prox_rows[:current_window_size]
-        ]
-        current_window_total_count = total_timeline_count
-        past_window_total_count = sum(1 for row in lazy_event_rows if row[5] == "past")
-        future_window_total_count = sum(
-            1 for row in lazy_event_rows if row[5] in ("future", "exact")
+        if lazy_hits
+        else _build_pd_windows_from_events(
+            events,
+            current_window_size=current_window_size,
+            is_windowed=is_windowed,
+            window_start=window_start,
+            window_end=window_end,
         )
-        all_exact_rows = sorted(
-            (row for row in lazy_event_rows if row[5] == "exact"),
-            key=lambda row: (abs(row[4]), row[0], row[1]),
-        )
-        exact_window = [
-            _materialize_hit(*row) for row in all_exact_rows[:current_window_size]
-        ]
-        exact_window_total_count = len(all_exact_rows)
-        timeline = [{"_omitted": True}] if total_timeline_count else []
-        past_window = [{"_omitted": True}] if past_window_total_count else []
-        future_window = [{"_omitted": True}] if future_window_total_count else []
-    else:
-        events.sort(key=lambda item: item.chronological_key)
-        full_timeline = [e.payload for e in events]
-        total_timeline_count = len(full_timeline)
-        if is_windowed:
-            timeline = [
-                item
-                for item in full_timeline
-                if overlaps_window(
-                    item["event_datetime"],
-                    item["event_datetime"],
-                    window_start,
-                    window_end,
-                )
-            ]
-        else:
-            timeline = full_timeline
-        all_proximity = sorted(events, key=lambda item: item.proximity_key)
-        current_window = [e.payload for e in all_proximity[:current_window_size]]
-        current_window_total_count = len(all_proximity)
-        phase_size = max(3, current_window_size // 2)
-        all_past = sorted(
-            (e for e in events if e.payload["timing_phase"] == "past"),
-            key=lambda item: item.chronological_key[0],
-            reverse=True,
-        )
-        past_window = [e.payload for e in all_past[:phase_size]]
-        past_window_total_count = len(all_past)
-        all_future = [
-            e for e in events if e.payload["timing_phase"] in ("future", "exact")
-        ]
-        future_window = [e.payload for e in all_future[:phase_size]]
-        future_window_total_count = len(all_future)
-        all_exact = sorted(
-            (e for e in events if e.payload["timing_phase"] == "exact"),
-            key=lambda item: item.proximity_key,
-        )
-        exact_window = [e.payload for e in all_exact[:current_window_size]]
-        exact_window_total_count = len(all_exact)
-
-    payload = {
+    )
+    payload: dict[str, Any] = {
         "method": pd_method,
-        "canonical_method": canon_method,
+        "canonical_method": pd_method,
         "method_label": primary_direction_method_label(pd_method),
         "time_key": pd_time_key,
         "time_key_label": pd_time_key,
@@ -1393,17 +1462,8 @@ def build_primary_direction_analysis(
         "current_age_years": float(current_age),
         "current_arc_degrees": float(current_arc),
         "current_arc_absolute_degrees": abs(float(current_arc)),
-        "current_window": current_window,
-        "current_window_total_count": current_window_total_count,
-        "past_window": past_window,
-        "past_window_total_count": past_window_total_count,
-        "future_window": future_window,
-        "future_window_total_count": future_window_total_count,
-        "exact_window": exact_window,
-        "exact_window_total_count": exact_window_total_count,
-        "timeline": timeline,
-        "total_timeline_count": total_timeline_count,
-        "skipped_circumpolar_count": len(skipped_circumpolar),
+        **windows,
+        "skipped_circumpolar_count": skipped_count,
     }
     if window_start is not None:
         payload["window_start"] = window_start
@@ -1465,26 +1525,26 @@ def _direct_point_ecliptic_longitude(
             return None
         return normalize_signed_angle(solved_arc - arc_target)
 
+    def _bisect_lon(lo: float, hi: float, f_lo: float) -> float:
+        for _ in range(40):
+            mid = 0.5 * (lo + hi)
+            f_mid = _residual(mid)
+            if f_mid is None:
+                break
+            if f_mid == 0.0:
+                return normalize_angle(mid)
+            if (f_lo < 0.0 and f_mid < 0.0) or (f_lo > 0.0 and f_mid > 0.0):
+                lo, f_lo = mid, f_mid
+            else:
+                hi = mid
+        return normalize_angle(0.5 * (lo + hi))
+
     for half_width in (15.0, 35.0, 75.0):
-        lo = eq_guess - half_width
-        hi = eq_guess + half_width
-        f_lo = _residual(lo)
-        f_hi = _residual(hi)
+        lo, hi = eq_guess - half_width, eq_guess + half_width
+        f_lo, f_hi = _residual(lo), _residual(hi)
         if f_lo is not None and f_hi is not None and f_lo * f_hi <= 0.0:
-            for _ in range(40):
-                mid = 0.5 * (lo + hi)
-                f_mid = _residual(mid)
-                if f_mid is None:
-                    break
-                if f_mid == 0.0:
-                    return normalize_angle(mid)
-                if (f_lo < 0.0 and f_mid < 0.0) or (f_lo > 0.0 and f_mid > 0.0):
-                    lo, f_lo = mid, f_mid
-                else:
-                    hi = mid
-            return normalize_angle(0.5 * (lo + hi))
-    prev_lon = 0.0
-    prev_f = _residual(prev_lon)
+            return _bisect_lon(lo, hi, f_lo)
+    prev_lon, prev_f = 0.0, _residual(0.0)
     for deg in range(10, 361, 10):
         curr_lon = float(deg)
         curr_f = _residual(curr_lon)
@@ -1494,19 +1554,7 @@ def _direct_point_ecliptic_longitude(
             and abs(curr_f - prev_f) < 90.0
             and (prev_f == 0.0 or curr_f == 0.0 or prev_f * curr_f < 0.0)
         ):
-            lo, hi, f_lo = prev_lon, curr_lon, prev_f
-            for _ in range(40):
-                mid = 0.5 * (lo + hi)
-                f_mid = _residual(mid)
-                if f_mid is None:
-                    break
-                if f_mid == 0.0:
-                    return normalize_angle(mid)
-                if (f_lo < 0.0 and f_mid < 0.0) or (f_lo > 0.0 and f_mid > 0.0):
-                    lo, f_lo = mid, f_mid
-                else:
-                    hi = mid
-            return normalize_angle(0.5 * (lo + hi))
+            return _bisect_lon(prev_lon, curr_lon, prev_f)
         prev_lon, prev_f = curr_lon, curr_f
     return eq_guess
 

@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from fatebridge import cli
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli_inputs import load_json_input
 from fatebridge.core.astro.ephemeris_integrity import verify_ephemeris_bytes
 from fatebridge.core.ephemeris_download import (
@@ -25,7 +26,6 @@ from fatebridge.core.ephemeris_download import (
 )
 from fatebridge.core.human_design.mechanics import GATE_41_START_DEGREES
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.runtime import load_runtime_env
 
 

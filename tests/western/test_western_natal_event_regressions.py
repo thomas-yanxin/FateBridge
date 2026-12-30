@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.astro.aspects import (
     _get_dynamic_orb,
     build_declination_aspects,
@@ -37,7 +38,6 @@ from fatebridge.services.astrology import (
     calculate_core_chart_analysis,
     calculate_relative_chart_analysis,
 )
-from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.services.western_events import calculate_extrareturns, calculate_mundane
 from tests.fixtures.western_event_cases import synthetic_subject
 

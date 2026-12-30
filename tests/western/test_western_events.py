@@ -256,9 +256,9 @@ def test_extrareturns_window_filters_returns_and_respects_birth_floor() -> None:
 
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.application.tool_catalog import all_catalog
     from fatebridge.core.contracts.western_events import PlanetaryReturnsOutput
     from fatebridge.core.execution_context import ExecutionOptions
-    from fatebridge.services.tool_catalog import all_catalog
 
     spec = next(s for s in all_catalog() if s.name == "western_return")
     w_start, w_end = "2025-01-01", "2028-12-31"

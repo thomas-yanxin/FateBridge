@@ -10,9 +10,9 @@ import pytest
 from fastmcp import Client
 
 import fatebridge
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.cli import run as cli_run
 from fatebridge.mcp_server import app as mcp_app
-from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import REST_POST_CASES
 
 _AS_OF = "2026-10-12T02:00:00Z"

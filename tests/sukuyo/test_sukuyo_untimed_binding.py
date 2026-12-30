@@ -5,9 +5,9 @@ from copy import deepcopy
 import pytest
 
 from fatebridge.application.execution import OutputContractError, validate_output
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.requests.divination import SuZhanRequest
 from fatebridge.core.sukuyo.suzhan import build_suzhan_result
-from fatebridge.services.tool_catalog import all_catalog
 
 SPEC = next(s for s in all_catalog() if s.name == "suzhan")
 

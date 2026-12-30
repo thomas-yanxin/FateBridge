@@ -177,8 +177,8 @@ def test_astrology_dice_with_sky_omits_chart_under_10kb_and_restores_on_include(
     from fatebridge.application.examples import example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.application.tool_catalog import all_catalog, get_spec
     from fatebridge.core.execution_context import ExecutionOptions
-    from fatebridge.services.tool_catalog import all_catalog, get_spec
 
     spec = next(entry for entry in all_catalog() if entry.name == "astrology_dice")
     req = spec.request_model.model_validate(

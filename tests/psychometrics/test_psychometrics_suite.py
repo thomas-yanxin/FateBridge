@@ -16,6 +16,7 @@ from pydantic import ValidationError
 import fatebridge
 import fatebridge.api as api_module
 import fatebridge.mcp_server as mcp_module
+from fatebridge.application.tool_catalog import all_catalog, get_spec
 from fatebridge.cli import run as cli_run
 from fatebridge.core.psychometrics.engine import (
     DimensionSpec,
@@ -63,7 +64,6 @@ from fatebridge.services.psychometrics import (
     calculate_jungian_type,
     calculate_romantic_competence,
 )
-from fatebridge.services.tool_catalog import all_catalog, get_spec
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import call_calculation, describe_capability
 

@@ -8,10 +8,19 @@ from pydantic import Field
 
 from fatebridge.core.contracts.astro import (
     BirthClockConversion,
-    EphemerisReferencePoints,
     FixedStarProfile,
-    LongitudeMotionPolicy,
     PlanetaryHours,
+    _AspectOrb,
+    _AspectPair,
+    _BodyMotion,
+    _DegreeLon,
+    _EphemerisContextBase,
+    _HouseSign,
+    _LonId,
+    _NamedId,
+    _SignPair,
+    _StatusUnavailable,
+    _WindowRange,
 )
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
@@ -23,53 +32,142 @@ from fatebridge.core.contracts.base import (
 )
 from fatebridge.core.contracts.common import (
     C04UT1Evidence,
+    TimedAstroPointBase,
     WesternUTCRepresentation,
 )
 from fatebridge.core.contracts.midpoints import (
     ApparentPositionPolicy,
     PhysicalEphemerisSource,
+    _JulianDayPair,
+    _MethodScope,
+    _MethodSource,
+    _ScopeSourceUrl,
+    _StatusReason,
+    _StatusScope,
 )
 from fatebridge.core.contracts.western import (
     SystemOutput,
     WesternCalculationBasis,
     WesternEventAnalysisContext,
     WesternPoint,
+    _HouseZodiac,
+    _WesternEventEnvelope,
 )
 from fatebridge.core.receipt_models import RunMetadata
 
 
-class LillyDignity(PartialOutput):
+class _LillySectDignity(PartialOutput):
     rule_id: str | None = None
-    status: str | None = None
-    id: str | None = None
-    longitude: float | None = None
-    sign: str | None = None
-    degree_in_sign: float | None = None
     chart_sect: str | None = None
     dignities: list[str] | None = None
     unknown_dignities: list[str] | None = None
+    source_pages: list[int] | None = None
+
+
+class _LillyRouteBase(PartialOutput):
+    mode: str | None = None
+    actors: list[str] | None = None
+    status: str | None = None
+    conditions: list[LillyCondition] | None = None
+    full_path_accepted: bool | None = None
+
+
+class _LillySourcePages(PartialOutput):
+    source_pages: list[int] | None = None
+    status: str | None = None
+
+
+class _LillySourceUrlPages(_HouseZodiac):
+    source_url: str | None = None
+    source_pages: list[int] | None = None
+    source_method_scope: str | None = None
+
+
+class _HoraryMotionCommon(_EphemerisContextBase, _StatusUnavailable):
+    method_id: str | None = None
+    constant_velocity_projection: bool | None = None
+    time_scale: str | None = None
+    scan_step_days: float | None = None
+    longitude_frame: str | None = None
+
+
+class _EventPatternBase(PartialOutput):
+    applicant: str | None = None
+    recipient: str | None = None
+    source_pages: list[int] | None = None
+
+
+class _CivilConversionBase(_MethodScope):
+    input_calendar: str | None = None
+    input_date: CivilDateParts | None = None
+    input_clock: CivilClockParts | None = None
+
+
+class _EventOutputEnvelope(_WesternEventEnvelope):
+    analysis_context: WesternEventAnalysisContext | None = None
+
+
+class _EventClockEnvelope(_EventOutputEnvelope):
+    calendar_conversion: WesternCivilCalendarConversion | None = None
+    clock_conversion: WesternEventClockConversion | None = None
+
+
+class _HoraryUniqueFields(PartialOutput):
+    fortune: LillyFortune | None = None
+    fortitudes: LillyFortitudes | None = None
+    ephemeris_source_identity: dict[str, OpenJsonValue] | None = AUDIT_FACT
+    rule_profile: HoraryRuleProfile | None = None
+    category: str | None = None
+    category_label: str | None = None
+    turned_from_house: int | None = None
+    turned_house: int | None = None
+    significators: HorarySignificators | None = None
+    chart_almuten: dict[str, OpenJsonValue] | None = None
+    antiscia_contacts: list[HoraryAntisciaContact] | None = None
+    perfection: HoraryPerfection | None = None
+    quesited_house: int | None = None
+    radicality: HoraryRadicality | None = None
+
+
+class _ElectionUniqueFields(PartialOutput):
+    reference_geometry: dict[str, OpenJsonValue] | None = None
+    backend_convention: dict[str, OpenJsonValue] | None = None
+    system: str | None = None
+    system_label: str | None = None
+    significator: str | None = None
+    significator_label: str | None = None
+    axes: ElectionAxes | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    unresolved_factors: list[ElectionUnresolvedFactor] | None = None
+    marriage_significators: ElectionMarriageSignificators | None = None
+    topic_id: str | None = None
+    topic_label: str | None = None
+    topic_house: int | None = None
+    factors: list[ElectionFactor] | None = None
+    candidate_windows: list[ElectionCandidateWindow] | None = None
+    candidate_windows_total_count: int | None = None
+    candidate_windows_truncated: bool | None = None
+
+
+class LillyDignity(_LonId, _DegreeLon, _LillySectDignity):
+    status: str | None = None
+    sign: str | None = None
     debilities: list[str] | None = None
     peregrine: bool | None = None
     lords: dict[str, str | None] | None = None
     bound_start_degree: int | None = None
     bound_end_degree: int | None = None
     exaltation_degree_in_sign: int | None = None
-    source_pages: list[int] | None = None
     boundary_policy: str | None = None
 
 
-class LillyReception(PartialOutput):
-    rule_id: str | None = None
+class LillyReception(_LillySectDignity):
     receiver: str | None = None
     guest: str | None = None
     guest_longitude: float | None = None
     guest_sign: str | None = None
-    chart_sect: str | None = None
     allowed_dignities: list[str] | None = None
-    dignities: list[str] | None = None
-    unknown_dignities: list[str] | None = None
     receives: bool | None = None
-    source_pages: list[int] | None = None
 
 
 class LillyPairReception(PartialOutput):
@@ -80,15 +178,13 @@ class LillyPairReception(PartialOutput):
     mutual_same_kind: list[str] | None = None
 
 
-class LillyCondition(PartialOutput):
+class LillyCondition(_LillySourcePages):
     code: str | None = None
     passed: bool | None = None
-    status: str | None = None
-    source_pages: list[int] | None = None
     detail: str | None = None
 
 
-class LillyHouseCondition(PartialOutput):
+class LillyHouseCondition(_LillySourceUrlPages):
     occupied_house: int | None = None
     house_class: str | None = None
     p48_strength_rank: int | None = None
@@ -96,28 +192,16 @@ class LillyHouseCondition(PartialOutput):
     p115_house_points: int | None = None
     points_scope: str | None = None
     assignment_policy: str | None = None
-    house_system: str | None = None
-    zodiac_type: str | None = None
-    source_method_scope: str | None = None
-    source_url: str | None = None
-    source_pages: list[int] | None = None
 
 
-class LillyHouseAssignment(PartialOutput):
+class LillyHouseAssignment(_LillySourceUrlPages, _StatusUnavailable):
     rule_id: str | None = None
-    source_url: str | None = None
-    source_pages: list[int] | None = None
-    status: str | None = None
-    unavailable_reason: str | None = None
     geometric_house: int | None = None
     assigned_house: int | None = None
     changed_from_geometric_house: bool | None = None
     five_degree_limit: int | None = None
     boundary_policy: str | None = None
     assignment_policy: str | None = None
-    house_system: str | None = None
-    zodiac_type: str | None = None
-    source_method_scope: str | None = None
     source_exception: str | None = None
     longitude: float | None = None
     lower_cusp: float | None = None
@@ -130,17 +214,16 @@ class LillyHouseAssignment(PartialOutput):
     assigned_p145_house_points: int | None = None
 
 
-class HoraryPlanet(WesternPoint):
+class HoraryPlanet(WesternPoint, TimedAstroPointBase):
     house_assignment: LillyHouseAssignment | None = None
     geometric_house: int | None = None
     ruled_house: int | None = None
     house_condition: LillyHouseCondition | None = None
-    longitude_speed: float | None = None
     dignities: list[str] | None = None
     essential_condition: LillyDignity | None = None
 
 
-class HoraryAspect(PartialOutput):
+class HoraryAspect(_AspectOrb):
     orb_profile: str | None = None
     orb_limit: float | None = None
     separation: float | None = None
@@ -155,22 +238,15 @@ class HoraryAspect(PartialOutput):
     datetime_utc: str | None = None
     inside_current_orb: bool | None = None
     angle: float | None = None
-    aspect: str | None = None
     aspect_label: str | None = None
-    orb: float | None = None
     other: str | None = None
     other_label: str | None = None
     applying: bool | None = None
     phase: str | None = None
 
 
-class HoraryMotionBasis(PartialOutput):
+class HoraryMotionBasis(_HoraryMotionCommon, _MethodSource):
     future_speed_policy: dict[str, OpenJsonValue] | None = None
-    ephemeris_reference_points: EphemerisReferencePoints | None = None
-    longitude_motion: LongitudeMotionPolicy | None = None
-    status: str | None = None
-    method_id: str | None = None
-    constant_velocity_projection: bool | None = None
     degrees_left_in_sign: float | None = None
     sign_exit_after_days: float | None = None
     sign_exit_julian_day_tt: float | None = None
@@ -179,30 +255,21 @@ class HoraryMotionBasis(PartialOutput):
     contacts: list[HoraryAspect] | None = None
     ambiguous_boundary_contacts: list[HoraryAspect] | None = None
     void_of_course: bool | None = None
-    unavailable_reason: str | None = None
-    source_url: str | None = None
     source_scope: str | None = None
-    time_scale: str | None = None
-    scan_step_days: float | None = None
     scan_guard_days: int | None = None
     monotonicity_evidence: str | None = None
-    physical_ephemeris_source: PhysicalEphemerisSource | None = None
-    longitude_frame: str | None = None
     datetime_utc: str | None = None
 
 
-class HoraryMoon(PartialOutput):
+class HoraryMoon(_SignPair):
     motion_basis: HoraryMotionBasis | None = None
     degrees_left_in_sign: float | None = None
     next_aspect: HoraryAspect | None = None
-    sign: str | None = None
-    sign_zh: str | None = None
     longitude_speed: float | None = None
     void_of_course: bool | None = None
 
 
-class LillyDirectedSignRelationship(PartialOutput):
-    method_id: str | None = None
+class LillyDirectedSignRelationship(_MethodSource):
     caster: str | None = None
     receiver: str | None = None
     caster_sign: str | None = None
@@ -232,14 +299,9 @@ class HorarySignificators(PartialOutput):
     directed_sign_relationship: LillyDirectedSignRelationship | None = None
 
 
-class LillyRoute(PartialOutput):
-    mode: str | None = None
-    actors: list[str] | None = None
+class LillyRoute(_LillyRouteBase):
     condition_epoch: str | None = None
-    status: str | None = None
-    conditions: list[LillyCondition] | None = None
     receptions: list[LillyReception] | None = None
-    full_path_accepted: bool | None = None
     source_planet: str | None = None
     target_planet: str | None = None
     carrier: str | None = None
@@ -289,25 +351,15 @@ class PlanetaryUnresolvedInterval(PartialOutput):
     interval_tt: list[float] | None = None
 
 
-class PlanetaryEventHistory(PartialOutput):
+class PlanetaryEventHistory(_HoraryMotionCommon):
     apparent_position_policy: ApparentPositionPolicy | None = None
-    ephemeris_reference_points: EphemerisReferencePoints | None = None
-    longitude_motion: LongitudeMotionPolicy | None = None
-    status: str | None = None
-    method_id: str | None = None
-    constant_velocity_projection: bool | None = None
-    time_scale: str | None = None
     question_julian_day_tt: float | None = None
     window_tt: list[float] | None = None
-    scan_step_days: float | None = None
     bodies: list[str] | None = None
     question_states: dict[str, PlanetaryEventState] | None = None
     events: list[PlanetaryEvent] | None = None
     unresolved_intervals: list[PlanetaryUnresolvedInterval] | None = None
     completeness_scope: str | None = None
-    physical_ephemeris_source: PhysicalEphemerisSource | None = None
-    longitude_frame: str | None = None
-    unavailable_reason: str | None = None
     unavailable_code: str | None = None
 
 
@@ -320,14 +372,9 @@ class EventReception(PartialOutput):
     boundary_uncertainty: bool | None = None
 
 
-class LillyEventPath(PartialOutput):
-    mode: str | None = None
-    actors: list[str] | None = None
-    conditions: list[LillyCondition] | None = None
+class LillyEventPath(_LillyRouteBase):
     sequence_conditions_satisfied: bool | None = None
-    status: str | None = None
     event_receptions: list[EventReception] | None = None
-    full_path_accepted: bool | None = None
     prior_principal_contact: PlanetaryEvent | None = None
     prior_carrier_contact: PlanetaryEvent | None = None
     future_contact: PlanetaryEvent | None = None
@@ -336,48 +383,34 @@ class LillyEventPath(PartialOutput):
     collection_contacts: list[PlanetaryEvent] | None = None
 
 
-class RefranationPattern(PartialOutput):
-    applicant: str | None = None
-    recipient: str | None = None
+class RefranationPattern(_EventPatternBase):
     station: PlanetaryEvent | None = None
-    source_pages: list[int] | None = None
     scope: str | None = None
 
 
-class ProhibitionPattern(PartialOutput):
+class ProhibitionPattern(_EventPatternBase):
     interposer: str | None = None
-    applicant: str | None = None
-    recipient: str | None = None
     first_contact: PlanetaryEvent | None = None
     second_contact: PlanetaryEvent | None = None
-    source_pages: list[int] | None = None
     scope: str | None = None
 
 
-class FrustrationPattern(PartialOutput):
-    applicant: str | None = None
-    recipient: str | None = None
+class FrustrationPattern(_EventPatternBase):
     intervening_planet: str | None = None
     intervening_contact: PlanetaryEvent | None = None
     principal_contact: PlanetaryEvent | None = None
-    source_pages: list[int] | None = None
 
 
-class LillyEventPaths(PartialOutput):
-    status: str | None = None
+class LillyEventPaths(_StatusScope, _StatusUnavailable, _LillySourcePages):
     paths: list[LillyEventPath] | None = None
     refranation_patterns: list[RefranationPattern] | None = None
     prohibition_patterns: list[ProhibitionPattern] | None = None
     frustration_patterns: list[FrustrationPattern] | None = None
     reception_epoch_policy: str | None = None
-    source_pages: list[int] | None = None
-    scope: str | None = None
-    unavailable_reason: str | None = None
 
 
-class LillyDwellingClause(PartialOutput):
+class LillyDwellingClause(_ScopeSourceUrl):
     rule_id: str | None = None
-    source_url: str | None = None
     source_pages: list[int] | None = None
     quesited_occupied_house: int | None = None
     quesited_in_first_house: bool | None = None
@@ -438,11 +471,9 @@ class HoraryPerfection(PartialOutput):
     missing_conditions: list[str] | None = None
 
 
-class HoraryStricture(PartialOutput):
+class HoraryStricture(_LillySourcePages):
     code: str | None = None
     detail: str | None = None
-    source_pages: list[int] | None = None
-    status: str | None = None
     exception_satisfied: bool | None = None
     exception_applicable: bool | None = None
     attributed_variant: bool | None = None
@@ -496,16 +527,14 @@ class LillyRadicalityHourInputs(PartialOutput):
     sect_comparison_policy: str | None = None
 
 
-class LillyConsideration(PartialOutput):
+class LillyConsideration(_LillySourcePages):
     code: str | None = None
     condition: str | None = None
-    source_pages: list[int] | None = None
     condition_present: bool | None = None
     applicable: bool | None = None
     exception_satisfied: bool | None = None
     exception_applicable: bool | None = None
     attributed_variant: bool | None = None
-    status: str | None = None
     inputs: dict[str, OpenJsonValue] | None = None
 
 
@@ -517,10 +546,7 @@ class HoraryDegreeGate(PartialOutput):
     certain_timed_event_exception: bool | None = None
 
 
-class HoraryRadicality(PartialOutput):
-    method_id: str | None = None
-    source_url: str | None = None
-    source_pages: list[int] | None = None
+class HoraryRadicality(_MethodSource, _LillySourceUrlPages):
     clause_count: int | None = None
     clauses: list[LillyConsideration] | None = None
     hour_inputs: LillyRadicalityHourInputs | None = None
@@ -530,9 +556,6 @@ class HoraryRadicality(PartialOutput):
     unknown_clauses: list[str] | None = None
     status: str | None = None
     house_policy: str | None = None
-    house_system: str | None = None
-    zodiac_type: str | None = None
-    source_method_scope: str | None = None
     safe_to_judge: bool | None = None
     strictures: list[HoraryStricture] | None = None
 
@@ -566,9 +589,7 @@ class LillyFortitudeMotion(PartialOutput):
     source_model: str | None = None
 
 
-class LillyFortitudeInputs(PartialOutput):
-    status: str | None = None
-    reason: str | None = None
+class LillyFortitudeInputs(_StatusReason):
     epoch_jd_tt: float | None = None
     motion: dict[str, LillyFortitudeMotion] | None = None
     north_node_longitude: float | None = None
@@ -582,7 +603,7 @@ class LillyFortitudeInputs(PartialOutput):
     stars_profile: FixedStarProfile | None = None
 
 
-class LillyFortitudeRow(PartialOutput):
+class LillyFortitudeRow(_LillySourcePages):
     code: str | None = None
     group: str | None = None
     condition: str | None = None
@@ -591,9 +612,7 @@ class LillyFortitudeRow(PartialOutput):
     applicable: bool | None = None
     satisfied: bool | None = None
     contribution: int | None = None
-    status: str | None = None
     inputs: dict[str, OpenJsonValue] | None = None
-    source_pages: list[int] | None = None
 
 
 class LillyFortitudeAppliedCondition(PartialOutput):
@@ -619,20 +638,14 @@ class LillyFortitudePlanet(LillyFortitudeSummary):
     inactive_row_codes: list[str] | None = None
 
 
-class LillyFortitudes(PartialOutput):
-    method_id: str | None = None
-    source_url: str | None = None
+class LillyFortitudes(_MethodSource, _LillySourceUrlPages):
     source_edition: str | None = None
-    source_pages: list[int] | None = None
     row_count_per_planet: int | None = None
     row_catalog: dict[str, dict[str, OpenJsonValue]] | None = None
     planets: dict[str, LillyFortitudePlanet] | None = None
     summary: dict[str, LillyFortitudeSummary] | None = None
     physical_inputs: LillyFortitudeInputs | None = None
     solar_policy: dict[str, OpenJsonValue] | None = None
-    zodiac_type: str | None = None
-    house_system: str | None = None
-    source_method_scope: str | None = None
     aggregation_policy: str | None = None
     source_conflicts: list[str] | None = None
 
@@ -648,14 +661,10 @@ class LillyFortuneFormula(PartialOutput):
     scope: str | None = None
 
 
-class LillyFortune(LillyFortitudeSummary):
-    method_id: str | None = None
-    source_url: str | None = None
+class LillyFortune(LillyFortitudeSummary, _MethodSource, _DegreeLon):
     source_pages: list[int] | None = None
-    longitude: float | None = None
     exact_longitude: str | None = None
     sign: str | None = None
-    degree_in_sign: float | None = None
     formula: LillyFortuneFormula | None = None
     house_assignment: LillyHouseAssignment | None = None
     bound_lord: str | None = None
@@ -684,34 +693,18 @@ class HoraryRuleProfile(AuditOutput):
     contact_status: str | None = None
 
 
-class HoraryAntisciaContact(PartialOutput):
-    source: str | None = None
-    target: str | None = None
+class HoraryAntisciaContact(_AspectPair):
     aspect: str | None = None
     orb: float | None = Field(default=None, ge=0, le=180)
 
 
-class Horary(SystemOutput):
+class Horary(SystemOutput, _HoraryUniqueFields):
     reference_geometry: dict[str, OpenJsonValue] | None = None
     backend_convention: dict[str, OpenJsonValue] | None = None
-    fortune: LillyFortune | None = None
-    fortitudes: LillyFortitudes | None = None
-    calculation_basis: WesternCalculationBasis | None = None
-    ephemeris_source_identity: dict[str, OpenJsonValue] | None = AUDIT_FACT
-    rule_profile: HoraryRuleProfile | None = None
-    category: str | None = None
-    category_label: str | None = None
-    turned_from_house: int | None = None
-    turned_house: int | None = None
     ascendant: WesternPoint | None = None
     moon: HoraryMoon | None = None
     significators: Annotated[HorarySignificators | None, FULL_FACT] = None
     planets: dict[str, HoraryPlanet] | None = None
-    chart_almuten: dict[str, OpenJsonValue] | None = None
-    antiscia_contacts: list[HoraryAntisciaContact] | None = None
-    perfection: HoraryPerfection | None = None
-    quesited_house: int | None = None
-    radicality: HoraryRadicality | None = None
 
 
 class CivilDateParts(PartialOutput):
@@ -726,11 +719,7 @@ class CivilClockParts(PartialOutput):
     second: int | None = None
 
 
-class WesternCivilCalendarConversion(PartialOutput):
-    method_id: str | None = None
-    input_calendar: str | None = None
-    input_date: CivilDateParts | None = None
-    input_clock: CivilClockParts | None = None
+class WesternCivilCalendarConversion(_CivilConversionBase):
     normalized_calendar: str | None = None
     normalized_local_datetime: str | None = None
     normalized_date_representable: bool | None = None
@@ -746,15 +735,10 @@ class WesternCivilCalendarConversion(PartialOutput):
     calendar_selection_source: str | None = None
     timezone_order: str | None = None
     historical_clock_reconstruction_performed: bool | None = None
-    scope: str | None = None
 
 
-class WesternHourOriginConversion(PartialOutput):
-    method_id: str | None = None
+class WesternHourOriginConversion(_CivilConversionBase):
     input_hour_origin: str | None = None
-    input_calendar: str | None = None
-    input_date: CivilDateParts | None = None
-    input_clock: CivilClockParts | None = None
     source_date_label_jdn: int | None = None
     source_date_gregorian_representable: bool | None = None
     calendar_normalized_label: str | None = None
@@ -771,38 +755,30 @@ class WesternHourOriginConversion(PartialOutput):
     rule_source: str | None = None
     rule_source_url: str | None = None
     source_pages: list[int] | None = None
-    scope: str | None = None
 
 
-class EventSolarObservation(PartialOutput):
+class EventSolarObservation(_JulianDayPair):
     phase: str | None = None
-    julian_day_ut1: float | None = None
-    julian_day_tt: float | None = None
     source_index: int | None = None
 
 
-class EventSolarSources(PartialOutput):
-    status: str | None = None
+class EventSolarSources(_StatusScope):
     physical_ephemeris_sources: list[PhysicalEphemerisSource] | None = None
     has_unidentified_sources: bool | None = None
     observations: list[EventSolarObservation] | None = None
-    scope: str | None = None
 
 
 class EventSolarConversion(BirthClockConversion):
     solar_source_comparison: EventSolarSources | None = None
 
 
-class EventClockChartComparison(PartialOutput):
-    status: str | None = None
+class EventClockChartComparison(_StatusScope):
     chart_sun_source: PhysicalEphemerisSource | None = None
     has_unidentified_sources: bool | None = None
-    scope: str | None = None
 
 
-class WesternEventClockConversion(PartialOutput):
+class WesternEventClockConversion(_MethodScope, _JulianDayPair):
     ut1_reference: C04UT1Evidence | None = None
-    method_id: str | None = None
     input_hour_origin: str | None = None
     hour_origin_conversion: WesternHourOriginConversion | None = None
     input_clock_basis: str | None = None
@@ -814,14 +790,11 @@ class WesternEventClockConversion(PartialOutput):
     chart_timezone: str | None = None
     converted_utc: str | None = None
     utc_representation: WesternUTCRepresentation | None = None
-    julian_day_tt: float | None = None
-    julian_day_ut1: float | None = None
     time_scale_method: str | None = None
     modeled_solar_conversion_performed: bool | None = None
     source_clock_identification_performed: bool | None = None
     solar_conversion: EventSolarConversion | None = None
     clock_chart_source_comparison: EventClockChartComparison | None = None
-    scope: str | None = None
 
 
 class ReturnMoment(PartialOutput):
@@ -831,9 +804,7 @@ class ReturnMoment(PartialOutput):
     utc_representation: WesternUTCRepresentation | None = None
 
 
-class PlanetReturn(PartialOutput):
-    id: str | None = None
-    label_zh: str | None = None
+class PlanetReturn(_NamedId):
     natal_position: WesternPoint | None = None
     most_recent_return: ReturnMoment | None = None
     next_return: ReturnMoment | None = None
@@ -842,13 +813,11 @@ class PlanetReturn(PartialOutput):
     returns_truncated: bool | None = None
 
 
-class ExtraReturns(SystemOutput):
+class ExtraReturns(SystemOutput, _WindowRange):
     ephemeris_model: str | None = AUDIT_FACT
     calculation_basis: WesternCalculationBasis | None = None
     reference_datetime: str | None = None
     returns: Annotated[list[PlanetReturn] | None, FULL_FACT] = None
-    window_start: str | None = None
-    window_end: str | None = None
 
 
 class Mundane(SystemOutput):
@@ -867,13 +836,7 @@ class ElectionFactor(PartialOutput):
     resolved_hit_axes: list[str] | None = None
 
 
-class ElectionPlanet(PartialOutput):
-    id: str | None = None
-    sign: str | None = None
-    longitude: float | None = None
-    longitude_speed: float | None = None
-    retrograde: bool | None = None
-    house: int | None = None
+class ElectionPlanet(_LonId, _HouseSign, _BodyMotion):
     dignity: str | None = None
     dignity_scope: str | None = None
 
@@ -886,9 +849,7 @@ class ElectionAxes(PartialOutput):
     policy: str | None = None
 
 
-class ElectionMoon(PartialOutput):
-    sign: str | None = None
-    sign_zh: str | None = None
+class ElectionMoon(_SignPair):
     longitude: float | None = None
     void_of_course: bool | None = None
     phase: str | None = None
@@ -898,9 +859,7 @@ class ElectionMoon(PartialOutput):
     next_applying_aspect: dict[str, OpenJsonValue] | None = None
 
 
-class ElectionAscendant(PartialOutput):
-    sign: str | None = None
-    sign_zh: str | None = None
+class ElectionAscendant(_SignPair):
     longitude: float | None = None
     ruler: str | None = None
     ruler_label: str | None = None
@@ -912,12 +871,10 @@ class ElectionUnresolvedFactor(PartialOutput):
     reason: str | None = None
 
 
-class ElectionHouseSignificator(PartialOutput):
-    house: int | None = None
+class ElectionHouseSignificator(_HouseSign):
     reference_point: str | None = None
     role_in_source: str | None = None
     longitude: float | None = None
-    sign: str | None = None
     ruler: str | None = None
     ruler_state: ElectionPlanet | None = None
 
@@ -931,22 +888,18 @@ class ElectionMarriageParty(PartialOutput):
     contact: PlanetaryEvent | None = None
 
 
-class ElectionMarriageSignificators(PartialOutput):
-    method_id: str | None = None
-    status: str | None = None
+class ElectionMarriageSignificators(
+    _MethodScope, _MethodSource, _ScopeSourceUrl, _StatusScope, _HouseZodiac
+):
     author: str | None = None
     edition: str | None = None
-    source_url: str | None = None
     source_pages: list[int] | None = None
     facsimile_url: str | None = None
     facsimile_pdf_pages: list[int] | None = None
     source_basis: str | None = None
-    house_system: str | None = None
-    zodiac_type: str | None = None
     houses: list[ElectionHouseSignificator] | None = None
     parties: list[ElectionMarriageParty] | None = None
     event_history: PlanetaryEventHistory | None = None
-    scope: str | None = None
 
 
 class ElectionCandidateWindow(PartialOutput):
@@ -958,60 +911,25 @@ class ElectionCandidateWindow(PartialOutput):
     unresolved_factor_codes: list[str] | None = None
 
 
-class Election(PartialOutput):
-    reference_geometry: dict[str, OpenJsonValue] | None = None
-    backend_convention: dict[str, OpenJsonValue] | None = None
-    system: str | None = None
-    system_label: str | None = None
-    significator: str | None = None
-    significator_label: str | None = None
+class Election(_ElectionUniqueFields):
     planets: dict[str, ElectionPlanet] | None = None
-    axes: ElectionAxes | None = None
-    calculation_basis: WesternCalculationBasis | None = None
     moon: ElectionMoon | None = None
     ascendant: ElectionAscendant | None = None
-    unresolved_factors: list[ElectionUnresolvedFactor] | None = None
-    marriage_significators: ElectionMarriageSignificators | None = None
-    topic_id: str | None = None
-    topic_label: str | None = None
-    topic_house: int | None = None
-    factors: list[ElectionFactor] | None = None
-    candidate_windows: list[ElectionCandidateWindow] | None = None
-    candidate_windows_total_count: int | None = None
-    candidate_windows_truncated: bool | None = None
 
 
-class MundaneIngressChartOutput(Mundane, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: WesternEventAnalysisContext | None = None
-    analysis_type: str | None = None
-    engine: str | None = None
+class MundaneIngressChartOutput(Mundane, _EventOutputEnvelope):
+    pass
 
 
-class PlanetaryReturnsOutput(ExtraReturns, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: WesternEventAnalysisContext | None = None
-    analysis_type: str | None = None
-    engine: str | None = None
+class PlanetaryReturnsOutput(ExtraReturns, _EventOutputEnvelope):
+    pass
 
 
-class HoraryChartOutput(Horary, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: WesternEventAnalysisContext | None = None
-    analysis_type: str | None = None
-    calendar_conversion: WesternCivilCalendarConversion | None = None
-    clock_conversion: WesternEventClockConversion | None = None
-    engine: str | None = None
+class HoraryChartOutput(Horary, _EventClockEnvelope):
     perfection: Annotated[HoraryPerfection | None, FULL_FACT] = None
 
 
-class EvaluateElectionTimeOutput(Election, ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: WesternEventAnalysisContext | None = None
-    analysis_type: str | None = None
-    calendar_conversion: WesternCivilCalendarConversion | None = None
-    clock_conversion: WesternEventClockConversion | None = None
-    engine: str | None = None
+class EvaluateElectionTimeOutput(Election, _EventClockEnvelope):
     system: Annotated[str | None, FULL_FACT] = None
     topic_id: Annotated[str | None, FULL_FACT] = None
     moon: Annotated[ElectionMoon | None, FULL_FACT] = None
@@ -1019,50 +937,16 @@ class EvaluateElectionTimeOutput(Election, ProjectedOutput):
     planetary_hour_match: bool | None = None
 
 
-class WesternEventChartOutput(SystemOutput, ProjectedOutput):
+class WesternEventChartOutput(
+    SystemOutput, _HoraryUniqueFields, _ElectionUniqueFields, _EventClockEnvelope
+):
     """Unified output contract for horary, election, and mundane ingress charts."""
 
-    run_metadata: RunMetadata | None = None
     analysis_context: Annotated[WesternEventAnalysisContext | None, FULL_FACT] = None
-    analysis_type: str | None = None
-    calendar_conversion: WesternCivilCalendarConversion | None = None
-    clock_conversion: WesternEventClockConversion | None = None
-    engine: str | None = None
-    calculation_basis: WesternCalculationBasis | None = None
-    reference_geometry: dict[str, OpenJsonValue] | None = None
-    backend_convention: dict[str, OpenJsonValue] | None = None
     ascendant: WesternPoint | ElectionAscendant | None = None
     midheaven: WesternPoint | None = None
     moon: HoraryMoon | ElectionMoon | None = None
     planets: dict[str, HoraryPlanet] | dict[str, ElectionPlanet] | None = None
-    fortune: LillyFortune | None = None
-    fortitudes: LillyFortitudes | None = None
-    ephemeris_source_identity: dict[str, OpenJsonValue] | None = AUDIT_FACT
-    rule_profile: HoraryRuleProfile | None = None
-    category: str | None = None
-    category_label: str | None = None
-    turned_from_house: int | None = None
-    turned_house: int | None = None
-    significators: HorarySignificators | None = None
-    chart_almuten: dict[str, OpenJsonValue] | None = None
-    antiscia_contacts: list[HoraryAntisciaContact] | None = None
-    perfection: HoraryPerfection | None = None
-    quesited_house: int | None = None
-    radicality: HoraryRadicality | None = None
-    system: str | None = None
-    system_label: str | None = None
-    significator: str | None = None
-    significator_label: str | None = None
-    axes: ElectionAxes | None = None
-    unresolved_factors: list[ElectionUnresolvedFactor] | None = None
-    marriage_significators: ElectionMarriageSignificators | None = None
-    topic_id: str | None = None
-    topic_label: str | None = None
-    topic_house: int | None = None
-    factors: list[ElectionFactor] | None = None
-    candidate_windows: list[ElectionCandidateWindow] | None = None
-    candidate_windows_total_count: int | None = None
-    candidate_windows_truncated: bool | None = None
     planetary_hour: dict[str, OpenJsonValue] | None = None
     planetary_hour_match: bool | None = None
     ingress_term: str | None = None

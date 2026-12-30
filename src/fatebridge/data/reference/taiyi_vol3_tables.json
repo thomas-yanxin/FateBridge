@@ -1,0 +1,141 @@
+{
+  "overrides": [
+    {
+      "is_yin": false,
+      "ju": 39,
+      "main_count": 25
+    },
+    {
+      "is_yin": false,
+      "ju": 50,
+      "main_count": 6
+    },
+    {
+      "is_yin": true,
+      "ju": 11,
+      "guest_count": 36
+    },
+    {
+      "is_yin": true,
+      "ju": 15,
+      "guest_count": 29
+    },
+    {
+      "is_yin": true,
+      "ju": 25,
+      "main_count": 21
+    },
+    {
+      "is_yin": true,
+      "ju": 26,
+      "main_count": 31
+    },
+    {
+      "is_yin": true,
+      "ju": 27,
+      "main_count": 39
+    },
+    {
+      "is_yin": true,
+      "ju": 37,
+      "shiji": "午",
+      "guest_count": 25
+    },
+    {
+      "is_yin": true,
+      "ju": 43,
+      "shiji": "坤",
+      "guest_count": 38
+    },
+    {
+      "is_yin": true,
+      "ju": 44,
+      "shiji": "酉",
+      "guest_count": 31
+    },
+    {
+      "is_yin": true,
+      "ju": 46,
+      "guest_count": 2
+    },
+    {
+      "is_yin": true,
+      "ju": 70,
+      "main_count": 22
+    }
+  ],
+  "yin_37_43_44_variants": [
+    {
+      "ju": 37,
+      "profile": "jinjing_vol2_rotation_v1",
+      "shiji": "坤",
+      "shiji_literal": "大武",
+      "guest_count": 25,
+      "source": "《太乙金镜式经》卷二通则（同1599年米泽本《武经总要》）"
+    },
+    {
+      "ju": 37,
+      "profile": "jinjing_vol3_table_v1",
+      "shiji": "午",
+      "shiji_literal": "大威",
+      "guest_count": 27,
+      "source": "《太乙金镜式经》（四库全书本）卷三阴遁第37局始击「大威」（午），客算依卷二重算27"
+    },
+    {
+      "ju": 37,
+      "profile": "jinjing_vol3_table_literal_v1",
+      "shiji": "午",
+      "shiji_literal": "大威",
+      "guest_count": 25,
+      "source": "《太乙金镜式经》（四库全书本）卷三阴遁第37局原表字面「大威」（午）及客算25"
+    },
+    {
+      "ju": 43,
+      "profile": "jinjing_vol2_rotation_v1",
+      "shiji": "巳",
+      "shiji_literal": "大神",
+      "guest_count": 1,
+      "source": "《太乙金镜式经》卷二通则（同1599年米泽本《武经总要》）"
+    },
+    {
+      "ju": 43,
+      "profile": "jinjing_vol3_table_v1",
+      "shiji": "坤",
+      "shiji_literal": "大武",
+      "guest_count": 38,
+      "source": "《太乙金镜式经》（四库全书本）卷三阴遁第43局「大武」（坤）及客算38"
+    },
+    {
+      "ju": 43,
+      "profile": "jinjing_vol3_table_literal_v1",
+      "shiji": "坤",
+      "shiji_literal": "大武",
+      "guest_count": 38,
+      "source": "《太乙金镜式经》（四库全书本）卷三阴遁第43局「大武」（坤）及客算38"
+    },
+    {
+      "ju": 44,
+      "profile": "jinjing_vol2_rotation_v1",
+      "shiji": "坤",
+      "shiji_literal": "大武",
+      "guest_count": 38,
+      "source": "《太乙金镜式经》卷二通则（同1599年米泽本《武经总要》）"
+    },
+    {
+      "ju": 44,
+      "profile": "jinjing_vol3_table_v1",
+      "shiji": "酉",
+      "shiji_literal": "太蔟",
+      "guest_count": 31,
+      "source": "《太乙金镜式经》（四库全书本）卷三阴遁第44局「太蔟」（酉）及客算31"
+    },
+    {
+      "ju": 44,
+      "profile": "jinjing_vol3_table_literal_v1",
+      "shiji": "酉",
+      "shiji_literal": "太蔟",
+      "guest_count": 31,
+      "source": "《太乙金镜式经》（四库全书本）卷三阴遁第44局「太蔟」（酉）及客算31"
+    }
+  ]
+}

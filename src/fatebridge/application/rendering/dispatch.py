@@ -7,7 +7,7 @@ from importlib import import_module
 
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.generic import render_generic_tool
-from fatebridge.application.rendering.primitives import render_markdown_table
+from fatebridge.application.rendering.primitives import render_table_section
 
 _TOOL_FAMILY_MODULE: dict[str, str] = {
     "bazi_birth_chart": "fatebridge.application.rendering.families.bazi",
@@ -93,5 +93,7 @@ def render_error_output(payload: Mapping[str, object]) -> str:
                 if isinstance(sugg, list):
                     imsg += f" (建议: {', '.join(str(x) for x in sugg)})"
             rows.append([path, icode, imsg])
-        lines.extend(render_markdown_table(["字段", "代码", "说明"], rows))
+        lines.extend(
+            render_table_section(["字段", "代码", "说明"], rows, leading_blank=False)
+        )
     return "\n".join(lines).strip()

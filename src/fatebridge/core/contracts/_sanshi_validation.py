@@ -117,6 +117,35 @@ def validate_twelve_rows(
             raise ValueError(message)
 
 
+def assert_fields_equal(
+    obj: object, expected: Mapping[str, object], *, message: str
+) -> None:
+    """Assert every dot-path key in `expected` matches `obj` when present (not None)."""
+    for field_path, exp in expected.items():
+        assert_same_field(obj, field_path, exp, message=message)
+
+
+def assert_all_equal(
+    obj: object,
+    pairs: Sequence[tuple[str, object]],
+    *,
+    message: str,
+) -> None:
+    """Assert `(field_path, expected)` pairs when the field is explicitly set."""
+    for field_path, exp in pairs:
+        if has_field(obj, field_path.split(".", 1)[0]):
+            actual = get_nested(obj, *field_path.split("."))
+            if actual is not None and actual != exp:
+                raise ValueError(f"{message}：{field_path}")
+
+
+def assert_false_flags(obj: object, keys: Sequence[str], *, message: str) -> None:
+    """Assert every explicitly-set field in `keys` is strictly `False`."""
+    for key in keys:
+        if has_field(obj, key) and get_nested(obj, key) is not False:
+            raise ValueError(message)
+
+
 def compare_trees(
     actual: object,
     expected: object,
@@ -139,121 +168,57 @@ def compare_trees(
     path: str = "",
 ) -> None:
     """Recursively compare projected or complete computation trees against canonical truth."""
-    if isinstance(expected, Mapping) and (complete or isinstance(actual, Mapping)):
-        if not isinstance(actual, Mapping):
-            raise ValueError(missing_message or message)
-        if complete and (expected.keys() - actual.keys()):
-            raise ValueError(missing_message or message)
-        if reject_extra_keys and (actual.keys() - expected.keys()):
-            raise ValueError(extra_message or message)
-        if reject_extra_at_suffix and any(
-            path.endswith(suffix) for suffix in reject_extra_at_suffix
-        ):
-            if actual.keys() - expected.keys():
-                raise ValueError(extra_message or message)
-        keys = (
-            expected.keys()
-            if (complete and shape_only)
-            else (actual.keys() & expected.keys())
-        )
-        for key in keys:
-            if key in skip_keys:
-                continue
-            key_str = str(key)
-            next_path = f"{path}.{key_str}"
-            compare_trees(
-                actual[key],
-                expected[key],
-                message=message,
-                list_message=list_message,
-                missing_message=missing_message,
-                extra_message=extra_message,
-                complete=complete,
-                strict_types=strict_types,
-                reject_extra_keys=reject_extra_keys,
-                reject_extra_at_suffix=reject_extra_at_suffix,
-                skip_keys=skip_keys,
-                keyed_list_selector=keyed_list_selector,
-                keyed_list_message=keyed_list_message,
-                shape_only=shape_only,
-                require_non_blank_strings=require_non_blank_strings,
-                path=next_path,
-            )
-        return
 
-    if isinstance(expected, list) and (complete or isinstance(actual, list)):
-        if not isinstance(actual, list) or len(actual) != len(expected):
-            raise ValueError(list_message or message)
-        if keyed_list_selector is not None and expected:
-            identity_keys = keyed_list_selector(path, list(expected))
+    def _rec(a: object, e: object, p: str) -> None:
+        if isinstance(e, Mapping) and (complete or isinstance(a, Mapping)):
+            if not isinstance(a, Mapping):
+                raise ValueError(missing_message or message)
+            if complete and (e.keys() - a.keys()):
+                raise ValueError(missing_message or message)
             if (
-                identity_keys is not None
-                and actual
-                and all(
-                    isinstance(row, Mapping)
-                    and all(isinstance(row.get(k), str) for k in identity_keys)
-                    for row in actual + expected
-                )
-            ):
-                observed = {tuple(row[k] for k in identity_keys): row for row in actual}
-                canonical = {
-                    tuple(row[k] for k in identity_keys): row for row in expected
-                }
-                if len(observed) != len(actual) or observed.keys() != canonical.keys():
-                    raise ValueError(keyed_list_message or message)
-                for identity, row in observed.items():
-                    compare_trees(
-                        row,
-                        canonical[identity],
-                        message=message,
-                        list_message=list_message,
-                        missing_message=missing_message,
-                        extra_message=extra_message,
-                        complete=complete,
-                        strict_types=strict_types,
-                        reject_extra_keys=reject_extra_keys,
-                        reject_extra_at_suffix=reject_extra_at_suffix,
-                        skip_keys=skip_keys,
-                        keyed_list_selector=keyed_list_selector,
-                        keyed_list_message=keyed_list_message,
-                        shape_only=shape_only,
-                        require_non_blank_strings=require_non_blank_strings,
-                        path=path,
+                reject_extra_keys or any(p.endswith(s) for s in reject_extra_at_suffix)
+            ) and (a.keys() - e.keys()):
+                raise ValueError(extra_message or message)
+            keys = e.keys() if (complete and shape_only) else (a.keys() & e.keys())
+            for key in keys:
+                if key not in skip_keys:
+                    _rec(a[key], e[key], f"{p}.{key}")
+            return
+
+        if isinstance(e, list) and (complete or isinstance(a, list)):
+            if not isinstance(a, list) or len(a) != len(e):
+                raise ValueError(list_message or message)
+            if keyed_list_selector is not None and e:
+                id_keys = keyed_list_selector(p, list(e))
+                if (
+                    id_keys is not None
+                    and a
+                    and all(
+                        isinstance(r, Mapping)
+                        and all(isinstance(r.get(k), str) for k in id_keys)
+                        for r in a + e
                     )
-                return
-        for a, e in zip(actual, expected, strict=True):
-            compare_trees(
-                a,
-                e,
-                message=message,
-                list_message=list_message,
-                missing_message=missing_message,
-                extra_message=extra_message,
-                complete=complete,
-                strict_types=strict_types,
-                reject_extra_keys=reject_extra_keys,
-                reject_extra_at_suffix=reject_extra_at_suffix,
-                skip_keys=skip_keys,
-                keyed_list_selector=keyed_list_selector,
-                keyed_list_message=keyed_list_message,
-                shape_only=shape_only,
-                require_non_blank_strings=require_non_blank_strings,
-                path=path,
-            )
-        return
+                ):
+                    obs = {tuple(r[k] for k in id_keys): r for r in a}
+                    can = {tuple(r[k] for k in id_keys): r for r in e}
+                    if len(obs) != len(a) or obs.keys() != can.keys():
+                        raise ValueError(keyed_list_message or message)
+                    for ident, row in obs.items():
+                        _rec(row, can[ident], p)
+                    return
+            for ax, ex in zip(a, e, strict=True):
+                _rec(ax, ex, p)
+            return
 
-    if shape_only:
-        if require_non_blank_strings:
-            if expected is not None and actual is None:
-                raise ValueError("完整金口诀不可将已知旺衰或取用依据置空")
-            if isinstance(expected, str) and (
-                not isinstance(actual, str) or not actual.strip()
-            ):
-                raise ValueError("完整金口诀不可将旺衰或取用说明置空")
-        return
+        if shape_only:
+            if require_non_blank_strings:
+                if e is not None and a is None:
+                    raise ValueError("完整金口诀不可将已知旺衰或取用依据置空")
+                if isinstance(e, str) and (not isinstance(a, str) or not a.strip()):
+                    raise ValueError("完整金口诀不可将旺衰或取用说明置空")
+            return
 
-    if strict_types:
-        if type(actual) is not type(expected) or actual != expected:
+        if (strict_types and type(a) is not type(e)) or a != e:
             raise ValueError(message)
-    elif actual != expected:
-        raise ValueError(message)
+
+    _rec(actual, expected, path)

@@ -344,7 +344,7 @@ def test_qimen_2024_12_23_zhirun_chaibu_maoshan_fei_and_lodging() -> None:
         assert bad_shift.failed and bad_shift.status_code == 422
 
     from fatebridge.application.examples import evidence_views
-    from fatebridge.services.tool_catalog import all_catalog
+    from fatebridge.application.tool_catalog import all_catalog
 
     qimen_spec = next(s for s in all_catalog() if s.name == "qimen")
     views = evidence_views(qimen_spec) or {}

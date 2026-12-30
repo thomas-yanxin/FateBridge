@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from fatebridge.application.execution import run_tool
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.core.divination import lookup_hexagram_by_number
-from fatebridge.services.tool_catalog import all_catalog
 
 
 def test_all_64_hexagrams_use_standard_unicode_symbols() -> None:

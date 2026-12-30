@@ -12,8 +12,8 @@ from fatebridge.application.compute_limits import (
     HeavyCalculationBudget,
     heavy_calculation_budget,
 )
+from fatebridge.application.tool_catalog import all_catalog
 from fatebridge.application.tool_spec import ToolSpec
-from fatebridge.services.tool_catalog import all_catalog
 
 
 class Value(BaseModel):

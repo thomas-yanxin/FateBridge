@@ -7,14 +7,32 @@ from collections.abc import Mapping
 from fatebridge.application.rendering.context import RenderContext
 from fatebridge.application.rendering.generic import render_generic_value
 from fatebridge.application.rendering.primitives import (
+    finish_tool_render,
+    fmt_num_deg,
     format_sign_degree,
-    render_epistemic_banner,
-    render_markdown_table,
+    is_real_number,
+    render_kv_bullets,
     render_matrix_table,
-    render_omitted_footer,
     render_planets_table,
+    render_table_section,
+    render_tool_header,
 )
-from fatebridge.application.rendering.vocab import tr_body, tr_sign, tr_tool
+from fatebridge.application.rendering.vocab import tr_body, tr_sign
+
+_DEFAULT_SIGNS = (
+    "aries",
+    "taurus",
+    "gemini",
+    "cancer",
+    "leo",
+    "virgo",
+    "libra",
+    "scorpio",
+    "sagittarius",
+    "capricorn",
+    "aquarius",
+    "pisces",
+)
 
 
 def _render_ashtakavarga(ak: Mapping[str, object], heading_level: int) -> list[str]:
@@ -22,27 +40,14 @@ def _render_ashtakavarga(ak: Mapping[str, object], heading_level: int) -> list[s
     lines: list[str] = []
     sub_hdr = "#" * min(heading_level + 1, 4)
     sign_order = ak.get("sign_order")
-    col_labels = (
-        [tr_sign(s) for s in sign_order]
-        if isinstance(sign_order, list) and len(sign_order) == 12
-        else [
-            tr_sign(s)
-            for s in (
-                "aries",
-                "taurus",
-                "gemini",
-                "cancer",
-                "leo",
-                "virgo",
-                "libra",
-                "scorpio",
-                "sagittarius",
-                "capricorn",
-                "aquarius",
-                "pisces",
-            )
-        ]
-    )
+    col_labels = [
+        tr_sign(s)
+        for s in (
+            sign_order
+            if isinstance(sign_order, list) and len(sign_order) == 12
+            else _DEFAULT_SIGNS
+        )
+    ]
     charts = ak.get("charts")
     if not isinstance(charts, Mapping) or not charts:
         return []
@@ -113,28 +118,30 @@ def render_vedic_chart(
     title: str | None = None,
     heading_level: int = 1,
 ) -> list[str]:
-    hdr = "#" * min(max(heading_level, 1), 3)
-    lines = [f"{hdr} {title or tr_tool('vedic_chart')}"]
-    lines.extend(render_epistemic_banner(payload, ctx))
-    if payload.get("status") == "complete":
-        ctx.mark_consumed(payload, "status")
-    if ctx.in_batch and "person_info" in ctx.hoisted_subject_keys:
-        ctx.mark_consumed(payload, "person_info")
+    lines = render_tool_header(
+        "vedic_chart",
+        payload,
+        ctx,
+        title=title,
+        heading_level=heading_level,
+        consume_complete_status=True,
+        consume_hoisted=("person_info",),
+    )
 
     ayan = ctx.take(payload, "ayanamsa")
     ayan_d = ctx.take(payload, "ayanamsa_degrees")
     mn = ctx.take(payload, "moon_nakshatra")
     rn = ctx.take(payload, "rising_nakshatra")
-    bits: list[str] = []
-    if ayan:
-        deg_s = f" {float(ayan_d):.2f}°" if isinstance(ayan_d, (int, float)) else ""
-        bits.append(f"岁差: {ayan}{deg_s}")
-    if mn:
-        bits.append(f"月宿: {mn}")
-    if rn:
-        bits.append(f"上升宿: {rn}")
-    if bits:
-        lines.append("- " + " | ".join(bits))
+    deg_s = f" {float(ayan_d):.2f}°" if isinstance(ayan_d, (int, float)) else ""
+    lines.extend(
+        render_kv_bullets(
+            [
+                ("岁差", f"{ayan}{deg_s}" if ayan else None),
+                ("月宿", mn),
+                ("上升宿", rn),
+            ]
+        )
+    )
 
     panch = ctx.take(payload, "panchanga")
     if isinstance(panch, Mapping):
@@ -207,14 +214,12 @@ def render_vedic_chart(
                         else:
                             row.append("-")
                     d_rows.append(row)
-                lines.append("")
-                lines.append(
-                    f"{'#' * min(heading_level + 1, 4)} 分盘位置矩阵 (星座(宫))"
-                )
                 lines.extend(
-                    render_markdown_table(
+                    render_table_section(
                         ["分盘", "上升", *(tr_body(b) for b in body_cols)],
                         d_rows,
+                        title="分盘位置矩阵 (星座(宫))",
+                        heading_level=heading_level + 1,
                         max_rows=ctx.max_table_rows,
                     )
                 )
@@ -235,16 +240,11 @@ def render_vedic_chart(
         cusps = bc.get("cusps")
         if isinstance(cusps, list) and cusps:
             c_str = ", ".join(
-                (
-                    ctx.fmt_float(float(c), 1)
-                    if isinstance(c, (int, float)) and not isinstance(c, bool)
-                    else str(c)
-                )
+                ctx.fmt_float(float(c), 1) if is_real_number(c) else str(c)
                 for c in cusps
             )
             bc_bits.append(f"宫头: {c_str}")
-        if bc_bits:
-            lines.append("- " + " | ".join(bc_bits))
+        lines.extend(render_kv_bullets(bc_bits))
         shifted = bc.get("shifted_planets")
         if isinstance(shifted, list) and shifted:
             sh_parts = [
@@ -271,18 +271,21 @@ def render_vedic_chart(
                 continue
             sign = tr_sign(uv.get("sign") or "")
             deg_s = format_sign_degree(uv, ctx) if uv.get("sign") else "-"
-            lon = uv.get("longitude")
-            lon_s = (
-                f"{ctx.fmt_float(float(lon), 2)}°"
-                if isinstance(lon, (int, float)) and not isinstance(lon, bool)
-                else "-"
+            urows.append(
+                [
+                    str(uk),
+                    deg_s if deg_s != "-" else sign,
+                    fmt_num_deg(uv.get("longitude"), ctx),
+                ]
             )
-            urows.append([str(uk), deg_s if deg_s != "-" else sign, lon_s])
-        if urows:
-            lines.append("")
-            sub_h = "#" * min(heading_level + 1, 4)
-            lines.append(f"{sub_h} 副星与特殊点 (upagrahas)")
-            lines.extend(render_markdown_table(["点位", "星座度数", "黄经"], urows))
+        lines.extend(
+            render_table_section(
+                ["点位", "星座度数", "黄经"],
+                urows,
+                title="副星与特殊点 (upagrahas)",
+                heading_level=heading_level + 1,
+            )
+        )
 
     arudha = ctx.take(payload, "arudha_padas")
     if isinstance(arudha, Mapping) and arudha:
@@ -298,22 +301,16 @@ def render_vedic_chart(
                     tr_body(av.get("lord") or ""),
                 ]
             )
-        if arows:
-            lines.append("")
-            sub_h = "#" * min(heading_level + 1, 4)
-            lines.append(f"{sub_h} 映宫 (arudha_padas)")
-            lines.extend(render_markdown_table(["映宫", "原宫", "星座", "宫主"], arows))
+        lines.extend(
+            render_table_section(
+                ["映宫", "原宫", "星座", "宫主"],
+                arows,
+                title="映宫 (arudha_padas)",
+                heading_level=heading_level + 1,
+            )
+        )
 
-    rem = ctx.unconsumed_items(payload)
-    if rem:
-        extra_lines = render_generic_value(rem, ctx, level=heading_level + 1)
-        if extra_lines:
-            lines.append("")
-            lines.extend(extra_lines)
-    footer = render_omitted_footer(payload)
-    if footer:
-        lines.append(footer)
-    return lines
+    return finish_tool_render(lines, payload, ctx, heading_level, render_generic_value)
 
 
 def render(
