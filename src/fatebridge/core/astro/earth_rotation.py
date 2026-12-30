@@ -9,8 +9,6 @@ from __future__ import annotations
 import math
 from fractions import Fraction
 
-import erfa
-
 from fatebridge.core.astro.cartesian import Matrix
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.ut1_epoch import UT1Instant
@@ -47,6 +45,8 @@ def frame_gast(
     ERFA gst06 permits a supplied NPB model. The native matrix need not be
     full IAU 2006/2000A; observed pole offsets and polar motion are separate.
     """
+    import erfa
+
     ut1 = UT1Instant.from_value(jd_ut1)
     point = TTInstant.from_value(jd_tt)
     locator = float(erfa.s06(*point.as_parts(), matrix[2][0], matrix[2][1]))
