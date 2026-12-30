@@ -30,12 +30,6 @@ from fatebridge.core.astro.chebyshev import chebyshev_eval_float
 from fatebridge.core.astro.coefficient_storage import RecordBlock, unpack_records
 from fatebridge.core.astro.tdb import Parameters as TDBParameters
 from fatebridge.core.astro.tdb import fairhead_seconds
-from fatebridge.core.ephemeris_download import (
-    ensure_dataset,
-    is_auto_download_enabled,
-    regular_file_signature,
-    release_file_record,
-)
 from fatebridge.core.ephemeris_installation import default_de440_solar_dir
 from fatebridge.core.native_solar_loader import (
     validate_crossing_inputs,
@@ -125,24 +119,32 @@ def resolved_atlas_path(
         candidate = explicit_dir / filename
         if candidate.is_file() and not candidate.is_symlink():
             return candidate
-        if allow_auto_download and is_auto_download_enabled(
-            "de440_solar", explicit_mode=True
-        ):
-            downloaded = ensure_dataset(
-                "de440_solar", dest=explicit_dir, explicit_mode=True
+        if allow_auto_download:
+            from fatebridge.core.ephemeris_download import (
+                ensure_dataset,
+                is_auto_download_enabled,
             )
-            if downloaded is not None and (downloaded / filename).is_file():
-                return downloaded / filename
+
+            if is_auto_download_enabled("de440_solar", explicit_mode=True):
+                downloaded = ensure_dataset(
+                    "de440_solar", dest=explicit_dir, explicit_mode=True
+                )
+                if downloaded is not None and (downloaded / filename).is_file():
+                    return downloaded / filename
         return None
     default_candidate = default_de440_solar_dir() / filename
     if default_candidate.is_file() and not default_candidate.is_symlink():
         return default_candidate
-    if allow_auto_download and is_auto_download_enabled(
-        "de440_solar", explicit_mode=explicit_mode
-    ):
-        downloaded = ensure_dataset("de440_solar", explicit_mode=explicit_mode)
-        if downloaded is not None and (downloaded / filename).is_file():
-            return downloaded / filename
+    if allow_auto_download:
+        from fatebridge.core.ephemeris_download import (
+            ensure_dataset,
+            is_auto_download_enabled,
+        )
+
+        if is_auto_download_enabled("de440_solar", explicit_mode=explicit_mode):
+            downloaded = ensure_dataset("de440_solar", explicit_mode=explicit_mode)
+            if downloaded is not None and (downloaded / filename).is_file():
+                return downloaded / filename
     return None
 
 
@@ -241,6 +243,11 @@ def _profile(profile_id: str = MODEL_ID) -> _Profile:
         raise EphemerisSourceError("solar_de440_missing")
     if atlas_path.is_symlink():
         raise EphemerisSourceError("solar_de440_invalid")
+    from fatebridge.core.ephemeris_download import (
+        regular_file_signature,
+        release_file_record,
+    )
+
     file_sig = regular_file_signature(atlas_path)
     if file_sig is None:
         raise EphemerisSourceError("solar_de440_invalid")

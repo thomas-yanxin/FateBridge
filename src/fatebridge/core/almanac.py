@@ -26,18 +26,14 @@ except ImportError:  # pragma: no cover - installed environments supply lunardat
     LunarDate = None
 
 from fatebridge.core import (
-    aa1996_solar,
     analytic_solar,
     de440_solar,
-    de441_solar,
     jpl_ephemeris,
     native_solar_source,
     solar_model_policy,
     solar_term_clock,
-    spk_solar,
-    vsop2013_solar,
 )
-from fatebridge.core.astro import de441_source, time_scales
+from fatebridge.core.astro import time_scales
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.divination import derive_meihua_hexagram
 from fatebridge.core.ephemeris_runtime import (
@@ -496,18 +492,27 @@ class SolarTerm:
 
 def is_calculated_solar_term(term: SolarTerm) -> bool:
     if term.resolution_provider == "jpl_de441":
+        from fatebridge.core import de441_solar
+
         return (
             term.ephemeris_model == de441_solar.MODEL_ID and not term.ephemeris_retflags
         )
     if term.resolution_provider == "swisseph":
         return True
-    if term.resolution_provider in {"moshier_aa1996", "vsop2013"}:
-        selected = (
-            vsop2013_solar.MODEL_ID
-            if term.resolution_provider == "vsop2013"
-            else aa1996_solar.MODEL_ID
+    if term.resolution_provider == "vsop2013":
+        from fatebridge.core import vsop2013_solar
+
+        return (
+            term.ephemeris_model == vsop2013_solar.MODEL_ID
+            and not term.ephemeris_retflags
         )
-        return term.ephemeris_model == selected and not term.ephemeris_retflags
+    if term.resolution_provider == "moshier_aa1996":
+        from fatebridge.core import aa1996_solar
+
+        return (
+            term.ephemeris_model == aa1996_solar.MODEL_ID
+            and not term.ephemeris_retflags
+        )
     if term.resolution_provider == "jpl_de440":
         return (
             term.ephemeris_model
@@ -515,6 +520,8 @@ def is_calculated_solar_term(term: SolarTerm) -> bool:
             and not term.ephemeris_retflags
         )
     if term.resolution_provider == "jpl_spk":
+        from fatebridge.core import spk_solar
+
         return term.ephemeris_model == spk_solar.MODEL_ID
     return (
         term.resolution_provider == "fatebridge_analytic"
@@ -676,6 +683,9 @@ def _solar_term_utc_via_swe(
         if model in {"unavailable", "moshier"}:
             if require_swiss:
                 raise EphemerisSourceError("solar_swiss_files_required")
+            from fatebridge.core import de441_solar
+            from fatebridge.core.astro import de441_source
+
             if (
                 de441_source.de441_available_for_computation()
                 or de441_source.de441_dir_explicitly_configured()
@@ -790,14 +800,21 @@ def _solar_term_utc_via_swe(
                     "resolved_civil_point": civil_point,
                 }
             )
-            if models == {de441_solar.MODEL_ID}:
-                provenance.update(
-                    {
-                        "resolution_provider": de441_solar.PROVIDER,
-                        "ephemeris_library_version": None,
-                        "ephemeris_retflags": (),
-                    }
-                )
+            if (
+                len(models) == 1
+                and next(iter(models))
+                not in {"swieph", "jpl", "moshier", analytic_solar.MODEL_ID}
+            ):
+                from fatebridge.core import de441_solar
+
+                if models == {de441_solar.MODEL_ID}:
+                    provenance.update(
+                        {
+                            "resolution_provider": de441_solar.PROVIDER,
+                            "ephemeris_library_version": None,
+                            "ephemeris_retflags": (),
+                        }
+                    )
             elif models == {analytic_solar.MODEL_ID}:
                 provenance.update(
                     {
@@ -845,6 +862,7 @@ def _solar_term_utc_via_analytic(
     if sum((spk, de440, aa1996, vsop2013)) > 1:
         raise ValueError("A solar crossing requires one selected orbit source")
     if vsop2013:
+        from fatebridge.core import vsop2013_solar
 
         result = vsop2013_solar.longitude_crossing_tt(
             float(SOLAR_TERM_LONGITUDES[term_index]),
@@ -853,6 +871,7 @@ def _solar_term_utc_via_analytic(
             expected_source_key=expected_vsop2013_key,
         )
     elif aa1996:
+        from fatebridge.core import aa1996_solar
 
         result = aa1996_solar.longitude_crossing_tt(
             float(SOLAR_TERM_LONGITUDES[term_index]),
@@ -874,6 +893,7 @@ def _solar_term_utc_via_analytic(
                 profile_id=de440_profile,
             )
     elif spk:
+        from fatebridge.core import spk_solar
 
         result = spk_solar.longitude_crossing_tt(
             float(SOLAR_TERM_LONGITUDES[term_index]),

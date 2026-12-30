@@ -27,7 +27,6 @@ from fatebridge.cli_inputs import (  # noqa: E402
     load_json_object,
     preload_request,
 )
-from fatebridge.core.ephemeris_download import auto_download_ephemeris  # noqa: E402
 from fatebridge.core.ephemeris_runtime import configure_ephemeris_path  # noqa: E402
 from fatebridge.services.tool_catalog import (  # noqa: E402
     all_catalog,
@@ -753,11 +752,13 @@ def run(argv: list[str] | None = None) -> int:
             )
 
         auto_download_flag = getattr(args, "auto_download_ephemeris", None)
-        with (
-            auto_download_ephemeris(auto_download_flag)
-            if auto_download_flag is not None
-            else nullcontext()
-        ):
+        if auto_download_flag is not None:
+            from fatebridge.core.ephemeris_download import auto_download_ephemeris
+
+            dl_ctx = auto_download_ephemeris(auto_download_flag)
+        else:
+            dl_ctx = nullcontext()
+        with dl_ctx:
             outcome = run_guarded_operation(
                 "batch",
                 _execute_cli_batch,
@@ -908,11 +909,13 @@ def run(argv: list[str] | None = None) -> int:
     )
 
     auto_download_flag = getattr(args, "auto_download_ephemeris", None)
-    with (
-        auto_download_ephemeris(auto_download_flag)
-        if auto_download_flag is not None
-        else nullcontext()
-    ):
+    if auto_download_flag is not None:
+        from fatebridge.core.ephemeris_download import auto_download_ephemeris
+
+        dl_ctx = auto_download_ephemeris(auto_download_flag)
+    else:
+        dl_ctx = nullcontext()
+    with dl_ctx:
         outcome = run_tool(
             spec,
             provided,

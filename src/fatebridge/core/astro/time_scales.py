@@ -17,7 +17,6 @@ from fractions import Fraction
 from functools import lru_cache
 from typing import Any, Literal
 
-import astronomy
 from typing_extensions import TypedDict
 
 from fatebridge.core.astro import runtime, utc_policy
@@ -82,15 +81,15 @@ def fallback_julian_day_tt(
     julian_day_ut1: float | UT1Instant, julian_day_tt: float | TTInstant | None
 ) -> TTInstant:
     """Preserve explicit TT, otherwise use the declared Espenak–Meeus estimate."""
-    return (
-        TTInstant.from_value(julian_day_tt)
-        if julian_day_tt is not None
-        else TTInstant.from_parts(
-            2451545.0,
-            astronomy.Time(
-                UT1Instant.from_value(julian_day_ut1).as_float() - 2451545.0
-            ).tt,
-        )
+    if julian_day_tt is not None:
+        return TTInstant.from_value(julian_day_tt)
+    import astronomy
+
+    return TTInstant.from_parts(
+        2451545.0,
+        astronomy.Time(
+            UT1Instant.from_value(julian_day_ut1).as_float() - 2451545.0
+        ).tt,
     )
 
 
