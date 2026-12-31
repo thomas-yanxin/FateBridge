@@ -764,6 +764,57 @@ async def test_unresolved_timezone_offset_and_missing_solar_longitude_errors(
 
 
 @pytest.mark.asyncio
+async def test_birth_place_assumptions_across_surfaces(
+    mcp_client: Client,
+    rest_client: TestClient,
+    all_tool_specs: dict[str, dict[str, Any]],
+    e2e_as_of: str,
+) -> None:
+    tool = "bazi_birth_chart"
+    base = {
+        "birth_date": "1996-05-15",
+        "birth_time": "10:30",
+        "birth_place": "乌鲁木齐",
+    }
+    fields = ["four_pillars"]
+    for args in (base, {**base, "birth_longitude": 116.4}):
+        outcomes = [
+            call_python_run(tool, args, fields=fields, as_of=e2e_as_of),
+            call_cli_tool(tool, args, fields=fields, as_of=e2e_as_of),
+            call_rest(
+                rest_client,
+                "POST",
+                rest_path_for(tool, all_tool_specs),
+                json_body=args,
+                params=[("fields", fields[0]), ("as_of", e2e_as_of)],
+            ),
+            await call_mcp_tool(
+                mcp_client,
+                "run_calculation",
+                {"tool": tool, "arguments": args, "fields": fields, "as_of": e2e_as_of},
+            ),
+        ]
+        for out in outcomes:
+            if "birth_longitude" in args:
+                assert not out.ok
+                issue = extract_error_issues(out.payload)[0]
+                assert (issue["path"], issue["code"]) == (
+                    "birth_place",
+                    "conflicting_place_and_coordinates",
+                )
+            else:
+                assert out.ok
+                assert out.payload["four_pillars"]["hour"] == {
+                    "stem": "甲",
+                    "branch": "辰",
+                }
+                assert (
+                    "xinjiang_clock_assumed_beijing_time"
+                    in out.payload["run_metadata"]["warnings"]
+                )
+
+
+@pytest.mark.asyncio
 async def test_place_lookup_statuses_and_cross_surface_parity(
     mcp_client: Client,
     rest_client: TestClient,

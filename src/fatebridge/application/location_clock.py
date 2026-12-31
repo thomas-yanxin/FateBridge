@@ -160,7 +160,9 @@ def resolve_optional_place_location(
         )
     ):
         return None, longitude, latitude, timezone_name, filled
-    res = resolve_place_location(text, place_field=place_field)
+    res = resolve_place_location(
+        text, place_field=place_field, longitude=longitude, latitude=latitude
+    )
     if longitude is None:
         longitude = res.longitude
         filled.add("longitude")

@@ -14,6 +14,7 @@ from fatebridge.core.requests.birth import (
     PersonPairBirthDateShorthandMixin,
     PersonPairBirthTimeShorthandMixin,
     PersonPairBirthTimeWindowMixin,
+    validate_solar_birth_place,
 )
 from fatebridge.core.requests.cross_tradition import _validate_clock_unknown_and_second
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
@@ -39,7 +40,6 @@ from fatebridge.utils.birth_input import (
     MIN_PERSON_BIRTH_YEAR,
     Gender,
 )
-from fatebridge.utils.places import resolve_place_location
 
 _PAIR_TIME_CONSTRAINTS: tuple[str, ...] = (
     "person1_birth_second requires explicit person1_birth_minute; person2_birth_second requires explicit person2_birth_minute",
@@ -158,20 +158,7 @@ def _validate_pair_birth_clock(
                 {"path": missing},
             )
     else:
-        place_text = (getattr(model, place_f) or "").strip()
-        tz_val = getattr(model, tz_f)
-        has_tz = (
-            tz_f in model.model_fields_set
-            and isinstance(tz_val, str)
-            and bool(tz_val.strip())
-        )
-        if (
-            place_text
-            and place_text != "未提供"
-            and getattr(model, lon_f) is None
-            and not has_tz
-        ):
-            resolve_place_location(place_text, place_field=place_f)
+        validate_solar_birth_place(model, prefix=prefix)
     if require_timezone:
         tz_val = getattr(model, tz_f, None)
         if not isinstance(tz_val, str) or not tz_val.strip():

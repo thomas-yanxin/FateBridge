@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -328,6 +329,126 @@ def test_range_window_scans_and_hourly_72h_guardrail() -> None:
         spec=yearly_spec,
     )
     assert [row["year"] for row in yearly_out["yearly_timeline"]] == [2027, 2028]
+
+
+def _clock_analysis(
+    zone: str,
+    start: str,
+    end: str,
+    *,
+    scope: str = "daily",
+    as_of: str = "2025-01-01T00:00:00Z",
+    **options: str,
+) -> dict:
+    return fatebridge.run(
+        "bazi_timing",
+        {
+            "scope": scope,
+            "birth_date": "1992-03-08",
+            "birth_time": "12:00",
+            "birth_timezone": zone,
+            "use_true_solar_time": False,
+            "window_start": start,
+            "window_end": end,
+            **options,
+        },
+        as_of=as_of,
+        format="json",
+    )
+
+
+def _clock_timeline(
+    zone: str, start: str, end: str, *, scope: str = "daily", **options: str
+) -> list[dict]:
+    result = _clock_analysis(zone, start, end, scope=scope, **options)
+    return result[f"{scope}_timeline"]
+
+
+def test_gregorian_year_ends_on_last_existing_civil_date() -> None:
+    options = {"scope": "yearly", "year_boundary_policy": "gregorian"}
+    zone = "Pacific/Kiritimati"
+    rows = _clock_timeline(zone, "1995-01-01", "1995-01-01", **options)
+    assert [row["year"] for row in rows] == [1995]
+    earlier, later = _clock_timeline(zone, "1994-12-30", "1995-01-01", **options)
+    assert earlier["end"] == "1994-12-30T23:59:59.999999-10:00"
+    assert later["start"] == "1995-01-01T00:00:00+14:00"
+
+
+@pytest.mark.parametrize(
+    ("scope", "layer"), [("yearly", "liunian"), ("monthly", "liuyue")]
+)
+def test_lichun_timeline_boundary_replays_on_both_sides(scope: str, layer: str) -> None:
+    zone = "Asia/Shanghai"
+    before, after = _clock_timeline(zone, "2021-02-01", "2021-02-06", scope=scope)
+    start = datetime.fromisoformat(after["start"])
+    previous = start - timedelta.resolution
+    assert datetime.fromisoformat(before["end"]) == (
+        start if scope == "monthly" else previous
+    )
+    assert before["pillar"] != after["pillar"]
+    for point, expected in ((previous, before), (start, after)):
+        at = point.isoformat()
+        result = _clock_analysis(zone, at, at, scope=scope, as_of=at)
+        assert result[layer]["pillar"] == expected["pillar"]
+        assert [row["pillar"] for row in result[f"{scope}_timeline"]] == [
+            expected["pillar"]
+        ]
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        (
+            "2024-10-06T02:31:00+11:00",
+            "2024-10-06T02:39:00+11:00",
+            [("2024-10-06T02:30:00+11:00", "2024-10-06T02:59:59.999999+11:00")],
+        ),
+        (
+            "2024-04-07T01:55:00+11:00",
+            "2024-04-07T01:35:00+10:30",
+            [
+                ("2024-04-07T01:00:00+11:00", "2024-04-07T01:59:59.999999+11:00"),
+                ("2024-04-07T01:30:00+10:30", "2024-04-07T01:59:59.999999+10:30"),
+            ],
+        ),
+    ],
+)
+def test_hourly_timeline_includes_partial_hours_at_clock_changes(
+    start: str, end: str, expected: list[tuple[str, str]]
+) -> None:
+    rows = _clock_timeline("Australia/Lord_Howe", start, end, scope="hourly")
+    assert [(row["start"], row["end"]) for row in rows] == expected
+
+
+def test_daily_timeline_includes_both_occurrences_of_last_hour() -> None:
+    rows = _clock_timeline(
+        "America/Santiago",
+        "2019-04-06T23:00:00-04:00",
+        "2019-04-06T23:59:00-04:00",
+        zi_hour_policy="night_zi_same_day_same_hour_stem",
+    )
+    assert [(row["start"], row["end"]) for row in rows] == [
+        ("2019-04-06T00:00:00-03:00", "2019-04-06T23:59:59.999999-04:00")
+    ]
+
+
+def test_daily_timeline_skipped_civil_date_preserves_actual_late_zi() -> None:
+    window = ("Pacific/Apia", "2011-12-29", "2011-12-31")
+    midnight = _clock_timeline(
+        *window, zi_hour_policy="night_zi_same_day_same_hour_stem"
+    )
+    assert [row["date"] for row in midnight] == ["2011-12-29", "2011-12-31"]
+    late_zi = _clock_timeline(*window)
+    assert [(row["date"], row["pillar"]) for row in late_zi] == [
+        ("2011-12-29", "戊午"),
+        ("2011-12-30", "己未"),
+        ("2011-12-31", "庚申"),
+        ("2012-01-01", "辛酉"),
+    ]
+    assert late_zi[1]["start"] == "2011-12-29T23:00:00-10:00"
+    assert late_zi[1]["end"] == "2011-12-29T23:59:59.999999-10:00"
+    assert late_zi[1]["weekday"] == "friday"
+    assert late_zi[2]["start"] == "2011-12-31T00:00:00+14:00"
 
 
 def test_lunar_calendar_time_omits_optional_gender_and_precision_fields() -> None:

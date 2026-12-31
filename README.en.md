@@ -244,6 +244,18 @@ This table compares common charting libraries with FateBridge on production edge
 | Unknown time or time windows | Throws an error or defaults silently to noon | Supports `birth_time_unknown` and `birth_time_window`, and returns `status="partial"` with `unavailable_fields` |
 | Feng Shui magnetic declination | Treats geographic north as compass north | Calculates declination for each site and year with bundled NOAA WMM2025 |
 
+### Places and birth clocks
+
+When a tool needs a place to supply a missing coordinate or time zone, `ambiguous_place` lists candidates and `conflicting_place_and_coordinates` flags a coordinate mismatch. A single call checks the location inputs it needs. A shared batch profile fills longitude, latitude, and time zone. With all three explicit, the place serves only as a label.
+
+A civil birth record in Xinjiang may use either of two clocks. When the offline catalog identifies Xinjiang and no time zone or UTC offset is supplied, FateBridge assumes Beijing time and adds `xinjiang_clock_assumed_beijing_time` to `run_metadata.warnings`. Pair requests prefix the code with the corresponding person's field prefix. Check the original record and set `birth_timezone` to `Asia/Shanghai` or `Asia/Urumqi` accordingly.
+
+### Combining time windows
+
+`bazi_timing` returns complete periods intersecting the query. Years, days, and hours include both endpoints. Months exclude the end. For adjacent queries with the same subject and rules, convert each row’s `start` and `end` to UTC, deduplicate by that pair, then clip to the reporting interval. Use the timeline bounds for membership. Rounded solar term labels may differ by one microsecond.
+
+`transit_chart` reports event times in UTC and may include fractional seconds. When merging windows, preserve their precision and sort by instant.
+
 ## Calculation coverage
 
 All 66 tools belong to 14 families. Run `fatebridge list` or `fatebridge discover` to inspect live schemas. You can combine up to 64 calls across traditions in one `run_batch` or `POST /api/batch` request:

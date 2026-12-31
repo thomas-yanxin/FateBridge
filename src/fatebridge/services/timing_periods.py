@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
-from dateutil.tz import resolve_imaginary
-
 from fatebridge.core.almanac import (
+    SolarTerm,
     build_calendar_context,
     get_bazi_month_boundaries,
-    localize_datetime,
+    get_bazi_year,
 )
+from fatebridge.core.bazi.calendar import LATE_ZI_HOUR
 from fatebridge.core.bazi.policies import (
     ChangshengSchool,
     DutyProfile,
@@ -20,9 +20,11 @@ from fatebridge.core.bazi.policies import (
     ZiHourPolicy,
 )
 from fatebridge.core.bazi.timing import (
+    WEEKDAY_NAMES,
     DayunStartResolution,
     DayunTimeline,
     TimingAnalysis,
+    solar_year_terms,
 )
 from fatebridge.core.bazi.timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.requests.bazi_timing import (
@@ -47,8 +49,18 @@ from fatebridge.services.timing_state import (
     window_dayun_probes,
 )
 from fatebridge.utils.birth_input import PersonInfo, canonical_gender
-from fatebridge.utils.civil_time import datetime_fromisoformat_preserving_offset
-from fatebridge.utils.timezones import parse_timezone_name
+from fatebridge.utils.civil_clock import local_interval_preimages
+from fatebridge.utils.civil_time import (
+    NominalClockLabel,
+    ZonedCalendar,
+    gregorian_ordinal,
+    utc_calendar,
+)
+from fatebridge.utils.timezones import (
+    is_unspecified_local_time,
+    parse_timezone_name,
+    validate_local_clock,
+)
 
 
 def format_period_layer_summary(
@@ -155,27 +167,42 @@ def _attach_period_unknown_hour_fields(
     result["unavailable_fields"] = unavailable
 
 
-def day_bounds(
-    target_day: date, timezone_name: str, zi_hour_policy: ZiHourPolicy
-) -> tuple[datetime, datetime]:
-    """Return DST-safe [start, end] aware bounds for a BaZi solar day."""
-    if zi_hour_policy == "day_rollover_at_23":
-        prev_day = target_day - timedelta(days=1)
-        start_wall = datetime(prev_day.year, prev_day.month, prev_day.day, 23, 0, 0)
-        end_wall = datetime(
-            target_day.year, target_day.month, target_day.day, 22, 59, 59, 999999
+def _inclusive_civil_periods(
+    start: datetime,
+    end: datetime,
+    unit: Literal["year", "day", "hour"],
+    *,
+    daily_policy: ZiHourPolicy | None = None,
+) -> Iterator[tuple[datetime, datetime]]:
+    zone = start.tzinfo
+    assert zone is not None
+    cursor, last = utc_calendar(start), utc_calendar(end)
+    hourly = unit == "hour"
+    span = timedelta(hours=1) if hourly else timedelta(days=1)
+    day_start = LATE_ZI_HOUR if daily_policy == "day_rollover_at_23" else 0
+    while cursor <= last:
+        local = ZonedCalendar(cursor, zone).require_datetime()
+        validate_local_clock(local, allow_ambiguous=True, clock_label="时间窗口")
+        if unit == "year":
+            wall = NominalClockLabel(gregorian_ordinal(local.year, 1, 1), 0)
+            following = NominalClockLabel(gregorian_ordinal(local.year + 1, 1, 1), 0)
+        else:
+            hour = local.hour if hourly else day_start
+            wall = NominalClockLabel.from_local_datetime(
+                local.replace(hour=hour, minute=0, second=0, microsecond=0)
+            )
+            if hour > local.hour:
+                wall = wall.shifted(-span)
+            following = wall.shifted(span)
+        intervals = local_interval_preimages(
+            wall, following, zone, required_offset=local.utcoffset() if hourly else None
         )
-    else:
-        start_wall = datetime(
-            target_day.year, target_day.month, target_day.day, 0, 0, 0
+        lo, hi = next((a, b) for a, b in intervals if a <= cursor < b)
+        yield (
+            ZonedCalendar(lo, zone).require_datetime(),
+            ZonedCalendar(hi.shifted(-timedelta.resolution), zone).require_datetime(),
         )
-        end_wall = datetime(
-            target_day.year, target_day.month, target_day.day, 23, 59, 59, 999999
-        )
-    d_start = resolve_imaginary(localize_datetime(start_wall, timezone_name))
-    d_end = resolve_imaginary(localize_datetime(end_wall, timezone_name))
-    assert isinstance(d_start, datetime) and isinstance(d_end, datetime)
-    return d_start, d_end
+        cursor = hi
 
 
 def _resolve_active_dayun_context(
@@ -232,21 +259,21 @@ def _yearly_timeline_entry(
     }
 
 
-def _term_iso(term: dict[str, Any] | None) -> str | None:
-    if not isinstance(term, dict):
-        return None
-    stamp = term.get("datetime_with_offset") or term.get("datetime_utc")
-    if stamp is None:
-        return None
-    text = str(stamp)
-    try:
-        return datetime_fromisoformat_preserving_offset(text).isoformat()
-    except ValueError:
-        return text
+def _term_boundary(term: SolarTerm, *, inclusive_end: bool = False) -> datetime:
+    _, first_at_or_after = term.point.nominal_calendar_bracket()
+    stamp = (
+        first_at_or_after.shifted(-timedelta.resolution)
+        if inclusive_end
+        else first_at_or_after
+    )
+    local = ZonedCalendar(stamp, term.calendar.zone).require_datetime()
+    return local.astimezone(timezone.utc) if is_unspecified_local_time(local) else local
 
 
 def _monthly_timeline_entry(
     order: int,
+    win_start: datetime,
+    win_end: datetime,
     step_dt: datetime,
     liuyue_result: dict[str, Any],
     liunian_info: dict[str, Any],
@@ -273,8 +300,8 @@ def _monthly_timeline_entry(
     next_term_obj = stw.get("next_term")
     return {
         "order": order,
-        "start": _term_iso(start_term_obj),
-        "end": _term_iso(next_term_obj),
+        "start": win_start.isoformat(),
+        "end": win_end.isoformat(),
         "start_term": (
             start_term_obj.get("name") if isinstance(start_term_obj, dict) else None
         ),
@@ -310,25 +337,25 @@ def _daily_timeline_entry(
     order: int,
     day_start: datetime,
     day_end: datetime,
-    step_dt: datetime,
     liuri_result: dict[str, Any],
     *,
     sensitive: bool = False,
 ) -> dict[str, Any]:
     liuri_info = liuri_result["liuri_info"]
+    effective_date = date.fromisoformat(liuri_info["effective_date"])
     detailed = liuri_result["detailed_analysis"]
     element_effects = liuri_result["element_effects"]
     return {
         "order": order,
         "start": day_start.isoformat(),
         "end": day_end.isoformat(),
-        "date": step_dt.strftime("%Y-%m-%d"),
+        "date": effective_date.isoformat(),
         "pillar": liuri_info["pillar"],
         "stem": liuri_info["stem"],
         "branch": liuri_info["branch"],
         "element": liuri_info["element"],
         "nayin": liuri_info["nayin"],
-        "weekday": liuri_info["weekday"],
+        "weekday": WEEKDAY_NAMES[effective_date.weekday()],
         "stem_ten_god": detailed["shishen_analysis"]["stem_relation"],
         "late_zi_rollover_applied": liuri_info["late_zi_rollover_applied"],
         "overall_effect": None if sensitive else element_effects["overall_effect"],
@@ -375,26 +402,23 @@ def _hourly_timeline_entry(
     }
 
 
-def _year_window_bounds(
-    yr: int,
-    yr_result: Mapping[str, object],
+def _year_periods(
+    start: datetime,
+    end: datetime,
     year_boundary_policy: YearBoundaryPolicy,
     timezone_name: str,
-) -> tuple[datetime, datetime]:
+) -> Iterator[tuple[int, datetime, datetime]]:
     if year_boundary_policy == "gregorian":
-        return (
-            localize_datetime(datetime(yr, 1, 1, 0, 0, 0), timezone_name),
-            localize_datetime(datetime(yr, 12, 31, 23, 59, 59, 999999), timezone_name),
+        for first, last in _inclusive_civil_periods(start, end, "year"):
+            yield first.year, first, last
+        return
+    first_year = get_bazi_year(start, timezone_name)
+    last_year = get_bazi_year(end, timezone_name)
+    for year in range(first_year, last_year + 1):
+        current, following = solar_year_terms(year, timezone_name)
+        yield year, _term_boundary(current), _term_boundary(
+            following, inclusive_end=True
         )
-    liunian_dict = yr_result["liunian_info"]
-    assert isinstance(liunian_dict, Mapping)
-    syw = liunian_dict["solar_year_window"]
-    assert isinstance(syw, Mapping)
-    return (
-        datetime_fromisoformat_preserving_offset(str(syw["start_lichun"])),
-        datetime_fromisoformat_preserving_offset(str(syw["end_lichun"]))
-        - timedelta(microseconds=1),
-    )
 
 
 def _build_yearly_timeline(
@@ -414,10 +438,10 @@ def _build_yearly_timeline(
         default_span=timedelta(days=3652),
         policy=LiunianAnalysisRequest.window_policy,
     )
-    ws_utc = ws_local.astimezone(timezone.utc)
-    we_utc = we_local.astimezone(timezone.utc)
     yearly_timeline: list[dict[str, object]] = []
-    for yr in range(ws_local.year - 1, we_local.year + 2):
+    for yr, win_start, win_end in _year_periods(
+        ws_local, we_local, year_boundary_policy, timezone_name
+    ):
         yr_result = BaziTimingEffectsAnalysis.analyze_liunian_effects(
             birth_context.birth_pillars,
             yr,
@@ -427,19 +451,15 @@ def _build_yearly_timeline(
             boundary_sensitive_pillars=sensitive_pillars,
             candidate_pillars=candidate_pillars,
         )
-        win_start, win_end = _year_window_bounds(
-            yr, yr_result, year_boundary_policy, timezone_name
-        )
-        if overlaps_window(win_start, win_end, ws_utc, we_utc):
-            yearly_timeline.append(
-                _yearly_timeline_entry(
-                    len(yearly_timeline) + 1,
-                    win_start,
-                    win_end,
-                    yr_result,
-                    sensitive=bool(sensitive_pillars),
-                )
+        yearly_timeline.append(
+            _yearly_timeline_entry(
+                len(yearly_timeline) + 1,
+                win_start,
+                win_end,
+                yr_result,
+                sensitive=bool(sensitive_pillars),
             )
+        )
     return yearly_timeline
 
 
@@ -632,11 +652,11 @@ def _build_monthly_timeline(
     order = 1
     while cursor_dt is not None:
         cur_start, cur_next, _, _ = get_bazi_month_boundaries(cursor_dt, timezone_name)
-        win_s = cur_start.moment
-        win_e = cur_next.moment - timedelta(microseconds=1)
+        win_s = _term_boundary(cur_start)
+        win_e = _term_boundary(cur_next)
         if win_s.astimezone(timezone.utc) > we_utc:
             break
-        if overlaps_window(win_s, win_e, ws_utc, we_utc):
+        if overlaps_window(win_s, win_e, ws_utc, we_utc, end_exclusive=True):
             step_liuyue_info = TimingAnalysis.calculate_liuyue(
                 cursor_dt.year,
                 cursor_dt.month,
@@ -678,6 +698,8 @@ def _build_monthly_timeline(
             )
             entry = _monthly_timeline_entry(
                 order,
+                win_s,
+                win_e,
                 cursor_dt,
                 step_result,
                 step_liunian["liunian_info"],
@@ -900,31 +922,13 @@ def _build_daily_timeline(
         default_span=timedelta(days=6),
         policy=LiuriAnalysisRequest.window_policy,
     )
-    end_day = (
-        we_local.date() + timedelta(days=1)
-        if zi_hour_policy == "day_rollover_at_23"
-        else we_local.date()
-    )
-    day_count = (end_day - ws_local.date()).days + 1
-    ws_utc = ws_local.astimezone(timezone.utc)
-    we_utc = we_local.astimezone(timezone.utc)
     daily_timeline: list[dict[str, object]] = []
-    base_day = ws_local.date()
-    for offset in range(day_count):
-        cur_day: date = base_day + timedelta(days=offset)
-        day_start, day_end = day_bounds(cur_day, timezone_name, zi_hour_policy)
-        if not overlaps_window(day_start, day_end, ws_utc, we_utc):
-            continue
-        step_dt = resolve_imaginary(
-            localize_datetime(
-                datetime(cur_day.year, cur_day.month, cur_day.day, 12, 0, 0),
-                timezone_name,
-            )
-        )
-        assert isinstance(step_dt, datetime)
+    for day_start, day_end in _inclusive_civil_periods(
+        ws_local, we_local, "day", daily_policy=zi_hour_policy
+    ):
         step_res = BaziTimingEffectsAnalysis.analyze_liuri_effects(
             birth_context.birth_pillars,
-            step_dt,
+            day_end,
             timezone_name=timezone_name,
             original_element_counts=birth_context.original_element_counts,
             zi_hour_policy=zi_hour_policy,
@@ -935,7 +939,6 @@ def _build_daily_timeline(
             len(daily_timeline) + 1,
             day_start,
             day_end,
-            step_dt,
             step_res,
             sensitive=bool(sensitive_pillars),
         )
@@ -1080,36 +1083,10 @@ def _build_hourly_timeline(
         default_span=timedelta(hours=24),
         policy=LiushiAnalysisRequest.window_policy,
     )
-    ws_utc = ws_local.astimezone(timezone.utc)
-    we_utc = we_local.astimezone(timezone.utc)
-    zone = parse_timezone_name(timezone_name)
-    seen_slot_starts: set[datetime] = set()
-    slots: list[tuple[datetime, datetime, datetime]] = []
-    cursor_wall = ws_local.replace(
-        tzinfo=None, minute=0, second=0, microsecond=0
-    ) - timedelta(hours=2)
-    end_wall = we_local.replace(
-        tzinfo=None, minute=0, second=0, microsecond=0
-    ) + timedelta(hours=2)
-    while cursor_wall <= end_wall:
-        for fold in (0, 1):
-            cand_local = cursor_wall.replace(tzinfo=zone, fold=fold)
-            cand_utc = cand_local.astimezone(timezone.utc)
-            round_trip = cand_utc.astimezone(zone)
-            if round_trip.replace(tzinfo=None) != cursor_wall:
-                continue
-            if cand_utc in seen_slot_starts:
-                continue
-            seen_slot_starts.add(cand_utc)
-            slot_end_utc = cand_utc + timedelta(
-                minutes=59, seconds=59, microseconds=999999
-            )
-            if overlaps_window(cand_utc, slot_end_utc, ws_utc, we_utc):
-                slots.append((cand_utc, round_trip, slot_end_utc.astimezone(zone)))
-        cursor_wall += timedelta(hours=1)
-    slots.sort(key=lambda item: item[0])
     hourly_timeline: list[dict[str, object]] = []
-    for _, slot_start_local, slot_end_local in slots:
+    for slot_start_local, slot_end_local in _inclusive_civil_periods(
+        ws_local, we_local, "hour"
+    ):
         step_res = BaziTimingEffectsAnalysis.analyze_liushi_effects(
             birth_context.birth_pillars,
             slot_start_local,

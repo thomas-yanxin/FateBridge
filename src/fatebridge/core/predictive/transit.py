@@ -7,6 +7,7 @@ from bisect import bisect_right
 from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
+from itertools import chain
 from typing import Any, NamedTuple
 
 from fatebridge.core.astro.astrology_tables import SIGNS
@@ -27,7 +28,6 @@ from fatebridge.core.astro.physical_epoch import utc_from_tt
 from fatebridge.core.astro.profiles import summarize_observed_models
 from fatebridge.core.astro.reference import NON_PHYSICAL_BODIES
 from fatebridge.core.astro.time_scales import ephemeris_time
-from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.western_points import (
     ASPECT_DEGREES,
     TRANSIT_POINT_NAMES,
@@ -112,11 +112,17 @@ def _body_lon_speed_tt(
     return lon, speed
 
 
-def _format_tt_utc(jd_tt: float) -> str:
-    label, moment, _ = utc_from_tt(TTInstant.from_float(jd_tt))
-    if moment is not None:
-        return moment.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return (label or "").split(".", 1)[0].removesuffix("+00:00") + "Z"
+def _utc_label(moment: datetime) -> str:
+    return moment.isoformat().removesuffix("+00:00") + "Z"
+
+
+def _format_tt_utc(jd_tt: float, *, fractional: bool = False) -> str:
+    label, _, _ = utc_from_tt(jd_tt)
+    if label is None:
+        raise ValueError("该事件没有唯一的历史 UTC 时刻")
+    if not fractional:
+        label = label.split(".", 1)[0]
+    return label.removesuffix("+00:00") + "Z"
 
 
 def _brent_root(
@@ -335,16 +341,16 @@ def _find_orb_entry_exit(
     sidereal: bool,
     observed_models: set[str] | None = None,
     peak_orb: float | None = None,
-) -> tuple[str | None, str | None]:
-    entry_at: str | None = None
-    exit_at: str | None = None
+) -> tuple[float | None, float | None]:
+    entry_at: float | None = None
+    exit_at: float | None = None
     f_peak = (peak_orb - orb_limit) if peak_orb is not None else None
     if abs(res[center_idx]) <= orb_limit:
         left_idx = center_idx
         while left_idx > 0 and abs(res[left_idx - 1]) <= orb_limit:
             left_idx -= 1
         if left_idx > 0:
-            t_entry = _bisect_orb_boundary(
+            entry_at = _bisect_orb_boundary(
                 body,
                 target_lon,
                 orb_limit,
@@ -355,9 +361,8 @@ def _find_orb_entry_exit(
                 fa=abs(res[left_idx]) - orb_limit,
                 fb=abs(res[left_idx - 1]) - orb_limit,
             )
-            entry_at = _format_tt_utc(t_entry)
     else:
-        t_entry = _bisect_orb_boundary(
+        entry_at = _bisect_orb_boundary(
             body,
             target_lon,
             orb_limit,
@@ -368,14 +373,13 @@ def _find_orb_entry_exit(
             fa=f_peak,
             fb=abs(res[center_idx]) - orb_limit,
         )
-        entry_at = _format_tt_utc(t_entry)
 
     right_idx = center_idx + 1 if center_idx + 1 < len(ts) else center_idx
     if abs(res[right_idx]) <= orb_limit:
         while right_idx < len(ts) - 1 and abs(res[right_idx + 1]) <= orb_limit:
             right_idx += 1
         if right_idx < len(ts) - 1:
-            t_exit = _bisect_orb_boundary(
+            exit_at = _bisect_orb_boundary(
                 body,
                 target_lon,
                 orb_limit,
@@ -386,9 +390,8 @@ def _find_orb_entry_exit(
                 fa=abs(res[right_idx]) - orb_limit,
                 fb=abs(res[right_idx + 1]) - orb_limit,
             )
-            exit_at = _format_tt_utc(t_exit)
     else:
-        t_exit = _bisect_orb_boundary(
+        exit_at = _bisect_orb_boundary(
             body,
             target_lon,
             orb_limit,
@@ -399,7 +402,6 @@ def _find_orb_entry_exit(
             fa=f_peak,
             fb=abs(res[right_idx]) - orb_limit,
         )
-        exit_at = _format_tt_utc(t_exit)
     return entry_at, exit_at
 
 
@@ -455,8 +457,8 @@ def _resolve_scan_window_bounds(
     return (
         ws_utc,
         we_utc,
-        window_start or ws_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        window_end or we_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        window_start or _utc_label(ws_utc),
+        window_end or _utc_label(we_utc),
     )
 
 
@@ -600,7 +602,7 @@ def _scan_body_ingresses(
                             "id": body,
                             "from_sign": SIGNS[s0],
                             "to_sign": SIGNS[s1],
-                            "at": _format_tt_utc(t_cross),
+                            "at": t_cross,
                             "retrograde": spd_cross < 0.0,
                         }
                     )
@@ -655,7 +657,7 @@ def _scan_body_ingresses(
                             "id": body,
                             "from_house": h0,
                             "to_house": h1,
-                            "at": _format_tt_utc(t_cross),
+                            "at": t_cross,
                             "retrograde": spd_cross < 0.0,
                         }
                     )
@@ -676,23 +678,21 @@ def _resolve_exact_peak_orb_window(
     *,
     is_station_subseg: bool,
     sidereal: bool,
-) -> tuple[str | None, str | None]:
+) -> tuple[float | None, float | None]:
     if not is_station_subseg:
         return _find_orb_entry_exit(
             body, tgt, orb_limit, ts, res, i, t_peak, sidereal=sidereal, peak_orb=0.0
         )
     entry_at = (
-        _format_tt_utc(
-            _bisect_orb_boundary(
-                body,
-                tgt,
-                orb_limit,
-                t_peak,
-                t_a,
-                sidereal=sidereal,
-                fa=-orb_limit,
-                fb=abs(r_a) - orb_limit,
-            )
+        _bisect_orb_boundary(
+            body,
+            tgt,
+            orb_limit,
+            t_peak,
+            t_a,
+            sidereal=sidereal,
+            fa=-orb_limit,
+            fb=abs(r_a) - orb_limit,
         )
         if abs(r_a) > orb_limit
         else _find_orb_entry_exit(
@@ -700,17 +700,15 @@ def _resolve_exact_peak_orb_window(
         )[0]
     )
     exit_at = (
-        _format_tt_utc(
-            _bisect_orb_boundary(
-                body,
-                tgt,
-                orb_limit,
-                t_peak,
-                t_b,
-                sidereal=sidereal,
-                fa=-orb_limit,
-                fb=abs(r_b) - orb_limit,
-            )
+        _bisect_orb_boundary(
+            body,
+            tgt,
+            orb_limit,
+            t_peak,
+            t_b,
+            sidereal=sidereal,
+            fa=-orb_limit,
+            fb=abs(r_b) - orb_limit,
         )
         if abs(r_b) > orb_limit
         else _find_orb_entry_exit(
@@ -763,7 +761,7 @@ def _scan_body_aspects(
                             "orb": 0.0,
                             "is_exact": True,
                             "retrograde": states[0][1] < 0.0,
-                            "peak_at": _format_tt_utc(jd_start),
+                            "peak_at": jd_start,
                         }
                         if analysis_tt is not None:
                             ev0["applying"] = bool(jd_start >= analysis_tt)
@@ -825,7 +823,7 @@ def _scan_body_aspects(
                                 "orb": 0.0,
                                 "is_exact": True,
                                 "retrograde": spd_p < 0.0,
-                                "peak_at": _format_tt_utc(t_peak),
+                                "peak_at": t_peak,
                             }
                             if analysis_tt is not None:
                                 ev["applying"] = bool(t_peak >= analysis_tt)
@@ -875,7 +873,7 @@ def _scan_body_aspects(
                                 "orb": round(orb_stat, 4),
                                 "is_exact": orb_stat <= 1e-6,
                                 "retrograde": states[i + 1][1] < 0.0,
-                                "peak_at": _format_tt_utc(t_stat),
+                                "peak_at": t_stat,
                             }
                             if analysis_tt is not None:
                                 ev["applying"] = bool(t_stat >= analysis_tt)
@@ -1015,6 +1013,14 @@ def _build_transit_range_scan_impl(
     selected_events = (
         aspect_events[:max_hits] if max_hits is not None else aspect_events
     )
+    endpoints = {jd_end: _utc_label(we_utc), jd_start: _utc_label(ws_utc)}
+    for event in chain(ingresses, selected_events, grazing_events):
+        for field in ("at", "peak_at", "entry_at", "exit_at"):
+            if field in event:
+                point = event[field]
+                event[field] = endpoints.get(point) or _format_tt_utc(
+                    point, fractional=True
+                )
     basis_src = natal_subject.calculation_basis
     natal_model = basis_src.get("ephemeris_model")
     summary_model, sorted_models = summarize_observed_models(

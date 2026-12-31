@@ -98,6 +98,32 @@ def _is_place_word_char(character: str) -> bool:
     return character.islower() or character.isupper() or character.isdecimal()
 
 
+def _field_signature(folded: str) -> str:
+    return "".join(c for c in folded if c.isalnum() or c in ",/\r\n")
+
+
+def _has_field_alias(names: list[str], signature: str) -> bool:
+    return any(_field_signature(fold_place_text(name)) == signature for name in names)
+
+
+def _field_qualifiers(
+    index: SqlitePlaceIndex, qualifiers: list[tuple[str, str]], signature: str
+) -> list[tuple[str, str]]:
+    if "," in signature:
+        return index.lookup_context_commas([signature]).get(signature, [])
+    admins = index.get_places([key for kind, key in qualifiers if kind == "admin1"])
+    matches = []
+    for kind, key in qualifiers:
+        if kind == "country":
+            country = index.get_country(key)
+            names = country["aliases"] if country else []
+        else:
+            names = admins[key].get("admin1_aliases", [])
+        if _has_field_alias(names, signature):
+            matches.append((kind, key))
+    return matches
+
+
 def _uk_postal_address_matches(
     components: dict[tuple[int, int], str],
     places: list[_Match],
@@ -201,6 +227,13 @@ def _matches(
         uppercase_code_spans.add((start, start + len(code[0])))
     positions = [i for i, c in enumerate(folded) if c.isalnum()]
     normalized = "".join(folded[i] for i in positions)
+    components = {
+        (bisect_left(positions, part.start()), bisect_left(positions, part.end())): (
+            part[0].strip()
+        )
+        for part in re.finditer(r"[^,/\r\n]+", folded)
+        if part[0].strip()
+    }
     index = get_place_index()
     max_len = index.max_alias_length
     spans: list[tuple[int, int, str]] = []
@@ -215,7 +248,7 @@ def _matches(
 
     places: list[_Match] = []
     contexts: list[_Match] = []
-    comma_candidates: list[tuple[int, int, str, str]] = []
+    compound_qualifiers: set[tuple[int, int]] = set()
     for start, end, alias in spans:
         ids, qualifiers = alias_hits.get(alias), context_hits.get(alias)
         if not ids and not qualifiers:
@@ -233,36 +266,30 @@ def _matches(
             and _is_place_word_char(folded[raw_end])
         ):
             continue
+        raw = folded[raw_start:raw_end]
+        signature = _field_signature(raw) if re.search(r"[,/\r\n]", raw) else None
+        if ids and signature:
+            ids = [
+                key
+                for key, entry in index.get_places(ids).items()
+                if _has_field_alias(entry["aliases"], signature)
+            ]
         places.extend(_Match(key, start, end, alias) for key in (ids or ()))
         short_code = len(alias) <= 3 and alias.isascii() and alias.isalpha()
-        if short_code and (raw_start, raw_end) not in uppercase_code_spans:
+        if (
+            short_code
+            and (raw_start, raw_end) not in uppercase_code_spans
+            and (start, end) not in components
+        ):
             continue
-        if qualifiers and "," in folded[raw_start:raw_end]:
-            signature = "".join(
-                c for c in folded[raw_start:raw_end] if c.isalnum() or c == ","
-            )
-            comma_candidates.append((start, end, alias, signature))
-        else:
-            contexts.extend(
-                _Match(f"{kind}:{key}", start, end, alias)
-                for kind, key in (qualifiers or ())
-            )
-    if comma_candidates:
-        comma_hits = index.lookup_context_commas(
-            [sig for _, _, _, sig in comma_candidates]
+        if qualifiers and signature:
+            qualifiers = _field_qualifiers(index, qualifiers, signature)
+            if qualifiers:
+                compound_qualifiers.add((start, end))
+        contexts.extend(
+            _Match(f"{kind}:{key}", start, end, alias)
+            for kind, key in (qualifiers or ())
         )
-        for start, end, alias, signature in comma_candidates:
-            contexts.extend(
-                _Match(f"{kind}:{key}", start, end, alias)
-                for kind, key in (comma_hits.get(signature) or ())
-            )
-    components = {
-        (bisect_left(positions, part.start()), bisect_left(positions, part.end())): (
-            part[0].strip()
-        )
-        for part in re.finditer(r"[^,\r\n]+", folded)
-        if part[0].strip()
-    }
     postal = _uk_postal_address_matches(components, places, contexts)
     if postal is not None:
         places, contexts = postal
@@ -289,7 +316,10 @@ def _matches(
     if postal is None and len(components) > 1:
         for match in places:
             span = (match.start, match.end)
-            if span in components:
+            if span in components and not any(
+                start <= match.start and match.end <= end
+                for start, end in compound_qualifiers
+            ):
                 place_fields[span].add(match.key)
     return normalized, places, contexts, place_fields
 
@@ -841,9 +871,14 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
 
 
 def resolve_place_location(
-    place: str, *, place_field: str = "place"
+    place: str,
+    *,
+    place_field: str = "place",
+    longitude: float | None = None,
+    latitude: float | None = None,
+    allow_unknown: bool = False,
 ) -> BirthPlaceResolution:
-    """Resolve a place string to coordinates/timezone or raise a structured ParameterError."""
+    """Resolve coordinates and zone. Optional labels may be absent from the catalog, never ambiguous."""
     cleaned = place.strip()
     if not cleaned or cleaned == "未提供":
         raise ParameterError(
@@ -857,6 +892,10 @@ def resolve_place_location(
         and resolution.latitude is not None
         and resolution.timezone is not None
     ):
+        if longitude is not None or latitude is not None:
+            _validate_place_coordinates(
+                resolution, cleaned, place_field, longitude, latitude
+            )
         return resolution
     lookup = lookup_place(cleaned, limit=5)
     if lookup["status"] == "ambiguous":
@@ -874,6 +913,8 @@ def resolve_place_location(
                 }
             ],
         )
+    if allow_unknown:
+        return EMPTY
     raise ParameterError(
         f"离线地名库未收录「{cleaned}」；请改用省/市级名称或直接提供经纬度与时区。",
         [{"path": place_field, "code": "unknown_place"}],
@@ -962,6 +1003,41 @@ def _raise_coord_conflict(place_field: str, place_text: str) -> None:
     )
 
 
+def _validate_place_coordinates(
+    resolved: BirthPlaceResolution,
+    place_text: str,
+    place_field: str,
+    longitude: float | None,
+    latitude: float | None,
+) -> None:
+    lon, lat = resolved.longitude, resolved.latitude
+    assert lon is not None and lat is not None
+    min_dlon, max_dlon, min_lat, max_lat = _place_coord_bounds(
+        resolved.place_id, resolved.level, lon, lat
+    )
+    if latitude is not None and not min_lat <= latitude <= max_lat:
+        _raise_coord_conflict(place_field, place_text)
+    if longitude is None:
+        return
+    dlon = (longitude - lon + 180.0) % 360.0 - 180.0
+    if not min_dlon <= dlon <= max_dlon:
+        _raise_coord_conflict(place_field, place_text)
+    if (
+        latitude is not None
+        and resolved.level == "county"
+        and resolved.place_id is not None
+    ):
+        distance = math.hypot(dlon, latitude - lat)
+        if distance > 1e-4 and any(
+            math.hypot(
+                (longitude - other_lon + 180.0) % 360.0 - 180.0, latitude - other_lat
+            )
+            < distance
+            for other_lon, other_lat in _nearby_counties(resolved.place_id, lon, lat)
+        ):
+            _raise_coord_conflict(place_field, place_text)
+
+
 def apply_place_location(
     model: object,
     *,
@@ -995,50 +1071,16 @@ def apply_place_location(
     )
     if not (need_lon or need_lat or need_tz):
         return
-    resolved = resolve_place_location(place_text, place_field=place_field)
-    if resolved.longitude is not None and resolved.latitude is not None:
-        min_dlon, max_dlon, min_lat, max_lat = _place_coord_bounds(
-            resolved.place_id,
-            resolved.level,
-            float(resolved.longitude),
-            float(resolved.latitude),
-        )
-    else:
-        min_dlon, max_dlon, min_lat, max_lat = (-2.0, 2.0, -90.0, 90.0)
-    if not need_lon and lon_field is not None and resolved.longitude is not None:
-        explicit_lon = getattr(model, lon_field, None)
-        if explicit_lon is not None:
-            dlon = (
-                float(explicit_lon) - float(resolved.longitude) + 180.0
-            ) % 360.0 - 180.0
-            if not (min_dlon <= dlon <= max_dlon):
-                _raise_coord_conflict(place_field, place_text)
-    if not need_lat and lat_field is not None and resolved.latitude is not None:
-        explicit_lat = getattr(model, lat_field, None)
-        if explicit_lat is not None and not (min_lat <= float(explicit_lat) <= max_lat):
-            _raise_coord_conflict(place_field, place_text)
-    if (
-        resolved.level == "county"
-        and resolved.place_id is not None
-        and resolved.longitude is not None
-        and resolved.latitude is not None
-        and not need_lon
-        and not need_lat
-        and lon_field is not None
-        and lat_field is not None
-    ):
-        explicit_lon = getattr(model, lon_field, None)
-        explicit_lat = getattr(model, lat_field, None)
-        if explicit_lon is not None and explicit_lat is not None:
-            e_lon, e_lat = float(explicit_lon), float(explicit_lat)
-            r_lon, r_lat = float(resolved.longitude), float(resolved.latitude)
-            d_self = math.hypot((e_lon - r_lon + 180.0) % 360.0 - 180.0, e_lat - r_lat)
-            if d_self > 1e-4 and any(
-                math.hypot((e_lon - s_lon + 180.0) % 360.0 - 180.0, e_lat - s_lat)
-                < d_self
-                for s_lon, s_lat in _nearby_counties(resolved.place_id, r_lon, r_lat)
-            ):
-                _raise_coord_conflict(place_field, place_text)
+    resolved = resolve_place_location(
+        place_text,
+        place_field=place_field,
+        longitude=(
+            getattr(model, lon_field, None) if lon_field and not need_lon else None
+        ),
+        latitude=(
+            getattr(model, lat_field, None) if lat_field and not need_lat else None
+        ),
+    )
     if need_lon and lon_field is not None:
         setattr(model, lon_field, resolved.longitude)
     if need_lat and lat_field is not None:

@@ -218,6 +218,115 @@ def test_transit_point_window_separates_birth_time_and_location_coverage() -> No
     )
 
 
+def test_transit_natal_conjunction_stays_inside_point_window() -> None:
+    at = "1996-05-15T02:30:00Z"
+    result = run(
+        "transit_chart",
+        {
+            **DEMO,
+            "birth_year": 1996,
+            "transit_bodies": ["moon"],
+            "window_start": at,
+            "window_end": at,
+        },
+        as_of=AS_OF,
+        format="json",
+    )
+    (event,) = result["aspect_events"]
+    assert event["target"] == "moon"
+    assert event["peak_at"] == at
+
+
+@pytest.mark.parametrize("orb_limit", [1e-5, 1e-7])
+def test_transit_subsecond_orb_distinguishes_entry_peak_and_exit(
+    orb_limit: float,
+) -> None:
+    start = "1996-05-15T02:29:59.800000Z"
+    end = "1996-05-15T02:30:00.200000Z"
+    result = run(
+        "transit_chart",
+        {
+            **DEMO,
+            "birth_year": 1996,
+            "transit_bodies": ["moon"],
+            "orb_limit": orb_limit,
+            "window_start": start,
+            "window_end": end,
+        },
+        as_of=AS_OF,
+        format="json",
+    )
+    (event,) = result["aspect_events"]
+    assert event["target"] == "moon"
+    instants = [start, event["entry_at"], event["peak_at"], event["exit_at"], end]
+    low, entry, peak, exit_at, high = (
+        datetime.fromisoformat(t.replace("Z", "+00:00")) for t in instants
+    )
+    assert low < entry < peak < exit_at < high
+
+
+@pytest.mark.parametrize("bound", ["window_start", "window_end"])
+def test_transit_single_bound_retains_the_full_default_span(bound: str) -> None:
+    result = run(
+        "transit_chart",
+        {**DEMO, bound: "2025-01-01T10:30:00.250000+08:00", "transit_bodies": ["sun"]},
+        as_of=AS_OF,
+        format="json",
+    )
+    start, end = (
+        datetime.fromisoformat(result[field].replace("Z", "+00:00"))
+        for field in ("window_start", "window_end")
+    )
+    assert end - start == timedelta(days=30, microseconds=-1)
+
+
+@pytest.mark.parametrize(
+    ("earlier", "middle", "later"),
+    [
+        (
+            "2025-01-01T00:00:00Z",
+            "2025-01-01T00:00:00.125Z",
+            "2025-01-01T00:00:00.250Z",
+        ),
+        (
+            "2016-12-31T23:59:59.999Z",
+            "2016-12-31T23:59:60.125000Z",
+            "2017-01-01T00:00:00Z",
+        ),
+    ],
+)
+def test_transit_uncertain_times_sort_by_utc_instant(
+    monkeypatch: pytest.MonkeyPatch, earlier: str, middle: str, later: str
+) -> None:
+    peaks = iter((later, earlier))
+    common = {"source": "moon", "aspect": "trine"}
+
+    def scan(*args: object, **kwargs: object) -> dict[str, object]:
+        return {
+            "aspect_events": [
+                {**common, "target": "sun", "peak_at": next(peaks)},
+                {**common, "target": "mars", "peak_at": middle},
+            ]
+        }
+
+    monkeypatch.setattr(
+        "fatebridge.services.western_timing.build_western_timing_tool_payload", scan
+    )
+    response = calculate_timing_tool(
+        "transit_chart",
+        birth_year=1996,
+        birth_month=5,
+        birth_day=15,
+        birth_timezone="UTC",
+        birth_time_unknown=True,
+        analysis_datetime=AS_OF,
+    )
+    first, second = response["aspect_events"]
+    assert first["peak_at_earliest"] == earlier
+    assert first["peak_at_latest"] == later
+    assert second["peak_at"] == middle
+
+
 def test_transit_date_bounds_use_utc_and_describe_local_offset() -> None:
     request = {
         "birth_date": "1990-01-01",

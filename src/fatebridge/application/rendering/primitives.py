@@ -21,6 +21,7 @@ from fatebridge.application.rendering.vocab import (
     tr_sign,
     tr_tool,
 )
+from fatebridge.utils.birth_input import XINJIANG_CLOCK_WARNING
 
 
 def is_real_number(value: object) -> TypeGuard[int | float]:
@@ -244,6 +245,16 @@ def render_epistemic_banner(
         warnings = meta.get("warnings")
         if isinstance(warnings, list) and warnings:
             notes.append("警告: " + ", ".join(str(w) for w in warnings))
+            for warning in warnings:
+                if isinstance(warning, str) and warning.endswith(
+                    XINJIANG_CLOCK_WARNING
+                ):
+                    field = (
+                        warning.removesuffix(XINJIANG_CLOCK_WARNING) + "birth_timezone"
+                    )
+                    notes.append(
+                        f"已按北京时间 Asia/Shanghai 计算。若原记录为新疆时间，请指定 {field}=Asia/Urumqi"
+                    )
         replay = meta.get("replay_overrides")
         if isinstance(replay, Mapping) and replay:
             kv = ", ".join(f"{k}={v}" for k, v in replay.items())

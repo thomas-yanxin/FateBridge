@@ -21,6 +21,7 @@ from fatebridge.core.requests.mixins import (
 from fatebridge.utils.birth_input import (
     MAX_PERSON_BIRTH_YEAR,
     MIN_PERSON_BIRTH_YEAR,
+    BirthClockWarningsMixin,
     Gender,
     expand_prefixed_birth_time,
 )
@@ -174,7 +175,7 @@ _D_WIN_SINGLE = (
 )
 
 
-class _BirthShorthandMixin(BaseModel):
+class _BirthShorthandMixin(BirthClockWarningsMixin):
     @classmethod
     def birth_shorthand_requirements(cls) -> dict[str, tuple[str, ...]]:
         """Return shorthand alternatives to required, normalized components."""
@@ -387,6 +388,22 @@ class BirthClockBase(_BirthClockFieldsBase):
     birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
 
 
+def validate_solar_birth_place(model: BaseModel, *, prefix: str = "") -> None:
+    place_field = f"{prefix}birth_place"
+    place = (getattr(model, place_field) or "").strip()
+    if not place or place == "未提供":
+        return
+    lon = getattr(model, f"{prefix}birth_longitude")
+    tz = (getattr(model, f"{prefix}birth_timezone") or "").strip()
+    if tz and (lon is not None or not getattr(model, f"{prefix}use_true_solar_time")):
+        return
+    from fatebridge.utils.places import resolve_place_location
+
+    resolve_place_location(
+        place, place_field=place_field, longitude=lon, allow_unknown=bool(tz)
+    )
+
+
 class _FateBridgeRequestFields(_BirthClockFieldsBase):
     """Shared individual destiny request fields (excluding birth_hour)."""
 
@@ -400,16 +417,7 @@ class _FateBridgeRequestFields(_BirthClockFieldsBase):
 
     @model_validator(mode="after")
     def _validate_birth_place_lookup(self) -> _FateBridgeRequestFields:
-        place = (self.birth_place or "").strip()
-        has_tz = (
-            "birth_timezone" in self.model_fields_set
-            and isinstance(self.birth_timezone, str)
-            and bool(self.birth_timezone.strip())
-        )
-        if place and place != "未提供" and self.birth_longitude is None and not has_tz:
-            from fatebridge.utils.places import resolve_place_location
-
-            resolve_place_location(place, place_field="birth_place")
+        validate_solar_birth_place(self)
         return self
 
 
@@ -635,11 +643,25 @@ class RequiredBirthLocationMixin(BaseModel):
         lon = getattr(self, "birth_longitude", None)
         lat = getattr(self, "birth_latitude", None)
         place = (getattr(self, "birth_place", None) or "").strip()
-        if (lon is not None and lat is not None) or (place and place != "未提供"):
+        has_coords = lon is not None and lat is not None
+        geocentric = lon is None and lat is None and _allow_geocentric(self)
+        has_zone = bool((getattr(self, "birth_timezone", None) or "").strip())
+        if geocentric and has_zone:
             return self
-        if lon is None and lat is None and _allow_geocentric(self):
-            if (getattr(self, "birth_timezone", None) or "").strip():
-                return self
+        if place and place != "未提供":
+            needs_zone = (
+                getattr(self, "birth_clock_basis", "civil") == "civil" and not has_zone
+            )
+            if not has_coords or needs_zone:
+                from fatebridge.utils.places import resolve_place_location
+
+                resolve_place_location(
+                    place, place_field="birth_place", longitude=lon, latitude=lat
+                )
+            return self
+        if has_coords:
+            return self
+        if geocentric:
             raise _err(
                 "missing_timezone",
                 "未知出生时辰且省略坐标时，请提供 birth_timezone（或提供 birth_place）",

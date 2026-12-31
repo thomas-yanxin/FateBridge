@@ -236,7 +236,10 @@ def execute_with_receipt(
                 generated_seed=seed_was_generated,
                 replay_overrides=replay_overrides,
                 observed_ephemeris_models=observed_ephe_models,
-                extra_warnings=extra_warnings,
+                extra_warnings=(
+                    *getattr(request, "_input_warnings", ()),
+                    *extra_warnings,
+                ),
             )
             RunMetadata.model_validate(metadata, context={"full_result": True})
             return {**result, "run_metadata": metadata}

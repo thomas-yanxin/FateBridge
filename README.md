@@ -244,6 +244,18 @@ fatebridge bazi_birth_chart \
 | 未知出生时刻与时间窗口 | 直接报错或默认按 12:00 算作完整命盘 | 支持 `birth_time_unknown` 与 `birth_time_window`，返回 `status="partial"` 与 `unavailable_fields` |
 | 风水罗盘磁偏角 | 把地理真北直接当作磁北 | 内置 NOAA WMM2025 模型，按地点和年份计算磁偏角 |
 
+### 地点与出生钟表
+
+当工具需要用地名补齐时区或坐标时，`ambiguous_place` 会给出候选，`conflicting_place_and_coordinates` 表示地名与显式坐标冲突。单次调用只检查工具所需的位置参数。批处理的共享档案会补齐经度、纬度和时区。三者都已指定时，地名仅作为标签。
+
+新疆出生记录可能使用不同钟表。若离线地名指向新疆，且未指定民用时区或 UTC 偏移，默认按北京时间计算，`run_metadata.warnings` 会包含 `xinjiang_clock_assumed_beijing_time`。双人调用会加上相应的人员前缀。请核对原记录，按实际钟表指定 `birth_timezone` 为 `Asia/Shanghai` 或 `Asia/Urumqi`。
+
+### 合并时间窗口
+
+`bazi_timing` 返回与查询相交的完整时段。流年、流日和流时包含两端，流月包含起点、不含终点。同一人按相同规则分段查询时，先将每行的 `start` 和 `end` 转为 UTC，按这对时间去重，再按统计范围裁剪。判断归属用时间线边界，节气展示时刻因舍入可能相差 1 微秒。
+
+`transit_chart` 的行运事件时间使用 UTC，可能带小数秒。合并窗口时请按时刻排序，保留原始精度。
+
 ## 能力范围
 
 全部 66 项能力分布在 14 个 family 中。运行 `fatebridge list` 或 `fatebridge discover` 可实时列出全部工具。调用 `run_batch` 或 `POST /api/batch` 可在同一上下文中组合任意体系：

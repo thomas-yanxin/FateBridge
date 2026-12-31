@@ -6,7 +6,9 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import (
+    BaseModel,
     Field,
+    PrivateAttr,
     TypeAdapter,
     ValidationError,
     ValidationInfo,
@@ -30,6 +32,44 @@ _GENDER_TO_ZH: dict[Gender, Literal["男", "女", "未知"]] = {
     "female": "女",
     "unknown": "未知",
 }
+
+
+XINJIANG_CLOCK_WARNING = "xinjiang_clock_assumed_beijing_time"
+
+
+class BirthClockWarningsMixin(BaseModel):
+    _input_warnings: tuple[str, ...] = PrivateAttr(default=())
+
+    def model_post_init(self, context: object) -> None:
+        super().model_post_init(context)
+        supplied = self.model_fields_set
+        for field in sorted(k for k in supplied if k.endswith("birth_place")):
+            place = getattr(self, field)
+            prefix = field.removesuffix("place")
+            timezone_field = prefix + "timezone"
+            if (
+                getattr(self, prefix + "year", None) is None
+                and getattr(self, prefix + "date", None) is None
+            ):
+                continue
+            if (
+                not place
+                or place == "未提供"
+                or (
+                    timezone_field in supplied
+                    and (getattr(self, timezone_field) or "").strip()
+                )
+                or (getattr(self, prefix + "utc_offset", None) or "").strip()
+                or getattr(self, prefix + "clock_basis", "civil") != "civil"
+            ):
+                continue
+            from fatebridge.utils.places import resolve_birth_place_context
+
+            resolved = resolve_birth_place_context(place)
+            if resolved.place_id and resolved.place_id.startswith("CN:65"):
+                self._input_warnings += (
+                    field.removesuffix("birth_place") + XINJIANG_CLOCK_WARNING,
+                )
 
 
 def canonical_gender(value: object, *, default: Gender = "unknown") -> Gender:

@@ -39,7 +39,10 @@ from fatebridge.core.fengshui.directions import (
 from fatebridge.core.lunar_birth import resolve_lunar_birth_inputs
 from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
-from fatebridge.utils.birth_input import expand_prefixed_birth_time
+from fatebridge.utils.birth_input import (
+    BirthClockWarningsMixin,
+    expand_prefixed_birth_time,
+)
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.input_guards import (
@@ -433,7 +436,7 @@ class DirectionsRequest(FengshuiInput):
         return self
 
 
-class MingguaRequest(_AwareClockInput):
+class MingguaRequest(BirthClockWarningsMixin, _AwareClockInput):
     input_constraints: ClassVar[tuple[str, ...]] = (
         "effective_birth_year and (birth_date / birth_year+month+day) are mutually exclusive",
     )

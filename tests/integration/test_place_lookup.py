@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
+import fatebridge
 import fatebridge.mcp_server as mcp_module
 from fatebridge.cli import run as cli_run
 from fatebridge.utils.places import lookup_place as calculate_place_lookup
@@ -60,6 +61,49 @@ def test_place_lookup_resolved_ambiguous_and_not_found() -> None:
     assert missing["status"] == "not_found"
     assert missing["resolved"] is None
     assert missing["candidates"] == []
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_path"),
+    [
+        ("Vietnam, Tay Ninh, Hòa Thành", ["Vietnam", "Tay Ninh", "Hòa Thành"]),
+        ("Vietnam / Tay Ninh / Hòa Thành", ["Vietnam", "Tay Ninh", "Hòa Thành"]),
+        ("Peru, Ica, Chincha Alta", ["Peru", "Ica", "Chincha Alta"]),
+        ("Springfield, il", ["United States", "Illinois", "Springfield"]),
+        ("il / Springfield", ["United States", "Illinois", "Springfield"]),
+        (
+            "Trinidad and Tobago, San Juan/Laventille, Laventille",
+            ["Trinidad and Tobago", "San Juan/Laventille", "Laventille"],
+        ),
+        ("Misato, Saitama", ["Japan", "Saitama", "Misato, Saitama"]),
+        ("Gasteiz / Vitoria", ["Spain", "Basque Country", "Gasteiz / Vitoria"]),
+        (
+            "Donostia / San Sebastián",
+            ["Spain", "Basque Country", "Donostia / San Sebastián"],
+        ),
+        ("born in Paris, France", ["France", "Ile-de-France", "Paris"]),
+        ("PO Box 12, Reading, RG1 1AA, UK", ["United Kingdom", "England", "Reading"]),
+    ],
+)
+def test_place_lookup_respects_address_fields(
+    query: str, expected_path: list[str]
+) -> None:
+    result = fatebridge.run("place_lookup", {"query": query}, format="json")
+    assert result["status"] == "resolved"
+    assert result["resolved"]["admin_path"] == expected_path
+
+
+@pytest.mark.parametrize("query", ["Paris, tx", "Paris, usa", "Pa, ris"])
+def test_place_lookup_does_not_guess_paris_in_france(query: str) -> None:
+    result = fatebridge.run("place_lookup", {"query": query}, format="json")
+    assert result["status"] == "not_found"
+
+
+@pytest.mark.parametrize("separator", [", ", " / ", "\n"])
+def test_place_lookup_does_not_join_fragments_into_a_qualifier(separator: str) -> None:
+    query = separator.join(["Springfield", "ill", "inois"])
+    result = fatebridge.run("place_lookup", {"query": query}, format="json")
+    assert result["status"] == "ambiguous"
 
 
 def test_place_lookup_three_surface_parity(

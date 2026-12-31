@@ -80,6 +80,15 @@ from fatebridge.utils.timezones import (
 )
 
 DEFAULT_DAYUN_PERIODS = 12
+WEEKDAY_NAMES = (
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+)
 _STEM_COMB_SETS = {frozenset((a, b)) for a, b, _ in STEM_COMBINATIONS}
 _TOMB_BRANCHES: frozenset[str] = frozenset({"辰", "戌", "丑", "未"})
 _ORDER = ("year", "month", "day", "hour")
@@ -439,15 +448,6 @@ def _calculate_liuri_cached(
     stem_element, stem_polarity = STEM_ELEMENTS[liuri_stem]
     with ephemeris_model_observation_scope() as observed:
         month_context = get_bazi_month_context(local_target_date, timezone_name)
-    weekday_names = [
-        "monday",
-        "tuesday",
-        "wednesday",
-        "thursday",
-        "friday",
-        "saturday",
-        "sunday",
-    ]
     return (
         {
             "year": local_target_date.year,
@@ -463,7 +463,7 @@ def _calculate_liuri_cached(
             "element": ELEMENT_TO_EN[stem_element],
             "polarity": stem_polarity.name.lower(),
             "nayin": get_nayin(liuri_stem, liuri_branch),
-            "weekday": weekday_names[local_target_date.weekday()],
+            "weekday": WEEKDAY_NAMES[local_target_date.weekday()],
             "solar_term_window": {
                 "start_term": month_context["start_term"],
                 "next_term": month_context["next_term"],
@@ -483,9 +483,10 @@ def _format_solar_term_timestamp(term: SolarTerm) -> str:
     )
 
 
-def _solar_year_window(
+def solar_year_terms(
     solar_year: int, timezone_name: str = DEFAULT_TIMEZONE
-) -> dict[str, str]:
+) -> tuple[SolarTerm, SolarTerm]:
+    """Return the two computed Lichun points bounding a BaZi solar year."""
     start_terms = {
         term.name: term for term in get_solar_terms_for_year(solar_year, timezone_name)
     }
@@ -497,6 +498,13 @@ def _solar_year_window(
     end_lichun = end_terms["立春"]
     require_calculated_solar_term(start_lichun)
     require_calculated_solar_term(end_lichun)
+    return start_lichun, end_lichun
+
+
+def _solar_year_window(
+    solar_year: int, timezone_name: str = DEFAULT_TIMEZONE
+) -> dict[str, str]:
+    start_lichun, end_lichun = solar_year_terms(solar_year, timezone_name)
     return {
         "start_lichun": _format_solar_term_timestamp(start_lichun),
         "end_lichun": _format_solar_term_timestamp(end_lichun),

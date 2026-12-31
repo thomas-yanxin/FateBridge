@@ -180,6 +180,12 @@ _NATAL_SLOW_BODIES = frozenset(
 )
 
 
+def _transit_utc_key(label: str) -> tuple[int, int]:
+    # Keep UTC second 60 after second 59 on its own day, before the next midnight.
+    utc = ZonedCalendar.from_isoformat(label.replace(":60", ":59", 1)).utc
+    return utc.ordinal, utc.microseconds_of_day + (1_000_000 if ":60" in label else 0)
+
+
 def _matched_transit_hits(
     start: list[TransitProbeHit], end: list[TransitProbeHit]
 ) -> list[dict[str, object]]:
@@ -221,7 +227,7 @@ def _matched_transit_hits(
                 if isinstance(first, str) and isinstance(last, str) and first != last:
                     entry[field] = None
                     entry[f"{field}_earliest"], entry[f"{field}_latest"] = sorted(
-                        (first, last)
+                        (first, last), key=_transit_utc_key
                     )
             hits.append(entry)
             break
@@ -314,7 +320,9 @@ def _merge_transit_window_hits(
         )
         if list_key in {"aspect_events", "grazing_events"}:
             hits.sort(
-                key=lambda row: cast(str, row.get("peak_at") or row["peak_at_earliest"])
+                key=lambda row: _transit_utc_key(
+                    cast(str, row.get("peak_at") or row["peak_at_earliest"])
+                )
             )
         count_key = f"{list_key}_total_count"
         if count_key in out:
