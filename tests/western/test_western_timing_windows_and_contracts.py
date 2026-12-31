@@ -178,7 +178,12 @@ def test_transit_birth_day_matches_passages_before_capping() -> None:
         for event in clipped["aspect_events"]
         if event["target"] == "mars" and event["aspect"] == "trine"
     )
-    assert crossing["peak_at_earliest"] == trines[0]["peak_at_earliest"]
+    for field in ("peak_at_earliest", "peak_at_latest"):
+        clipped_peak = datetime.fromisoformat(crossing[field].replace("Z", "+00:00"))
+        full_peak = datetime.fromisoformat(trines[0][field].replace("Z", "+00:00"))
+        # Different scan windows shift the coarse grid; scalar float64 JD roots
+        # converge within _brent_root's 1e-8 day (864 us) / 1-ULP (~40 us) bound.
+        assert abs(clipped_peak - full_peak) <= timedelta(milliseconds=1)
     assert not any(field.startswith("entry_at") for field in crossing)
 
 
